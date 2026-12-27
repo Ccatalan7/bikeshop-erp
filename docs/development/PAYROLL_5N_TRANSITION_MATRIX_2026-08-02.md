@@ -266,7 +266,7 @@ comporta así. Ejecutado por el dueño sobre la sesión canónica `screen payrol
 | 834×768 | **4 columnas** y CTA apilado | `10-5n-tablet-live.png` |
 
 Y el punto que ninguna prueba de widget puede dar por sí sola: en 834 se abrió
-por semántica **«Mostrar detalle de Fernando José Tapia Carrillo»**, se
+por semántica **«Mostrar detalle de Cirilo José Marte Lindor»**, se
 confirmaron *Horas cerradas*, *Tarifa* y *Abrir en Asistencias*, se redimensionó
 a **1250** y el control seguía diciendo **«Ocultar detalle…»**. El estado vivo
 sobrevivió al cambio de banda en la app real, no sólo en el harness.

@@ -305,18 +305,15 @@ reason «Regla de la empresa: los cargos «X» van a …».
 
 Viñabike's first rules (2026-09-19): the YouTube / Google Play and Meli+
 subscriptions (`youtu`, `melimas`, debits) are the owner's personal
-consumption, booked as a journal to 3103 «Retiros de socio · Claudio
-Catalán» (equity), not as a business expense: an expense the business did not
+consumption, booked as a journal to 3103 «Retiros de socio» (equity), not as a business expense: an expense the business did not
 need would be a rejected expense (gasto rechazado) in the tax return. Changing
 the decision is teaching another rule for the same words.
 
 ## One movement, several accounts
 
-A transfer can pay several things at once: the owner's mother pays the
-accountant's fee (Pedro Madrid, $50.000 a month), the monthly F29 and the
-municipal licence, and he repays her in one transfer — 17 August, $214.685 =
-fee $50.000 + F29 $90.149 + second half-year licence $74.536 (she reported
-«IVA $140.149», fee included). «Dividir» books such a row as 2 to 10 parts
+A transfer can pay several things at once: someone else pays a professional's
+fee, the monthly F29 and the municipal licence for the owner, and he repays
+the three in one transfer, whose amount is the sum. «Dividir» books such a row as 2 to 10 parts
 that add up to it. The operator types the parts he knows and the last one takes
 what is left, so the F29 need not be known. A part on an expense account is a
 paid expense with its supplier and the bank method, exactly as «Crear gasto»
@@ -345,10 +342,9 @@ Two deterministic readings cover what the name on the statement cannot:
   never selected: a sum can coincide. On the owner's four 2026 statements it
   proposes that one case and nothing else; before the batch rule it paired
   three customers' sales weeks apart with a $20.000 deposit.
-- **One transfer, another name.** Rosita Bustamante's $34.000 sale by
-  transfer arrived from Osvaldo Quezada the same day; Máximo Gallardo's
-  $76.000, paid on Saturday 27 June, from Patricio Basau on Tuesday 30 June
-  (Monday 29 was a holiday). The matcher keeps a payment whose party
+- **One transfer, another name.** One customer's sale by transfer arrived
+  from someone else's account the same day; another's, paid on a Saturday,
+  from a third person's on the Tuesday (the Monday was a holiday). The matcher keeps a payment whose party
   contradicts the bank's name as a mere alternative — between a card charge
   and a person that contradiction is real — so the owner had to find these
   by hand (2026-09-19). Between two people it is a relative or a borrowed
@@ -366,9 +362,8 @@ Two deterministic readings cover what the name on the statement cannot:
   that fits two movements of the same amount is proposed for neither.
 - **Same person, another amount.** A transfer with no sale says so when the
   same person has an operation by transfer, within five days and for
-  another amount, that no movement explains: Carlos Sánchez sent $18.000 on
-  7 July, the day his $7.000 sale was recorded as a transfer that never
-  arrived. When that operation is smaller, the suggestion (medium, never
+  another amount, that no movement explains: a customer sent $18.000 the day
+  their $7.000 sale was recorded as a transfer that never arrived. When that operation is smaller, the suggestion (medium, never
   safe) links it and books the rest as «Venta no registrada · nombre» on the
   sales income account — the association remainder below; the advisor adds
   that choice to the row's proposals («Misma persona: …»).

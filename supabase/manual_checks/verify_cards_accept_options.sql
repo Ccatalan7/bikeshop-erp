@@ -3,7 +3,7 @@
 select
   1 / (case when public.assistant_cards_valid_v1('[{
     "kind": "customer_contact",
-    "title": "Marcelo Silva",
+    "title": "Cirilo Marte",
     "destination": "conversations",
     "chips": [],
     "entityRef": {"kind": "customer", "id": "11111111-1111-4111-8111-111111111111"},

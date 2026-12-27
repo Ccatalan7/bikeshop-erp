@@ -144,8 +144,8 @@ Lo que no se pierde: cada workflow que despliega en un push a `main`
 (`firebase-hosting-merge.yml`, `firebase-hosting-store.yml`, macOS, Windows)
 corre `erp-integrity-gate.yml` antes de publicar, así que un commit roto no
 llega a producción. Antes de empujar se corren localmente el analyzer y las
-pruebas afectadas y, si el push toca pruebas o fixtures,
-`scripts/dev/check_real_names_in_tests.sh` («El repositorio es público»);
+pruebas afectadas, y `gate_candidate.sh`, que también busca datos de personas
+reales con `scripts/releases/check_personal_data.sh` («El repositorio es público»);
 después, se mira que el deploy termine y se verifica en vivo.
 
 **2026-10-30 — cuando la app de escritorio abre la sesión en un worktree.**
@@ -1154,15 +1154,19 @@ con el texto real. Los ejemplos se escriben inventados desde el primer borrador
 migración: antes de aplicarla se busca en ella lo mismo que en
 `git diff --cached`.
 
-**Antes de empujar pruebas o fixtures, `scripts/dev/check_real_names_in_tests.sh`
-(2026-12-12).** Lee de producción, en el momento, los nombres de clientes,
-trabajadores, cuentas del ERP, contactos de WhatsApp e Instagram, terceros y
-titulares de las cartolas, y dice qué archivos de `test/`, `supabase/tests` y
-las pruebas de los paquetes traen alguno. Imprime sólo rutas y conteos, nunca un
-nombre, y sale con 1 si encuentra algo (2 si no pudo leer producción: la
-revisión queda pendiente, no aprobada). Un nombre inventado también puede
-coincidir con un cliente: se cambia igual, por otro que conserve lo que prueba
-el caso (el orden en que lo imprime el banco, las tildes, el apodo).
+**`scripts/releases/check_personal_data.sh` revisa todo lo que se sube
+(2026-12-26).** Lee de producción, en el momento, los nombres, teléfonos,
+correos y RUT de clientes, trabajadores, cuentas del ERP, contactos de WhatsApp
+e Instagram, terceros, titulares de las cartolas y quienes dejaron una reseña,
+y los busca en cada línea que se agrega frente a `main` —código, migraciones,
+documentos y mensajes de commit—. `gate_candidate.sh` lo corre antes de subir;
+conviene correrlo también antes de aplicar una migración, que ya no se edita.
+Con `--tests` revisa todas las pruebas. Imprime sólo rutas y conteos, y sale con
+1 si encuentra algo (2 si no pudo leer producción: queda pendiente, no
+aprobada). Hasta ese día miraba sólo nombres y sólo en las pruebas: cinco veces
+uno llegó a un documento, un comentario o una migración. Un dato inventado
+también puede coincidir con un cliente: se cambia igual, por otro que conserve
+lo que prueba el caso (el orden en que lo imprime el banco, las tildes, el apodo).
 
 Desde el 2026-09-25 no se abren PR (ver «Trabajar directamente en `main`»): el
 texto que describe una fuga va en el mensaje del commit, así que el orden es el

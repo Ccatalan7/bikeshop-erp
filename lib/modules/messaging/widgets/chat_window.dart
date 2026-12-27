@@ -12626,7 +12626,7 @@ class _ChatWindowState extends State<ChatWindow> {
 
   /// The contact's name over an incoming bubble: one hue per person, in the
   /// shade that reads on this theme's bubble. The 700 shades alone left
-  /// «Diego Sánchez» navy on the dark bubble (2026-10-14).
+  /// «Cirilo Marte» navy on the dark bubble (2026-10-14).
   Color _getNameColor(String name) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (name == 'Cliente') return dark ? Colors.blue[200]! : Colors.blue[800]!;

@@ -641,7 +641,7 @@ void main() {
           supplierId: supplierId,
           name: 'Victor',
           role: 'Vendedor',
-          phone: '+56934867574',
+          phone: '+56910012001',
           isPrimary: true,
           updatedAt: DateTime.utc(2026, 9, 1),
         ),
@@ -1245,13 +1245,13 @@ void _contactsTests() {
           id: 'c-victor',
           name: 'Victor',
           role: 'Vendedor',
-          phone: '+56934867574',
+          phone: '+56910012001',
           isPrimary: true,
         ),
         contact(
           id: 'c-fabiola',
           name: 'Fabiola',
-          phone: '+56988155152',
+          phone: '+56910022002',
           source: 'whatsapp_backfill',
         ),
       ];
@@ -1259,7 +1259,7 @@ void _contactsTests() {
 
     expect(find.text('Victor'), findsOneWidget);
     expect(find.text('Principal'), findsOneWidget);
-    expect(find.text('Vendedor · +56934867574'), findsOneWidget);
+    expect(find.text('Vendedor · +56910012001'), findsOneWidget);
     expect(find.text('Fabiola'), findsOneWidget);
     expect(find.text('Conocido por un chat de WhatsApp'), findsOneWidget);
     // El vendedor ya no se repite en Identidad: vive aquí.
@@ -1271,7 +1271,7 @@ void _contactsTests() {
     final data = source()
       ..contacts = [
         contact(id: 'c-victor', name: 'Victor', isPrimary: true),
-        contact(id: 'c-fabiola', name: 'Fabiola', phone: '+56988155152'),
+        contact(id: 'c-fabiola', name: 'Fabiola', phone: '+56910022002'),
       ];
     await pumpContacts(tester, data);
 

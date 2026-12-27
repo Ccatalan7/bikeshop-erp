@@ -3,10 +3,10 @@ import 'package:intl/intl.dart';
 class ChileanUtils {
   // Chilean Peso formatting
   static NumberFormat get _clpFormat => NumberFormat.currency(
-        locale: 'es_CL',
-        customPattern: '\$ #,##0',
-        decimalDigits: 0,
-      );
+    locale: 'es_CL',
+    customPattern: '\$ #,##0',
+    decimalDigits: 0,
+  );
 
   // Date formatting for Chile (DD/MM/YYYY)
   static final DateFormat _dateFormat = DateFormat('dd/MM/yyyy');
@@ -159,12 +159,13 @@ class ChileanUtils {
 
   // Email validation
   static bool isValidEmail(String email) {
-    final emailRegex =
-        RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+    final emailRegex = RegExp(
+      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+    );
     return emailRegex.hasMatch(email);
   }
 
-  /// Un teléfono chileno como se lee: «+56 9 8121 0019». Lo que no se
+  /// Un teléfono chileno como se lee: «+56 9 1004 2004». Lo que no se
   /// reconoce como chileno se devuelve tal como se escribió.
   static String formatPhone(String? phone) {
     final raw = phone?.trim() ?? '';

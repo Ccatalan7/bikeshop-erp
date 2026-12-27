@@ -231,7 +231,7 @@ select is((select f.rank from public.agent_today_orders_internal(pg_temp.t(), nu
 select is((select string_agg(case when public.phone_to_confirm_internal(p) then 'sí' else 'no' end, ' ' order by n)
     from unnest(array['910001000', '+56 9 2121 2124', '9 1112 1734', '+56912345678', '900000000']) with ordinality x(p, n)),
   'sí sí no sí sí', 'un número de relleno se nota');
-select is((select count(*) from unnest(array['+56 9 6365 4323', '987412563', '9 8811 2234', '322123456', '+54 9 11 1111 1111', '', null]) p
+select is((select count(*) from unnest(array['+56 9 1018 2018', '987412563', '9 8811 2234', '322123456', '+54 9 11 1111 1111', '', null]) p
    where public.phone_to_confirm_internal(p)), 0::bigint, 'uno normal, uno fijo o de otro país no se juzgan');
 select pg_temp.buy('celular', 1);
 update public.online_orders set customer_phone = '910001000' where id = pg_temp.o('celular');

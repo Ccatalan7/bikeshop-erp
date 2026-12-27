@@ -471,8 +471,8 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
      y `git fetch origin`. Con el `origin` local, el push iría a la carpeta
      compartida, que tiene `main` tomada.
   3. Copiar `user.name` y `user.email` de `.git/config`. Sin eso, el commit de
-     versión `854dec90` salió a nombre de «Claudio Catalan» con el nombre del
-     Mac como correo, en un repo público, y no se reescribe lo publicado.
+     versión `854dec90` salió a nombre de la cuenta del Mac, con el nombre del
+     equipo como correo, en un repo público, y no se reescribe lo publicado.
      **Volvió a pasar el 2026-12-10**, esta vez en el armado de la 1.0.94:
      14 commits del clon con el correo del equipo y un merge con la ruta del
      disco en el mensaje. Se atrapó antes del push y se rehízo en un clon

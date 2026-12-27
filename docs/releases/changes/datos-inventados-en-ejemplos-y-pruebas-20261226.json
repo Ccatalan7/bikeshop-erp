@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "datos-inventados-en-ejemplos-y-pruebas-20261226",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "7c41d5f51e407d6fa7f58abfb3af72d2c5533fcabeb3a0a0ec671d46de7f27c3"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_counterparty_identity.dart",
+      "sha256": "c73f00afad8be6d5512245e0fd67ef0753d8baeb9c4756d2bbe87f7a7792e55b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_advisor.dart",
+      "sha256": "73c472978ad1d0e80d4ce03a37c7c6adc5d1bdc31c262d0324aaf9f1b9b5b7f8"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_third_party.dart",
+      "sha256": "b7da3cf62016eb6df45bfcc36fdfb719e7b18201371481265e64dff0a150c13a"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_count_copy.dart",
+      "sha256": "1605dde77ec96b4cabbd1469ab8d6e94ad981ae67e2f1ff912c23e8c28cba27f"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "99a4ef47bb4e22f51af78a7716346b159809ac707fac15cedc19ff77f03d75d5"
+    },
+    {
+      "path": "lib/modules/crm/services/client_data_draft.dart",
+      "sha256": "3752098a9cc8676160fd7584740aedd67fbb01988b6fd1ad8494111314f5c8f6"
+    },
+    {
+      "path": "lib/modules/hr/models/payroll_statement_reconciliation.dart",
+      "sha256": "38cfc818cd78e115bfb7587e63be5d4af9f05028763a0714bd78e67ebb361296"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payroll_redesign_page.dart",
+      "sha256": "b91c09742ba23e9426b7ac81401c2e05c138df24c993056df67d8ab2141e7b9c"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_history_surface.dart",
+      "sha256": "21b5398ab2aec99154839d8bad48203170e6394db59763d41e35a5e927252b92"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "cfae175e77a3e480f557f1d56c65ee14dfc166bc5c30764d1e9b18ce2a5cb0b3"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "e6ee8f12cacdd2e122fa2493bdd1f23c2fc98d7b33c09475ba1e95a44a0c67ae"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "200105e6d870b543a71b2b11c9fa97aee8d23a902d56cb4e20631a7651b3a592"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/shared/utils/chilean_utils.dart",
+      "sha256": "bc8c8fe8576753903c4b2da56a1d3cb2310731fed4292f25721b5e50b138765b"
+    },
+    {
+      "path": "scripts/db/probes/whatsapp_reaction_ingest_probe.sql",
+      "sha256": "6e4a4f5bdb75e17213edb619bad330b1233f282753cabc710068807d2bd7c81c"
+    },
+    {
+      "path": "scripts/dev/check_real_names_in_tests.sh",
+      "sha256": "90a62c6ea77dcf6bc2e46d34944ab702da1c1a7c018215f84b44d853449ced83"
+    },
+    {
+      "path": "scripts/releases/check_personal_data.sh",
+      "sha256": "2d921ca8864ad9e3b8c403a0ab9e4fc900ef5c9b8c05cfaddcf8e2b668fdb93f"
+    },
+    {
+      "path": "scripts/releases/check_personal_data.test.mjs",
+      "sha256": "b6373137d2d2e3c124824cb7d95fa6376a515ed606d6f4593844f5d03e8840df"
+    },
+    {
+      "path": "scripts/releases/gate_candidate.sh",
+      "sha256": "643f818440b2c2f70ed284996504395335679b2c1bf9ac9dfd2bdd634feae0d3"
+    },
+    {
+      "path": "scripts/releases/gate_candidate.test.mjs",
+      "sha256": "01786071e2847e768326e1aaa33b51c7b03d3fbed8139830054b167e8e690a77"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "479551bc07c752500caafff06bbf79f599a91d01a73b0104fe210e95413d4722"
+    }
+  ]
+}

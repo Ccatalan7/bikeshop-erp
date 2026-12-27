@@ -99,7 +99,7 @@ String cashCountedLabel(CashCount count, {required DateTime now}) {
   ].join(' · ');
 }
 
-/// `Vicente`, aunque la empresa de envíos lo escriba «VICENTE DIAZ A».
+/// `Vicente`, aunque la empresa de envíos lo escriba «VICENTE LINDOR A».
 String? cashFirstName(String? name) {
   final first = name?.trim().split(RegExp(r'\s+')).first ?? '';
   if (first.isEmpty) return null;

@@ -81,16 +81,16 @@ Deno.test("la plantilla con archivo saluda por el nombre de pila", () => {
   const normalized = normalizeWhatsAppTemplateGreeting({
     type: "template",
     templateName: documentAttachedTemplateName,
-    caption: "Hola Marcelo Silva, te enviamos el documento adjunto desde Viñabike.",
+    caption: "Hola Cirilo Marte, te enviamos el documento adjunto desde Viñabike.",
     templateComponents: [{
       type: "body",
-      parameters: [{ type: "text", text: "Marcelo Silva" }],
+      parameters: [{ type: "text", text: "Cirilo Marte" }],
     }],
     metadata: { template_purpose: "document_attached" },
   });
   const body = (normalized.templateComponents as Array<Record<string, unknown>>)[0];
-  assertEquals((body.parameters as Array<Record<string, unknown>>)[0].text, "Marcelo");
-  assert(String(normalized.caption).startsWith("Hola Marcelo,"));
+  assertEquals((body.parameters as Array<Record<string, unknown>>)[0].text, "Cirilo");
+  assert(String(normalized.caption).startsWith("Hola Cirilo,"));
 });
 
 Deno.test("el ejemplo para Meta es un PDF con su tabla de referencias al día", () => {

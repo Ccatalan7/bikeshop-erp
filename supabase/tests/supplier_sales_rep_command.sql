@@ -21,7 +21,7 @@ insert into public.suppliers (id, tenant_id, name, phone) values
     'b2c40902-0001-4000-8000-000000000101',
     'b2c40902-0000-4000-8000-000000000001',
     'Comercial Ciclo (prueba)',
-    '+56934867574'
+    '+56910012001'
   );
 
 select has_function(
@@ -57,12 +57,12 @@ select public.update_supplier_sales_rep(
   'b2c40902-0001-4000-8000-000000000101',
   (select updated_at from sales_rep_before),
   'b2c40902-0120-4000-8000-000000000001',
-  '{"name":" Fabiola Morales ","phone":"+56 9 8815 5152","email":null}'::jsonb
+  '{"name":" Fabiola Morales ","phone":"+56 9 1002 2002","email":null}'::jsonb
 );
 select ok(
   (
     select payload->>'idempotent_replay' = 'false'
-      and payload->'sales_rep' = '{"name":"Fabiola Morales","phone":"+56 9 8815 5152","email":null}'::jsonb
+      and payload->'sales_rep' = '{"name":"Fabiola Morales","phone":"+56 9 1002 2002","email":null}'::jsonb
       and (payload->>'updated_at')::timestamptz >
         (select updated_at from sales_rep_before)
     from sales_rep_result
@@ -76,7 +76,7 @@ select is(
     from public.suppliers
     where id = 'b2c40902-0001-4000-8000-000000000101'
   ),
-  'Fabiola Morales|+56 9 8815 5152||+56934867574',
+  'Fabiola Morales|+56 9 1002 2002||+56910012001',
   'sales-rep command writes the three columns and leaves the profile phone alone'
 );
 select is(
@@ -85,7 +85,7 @@ select is(
     'b2c40902-0001-4000-8000-000000000101',
     (select updated_at from sales_rep_before),
     'b2c40902-0120-4000-8000-000000000001',
-    '{"name":" Fabiola Morales ","phone":"+56 9 8815 5152","email":null}'::jsonb
+    '{"name":" Fabiola Morales ","phone":"+56 9 1002 2002","email":null}'::jsonb
   )->>'idempotent_replay',
   'true',
   'lost-ack sales-rep update replays its durable receipt'

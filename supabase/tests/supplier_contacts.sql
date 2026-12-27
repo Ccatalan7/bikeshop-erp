@@ -30,7 +30,7 @@ insert into public.suppliers (id, tenant_id, name, phone) values
     'c0a70903-0001-4000-8000-000000000101',
     'c0a70903-0000-4000-8000-000000000001',
     'Comercial Ciclo (prueba)',
-    '+56934867574'
+    '+56910012001'
   );
 
 -- 1. Superficie: tabla con RLS, lectura para authenticated, escritura sólo
@@ -58,7 +58,7 @@ select public.save_supplier_contact(
   null,
   null,
   'c0a70903-0120-4000-8000-000000000001',
-  '{"name":" Víctor ","role":"Vendedor","phone":"+56 9 3486 7574","email":null,"is_primary":true}'::jsonb
+  '{"name":" Víctor ","role":"Vendedor","phone":"+56 9 1001 2001","email":null,"is_primary":true}'::jsonb
 );
 select is(
   (select payload->'contact'->>'name' from contact_result),
@@ -71,7 +71,7 @@ select is(
     from public.suppliers
     where id = 'c0a70903-0001-4000-8000-000000000101'
   ),
-  'Víctor|+56 9 3486 7574|',
+  'Víctor|+56 9 1001 2001|',
   'the primary contact is projected into suppliers.sales_rep_*'
 );
 select is(
@@ -81,7 +81,7 @@ select is(
     null,
     null,
     'c0a70903-0120-4000-8000-000000000001',
-    '{"name":" Víctor ","role":"Vendedor","phone":"+56 9 3486 7574","email":null,"is_primary":true}'::jsonb
+    '{"name":" Víctor ","role":"Vendedor","phone":"+56 9 1001 2001","email":null,"is_primary":true}'::jsonb
   )->>'idempotent_replay',
   'true',
   'a lost-ack contact save replays its receipt instead of creating a twin'
@@ -101,7 +101,7 @@ select public.save_supplier_contact(
   null,
   null,
   'c0a70903-0120-4000-8000-000000000002',
-  '{"name":"Fabiola Morales","phone":"+56988155152"}'::jsonb
+  '{"name":"Fabiola Morales","phone":"+56910022002"}'::jsonb
 );
 select throws_ok(
   $$select public.save_supplier_contact(
@@ -110,7 +110,7 @@ select throws_ok(
     null,
     null,
     'c0a70903-0120-4000-8000-000000000003',
-    '{"name":"Otra","phone":"+56 9 8815 5152"}'::jsonb
+    '{"name":"Otra","phone":"+56 9 1002 2002"}'::jsonb
   )$$,
   '23505',
   'Another contact of this supplier already has that phone',
@@ -192,7 +192,7 @@ insert into public.whatsapp_conversation_bindings (
     'c0a70903-0000-4000-8000-000000000001',
     'c0a70903-0300-4000-8000-000000000301',
     'c0a70903-0600-4000-8000-000000000601',
-    '56988155152', '56988155152', 'Fabiola'
+    '56910022002', '56910022002', 'Fabiola'
   ),
   (
     'c0a70903-0620-4000-8000-000000000622',
@@ -224,9 +224,9 @@ select is(
 );
 select ok(
   public.phone_digits_match('569322882127', '+56 32 288 2127')
-  and public.phone_digits_match('56934867574', '9 3486 7574')
-  and not public.phone_digits_match('56934867574', '56934867575')
-  and not public.phone_digits_match('', '56934867574'),
+  and public.phone_digits_match('56910012001', '9 1001 2001')
+  and not public.phone_digits_match('56910012001', '56934867575')
+  and not public.phone_digits_match('', '56910012001'),
   'numbers match by identical digits or by the same last nine digits'
 );
 
@@ -339,12 +339,12 @@ select public.save_supplier_contact(
   (select id from public.supplier_contacts where name = 'Fabiola Morales'),
   (select updated_at from public.supplier_contacts where name = 'Fabiola Morales'),
   'c0a70903-0120-4000-8000-000000000011',
-  '{"name":"Fabiola Morales","role":"Ventas","phone":"+56988155152","is_primary":true}'::jsonb
+  '{"name":"Fabiola Morales","role":"Ventas","phone":"+56910022002","is_primary":true}'::jsonb
 );
 select is(
   (select sales_rep_name || '|' || sales_rep_phone from public.suppliers
    where id = 'c0a70903-0001-4000-8000-000000000101'),
-  'Fabiola Morales|+56988155152',
+  'Fabiola Morales|+56910022002',
   'promoting a person makes her the projected vendor'
 );
 
@@ -358,9 +358,9 @@ select is(
     'c0a70903-0001-4000-8000-000000000101',
     (select updated_at from supplier_before),
     'c0a70903-0130-4000-8000-000000000001',
-    '{"name":"Fabiola M.","phone":"+56988155152","email":"fabiola@ciclo.cl"}'::jsonb
+    '{"name":"Fabiola M.","phone":"+56910022002","email":"fabiola@ciclo.cl"}'::jsonb
   )->'sales_rep',
-  '{"name":"Fabiola M.","phone":"+56988155152","email":"fabiola@ciclo.cl"}'::jsonb,
+  '{"name":"Fabiola M.","phone":"+56910022002","email":"fabiola@ciclo.cl"}'::jsonb,
   'the legacy vendor command edits the primary contact'
 );
 select is(

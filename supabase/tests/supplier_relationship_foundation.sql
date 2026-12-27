@@ -5399,12 +5399,12 @@ select public.update_supplier_sales_rep(
   'a8082100-0001-4000-8000-000000000101',
   (select updated_at from sales_rep_before),
   'a8082100-0120-4000-8000-000000000001',
-  '{"name":" Fabiola Morales ","phone":"+56 9 8815 5152","email":null}'::jsonb
+  '{"name":" Fabiola Morales ","phone":"+56 9 1002 2002","email":null}'::jsonb
 );
 select ok(
   (
     select payload->>'idempotent_replay' = 'false'
-      and payload->'sales_rep' = '{"name":"Fabiola Morales","phone":"+56 9 8815 5152","email":null}'::jsonb
+      and payload->'sales_rep' = '{"name":"Fabiola Morales","phone":"+56 9 1002 2002","email":null}'::jsonb
       and (payload->>'updated_at')::timestamptz >
         (select updated_at from sales_rep_before)
     from sales_rep_result
@@ -5417,7 +5417,7 @@ select is(
     from public.suppliers
     where id = 'a8082100-0001-4000-8000-000000000101'
   ),
-  'Fabiola Morales|+56 9 8815 5152|',
+  'Fabiola Morales|+56 9 1002 2002|',
   'sales-rep command writes the three columns and nothing else'
 );
 select is(
@@ -5426,7 +5426,7 @@ select is(
     'a8082100-0001-4000-8000-000000000101',
     (select updated_at from sales_rep_before),
     'a8082100-0120-4000-8000-000000000001',
-    '{"name":" Fabiola Morales ","phone":"+56 9 8815 5152","email":null}'::jsonb
+    '{"name":" Fabiola Morales ","phone":"+56 9 1002 2002","email":null}'::jsonb
   )->>'idempotent_replay',
   'true',
   'lost-ack sales-rep update replays its durable receipt'

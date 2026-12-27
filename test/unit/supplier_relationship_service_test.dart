@@ -926,13 +926,13 @@ void main() {
       supplierId: supplierId,
       expectedUpdatedAt: DateTime.utc(2026, 9, 2, 12),
       name: ' Victor ',
-      phone: '+56934867574',
+      phone: '+56910012001',
       email: '   ',
     );
     // Un espacio en blanco es «sin dato»; el nombre se guarda sin espacios.
     expect(command.toJson(), {
       'name': 'Victor',
-      'phone': '+56934867574',
+      'phone': '+56910012001',
       'email': null,
     });
     final gateway = _FakeCommandGateway(
@@ -944,7 +944,7 @@ void main() {
           'updated_at': '2026-09-02T12:05:00Z',
           'sales_rep': {
             'name': 'Victor',
-            'phone': '+56934867574',
+            'phone': '+56910012001',
             'email': null,
           },
           'idempotent_replay': false,
@@ -966,7 +966,7 @@ void main() {
     expect(result.supplierId, supplierId);
     expect(result.operationId, operationId);
     expect(result.name, 'Victor');
-    expect(result.phone, '+56934867574');
+    expect(result.phone, '+56910012001');
     expect(result.email, isNull);
     expect(result.updatedAt, DateTime.utc(2026, 9, 2, 12, 5));
     expect(result.idempotentReplay, isFalse);

@@ -136,7 +136,7 @@ void main() {
   group('the same customer typed again', () {
     test('a lost response and a second tap leave one customer', () async {
       db.lostResponses = 1;
-      final fabiola = _customer('Fabiola Mardones Galvez', '+56 9 5400 2018');
+      final fabiola = _customer('Fabiola Mardones Galvez', '+56 9 1005 2005');
 
       await expectLater(
         service.createCustomer(fabiola),
@@ -151,12 +151,12 @@ void main() {
 
     test('taps that cross wait for the same save', () async {
       db.inFlight = Completer<void>();
-      final fabiola = _customer('Fabiola Mardones Galvez', '+56954002018');
+      final fabiola = _customer('Fabiola Mardones Galvez', '+56910052005');
 
       final first = service.createCustomer(fabiola);
       final second = service.createCustomer(fabiola);
       final third = service.createCustomer(
-        _customer('  fabiola  mardones galvez ', '9 5400 2018'),
+        _customer('  fabiola  mardones galvez ', '9 1005 2005'),
       );
       db.inFlight!.complete();
       final saved = await Future.wait([first, second, third]);
@@ -167,7 +167,7 @@ void main() {
     });
 
     test('after it is saved, a late tap returns the same customer', () async {
-      final fabiola = _customer('Fabiola Mardones Galvez', '+56954002018');
+      final fabiola = _customer('Fabiola Mardones Galvez', '+56910052005');
 
       final first = await service.createCustomer(fabiola);
       final late = await service.createCustomer(fabiola);
@@ -180,29 +180,29 @@ void main() {
   group('another customer', () {
     test('another phone, another name or another shop is another create', () {
       final key = CustomerService.createIntentKey(
-        _customer('Fabiola Mardones Galvez', '+56 9 5400 2018'),
+        _customer('Fabiola Mardones Galvez', '+56 9 1005 2005'),
       );
       expect(
         CustomerService.createIntentKey(
-          _customer(' FABIOLA mardones  Galvez', '954002018'),
+          _customer(' FABIOLA mardones  Galvez', '910052005'),
         ),
         key,
       );
       expect(
         CustomerService.createIntentKey(
-          _customer('Fabiola Mardones Galvez', '+56 9 5400 2019'),
+          _customer('Fabiola Mardones Galvez', '+56 9 1005 2019'),
         ),
         isNot(key),
       );
       expect(
         CustomerService.createIntentKey(
-          _customer('Fabiola Mardones', '+56 9 5400 2018'),
+          _customer('Fabiola Mardones', '+56 9 1005 2005'),
         ),
         isNot(key),
       );
       expect(
         CustomerService.createIntentKey(
-          _customer('Fabiola Mardones Galvez', '+56 9 5400 2018',
+          _customer('Fabiola Mardones Galvez', '+56 9 1005 2005',
               tenant: 'tenant-2'),
         ),
         isNot(key),
@@ -218,7 +218,7 @@ void main() {
 
     test('a form identity wins over what was typed', () async {
       await service.createCustomer(
-        _customer('Fabiola Mardones Galvez', '+56954002018'),
+        _customer('Fabiola Mardones Galvez', '+56910052005'),
         recordId: 'identidad-del-borrador',
       );
 
@@ -233,7 +233,7 @@ void main() {
         'tenant_id': 'tenant-1',
         'name': 'Fabiola Mardones Galvez',
         'rut': '',
-        'phone': '+56954002018',
+        'phone': '+56910052005',
         'created_at': '2026-11-25T12:00:00Z',
         'updated_at': '2026-11-25T12:00:00Z',
       };
@@ -246,7 +246,7 @@ void main() {
       );
 
       final customer = await service.createCustomer(
-        _customer('Fabiola Mardones Galvez', '+56954002018'),
+        _customer('Fabiola Mardones Galvez', '+56910052005'),
       );
 
       expect(customer.id, '4feb7c70-78ae-46c6-8430-6a983879fa09');

@@ -584,18 +584,18 @@ String normalizePayrollReconciliationText(String value) {
 /// **Por qué existe** (medido en producción el 2026-08-10, con una cartola real
 /// del taller): el banco no imprime el nombre legal completo del destinatario,
 /// sino el rótulo con que el titular lo guardó en su libreta de transferencias
-/// —`App-traspaso A: Fernando Tapia`—, mientras la ficha del ERP dice
-/// `Fernando José Tapia Carrillo`. Sin esto, **ninguna persona con más de dos
+/// —`App-traspaso A: Cirilo Marte`—, mientras la ficha del ERP dice
+/// `Cirilo José Marte Lindor`. Sin esto, **ninguna persona con más de dos
 /// palabras en su nombre calza nunca**: su sueldo aparece como un cargo suelto
 /// «sin persona asignada» y su semana como una obligación «que nadie nombra»,
 /// las dos mitades del mismo pago en dos filas que no se juntan.
 ///
 /// **La regla, y su límite.** Una forma vale cuando empieza por el primer
 /// nombre, conserva el orden y termina en uno de los **dos últimos** tokens —la
-/// zona de los apellidos—. Eso admite `Fernando Tapia`, `Fernando Tapia
-/// Carrillo` y `Fernando José Tapia`, y deja fuera `Fernando José`: dos nombres
+/// zona de los apellidos—. Eso admite `Cirilo Marte`, `Cirilo Marte
+/// Lindor` y `Cirilo José Marte`, y deja fuera `Cirilo José`: dos nombres
 /// de pila sin apellido no identifican a nadie, y es justo la forma que
-/// chocaría con otro Fernando del taller.
+/// chocaría con otro Cirilo del taller.
 ///
 /// No inventa personas: cada forma es un subconjunto ordenado del nombre que
 /// alguien registró. Y no decide sola — quien la use sigue pasando por ventana
@@ -623,7 +623,7 @@ Set<String> payrollShortNameForms(String displayName) {
     // `primer nombre + un apellido`.
     forms.add('$first ${tokens[end]}');
     // `primer nombre + un token intermedio + un apellido`: cubre tanto
-    // `Fernando José Tapia` como `Fernando Tapia Carrillo`.
+    // `Cirilo José Marte` como `Cirilo Marte Lindor`.
     for (var middle = 1; middle < end; middle++) {
       forms.add('$first ${tokens[middle]} ${tokens[end]}');
     }

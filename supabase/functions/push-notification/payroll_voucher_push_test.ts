@@ -59,13 +59,13 @@ const LINES: PayrollVoucherPushLine[] = [
     is_included: true,
   },
   {
-    employee_name: "Fernando José Tapia Carrillo",
+    employee_name: "Cirilo José Marte Lindor",
     payment_method: "transfer",
     total_amount: 0,
     is_included: false,
   },
   {
-    employee_name: "Lucas Pacheco",
+    employee_name: "Ofelia Lindor",
     payment_method: "transfer",
     total_amount: "0.00",
     is_included: false,

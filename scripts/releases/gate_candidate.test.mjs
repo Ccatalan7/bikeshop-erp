@@ -31,7 +31,7 @@ esac
 
 async function candidate(
   t,
-  { runs = [], conclusion = "success", log = "", leak = false } = {},
+  { runs = [], conclusion = "success", log = "", leak = false, person = "" } = {},
 ) {
   const root = await mkdtemp(path.join(os.tmpdir(), "vinabike-candidate-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -44,6 +44,7 @@ async function candidate(
   await writeFile(path.join(bin, "gitleaks"), `#!/bin/bash\nexit ${leak ? 1 : 0}\n`);
   await chmod(path.join(bin, "gh"), 0o755);
   await chmod(path.join(bin, "gitleaks"), 0o755);
+  await writeFile(path.join(bin, "people.csv"), `kind,value\nname,${person}\n`);
   await writeFile(path.join(bin, "runs.json"), JSON.stringify(runs));
   const done = { status: "completed", conclusion };
   await writeFile(
@@ -61,6 +62,7 @@ async function candidate(
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         GATE_CANDIDATE_POLL_SECONDS: "0",
+        PERSONAL_DATA_CSV: path.join(bin, "people.csv"),
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
       },
@@ -132,6 +134,17 @@ test("una falla sin nombre de prueba muestra el final del registro", async (t) =
   const result = c.run();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Undefined name 'wrapLabel'/u);
+});
+
+test("con el nombre de una persona real no se sube nada", async (t) => {
+  const c = await candidate(t, { person: "Cirilo Marte" });
+  await writeFile(path.join(c.work, "a.txt"), "lo pidió Cirilo Marte\n");
+  c.git("commit", "-qam", "tres");
+  const result = c.run();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /a\.txt/u);
+  assert.equal(c.calls().includes("workflow run"), false);
+  assert.equal(c.remoteTags(), "");
 });
 
 test("lo que ya pasó no se repite", async (t) => {

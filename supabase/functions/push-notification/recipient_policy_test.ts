@@ -269,7 +269,7 @@ Deno.test("the read signal is data-only and names the conversation", () => {
 Deno.test("chat pushes say which inbox the app opens before its list loads", () => {
   const data = buildMessagingPushData(
     message({ sender_id: null, message_direction: "inbound" }),
-    "Diego Muñoz",
+    "Cirilo Muñiz",
     "Hola",
     "supplier",
   );
@@ -279,7 +279,7 @@ Deno.test("chat pushes say which inbox the app opens before its list loads", () 
 Deno.test("a message push carries its sequence for the read signal", () => {
   const data = buildMessagingPushData(
     message({ message_sequence: 11, message_direction: "inbound" }),
-    "Diego Muñoz",
+    "Cirilo Muñiz",
     "Hola",
   );
   assertEquals(data.message_sequence, "11", "FCM data values are strings");

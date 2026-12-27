@@ -1099,7 +1099,7 @@ String _automaticSummary(List<_BriefingActivityItem> items) {
   ]);
 }
 
-/// «A Victor Figueroa, Javiera Vergara y 9 más».
+/// «A Cirilo Marte, Ofelia Lindor y 9 más».
 String _automaticRecipients(List<_BriefingActivityItem> items) {
   final names = [
     for (final item in items)

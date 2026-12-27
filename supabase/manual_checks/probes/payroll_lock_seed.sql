@@ -83,7 +83,7 @@ insert into public.employees (
 ) values (
   'e9000000-0000-4000-8000-000000000030',
   'e9000000-0000-4000-8000-000000000001',
-  'E-1', 'Braulio', 'Muñoz', 'Mecánico',
+  'E-1', 'Cirilo', 'Muñiz', 'Mecánico',
   'e9000000-0000-4000-8000-000000000014',
   'e9000000-0000-4000-8000-000000000020'
 );
@@ -104,7 +104,7 @@ insert into public.payroll_voucher_lines (
   'e9000000-0000-4000-8000-000000000001',
   'e9000000-0000-4000-8000-000000000040',
   'e9000000-0000-4000-8000-000000000030',
-  'Braulio Muñoz', 25, 4000, 100000, 100000,
+  'Cirilo Muñiz', 25, 4000, 100000, 100000,
   'e9000000-0000-4000-8000-000000000020',
   'e9000000-0000-4000-8000-000000000010',
   'e9000000-0000-4000-8000-000000000014'
@@ -126,9 +126,9 @@ select public.save_bank_statement_import_v1(
   jsonb_build_array(jsonb_build_object(
     'source_row_id', 'braulio', 'ordinal', 1, 'booking_date', '2026-08-31',
     'operation_date', null, 'direction', 'debit', 'amount', 40000,
-    'description', 'App-traspaso A: Braulio Munoz Internet',
-    'normalized_description', 'app traspaso a braulio munoz internet',
-    'counterparty_observed', 'Braulio Munoz Internet', 'document_number', null,
+    'description', 'App-traspaso A: Cirilo Muniz Internet',
+    'normalized_description', 'app traspaso a cirilo muniz internet',
+    'counterparty_observed', 'Cirilo Muniz Internet', 'document_number', null,
     'balance', null, 'warning_codes', '[]'::jsonb, 'source_page', 1,
     'source_line_start', 1, 'source_line_end', 1,
     'fingerprint', repeat('7', 64)

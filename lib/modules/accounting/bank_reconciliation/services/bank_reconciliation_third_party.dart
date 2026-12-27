@@ -3,8 +3,8 @@ import 'bank_business_calendar.dart';
 import 'bank_counterparty_identity.dart';
 
 /// A bank movement that settles, in one transfer, several operations the ERP
-/// recorded with other people: the owner's mother paid two salaries of week
-/// 29 (Vicente $94.500, Lucas $38.500) and he repaid her $133.000 on 7 July.
+/// recorded with other people: someone else paid two salaries of a week
+/// for the owner, and he repaid both in one transfer.
 /// The name the bank prints is nobody the operations name, so the matcher
 /// never pairs them.
 ///
@@ -12,9 +12,9 @@ import 'bank_counterparty_identity.dart';
 /// else explains adds up to the movement to the peso, and never selected: a
 /// sum can coincide, and only the owner knows who paid what for him.
 ///
-/// The same happens one to one: Rosita Bustamante's $34.000 sale by transfer
-/// arrived from Osvaldo Quezada the same day, Gabriel Sanabria's $37.000 from
-/// Sabrina Gutiérrez the next banking day. The matcher leaves a payment whose
+/// The same happens one to one: one customer's sale by transfer arrived
+/// from someone else's account the same day, another's from a third person's
+/// the next banking day. The matcher leaves a payment whose
 /// name contradicts the bank's as an alternative, because between a card
 /// charge and a person that contradiction is real; between two people it is
 /// a relative or a borrowed account. When the amount is exact, the ERP

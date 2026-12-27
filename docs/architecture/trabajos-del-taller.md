@@ -291,7 +291,7 @@ Registration authorship is part of that visit container's audit boundary:
   deployed and registered in production on 2026-08-14. It recovered exactly
   the eleven jobs in the fixed seven-day window PG-00499–PG-00509 from their
   unique successful authenticated `POST /rest/v1/mechanic_jobs` edge logs:
-  PG-00499–PG-00508 belong to Claudio Catalán and PG-00509 to Vicente Díaz.
+  PG-00499–PG-00508 belong to the owner and PG-00509 to the mechanic.
   The repair stores the opaque log identity/timestamp in notification evidence,
   preserves every job `updated_at`, and aborts on a partial or conflicting
   source graph; older jobs without equivalent evidence remain unknown.

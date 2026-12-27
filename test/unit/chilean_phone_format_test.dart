@@ -3,10 +3,10 @@ import 'package:vinabike_erp/shared/utils/chilean_utils.dart';
 
 void main() {
   test('a Chilean phone reads the same however it was typed', () {
-    expect(ChileanUtils.formatPhone('+56981210019'), '+56 9 8121 0019');
-    expect(ChileanUtils.formatPhone('+569 66146358'), '+56 9 6614 6358');
-    expect(ChileanUtils.formatPhone('56950030277'), '+56 9 5003 0277');
-    expect(ChileanUtils.formatPhone('9 2383 9425'), '+56 9 2383 9425');
+    expect(ChileanUtils.formatPhone('+56910042004'), '+56 9 1004 2004');
+    expect(ChileanUtils.formatPhone('+569 10112011'), '+56 9 1011 2011');
+    expect(ChileanUtils.formatPhone('56910092009'), '+56 9 1009 2009');
+    expect(ChileanUtils.formatPhone('9 1013 2013'), '+56 9 1013 2013');
     expect(ChileanUtils.formatPhone('+56 2 2345 6789'), '+56 2 2345 6789');
   });
 

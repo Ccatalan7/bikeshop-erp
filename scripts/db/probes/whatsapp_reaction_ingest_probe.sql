@@ -39,7 +39,7 @@ begin
 
   insert into public.whatsapp_conversation_bindings (
     tenant_id, conversation_id, channel_id, external_wa_id
-  ) values (v_tenant_id, v_conversation_id, v_channel_id, '56976431387');
+  ) values (v_tenant_id, v_conversation_id, v_channel_id, '56910032003');
 
   -- El mensaje saliente al que se le reacciona.
   insert into public.messages (
@@ -59,15 +59,15 @@ begin
   v_result := public.ingest_whatsapp_inbound_message(
     p_phone_number_id => '1107058485829123',
     p_external_message_id => 'wamid.REACTION_EVENT_1',
-    p_wa_id => '56976431387',
-    p_phone_number => '+56976431387',
-    p_contact_name => 'Claudio Catalán',
+    p_wa_id => '56910032003',
+    p_phone_number => '+56910032003',
+    p_contact_name => 'Contacto de Prueba',
     p_message_type => 'reaction',
     p_message_body => 'reaction',
     p_payload => jsonb_build_object(
       'message', jsonb_build_object(
         'id', 'wamid.REACTION_EVENT_1',
-        'from', '56976431387',
+        'from', '56910032003',
         'type', 'reaction',
         'reaction', jsonb_build_object(
           'emoji', '👍',
@@ -99,9 +99,9 @@ begin
   v_result := public.ingest_whatsapp_inbound_message(
     p_phone_number_id => '1107058485829123',
     p_external_message_id => 'wamid.REACTION_EVENT_2',
-    p_wa_id => '56976431387',
-    p_phone_number => '+56976431387',
-    p_contact_name => 'Claudio Catalán',
+    p_wa_id => '56910032003',
+    p_phone_number => '+56910032003',
+    p_contact_name => 'Contacto de Prueba',
     p_message_type => 'reaction',
     p_message_body => 'reaction',
     p_payload => jsonb_build_object(
@@ -132,9 +132,9 @@ begin
   v_result := public.ingest_whatsapp_inbound_message(
     p_phone_number_id => '1107058485829123',
     p_external_message_id => 'wamid.REACTION_EVENT_3',
-    p_wa_id => '56976431387',
-    p_phone_number => '+56976431387',
-    p_contact_name => 'Claudio Catalán',
+    p_wa_id => '56910032003',
+    p_phone_number => '+56910032003',
+    p_contact_name => 'Contacto de Prueba',
     p_message_type => 'reaction',
     p_message_body => 'reaction',
     p_payload => jsonb_build_object(
@@ -166,9 +166,9 @@ begin
   v_result := public.ingest_whatsapp_inbound_message(
     p_phone_number_id => '1107058485829123',
     p_external_message_id => 'wamid.REACTION_EVENT_4',
-    p_wa_id => '56976431387',
-    p_phone_number => '+56976431387',
-    p_contact_name => 'Claudio Catalán',
+    p_wa_id => '56910032003',
+    p_phone_number => '+56910032003',
+    p_contact_name => 'Contacto de Prueba',
     p_message_type => 'reaction',
     p_message_body => 'reaction',
     p_payload => jsonb_build_object(

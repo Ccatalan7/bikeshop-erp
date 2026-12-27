@@ -258,7 +258,7 @@ class PayrollHistoryDetailVM {
   /// `3 personas`.
   final String? peopleLabel;
 
-  /// `registró Claudio Catalán · 29 jun 17:00`.
+  /// `registró Ofelia Marte · 29 jun 17:00`.
   ///
   /// 7b escribe «confirmó Rocío». Acá *confirmar* es el paso que deja la semana
   /// en `confirmed`, y estas semanas están `paid`: quien figura es quien

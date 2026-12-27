@@ -5,8 +5,8 @@ import {
 } from "./whatsapp_template_greeting.ts";
 
 Deno.test("WhatsApp template greeting preserves compound given names", () => {
-  assertEquals(resolveWhatsAppTemplateGreetingName("José Luis Campodónico"), "José Luis");
-  assertEquals(resolveWhatsAppTemplateGreetingName("Jose Luis Campodónico"), "Jose Luis");
+  assertEquals(resolveWhatsAppTemplateGreetingName("José Luis Orquézar"), "José Luis");
+  assertEquals(resolveWhatsAppTemplateGreetingName("Jose Luis Orquézar"), "Jose Luis");
   assertEquals(resolveWhatsAppTemplateGreetingName("Juan Pablo González Pérez"), "Juan Pablo");
   assertEquals(resolveWhatsAppTemplateGreetingName("Ana María Muñoz"), "Ana María");
   assertEquals(resolveWhatsAppTemplateGreetingName("Paul Calderón"), "Paul");
@@ -16,21 +16,21 @@ Deno.test("WhatsApp template greeting preserves compound given names", () => {
 Deno.test("WhatsApp transport normalizes body and durable caption without renaming binding", () => {
   const request = {
     type: "template",
-    contactName: "Jose Luis Campodónico",
+    contactName: "Jose Luis Orquézar",
     caption:
-      "Hola Jose Luis Campodónico, buen día. Soy parte del equipo de Viñabike y te escribo por el servicio de tu bicicleta.",
+      "Hola Jose Luis Orquézar, buen día. Soy parte del equipo de Viñabike y te escribo por el servicio de tu bicicleta.",
     metadata: { template_purpose: "first_contact" },
     templateComponents: [{
       type: "body",
       parameters: [
-        { type: "text", text: "Jose Luis Campodónico" },
+        { type: "text", text: "Jose Luis Orquézar" },
         { type: "text", text: "parte del equipo" },
       ],
     }],
   };
 
   const normalized = normalizeWhatsAppTemplateGreeting(request);
-  assertEquals(normalized.contactName, "Jose Luis Campodónico");
+  assertEquals(normalized.contactName, "Jose Luis Orquézar");
   assertEquals(
     normalized.caption,
     "Hola Jose Luis, buen día. Soy parte del equipo de Viñabike y te escribo por el servicio de tu bicicleta.",
@@ -41,7 +41,7 @@ Deno.test("WhatsApp transport normalizes body and durable caption without renami
   );
   assertEquals(
     (request.templateComponents[0].parameters[0] as { text: string }).text,
-    "Jose Luis Campodónico",
+    "Jose Luis Orquézar",
   );
 });
 

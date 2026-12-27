@@ -105,16 +105,16 @@ void main() {
       expect(draft.changeCount, 0);
       expect(draft.changes, isEmpty);
 
-      draft.set(ClientDataField.phone, '981210019');
+      draft.set(ClientDataField.phone, '910042004');
       expect(draft.changedFields, [ClientDataField.phone]);
-      expect(draft.changes, {'phone': '+56 9 8121 0019'});
+      expect(draft.changes, {'phone': '+56 9 1004 2004'});
     });
 
     test('a RUT or phone written another way is not a change', () {
       final draft = ClientDataDraft(
-          _record(rut: '12.345.678-5', phone: '+56 9 8121 0019'));
+          _record(rut: '12.345.678-5', phone: '+56 9 1004 2004'));
       draft.set(ClientDataField.rut, '12345678-5');
-      draft.set(ClientDataField.phone, '+56981210019');
+      draft.set(ClientDataField.phone, '+56910042004');
       expect(draft.changeCount, 0);
     });
 
@@ -138,11 +138,11 @@ void main() {
     });
 
     test('revert puts back what was read', () {
-      final draft = ClientDataDraft(_record(phone: '+56 9 8121 0019'));
+      final draft = ClientDataDraft(_record(phone: '+56 9 1004 2004'));
       draft.set(ClientDataField.phone, '+56 9 1111 2222');
       draft.revert(ClientDataField.phone);
       expect(draft.changeCount, 0);
-      expect(draft.value(ClientDataField.phone), '+56 9 8121 0019');
+      expect(draft.value(ClientDataField.phone), '+56 9 1004 2004');
     });
 
     test('names what cannot be saved', () {
@@ -165,16 +165,16 @@ void main() {
     test('an invalid value already stored does not block another change', () {
       // Hay un correo así en producción (2026-10-03).
       final draft = ClientDataDraft(_record(email: 'boris@correo'))
-        ..set(ClientDataField.phone, '981210019');
+        ..set(ClientDataField.phone, '910042004');
       expect(draft.problems, isEmpty);
-      expect(draft.changes, {'phone': '+56 9 8121 0019'});
+      expect(draft.changes, {'phone': '+56 9 1004 2004'});
 
       draft.set(ClientDataField.email, 'boris@correo.c');
       expect(draft.problems.keys, [ClientDataField.email]);
     });
 
     test('rebases this edit over what another saved', () {
-      final draft = ClientDataDraft(_record(phone: '+56 9 8121 0019'))
+      final draft = ClientDataDraft(_record(phone: '+56 9 1004 2004'))
         ..set(ClientDataField.phone, '+56 9 1111 2222')
         ..set(ClientDataField.address, 'Av. Matta 123');
       final newer = _record(

@@ -293,7 +293,7 @@ class ClientDataDraft {
   /// Las columnas que cambian y su valor tal como se guarda.
   ///
   /// El RUT y el teléfono chileno se guardan con su forma de siempre
-  /// («12.345.678-9», «+56 9 8121 0019»); las notas conservan la línea de
+  /// («12.345.678-9», «+56 9 1004 2004»); las notas conservan la línea de
   /// Zoho, que la hoja no muestra.
   Map<String, Object?> get changes => {
         for (final field in changedFields)

@@ -2111,7 +2111,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     return 'Origen de los pagos de esta semana';
   }
 
-  /// `registró Claudio Catalán · 29 jun 17:00`, o lo que de eso se sepa.
+  /// `registró Ofelia Marte · 29 jun 17:00`, o lo que de eso se sepa.
   ///
   /// 7b escribe «confirmó Rocío». En este dominio *confirmar* deja la semana en
   /// `confirmed`, y el historial sólo trae `paid`/`voided`: quien figura acá es

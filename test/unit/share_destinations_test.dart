@@ -78,7 +78,7 @@ void main() {
       isSupplier: false,
       id: 'c-amparo',
       name: 'Amparo Lyon',
-      phone: '+56 9 8729 7798',
+      phone: '+56 9 1016 2016',
       searchTerms: ['12.345.678-5'],
     ),
     ShareDirectoryContact(
@@ -91,13 +91,13 @@ void main() {
       isSupplier: true,
       id: 's-derman',
       name: 'Derman',
-      phone: '+56 9 2749 7948',
+      phone: '+56 9 1006 2006',
     ),
     ShareDirectoryContact(
       isSupplier: true,
       id: 's-tekno',
       name: 'TeknoBike',
-      phone: '+56 9 8206 5716',
+      phone: '+56 9 1017 2017',
       detail: 'Martin Ibáñez',
     ),
   ];
@@ -177,7 +177,7 @@ void main() {
 
   test('un número desconocido se ofrece; uno conocido no', () {
     expect(build('+56 9 5555 6666').phone?.phone, '+56 9 5555 6666');
-    expect(build('87297798').phone, isNull, reason: 'Es de Amparo.');
+    expect(build('10162016').phone, isNull, reason: 'Es de Amparo.');
     expect(build('41884520').phone, isNull, reason: 'Es del chat de José.');
     expect(build('1234').phone, isNull, reason: 'No es un teléfono todavía.');
   });

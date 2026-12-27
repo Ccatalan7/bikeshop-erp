@@ -81,7 +81,7 @@ String _foldWhatsAppNameToken(String value) => value
 ///
 /// Dejó de ser sólo-para-pruebas el 2026-08-21: la previsualización del
 /// asistente tiene que usar exactamente esta función, porque si la revisión
-/// dice «Marcelo Silva» y el mensaje sale «Marcelo», la revisión no sirve.
+/// dice «Cirilo Marte» y el mensaje sale «Cirilo», la revisión no sirve.
 String resolveWhatsAppTemplateGreetingName(String fullName) {
   final parts = fullName
       .trim()

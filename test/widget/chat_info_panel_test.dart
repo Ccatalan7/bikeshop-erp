@@ -214,7 +214,7 @@ Conversation _supplierConversation() => Conversation(
         customerName: 'Usuario',
         supplierId: 'sup-1',
         supplierName: 'Comercial Ciclo',
-        supplierPhone: '+56934867574',
+        supplierPhone: '+56910012001',
         contactPersonName: 'Fabiola',
         contactPersonId: 'contact-fabiola',
         contactPersonRole: 'Ventas',

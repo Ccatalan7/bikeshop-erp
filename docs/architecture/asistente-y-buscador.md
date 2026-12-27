@@ -463,8 +463,8 @@ que recibirá el cliente con Cancelar y Enviar. Elegir no envía nunca.
   versión rendía el nombre completo en el servidor y el mensaje salía con el
   nombre solo. La regla además no es «la primera palabra» —conserva compuestos
   como «José Luis»—, así que replicarla en TypeScript habría garantizado que
-  algún día divergieran. Verificado: «Marcelo Silva» → «Hola Marcelo»;
-  «Jose Luis Campodónico» → «Hola Jose Luis».
+  algún día divergieran. Verificado: «Cirilo Marte» → «Hola Cirilo»;
+  «Jose Luis Orquézar» → «Hola Jose Luis».
 - El teléfono no viaja al modelo. El servidor informa sólo si existe; el cliente
   lo resuelve al confirmar.
 - Las plantillas viven en `_shared/whatsapp_templates.ts`, compartidas con el
@@ -559,7 +559,7 @@ el nombre del operador, igual que un envío hecho a mano desde el chat.
 aplica la misma `resolveWhatsAppTemplateGreetingName` que al cliente —conserva
 compuestos como «José Luis» y deja fuera el apellido—, en `renderPreview` y en
 `bodyParameters` a la vez, para que revisión y envío no puedan separarse. Queda
-«hablas con Claudio», no «hablas con Claudio Catalán». Cubierto por tres
+«hablas con Ofelia», no «hablas con Ofelia Marte». Cubierto por tres
 pruebas: apellido fuera, compuesto entero, y firma neutra cuando no hay nombre
 resuelto en vez de dejar el hueco en blanco.
 

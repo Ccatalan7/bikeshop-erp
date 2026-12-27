@@ -67,7 +67,7 @@ Invoice _invoice(
 List<CustomerDirectoryEntry> _directory() => buildCustomerDirectory(
       customers: [
         _customer('boris', 'Boris Petrovic'),
-        _customer('german', 'German Brandt', phone: '+56 9 8121 0019'),
+        _customer('german', 'German Brandt', phone: '+56 9 1004 2004'),
         _customer('zoho', 'Abel Importado'),
         _customer('test', 'Test Taller'),
       ],
@@ -226,7 +226,7 @@ void main() {
 
   test('the search finds a customer by phone digits or bike', () {
     final german = _row('german');
-    expect(customerDirectorySearchScore(german, '981210019'), greaterThan(0));
+    expect(customerDirectorySearchScore(german, '910042004'), greaterThan(0));
     expect(
         customerDirectorySearchScore(german, 'marlin brandt'), greaterThan(0));
     expect(customerDirectorySearchScore(german, 'tyax'), 0);

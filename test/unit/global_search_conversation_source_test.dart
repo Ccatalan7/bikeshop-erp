@@ -16,7 +16,7 @@ void main() {
     String? channel = 'whatsapp',
     String? bindingName = 'Martin',
     String? contactName = 'Martin Ibáñez',
-    String? phone = '56977014463',
+    String? phone = '56910082008',
     String counterparty = 'supplier',
   }) =>
       <String, dynamic>{
@@ -75,7 +75,7 @@ void main() {
   });
 
   test('el teléfono también abre el hilo, escrito de dos maneras', () {
-    for (final typed in <String>['56977014463', '+56 9 7701 4463']) {
+    for (final typed in <String>['56910082008', '+56 9 1008 2008']) {
       final outcome = rankGlobalSearch(
         query: GlobalSearchQuery.parse(typed),
         entries: <GlobalSearchEntry>[globalSearchConversationEntry(row())!],

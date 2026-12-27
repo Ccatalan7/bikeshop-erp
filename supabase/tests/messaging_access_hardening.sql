@@ -607,7 +607,7 @@ insert into public.whatsapp_conversation_bindings (
   '9f190001-0000-4000-8000-000000000312',
   '9f190001-0000-4000-8000-000000000611',
   '9f190001-0000-4000-8000-000000000111',
-  '56976431387', '56976431387', 'Messaging Customer A'
+  '56910032003', '56910032003', 'Messaging Customer A'
 );
 
 insert into public.whatsapp_webhook_events (
@@ -622,7 +622,7 @@ insert into public.whatsapp_webhook_events (
   jsonb_build_object(
     'message', jsonb_build_object(
       'id', 'wamid.messaging.secure.quote.1',
-      'from', '56976431387',
+      'from', '56910032003',
       'context', jsonb_build_object(
         'id', 'wamid.messaging.outbound.quote.1'
       ),
@@ -643,7 +643,7 @@ insert into public.whatsapp_webhook_events (
   jsonb_build_object(
     'message', jsonb_build_object(
       'id', 'wamid.messaging.secure.delivery.1',
-      'from', '56976431387',
+      'from', '56910032003',
       'context', jsonb_build_object(
         'id', 'wamid.messaging.outbound.delivery.1'
       ),
@@ -664,7 +664,7 @@ insert into public.whatsapp_webhook_events (
   jsonb_build_object(
     'message', jsonb_build_object(
       'id', 'wamid.messaging.secure.expired.1',
-      'from', '56976431387',
+      'from', '56910032003',
       'context', jsonb_build_object(
         'id', 'wamid.messaging.outbound.expired.1'
       ),
@@ -1922,7 +1922,7 @@ insert into public.whatsapp_webhook_events (
   jsonb_build_object(
     'message', jsonb_build_object(
       'id', 'wamid.messaging.closed.inbound.1',
-      'from', '56976431387'
+      'from', '56910032003'
     )
   )
 );

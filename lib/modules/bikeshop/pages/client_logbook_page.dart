@@ -1075,7 +1075,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     );
   }
 
-  /// «+56 9 8121 0019 · nombre@correo.cl», o lo que falta con su atajo.
+  /// «+56 9 1004 2004 · nombre@correo.cl», o lo que falta con su atajo.
   Widget _contactLine(BuildContext context, ClientRecord record) {
     final theme = Theme.of(context);
     final phone =

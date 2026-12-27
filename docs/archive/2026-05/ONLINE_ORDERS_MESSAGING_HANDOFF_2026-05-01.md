@@ -274,8 +274,7 @@ The specific order that triggered the stale context bug was:
 - Order ID: `233446cd-7f50-4209-90cb-c211e06ce252`
 - Status: `confirmed`
 - Payment status: `paid`
-- Customer: `Claudio Catalan`
-- Phone: `+56976431387`
+- Customer: the owner, in a test order
 - Linked sales invoice ID: `bcd8e79a-d1d3-450c-ad8c-1d50c9581e55`
 - Invoice number: `INV-26-00010`
 - Invoice status: `paid`

@@ -298,15 +298,15 @@ Deno.test("a caller can neither attach a file nor skip the code", async () => {
 // the database queues the document template with the order's one-time code,
 // and the store draws the same PDF the purchasing assistant attaches.
 const supplierOrderBody = {
-  contactName: "Álvaro Curín",
+  contactName: "Óscar Lindón",
   customerId: undefined,
   contextType: "purchase_order",
   contextId: "9f032200-0000-4000-8000-000000000171",
   templateName: "documento_adjunto_v1",
-  caption: "Hola Álvaro, te enviamos el documento adjunto desde Viñabike. Si tienes dudas, responde este mensaje.",
+  caption: "Hola Óscar, te enviamos el documento adjunto desde Viñabike. Si tienes dudas, responde este mensaje.",
   templateComponents: [{
     type: "body",
-    parameters: [{ type: "text", text: "Álvaro" }],
+    parameters: [{ type: "text", text: "Óscar" }],
   }],
   actionType: undefined,
   actionKind: undefined,
@@ -345,7 +345,7 @@ Deno.test("a supplier's morning order travels in the document template with the 
       document: { id: "synthetic-media-id", filename: "pedido_PED-202611-48213.pdf" },
     }],
   });
-  assertEquals((components[1].parameters as { text: string }[])[0].text, "Álvaro");
+  assertEquals((components[1].parameters as { text: string }[])[0].text, "Óscar");
 
   // The supplier's chat keeps the PDF that left, not a text.
   const persisted = patches.at(-1)!;

@@ -32,8 +32,8 @@ void main() {
   test('finds a Chilean phone regardless of formatting', () {
     expect(
       ConversationSearch.matches(
-        ConversationSearch.normalize('976431387'),
-        ['+56 9 7643 1387'],
+        ConversationSearch.normalize('910032003'),
+        ['+56 9 1003 2003'],
       ),
       isTrue,
     );

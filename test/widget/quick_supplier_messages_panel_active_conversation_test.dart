@@ -54,7 +54,7 @@ void main() {
         contextHint: const ConversationContextHint(
           supplierId: 'supplier-derman',
           supplierName: 'Derman',
-          supplierPhone: '+56 9 2749 7948',
+          supplierPhone: '+56 9 1006 2006',
           contactPersonName: 'Derman',
           purchaseInvoiceId: 'purchase-10068',
           purchaseInvoiceNumber: '10068',
@@ -143,7 +143,7 @@ class _DermanPurchaseService extends PurchaseService {
     id: 'supplier-derman',
     tenantId: 'tenant-a',
     name: 'Derman',
-    phone: '+56 9 2749 7948',
+    phone: '+56 9 1006 2006',
     createdAt: DateTime.utc(2026, 1, 1),
     updatedAt: DateTime.utc(2026, 1, 1),
   );

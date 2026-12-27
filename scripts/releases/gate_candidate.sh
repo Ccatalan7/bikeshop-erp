@@ -88,6 +88,7 @@ if [[ -z "$run_id" ]]; then
   if [[ "$base" != "$head_sha" ]]; then
     bash "$here/check_public_history.sh" "$base..$head_sha"
     gitleaks git --no-banner --redact --log-opts="$base..$head_sha"
+    bash "$here/check_personal_data.sh"
   fi
 
   tag="candidate-${head_sha:0:12}"

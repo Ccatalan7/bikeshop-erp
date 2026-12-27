@@ -775,7 +775,7 @@ class BankReconciliationRowDraft {
   /// A manual choice counts once its operations add up to the movement; the
   /// matcher's own proposals already carry their checked difference.
   /// What the operations chosen by hand leave of the movement, when it is
-  /// more than the fee tolerance: Carlos Sánchez paid his $7.000 sale and
+  /// more than the fee tolerance: a customer paid their $7.000 sale and
   /// $11.000 nobody registered in one $18.000 transfer. Null when they add
   /// up, exceed it, or the association is not a manual one.
   int? get associationRemainderClp {
@@ -823,7 +823,7 @@ class BankSplitPartDraft {
   final int? amountClp;
   final String description;
 
-  /// Who an expense part was paid to (Pedro Madrid, the municipality).
+  /// Who an expense part was paid to (a person, the municipality).
   final String? supplierId;
 
   /// On an expense account: booked as a paid expense, not a journal line.

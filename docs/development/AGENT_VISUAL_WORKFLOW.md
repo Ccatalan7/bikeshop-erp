@@ -919,7 +919,7 @@ scripts/dev/app_control.sh tap --label "Nóminas" --index 0
 Abrir un chat en la app de prueba lo marca leído **para todo el equipo**: la
 app corre contra producción y el contador «sin leer» del coworker se apaga.
 Para mirar la franja del trabajo (B2.2) se eligió un chat cuyo último mensaje
-era nuestro (Juan Segel, Alvaro Barbosa) y se dejó sin abrir el que tenía «1
+era nuestro y se dejó sin abrir el que tenía «1
 sin leer». En la lista, un chat fuera de pantalla no es tocable: se hace
 `scroll` en píxeles del frame hasta que `find --label` lo encuentre.
 
@@ -970,8 +970,8 @@ un trabajo nuevo y se descarta:
 scripts/dev/app_control.sh tap --label "Nuevo trabajo" --index 0
 scripts/dev/app_control.sh tap --label "Seleccionar cliente"
 # click en el buscador (píxeles del shot), `read` hasta ver [campo con foco]
-scripts/dev/app_control.sh type "Nicolta"      # el segundo Paul Nicolta tiene bicis
-scripts/dev/app_control.sh tap --label "Paul Nicolta" --index 1
+scripts/dev/app_control.sh type "Marte"        # el segundo Cirilo Marte tiene bicis
+scripts/dev/app_control.sh tap --label "Cirilo Marte" --index 1
 scripts/dev/app_control.sh tap --label "Productos y Servicios"
 # agregar las líneas AHORA, antes de cualquier bici
 scripts/dev/app_control.sh tap --label "Seleccione una bicicleta"
@@ -983,7 +983,7 @@ scripts/dev/app_control.sh tap --label "Bicicleta General"   # en 430 px; en esc
 
 - **Las líneas van antes que las bicis.** General vacía no tiene pestaña; lo
   que se agrega sin bici queda suelto y pasa a General al elegir la primera.
-- **`type` se come los espacios**: «Paul Nicolta» llegó como «PaulNicolta» y
+- **`type` se come los espacios**: «Cirilo Marte» llegó como «CiriloMarte» y
   el buscador no halló a nadie. Se busca una sola palabra.
 - **El buscador de trabajos busca dentro del alcance elegido**: con
   «Trabajos: Activos» un entregado (PG-00187) no aparece. Se cambia a

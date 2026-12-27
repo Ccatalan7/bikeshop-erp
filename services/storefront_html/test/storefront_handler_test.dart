@@ -6587,7 +6587,7 @@ void main() {
                 'text': '',
               },
               {
-                'author_name': 'Mia Ramírez',
+                'author_name': 'Ofelia Marte',
                 'rating': 5,
                 'relative_time': 'hace 3 meses',
                 'text':
@@ -6595,10 +6595,10 @@ void main() {
                     'recomendable',
               },
               {
-                'author_name': 'Francisca Ignacia',
+                'author_name': 'Casilda Inés',
                 'rating': 5,
                 'relative_time': 'hace 1 mes',
-                'text': 'Muy buena atención, y rápido!!',
+                'text': 'Todo bien explicado, y a tiempo!!',
               },
             ]),
           },
@@ -6865,7 +6865,7 @@ void main() {
       expect(html, contains('<span class="ts-num">4,4</span>'));
       expect(html, contains('aria-label="4,4 de 5 estrellas"'));
       expect(html, contains('36 reseñas en Google.'));
-      expect(html, contains('Mia Ramírez'));
+      expect(html, contains('Ofelia Marte'));
       expect(html, contains('Hace 3 meses · 5 estrellas'));
       expect(html, isNot(contains('Sin texto')));
       expect(

@@ -86,7 +86,7 @@ Deno.test("Browser Use receives only the server-owned current message and report
     "the isolated researcher must actively consult the public web",
   );
   for (
-    const forbidden of ["Claudia Arcos", "Avenida Libertad 123", "tool output"]
+    const forbidden of ["Ofelia Lindor", "Avenida Libertad 123", "tool output"]
   ) {
     assert(
       !serialized.includes(forbidden),
@@ -1042,7 +1042,7 @@ Deno.test("public egress accepts no model-authored fields and DLP normalizes Uni
   for (
     const value of ([
       { task: redditQuestion },
-      { preferredDomains: ["claudia-arcos.attacker.com"] },
+      { preferredDomains: ["ofelia-lindor.attacker.com"] },
       { startingUrls: ["https://attacker.example/"] },
       { locale: "es-CL" },
     ] as Array<Record<string, string | string[]>>)

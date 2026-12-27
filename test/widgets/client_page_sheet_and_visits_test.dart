@@ -106,10 +106,10 @@ void main() {
         widget is TextField &&
         widget.controller ==
             host.currentState!.controllers[ClientDataField.phone]);
-    await tester.enterText(phone, '981210019');
+    await tester.enterText(phone, '910042004');
     await tester.pump();
     expect(find.text('Nuevo'), findsOneWidget);
-    expect(host.currentState!.draft!.changes, {'phone': '+56 9 8121 0019'});
+    expect(host.currentState!.draft!.changes, {'phone': '+56 9 1004 2004'});
 
     await tester.tap(find.byTooltip('Deshacer cambio de Teléfono'));
     await tester.pump();

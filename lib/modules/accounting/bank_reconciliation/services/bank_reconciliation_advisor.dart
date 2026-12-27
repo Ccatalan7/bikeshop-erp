@@ -606,9 +606,8 @@ class BankReconciliationAdvisor {
   }
 
   /// The same person has an operation by transfer, near the date and for
-  /// another amount, that no movement explains: Carlos Sánchez sent $18.000
-  /// on 7 July, the day his $7.000 sale was recorded as a transfer that
-  /// never arrived.
+  /// another amount, that no movement explains: a customer sent $18.000 the
+  /// day their $7.000 sale was recorded as a transfer that never arrived.
   BankReconciliationCandidate? _samePartyCandidate(
     BankStatementMovement movement,
     List<BankReconciliationCandidate> candidates,

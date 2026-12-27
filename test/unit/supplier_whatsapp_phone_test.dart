@@ -8,28 +8,28 @@ void main() {
     expect(
       supplierWhatsAppPhone(
         phone: '+56225200600',
-        salesRepPhone: '+56988182352',
+        salesRepPhone: '+56910072007',
       ),
-      '+56988182352',
+      '+56910072007',
     );
     expect(
-      supplierWhatsAppPhone(phone: null, salesRepPhone: '+56995082698'),
-      '+56995082698',
+      supplierWhatsAppPhone(phone: null, salesRepPhone: '+56910102010'),
+      '+56910102010',
     );
   });
 
   test('sin vendedor con número, el Teléfono de la ficha es el respaldo', () {
     expect(
-      supplierWhatsAppPhone(phone: '+56934867574', salesRepPhone: null),
-      '+56934867574',
+      supplierWhatsAppPhone(phone: '+56910012001', salesRepPhone: null),
+      '+56910012001',
     );
     expect(
-      supplierWhatsAppPhone(phone: '+56934867574', salesRepPhone: '  '),
-      '+56934867574',
+      supplierWhatsAppPhone(phone: '+56910012001', salesRepPhone: '  '),
+      '+56910012001',
     );
     expect(
-      supplierWhatsAppPhone(phone: '+56934867574', salesRepPhone: '123'),
-      '+56934867574',
+      supplierWhatsAppPhone(phone: '+56910012001', salesRepPhone: '123'),
+      '+56910012001',
     );
   });
 
@@ -46,19 +46,19 @@ void main() {
   });
 
   test('usable es tener al menos 8 dígitos, con cualquier formato', () {
-    expect(supplierPhoneIsUsable('+56 9 3486 7574'), isTrue);
+    expect(supplierPhoneIsUsable('+56 9 1001 2001'), isTrue);
     expect(supplierPhoneIsUsable('9348-6757'), isTrue);
     expect(supplierPhoneIsUsable('1234567'), isFalse);
     expect(supplierPhoneIsUsable(null), isFalse);
-    expect(supplierPhoneDigits('+56 (9) 3486-7574'), '56934867574');
+    expect(supplierPhoneDigits('+56 (9) 1001-2001'), '56910012001');
   });
 
   group('supplierThreadPhoneDiffers', () {
     test('el hilo viejo con el vendedor anterior difiere del registrado', () {
       expect(
         supplierThreadPhoneDiffers(
-          threadPhone: '+56988155152',
-          registeredPhone: '+56 9 3486 7574',
+          threadPhone: '+56910022002',
+          registeredPhone: '+56 9 1001 2001',
         ),
         isTrue,
       );
@@ -67,8 +67,8 @@ void main() {
     test('el mismo número en distinto formato no difiere', () {
       expect(
         supplierThreadPhoneDiffers(
-          threadPhone: '56934867574',
-          registeredPhone: '+56 9 3486 7574',
+          threadPhone: '56910012001',
+          registeredPhone: '+56 9 1001 2001',
         ),
         isFalse,
       );
@@ -77,12 +77,12 @@ void main() {
     test('sin dos números usables no hay diferencia que declarar', () {
       expect(
         supplierThreadPhoneDiffers(
-            threadPhone: null, registeredPhone: '+56934867574'),
+            threadPhone: null, registeredPhone: '+56910012001'),
         isFalse,
       );
       expect(
         supplierThreadPhoneDiffers(
-            threadPhone: '+56934867574', registeredPhone: '123'),
+            threadPhone: '+56910012001', registeredPhone: '123'),
         isFalse,
       );
     });
@@ -94,9 +94,9 @@ void main() {
         supplierContactPersonName(
           supplierName: 'Comercial Ciclo',
           bindingContactName: 'Fabiola',
-          threadPhone: '56988155152',
+          threadPhone: '56910022002',
           salesRepName: 'Victor',
-          salesRepPhone: '+56934867574',
+          salesRepPhone: '+56910012001',
         ),
         'Fabiola',
       );
@@ -109,9 +109,9 @@ void main() {
         supplierContactPersonName(
           supplierName: 'Comercial Ciclo',
           bindingContactName: 'Comercial Ciclo',
-          threadPhone: '56934867574',
+          threadPhone: '56910012001',
           salesRepName: 'Victor',
-          salesRepPhone: '+56934867574',
+          salesRepPhone: '+56910012001',
         ),
         'Victor',
       );

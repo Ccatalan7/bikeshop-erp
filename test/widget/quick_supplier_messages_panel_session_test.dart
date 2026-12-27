@@ -247,7 +247,7 @@ class _WarmPurchaseService extends PurchaseService {
       id: 'supplier-droppbike',
       tenantId: tenantId,
       name: 'Droppbike',
-      phone: '+56 9 5510 7441',
+      phone: '+56 9 1012 2012',
       createdAt: DateTime(2026, 1, 1),
       updatedAt: DateTime(2026, 1, 1),
     ),

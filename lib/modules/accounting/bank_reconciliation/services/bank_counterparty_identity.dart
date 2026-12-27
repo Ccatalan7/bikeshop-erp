@@ -30,11 +30,11 @@ class BankIdentityMatch {
 
 /// Compares the names a Chilean bank statement prints with ERP names.
 ///
-/// Banco de Chile prints the holder's legal name, reorders it ("Bravo
-/// Espinoza Carolina Antonia" for "Carolina Bravo"), inserts the channel
+/// Banco de Chile prints the holder's legal name, reorders it ("Marte
+/// Lindor Ofelia Casilda" for "Ofelia Marte"), inserts the channel
 /// ("Internet"), truncates it ("Comercializadora Bicicletas Univer") and
-/// drops accents. People also misspell names in the ERP ("Natero" for
-/// "Nattero"). The comparison is therefore token based, order free,
+/// drops accents. People also misspell names in the ERP ("Orqueza" for
+/// "Orquezza"). The comparison is therefore token based, order free,
 /// prefix tolerant for truncation and edit-distance tolerant for spelling.
 class BankCounterpartyIdentity {
   const BankCounterpartyIdentity._();

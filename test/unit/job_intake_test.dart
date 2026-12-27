@@ -172,8 +172,8 @@ void main() {
   });
 
   test('sin celular es lo mismo que dice la base: un teléfono sin dígitos', () {
-    expect(jobIntakeHasReachablePhone('+56 9 2746 2989'), isTrue);
-    expect(jobIntakeHasReachablePhone('56950030277'), isTrue);
+    expect(jobIntakeHasReachablePhone('+56 9 1020 2020'), isTrue);
+    expect(jobIntakeHasReachablePhone('56910092009'), isTrue);
     expect(jobIntakeHasReachablePhone(null), isFalse);
     expect(jobIntakeHasReachablePhone(''), isFalse);
     expect(jobIntakeHasReachablePhone('  '), isFalse);
