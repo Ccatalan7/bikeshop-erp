@@ -171,7 +171,7 @@ jobs:
       zip_name: ${{ steps.meta.outputs.zip_name }}
 
     steps:
-      # Una máquina de GitHub quedó 25 minutos bajando el código, que toma
+      # Una máquina de GitHub puede quedar pegada en este paso, que toma
       # segundos (2026-12-28): con tope y un segundo intento sigue sola.
       - name: Check out repository
         id: source
@@ -389,6 +389,9 @@ jobs:
       contents: write
 
     steps:
+      # La historia pesa 1 GB y bajarla entera colgó dos máquinas de GitHub la
+      # misma noche (2026-12-28). Así son 90 MB: los archivos viejos se piden
+      # cuando hacen falta. Con tope, y si falla se baja completa.
       - name: Check out release verification material
         id: source
         continue-on-error: true
@@ -397,6 +400,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          filter: blob:none
 
       - name: Check out release verification material, second try
         if: ${{ steps.source.outcome != 'success' }}

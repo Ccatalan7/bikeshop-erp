@@ -366,6 +366,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up Node for release notes
         uses: actions/setup-node@v4

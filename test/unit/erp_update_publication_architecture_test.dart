@@ -355,8 +355,8 @@ void main() {
     expect(macosPublisher, contains("grep -Fq 'was not acquired by Runner'"));
   });
 
-  // El 2026-12-28 una máquina de GitHub quedó 25 minutos en un paso que toma
-  // segundos, y el tope del trabajo era una hora.
+  // El 2026-12-28 dos máquinas de GitHub se colgaron bajando 1 GB de historia:
+  // la de Android, 25 minutos.
   test('a source download that hangs is cut short and tried again', () {
     for (final (workflow, step, times) in [
       (androidWorkflow, 'Check out the exact release source', 1),
@@ -371,6 +371,9 @@ void main() {
           r"        if: ${{ steps.source.outcome != 'success' }}";
       expect(first.allMatches(workflow), hasLength(times), reason: step);
       expect(second.allMatches(workflow), hasLength(times), reason: step);
+    }
+    for (final workflow in [androidWorkflow, macosWorkflow]) {
+      expect(workflow, contains('fetch-depth: 0\n          filter: blob:none'));
     }
   });
 

@@ -5,6 +5,7 @@
   "scope": "internal",
   "platforms": [
     "macos",
+    "windows",
     "android"
   ],
   "module": "general",
@@ -14,15 +15,23 @@
   "evidence": [
     {
       "path": ".github/workflows/android-release.yml",
-      "sha256": "337c7ca1e11252abb6496201f1498d4b7ec9082fc4e5de91581ec5128716271d"
+      "sha256": "6d3b12c32b4ee6121ca023bf57a87726610ff81133ec884260caef1c611814be"
     },
     {
       "path": ".github/workflows/macos-release.yml",
-      "sha256": "4fd8cafc62554d68092019c472212e6a6db9436b8167b00d16207a1b1cfc9de6"
+      "sha256": "0bc79ff75f203143a053dd6dbf1dc60e895b9977de0a48f8d9fb69266982aca8"
+    },
+    {
+      "path": ".github/workflows/release-records.yml",
+      "sha256": "304e01b64fa9221b96a981441784ffb6dbc4d1e4136157de387a9c500cb20d62"
+    },
+    {
+      "path": ".github/workflows/windows-release.yml",
+      "sha256": "2e8f6401435f39ce057826608b60f9345e0c253b7338726d96a71d08e5a2586d"
     },
     {
       "path": "test/unit/erp_update_publication_architecture_test.dart",
-      "sha256": "d1b56e2005669c6edfca163396ef464849fb7005143862d6ba2a7ffcfe7a10e4"
+      "sha256": "6496cde43ebc174c6508af62f03e874d926570cbd23572a6ac15969da251622e"
     }
   ]
 }

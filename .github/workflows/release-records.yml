@@ -24,8 +24,11 @@ jobs:
     steps:
       - name: Check out complete history
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        # Every commit, and the old files only when a check asks for them:
+        # 90 MB instead of 1 GB, which hung this job on 2026-12-28.
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
