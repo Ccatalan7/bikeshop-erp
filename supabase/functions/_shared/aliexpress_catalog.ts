@@ -256,6 +256,25 @@ export function readTracking(envelope: Row): Row[] {
   });
 }
 
+/**
+ * La forma de una respuesta, sin lo que dice: sus claves, los tipos y sólo
+ * cifras cortas, monedas y sí o no. AliExpress cambia sus respuestas sin
+ * avisar, y con esto se corrige un lector sin guardar ninguna.
+ */
+export function shapeOf(value: unknown, depth = 8): unknown {
+  if (Array.isArray(value)) return value.length ? [shapeOf(value[0], depth - 1), value.length] : [];
+  if (value !== null && typeof value === "object") {
+    return depth <= 0 ? "{}" : Object.fromEntries(
+      Object.entries(value).slice(0, 80).map(([key, entry]) => [key, shapeOf(entry, depth - 1)]),
+    );
+  }
+  if (value === null || typeof value === "boolean") return value;
+  const text = String(value);
+  return /^-?\d{1,6}([.,]\d{1,4})?$|^(true|false)$|^[A-Z]{3}$/.test(text)
+    ? value
+    : `${typeof value}:${text.length}`;
+}
+
 /** De a pocas a la vez, en orden, sin que una falla detenga a las otras. */
 async function each<T>(entries: T[], width: number, work: (entry: T) => Promise<void>) {
   const queue = [...entries];
@@ -279,19 +298,27 @@ export async function readAliExpress(
   {
     deadline = Date.now() + 110_000,
     pause = (ms: number) => new Promise((go) => setTimeout(go, ms)),
+    look = (_method: string, _shape: unknown) => {},
   } = {},
 ): Promise<{ quotes: number; orders: number; failed: number; error: string | null }> {
   const tally = { quotes: 0, orders: 0, failed: 0, error: null as string | null };
   let stopped = false;
+  const seen = new Set<string>();
   const ask = async (method: string, params: Record<string, string>) => {
     if (stopped || Date.now() > deadline) throw new AliExpressError("out_of_time");
+    let answer: Row;
     try {
-      return await callAliExpress(method, params, app, accessToken, request);
+      answer = await callAliExpress(method, params, app, accessToken, request);
     } catch (error) {
       if (!(error instanceof AliExpressError) || !error.temporary) throw error;
       await pause(1_500);
-      return await callAliExpress(method, params, app, accessToken, request);
+      answer = await callAliExpress(method, params, app, accessToken, request);
     }
+    if (!seen.has(method)) {
+      seen.add(method);
+      look(method, shapeOf(answer));
+    }
+    return answer;
   };
   const failure = (error: unknown): string => {
     const code = error instanceof AliExpressError ? error.code : "unreadable";

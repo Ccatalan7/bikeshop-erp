@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/fake_ali_account_service.dart';
 import '../support/fake_cash_ahead_service.dart';
 import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
@@ -79,6 +81,8 @@ void main() {
             supplierId: supplier,
             controller: c,
             cashService: FakeCashAheadService(),
+            aliAccount: FakeAliAccountService(
+                const {'state': 'none', 'can_connect': true}),
             includeWorkspaceShell: false)));
     await tester.pumpAndSettle();
   }
@@ -90,6 +94,7 @@ void main() {
       testWidgets(name, (tester) async {
         await pump(tester, phone: phone, brightness: brightness);
         expect(find.text('Carro de AliExpress'), findsOneWidget);
+        expect(find.text('Conectar'), findsOneWidget);
         expect(find.text('Ya hay para más de un año'), findsOneWidget);
         expect(find.text('Sacar los tres'), findsOneWidget);
         expect(find.text('Ya lo pedí'), findsNothing);
@@ -104,6 +109,37 @@ void main() {
       });
     }
   }
+
+  testWidgets('el total es lo que se paga, con o sin IVA aparte',
+      (tester) async {
+    for (final (supplier, shown, label) in [
+      ('ali', r'$10.000', 'Este pedido'),
+      ('norte', r'$11.900', 'Este pedido, con IVA'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, supplier: supplier);
+      await c.removeLines(
+          [for (final o in c.orders) ...o.added.where((l) => l.quantity > 0)]);
+      await c.saveChoice(StockCartLine(
+          kind: 'product',
+          supplierId: supplier,
+          productId: 'p-1',
+          buy: StockNeedBuy(
+              productId: 'p-1',
+              name: 'Pieza de prueba',
+              supplierId: supplier,
+              cost: 5000),
+          quantity: 2));
+      await tester.pumpAndSettle();
+      // El total grande, el subtotal, la línea y el presupuesto dicen lo mismo.
+      expect(find.text(shown), findsNWidgets(4), reason: supplier);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('purchase-budget')),
+              matching: find.text(label)),
+          findsOneWidget);
+    }
+  });
 
   testWidgets(
       'un paquete se edita en unidades físicas y sacar los tres es conjunto',
@@ -125,6 +161,8 @@ void main() {
       (tester) async {
     await pump(tester, phone: true, supplier: 'norte');
     expect(find.text('Carro vacío'), findsOneWidget);
+    expect(find.text('Conectar'), findsNothing,
+        reason: 'La cuenta va sólo en su carro');
     await tester.tap(find.text('Agregar al carro'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'terminal');

@@ -105,12 +105,9 @@ class StockCartLine {
     return price * (quantity / pack) + shipping.toDouble();
   }
 
+  /// Sin IVA. Una publicación no lo cobra aparte: su precio es el final.
   double? get net {
-    if (isListing) {
-      return currency == 'CLP' && listedTotal != null
-          ? listedTotal! / 1.19
-          : null;
-    }
+    if (isListing) return currency == 'CLP' ? listedTotal : null;
     final cost = buy?.cost;
     return cost == null || cost <= 0 ? null : cost * quantity;
   }

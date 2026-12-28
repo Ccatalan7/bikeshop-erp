@@ -75,11 +75,15 @@ class StockOrder {
     this.jobs = const [],
     this.added = const [],
     this.chatId,
+    this.noTax = false,
   });
 
   final String supplierId;
   final String supplier;
   final String? chatId;
+
+  /// El proveedor no cobra IVA aparte: el costo ya es lo que se paga.
+  final bool noTax;
 
   /// Lo que esperan los trabajos. Va primero: hay una bicicleta detenida.
   final List<StockOrderJobLine> jobs;
@@ -129,6 +133,24 @@ class StockOrder {
       lines.fold(0.0, (sum, line) => sum + line.net) +
       _included.fold(0.0, (sum, line) => sum + line.net) +
       added.fold(0.0, (sum, line) => sum + (line.net ?? 0));
+
+  /// Lo que se paga por un costo neto de este proveedor.
+  double paid(double net) => noTax ? net : net * 1.19;
+
+  /// Lo que se paga por una línea. El precio publicado ya es el final.
+  double? paidFor(StockCartLine line) => switch (line.net) {
+        null => null,
+        final net => line.isListing ? net : paid(net),
+      };
+
+  /// Lo que se paga por el pedido entero.
+  double get payable =>
+      lines.fold(0.0, (sum, line) => sum + paid(line.net)) +
+      _included.fold(0.0, (sum, line) => sum + paid(line.net)) +
+      added.fold(0.0, (sum, line) => sum + (paidFor(line) ?? 0));
+
+  static int payableOf(List<StockOrder> orders) =>
+      orders.fold(0.0, (sum, order) => sum + order.payable).round();
 
   /// Cuántos de cada producto: lo de un trabajo y lo que es para tener se piden
   /// juntos.
@@ -645,6 +667,7 @@ class StockNeedsController extends ChangeNotifier {
                   : buyOf(bySupplier[supplierId]!.first)?.supplier) ??
               'Proveedor',
           chatId: needs.supplier(supplierId)?.chatId,
+          noTax: supplier(supplierId)?.noTax ?? false,
           jobs: jobLines[supplierId] ?? const [],
           added: additions[supplierId] ?? const [],
           lines: [
@@ -666,28 +689,29 @@ class StockNeedsController extends ChangeNotifier {
     return orders;
   }
 
-  /// Primera fila en que la misma cuenta del panel da «No alcanza», con IVA.
+  /// Primera fila en que la misma cuenta del panel da «No alcanza», en lo que
+  /// se paga: con IVA, salvo a quien no lo cobra aparte.
   /// Los repuestos de trabajos y lo elegido fuera de la lista ya cuentan.
   /// Sin costo conocido no hay un corte fiable.
   static String? firstOverBudget(
     List<StockOrder> orders,
     List<StockNeed> ranked,
-    bool Function(int totalWithTax) isShort,
+    bool Function(int payable) isShort,
   ) {
     final costs = <String, double>{};
     var committed = 0.0;
     for (final order in orders) {
       if (!order.hasTotal) return null;
       for (final l in order.added) {
-        committed += l.net!;
+        committed += order.paidFor(l)!;
       }
       for (final job in order._included) {
         if (job.net <= 0) return null;
-        committed += job.net;
+        committed += order.paid(job.net);
       }
       for (final line in order.lines) {
         if (line.net <= 0) return null;
-        costs[line.need.key] = line.net;
+        costs[line.need.key] = order.paid(line.net);
       }
     }
     final keys = ranked.map((n) => n.key).toSet();
@@ -698,12 +722,10 @@ class StockNeedsController extends ChangeNotifier {
       final cost = costs[need.key];
       if (cost == null) continue;
       committed += cost;
-      if (isShort(withTax(committed))) return need.key;
+      if (isShort(committed.round())) return need.key;
     }
     return null;
   }
-
-  static int withTax(double net) => (net * 1.19).round();
 
   /// Siempre, a veces o a pedido, y su mínimo. Devuelve el error si no se
   /// guardó.

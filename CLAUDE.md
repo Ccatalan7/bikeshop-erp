@@ -32,6 +32,7 @@ before the first command of a task, not to restate it.
 | **Llegó la caja** (ingresar lo que manda un proveedor: lo pedido contra lo que viene, la compra, su pago y el stock de una vez) | `docs/architecture/supplier-box-contract.md` |
 | **Una guía para el equipo** (el botón «Guía de…», las pantallas que muestra), o cambiar una pantalla que sale en una | `docs/guides/README.md`: se corrige en la misma tarea y hay pruebas que lo exigen |
 | **Las fotos con que se ingresa una bici** (cámara guiada, lectura de los datos, imagen de catálogo) | `docs/architecture/bike-photo-intake-contract.md` |
+| **AliExpress por la vía oficial** (autorizar la cuenta, renovarla, leer precio, stock, envío y pedidos) | `docs/architecture/aliexpress-connection-contract.md` |
 | **El repuesto que espera un trabajo** (por pedir, pedido, en camino, llegó; qué se le dijo al cliente; REPUESTOS) | `docs/architecture/job-parts-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |

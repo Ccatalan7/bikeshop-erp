@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "aliexpress-cart-shows-what-is-paid",
+  "kind": "fix",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "El carro de AliExpress dice lo que se paga",
+  "summary": "Sumaba 19 % de IVA a precios que ya eran los finales, y el pedido parecía más caro de lo que cuesta. Ahora el IVA se suma sólo a los proveedores que lo cobran aparte.",
+  "items": [
+    "El total, cada línea, el presupuesto y la marca de «No alcanza» usan la misma cuenta.",
+    "«Conectar», en ese carro, autoriza la cuenta con que se compra. La contraseña se escribe en AliExpress."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "2b68b6f61a5b79d8a337a7e8eeb95871770650a9e18a58e7c844e2aa2d8c2a1c"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart.dart",
+      "sha256": "aee553d4e796d6683645857d8cff2e0ccca929b64243dfed3dac21fd5c4a4087"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "3df029e278d1c11fc03cc437409fb28d53b8838b7d4dc4e3203ddde86be480e7"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_cart_page.dart",
+      "sha256": "10decd505e71101b326f44020d87cd41308edd44732743ec6dfca6d030c4356f"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "11208d06095164c514aa63893d7bdfa50a64da54c290df20b016c8c892d5c8a6"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "e4e845b0dd6b4f0cd8ae9df8fe2a143a32f5f02fc9b13a712e0363f7ed12fece"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_account_strip.dart",
+      "sha256": "d604046ce3682966469ba3455edfff766376678df24eaf7bfd8736ecf1153e7d"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "883b69b14941b4b191a6ad443ae519881639509548452943fc6521f88769f63f"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "cc33028e1a57ff8d2a18e79569d9d076a6cd58a58d537b568d209eaa625c9628"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "44365eae4ac260befde83ff689bbe828670f1b6bbbf4fb019a6e2c3312a71dfa"
+    }
+  ]
+}

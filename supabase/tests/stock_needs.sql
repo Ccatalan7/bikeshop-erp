@@ -130,9 +130,9 @@ select '5e7e0000-0000-4000-8000-000000000001', 'V-' || m, 'paid', now() - m * in
 insert into public.sales_invoices (tenant_id, invoice_number, status, date, items, voided_at) values
   ('5e7e0000-0000-4000-8000-000000000001', 'V-anulada', 'cancelled', now(), '[{"product_id":"5e7e0000-0000-4000-8000-000000000108","quantity":50}]', now()),
   ('5e7e0000-0000-4000-8000-000000000001', 'V-vieja', 'paid', now() - interval '2 years', '[{"product_id":"5e7e0000-0000-4000-8000-000000000108","quantity":50}]', null);
-insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, total, status, date, created_at) values
-  ('5e7e0000-0000-4000-8000-000000000041', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000031', 'C-1', 1, 'paid', now() - interval '40 days', now()),
-  ('5e7e0000-0000-4000-8000-000000000042', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000032', 'C-2', 1, 'received', now() - interval '20 days', now());
+insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, total, status, date, created_at, tax_treatment) values
+  ('5e7e0000-0000-4000-8000-000000000041', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000031', 'C-1', 1, 'paid', now() - interval '40 days', now(), 'tax_included'),
+  ('5e7e0000-0000-4000-8000-000000000042', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000032', 'C-2', 1, 'received', now() - interval '20 days', now(), 'tax_included');
 insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, product_id, description, quantity, unit_cost, net_amount) values
   ('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000041', 1, '5e7e0000-0000-4000-8000-000000000101', 'Cámara Uno', 10, 2700, 27000),
   ('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000042', 1, '5e7e0000-0000-4000-8000-000000000102', 'Cámara Dos', 10, 2900, 29000),
@@ -258,8 +258,8 @@ update public.messages set created_at = now() - interval '4 days' where conversa
 set local session_replication_role = origin;
 select is(pg_temp.viene(), '6 0', 'a los cinco días, sí');
 set local session_replication_role = replica;
-insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, date, status) values
-  ('5e7e0000-0000-4000-8000-000000000071', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000031', 'P-77', now() - interval '1 day', 'received');
+insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, date, status, tax_treatment) values
+  ('5e7e0000-0000-4000-8000-000000000071', '5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000031', 'P-77', now() - interval '1 day', 'received', 'tax_included');
 set local session_replication_role = origin;
 select is(pg_temp.viene(), '0 7', 'con su factura ingresada manda el stock');
 -- Sin chat (una compra afuera) se espera más, y otra factura no la cierra.
@@ -705,6 +705,20 @@ select ok((select i->>'detail' ~ 'Fichas del grupo: [^;]+ \(-?[0-9]+\); [^;]+ \(
 select ok((select i->>'detail' like '%. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir.%'
              from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
             where i->>'need' = 'Cámara 29, válvula auto'), 'con una ficha bajo cero propone contar antes de pedir (20261220141000)');
+-- Sin IVA aparte lo dice en su renglón, y sólo de ese proveedor (20261228090000).
+create function pg_temp.sin_iva() returns text language sql as $$
+  select string_agg(distinct i->>'supplierName', ', ')
+    from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'to_order',20)->'items') i
+   where i->>'detail' like '%. Ese costo es lo que se paga: no lleva IVA aparte%' $$;
+select is(pg_temp.sin_iva(), null, 'con IVA no se advierte nada');
+savepoint sin_iva;
+set local session_replication_role = replica;
+update public.purchase_invoices set tax_treatment = 'no_tax'
+ where tenant_id = '5e7e0000-0000-4000-8000-000000000001'
+   and supplier_id = (select id from public.suppliers where tenant_id = '5e7e0000-0000-4000-8000-000000000001' and name = 'Distribuidora Norte');
+set local session_replication_role = origin;
+select is(pg_temp.sin_iva(), 'Distribuidora Norte', 'el asistente sabe que ese costo ya es lo que se paga');
+rollback to sin_iva;
 select is((select jsonb_agg(i->>'key' order by ord)
              from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001',null,now()) t
             cross join lateral jsonb_array_elements(t.data->'needs') with ordinality x(i,ord) where t.kind = 'stock_buy'),

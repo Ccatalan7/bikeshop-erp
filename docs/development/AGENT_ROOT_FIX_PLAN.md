@@ -3459,8 +3459,24 @@ app y volvió con una versión vieja; se supo por los registros del servidor, qu
 instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
 atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
+**R-213 · Una caja de AliExpress recibida por «Llegó la caja» quedaría con un IVA que no existe (2026-12-28, abierto; todavía
+no puede pasar).** `supplier_order_receive_v1` divide el total por 1,19 y registra `tax_included`; las compras de AliExpress se
+registran sin IVA. Hoy ningún pedido de AliExpress entra por ahí: 0 filas en `supplier_orders`. → Antes de conectar sus pedidos
+con esa pantalla, que tome el IVA del proveedor como el carro (`no_tax` de `stock_cart_suppliers_internal`), y probarlo con el
+asiento.
+
+**R-214 · Cuánto pedirle a AliExpress sale de un plazo supuesto (2026-12-28, abierto).** `stock_supplier_cycles` le da 30 días
+entre pedidos y 14 de demora, y nadie lo decidió: los dos últimos intervalos fueron 47 y 46 días. Con un plazo corto se propone
+de menos. → Medir la demora con el seguimiento de los pedidos que lee la vía oficial, y proponer el plazo medido.
+
 ### Cerrado
 
+- 2026-12-28 · **R-212: el carro de AliExpress sumaba un IVA que no se paga.** Decía $115.191 donde se pagan $96.799. El costo
+  de una compra se guarda neto cuando el proveedor cobra IVA aparte y entero cuando no, y el carro, el panel, el corte de «No
+  alcanza» y el presupuesto multiplicaban todo por 1,19. Ahora la base dice de cada proveedor si su última compra recibida
+  lo cobró aparte (`no_tax`, `20261228090000`), y el asistente lo dice en el renglón. **Lo que se encontró de paso:** la
+  columna `tax_treatment` nace en `no_tax`; una compra creada sin decirlo parece sin IVA. Las 28 que lo dicen en producción
+  son ciertas: AliExpress y cuatro compras chicas a otros dos.
 - 2026-12-28 · **R-45, R-94 y R-102: un trabajo podía decir dos estados.** Está escrito dos veces, el elegido (`status_id`) y
   su código en texto (`status`), y nada exigía que calzaran: cinco no calzaban, entre ellos una garantía entregada en marzo que
   el texto daba por terminada. Ahora el texto sale del elegido en la base, antes que cualquier otra regla de la tabla

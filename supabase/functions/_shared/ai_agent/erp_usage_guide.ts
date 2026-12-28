@@ -57,6 +57,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "«Reseña» → «Es suya»; si está mal, «No es suya». A quien ya la dejó no se le " +
   "vuelve a pedir, ni sola ni desde el chat; a los demás, una vez al año. Se guardan " +
   "en google_reviews. Desde la versión 1.19.0.\n" +
+  "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
+  "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
+  "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +
+  "ahí mismo, «Conectar» (o «Autorizar de nuevo», cada dos meses), y se entra en la " +
+  "página de AliExpress. El botón sale sólo cuando falta, a quien puede editar " +
+  "ajustes. El ERP no paga ni pide la contraseña.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +

@@ -16,7 +16,9 @@ import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
+import '../services/ali_account_service.dart';
 import '../services/stock_needs_controller.dart';
+import 'ali_account_strip.dart';
 import 'stock_cart_add.dart';
 import 'stock_controls.dart';
 import 'stock_order_panel.dart';
@@ -28,17 +30,18 @@ class StockCartView extends StatelessWidget {
       required this.order,
       required this.write,
       required this.ordered,
-      this.cashService});
+      this.cashService,
+      this.aliAccount});
 
   final StockNeedsController controller;
   final StockOrder order;
   final ValueChanged<StockOrder> write, ordered;
   final CashAheadService? cashService;
+  final AliAccountService? aliAccount;
   bool get _busy => controller.cartBusy || controller.isBusy(order.supplierId);
 
-  String get _total => order.hasTotal
-      ? jobStepMoney(StockNeedsController.withTax(order.net).toDouble())
-      : 'Faltan precios';
+  String get _total =>
+      order.hasTotal ? _money(order.payable) : 'Faltan precios';
 
   Future<void> _remove(BuildContext context, List<_Row> rows) async {
     final changed =
@@ -64,9 +67,10 @@ class StockCartView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final hair = VinabikeThemeRoles.of(context).hairline;
     final all = [
-      for (final x in order.lines) _Row(x.edit, x.need),
+      for (final x in order.lines)
+        _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null),
       for (final line in order.added)
-        _Row(line, controller.needFor(line.needKey)),
+        _Row(line, controller.needFor(line.needKey), order.paidFor(line)),
     ];
     final carry = all.where((r) => !r.over).toList();
     final over = all.where((r) => r.over).toList();
@@ -127,6 +131,8 @@ class StockCartView extends StatelessWidget {
                         onPressed: () => addToStockCart(
                             context, controller, order.supplierId)),
                 ])),
+            if (controller.supplier(order.supplierId)?.ali == true)
+              AliAccountStrip(service: aliAccount),
             if (controller.isStale)
               ListTile(
                   leading: const Icon(Icons.cloud_off_outlined),
@@ -164,7 +170,7 @@ class StockCartView extends StatelessWidget {
                                 subtitle: Text(
                                     stockOrderJobDetail(j.job, j.part.since)),
                                 trailing: Text(j.included && j.net > 0
-                                    ? _money(j.net)
+                                    ? _money(order.paid(j.net))
                                     : '—')),
                         ],
                         for (final group in [carry, over])
@@ -195,10 +201,10 @@ class StockCartView extends StatelessWidget {
                                                 ? null
                                                 : () => _remove(context, over)),
                                     subtotal: phone ||
-                                            group.any((r) => r.line.net == null)
+                                            group.any((r) => r.paid == null)
                                         ? null
                                         : group.fold<double>(
-                                            0, (sum, r) => sum + r.line.net!))),
+                                            0, (sum, r) => sum + r.paid!))),
                             for (final r in group)
                               Padding(
                                   padding: pad,
@@ -352,7 +358,8 @@ class StockCartView extends StatelessWidget {
         const SizedBox(height: 18),
         if (order.hasTotal)
           PurchaseBudget(
-              amount: StockNeedsController.withTax(order.net),
+              amount: order.payable.round(),
+              label: order.noTax ? 'Este pedido' : null,
               service: cashService,
               onOpen: () => _openBudget(context)),
         if (dates.isNotEmpty &&
@@ -383,7 +390,8 @@ class StockCartView extends StatelessWidget {
                       Text(
                           [
                             if (!e.need.byEye) 'Hay ${e.need.have}',
-                            if (e.buy.cost > 0) '${_money(e.buy.cost)} c/u'
+                            if (e.buy.cost > 0)
+                              '${_money(order.paid(e.buy.cost))} c/u'
                           ].join(' · '),
                           style: TextStyle(
                               fontSize: 12.5, color: scheme.onSurfaceVariant)),
@@ -434,8 +442,7 @@ class StockCartView extends StatelessWidget {
   }
 }
 
-String _money(double net) =>
-    jobStepMoney(StockNeedsController.withTax(net).toDouble());
+String _money(double amount) => jobStepMoney(amount.roundToDouble());
 
 Future<void> _open(BuildContext context, StockCartLine line) async {
   final uri = Uri.tryParse(line.listing?['url']?.toString() ?? '');
@@ -449,9 +456,12 @@ Future<void> _open(BuildContext context, StockCartLine line) async {
 }
 
 class _Row {
-  const _Row(this.line, this.need);
+  const _Row(this.line, this.need, this.paid);
   final StockCartLine line;
   final StockNeed? need;
+
+  /// Lo que se paga por la línea. Nulo o cero si no se sabe.
+  final double? paid;
   bool get over => need?.byEye == false && (need?.months ?? 0) > 12;
   String get title => line.isListing || line.buy != null
       ? line.title
@@ -541,8 +551,8 @@ class _CartItem extends StatelessWidget {
       if (line.packSize != null && line.packSize! > 1)
         '${line.packSize} por paquete',
     ].join(' · ');
-    final cost = line.net != null
-        ? _money(line.net!)
+    final cost = row.paid != null
+        ? _money(row.paid!)
         : line.listedTotal != null
             ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
             : 'Sin precio';

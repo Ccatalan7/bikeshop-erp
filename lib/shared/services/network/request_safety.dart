@@ -285,6 +285,8 @@ const Set<String> _readsWithoutReadName = {
   'stock_cart_identify_v1',
   'stock_cart_proposals_v1',
   'stock_need_detail_v1',
+  // Si la cuenta de AliExpress sigue autorizada (20261228070000).
+  'aliexpress_connection_v1',
   'stock_events_v1',
   'supplier_availability_targets_v1',
   'supplier_box_jobs_v1',

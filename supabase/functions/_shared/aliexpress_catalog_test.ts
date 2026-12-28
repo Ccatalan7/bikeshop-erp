@@ -7,6 +7,7 @@ import {
   readOrder,
   readProduct,
   readTracking,
+  shapeOf,
 } from "./aliexpress_catalog.ts";
 
 const place = { country: "CL", currency: "CLP", language: "es_ES" };
@@ -329,6 +330,58 @@ Deno.test("una publicación se pide una vez aunque se quieran dos variantes", as
   assertEquals(asked.filter((method) => method === "aliexpress.ds.product.get").length, 1);
   assertEquals(kept.map((row) => row.state ?? row.status), ["ok", "ok", "FINISH"]);
   assertEquals(kept[0].shipping, 0);
+});
+
+Deno.test("la forma de una respuesta no dice qué trae", async () => {
+  assertEquals(
+    shapeOf({
+      result: {
+        price: "3500",
+        rate: 4.8,
+        currency: "CLP",
+        free: "true",
+        name: "Pastillas de freno",
+        phone: "987654321",
+        order_id: 8200000000000001,
+        lines: [{ sku: "12000" }, { sku: "12001" }],
+        none: null,
+      },
+    }),
+    {
+      result: {
+        price: "3500",
+        rate: 4.8,
+        currency: "CLP",
+        free: "true",
+        name: "string:18",
+        phone: "string:9",
+        order_id: "number:16",
+        lines: [{ sku: "12000" }, 2],
+        none: null,
+      },
+    },
+  );
+  const looked: string[] = [];
+  const { request } = answers((method) =>
+    envelope(method, method === "aliexpress.ds.product.get" ? product() : { rsp_code: 605 })
+  );
+  await readAliExpress(
+    list({
+      orders: [],
+      variants: [{ item_id: "9", sku_id: "111", packs: 1 }, {
+        item_id: "8",
+        sku_id: "111",
+        packs: 1,
+      }],
+    }),
+    app,
+    "uso",
+    () => Promise.resolve(),
+    request,
+    { ...quick, look: (method) => looked.push(method) },
+  );
+  assertEquals(looked.length, new Set(looked).size, "una vez por método");
+  assert(looked.includes("aliexpress.ds.product.get"));
 });
 
 Deno.test("un tropiezo se repite una vez; sin el envío queda el precio y se dice", async () => {

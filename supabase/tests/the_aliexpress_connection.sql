@@ -13,6 +13,10 @@ insert into public.user_profiles (user_id, tenant_id, role, is_active, permissio
   ('9f228070-0001-4000-8000-000000000001', '9f228070-0000-4000-8000-000000000001', 'admin', true, '{}'::jsonb),
   ('9f228070-0001-4000-8000-000000000002', '9f228070-0000-4000-8000-000000000001', 'mechanic', true, '{}'::jsonb);
 
+-- El aviso abre su carro, donde se conecta (20261228090000).
+insert into public.suppliers (id, tenant_id, name, website) values
+  ('9f228070-0003-4000-8000-000000000001', '9f228070-0000-4000-8000-000000000001', 'AliExpress', 'https://es.aliexpress.com');
+
 create temporary table paso (state text) on commit drop;
 grant all on paso to authenticated, service_role;
 
@@ -84,7 +88,7 @@ select is((select last_error from public.aliexpress_connections where tenant_id 
 -- Diez días antes de que haya que autorizar otra vez.
 update public.aliexpress_connections set refresh_until = now() + interval '9 days' where tenant_id = '9f228070-0000-4000-8000-000000000001';
 select public.renew_aliexpress_connections();
-select ok((select body like 'Vence el %' and route = '/purchases/needs' and read_at is null from public.erp_notifications
+select ok((select body like 'Vence el %' and route = '/purchases/cart/9f228070-0003-4000-8000-000000000001' and read_at is null from public.erp_notifications
   where tenant_id = '9f228070-0000-4000-8000-000000000001' and type = 'aliexpress_connection_expires'), 'avisa en la campana');
 update public.erp_notifications set read_at = now() where tenant_id = '9f228070-0000-4000-8000-000000000001';
 select public.renew_aliexpress_connections();

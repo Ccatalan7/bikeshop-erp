@@ -6,6 +6,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/services/cash_ahead_service.dart';
+import '../services/ali_account_service.dart';
 import '../services/stock_needs_controller.dart';
 import '../widgets/stock_cart_view.dart';
 import '../widgets/stock_order_actions.dart';
@@ -17,10 +18,12 @@ class StockCartPage extends StatefulWidget {
       required this.supplierId,
       this.controller,
       this.cashService,
+      this.aliAccount,
       this.includeWorkspaceShell = true});
   final String supplierId;
   final StockNeedsController? controller;
   final CashAheadService? cashService;
+  final AliAccountService? aliAccount;
   final bool includeWorkspaceShell;
 
   @override
@@ -77,6 +80,7 @@ class _StockCartPageState extends State<StockCartPage>
                                 extras: const []),
                         controller: stockNeeds,
                         cashService: widget.cashService,
+                        aliAccount: widget.aliAccount,
                         write: writeStockOrder,
                         ordered: markStockOrdered,
                       );

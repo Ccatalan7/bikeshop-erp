@@ -71,6 +71,11 @@ proveedor se compra».
   juntan por la forma de la placa (`20261220095000`): un código sólo vale con su
   marca, porque DUST y ZTTO usan el mismo número para placas distintas
   (`docs/wiki/compatibilidad/paginas/frenos-de-disco.md`).
+- **AliExpress por la vía oficial** ([contrato](aliexpress-connection-contract.md)):
+  primero lo que ya se compró, porque de eso se sabe que calza y cuántas unidades trae
+  el paquete; se lee cuánto cuesta hoy la misma variante y en qué va cada pedido. Buscar
+  marcas nuevas y dejar un pedido hecho sin pagar vienen después, si al comparar dos
+  carros del mismo día no sale más caro que comprar en la página con sus ofertas.
 
 ## Presupuestos: lo indispensable, cuando el cliente duda
 
@@ -384,6 +389,11 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-28 · AliExpress aprobó la solicitud y la aplicación quedó en línea. El ERP ya
+  sabe autorizar la cuenta, renovarla y leer cuánto cuesta hoy lo que se compró antes
+  (`20261228070000`, `20261228080000`); falta que el dueño cargue el secreto y autorice.
+  Revisado con GPT: se dejan para después crear pedidos y buscar en masa. De paso se
+  corrigió el total del carro de AliExpress, que sumaba un IVA que no se paga (R-212).
 - 2026-12-22 · Modelos nuevos, solos (`20261222070000`, «El modelo de cada función»).
   Primer examen, con Opus 5.6 y Sonnet 5.6 el día que salieron: el asistente pasó a los
   dos (14 de 14 en ambos, Opus en 7,0 segundos contra 9,9) y la lectura de documentos a

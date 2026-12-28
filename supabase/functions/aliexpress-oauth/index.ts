@@ -78,8 +78,9 @@ serve(async (req) => {
       ...stateless,
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
-    // Sin la clave se autorizaría en vano: se dice antes de mandar a nadie.
-    if (!app) return json({ ok: false, error: "app_key_missing" }, 503);
+    // Sin la clave se autorizaría en vano: se dice antes de mandar a nadie. No
+    // es un 503: la app lo reintentaría, y falta que una persona la cargue.
+    if (!app) return json({ ok: false, error: "app_key_missing" }, 409);
     const { data, error } = await person.rpc("start_aliexpress_connection_v1");
     if (error || !data) return json({ ok: false, error: "not_allowed" }, 403);
     return json({ ok: true, url: aliExpressAuthorizationUrl(String(data), app) });

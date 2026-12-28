@@ -264,7 +264,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
     return PurchaseBudget(
       service: widget.cashService,
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-      amount: StockNeedsController.withTax(StockOrderPanel.netOf(orders)),
+      amount: StockOrder.payableOf(orders),
       onOpen: () => unawaited(_push('/accounting/available')),
       builder: (context, budget, isShort) => LayoutBuilder(
         builder: (context, constraints) {

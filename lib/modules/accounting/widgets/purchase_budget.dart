@@ -16,13 +16,17 @@ class PurchaseBudget extends StatefulWidget {
     super.key,
     required this.amount,
     required this.onOpen,
+    this.label,
     this.service,
     this.padding = EdgeInsets.zero,
     this.builder,
   });
 
-  /// Lo que suma el pedido, con IVA.
+  /// Lo que se paga por el pedido: con IVA, si el proveedor lo cobra aparte.
   final int amount;
+
+  /// De qué es el monto. Sin decirlo, lleva IVA.
+  final String? label;
   final VoidCallback onOpen;
   final CashAheadService? service;
   final EdgeInsetsGeometry padding;
@@ -90,7 +94,7 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
               child: AheadBudgetSummary(
                 ahead: ahead,
                 amount: widget.amount,
-                label: 'Este pedido, con IVA',
+                label: widget.label ?? 'Este pedido, con IVA',
               ),
             ),
           ),

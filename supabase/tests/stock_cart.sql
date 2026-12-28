@@ -54,6 +54,26 @@ create function pg_temp.line(units integer) returns jsonb language sql as $$
 $$;
 select is(public.stock_needs_v1()->'cart','[]'::jsonb,'abrir la propuesta no la guarda');
 select ok((public.stock_needs_v1()#>>'{needs,0,suggest}')::int>0,'la sugerencia sigue viva');
+-- Lo que se paga (20261228090000): la última compra recibida dice si a su costo
+-- le falta el IVA.
+create function pg_temp.sin_iva() returns text language sql as $$
+ select string_agg(x->>'name',', ' order by x->>'name')
+   from jsonb_array_elements(public.stock_needs_v1()->'cart_suppliers')x where (x->>'no_tax')::boolean
+$$;
+select is(pg_temp.sin_iva(),null,'sin compras no se dice nada del IVA');
+savepoint compras;
+set local session_replication_role=replica;
+insert into public.purchase_invoices(id,tenant_id,invoice_number,supplier_id,supplier_name,date,status,items,subtotal,total,tax_treatment)
+select pg_temp.cid(70+n),pg_temp.cid(t),'IVA-'||n,pg_temp.cid(s),'Compra de prueba',current_date-d,st,'[]'::jsonb,1000,1000,trato
+  from (values(1,1,21,40,'received','tax_included'),(2,1,21,10,'paid','no_tax'),(3,1,23,5,'received','tax_included'),
+              (4,1,23,1,'draft','no_tax'),(5,2,22,1,'paid','no_tax'))x(n,t,s,d,st,trato);
+set local session_replication_role=origin;
+select is(pg_temp.sin_iva(),'Tienda de prueba','manda la última recibida, no un borrador');
+set local session_replication_role=replica;
+update public.purchase_invoices set tax_treatment='tax_included' where id=pg_temp.cid(72);
+set local session_replication_role=origin;
+select is(pg_temp.sin_iva(),null,'si vuelve a facturar con IVA, se suma');
+rollback to compras;
 select is(public.stock_cart_identify_v1('123456','sku:101','CAMARA 29 X 1.75/2.35 V/AUTO 48mm')->>'need_key',
  'camara:29:auto','mismo clasificador que la lista');
 -- El grupo leído se compara incluso si el taller no trabaja esa medida.

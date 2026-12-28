@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 
 import '../support/fake_job_parts_gateway.dart';
@@ -103,7 +104,7 @@ void main() {
     expect(order.units, 6);
     expect(order.toOrder, isEmpty);
     expect(await left.ask(order, inChat: false), isNull);
-    expect(StockNeedsController.withTax(order.net), 4350);
+    expect(order.payable.round(), 4350);
     expect(store.commands, isEmpty);
     left.setQuantity(n, 3);
     await tick();
@@ -218,6 +219,37 @@ void main() {
     });
     expect(order.message(), contains('3 × Disco de 160 mm'));
     expect(order.message(), isNot(contains('null ×')));
+  });
+
+  test('a quien no cobra IVA aparte se le paga justo su costo', () async {
+    // Lo que falta traer de AliExpress decía $115.191: sumaba otro 19 %.
+    const buy = StockNeedBuy(
+        productId: 'p-1', name: 'Disco', supplierId: 'ali', cost: 9679.9);
+    await left.saveChoice(const StockCartLine(
+        kind: 'product',
+        supplierId: 'ali',
+        productId: 'p-1',
+        buy: buy,
+        quantity: 10));
+    await tick();
+    final ali = right.orders.singleWhere((o) => o.supplierId == 'ali');
+    expect(ali.payable.round(), 96799);
+    final norte = right.orders.singleWhere((o) => o.supplierId == 'norte');
+    expect(norte.noTax, isFalse);
+    expect(norte.payable, closeTo(norte.net * 1.19, 0.001));
+    expect(
+        StockOrder.payableOf([ali, norte]), (96799 + norte.net * 1.19).round());
+    // El corte de «No alcanza» sale de la misma cuenta que el panel.
+    final needs = right.needs!.where((n) => n.suggest > 0).toList();
+    final all = StockOrder.payableOf(right.orders);
+    expect(
+        StockNeedsController.firstOverBudget(
+            right.orders, needs, (amount) => amount > all),
+        isNull);
+    expect(
+        StockNeedsController.firstOverBudget(
+            right.orders, needs, (amount) => amount >= all),
+        isNotNull);
   });
 
   test(

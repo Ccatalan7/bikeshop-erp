@@ -70,12 +70,19 @@ class StockNeeds {
 @immutable
 class StockSupplier {
   const StockSupplier(
-      {required this.id, required this.name, this.chatId, this.ali = false});
+      {required this.id,
+      required this.name,
+      this.chatId,
+      this.ali = false,
+      this.noTax = false});
 
   final String id;
   final String name;
   final String? chatId;
   final bool ali;
+
+  /// Su última compra se registró sin IVA: el costo ya es lo que se paga.
+  final bool noTax;
 
   static StockSupplier? fromMap(Object? raw) {
     if (raw is! Map || raw['id'] == null) return null;
@@ -84,6 +91,7 @@ class StockSupplier {
       name: _oneLine(raw['name']),
       chatId: raw['chat']?.toString(),
       ali: raw['ali'] == true,
+      noTax: raw['no_tax'] == true,
     );
   }
 }

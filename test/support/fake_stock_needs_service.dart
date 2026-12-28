@@ -303,7 +303,8 @@ class FakeStockNeedsService implements StockNeedsService {
         cart: cart.values.toList(),
         cartSuppliers: [
           ...response.suppliers,
-          const StockSupplier(id: 'ali', name: 'AliExpress', ali: true)
+          const StockSupplier(
+              id: 'ali', name: 'AliExpress', ali: true, noTax: true)
         ]);
   }
 

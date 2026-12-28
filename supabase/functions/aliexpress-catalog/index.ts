@@ -60,7 +60,10 @@ serve(async (req) => {
     if (!app) throw new AliExpressError("app_key_missing");
     const { data: token } = await db.rpc("get_aliexpress_access_token", { p_tenant_id: tenantId });
     if (!token) throw new AliExpressError("not_connected");
-    const tally = await readAliExpress(reading, app, String(token), save);
+    const tally = await readAliExpress(reading, app, String(token), save, fetch, {
+      look: (method, shape) =>
+        console.log("[ALIEXPRESS-CATALOG] shape", method, JSON.stringify(shape).slice(0, 9_000)),
+    });
     await save([], [], true, tally.error);
     // Cuentas y códigos: nunca una llave ni lo que dice una publicación.
     console.log("[ALIEXPRESS-CATALOG]", JSON.stringify(tally));
