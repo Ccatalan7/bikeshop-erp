@@ -3468,6 +3468,10 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-221: a la imagen de catálogo de una bici le aparecían piezas que no tiene.** La primera que ingresó el taller
+  con foto, una fija sin frenos, salió con uno. El modelo de imágenes completa lo que una bici suele traer, aunque se le pida
+  que no. Ahora recibe escrito cómo es cada pieza y cuáles faltan (`bike_portrait_look.ts`). Probado con esa misma foto y con
+  dos MTB corrientes, una de ellas sin pedales: las tres fieles. La de la bici real se hizo de nuevo.
 - 2026-12-28 · **R-220: una dirección que el ERP no tiene mostraba «Page Not Found / GoException», en inglés y sin el menú.** Se
   llega escribiéndola mal en la página web o con un enlace antiguo. Dice «Página no encontrada», cuál era, y va al Inicio. La
   misma prueba recorre cada enlace que escribe el ERP y falla si alguno no abre una pantalla

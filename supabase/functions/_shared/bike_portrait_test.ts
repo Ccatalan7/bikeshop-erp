@@ -8,6 +8,7 @@ import {
   portraitPrompt,
   runBikePortrait,
 } from "./bike_portrait.ts";
+import { lookRequest, partLooks } from "./bike_portrait_look.ts";
 import { portraitStyles } from "./bike_portrait_styles.ts";
 
 const ticket = { setId: "b1c10000-0000-4000-8000-000000000041", token: "a".repeat(64) };
@@ -16,7 +17,9 @@ jpeg.set([0xff, 0xd8, 0xff]);
 const lighter = jpeg.slice(0, 12_000);
 const job = {
   attempt: 2,
+  tenant: "taller",
   photo: "taller/bike-intake/juego/full.jpg",
+  closeUps: ["taller/bike-intake/juego/zoom-4.jpg", "taller/bike-intake/juego/zoom-5.jpg"],
   path: "taller/portraits/juego.jpg",
   facts: { brand: "Trek", model: "Marlin", color: "Rojo" },
 };
@@ -39,6 +42,7 @@ function bench(over: Partial<BikePortraitDependencies> = {}, redeemed: unknown =
       weights.push(image.byteLength);
       return Promise.resolve(true);
     },
+    look: () => Promise.resolve([{ part: "pedals", look: "white plastic" }]),
     draw: () => Promise.resolve({ jpeg, usd: 0.05 }),
     lighten: () => Promise.resolve(lighter),
     ...over,
@@ -48,7 +52,7 @@ function bench(over: Partial<BikePortraitDependencies> = {}, redeemed: unknown =
 
 Deno.test("con el boleto hace la imagen, la guarda y dice cuánto costó", async () => {
   const b = bench();
-  assertEquals(await runBikePortrait(b.deps, ticket), { state: "done" });
+  assertEquals(await runBikePortrait(b.deps, ticket), { state: "done", parts: 1 });
   assertEquals([b.stored, b.weights], [[job.path], [12_000]]);
   assertEquals(b.last(), {
     p_set_id: ticket.setId,
@@ -67,7 +71,7 @@ Deno.test("si no se puede aliviar, se guarda la original", async () => {
   ];
   for (const lighten of cases) {
     const b = bench({ lighten });
-    assertEquals(await runBikePortrait(b.deps, ticket), { state: "done" });
+    assertEquals(await runBikePortrait(b.deps, ticket), { state: "done", parts: 1 });
     assertEquals(b.weights, [20_000]);
   }
 });
@@ -104,6 +108,96 @@ Deno.test("cada falla se entrega con su código y nunca deja una imagen a medias
   }
 });
 
+Deno.test("a quien dibuja se le dice cómo es cada pieza y cuáles no trae", async () => {
+  const asked: unknown[] = [];
+  const b = bench({
+    download: (path) => Promise.resolve(path.endsWith("zoom-4.jpg") ? null : new Uint8Array([7])),
+    look: (photos, tenant) => {
+      asked.push([photos.length, tenant]);
+      return Promise.resolve([{ part: "front brake", look: null }, { part: "stem", look: "red" }]);
+    },
+    draw: (_, __, looks) => {
+      asked.push(looks);
+      return Promise.resolve({ jpeg });
+    },
+  });
+  assertEquals(await runBikePortrait(b.deps, ticket), { state: "done", parts: 2 });
+  // Un acercamiento que no bajó no detiene nada.
+  assertEquals(asked, [[2, "taller"], [{ part: "front brake", look: null }, {
+    part: "stem",
+    look: "red",
+  }]]);
+});
+
+Deno.test("sin esa mirada la imagen se hace igual, sólo con la foto", async () => {
+  const cases: [Partial<BikePortraitDependencies>, unknown][] = [
+    [{ look: null }, job],
+    [{ look: () => Promise.reject(new Error("caído")) }, job],
+    [{ look: () => Promise.resolve(null) }, job],
+    // El boleto de una base que todavía no dice de qué taller es.
+    [{}, { ...job, tenant: undefined }],
+  ];
+  for (const [over, redeemed] of cases) {
+    let looks: unknown = null;
+    const b = bench({
+      ...over,
+      draw: (_, __, said) => {
+        looks = said;
+        return Promise.resolve({ jpeg });
+      },
+    }, redeemed);
+    assertEquals(await runBikePortrait(b.deps, ticket), { state: "done", parts: 0 });
+    assertEquals(looks, []);
+  }
+});
+
+const said = (parts: unknown, stop = "end_turn") => ({
+  stop_reason: stop,
+  content: [{ type: "thinking", thinking: "" }, {
+    type: "text",
+    text: typeof parts === "string" ? parts : JSON.stringify({ parts }),
+  }],
+});
+
+Deno.test("de lo que mira Claude queda lo que se ve y lo que de verdad falta", () => {
+  assertEquals(
+    partLooks(said([
+      { part: "front brake", look: "", seen: "none" },
+      { part: "pedals", look: "white plastic <b>platform</b>", seen: "yes" },
+      { part: "pedals", look: "black", seen: "yes" },
+      { part: "rear brake", look: "hidden", seen: "unclear" },
+      // Una bici siempre trae cuadro: ese «no trae» es una lectura mala.
+      { part: "frame", look: "", seen: "none" },
+      { part: "saddle", look: "x".repeat(200), seen: "yes" },
+      { part: "campana", look: "gold", seen: "yes" },
+    ])),
+    [
+      { part: "front brake", look: null },
+      { part: "pedals", look: "white plastic b platform /b" },
+      { part: "saddle", look: "x".repeat(160) },
+    ],
+  );
+  assertEquals(partLooks(said([])), null);
+  assertEquals(partLooks(said("no es json")), null);
+  assertEquals(partLooks(said([{ part: "stem", look: "red", seen: "yes" }], "max_tokens")), null);
+  assertEquals(partLooks({}), null);
+});
+
+Deno.test("a Claude van la completa primero y los acercamientos, sin decir de quién es", () => {
+  const request = lookRequest([jpeg, lighter]) as {
+    messages: { content: { type: string; text?: string }[] }[];
+    model?: string;
+  };
+  assertEquals(request.messages[0].content.map((part) => part.text ?? part.type), [
+    "La bici completa:",
+    "image",
+    "De cerca:",
+    "image",
+    "Las piezas de esta bicicleta:",
+  ]);
+  assertEquals(request.model, undefined);
+});
+
 const answered = (image: string | null, usage: unknown = null) => ({
   steps: [
     { type: "thought", content: [{ type: "text", text: "…" }] },
@@ -130,7 +224,7 @@ Deno.test("a Google van la foto y las dos de estilo, sin guardarse y sin decir d
       return Promise.resolve(new Response(JSON.stringify(answered("imagen"))));
     }) as typeof fetch,
   );
-  const answer = await draw(jpeg, { brand: "Trek" });
+  const answer = await draw(jpeg, { brand: "Trek" }, []);
   assertEquals(new TextDecoder().decode(answer.jpeg), "imagen");
   assertEquals(headers["x-goog-api-key"], "llave-de-prueba");
   assertEquals(Object.keys(asked).sort(), ["input", "model", "response_format", "store"]);
@@ -149,7 +243,7 @@ Deno.test("una respuesta sin imagen se intenta de nuevo y dice lo que cobró", a
     "x",
     (() => Promise.resolve(new Response(JSON.stringify(answered(null, usage))))) as typeof fetch,
   );
-  const answer = await draw(jpeg, {});
+  const answer = await draw(jpeg, {}, []);
   assertEquals(answer, { error: "empty_answer", usd: 0.012 });
   const b = bench({ draw: () => Promise.resolve(answer) });
   await runBikePortrait(b.deps, ticket);
@@ -158,7 +252,7 @@ Deno.test("una respuesta sin imagen se intenta de nuevo y dice lo que cobró", a
 
 Deno.test("sin conexión con el proveedor se intenta de nuevo", async () => {
   const draw = googlePortrait("x", (() => Promise.reject(new TypeError("red"))) as typeof fetch);
-  assertEquals(await draw(jpeg, {}), { error: "provider_unreachable" });
+  assertEquals(await draw(jpeg, {}, []), { error: "provider_unreachable" });
 });
 
 Deno.test("sin saldo no es lo mismo que ocupado, ni que rechazada", () => {
@@ -187,6 +281,23 @@ Deno.test("la instrucción lleva lo leído, limpio, y no lo que falta", async ()
   assertStringIncludes(prompt, "Never add a part that the photo does not show");
   const parts = portraitPrompt({ rear_derailleur: "SRAM X7", tires: "Maxxis Ikon" });
   assertStringIncludes(parts, "read in the photo: rear derailleur SRAM X7, tires Maxxis Ikon.");
+  assert(!parts.includes("This bicycle has NO") && !parts.includes("How each of its parts looks"));
+  // La primera bici real, sin frenos, salió con uno (2026-12-28).
+  const bare = portraitPrompt({}, [
+    { part: "front brake", look: null },
+    { part: "brake levers", look: null },
+    { part: "chainrings", look: "single, silver" },
+    { part: "pedals", look: "white plastic" },
+  ]);
+  assertStringIncludes(
+    bare,
+    "This bicycle has NO front brake, NO brake levers. Do not draw them, nor any brake lever, caliper, rotor or cable that would go with them.",
+  );
+  assertStringIncludes(
+    portraitPrompt({}, [{ part: "front derailleur", look: null }]),
+    "This bicycle has NO front derailleur. Do not draw them.",
+  );
+  assertStringIncludes(bare, "real bicycle: chainrings: single, silver; pedals: white plastic.");
   let asked: unknown = null;
   const b = bench({
     draw: (_, facts) => {

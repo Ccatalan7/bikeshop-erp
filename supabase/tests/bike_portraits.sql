@@ -144,7 +144,8 @@ select pg_temp.as_service();
 select is(public.redeem_bike_portrait_v1(pg_temp.id(41), repeat('a', 64)), null, 'uno inventado no vale');
 select is(public.redeem_bike_portrait_v1(pg_temp.id(42), pg_temp.ticket(41)), null, 'ni el de otro juego');
 select is(public.redeem_bike_portrait_v1(pg_temp.id(41), pg_temp.ticket(41)),
-  jsonb_build_object('attempt', 1, 'photo', pg_temp.id(1) || '/bike-intake/' || pg_temp.id(41) || '/full.jpg',
+  jsonb_build_object('attempt', 1, 'tenant', pg_temp.id(1), 'closeUps', '[]'::jsonb,
+    'photo', pg_temp.id(1) || '/bike-intake/' || pg_temp.id(41) || '/full.jpg',
     'path', pg_temp.id(1) || '/' || pg_temp.id(31) || '/portrait-' || pg_temp.id(41) || '.jpg', 'facts', '{"brand": "Trek", "color": "Rojo", "fork": "SR Suntour"}'::jsonb),
   'el bueno dice qué foto mirar, dónde dejarla y sólo lo leído sin duda que se ve en la imagen');
 select is(public.redeem_bike_portrait_v1(pg_temp.id(41), pg_temp.ticket(41)), null, 'y sirve una vez');
@@ -191,6 +192,39 @@ select pg_temp.as_person(11);
 select is(public.bike_photo_set_attach_v1(pg_temp.id(45), pg_temp.id(31)) ->> 'bikeId', pg_temp.id(31)::text, 'otra foto de la misma bici');
 select is(pg_temp.draws(45), 'done', 'trae otra imagen');
 select is(pg_temp.image(31), pg_temp.portrait(31, 45), 'que reemplaza a la anterior');
+
+-- ---------------------------------------------------------------------------
+-- Hacerla de nuevo con la misma foto (20261228180000)
+-- ---------------------------------------------------------------------------
+savepoint otra_vez;
+select ok(not public.redraw_bike_portrait_internal(pg_temp.id(43)), 'de una foto que no sirve, no');
+select pg_temp.as_person(12);
+set local role authenticated;
+select throws_ok(format('select public.redraw_bike_portrait_internal(%L)', pg_temp.id(45)), '42501', null, 'no la pide una persona: cada una cuesta plata');
+reset role;
+update public.bike_photo_sets set files = array['full', 'zoom-4', 'cockpit'] where id = pg_temp.id(45);
+select ok(public.redraw_bike_portrait_internal(pg_temp.id(45)), 'se pide otra vez');
+select ok(not public.redraw_bike_portrait_internal(pg_temp.id(45)), 'y mientras se hace, no dos veces');
+select is(pg_temp.image(31), pg_temp.portrait(31, 45), 'la bici sigue con la que tenía');
+select pg_temp.as_service();
+create temp table otro_boleto on commit drop as
+  select public.redeem_bike_portrait_v1(pg_temp.id(45), pg_temp.ticket(45)) as job;
+select is((select job - 'facts' - 'tenant' from otro_boleto), jsonb_build_object('attempt', 1,
+    'photo', pg_temp.id(1) || '/bike-intake/' || pg_temp.id(45) || '/full.jpg',
+    'closeUps', jsonb_build_array(pg_temp.id(1) || '/bike-intake/' || pg_temp.id(45) || '/cockpit.jpg',
+      pg_temp.id(1) || '/bike-intake/' || pg_temp.id(45) || '/zoom-4.jpg'),
+    'path', pg_temp.id(1) || '/' || pg_temp.id(31) || '/portrait-' || pg_temp.id(45) || '-2.jpg'),
+  'con sus acercamientos y en otra dirección: la anterior quedó guardada en los teléfonos');
+set local session_replication_role = replica;
+insert into storage.objects (bucket_id, name) select 'bike-images', job ->> 'path' from otro_boleto;
+set local session_replication_role = origin;
+select is((select public.finish_bike_portrait_v1(pg_temp.id(45), 1, job ->> 'path', 0.07, null) from otro_boleto), 'done', 'llega');
+select is(pg_temp.image(31), pg_temp.url(31, 'portrait-' || pg_temp.id(45) || '-2.jpg'), 'y reemplaza a la anterior');
+select ok(public.redraw_bike_portrait_internal(pg_temp.id(45)), 'una tercera');
+select pg_temp.as_service();
+select is(public.finish_bike_portrait_v1(pg_temp.id(45), 1, null, null, 'refused'), 'failed', 'que no resulta');
+select is(pg_temp.image(31), pg_temp.url(31, 'portrait-' || pg_temp.id(45) || '-2.jpg'), 'deja la que había');
+rollback to savepoint otra_vez;
 
 -- Se guardó como otra bici que la prevista.
 select pg_temp.arrives(46, 39);

@@ -5,15 +5,17 @@
 /// de Google: «a million times better than gpt» (2026-12-22, 20261222160000).
 ///
 /// La base la pide con un boleto de un solo uso (`dispatch_bike_portraits`). Esta pieza
-/// canjea el boleto, baja la foto completa, le pide la imagen a Google, la deja en el
-/// depósito público y entrega el resultado a `finish_bike_portrait_v1`, que decide si
-/// reintentar y se la pone a la bici.
+/// canjea el boleto, baja las fotos, anota con Claude cómo es cada pieza y cuáles no trae
+/// (`bike_portrait_look.ts`), le pide la imagen a Google, la deja en el depósito público y
+/// entrega el resultado a `finish_bike_portrait_v1`, que decide si reintentar y se la pone
+/// a la bici.
 ///
-/// A Google van la foto y, si se leyeron sin duda en ella, la marca, el modelo, el color
-/// y las piezas. Ni el cliente, ni el trabajo, ni el taller, y con el encargo de no
+/// A Google van la foto completa, esas piezas y, si se leyeron sin duda en ella, la marca,
+/// el modelo y el color. Ni el cliente, ni el trabajo, ni el taller, y con el encargo de no
 /// guardarlo (`store: false`). En los registros quedan códigos y tiempos.
 
 import { decodeBase64, encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import type { PartLook } from "./bike_portrait_look.ts";
 import { portraitStyles } from "./bike_portrait_styles.ts";
 
 export const BIKE_PORTRAIT_MODEL = "gemini-nano-banana-3";
@@ -67,8 +69,17 @@ export interface BikePortraitDependencies {
   ): PromiseLike<{ data: unknown; error: unknown }>;
   download(path: string): Promise<Uint8Array | null>;
   store(path: string, jpeg: Uint8Array): Promise<boolean>;
+  /// Cómo es cada pieza, con la foto completa y los acercamientos. Nula sin la llave de
+  /// Claude; si falla o contesta nulo, la imagen se hace sin eso.
+  look: ((photos: Uint8Array[], tenant: string) => Promise<PartLook[] | null>) | null;
   /// Nula cuando falta la llave de Google.
-  draw: ((photo: Uint8Array, facts: BikePortraitFacts) => Promise<PortraitAnswer>) | null;
+  draw:
+    | ((
+      photo: Uint8Array,
+      facts: BikePortraitFacts,
+      looks: readonly PartLook[],
+    ) => Promise<PortraitAnswer>)
+    | null;
   /// La misma imagen con menos peso. Si falla o no ahorra, se guarda la original.
   lighten(jpeg: Uint8Array): Promise<Uint8Array>;
 }
@@ -76,6 +87,8 @@ export interface BikePortraitDependencies {
 export interface BikePortraitOutcome {
   state: string;
   code?: string;
+  /// Cuántas piezas se le describieron a quien dibuja. Cero: se hizo sólo con la foto.
+  parts?: number;
 }
 
 export async function runBikePortrait(
@@ -89,6 +102,7 @@ export async function runBikePortrait(
   const job = redeemed.data as Record<string, unknown> | null;
   if (redeemed.error || !job) return { state: "ignored" };
 
+  let looks: readonly PartLook[] = [];
   const finish = async (
     code: string | null,
     path: string | null = null,
@@ -102,7 +116,7 @@ export async function runBikePortrait(
       p_error: code,
     });
     const state = typeof done.data === "string" ? done.data : "unsaved";
-    return code ? { state, code } : { state };
+    return code ? { state, code } : { state, parts: looks.length };
   };
 
   if (!deps.draw) return await finish("not_configured");
@@ -111,7 +125,8 @@ export async function runBikePortrait(
     if (!photo || photo.byteLength === 0 || photo.byteLength > MAX_PHOTO_BYTES) {
       return await finish("photo_missing");
     }
-    const drawn = await deps.draw(photo, portraitFacts(job.facts));
+    looks = await closeLook(deps, job, photo).catch(() => null) ?? [];
+    const drawn = await deps.draw(photo, portraitFacts(job.facts), looks);
     if (drawn.error || !drawn.jpeg) {
       return await finish(drawn.error ?? "empty_answer", null, drawn.usd ?? null);
     }
@@ -128,6 +143,21 @@ export async function runBikePortrait(
   } catch (_) {
     return await finish("crashed");
   }
+}
+
+/// La base manda qué acercamientos hay (`closeUps`). Uno que no baja no detiene nada.
+async function closeLook(
+  deps: BikePortraitDependencies,
+  job: Record<string, unknown>,
+  photo: Uint8Array,
+): Promise<PartLook[] | null> {
+  if (!deps.look || typeof job.tenant !== "string") return null;
+  const paths = Array.isArray(job.closeUps) ? job.closeUps.map(String) : [];
+  const closer = await Promise.all(paths.map((path) => deps.download(path).catch(() => null)));
+  const usable = closer.filter((one): one is Uint8Array =>
+    one !== null && one.byteLength > 0 && one.byteLength <= MAX_PHOTO_BYTES
+  );
+  return await deps.look([photo, ...usable], job.tenant);
 }
 
 function portraitFacts(raw: unknown): BikePortraitFacts {
@@ -147,8 +177,12 @@ const isJpeg = (bytes: Uint8Array) =>
   bytes.byteLength > 10_000 && bytes[0] === 0xff && bytes[1] === 0xd8;
 
 /// Nadie mira la imagen antes de guardarla: por eso lo ilegible se deja fuera en vez de
-/// inventarlo. Sin la lista de piezas, a una bici con SRAM le escribió «XT» en la biela.
-export function portraitPrompt(facts: BikePortraitFacts): string {
+/// inventarlo. Sin la lista de piezas, a una bici con SRAM le escribió «XT» en la biela, y a
+/// una sin frenos le puso uno.
+export function portraitPrompt(
+  facts: BikePortraitFacts,
+  looks: readonly PartLook[] = [],
+): string {
   const lettering = [facts.brand, facts.model].filter(Boolean).join(", ");
   const parts = ([
     ["fork", facts.fork],
@@ -156,18 +190,30 @@ export function portraitPrompt(facts: BikePortraitFacts): string {
     ["crankset", facts.crankset],
     ["tires", facts.tires],
   ] as const).filter(([, name]) => name).map(([part, name]) => `${part} ${name}`).join(", ");
+  const seen = looks.filter((one) => one.look).map((one) => `${one.part}: ${one.look}`).join("; ");
+  const missing = looks.filter((one) => one.look === null).map((one) => one.part);
+  // Sólo si falta un freno: a una bici de un plato no le falta ninguna piola de freno.
+  const unbraked = missing.some((part) => part.includes("brake"))
+    ? ", nor any brake lever, caliper, rotor or cable that would go with them"
+    : "";
   return [
     "Turn the bicycle in the FIRST image, a phone photo taken at a workshop, into one catalog product photograph.",
     "The other two images show only the target style: framing, white ground, light and shadow. Never copy anything from their bicycles.",
-    "It must be the same bicycle as in the first image: frame shape, every painted area and its exact place and color, brand and model lettering, rim decals, fork, stem, handlebar, saddle, seatpost, crank, chainrings, derailleurs, brakes, tires, pedals, and any rack, basket or mudguards it carries.",
+    "It must be the same bicycle as in the first image: frame shape with every tube starting and ending where it does there, every painted area and its exact place and color, brand and model lettering, rim decals, fork, stem, handlebar, saddle, seatpost, crank, chainrings, derailleurs, brakes, tires, pedals, and any rack, basket or mudguards it carries.",
     lettering ? `The lettering on the frame reads: ${lettering}.` : "",
     facts.color ? `Its colors, in Spanish: ${facts.color}.` : "",
     "Remove the whole background, also between the spokes, and anything that is not part of the bicycle: stand, lock, bag, bottle, tag, person. Clean, without mud or dust.",
     "Exact perpendicular lateral view of the side the photo shows: with the drivetrain toward the viewer the front wheel is at right, otherwise at left. Both wheels perfectly round on the same baseline, the whole bicycle centered and filling 93 percent of the image width in a landscape 3:2 frame.",
     "Soft studio light, a small soft contact shadow under each tire, seamless white ground. No captions, labels or overlays.",
-    "Never add a part that the photo does not show: a bicycle without pedals, saddle or a wheel stays without them.",
+    "Never add a part that the photo does not show: a bicycle without brakes, pedals, saddle or a wheel stays without them.",
+    missing.length
+      ? `This bicycle has ${
+        missing.map((part) => `NO ${part}`).join(", ")
+      }. Do not draw them${unbraked}.`
+      : "",
+    seen ? `How each of its parts looks, as inspected on the real bicycle: ${seen}.` : "",
     parts ? `Its parts, as read in the photo: ${parts}.` : "",
-    "A brand or model name on any part must be legible in the photo or be in that list. Otherwise leave that part plain, with no name or logo on it: never guess one.",
+    "A brand or model name on any part must be legible in the photo or be written here. Otherwise leave that part plain, with no name or logo on it: never guess one.",
     "If small print is not legible in the photo, leave it out instead of inventing it.",
   ].filter(Boolean).join(" ");
 }
@@ -177,7 +223,7 @@ export function googlePortrait(
   fetcher: typeof fetch = fetch,
 ): NonNullable<BikePortraitDependencies["draw"]> {
   const image = (data: string) => ({ type: "image", mime_type: "image/jpeg", data });
-  return async (photo, facts) => {
+  return async (photo, facts, looks) => {
     let response: Response;
     try {
       response = await fetcher(ENDPOINT, {
@@ -192,7 +238,7 @@ export function googlePortrait(
           input: [
             image(encodeBase64(photo)),
             ...portraitStyles.map(image),
-            { type: "text", text: portraitPrompt(facts) },
+            { type: "text", text: portraitPrompt(facts, looks) },
           ],
           response_format: {
             type: "image",

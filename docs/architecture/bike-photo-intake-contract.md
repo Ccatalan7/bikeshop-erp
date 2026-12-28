@@ -203,6 +203,15 @@ instrucción y las mismas fotos, las de Google: «a million times better than gp
 (2026-12-22). Seis de seis fieles, con una de paseo, una de niño y una de ruta entre ellas.
 Una muestra para elegir se hace como la va a hacer el sistema, sin nadie que la arregle.
 
+- **Quien dibuja sabe pieza por pieza qué trae la bici y qué no** (`bike_portrait_look.ts`,
+  20261228180000). La primera que ingresó el taller, el 2026-12-28, era una fija sin frenos y
+  salió con un freno delantero completo, los pedales blancos negros y el plato plateado
+  también, aunque el pedido ya decía «nunca agregues una pieza que la foto no muestra»: un
+  modelo de imágenes completa lo que una bici suele traer. Ahora Claude mira antes la foto y
+  sus acercamientos, y al pedido van unas 23 piezas descritas y las que faltan por su nombre
+  («NO front brake»). También la silueta del cuadro, tubo por tubo: sin ella, unos tirantes
+  que seguían hasta el tubo de arriba salieron cortos. Son 5 a 8 segundos y US$0,03 más. Si
+  falla, la imagen se hace sólo con la foto.
 - **Las piezas leídas sin duda en la foto van en el pedido.** Sin ellas le escribió «XT»
   de Shimano a la biela de una bici con SRAM. Lo que no se lee queda sin letras.
 
@@ -235,9 +244,9 @@ Una muestra para elegir se hace como la va a hacer el sistema, sin nadie que la 
 por taller, y un ingreso que nadie guardó se hace sólo dentro de la primera hora.
 
 **Qué sale del taller.** A Google van la foto completa, dos imágenes de catálogo como
-estilo (`_shared/bike_portrait_styles.ts`) y, si se leyeron sin duda, marca, modelo, color
-y piezas, con el encargo de no guardarlo (`store: false`). Los recortes, el cliente, el
-trabajo y el taller, no.
+estilo (`_shared/bike_portrait_styles.ts`), cómo es cada pieza y, si se leyeron sin duda,
+marca, modelo y color, con el encargo de no guardarlo (`store: false`). Los recortes los ve
+sólo Claude. El cliente, el trabajo y el taller no van a ninguno.
 
 **La llave** es el secreto `GOOGLE_IMAGES_API_KEY` de Supabase, con nombre propio para que
 ninguna otra función vuelva a usar Gemini. Es la del proyecto `gen-lang-client-0739927715`,
@@ -246,7 +255,13 @@ imagen. Se gasta de lo que haya cargado ahí. **No desvincular proyectos de esa 
 facturación**: también paga Firebase Hosting y Cloud Run, o sea la tienda.
 
 **Para repetir una** que salió mal, sacar la foto otra vez: la nueva reemplaza a la
-anterior.
+anterior. Si la bici ya no está, `redraw_bike_portrait_internal(<juego>)` la hace de nuevo con
+la misma foto. Va en otra dirección (`portrait_take`), porque la anterior quedó guardada por
+un año en los teléfonos que la vieron, y la reemplaza cuando llega; mientras tanto se ve la que
+había. No tiene botón: cada una cuesta plata.
+
+**Google rechaza la foto de una pantalla** con la página de una tienda (dos de tres, el 22 y el
+28 de diciembre). No ha rechazado la de una bici de verdad.
 
 ## Seguir en el celular
 
