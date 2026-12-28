@@ -119,6 +119,19 @@ if [[ -n "$file" ]]; then
   exit 0
 fi
 
+# How long another session has held the migration history: one answer per line
+# of FAKE_HELD_FILE, and nobody once they run out.
+if [[ "$sql" == *held_seconds* ]]; then
+  held=0
+  if [[ -s "${FAKE_HELD_FILE:-/nonexistent}" ]]; then
+    held="$(head -n 1 "$FAKE_HELD_FILE")"
+    sed -i.bak 1d "$FAKE_HELD_FILE"
+  fi
+  printf 'HELD %s\n' "$held" >>"${FAKE_LOG:?}"
+  printf 'held_seconds\n%s\n' "$held"
+  exit 0
+fi
+
 version="$(printf '%s' "$sql" | grep -Eo '[0-9]{14}' | head -n 1)"
 status=NOT_APPLIED
 [[ ! -f "${FAKE_STAMP_DIR:?}/$version" ]] || status=APPLIED
@@ -142,7 +155,8 @@ chmod +x "$FAKE_REPO/scripts/db/"*.sh "$FAKE_REPO/scripts/supabase_cli.sh"
 
 printf 'begin; select 1; commit;\n' \
   >"$FAKE_REPO/supabase/migrations/20260817010101_probe.sql"
-printf 'select 1 as verified;\n' >"$TEST_TMP/verification.sql"
+printf 'select 1 / (count(*) = 1)::integer as verified from (select 1) one;\n' \
+  >"$TEST_TMP/verification.sql"
 
 status_before="$(
   cd "$FAKE_REPO"
@@ -208,7 +222,7 @@ assert_contains "$rerun_output" "already stamped APPLIED"
 
 printf 'begin; select 2; commit;\n' \
   >"$FAKE_REPO/supabase/migrations/20260817010202_verify_failure.sql"
-printf 'select 1;\n' >"$TEST_TMP/fail-verification.sql"
+cp "$TEST_TMP/verification.sql" "$TEST_TMP/fail-verification.sql"
 if failed_verify_output="$(
   cd "$FAKE_REPO"
   VINABIKE_DB_WRITE_CONFIRM=production \
@@ -300,6 +314,50 @@ for silent in \
 done
 ! grep -Fq 'WRITE 20260817010606_silent_readback.sql' "$FAKE_LOG" ||
   fail "A migration with a read-back that cannot fail was applied."
+
+# A copy of the database holds the migration history: nothing is applied until
+# it ends (2026-12-28, a migration stayed without its stamp twice).
+printf 'begin; select 6; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010707_during_a_copy.sql"
+printf '90\n105\n' >"$TEST_TMP/held"
+copy_output="$(
+  cd "$FAKE_REPO"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    VINABIKE_DB_COPY_POLL=0 \
+    FAKE_HELD_FILE="$TEST_TMP/held" \
+    FAKE_LOG="$FAKE_LOG" \
+    FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+    scripts/db/deploy_migration.sh \
+      --migration supabase/migrations/20260817010707_during_a_copy.sql \
+      --verify "$TEST_TMP/verification.sql"
+)"
+assert_contains "$copy_output" "A copy of the database is running (90s so far)"
+assert_contains "$copy_output" "is APPLIED and verified"
+held_line="$(grep -nFx 'HELD 105' "$FAKE_LOG" | head -n 1 | cut -d: -f1)"
+write_line="$(grep -nFx 'WRITE 20260817010707_during_a_copy.sql' "$FAKE_LOG" | cut -d: -f1)"
+[[ -n "$held_line" && -n "$write_line" ]] && (( held_line < write_line )) ||
+  fail "The migration was applied while a copy of the database was running."
+
+# A copy that does not end leaves everything as it was.
+printf 'begin; select 7; commit;\n' \
+  >"$FAKE_REPO/supabase/migrations/20260817010808_endless_copy.sql"
+printf '4000\n' >"$TEST_TMP/held"
+if endless_output="$(
+  cd "$FAKE_REPO"
+  VINABIKE_DB_WRITE_CONFIRM=production \
+    VINABIKE_DB_COPY_WAIT=0 \
+    FAKE_HELD_FILE="$TEST_TMP/held" \
+    FAKE_LOG="$FAKE_LOG" \
+    FAKE_STAMP_DIR="$FAKE_STAMP_DIR" \
+    scripts/db/deploy_migration.sh \
+      --migration supabase/migrations/20260817010808_endless_copy.sql \
+      --verify "$TEST_TMP/verification.sql" 2>&1
+)"; then
+  fail "A migration was applied while the history was held."
+fi
+assert_contains "$endless_output" "nothing was applied"
+! grep -Fq 'WRITE 20260817010808_endless_copy.sql' "$FAKE_LOG" ||
+  fail "A migration reached the write path while the history was held."
 
 # A cloud session (no Postgres port) stamps the exact version with an insert
 # through query.sh, never through the CLI's repair, and reads it back.

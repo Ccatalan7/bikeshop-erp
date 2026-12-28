@@ -190,6 +190,13 @@ const Set<String> _readsWithoutReadName = {
   // Los repuestos que esperan los trabajos (20261218030000): al leer se ponen al
   // día, y leer dos veces da lo mismo.
   'job_parts_v1',
+  // Lo que hay que atender hoy, la revisión de los chats y lo que resultaría de
+  // unir dos productos: también se ponen al día al leerse. Con la conexión
+  // lenta salían como «Guardando…» y quedaban «Sin guardar» (2026-12-28).
+  'agent_today_v1',
+  'chat_review_overview_v1',
+  'chat_review_notes_v1',
+  'product_merge_preview_v1',
   // El buscador (20261218130000): cada tecla lee, y un corte no deja nada
   // «Sin guardar».
   'global_search_v1',

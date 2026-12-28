@@ -121,9 +121,11 @@ monedas.
 
 ## El precio de hoy es el costo
 
-Apagado hasta comparar las primeras lecturas con lo que cobra la página.
-`company_settings.aliexpress_prices_mode` = `on` lo enciende para ese taller y
-cualquier otro valor lo apaga, sin publicar la app.
+Encendido en Viñabike desde el 2026-12-28, después de comparar la primera lectura
+completa con lo que se había pagado: quedó entre 17 % menos y 18 % más, y el orden de lo
+que conviene pedir se mantuvo. Lo prende la fila `aliexpress_prices_mode` = `on` de
+`company_settings` (llave y valor, no una columna); cualquier otro valor lo apaga para
+ese taller, sin publicar la app.
 
 - **Una sola función elige** (`aliexpress_offers_internal`): por necesidad y ficha, de
   las variantes que ya se compraron, la que hoy sale más barata puesta acá. Todo lo

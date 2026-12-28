@@ -195,13 +195,24 @@ frame_shot() { # frame_shot <out.png> [scale] -> prints "W H"
   uri="$(vm_uri)"
   [ -z "$uri" ] && { echo "sin VM service en el log" >&2; return 1; }
   python3 - "$uri" "$out" "$scale" <<'PY'
-import base64, json, sys, urllib.parse, urllib.request
+import base64, json, os, sys, time, urllib.parse, urllib.request
 uri, out, scale = sys.argv[1].strip().rstrip('/'), sys.argv[2], sys.argv[3]
+# Si la captura falla no puede quedar la anterior en su lugar: se lee como si
+# fuera la de ahora (2026-12-28, dos veces).
+if os.path.exists(out):
+    os.remove(out)
 def call(method, **params):
     query = urllib.parse.urlencode(params)
     url = f"{uri}/{method}?{query}" if query else f"{uri}/{method}"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return json.load(response)
+    # Con la app cargando, el servicio contesta un error en vez de `result`.
+    for attempt in range(4):
+        with urllib.request.urlopen(url, timeout=30) as response:
+            reply = json.load(response)
+        if 'result' in reply:
+            return reply
+        time.sleep(attempt + 1)
+    error = reply.get('error') or {}
+    sys.exit(f"{method}: {error.get('message', 'sin respuesta')}; no hay captura")
 isolate = call('getVM')['result']['isolates'][0]['id']
 # Con la ventana tapada o la pantalla dormida la imagen era la de antes: primero
 # se corren los frames pendientes.

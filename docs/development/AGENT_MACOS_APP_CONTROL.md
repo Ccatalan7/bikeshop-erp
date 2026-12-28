@@ -918,6 +918,11 @@ teléfono se ve borrosa. Ésta dibuja la misma pantalla de nuevo a 2 píxeles po
 punto (hasta 3), con los datos reales, así que no hace falta montar un widget de
 prueba. No trae las vistas nativas (el editor del sitio se pide con `web-shot`).
 
+Desde el 2026-12-28, una captura que falla no deja la anterior: `shot` borra el
+archivo antes de pedir el frame, repite tres veces si la app está cargando y, si no hay
+frame, sale con el motivo y sin archivo. Antes caía con `KeyError: 'result'` y la imagen
+vieja se leía como la de ahora.
+
 Si aun así `shot` y `read` discrepan, el build corriendo es anterior a eso:
 `native_session.sh restart`. `window` no rescata el caso: fotografía el
 rectángulo de la pantalla, con lo que el dueño tenga abierto encima. Y antes de

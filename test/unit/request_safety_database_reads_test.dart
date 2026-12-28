@@ -48,6 +48,26 @@ void main() {
     );
   });
 
+  // La base no las puede declarar `STABLE`: al leerlas anotan qué se vio o
+  // cierran lo que ya se resolvió. Leer dos veces da lo mismo, y nadie cambió
+  // nada: con la conexión lenta decían «Guardando…» (2026-12-28).
+  test('lo que se pone al día al leerse también es una lectura', () {
+    for (final name in const [
+      'agent_today_v1',
+      'chat_review_overview_v1',
+      'chat_review_notes_v1',
+      'job_parts_v1',
+      'product_merge_preview_v1',
+    ]) {
+      final safety = classifyRequest(
+        'POST',
+        Uri.parse('https://example.supabase.co/rest/v1/rpc/$name'),
+      );
+      expect(safety.effect, RequestEffect.read, reason: name);
+      expect(safety.belongsInJournal, isFalse, reason: name);
+    }
+  });
+
   test('la lectura de las migraciones distingue lo declarado', () {
     const sql = '''
 create or replace function public.lee_v1(p uuid)

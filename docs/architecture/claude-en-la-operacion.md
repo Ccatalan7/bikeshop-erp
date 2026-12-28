@@ -402,13 +402,11 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
-- 2026-12-28 · AliExpress aprobó la solicitud y la aplicación quedó en línea. El ERP ya
-  sabe autorizar la cuenta, renovarla y leer cuánto cuesta hoy lo que se compró antes
-  (`20261228070000`, `20261228080000`); falta que el dueño cargue el secreto y autorice.
-  Revisado con GPT: se dejan para después crear pedidos y buscar en masa. De paso se
+- 2026-12-28 · AliExpress aprobó la solicitud y el dueño autorizó la cuenta. El ERP la
+  renueva y lee cuánto cuesta hoy lo que se compró antes (`20261228070000`,
+  `20261228080000`); el carro con ese precio (`20261228100000`) quedó encendido el mismo
+  día. Revisado con GPT: se dejan para después crear pedidos y buscar en masa. De paso se
   corrigió el total del carro de AliExpress, que sumaba un IVA que no se paga (R-212).
-  El carro con el precio de hoy está hecho y apagado (`20261228100000`): se enciende
-  después de comparar la primera lectura con lo que cobra la página.
 - 2026-12-28 · Una compra de AliExpress entra sola (`20261228220000`, `20261228230000`,
   `aliexpress-connection-contract.md`). Claude reconoce por la foto lo que se compra por
   primera vez, con el modelo de `product_sheet_read`: lo seguro queda puesto «Por

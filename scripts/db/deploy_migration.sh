@@ -112,6 +112,34 @@ before_status="$(history_status)"
 [[ "$before_status" == NOT_APPLIED ]] ||
   die "$migration_filename is already stamped APPLIED in production; immutable migrations are never rerun or edited"
 
+# A copy of the database (the scheduled backup, the shape suite's) holds every
+# table until it ends, the migration history included. A migration that alters
+# a live table is cut off by it, and so is the CLI's stamp: on 2026-12-28 one
+# was applied and stayed without its stamp twice while the backup ran. Wait for
+# the copy before touching anything.
+history_held_for() {
+  bash "$DB_ROOT/scripts/db/query.sh" production \
+    --format csv \
+    --max-rows 0 \
+    --sql "select coalesce(max(extract(epoch from now() - a.xact_start)), 0)::integer as held_seconds
+      from pg_locks l
+      join pg_stat_activity a on a.pid = l.pid
+      where l.relation = 'supabase_migrations.schema_migrations'::regclass
+        and l.pid <> pg_backend_pid()" | tail -n 1 | tr -d '\r"'
+}
+
+copy_wait="${VINABIKE_DB_COPY_WAIT:-1800}"
+copy_poll="${VINABIKE_DB_COPY_POLL:-15}"
+copy_waited=0
+while held="$(history_held_for)"; [[ "$held" =~ ^[0-9]+$ ]] && (( held > 5 )); do
+  (( copy_waited < copy_wait )) ||
+    die "Another session has held the migration history for ${held}s, most likely a copy of the database; nothing was applied. Run this same command when it ends."
+  [[ "$copy_waited" -gt 0 ]] ||
+    echo "A copy of the database is running (${held}s so far); waiting for it before applying anything"
+  sleep "$copy_poll"
+  copy_waited=$((copy_waited + copy_poll))
+done
+
 # Local evidence only. No missing or stale receipt can interrupt a deploy.
 if ! python3 -B "$DB_ROOT/scripts/db/shape_receipt.py" --check "$migration_relative"; then
   echo "AVISO: $migration_filename no tiene una suite completa vigente. El despliegue continúa." >&2

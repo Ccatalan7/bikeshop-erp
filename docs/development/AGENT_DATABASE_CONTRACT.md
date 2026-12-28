@@ -177,13 +177,23 @@ vocabulario del buscador (`catalog_search_terms` y compañía no se copian):
 van en un arreglo (`T=(a.sql b.sql); bash … "${T[@]}"`): una variable sin
 partir llega como un solo nombre y la herramienta termina callada.
 
-**Dos trampas de la copia de la forma (2026-11-20).**
+**Trampas de una copia de la base en curso (2026-11-20).**
 - **Su `pg_dump` le toma a producción todas las tablas mientras copia.** Un
   despliegue lanzado en ese rato cae en su `ALTER TABLE` con «canceling
   statement due to lock timeout»: le pasó a `20261120210000` en
   `customer_quote_purchase_orders`. La transacción se devolvió entera y el
   segundo intento, ya sin la copia corriendo, pasó. **No se despliega
   mientras corre `test_production_shape.sh`.**
+- **El respaldo de GitHub hace lo mismo, y no avisa (2026-12-28).** «Database Backup»
+  corre cada tres días a la hora que le toca, no a la pedida, y su `pg_dump` dura entre
+  9 y 14 minutos con todas las tablas tomadas, también
+  `supabase_migrations.schema_migrations`. `20261228230000` se aplicó y se verificó, y
+  quedó dos veces sin registrar («canceling statement due to lock timeout»), porque
+  `migration repair` altera esa tabla. Desde ese día `deploy_migration.sh` mira quién la
+  tiene antes de aplicar y espera hasta media hora (`VINABIKE_DB_COPY_WAIT`), así que no
+  se espera a mano. Si aun así una queda aplicada sin registro, se repite el mismo
+  comando cuando la copia termina: por eso cada bloque de la migración tiene que poder
+  correr dos veces.
 - **Para saber si hay una copia en curso no sirve `pgrep -f`
   (2026-12-09).** `pgrep -f test_production_shape` también encuentra el
   `zsh -c` de otra sesión que está esperando, porque su texto nombra el
@@ -4287,7 +4297,21 @@ just db-logs --since 3h --file scripts/db/log_queries/api_latency_by_entry.sql
 just db-logs --since 6h --file scripts/db/log_queries/erp_requests_ranked.sql
 ```
 
-El segundo dice qué pide la app y cuánto: ese día el 42 % eran lecturas del
+**Si de repente todo tarda, primero se mira si es el servidor o el camino**
+(2026-12-28):
+
+```bash
+just db-logs --since 6h --file scripts/db/log_queries/api_latency_by_hour.sql
+```
+
+Cuando el servidor está lento, todas las entradas se ponen lentas a la vez. Ese día
+sólo Seattle (`SEA`, el computador del dueño): desde las 14:30 de Chile la mitad de sus
+pedidos pasó de 0,4 a 2,9 segundos, uno de cada cien tardaba 29 y algunos volvían con un
+525, mientras el taller (`SCL`) seguía en 0,15 y las funciones (`GRU`) en 0,02. No había
+aviso en la página de estado de Supabase ni en la de Cloudflare. Eso no se arregla en el
+ERP, y medir la app desde ese computador en ese rato no dice nada de cómo está la app.
+
+`erp_requests_ranked.sql` dice qué pide la app y cuánto: ese día (2026-12-04) el 42 % eran lecturas del
 chat, el 23 % el tablero del taller releyéndose y el 12 % sondeo de fondo. El
 chat se mide de nuevo con la 1.0.72 instalada: hasta la 1.0.71 cada aviso
 recargaba la bandeja entera por el error del sobre.

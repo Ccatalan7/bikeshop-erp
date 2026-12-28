@@ -3475,6 +3475,11 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   (`aliexpress-connection-contract.md`, «Lo comprado entra solo») y espera en Compras a que alguien revise la caja. Lo que
   nunca se había comprado lo reconoce Claude por la foto: puesto a prueba con lo ya comprado, todo lo que dio por seguro
   estaba bien. **Lo que enseñó:** el título en español de AliExpress no sirve para reconocer nada; la foto y la variante, sí.
+- 2026-12-28 · **R-227: «Guardando…» cuando nadie guardaba nada.** «Hoy» se lee al abrir la app, y con la conexión lenta
+  salía como un guardado pendiente y después como «Sin guardar». La app sabe que una función sólo lee por su nombre, por una
+  lista o porque la base la declara `STABLE`; las que se ponen al día al leerse (anotan qué se vio, cierran lo resuelto) no
+  calzan con ninguna. Eran cuatro: `agent_today_v1`, la revisión de los chats (dos) y la vista previa de unir productos. Ahora
+  son lecturas, y una prueba las nombra.
 - 2026-12-28 · **R-226: la lista de compras decía «No hay facturas de compra» cuando no había cargado.** La página pedía la
   lista y no miraba el resultado: al abrirla con la app recién partida, la sesión terminaba de entrar a media lectura, la
   lectura se descartaba bien y nadie pedía otra. Lo mismo pasaba sin conexión. Ahora se lee de nuevo con la sesión que quedó,

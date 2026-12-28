@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "opening-today-is-not-a-save",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Abrir «Hoy» ya no dice «Guardando…»",
+  "summary": "Con la conexión lenta, leer lo que hay que atender hoy salía como un guardado, y después como «Sin guardar», aunque nadie hubiera cambiado nada. También pasaba al abrir la revisión de los chats.",
+  "items": [
+    "«Hoy» y la revisión de los chats se vuelven a pedir solos después de un corte, sin dejar nada en «Sin guardar»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "af255da713ecdd422dd02ded35cd6509cfac246f21fe57de99b652d0fed38fcf"
+    }
+  ]
+}

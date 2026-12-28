@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "a-deploy-waits-for-the-backup-and-a-failed-shot-leaves-no-old-one",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "39e1ef84c9dbba78281dacf4e53d6feefacad9351eb7a64af9671ffa4a11f3ac"
+    },
+    {
+      "path": "scripts/db/log_queries/api_latency_by_hour.sql",
+      "sha256": "239cb8b1eed217fb67c1991004eb7d4af059895c283f4c33743bf1d6fc1a132e"
+    },
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "0a0c81c7d846aa5593e5be88fa706f0bc0f7026fefe6b71c45c11625411a9b32"
+    }
+  ]
+}
