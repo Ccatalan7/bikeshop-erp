@@ -56,6 +56,20 @@ class AliListingAdvice {
   final Map<String, dynamic>? needEvidence;
   final Map<String, dynamic>? groupEvidence;
 
+  /// La misma lectura, dada por buena por algo que el ERP ya sabía.
+  AliListingAdvice settled(String reason) => AliListingAdvice(
+        needKey: needKey,
+        verdict: 'match',
+        reason: reason,
+        unitsPerPack: unitsPerPack,
+        assortment: assortment,
+        facts: facts,
+        rows: rows,
+        packEvidence: packEvidence,
+        needEvidence: needEvidence,
+        groupEvidence: groupEvidence,
+      );
+
   String get label => switch (verdict) {
         'match' => 'Calza',
         'conflict' => 'No calza',

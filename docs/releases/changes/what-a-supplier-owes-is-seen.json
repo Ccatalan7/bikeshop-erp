@@ -16,7 +16,7 @@
   "items": [
     "«Nos debe» sale arriba del chat del proveedor, con «Recordárselo», en el pedido siguiente y al ingresar su caja.",
     "La compra que se pagó por menos justo en lo que debían queda pagada, y se ve cuánto fue saldo a favor.",
-    "En el carro la cantidad se escribe, lo que viene en caja se pide por caja, y la publicación elegida en AliExpress reemplaza a la de siempre."
+    "En el carro se ve si lo mismo sale más barato en otra tienda de AliExpress, con el envío. La cantidad se escribe y lo que viene en caja se pide por caja."
   ],
   "evidence": [
     {
@@ -28,12 +28,24 @@
       "sha256": "19accc2c5bd55a30a5b01e7575f2eb0ce09c5fe6908f9bb3337eaca302a7b415"
     },
     {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "0053552fb989a3557d18ae93e48f4aecfa9c58c3013495fe142e5eabaf361dd0"
+    },
+    {
       "path": "lib/modules/purchases/models/purchase_invoice.dart",
       "sha256": "5b9080a8c250d73f998a84423acb63e366002cc59c26fc547438cd34c109e1a3"
     },
     {
+      "path": "lib/modules/purchases/models/stock_cart.dart",
+      "sha256": "0e0a284ae6a932c37bf915354f5afd55bc117906d4026a046d5b26740ecb8816"
+    },
+    {
       "path": "lib/modules/purchases/models/stock_need.dart",
-      "sha256": "e0729da79372381e2d4c84d10ebc2eca092faf066d11a943b9de7e971866dc61"
+      "sha256": "6d29b96dc76f0c01b9e3b2d545eb1459ff33a816770b8297830807ebda9bb721"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "3be3efc7c0be6f992a2f476ec89fc69173ef8337e43535ffc001881798fc0d33"
     },
     {
       "path": "lib/modules/purchases/models/supplier_box.dart",
@@ -65,7 +77,7 @@
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",
-      "sha256": "b66ea2f684a6e10b043b4896e7c36360969e411cea86ffef533d700e1456bde0"
+      "sha256": "f8e7fa550d9233c22866448adfb55ce57404a8e34f8860037825fa3929085490"
     },
     {
       "path": "lib/modules/purchases/services/supplier_dues_service.dart",
@@ -73,7 +85,7 @@
     },
     {
       "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
-      "sha256": "1bbc5ac5241071c291dff12afc2a77ed7b16ef7d3e9b47656022ce2ada75f71f"
+      "sha256": "f2dc59ce587c209f43a3da75bee483d6d5ff525bd26c34a58963b940fc1691c2"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_controls.dart",
@@ -101,11 +113,15 @@
     },
     {
       "path": "lib/shared/services/ali_listing_advisor.dart",
-      "sha256": "33317c8f4d640ec6432237e15f559886e053e5743a955f75e3f98cea2b38c687"
+      "sha256": "58728f48ee401f490aaaea0a9204ebce2f1c6f86d036c0e7229c798f57d046f3"
     },
     {
       "path": "lib/shared/services/ali_listing_evidence.dart",
       "sha256": "20b784d1c2f054d47b9881b0b8e5b94e0e5e98021f5b06e95ec761dc814ce0d5"
+    },
+    {
+      "path": "lib/shared/services/aliexpress_listing.dart",
+      "sha256": "dfa6d0858dd4ab5df68715604f8477b0d82087181fed615ef3368d8492891a4f"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
@@ -117,7 +133,7 @@
     },
     {
       "path": "lib/shared/widgets/ali_listing_bar.dart",
-      "sha256": "faf8a86118e41c7f4c6c95008b3fb9d05a3eada0278aaa23155f7faff378a92a"
+      "sha256": "a63ecbb1880c5e680dd33a106fdfa5810e2e24661464d11eea3333c4522ecbdb"
     }
   ]
 }

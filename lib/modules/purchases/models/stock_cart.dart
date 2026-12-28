@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../shared/services/aliexpress_daily_invoice_service.dart'
     show canonicalAliItemId;
+import 'ali_offer.dart';
 import 'stock_need.dart';
 
 /// Una decisión de una persona. El cálculo sigue en StockNeed.suggest.
@@ -21,6 +22,7 @@ class StockCartLine {
     this.jobPartId,
     this.buy,
     this.listing,
+    this.official,
     this.revision = 0,
     this.actorId,
     this.pendingChatId,
@@ -36,6 +38,10 @@ class StockCartLine {
   final DateTime? updatedAt;
   final StockNeedBuy? buy;
   final Map<String, dynamic>? listing;
+
+  /// La publicación elegida, cotizada hoy por la vía oficial y puesta en Chile
+  /// (20261229130000). Mientras no lo esté vale lo que decía la página.
+  final AliOffer? official;
 
   bool get isListing => kind == 'listing';
   String get key => switch (kind) {
@@ -107,7 +113,10 @@ class StockCartLine {
 
   /// Sin IVA. Una publicación no lo cobra aparte: su precio es el final.
   double? get net {
-    if (isListing) return currency == 'CLP' ? listedTotal : null;
+    if (isListing) {
+      return official?.totalFor(quantity) ??
+          (currency == 'CLP' ? listedTotal : null);
+    }
     final cost = buy?.costFor(quantity) ?? 0;
     return cost <= 0 ? null : cost;
   }
@@ -134,6 +143,7 @@ class StockCartLine {
         jobPartId: jobPartId,
         buy: buy,
         listing: listing,
+        official: official,
         revision: expected ?? revision,
         actorId: actorId,
         pendingChatId: pendingChatId,
@@ -155,6 +165,7 @@ class StockCartLine {
         listing: raw['listing'] is Map
             ? Map<String, dynamic>.from(raw['listing'] as Map)
             : null,
+        official: AliOffer.fromMap(raw['official']),
         actorId: raw['actor_id'] as String?,
         pendingChatId: raw['pending_chat_id'] as String?,
         actor: raw['actor'] as String? ?? '',

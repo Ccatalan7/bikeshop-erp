@@ -3,7 +3,8 @@
 La cuenta con que el taller compra en AliExpress, autorizada para que el ERP lea
 precios, stock, envío y pedidos sin abrir páginas, y para que lo comprado entre solo.
 Desde el 2026-12-28 (`20261228070000` a `20261228100000`, `20261228140000`,
-`20261228150000` y `20261228210000` a `20261228230000`).
+`20261228150000`, `20261228210000` a `20261228230000` y `20261229080000` a
+`20261229140000`).
 
 ## Lo que no se mueve
 
@@ -148,6 +149,45 @@ ese taller, sin publicar la app.
   «Precios de AliExpress · hoy 07:50», con su botón para leerlos otra vez. La pantalla
   sigue la lectura hasta tres minutos y trae la lista de nuevo al terminar.
 
+## Lo mismo en otra tienda
+
+Hasta el 2026-12-28 sólo se sabía el precio de lo ya comprado: la misma opción en la
+misma publicación. En AliExpress la misma pieza está en cien.
+
+- **Qué se busca.** Cada cosa que falta, una vez por semana; al día siguiente si la de
+  siempre ya no se puede comprar o si algo falló. Va por la foto
+  (`aliexpress.ds.image.searchV2`): por texto, la vía oficial devuelve cualquier cosa.
+- **Quién decide.** Claude dice qué opciones son la misma pieza y cuántas trae cada
+  paquete; el código comprueba la marca, la medida y la cuenta. Otra marca no es lo
+  mismo, y con una duda no se propone nada. Lo ya mirado no se vuelve a preguntar
+  mientras la publicación no cambie (`aliexpress_finds.seen`).
+- **A quién se le compra.** Nota de 4,6 o más, 20 reseñas y 50 ventas, por lo menos.
+  Cuántos seguidores tiene una tienda no lo dice la vía oficial.
+- **Cuándo se muestra.** Si por lo que se lleva se paga al menos 5 % y $1.500 menos, con
+  el envío y también sin el descuento habitual (`AliOtherListing.worthFor`), comparando
+  las dos por las mismas unidades. Si la de siempre ya no se puede comprar, se muestra
+  igual. Nunca la reemplaza sola, y a una publicación que alguien eligió no se le busca
+  otra.
+- **El envío es la trampa.** Los frenos de $29.900 cobraban $20.779 por traerlos y
+  salían más caros que los de siempre, a $47.700 con envío gratis.
+- **Lo que esta vía no ve:** Combo Ahorro, SuperOfertas, monedas ni cupones. Medido ese
+  día con todo lo que faltaba, lo de siempre estaba cerca del mejor precio: entre 1 % y
+  11 % sobre la mejor alternativa seria.
+- `aliexpress_finds_mode` en `company_settings`: `shadow` busca y guarda sin mostrar,
+  `on` lo muestra, cualquier otro valor lo apaga.
+
+**Lo que está en el carro tiene su precio de hoy** aunque nunca se haya comprado: lo
+elegido en el navegador se cotiza al agregarlo y todas las madrugadas, y la línea trae
+`official`, en pesos, con el envío y el descuento habitual. Lo que dice la página depende
+del país de la sesión, y no se usa si hay uno oficial.
+
+**La página y la vía oficial nombran distinto la misma opción.** Una usa el código de sus
+propiedades (`props:14:29`) y la otra el número (`sku:12000…`); la cotización trae los
+dos en `sku_attr`. `aliexpress_sku_internal` los une, y con eso la franja del navegador
+sabe si la opción abierta es la que se revisó, muestra su precio oficial y, si no lo es,
+dice cuál elegir. AliExpress abre la publicación en otra opción aunque la dirección pida
+una.
+
 ## Cómo responde AliExpress
 
 - Dos puertas: las llamadas del sistema (llaves) van a `/rest` y firman también la ruta;
@@ -185,7 +225,9 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 
 `supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`,
 `todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
-`what_never_was_bought_gets_its_name.sql`; `_shared/aliexpress_connection_test.ts`,
-`aliexpress_catalog_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
+`what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`;
+`_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`,
+`aliexpress_search_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
 `test/widget/ali_account_strip_test.dart`, `ali_purchase_dialog_test.dart`,
-`stock_cart_page_test.dart`, `test/unit/ali_offer_test.dart`, `stock_cart_test.dart`.
+`ali_listing_bar_test.dart`, `stock_cart_page_test.dart`, `test/unit/ali_offer_test.dart`,
+`stock_cart_test.dart`.

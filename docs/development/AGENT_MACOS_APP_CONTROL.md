@@ -1685,6 +1685,19 @@ boleta del envío, el mismo día): el diálogo queda en «Algo salió mal» y, s
 se cierra desde afuera (`barrierDismissible: false`), ni Esc lo saca. Se
 reinicia antes de recargar, no después.
 
+Un estático que cambia de tipo falla igual (2026-12-28: a `Expando<(…)>` le
+creció un campo y salió «type 'Expando<…>' is not a subtype of type
+'Expando<…>'»): conserva el valor que creó el código anterior. También va
+`restart`.
+
+### AliExpress pide entrar tras abrir varias veces la misma publicación (2026-12-28)
+
+Cinco aperturas de una publicación en una tarde, entre la app de prueba y el
+navegador, y la página empezó a pedir la sesión. Es la misma conexión con que
+compra el dueño. La página se abre una vez, al final, y lo demás se comprueba
+con la base (`stock_cart_identify_v1`, `aliexpress_sku_internal`) y las pruebas
+de la franja.
+
 ## Probar un atajo de teclado: tres trampas, una detrás de otra (2026-09-17)
 
 Verificar `⌘K` y «escribir abre el buscador» costó cuatro rondas, todas gastadas

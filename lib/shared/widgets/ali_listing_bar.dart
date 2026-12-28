@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../../modules/purchases/models/ali_offer.dart';
 import '../../modules/purchases/models/stock_cart.dart';
 import '../../modules/purchases/models/stock_need.dart';
 import '../../modules/purchases/models/stock_need_copy.dart';
@@ -59,7 +60,41 @@ class _AliListingBarState extends State<AliListingBar> {
   StockCartLine? get _line => _supplier == null
       ? null
       : _cart.listingLine(_supplier!, _page.itemId, _page.variantKey);
-  int? get _pack => _manualPack ?? _advice?.unitsPerPack ?? _line?.packSize;
+  int? get _pack =>
+      _manualPack ?? _knownPack ?? _advice?.unitsPerPack ?? _line?.packSize;
+
+  /// El ERP sabe qué es esa opción exacta: se compró antes, o la revisó la
+  /// búsqueda en otras tiendas (`find`, 20261229100000).
+  bool get _known =>
+      _match['product_id'] != null &&
+      (_match['match'] == 'purchase' || _match['match'] == 'find') &&
+      _needKey == _match['need_key'];
+  int? get _knownPack => _known ? (_match['pack_size'] as num?)?.toInt() : null;
+
+  /// Esa opción cotizada hoy por la vía oficial: en pesos y puesta en Chile. Lo
+  /// que dice la página depende del país de la sesión.
+  AliOffer? get _official {
+    final offer = AliOffer.fromMap(_match['official']);
+    return offer?.buyable == true ? offer : null;
+  }
+
+  /// La opción que se vino a ver, si la página tiene abierta otra. Con su número
+  /// no hay cómo confundirse: la página la escribe de otra manera y casi nunca
+  /// dice el número, pero la base lo sabe por el código de sus propiedades
+  /// (`sku_id`, 20261229140000).
+  String? get _pick {
+    final target = widget.intent;
+    final option = target?.itemId == _page.itemId ? target?.variant : null;
+    if (option == null || option.isEmpty) return null;
+    final sku = target?.skuId;
+    if (sku == null) return option == _page.variant ? null : option;
+    final known = _match['sku_id'] as String? ??
+        RegExp(r'^sku:(\d+)$').firstMatch(_page.variantKey)?.group(1);
+    // Mientras la base no contesta no se manda a cambiar nada.
+    if (known == null && _match.isEmpty && !_page.incomplete) return null;
+    return known == sku ? null : option;
+  }
+
   int get _step => _pack ?? 1;
   int get _amount => _packs ?? ((_wanted / _step).ceil().clamp(1, 100000));
 
@@ -137,8 +172,9 @@ class _AliListingBarState extends State<AliListingBar> {
       final hint = intent?.itemId == null || intent?.itemId == _page.itemId
           ? intent?.needKey
           : null;
-      final purchase =
-          found['match'] == 'purchase' ? found['need_key'] as String? : null;
+      final purchase = found['match'] == 'purchase' || found['match'] == 'find'
+          ? found['need_key'] as String?
+          : null;
       final line = _line;
       _needKey = [
         if (line != null && line.quantity > 0) line.needKey,
@@ -187,13 +223,20 @@ class _AliListingBarState extends State<AliListingBar> {
             detail: _cart.detail,
             needKey: key,
             group: _match['group'] as Map?,
-            fallbackNeedKey: _match['match'] == 'purchase'
-                ? null
-                : _match['need_key'] as String?,
+            fallbackNeedKey:
+                _match['match'] == 'purchase' || _match['match'] == 'find'
+                    ? null
+                    : _match['need_key'] as String?,
           ));
       if (!mounted || id != _request) return;
-      _advice = advice;
       _needKey = key ?? _cart.needFor(advice.needKey)?.key;
+      // Lo que el aviso no dice no deja en duda a una pieza que ya se conoce. Lo
+      // que contradice, sí.
+      _advice = _known && advice.verdict == 'unknown' && !advice.assortment
+          ? advice.settled(_match['match'] == 'purchase'
+              ? 'Ya se compró antes'
+              : 'La misma pieza')
+          : advice;
     } catch (_) {
       if (!mounted || id != _request) return;
       _note = 'Ficha sin confirmar';
@@ -309,9 +352,12 @@ class _AliListingBarState extends State<AliListingBar> {
       builder: (_) => AliListingDetails(
           listing: _page, advice: _advice, photos: List.of(_photos)));
 
+  String? get _currency => _official != null ? 'CLP' : _page.currency;
+
   String _money(num? amount) {
-    if (amount == null || _page.currency == null) return '—';
-    return PurchaseMoney.format(amount.toDouble(), _page.currency!);
+    final currency = _currency;
+    if (amount == null || currency == null) return '—';
+    return PurchaseMoney.format(amount.toDouble(), currency);
   }
 
   @override
@@ -321,22 +367,21 @@ class _AliListingBarState extends State<AliListingBar> {
     final roles = VinabikeThemeRoles.of(context);
     final need = _need;
     final line = _line;
-    final target = widget.intent;
-    final requested = target?.itemId == _page.itemId ? target?.variant : null;
-    final different =
-        requested != null && requested.isNotEmpty && requested != _page.variant;
+    final pick = _pick;
     final advice = _advice;
     final tone = switch (advice?.verdict) {
       'match' => roles.success,
       'conflict' => roles.danger,
       _ => roles.warning,
     };
-    final total = _page.price != null && _page.shipping != null
-        ? _page.price! * _amount + _page.shipping!
-        : null;
+    final official = _official;
+    final price = official?.packCost ?? _page.price;
+    final shipping = official?.shippingCost ?? _page.shipping;
+    final total =
+        price != null && shipping != null ? price * _amount + shipping : null;
     final each = AliListingAdvisor.unitPrice(
-        price: _page.price,
-        shipping: _page.shipping,
+        price: price,
+        shipping: shipping,
         unitsPerPack: _pack,
         packages: _amount);
     final itemTitle = need?.label ?? _page.title;
@@ -385,13 +430,13 @@ class _AliListingBarState extends State<AliListingBar> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     if (selected.isNotEmpty)
-                      Text(different ? 'Elegida · $selected' : selected,
+                      Text(pick != null ? 'Elegida · $selected' : selected,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall),
                     if (_page.incomplete)
                       const Text('Elige la variante en AliExpress'),
-                    if (different)
+                    if (pick != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: DecoratedBox(
@@ -401,7 +446,7 @@ class _AliListingBarState extends State<AliListingBar> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
-                            child: Text('En el carro · $requested',
+                            child: Text('Elegir · $pick',
                                 style: theme.textTheme.labelLarge?.copyWith(
                                     color: roles.warning.onContainer,
                                     fontWeight: FontWeight.w700)),
@@ -573,7 +618,7 @@ class _AliListingBarState extends State<AliListingBar> {
                           : null,
                       icon: const Icon(Icons.add)),
                 ]);
-            final before = _page.currency == 'CLP' && each != null
+            final before = _currency == 'CLP' && each != null
                 ? need?.buy?.paidBefore
                 : null;
             final amount = Row(children: [
@@ -582,12 +627,12 @@ class _AliListingBarState extends State<AliListingBar> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                     Text(
-                      _page.price == null
+                      price == null
                           ? 'Precio sin leer'
-                          : _page.shipping == null
-                              ? '${_money(_page.price)} · envío sin leer'
+                          : shipping == null
+                              ? '${_money(price)} · envío sin leer'
                               : each == null
-                                  ? '${_money(_page.price)} / paquete'
+                                  ? '${_money(price)} / paquete'
                                   : '${_money(each)} c/u · con envío',
                       style: theme.textTheme.bodySmall,
                     ),

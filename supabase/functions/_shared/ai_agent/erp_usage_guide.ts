@@ -68,6 +68,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "ahí mismo, «Conectar» (o «Autorizar de nuevo», cada dos meses), y se entra en la " +
   "página de AliExpress. El botón sale sólo cuando falta, a quien puede editar " +
   "ajustes. El ERP no paga ni pide la contraseña.\n" +
+  "- La misma pieza en otra tienda de AliExpress: el ERP la busca solo por la foto, una " +
+  "vez por semana, para lo que falta. Sale en el carro, debajo del renglón, únicamente si " +
+  "con el envío se paga menos por lo que se lleva, en tiendas con nota de 4,6 o más, " +
+  "reseñas y ventas; «Ver» abre la publicación y, abajo, dice qué opción elegir, y con «Al " +
+  "carro» reemplaza a la de siempre. No ve Combo Ahorro, SuperOfertas, monedas ni cupones. " +
+  "La cantidad del carro también se escribe, y lo que viene en caja se pide por caja. En " +
+  "pantalla desde la versión 1.22.0.\n" +
   "- Lo que se compra en AliExpress entra solo, ya pagado, con la cuenta conectada: " +
   "sale «En camino» en Compras, con cuándo llega, y al llegar en «En el taller, sin " +
   "ingresar» y en Hoy. No se registra a mano: se abre con «Ingresar», se marca lo que " +

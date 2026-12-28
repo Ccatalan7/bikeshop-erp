@@ -3457,6 +3457,15 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-28 · **R-231: el ERP sabía cuánto cuesta hoy lo de siempre, y no si otra tienda lo vende por menos.** Comparar a mano
+  toma años de práctica y falla por el envío: los frenos de $29.900 cobraban $20.779 por traerlos. Ahora busca por la foto lo
+  que falta, Claude dice qué opción es la misma pieza, el código comprueba marca, medida y cuenta, y se muestra sólo si con el
+  envío se paga menos (`aliexpress-connection-contract.md`, «Lo mismo en otra tienda»). Mirando los carros reales salieron cinco
+  defectos: lo que viene en caja se pedía por unidad; la cantidad no se podía escribir; la publicación elegida se sumaba a la de
+  siempre en vez de reemplazarla; el chat de un proveedor mostraba un borrador viejo como su última compra; y en el teléfono el
+  precio del renglón se cortaba. **Lo que enseñó:** dos precios se comparan por las mismas unidades (uno estaba cotizado por
+  ocho y el otro por seis, y la diferencia se callaba); y lo que el ERP propone hay que releerlo todos los días: la publicación
+  más barata había quedado fuera de la lectura porque una que ya no existe ocupaba su lugar.
 - 2026-12-28 · **R-215 y R-191: en Android, «atrás» le hablaba a una pestaña que no se veía.** Todas las pestañas del ERP siguen
   vivas y cada una oía el botón: contestaba la primera que se abrió. Al abrir un enlace desde una ficha (una publicación de
   AliExpress, la tienda, el sitio de un proveedor), «atrás» cerraba la ficha escondida, en la página no pasaba nada y al final se

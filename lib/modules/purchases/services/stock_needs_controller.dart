@@ -157,11 +157,13 @@ class StockOrder {
     double extra(StockNeedBuy? buy, int quantity) => buy == null
         ? 0
         : paid(buy.listCostFor(quantity) - buy.costFor(quantity));
+    double addition(StockCartLine line) => line.isListing
+        ? (line.official?.listTotalFor(line.quantity) ?? 0) -
+            (line.official?.totalFor(line.quantity) ?? 0)
+        : extra(line.buy, line.quantity);
     final discount =
         lines.fold(0.0, (sum, l) => sum + extra(l.buy, l.quantity)) +
-            added
-                .where((l) => !l.isListing)
-                .fold(0.0, (sum, l) => sum + extra(l.buy, l.quantity));
+            added.fold(0.0, (sum, l) => sum + addition(l));
     return discount < 1 ? null : payable + discount;
   }
 

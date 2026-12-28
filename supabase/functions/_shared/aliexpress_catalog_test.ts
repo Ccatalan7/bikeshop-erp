@@ -2,6 +2,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asse
 import {
   lookAround,
   money,
+  propsKey,
   readAliExpress,
   readFreight,
   type ReadingList,
@@ -333,6 +334,52 @@ Deno.test("una publicación se pide una vez aunque se quieran dos variantes", as
   // Los pedidos primero: son pocos y alguien puede estar esperando uno.
   assertEquals(kept.map((row) => row.state ?? row.status), ["FINISH", "ok", "ok"]);
   assertEquals(kept[1].shipping, 0);
+});
+
+Deno.test("lo elegido en la página se encuentra por el código de sus propiedades", async () => {
+  assertEquals(
+    propsKey("234928316:201980864#4 pairs;14:29#MS01B"),
+    "14:29|234928316:201980864",
+  );
+  // Una publicación sin opciones no trae código: en la página es «default».
+  assertEquals(["14:200005536", "", null, "x"].map(propsKey), ["14:200005536", "", "", ""]);
+
+  const kept: Record<string, unknown>[] = [];
+  const { asked, request } = answers((method) =>
+    envelope(
+      method,
+      method.endsWith("product.get")
+        ? product()
+        : freight([{ code: "X", shipping_fee_currency: "CLP", shipping_fee_cent: "900" }]),
+    )
+  );
+  const tally = await readAliExpress(
+    list({
+      orders: [],
+      variants: [{ item_id: "9", sku_id: "111", packs: 2 }],
+      chosen: [
+        // Ya se pidió por su número: va una sola vez.
+        { item_id: "9", props: "14:29", packs: 1 },
+        { item_id: "8", props: "14:29", packs: 3 },
+        // Una opción que ya no está no inventa nada.
+        { item_id: "8", props: "14:777", packs: 3 },
+      ],
+    }),
+    app,
+    "uso",
+    (quotes) => {
+      kept.push(...quotes as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    quick,
+  );
+  assertEquals(
+    kept.map((row) => [row.item_id, row.sku_id, row.packs, row.shipping, row.sku_attr]).sort(),
+    [["8", "111", 3, 900, "14:29#160mm 2 piezas"], ["9", "111", 2, 900, "14:29#160mm 2 piezas"]],
+  );
+  assertEquals(asked.filter((method) => method.endsWith("product.get")).length, 2);
+  assertEquals([tally.quotes, tally.failed], [2, 0]);
 });
 
 Deno.test("sin stock para esos paquetes no se cotiza el envío, y no es una falla", async () => {

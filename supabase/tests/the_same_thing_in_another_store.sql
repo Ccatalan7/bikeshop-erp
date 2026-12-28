@@ -1,6 +1,6 @@
 -- La misma cosa en otra tienda (20261229100000).
 begin;
-select plan(52);
+select plan(70);
 
 insert into public.tenants (id, shop_name) values
   ('9f229100-0000-4000-8000-000000000001', 'Tiendas A'),
@@ -155,6 +155,78 @@ select is((pg_temp.oferta('pastillas:z01') -> 'other') - 'read_at' - 'arrives_fr
     "stock":90,"pack_cost":4000,"shipping_cost":1500,"saves":5500}'::jsonb, 'tres paquetes a $4.000 con $1.500 de envío: $5.500 menos que $19.000');
 select is((pg_temp.oferta('pastillas:z01') ->> 'pack_cost')::integer, 6000, 'y la de siempre queda igual');
 
+-- El asistente lee la misma lista.
+insert into public.company_settings (tenant_id, key, value) values ('9f229100-0000-4000-8000-000000000001', 'aliexpress_prices_mode', 'on') on conflict (tenant_id, key) do update set value = excluded.value;
+update public.stock_needs set rhythm = 'always', used_year = 120, used_quarter = 30 where tenant_id = '9f229100-0000-4000-8000-000000000001' and need_key = 'pastillas:z01';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"9f229100-0001-4000-8000-000000000001"}', true);
+select matches((select i ->> 'detail' from jsonb_array_elements(public.assistant_list_stock_needs_v1('Z01', 'all', 20) -> 'items') i limit 1),
+  'Lo mismo está en otra publicación de AliExpress de Otra tienda \(nota 4,9, 300 reseñas, 900 vendidos\): 3 de 4 por 13500 en total con envío, 5500 menos',
+  'y el asistente lo cuenta igual');
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+update public.stock_needs set rhythm = 'order', used_year = 0, used_quarter = 0 where tenant_id = '9f229100-0000-4000-8000-000000000001' and need_key = 'pastillas:z01';
+
+-- Al abrirla, el ERP la reconoce; al agregarla, el carro trae su precio de hoy (20261229130000).
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"9f229100-0001-4000-8000-000000000001"}', true);
+create temporary table vista on commit drop as select public.stock_cart_identify_v1('1005000000000002', 'sku:21', 'Epsilon 4 pares', 'EP-01B') as r;
+select is((select r - 'suppliers' - 'group' - 'official' from vista),
+  '{"supplier_id":"9f229100-0002-4000-8000-000000000001","product_id":"9f229100-0003-4000-8000-000000000001","need_key":"pastillas:z01","match":"find","pack_size":4,"sku_id":"21"}'::jsonb,
+  'la misma pieza en otra tienda se reconoce, con lo que trae');
+select is((select (r #>> '{official,pack_cost}')::integer from vista), 4000, 'y cuánto sale, por la vía oficial');
+select ok((select not r ? 'match' and not r ? 'official' from (select public.stock_cart_identify_v1('1005000000000003', 'sku:31', 'Epsilon 4 pares', 'x') as r) duda), 'la que quedó en duda, no');
+-- La página casi nunca da el número de la opción, sino el código de sus propiedades (20261229140000).
+reset role;
+select is(public.aliexpress_props_key_internal('234928316:201980864#4 pairs;14:29#MS01B'), 'props:14:29|234928316:201980864', 'el código, como lo escribe la franja');
+select is(public.aliexpress_props_key_internal(null), null, 'sin código no hay nada que comparar');
+update public.aliexpress_quotes set sku_attr = '14:29#EP-01B' where item_id = '1005000000000002';
+set local role authenticated;
+select is((select r ->> 'match' || ' ' || (r ->> 'sku_id') from (select public.stock_cart_identify_v1('1005000000000002', 'props:14:29', 'Epsilon 4 pares', 'EP-01B') as r) pagina),
+  'find 21', 'se reconoce igual');
+select ok((select not r ? 'match' and not r ? 'sku_id' from (select public.stock_cart_identify_v1('1005000000000002', 'props:14:30', 'Epsilon 4 pares', 'EP-02B') as r) pagina),
+  'y la opción de al lado no');
+select ok((select not r ? 'match' and not r ? 'sku_id' from (select public.stock_cart_identify_v1('1005000000000002', 'default', 'Epsilon 4 pares', '') as r) pagina),
+  'ni la página que dice no tener opciones');
+reset role;
+update public.aliexpress_quotes set sku_attr = null where item_id = '1005000000000002';
+set local role authenticated;
+select is((select r ->> 'sku_id' from (select public.stock_cart_identify_v1('1005000000000002', 'default', 'Epsilon 4 pares', '') as r) pagina), '21',
+  'una publicación sin opciones es la única que hay');
+reset role;
+update public.aliexpress_quotes set sku_attr = '14:29#EP-01B' where item_id = '1005000000000002';
+set local role authenticated;
+create function pg_temp.agrega(p_item text, p_sku text, p_quantity integer) returns jsonb language sql as $$
+  select public.stock_cart_save_v1(jsonb_build_object('kind', 'listing', 'supplier_id', '9f229100-0002-4000-8000-000000000001', 'quantity', p_quantity, 'need_key', 'pastillas:z01',
+    'listing', jsonb_build_object('item_id', p_item, 'variant_key', 'sku:' || p_sku, 'title', 'Epsilon', 'url', 'https://www.aliexpress.com/item/' || p_item || '.html',
+                                  'pack_size', 4, 'price', 4.12, 'currency', 'USD', 'verdict', 'match', 'read_at', now())), 0) -> 'line'
+$$;
+reset role;
+update public.aliexpress_reads set asked_at = now() - interval '1 hour' where tenant_id = '9f229100-0000-4000-8000-000000000001';
+set local role authenticated;
+create temporary table agregadas on commit drop as select pg_temp.agrega('1005000000000002', '21', 12) as cotizada;
+select is((select (cotizada -> 'official') - 'read_at' - 'arrives_from' - 'arrives_to' - 'photo_url' from agregadas),
+  '{"state":"ok","item_id":"1005000000000002","sku_id":"21","units":4,"pack_cost":4000,"shipping_cost":1500,"stock":90,"variant":"EP-01B","store":"Otra tienda","rating":4.9}'::jsonb,
+  'aunque la página estaba en dólares y sin envío');
+reset role;
+select ok((select asked_at = now() - interval '1 hour' from public.aliexpress_reads where tenant_id = '9f229100-0000-4000-8000-000000000001'), 'con precio no se pide otra lectura');
+set local role authenticated;
+select ok(not pg_temp.agrega('1005000000000077', '771', 4) ? 'official', 'una que nadie ha mirado entra sin precio oficial');
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select ok((select asked_at > now() - interval '1 minute' from public.aliexpress_reads where tenant_id = '9f229100-0000-4000-8000-000000000001'), 'y se cotiza al tiro');
+select ok(pg_temp.lee() @> array['1005000000000077 771'], 'y todos los días mientras esté en el carro');
+update public.stock_cart_lines set listing = jsonb_set(listing, '{variant_key}', '"props:14:29"') where listing ->> 'item_id' = '1005000000000077';
+select is(public.aliexpress_reading_list_internal('9f229100-0000-4000-8000-000000000001') -> 'chosen', '[{"item_id":"1005000000000077","props":"14:29","packs":1}]'::jsonb,
+  'una sin número viaja con su código, y al leerla se encuentra');
+update public.stock_cart_lines set listing = jsonb_set(listing, '{variant_key}', '"default"') where listing ->> 'item_id' = '1005000000000077';
+select is(public.aliexpress_reading_list_internal('9f229100-0000-4000-8000-000000000001') #>> '{chosen,0,props}', '', 'y la que no tiene opciones también');
+update public.stock_cart_lines set listing = jsonb_set(listing, '{variant_key}', '"props:14:29"') where listing ->> 'item_id' = '1005000000000002';
+select is((select data #>> '{official,pack_cost}' from public.stock_cart_rows_internal('9f229100-0000-4000-8000-000000000001') where data #>> '{listing,item_id}' = '1005000000000002'), '4000',
+  'y la que ya está cotizada trae su precio');
+update public.stock_cart_lines set quantity = case line_key when 'n1' then 10 else 0 end
+ where (kind = 'listing' or line_key = 'n1') and tenant_id = '9f229100-0000-4000-8000-000000000001';
+
 -- Cuándo se calla.
 update public.aliexpress_quotes set shipping = 6000 where item_id = '1005000000000002';
 select ok(not pg_temp.oferta('pastillas:z01') ? 'other', 'menos de $1.500 de diferencia no vale la pena');
@@ -165,7 +237,7 @@ select ok(not pg_temp.oferta('pastillas:z01') ? 'other', 'con mala nota, tampoco
 update public.aliexpress_quotes set rating = 4.9, stock = 2 where item_id = '1005000000000002';
 select ok(not pg_temp.oferta('pastillas:z01') ? 'other', 'ni si no le alcanza el stock');
 update public.aliexpress_quotes set stock = 90, packs = 1 where item_id = '1005000000000002';
-select ok(not pg_temp.oferta('pastillas:z01') ? 'other', 'ni comparando menos unidades');
+select is((pg_temp.oferta('pastillas:z01') #>> '{other,saves}')::integer, 1500, 'leída por menos unidades se compara igual: un paquete de cada una');
 update public.aliexpress_quotes set packs = 3 where item_id = '1005000000000002';
 update public.aliexpress_finds set reviews = 19 where item_id = '1005000000000002';
 select ok(not pg_temp.oferta('pastillas:z01') ? 'other', 'ni con pocas reseñas');

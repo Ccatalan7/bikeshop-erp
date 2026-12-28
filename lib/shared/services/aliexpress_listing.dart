@@ -9,8 +9,14 @@ import 'aliexpress_daily_invoice_service.dart';
 import 'workspace_manager.dart';
 
 /// Contexto privado de la pestaña. No agregar una clave del taller, el stock
-/// o la variante que se buscó a la URL ni al historial del proveedor.
-typedef AliListingIntent = ({String? itemId, String? variant, String? needKey});
+/// ni lo que se buscó a la URL ni al historial del proveedor. El número de la
+/// opción sí va en la URL: es de ellos, y sin él abre otra.
+typedef AliListingIntent = ({
+  String? itemId,
+  String? variant,
+  String? skuId,
+  String? needKey
+});
 final _intent = Expando<AliListingIntent>();
 AliListingIntent? aliListingIntent(Workspace? workspace) =>
     workspace == null ? null : _intent[workspace];
@@ -25,20 +31,28 @@ void inheritAliSearch(Workspace? source, Workspace? destination, Uri url) {
       !_trusted(url)) {
     return;
   }
-  _intent[destination] =
-      (itemId: aliItemId(url), variant: null, needKey: from!.needKey);
+  _intent[destination] = (
+    itemId: aliItemId(url),
+    variant: null,
+    skuId: null,
+    needKey: from!.needKey
+  );
 }
 
 Future<bool> openAliExpressListing(BuildContext context, Uri uri,
-    {String? variant, String? needKey}) async {
+    {String? variant, String? skuId, String? needKey}) async {
   if (!_trusted(uri)) return false;
   final manager = context.read<WorkspaceManager>();
   final id = manager.openBrowserWorkspace(uri.toString(), title: 'AliExpress');
   if (id == null) return false;
   final workspace = manager.workspaceById(id);
   if (workspace != null) {
-    _intent[workspace] =
-        (itemId: aliItemId(uri), variant: variant, needKey: needKey);
+    _intent[workspace] = (
+      itemId: aliItemId(uri),
+      variant: variant,
+      skuId: skuId,
+      needKey: needKey
+    );
   }
   return true;
 }

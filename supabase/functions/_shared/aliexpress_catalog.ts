@@ -396,9 +396,23 @@ export async function each<T>(entries: T[], width: number, work: (entry: T) => P
   }));
 }
 
+/// Una opción elegida en la página, por el código de sus propiedades.
+export type Chosen = { item_id: string; props: string; packs: number };
+
+/**
+ * «14:29#MS01B;234928316:201980864#4 pairs» → «14:29|234928316:201980864»: así
+ * nombra la franja del navegador la opción elegida (`aliexpress_listing.js`), y así
+ * la guarda la base (`aliexpress_props_key_internal`).
+ */
+export const propsKey = (skuAttr: unknown): string =>
+  (words(skuAttr) ?? "").split(";").map((part) => part.split("#")[0].trim())
+    .filter((part) => /^\d+:\d+$/.test(part)).sort().join("|");
+
 export type ReadingList = Place & {
   run: string;
   variants: Wanted[];
+  /** Lo recién elegido en el carro: su número sale de la publicación. */
+  chosen?: Chosen[];
   orders: string[];
   /** Los que se leen por primera vez, con la foto y la variante de cada cosa. */
   fresh?: string[];
@@ -533,6 +547,26 @@ export async function readAliExpress(
   for (const want of list.variants) {
     items.set(want.item_id, [...(items.get(want.item_id) ?? []), want]);
   }
+  await each(list.chosen ?? [], 3, async (want) => {
+    try {
+      const found = (await product(want.item_id)).result as Row | undefined;
+      const sku = words(
+        aliExpressList(found?.ae_item_sku_info_dtos)
+          .find((entry) => propsKey(entry.sku_attr) === want.props)?.sku_id,
+        40,
+      );
+      const wanted = items.get(want.item_id) ?? [];
+      if (sku && !wanted.some((entry) => entry.sku_id === sku)) {
+        items.set(want.item_id, [...wanted, {
+          item_id: want.item_id,
+          sku_id: sku,
+          packs: want.packs,
+        }]);
+      }
+    } catch (error) {
+      failure(error);
+    }
+  });
   await each([...items], 3, async ([itemId, wanted]) => {
     let quotes: Quote[];
     try {

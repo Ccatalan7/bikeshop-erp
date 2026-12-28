@@ -104,6 +104,11 @@ void main() {
       ),
     ],
   );
+  const doubt = AliListingAdvice(
+      needKey: 'rotor',
+      verdict: 'unknown',
+      reason: 'Diámetro · Fijación',
+      unitsPerPack: 1);
   late FakeStockNeedsService service;
   late StockNeedsController cart;
   late JobPartsService parts;
@@ -133,6 +138,8 @@ void main() {
     String match = 'purchase',
     String? hint,
     String? desired,
+    String? sku,
+    Map<String, Object?> known = const {},
     double scale = 1,
   }) async {
     tester.view
@@ -159,12 +166,18 @@ void main() {
             key: ValueKey(listing.descriptionKey),
             listing: listing,
             controller: cart,
-            intent: (itemId: listing.itemId, variant: desired, needKey: hint),
+            intent: (
+              itemId: listing.itemId,
+              variant: desired,
+              skuId: sku,
+              needKey: hint
+            ),
             identify: (_) async => {
               'supplier_id': 'ali',
               'need_key': 'rotor',
               'match': match,
-              'product_id': 'ficha'
+              'product_id': 'ficha',
+              ...known,
             },
             advise: (key) async {
               requested?.add(key);
@@ -178,6 +191,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
+
+  // La página estaba en dólares y sin envío; el ERP ya la tiene cotizada.
+  const official = {
+    'pack_size': 2,
+    'official': {
+      'state': 'ok',
+      'item_id': '1005000000000999',
+      'sku_id': '99',
+      'units': 2,
+      'pack_cost': 7100,
+      'shipping_cost': 0,
+      'stock': 40,
+    },
+  };
+  for (final phone in [false, true]) {
+    testWidgets(
+        'una pieza que el ERP ya revisó calza y va con su precio oficial · $phone',
+        (tester) async {
+      await pump(tester,
+          phone: phone, match: 'find', known: official, advice: doubt);
+      expect(find.text('Calza'), findsOneWidget);
+      expect(find.text('La misma pieza'), findsOneWidget);
+      expect(find.text('2 por paquete'), findsOneWidget);
+      expect(find.textContaining(r'$3.550 c/u · con envío'), findsOneWidget);
+      expect(find.textContaining('USD'), findsNothing);
+      await captureFrame(
+          'lector-otra-tienda-${phone ? 'telefono' : 'escritorio'}');
+    });
+  }
+
+  testWidgets('lo que el aviso contradice no lo da por bueno nadie',
+      (tester) async {
+    await pump(tester,
+        match: 'find',
+        known: official,
+        advice: const AliListingAdvice(
+            needKey: 'rotor', verdict: 'conflict', reason: 'Es de 180 mm'));
+    expect(find.text('No calza'), findsOneWidget);
+    // Ni lo que se reconoció por el título.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(tester, match: 'title', known: official, advice: doubt);
+    expect(find.text('Falta saber'), findsOneWidget);
+  });
+
+  testWidgets('la opción se compara por su número, no por cómo está escrita',
+      (tester) async {
+    await pump(tester,
+        desired: 'Color: otra manera de decirlo',
+        sku: page.variantKey.substring('sku:'.length));
+    expect(find.textContaining('Elegir · '), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(tester, desired: 'Color: 180 mm', sku: '777');
+    expect(find.text('Elegir · Color: 180 mm'), findsOneWidget);
+    // La página casi siempre dice el código de las propiedades; el número lo
+    // sabe la base.
+    final coded = AliExpressListing.parse(
+        uri, {...data, 'variant_key': 'props:14:29'},
+        now: now)!;
+    for (final (known, shown) in [
+      ({'sku_id': '777'}, findsNothing),
+      ({'sku_id': '778'}, findsOneWidget),
+      (const <String, Object?>{}, findsOneWidget),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pump(tester,
+          use: coded, desired: 'Color: 180 mm', sku: '777', known: known);
+      expect(find.text('Elegir · Color: 180 mm'), shown);
+    }
+  });
+
+  testWidgets('sin elegir nada en la página ya dice cuál es', (tester) async {
+    await pump(tester,
+        phone: true,
+        desired: 'Color: 180 mm',
+        sku: '777',
+        use: AliExpressListing.parse(uri, {...data, 'incomplete': true},
+            now: now));
+    expect(find.text('Elegir · Color: 180 mm'), findsOneWidget);
+    expect(service.loads, 0);
+  });
 
   testWidgets(
       'la compra y la búsqueda mandan, el título deja proponer al lector',
@@ -198,7 +291,7 @@ void main() {
       (tester) async {
     await pump(tester,
         phone: true, brightness: Brightness.dark, desired: '180 mm · 1 pieza');
-    expect(find.text('En el carro · 180 mm · 1 pieza'), findsOneWidget);
+    expect(find.text('Elegir · 180 mm · 1 pieza'), findsOneWidget);
     expect(find.text('Elegida · 160 mm · 2 piezas'), findsOneWidget);
     await captureFrame('variante-distinta');
   });

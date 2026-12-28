@@ -361,6 +361,7 @@ class StockNeedBuy {
     this.supplierId,
     this.supplier,
     this.ali,
+    this.other,
     this.contents = 1,
   });
 
@@ -379,6 +380,9 @@ class StockNeedBuy {
 
   /// Lo que AliExpress cobra hoy por lo mismo.
   final AliOffer? ali;
+
+  /// La misma cosa en otra publicación, cuando conviene.
+  final AliOtherListing? other;
 
   /// Cuántas trae lo que se compra: cien terminales la caja, cincuenta metros
   /// el rollo. La cantidad de un pedido son cajas.
@@ -412,10 +416,14 @@ class StockNeedBuy {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
+      other: _other(raw['ali']),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
     );
   }
 }
+
+AliOtherListing? _other(Object? ali) =>
+    ali is Map ? AliOtherListing.fromMap(ali['other']) : null;
 
 /// Una ficha que sirve para esa necesidad.
 @immutable
@@ -432,6 +440,7 @@ class StockNeedProduct {
     this.supplierId,
     this.supplier,
     this.ali,
+    this.other,
     this.contents = 1,
   });
 
@@ -451,6 +460,7 @@ class StockNeedProduct {
   final String? supplierId;
   final String? supplier;
   final AliOffer? ali;
+  final AliOtherListing? other;
 
   /// Para pedir éste en vez del que se propone. Sin proveedor no se puede.
   StockNeedBuy? get asBuy => supplierId == null
@@ -465,6 +475,7 @@ class StockNeedProduct {
           supplierId: supplierId,
           supplier: supplier,
           ali: ali,
+          other: other,
           contents: contents,
         );
 
@@ -482,6 +493,7 @@ class StockNeedProduct {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
+      other: _other(raw['ali']),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
     );
   }

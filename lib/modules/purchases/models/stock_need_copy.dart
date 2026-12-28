@@ -138,6 +138,21 @@ String? aliPacks(AliOffer offer, int quantity) {
   return '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${offer.units}';
 }
 
+/// Quién vende lo mismo en otra publicación: `TANKE Store · 4,7 · 88 vendidos ·
+/// 3 paquetes de 2`. AliExpress redondea las ventas desde 500: ahí van con un +.
+String aliOtherFacts(AliOtherListing other, int quantity) {
+  final packs = other.packsFor(quantity), sold = other.sold;
+  return [
+    if (other.store case final store?) store,
+    if (other.rating case final rating?) stockNumber(rating),
+    if (sold != null)
+      '${sold.toString().replaceAll(RegExp(r'\B(?=(\d{3})+$)'), '.')}'
+          '${sold < 500 ? '' : '+'} vendidos',
+    if (other.units > 1)
+      '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${other.units}',
+  ].join(' · ');
+}
+
 /// `14 %`: cuánto subió o bajó desde la última compra. Nada si casi no se
 /// movió, y con un descuento estimado eso es menos de 15 %: el de cada compra se
 /// mueve así de por sí. Hacia dónde lo dice la flecha.

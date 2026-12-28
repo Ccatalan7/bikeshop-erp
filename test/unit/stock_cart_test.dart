@@ -304,4 +304,55 @@ void main() {
     expect(await left.ask(updated, inChat: true), isNotNull);
     expect(store.commands.single, contains('${buy.productId}×${n.suggest}'));
   });
+
+  test('lo elegido vale lo que AliExpress cobra hoy, no lo que decía la página',
+      () {
+    StockCartLine line(
+            {String currency = 'USD', Map<String, Object?>? official}) =>
+        StockCartLine.fromMap({
+          'kind': 'listing',
+          'quantity': 4,
+          'revision': 1,
+          'supplier_id': 'ali',
+          'listing': {
+            'item_id': '1005000000000999',
+            'variant_key': 'sku:99',
+            'title': 'Disco',
+            'pack_size': 2,
+            'price': 4100,
+            'shipping': 300,
+            'currency': currency,
+            'verdict': 'match',
+          },
+          if (official != null) 'official': official,
+        });
+    const today = {
+      'state': 'ok',
+      'item_id': '1005000000000999',
+      'sku_id': '99',
+      'units': 2,
+      'pack_cost': 7100,
+      'list_cost': 9600,
+      'shipping_cost': 0,
+    };
+    expect(line(official: today).net, 14200);
+    expect(line(official: today).edit(units: 6).net, 21300);
+    // Sin cotizar: en pesos sirve lo que decía la página; en otra moneda, no.
+    expect(line().net, isNull);
+    expect(line(currency: 'CLP').net, 8500);
+    // Sin stock no hay precio de hoy.
+    expect(
+        line(currency: 'CLP', official: {...today, 'state': 'out_of_stock'})
+            .net,
+        8500);
+    final order = StockOrder(
+        supplierId: 'ali',
+        supplier: 'AliExpress',
+        lines: const [],
+        extras: const [],
+        added: [line(official: today)],
+        noTax: true);
+    expect(order.payable, 14200);
+    expect(order.payableWithoutDiscount, 19200);
+  });
 }

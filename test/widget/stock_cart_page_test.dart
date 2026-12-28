@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
+import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
@@ -112,7 +115,10 @@ void main() {
 
   /// Lo que ya se compró allá, con lo que cobra hoy. Todo inventado.
   Future<FakeAliAccountService> pumpToday(WidgetTester tester,
-      {bool phone = false, Brightness brightness = Brightness.light}) async {
+      {bool phone = false,
+      Brightness brightness = Brightness.light,
+      bool elsewhere = false,
+      WorkspaceManager? spaces}) async {
     tester.view
       ..physicalSize = phone ? const Size(412, 915) : const Size(1250, 760)
       ..devicePixelRatio = 1;
@@ -149,6 +155,23 @@ void main() {
       return need;
     }
 
+    // La misma cosa en otra publicación (20261229100000).
+    Map<String, Object?> other(int units, int packs, double pack) => {
+          'other': {
+            'item_id': '1005000000000999',
+            'sku_id': '99',
+            'units': units,
+            'packs': packs,
+            'pack_cost': pack,
+            'shipping_cost': 0,
+            'stock': 40,
+            'variant': 'La misma opción',
+            'store': 'Otra tienda inventada',
+            'rating': 4.7,
+            'sold': 900,
+          },
+        };
+
     shop = FakeStockNeedsService(needs: [
       need('pastillas', 'Pastillas B01', 'Pastillas semimetálicas B01', 8,
           1375, {
@@ -166,6 +189,7 @@ void main() {
         'free_over': 9000,
         'unit_cost': 2900,
         'paid': 3500,
+        if (elsewhere) ...other(2, 3, 5000),
       }),
       need('freno', 'Freno hidráulico trasero', 'Freno hidráulico trasero', 1,
           20500, {
@@ -175,9 +199,14 @@ void main() {
         'paid': 20400,
       }),
       need('adaptador', 'Adaptador de válvula', 'Adaptador presta a auto', 10,
-          298, {'state': 'out_of_stock', 'units': 10, 'paid': 298}),
+          298, {
+        'state': 'out_of_stock',
+        'units': 10,
+        'paid': 298,
+        if (elsewhere) ...other(10, 1, 3150),
+      }),
       need('maza', 'Maza trasera 32', 'Maza trasera 32 perforaciones', 1, 43000,
-          null),
+          elsewhere ? {'state': null, ...other(1, 1, 38500)} : null),
     ]);
     c = StockNeedsController(service: shop, parts: parts);
     addTearDown(c.dispose);
@@ -191,7 +220,7 @@ void main() {
       'prices': true,
       'read_at': DateTime.now().toUtc().toIso8601String(),
     });
-    await tester.pumpWidget(MaterialApp(
+    final app = MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.resolve(
             preset: AppearancePresets.pacific, brightness: brightness),
@@ -200,7 +229,10 @@ void main() {
             controller: c,
             cashService: FakeCashAheadService(),
             aliAccount: account,
-            includeWorkspaceShell: false)));
+            includeWorkspaceShell: false));
+    await tester.pumpWidget(spaces == null
+        ? app
+        : ChangeNotifierProvider.value(value: spaces, child: app));
     await tester.pumpAndSettle();
     return account;
   }
@@ -237,6 +269,59 @@ void main() {
       });
     }
   }
+
+  for (final phone in [false, true]) {
+    for (final brightness in Brightness.values) {
+      final name =
+          'carro-otra-tienda-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
+      testWidgets(name, (tester) async {
+        await pumpToday(tester,
+            phone: phone, brightness: brightness, elsewhere: true);
+        // Lo que falta sale $2.400 menos; lo agotado y lo que nunca se compró
+        // allá, sin decir cuánto se gana.
+        expect(
+            find.bySemanticsLabel(RegExp(r'^\$2\.400 menos\. Otra tienda '
+                r'inventada · 4,7 · 900\+ vendidos · 3 paquetes de 2\. '
+                r'\$15\.000\. Ver la publicación$')),
+            findsOneWidget);
+        expect(
+            find.bySemanticsLabel(RegExp(r'^En otra publicación\. .*\$3\.150')),
+            findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp(r'^En AliExpress\. .*\$38\.500')),
+            findsOneWidget);
+        // El total del carro sigue siendo el de lo que hay en el carro.
+        expect(find.text(r'$115.380'), findsWidgets);
+        expect(tester.takeException(), isNull);
+        await captureFrame(name);
+      });
+    }
+  }
+
+  testWidgets(
+      'la otra publicación se abre con su opción, y se calla si no conviene',
+      (tester) async {
+    final spaces = WorkspaceManager();
+    addTearDown(spaces.dispose);
+    await pumpToday(tester, elsewhere: true, spaces: spaces);
+    final line = find.byKey(const ValueKey('cart-other-need:disco'));
+    expect(line, findsOneWidget);
+    await tester.tap(line);
+    await tester.pump();
+    final opened = spaces.workspaces.last;
+    expect(aliListingIntent(opened), (
+      itemId: '1005000000000999',
+      variant: 'La misma opción',
+      skuId: '99',
+      needKey: 'disco',
+    ));
+    // Con un solo paquete la diferencia es de $800.
+    for (var i = 0; i < 2; i++) {
+      await tester
+          .tap(find.bySemanticsLabel('Menos: Disco de freno 160 mm').first);
+      await tester.pumpAndSettle();
+    }
+    expect(line, findsNothing);
+  });
 
   testWidgets('se suma de a un paquete y el detalle dice de dónde sale',
       (tester) async {

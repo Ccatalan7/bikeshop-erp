@@ -20,6 +20,14 @@ enum AliOfferState {
       values.where((value) => value.code == code).firstOrNull;
 }
 
+/// La publicación con su opción ya elegida, igual que la enlaza la búsqueda de
+/// AliExpress: sin eso abre la primera, que suele ser otra medida o cantidad.
+Uri _listingUrl(String itemId, String skuId) =>
+    Uri.https('www.aliexpress.com', '/item/$itemId.html', {
+      'skuId': skuId,
+      'pdp_ext_f': '{"sku_id":"$skuId"}',
+    });
+
 /// Lo que AliExpress cobra hoy por la misma variante que el taller ya compró
 /// (`buy.ali`, 20261228100000). La elige la base: de las conocidas, la que sale
 /// más barata puesta acá.
@@ -124,7 +132,7 @@ class AliOffer {
     return now / before - 1;
   }
 
-  Uri get url => Uri.https('www.aliexpress.com', '/item/$itemId.html');
+  Uri get url => _listingUrl(itemId, skuId);
 
   static AliOffer? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -153,6 +161,107 @@ class AliOffer {
       rating: number('rating'),
       boughtOn: day('bought_on'),
       readAt: day('read_at'),
+      arrivesFrom: day('arrives_from'),
+      arrivesTo: day('arrives_to'),
+    );
+  }
+}
+
+/// La misma cosa en una publicación que el taller todavía no compra
+/// (`ali.other`, 20261229100000). La busca la base, y la manda sólo si por lo
+/// que falta se paga menos o si la de siempre no se puede comprar.
+@immutable
+class AliOtherListing {
+  const AliOtherListing({
+    required this.itemId,
+    required this.skuId,
+    required this.units,
+    required this.packCost,
+    required this.shippingCost,
+    this.listCost,
+    this.stock,
+    this.variant,
+    this.store,
+    this.rating,
+    this.sold,
+    this.arrivesFrom,
+    this.arrivesTo,
+  });
+
+  final String itemId, skuId;
+
+  /// Unidades del taller que trae el paquete.
+  final int units;
+
+  /// Con todo incluido y el descuento habitual, como en [AliOffer].
+  final double packCost, shippingCost;
+  final double? listCost;
+
+  /// Paquetes que quedan.
+  final int? stock;
+  final String? variant, store;
+  final double? rating;
+  final int? sold;
+  final DateTime? arrivesFrom, arrivesTo;
+
+  int packsFor(int quantity) => (quantity / units).ceil();
+
+  double totalFor(int quantity) =>
+      quantity <= 0 ? 0 : packsFor(quantity) * packCost + shippingCost;
+
+  double _listTotalFor(int quantity) =>
+      totalFor(quantity) +
+      packsFor(quantity) * ((listCost ?? packCost) - packCost);
+
+  /// Cuánto menos se paga por esas unidades. Nulo si la de siempre no tiene
+  /// precio hoy.
+  double? savesFor(AliOffer? usual, int quantity) {
+    final now = usual?.totalFor(quantity);
+    return now == null ? null : now - totalFor(quantity);
+  }
+
+  /// Si sirve para la cantidad que hay en el carro, que alguien pudo cambiar: la
+  /// misma vara de la base (`aliexpress_offers_internal`), $1.500 y 5 % menos,
+  /// también sin el descuento.
+  bool worthFor(AliOffer? usual, int quantity) {
+    if (quantity <= 0 || (stock ?? packsFor(quantity)) < packsFor(quantity)) {
+      return false;
+    }
+    final saves = savesFor(usual, quantity);
+    if (saves == null) return usual?.state != AliOfferState.unread;
+    return saves >= 1500 &&
+        saves >= usual!.totalFor(quantity)! * 0.05 &&
+        _listTotalFor(quantity) < usual.listTotalFor(quantity)!;
+  }
+
+  Uri get url => _listingUrl(itemId, skuId);
+
+  static AliOtherListing? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    double? number(String key) => (raw[key] as num?)?.toDouble();
+    DateTime? day(String key) => DateTime.tryParse(raw[key]?.toString() ?? '');
+    final item = raw['item_id']?.toString(), sku = raw['sku_id']?.toString();
+    final units = number('units')?.toInt() ?? 0;
+    final pack = number('pack_cost'), shipping = number('shipping_cost');
+    if (item == null ||
+        sku == null ||
+        units < 1 ||
+        pack == null ||
+        shipping == null) {
+      return null;
+    }
+    return AliOtherListing(
+      itemId: item,
+      skuId: sku,
+      units: units,
+      packCost: pack,
+      shippingCost: shipping,
+      listCost: number('list_cost'),
+      stock: number('stock')?.toInt(),
+      variant: raw['variant']?.toString(),
+      store: raw['store']?.toString(),
+      rating: number('rating'),
+      sold: number('sold')?.toInt(),
       arrivesFrom: day('arrives_from'),
       arrivesTo: day('arrives_to'),
     );

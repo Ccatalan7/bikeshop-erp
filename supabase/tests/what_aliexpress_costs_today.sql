@@ -101,7 +101,7 @@ update public.aliexpress_reads set ticket_hash = encode(extensions.digest('bolet
 select is(public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'otro'), null, 'un boleto cualquiera no vale');
 create temporary table lectura on commit drop as select public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'boleto') as r;
 select is((select r - 'run' - 'variants' - 'fresh' - 'around' from lectura),
-  '{"country":"CL","currency":"CLP","language":"es_ES","orders":["8200000000000002","8200000000000001"]}'::jsonb, 'el suyo trae qué leer y para dónde');
+  '{"country":"CL","currency":"CLP","language":"es_ES","orders":["8200000000000002","8200000000000001"],"chosen":[]}'::jsonb, 'el suyo trae qué leer y para dónde');
 select is(public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'boleto'), null, 'una sola vez');
 
 -- Lo leído.

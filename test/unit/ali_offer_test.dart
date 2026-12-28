@@ -118,7 +118,93 @@ void main() {
     expect(AliOffer.fromMap({...raw, 'state': 'otro'}), isNull);
     expect(AliOffer.fromMap({...raw, 'units': 0}), isNull);
     expect(AliOffer.fromMap({...raw, 'item_id': null}), isNull);
-    expect(offer().url.toString(),
-        'https://www.aliexpress.com/item/1005000000000222.html');
+    expect(
+        offer().url.toString(),
+        'https://www.aliexpress.com/item/1005000000000222.html'
+        '?skuId=222&pdp_ext_f=%7B%22sku_id%22%3A%22222%22%7D');
+  });
+  group('la misma cosa en otra publicación', () {
+    // Todo inventado: de a dos, $4.000 el paquete y $8.000 la de siempre.
+    Map<String, Object?> raw([Map<String, Object?> over = const {}]) => {
+          'item_id': '1005000000000002',
+          'sku_id': '21',
+          'units': 2,
+          'packs': 3,
+          'pack_cost': 7000,
+          'shipping_cost': 0,
+          'stock': 6,
+          'store': 'Otra tienda',
+          'rating': 4.7,
+          'sold': 88,
+          ...over,
+        };
+    AliOffer usual([Map<String, Object?> over = const {}]) => AliOffer.fromMap({
+          'state': 'ok',
+          'item_id': '1005000000000001',
+          'sku_id': '11',
+          'units': 2,
+          'pack_cost': 8000,
+          'shipping_cost': 0,
+          ...over,
+        })!;
+
+    test('se compara lo que se paga por lo que se lleva', () {
+      final other = AliOtherListing.fromMap(raw())!;
+      expect(other.totalFor(6), 21000);
+      expect(other.savesFor(usual(), 6), 3000);
+      expect(other.worthFor(usual(), 6), isTrue);
+      // Un solo paquete: $1.000 menos no vale el cambio.
+      expect(other.worthFor(usual(), 2), isFalse);
+      // Le quedan seis paquetes.
+      expect(other.worthFor(usual(), 12), isTrue);
+      expect(other.worthFor(usual(), 13), isFalse);
+      expect(other.worthFor(usual(), 0), isFalse);
+    });
+
+    test('si sin el descuento habitual sale más cara, no conviene', () {
+      // El envío no tiene descuento: gana con él y pierde sin él.
+      final other = AliOtherListing.fromMap(raw({
+        'pack_cost': 5000,
+        'list_cost': 10000,
+        'shipping_cost': 2000,
+      }))!;
+      final now = usual({'pack_cost': 8000, 'list_cost': 9000});
+      expect(other.savesFor(now, 6), 7000);
+      expect(other.worthFor(now, 6), isFalse);
+    });
+
+    test('si la de siempre no se puede comprar, sirve aunque cueste más', () {
+      final other = AliOtherListing.fromMap(raw({'pack_cost': 9000}))!;
+      expect(other.worthFor(usual({'state': 'out_of_stock'}), 6), isTrue);
+      expect(other.worthFor(null, 6), isTrue);
+      // Sin leer no es sin vender.
+      expect(other.worthFor(usual({'state': 'unread'}), 6), isFalse);
+      expect(other.savesFor(null, 6), isNull);
+    });
+
+    test('sin precio o sin envío no hay con qué comparar', () {
+      expect(AliOtherListing.fromMap(raw({'shipping_cost': null})), isNull);
+      expect(AliOtherListing.fromMap(raw({'pack_cost': null})), isNull);
+      expect(AliOtherListing.fromMap(null), isNull);
+      // La versión que no la conoce sigue sin inventar una de siempre.
+      expect(AliOffer.fromMap({'other': raw()}), isNull);
+      final buy = StockNeedBuy.fromMap({
+        'product_id': 'p1',
+        'name': 'Disco',
+        'ali': {'other': raw()},
+      })!;
+      expect(buy.ali, isNull);
+      expect(buy.other!.itemId, '1005000000000002');
+    });
+
+    test('quién la vende, en una línea', () {
+      final other = AliOtherListing.fromMap(raw())!;
+      expect(aliOtherFacts(other, 5),
+          'Otra tienda · 4,7 · 88 vendidos · 3 paquetes de 2');
+      expect(
+          aliOtherFacts(
+              AliOtherListing.fromMap(raw({'units': 1, 'sold': 5000}))!, 5),
+          'Otra tienda · 4,7 · 5.000+ vendidos');
+    });
   });
 }

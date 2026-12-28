@@ -75,10 +75,11 @@ class StockCartView extends StatelessWidget {
 
   List<_Row> get _rows => [
         for (final x in order.lines)
-          _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null, x.buy.ali),
+          _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null, x.buy.ali,
+              x.buy.other),
         for (final line in order.added)
           _Row(line, controller.needFor(line.needKey), order.paidFor(line),
-              line.buy?.ali),
+              line.isListing ? line.official : line.buy?.ali, line.buy?.other),
       ];
 
   @override
@@ -337,7 +338,7 @@ class StockCartView extends StatelessWidget {
               ])),
           if (subtotal != null)
             Padding(
-                padding: const EdgeInsets.only(right: 40),
+                padding: const EdgeInsets.only(right: _Columns.closeSpace),
                 child: Text(_money(subtotal),
                     style: TextStyle(
                         fontWeight: FontWeight.w700,
@@ -479,11 +480,16 @@ class StockCartView extends StatelessWidget {
 
 String _money(double amount) => jobStepMoney(amount.roundToDouble());
 
-Future<void> _open(BuildContext context, _Row row) async {
-  final uri = row.link;
+/// La publicación de esa línea, o la otra donde conviene comprarla.
+Future<void> _open(BuildContext context, _Row row,
+    {AliOtherListing? other}) async {
+  final uri = other?.url ?? row.link;
   final opened = uri != null &&
       await openAliExpressListing(context, uri,
-          variant: row.line.variant ?? row.offer?.variant,
+          variant: other != null
+              ? other.variant
+              : row.line.variant ?? row.offer?.variant,
+          skuId: other?.skuId ?? row.offer?.skuId,
           needKey: row.line.needKey ?? row.need?.key);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -492,15 +498,24 @@ Future<void> _open(BuildContext context, _Row row) async {
 }
 
 class _Row {
-  const _Row(this.line, this.need, this.paid, this.offer);
+  const _Row(this.line, this.need, this.paid, this.offer, this._other);
   final StockCartLine line;
   final StockNeed? need;
 
   /// Lo que se paga por la línea. Nulo si no se sabe.
   final double? paid;
 
-  /// Lo que AliExpress cobra hoy por lo mismo que se compró antes.
+  /// Lo que AliExpress cobra hoy por lo mismo que se compró antes, o por la
+  /// publicación que se eligió.
   final AliOffer? offer;
+
+  /// Lo mismo en otra publicación, si conviene para lo que se lleva. A la que
+  /// alguien ya eligió no se le busca otra.
+  final AliOtherListing? _other;
+  AliOtherListing? get other =>
+      !line.isListing && (_other?.worthFor(offer, line.quantity) ?? false)
+          ? _other
+          : null;
 
   /// La publicación elegida, o la que se compró antes.
   Uri? get link => line.isListing
@@ -634,11 +649,14 @@ class _Columns extends StatelessWidget {
       const SizedBox(width: wideSpace),
       title('Llevar', 80),
       title('Total', 104),
-      const SizedBox(width: 40),
+      const SizedBox(width: closeSpace),
     ]);
   }
 
-  static const double wideSpace = 84;
+  static const double wideSpace = 80;
+
+  /// La equis de cada fila: así cada monto queda bajo «Total».
+  static const double closeSpace = 48;
 }
 
 class _CartItem extends StatelessWidget {
@@ -691,7 +709,7 @@ class _CartItem extends StatelessWidget {
       if (line.variant != null) line.variant!,
       if (view != null && view['verdict'] != 'match' && view['reason'] != null)
         view['reason'].toString(),
-      if (line.packSize != null && line.packSize! > 1)
+      if (offer?.buyable != true && (line.packSize ?? 1) > 1)
         '${line.packSize} por paquete',
     ].join(' · ');
     final cost = row.paid != null
@@ -763,25 +781,40 @@ class _CartItem extends StatelessWidget {
                   _Author(line),
                   const SizedBox(width: 6),
                   Flexible(
-                      child: Text(phone ? '${row.lasts} · $cost' : detail,
+                      child: Text(phone ? cost : detail,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 12.5,
-                              color:
-                                  phone ? (row.over ? warning : muted) : color,
-                              fontWeight: FontWeight.w500))),
+                              fontSize: phone ? 13 : 12.5,
+                              color: phone
+                                  ? (blocked ? muted : scheme.onSurface)
+                                  : color,
+                              fontWeight:
+                                  phone ? FontWeight.w700 : FontWeight.w500))),
                   if (phone && changed != null) ...[
                     const SizedBox(width: 6),
                     changed,
                   ],
                 ]),
-                if (phone && blocked)
-                  Text(offer.state.label,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: warning,
-                          fontWeight: FontWeight.w600)),
+                if (phone)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text.rich(
+                          TextSpan(children: [
+                            if (blocked)
+                              TextSpan(
+                                  text: '${offer.state.label} · ',
+                                  style: TextStyle(
+                                      color: warning,
+                                      fontWeight: FontWeight.w600)),
+                            TextSpan(text: row.lasts),
+                          ]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: row.over ? warning : muted,
+                              fontWeight: FontWeight.w500))),
                 if (phone && view != null && view['verdict'] != 'match')
                   Text(label,
                       style: TextStyle(
@@ -791,79 +824,89 @@ class _CartItem extends StatelessWidget {
               ])),
         ]));
     if (phone) {
-      return Material(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(9),
-          child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
-              child: Row(children: [
-                Expanded(child: item),
-                const SizedBox(width: 6),
-                step
-              ])));
+      return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(9),
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
+                  child: Column(children: [
+                    Row(children: [
+                      Expanded(child: item),
+                      const SizedBox(width: 6),
+                      step
+                    ]),
+                    if (row.other case final other?)
+                      _Elsewhere(row: row, other: other, phone: true),
+                  ]))));
     }
     Widget amount(String text, double width) => SizedBox(
         width: width,
         child: Text(text,
             textAlign: TextAlign.right,
             style: stockCell(context, color: muted)));
-    return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(children: [
-          Expanded(child: item),
-          if (wide) ...[
-            amount(n == null ? '—' : stockNumber(n.perMonth), 58),
-            amount(
-                n == null
-                    ? line.buy?.stock?.toString() ?? '—'
-                    : n.byEye
-                        ? '—'
-                        : '${n.have}',
-                48),
-          ],
-          const SizedBox(width: 12),
-          if (n != null && !n.byEye && n.perMonth > 0)
-            StockGauge(
-                need: n,
-                width: 56,
-                over: row.over,
-                extra: line.coversNeed ? line.quantity : 0)
-          else
-            SizedBox(
-                width: 56,
-                child: Divider(thickness: 5, color: scheme.outlineVariant)),
-          const SizedBox(width: 8),
-          SizedBox(
-              width: 88,
-              child: Text(row.lasts,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      color: row.over ? warning : muted,
-                      fontWeight:
-                          row.over ? FontWeight.w700 : FontWeight.w500))),
-          const SizedBox(width: 8),
-          step,
-          SizedBox(
-              width: 88,
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(cost,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: blocked ? muted : null,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures()
-                            ])),
-                    if (changed != null) changed,
-                  ])),
-          IconButton(
+    final desk = Row(children: [
+      Expanded(child: item),
+      if (wide) ...[
+        amount(n == null ? '—' : stockNumber(n.perMonth), 58),
+        amount(
+            n == null
+                ? line.buy?.stock?.toString() ?? '—'
+                : n.byEye
+                    ? '—'
+                    : '${n.have}',
+            48),
+      ],
+      const SizedBox(width: 12),
+      if (n != null && !n.byEye && n.perMonth > 0)
+        StockGauge(
+            need: n,
+            width: 56,
+            over: row.over,
+            extra: line.coversNeed ? line.quantity : 0)
+      else
+        SizedBox(
+            width: 56,
+            child: Divider(thickness: 5, color: scheme.outlineVariant)),
+      const SizedBox(width: 8),
+      SizedBox(
+          width: 88,
+          child: Text(row.lasts,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: row.over ? warning : muted,
+                  fontWeight: row.over ? FontWeight.w700 : FontWeight.w500))),
+      const SizedBox(width: 8),
+      step,
+      SizedBox(
+          width: 88,
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(cost,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: blocked ? muted : null,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+                if (changed != null) changed,
+              ])),
+      SizedBox(
+          width: _Columns.closeSpace,
+          child: IconButton(
               tooltip: 'Sacar ${row.title}',
               icon: const Icon(Icons.close, size: 16),
-              onPressed: () => change(0)),
+              onPressed: () => change(0))),
+    ]);
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(children: [
+          desk,
+          if (row.other case final other?)
+            _Elsewhere(row: row, other: other, phone: false),
         ]));
   }
 
@@ -894,7 +937,7 @@ class _CartItem extends StatelessWidget {
                     Text(
                         '${line.quantity} ${line.quantity == 1 ? 'unidad' : 'unidades'} · $cost'),
                     if (row.offer case final offer?) ..._offerFacts(offer),
-                    if (view != null) ...[
+                    if (view != null && row.offer == null) ...[
                       if (unit != null)
                         Text(
                             '${line.currency == 'CLP' ? jobStepMoney(unit) : '${line.currency} ${unit.toStringAsFixed(2)}'} c/u con envío'),
@@ -961,6 +1004,97 @@ class _CartItem extends StatelessWidget {
           if (offer.rating case final rating?) '${stockNumber(rating)} de 5',
         ].join(' · ')),
     ];
+  }
+}
+
+/// La misma cosa en otra publicación: lo que se pagaría va debajo de lo que se
+/// paga. Se abre en el navegador del ERP, donde se mira y se agrega.
+class _Elsewhere extends StatelessWidget {
+  const _Elsewhere(
+      {required this.row, required this.other, required this.phone});
+  final _Row row;
+  final AliOtherListing other;
+  final bool phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = VinabikeThemeRoles.of(context).success.accent;
+    final muted = scheme.onSurfaceVariant;
+    final quantity = row.line.quantity;
+    final total = _money(other.totalFor(quantity));
+    final saves = other.savesFor(row.offer, quantity);
+    final gain = saves != null
+        ? '${_money(saves)} menos'
+        : row.offer == null
+            ? 'En AliExpress'
+            : 'En otra publicación';
+    final facts = aliOtherFacts(other, quantity);
+    // En verde sólo lo que se ahorra: sin una de siempre con que comparar, es un
+    // precio más.
+    final tone = saves != null ? success : scheme.onSurface;
+    final strong =
+        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tone);
+    final look = Text('Ver ›',
+        style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: scheme.primary));
+    return Semantics(
+        button: true,
+        label: '$gain. $facts. $total. Ver la publicación',
+        excludeSemantics: true,
+        child: InkWell(
+            key: ValueKey('cart-other-${row.line.key}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => unawaited(_open(context, row, other: other)),
+            child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: phone ? 48 : 30),
+                child: Padding(
+                    padding: const EdgeInsets.only(left: 52),
+                    child: phone
+                        ? Row(children: [
+                            Expanded(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text('$total · $gain', style: strong),
+                                  Text(facts,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12, color: muted)),
+                                ])),
+                            const SizedBox(width: 8),
+                            look,
+                          ])
+                        : Row(children: [
+                            Expanded(
+                                child: Row(children: [
+                              Icon(Icons.storefront_outlined,
+                                  size: 16, color: tone),
+                              const SizedBox(width: 6),
+                              Text(gain, style: strong),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                  child: Text(facts,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12.5, color: muted))),
+                              const SizedBox(width: 10),
+                              look,
+                            ])),
+                            Text(total,
+                                style: strong.copyWith(
+                                    fontSize: 14,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ])),
+                            const SizedBox(width: _Columns.closeSpace),
+                          ])))));
   }
 }
 
