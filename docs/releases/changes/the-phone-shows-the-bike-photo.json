@@ -10,7 +10,7 @@
     "android",
     "web"
   ],
-  "module": "bikeshop",
+  "module": "workshop",
   "title": "La foto de la bici se ve en los trabajos del teléfono",
   "summary": "La tarjeta de cada trabajo mostraba siempre el mismo ícono, aunque la bici se hubiera ingresado con foto. La imagen sólo salía en la tabla del computador.",
   "items": [
