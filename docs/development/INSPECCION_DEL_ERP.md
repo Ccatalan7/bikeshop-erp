@@ -143,6 +143,9 @@ de la base en la copia local».
 bash scripts/db/test_production_shape.sh --offline --all
 ```
 
+- Si responde «There is no finished template», una corrida con `--reuse` y cualquier prueba la
+  rehace. El volcado tarda unos diez minutos y lee todas las tablas: mientras dura, ensayar una
+  migración con `alter table` o un disparador nuevo cae por espera (2026-12-28).
 - Se anota la salida final por reloj, duración, fallas y candidatas aisladas.
   Si el comando falló, se abre el registro completo que indica. No hay una
   lista de rojos aceptados.
@@ -1539,8 +1542,10 @@ Antes del área:
 - Los dos archivos de proveedor están al día y sin fallas.
 - Nada a pedido con menos de 15 % de margen.
 - Ningún terminado sin factura.
-- La suite de la base partió sin plantilla y hubo que rehacerla: diez minutos de volcado, y
-  mientras dura nadie puede ensayar una migración que toque una tabla que está leyendo.
+- La suite de la base tenía tres rojos: R-195, que sigue esperando, y dos pruebas que dependían
+  de cómo se armó la plantilla. Una suponía una fila que sólo deja su migración; la otra ordenaba
+  tres avisos por una hora idéntica. Arregladas, y pasaron solas. Vuelta entera, antes de
+  corregirlas: 1.825 de 1.830 en los tres relojes, en 639 s con cuatro copias.
 - Disco: 23 GB libres de 460, con la Papelera vacía.
 
 Lo que calza:
@@ -1570,7 +1575,7 @@ Encontrado:
   en la base `migrate_job_statuses` y `mark_whatsapp_job_quote_sent`, que escriben el estado sin
   el comando.
 
-Base: `20261228060000`, ensayada en `begin … rollback`: cambian sólo esos cinco, y quedan idénticos los
+Base: `20261228060000`, ensayada en `begin … rollback` y releída en producción: cambian sólo esos cinco, y quedan idénticos los
 activos, los hitos, las fechas, las entregas, los avisos, las facturas y el libro.
 
 Pruebas: 152 archivos de la app. Una falló por esperar 100 ms fijos a leer un archivo

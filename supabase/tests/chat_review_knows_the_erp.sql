@@ -730,7 +730,7 @@ select is(public.finish_chat_review(
   '{}'::jsonb, 'claude-opus-5-5', 0.02),
   '{"ok": true, "saved": 1, "state": "done", "applied": 1, "dropped": 0, "already_done": 0}'::jsonb,
   'a delivery agreed for one job is set');
-select is((select array_agg(notice.route order by notice.created_at)::text
+select is((select array_agg(notice.route order by notice.route)::text
              from public.erp_notifications notice
             where notice.tenant_id = '9f032900-0000-4000-8000-000000000001'
               and notice.type = 'chat_review_actions'),

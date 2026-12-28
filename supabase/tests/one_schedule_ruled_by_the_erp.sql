@@ -124,7 +124,10 @@ update public.business_hours_sync set publish_due_at = now() where tenant_id = '
 
 -- ── La pasada, con su interruptor y su boleto ──────────────────────────────
 select is(public.dispatch_business_hours_sync('99b20000-0000-4000-8000-000000000001'), 0, 'apagada no llama a nadie');
-update public.business_hours_sync_runtime set enabled = true, endpoint = 'https://example.invalid/business-hours-sync';
+-- La fila la deja la migración; una copia hecha sólo de la estructura no la trae.
+insert into public.business_hours_sync_runtime (singleton, enabled, endpoint)
+values (true, true, 'https://example.invalid/business-hours-sync')
+on conflict (singleton) do update set enabled = excluded.enabled, endpoint = excluded.endpoint;
 select is(public.dispatch_business_hours_sync('99b20000-0000-4000-8000-000000000001'), 1, 'encendida llama una vez');
 select is(public.dispatch_business_hours_sync('99b20000-0000-4000-8000-000000000001'), 0, 'y no otra mientras esa trabaja');
 select is(public.dispatch_business_hours_sync('99b20000-0000-4000-8000-000000000002'), 0, 'un taller sin horario no tiene qué publicar');
