@@ -75,6 +75,11 @@ proveedor se compra».
   $120 mil, con $590 mil más en el estante. Aguantó ventas al azar, el doble de costo
   por la plata parada y pedir más seguido. Lo propuesto ese día pasó de $243.856 a
   $494.898, con $388.000 a la semana para comprar.
+- **Estacionalidad: todavía no hay con qué medirla** (2026-12-28). El ERP tiene ventas
+  desde noviembre de 2025. En ese único año, lo que se repone vendió 112 unidades al mes;
+  enero y febrero, 100 y 79, y de septiembre a diciembre, 132. Con un año no se separa la
+  temporada del crecimiento: manda el promedio de 52 semanas. Se vuelve a mirar cuando
+  haya dos veranos completos, en marzo de 2028.
 - **Una pieza se compara por lo que calza, no por su nombre.** Las pastillas se
   juntan por la forma de la placa (`20261220095000`): un código sólo vale con su
   marca, porque DUST y ZTTO usan el mismo número para placas distintas
