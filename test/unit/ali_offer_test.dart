@@ -38,6 +38,8 @@ void main() {
     expect(buy(set).costFor(1), 41000);
     expect(offer(set).unitCostFor(1), 20500);
     expect(aliPacks(offer(set), 1), 'Viene en juego');
+    // Agotado, vale lo que costó entero la última vez: la mitad son 1.400.
+    expect(buy({...set, 'state': 'out_of_stock'}).costFor(2), 5600);
   });
 
   test('si no se puede volver a comprar manda la última compra', () {

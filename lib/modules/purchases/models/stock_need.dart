@@ -377,8 +377,10 @@ class StockNeedBuy {
   /// Lo que AliExpress cobra hoy por lo mismo.
   final AliOffer? ali;
 
-  /// Lo que cuesta traer esas unidades. Cero si no se sabe.
-  double costFor(int quantity) => ali?.totalFor(quantity) ?? cost * quantity;
+  /// Lo que cuesta traer esas unidades. Cero si no se sabe. De un juego se
+  /// paga entero, también con el precio de la última compra.
+  double costFor(int quantity) =>
+      ali?.totalFor(quantity) ?? cost * quantity / (ali?.share ?? 1);
 
   static StockNeedBuy? fromMap(Object? raw) {
     if (raw is! Map || raw['product_id'] == null) return null;

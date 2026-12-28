@@ -2,7 +2,7 @@
 
 La cuenta con que el taller compra en AliExpress, autorizada para que el ERP lea
 precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
-(`20261228070000`, `20261228080000`, `20261228090000`, `20261228100000`).
+(`20261228070000` a `20261228100000`, `20261228140000` y `20261228150000`).
 
 ## Lo que no se mueve
 
@@ -66,8 +66,12 @@ cualquier otro valor lo apaga, sin publicar la app.
   demás la hereda en `buy.ali`: qué conviene pedir primero, la lista, el carro, «Hoy»
   y el asistente. Vale una lectura de hasta siete días y en pesos.
 - **Se paga el paquete entero.** `stock_need_order_cost_internal` cobra paquetes
-  completos más su envío, y lo propuesto se completa hasta el paquete: siete, si vienen
-  de a cuatro, son ocho. En el carro se suma y se resta de a un paquete.
+  completos más su envío. Un paquete se propone si, en promedio, sus unidades pagan
+  (`20261228150000`): once, de a cuatro, son doce; de a diez, son diez. Si algo hace
+  falta va al menos uno. En el carro se suma y se resta de a un paquete.
+- **Un juego se compra una vez** (`20261228140000`). El freno hidráulico y el caliper
+  vienen en una sola opción con los dos lados (`share` 0,5): lo pide el lado al que más
+  le falta, por el precio entero, y el otro no se propone aparte porque viene adentro.
 - **El precio por unidad depende de cuántas se lleven**, porque el envío se reparte. La
   pantalla compara contra la última compra con la cantidad del carro
   (`AliOffer.changeFor`), y calla si se movió menos de 3 %.

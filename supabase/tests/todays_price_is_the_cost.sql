@@ -88,9 +88,48 @@ select is((select n.suggest % 4 = 0 and n.suggest between antes.suggest and ante
 select is(array[public.stock_need_whole_packs_internal(pg_temp.compra('pastillas:b01'), 7), public.stock_need_whole_packs_internal(pg_temp.compra('pastillas:b01'), 0),
                 public.stock_need_whole_packs_internal(pg_temp.compra('camara:29:auto'), 7)], array[8, 0, 7], 'siete de a cuatro son ocho, y lo demás queda igual');
 
+-- Un paquete entra si, en promedio, sus unidades pagan (20261228150000).
+create function pg_temp.de_a(p_units integer, p_price numeric) returns integer language plpgsql as $$
+declare r integer;
+begin
+  set local session_replication_role = replica;
+  update public.supplier_variant_resolution_edges set catalog_units_per_purchase = p_units where revision_id = pg_temp.i(42);
+  update public.supplier_variant_resolution_revisions set option_pack_count = p_units where id = pg_temp.i(42);
+  update public.aliexpress_quotes set price = p_price where tenant_id = pg_temp.i(1) and sku_id = '222';
+  update public.aliexpress_quotes set state = case when p_units = 4 then 'ok' else 'out_of_stock' end where tenant_id = pg_temp.i(1) and sku_id = '111';
+  set local session_replication_role = origin;
+  select n.suggest into r from public.stock_needs_now_internal(pg_temp.i(1)) n where n.need_key = 'pastillas:b01';
+  return r;
+end $$;
+select is(array[pg_temp.de_a(1, 1375), pg_temp.de_a(10, 12750)], array[11, 10], 'once, si vienen de a diez, son diez: los otros nueve se quedarían en el estante');
+select is(pg_temp.de_a(100, 127500), 100, 'lo que hace falta se propone aunque venga en un paquete grande');
+select is(pg_temp.de_a(4, 5000), 12, 'y de a cuatro, doce');
+
 -- Lo que se paga.
 select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 7), 11000::numeric, 'siete se piden en dos paquetes de cuatro');
 select is(public.stock_need_order_cost_internal(pg_temp.compra('freno-hidraulico:trasero'), 1), 47600::numeric, 'de un juego se pagan los dos');
+-- Si faltan los dos lados, un juego trae el par (20261228140000).
+create function pg_temp.frenos() returns text language sql as $$
+  select string_agg(n.label || ' ' || n.suggest || '+' || n.topup, ', ' order by n.need_key) from public.stock_needs_now_internal(pg_temp.i(1)) n where n.need_key like 'freno%'
+$$;
+update public.products set stock_quantity = 0, inventory_qty = 0 where id = pg_temp.i(34);
+insert into public.stock_needs (tenant_id, need_key, label, family, by_eye, used_year, used_quarter, used_months, rhythm, weekly_mean, weekly_variance, raw_weekly_mean) values
+  (pg_temp.i(1), 'freno-hidraulico:delantero', 'Freno hidráulico delantero', 'Frenos', false, 6, 2, 6, 'always', 0.1, 0.1, 0.1);
+insert into public.stock_need_products (tenant_id, product_id, need_key, sold_year, bought_on, bought_cost, supplier_id) values
+  (pg_temp.i(1), pg_temp.i(34), 'freno-hidraulico:delantero', 6, current_date - 45, 19000, pg_temp.i(21));
+select is(pg_temp.frenos(), 'Freno hidráulico delantero 0+0, Freno hidráulico trasero 3+0', 'lo pide el lado al que más le falta y el otro viene adentro');
+update public.stock_needs set weekly_mean = 0.5, weekly_variance = 0.5 where tenant_id = pg_temp.i(1) and need_key = 'freno-hidraulico:delantero';
+select is(pg_temp.frenos(), 'Freno hidráulico delantero 6+0, Freno hidráulico trasero 0+0', 'sea cual sea');
+select pg_temp.modo('off');
+select is(pg_temp.frenos(), 'Freno hidráulico delantero 6+0, Freno hidráulico trasero 3+0', 'sin el precio de hoy no se sabe que es un juego');
+select pg_temp.modo('on');
+update public.aliexpress_quotes set state = 'out_of_stock' where tenant_id = pg_temp.i(1) and sku_id = '333';
+select is(pg_temp.frenos(), 'Freno hidráulico delantero 6+0, Freno hidráulico trasero 3+0', 'si el juego no se puede comprar, cada lado sigue faltando');
+select is(public.stock_need_order_cost_internal(pg_temp.compra('freno-hidraulico:trasero'), 1), 38000::numeric, 'y cuesta lo que costó el juego entero');
+update public.aliexpress_quotes set state = 'ok' where tenant_id = pg_temp.i(1) and sku_id = '333';
+delete from public.stock_need_products where tenant_id = pg_temp.i(1) and need_key = 'freno-hidraulico:delantero';
+delete from public.stock_needs where tenant_id = pg_temp.i(1) and need_key = 'freno-hidraulico:delantero';
+update public.products set stock_quantity = 9, inventory_qty = 9 where id = pg_temp.i(34);
 select is(public.stock_need_order_cost_internal(pg_temp.compra('camara:29:auto'), 3), 6000::numeric, 'lo demás, por unidad');
 select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 0), 0::numeric, 'nada cuesta nada');
 

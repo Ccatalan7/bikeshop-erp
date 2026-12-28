@@ -25,7 +25,7 @@
     },
     {
       "path": "lib/modules/purchases/models/stock_need.dart",
-      "sha256": "de1be2fdae42fb36814ee57556c0726f522e79fdf958f45f9bdf4326636dffb2"
+      "sha256": "c577b0f9ebddd571121ea4594dc2b434ee8f5e6c3ba8e807327f9a974dbc5e38"
     },
     {
       "path": "lib/modules/purchases/models/stock_need_copy.dart",
