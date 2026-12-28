@@ -115,6 +115,13 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
     los controles chicos arriba a la derecha de la tarjeta que cambian, y el
     «Ver ›» junto a su cifra;
   - de GPT: los colores por tema y el estilo de las barras.
+- **Un error de pantalla se arregla, no se pregunta** (dueño, 2026-12-28: «ese
+  tipo de errores de UI no [tienes] por qué preguntarme para arreglarlos.
+  Simplemente arréglalos»). Le había preguntado tres veces si arreglaba una
+  franja del Inicio que cortaba los nombres. Texto cortado, encimado, fuera de
+  lugar o ilegible se corrige en cualquier pantalla, también en Inicio, y se
+  cuenta después. Se propone sólo lo que cambia qué muestra o cómo se ve algo
+  que hoy está bien.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.

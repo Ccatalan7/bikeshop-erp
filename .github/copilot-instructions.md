@@ -225,6 +225,11 @@ del módulo vive en el módulo y en su aviso. Si una propuesta quiere tocar
 Inicio, lo pregunta aparte con esas palabras; una línea dentro del lienzo no
 cuenta como pedido.
 
+Precisado el 2026-12-28: eso vale para qué muestra y cómo se ve, no para sus
+errores. Un texto cortado o un número encima de otro se arregla ahí mismo sin
+preguntar, igual que en cualquier pantalla (`CLAUDE.md`, «Un error de pantalla
+se arregla, no se pregunta»).
+
 ## Dónde va cada aprendizaje
 
 | Lo que aprendiste | Documento |

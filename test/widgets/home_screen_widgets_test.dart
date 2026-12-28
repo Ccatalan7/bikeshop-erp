@@ -136,6 +136,30 @@ void main() {
       }
     }
 
+    testWidgets('en el escritorio con un panel al lado tampoco se corta',
+        (tester) async {
+      await pumpAt(
+        tester,
+        548,
+        HomeAttentionBand(
+          queues: sampleQueues(),
+          compact: false,
+          onOpenJob: (_) {},
+        ),
+      );
+      expectWhole(tester, [
+        'Por retirar',
+        'Detenidos',
+        'Por aprobar',
+        'Esperando repuesto',
+      ]);
+      final count = tester.getRect(find.text('Por retirar'));
+      final amount = tester.getRect(find.text(r'$61.000'));
+      expect(amount.left - count.right, greaterThan(40),
+          reason: 'entre el nombre y el monto va cuántos son');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('cada fila abre su lista y cada trabajo se abre',
         (tester) async {
       String? opened;

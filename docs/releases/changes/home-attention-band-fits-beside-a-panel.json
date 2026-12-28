@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "home-attention-band-fits-beside-a-panel",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "general",
+  "title": "Inicio: lo que hay que atender se lee entero con un panel abierto",
+  "summary": "Con el asistente u otro panel abierto al lado, el número de «Por retirar» quedaba pegado a la plata y «Esperando repuesto» se cortaba. Ahora la franja se acomoda al espacio que queda.",
+  "items": [
+    "«Por retirar» va en su propia línea y las otras tres debajo, como en el teléfono."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "2663140dfec4ac8c74712fb00797ca4f6ce94b1a86fbf45b3ba9e4212643941d"
+    }
+  ]
+}

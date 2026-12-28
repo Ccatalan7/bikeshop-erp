@@ -43,12 +43,23 @@ class _HomeAttentionBandState extends State<HomeAttentionBand> {
     setState(() => _open = _open == kind ? null : kind);
   }
 
+  /// Bajo este ancho los cuatro nombres no caben en una fila: pasa en el
+  /// teléfono, y en el escritorio con un panel abierto al lado.
+  static const double _oneRowWidth = 670;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) => _build(
+          context,
+          compact: widget.compact || constraints.maxWidth < _oneRowWidth,
+        ),
+      );
+
+  Widget _build(BuildContext context, {required bool compact}) {
     final queues = widget.queues;
     final specs = queues == null ? null : _QueueSpec.all(queues);
     final open = _open;
-    final band = widget.compact
+    final band = compact
         ? _CompactBand(
             specs: specs,
             open: open,
@@ -87,7 +98,7 @@ class _HomeAttentionBandState extends State<HomeAttentionBand> {
                   : _QueueList(
                       key: ValueKey(open),
                       spec: specs.firstWhere((s) => s.kind == open),
-                      compact: widget.compact,
+                      compact: compact,
                       onOpenJob: widget.onOpenJob,
                     ),
             ),
@@ -194,16 +205,20 @@ class _QueueSpec {
       case HomePartStep.missing:
         return 'Sin pedir';
       case HomePartStep.ordered:
-        final asked =
-            part.askedAt == null ? 'Pedida$from' : 'Pedida$from el ${_day(part.askedAt)}';
+        final asked = part.askedAt == null
+            ? 'Pedida$from'
+            : 'Pedida$from el ${_day(part.askedAt)}';
         final late = (part.lateDays ?? 0) > 0
             ? ' · ${_days(part.lateDays!)} de atraso'
             : '';
-        final arrives =
-            part.on == null ? ' · Sin fecha de llegada' : ' · Llega el ${_day(part.on)}';
+        final arrives = part.on == null
+            ? ' · Sin fecha de llegada'
+            : ' · Llega el ${_day(part.on)}';
         return '$asked$arrives$late';
       case HomePartStep.coming:
-        return part.on == null ? 'En camino' : 'En camino · Llega el ${_day(part.on)}';
+        return part.on == null
+            ? 'En camino'
+            : 'En camino · Llega el ${_day(part.on)}';
       case HomePartStep.arrived:
         return 'Llegó · Sin ingresar';
     }
@@ -238,7 +253,8 @@ class _QueueSpec {
   }
 }
 
-BoxDecoration _bandDecoration(VinabikeThemeRoles roles, {required bool joined}) {
+BoxDecoration _bandDecoration(VinabikeThemeRoles roles,
+    {required bool joined}) {
   final radius = joined
       ? const BorderRadius.vertical(top: Radius.circular(16))
       : BorderRadius.circular(16);
@@ -443,7 +459,8 @@ class _WideSegment extends StatelessWidget {
             children: [
               if (expanded)
                 Positioned.fill(
-                  child: ColoredBox(color: Colors.white.withValues(alpha: 0.08)),
+                  child:
+                      ColoredBox(color: Colors.white.withValues(alpha: 0.08)),
                 ),
               if (!first)
                 Positioned(
@@ -477,7 +494,8 @@ class _WideSegment extends StatelessWidget {
                 child: Row(
                   children: [
                     if (scale.icon > 0) ...[
-                      Icon(spec.icon, size: scale.icon, color: roles.shell.glyph),
+                      Icon(spec.icon,
+                          size: scale.icon, color: roles.shell.glyph),
                       SizedBox(width: scale.icon > 21 ? 12 : 8),
                     ],
                     if (pickup) ...[
@@ -785,7 +803,8 @@ class _CompactSegment extends StatelessWidget {
             children: [
               if (expanded)
                 Positioned.fill(
-                  child: ColoredBox(color: Colors.white.withValues(alpha: 0.08)),
+                  child:
+                      ColoredBox(color: Colors.white.withValues(alpha: 0.08)),
                 ),
               if (divider)
                 Positioned(
@@ -918,7 +937,8 @@ class _QueueList extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+          borderRadius:
+              const BorderRadius.vertical(bottom: Radius.circular(16)),
           border: Border(
             left: BorderSide(color: scheme.outlineVariant),
             right: BorderSide(color: scheme.outlineVariant),
@@ -1060,8 +1080,8 @@ class _QueueRow extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      label: [job.number, bike, detail, if (note != null) note, value]
-          .join(', '),
+      label:
+          [job.number, bike, detail, if (note != null) note, value].join(', '),
       hint: 'Abrir trabajo',
       excludeSemantics: true,
       onTap: onTap,
