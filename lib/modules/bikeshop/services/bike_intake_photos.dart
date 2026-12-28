@@ -243,6 +243,9 @@ class BikeIntakeSession extends ChangeNotifier {
   int _turn = 0;
   bool _started = false, _closed = false;
 
+  /// Las fotos de [capture] ya están en el servidor y quien las espera lo sabe.
+  bool _sent = false;
+
   BikeIntakeStep step = BikeIntakeStep.idle;
   String? problem;
 
@@ -350,6 +353,9 @@ class BikeIntakeSession extends ChangeNotifier {
   /// En el teléfono que sigue un ingreso del computador, [onStarted] cuenta qué
   /// juego es y [outlives] termina de leer aunque la persona ya haya salido: lo
   /// está esperando la otra pantalla.
+  ///
+  /// Con la misma [capture] que ya llegó, sólo la lee de nuevo: el 2026-12-28 cada
+  /// «Reintentar» volvía a subir las ocho fotos.
   Future<void> begin(
     BikeCapture capture, {
     required String bikeId,
@@ -360,28 +366,36 @@ class BikeIntakeSession extends ChangeNotifier {
   }) async {
     final turn = ++_turn;
     bool gone() => turn != _turn || (_closed && _bikeId == null && !outlives);
-    final id = _setId = const Uuid().v4();
+    final arrived = _sent && identical(capture, _capture) ? _setId : null;
+    final id = _setId = arrived ?? const Uuid().v4();
+    final framed = wheels;
     _reset(capture);
-    _go(BikeIntakeStep.sending);
-    try {
-      final ready = await prepare(capture);
-      if (gone()) return;
-      wheels = ready.wheels;
-      _tell();
-      await Future.wait([
-        for (final photo in ready.jpegs.entries)
-          gateway.upload(id, photo.key, photo.value)
-      ]);
-      if (gone()) return;
-      await gateway.start(id, ready.jpegs.keys.toList(), bikeId);
-      _started = true;
-      if (_bikeId case final bike?) await gateway.attach(id, bike);
-      if (onStarted != null) await onStarted(id);
-      if (gone()) return;
-    } on Object catch (error) {
-      debugPrint('Las fotos del ingreso no se enviaron: $error');
-      if (turn == _turn) _stop('No se pudo enviar la foto');
-      return;
+    if (arrived != null) {
+      _started = _sent = true;
+      wheels = framed;
+    } else {
+      _go(BikeIntakeStep.sending);
+      try {
+        final ready = await prepare(capture);
+        if (gone()) return;
+        wheels = ready.wheels;
+        _tell();
+        await Future.wait([
+          for (final photo in ready.jpegs.entries)
+            gateway.upload(id, photo.key, photo.value)
+        ]);
+        if (gone()) return;
+        await gateway.start(id, ready.jpegs.keys.toList(), bikeId);
+        _started = true;
+        if (_bikeId case final bike?) await gateway.attach(id, bike);
+        if (onStarted != null) await onStarted(id);
+        _sent = true;
+        if (gone()) return;
+      } on Object catch (error) {
+        debugPrint('Las fotos del ingreso no se enviaron: $error');
+        if (turn == _turn) _stop('No se pudo enviar la foto');
+        return;
+      }
     }
     try {
       _go(BikeIntakeStep.seeing);
@@ -423,6 +437,7 @@ class BikeIntakeSession extends ChangeNotifier {
     unawaited(gateway.photo(setId).then((photo) async {
       if (gone()) return;
       _capture = BikeCapture.single(photo);
+      _sent = true;
       _tell();
       final found = await wheelsInPhoto(photo);
       if (gone() || found == null) return;
@@ -465,7 +480,7 @@ class BikeIntakeSession extends ChangeNotifier {
 
   void _reset(BikeCapture? capture) {
     _capture = capture;
-    _started = false;
+    _started = _sent = false;
     wheels = null;
     problem = null;
     unclear = false;

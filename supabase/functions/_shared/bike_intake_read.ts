@@ -18,7 +18,7 @@
 /// El modelo no se elige aquí: lo pone quien llama, con el que diga la base
 /// (`bike_photo_read` en claude_models.ts).
 
-import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { base64Of } from "./base64.ts";
 import { bikeColors, bikeColorText } from "./bike_colors.ts";
 import { claudeStopReasonError } from "./claude_stop.ts";
 
@@ -270,7 +270,7 @@ function photoBlocks(photos: readonly BikePhoto[]): Json[] {
     { type: "text", text: `${photoLabel(photo.name)}:` },
     {
       type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: encodeBase64(photo.bytes) },
+      source: { type: "base64", media_type: "image/jpeg", data: base64Of(photo.bytes) },
     },
   ]);
 }

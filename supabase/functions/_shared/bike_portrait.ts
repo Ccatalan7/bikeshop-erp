@@ -14,7 +14,8 @@
 /// el modelo y el color. Ni el cliente, ni el trabajo, ni el taller, y con el encargo de no
 /// guardarlo (`store: false`). En los registros quedan códigos y tiempos.
 
-import { decodeBase64, encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { base64Of } from "./base64.ts";
 import type { PartLook } from "./bike_portrait_look.ts";
 import { portraitStyles } from "./bike_portrait_styles.ts";
 
@@ -236,7 +237,7 @@ export function googlePortrait(
         body: JSON.stringify({
           model: BIKE_PORTRAIT_MODEL,
           input: [
-            image(encodeBase64(photo)),
+            image(base64Of(photo)),
             ...portraitStyles.map(image),
             { type: "text", text: portraitPrompt(facts, looks) },
           ],

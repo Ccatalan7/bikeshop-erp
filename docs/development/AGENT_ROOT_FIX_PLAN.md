@@ -3468,6 +3468,12 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-222: con ocho fotos, la lectura de una bici moría por memoria.** La segunda bici real falló cuatro veces en
+  cinco minutos («Memory limit exceeded», 546) y pasó a la quinta por pesar un poco menos. `encodeBase64` de la biblioteca
+  estándar suma letra por letra y V8 guarda cada suma: 5,8 MB de fotos ocupaban 251 MB de los 256 que tiene una función. Con
+  `_shared/base64.ts`, 29 MB y la mitad del tiempo. Leídas de nuevo las mismas fotos: 11,7 s. Una prueba impide volver a usar
+  la otra en cualquier función. En las 23 horas anteriores no había otra función muerta por límites. Las pruebas del 22 usaban
+  fotos de 4,8 MB: el borde estaba a un megabyte.
 - 2026-12-28 · **R-221: a la imagen de catálogo de una bici le aparecían piezas que no tiene.** La primera que ingresó el taller
   con foto, una fija sin frenos, salió con uno. El modelo de imágenes completa lo que una bici suele traer, aunque se le pida
   que no. Ahora recibe escrito cómo es cada pieza y cuáles faltan (`bike_portrait_look.ts`). Probado con esa misma foto y con

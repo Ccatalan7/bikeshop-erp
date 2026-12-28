@@ -9,7 +9,7 @@
 /// Lo mira Claude con la foto completa y los acercamientos. Nadie lo espera, y si falla la
 /// imagen se hace igual, como antes. Sale en inglés porque va dentro de ese pedido.
 
-import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { base64Of } from "./base64.ts";
 import { claudeStopReasonError } from "./claude_stop.ts";
 
 type Json = Record<string, unknown>;
@@ -101,7 +101,7 @@ export function lookRequest(photos: readonly Uint8Array[]): Json {
           { type: "text", text: index === 0 ? "La bici completa:" : "De cerca:" },
           {
             type: "image",
-            source: { type: "base64", media_type: "image/jpeg", data: encodeBase64(photo) },
+            source: { type: "base64", media_type: "image/jpeg", data: base64Of(photo) },
           },
         ]),
         { type: "text", text: "Las piezas de esta bicicleta:" },

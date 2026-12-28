@@ -128,6 +128,13 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
 - **Lo que llenó la foto no es un borrador de la persona.** El formulario avisa antes de
   llenarse (`FormDraftScopeState.beforeFilling`): el aro de una bici fotografiada y nunca
   guardada aparecía escrito en la siguiente (2026-12-22).
+- **Las fotos se pasan a base64 con `base64Of`** (`_shared/base64.ts`), no con la biblioteca
+  estándar. La segunda bici que ingresó el taller, el 2026-12-28, traía ocho fotos (5,8 MB) y
+  la función murió cuatro veces seguidas por memoria: la biblioteca las hacía ocupar 251 MB de
+  256. Ahora son 29. La persona sólo veía «No se pudo leer la foto», y el juego quedaba
+  `pending` sin un código: una función que muere no alcanza a anotar nada. Se ve en los
+  registros, como un 546.
+- **«Reintentar» lee de nuevo las fotos que ya llegaron**, sin subirlas otra vez.
 - A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.
   El registro lleva códigos, cuentas y tiempos, nunca lo leído.
 

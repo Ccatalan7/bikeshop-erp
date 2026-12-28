@@ -98,6 +98,58 @@ void main() {
     expect(form, {'color': 'Rojo'});
   });
 
+  test('reintentar una lectura que falló no vuelve a subir las fotos',
+      () async {
+    var falls = 2;
+    server.answer = (_) => falls-- > 0
+        ? throw StateError('memoria')
+        : FakeBikeIntake.facts({'color': 'Rojo'});
+    var told = 0;
+    Future<void> send(BikeCapture photos) => session.begin(photos,
+        bikeId: 'bici',
+        form: () => form,
+        fill: fill,
+        onStarted: (_) async => told++);
+    await send(capture);
+    expect(session.problem, 'No se pudo leer la foto');
+    final set = session.setId;
+    await send(session.capture!);
+    expect(session.problem, 'No se pudo leer la foto');
+    await send(session.capture!);
+    expect(form, {'color': 'Rojo'});
+    expect(session.problem, isNull);
+    expect(session.setId, set);
+    expect([
+      server.started,
+      server.uploads.keys,
+      told
+    ], [
+      [set],
+      [set],
+      1
+    ]);
+    // Otra foto sí es otro juego.
+    await send(BikeCapture.single(Uint8List.fromList([4, 5, 6])));
+    expect([server.started.length, told], [2, 2]);
+  });
+
+  test('si el computador no se enteró de las fotos, reintentar las manda',
+      () async {
+    var online = false;
+    Future<void> send() => session.begin(capture,
+        bikeId: 'bici',
+        form: () => form,
+        fill: fill,
+        onStarted: (_) async => online ? null : throw StateError('sin red'));
+    await send();
+    expect(session.problem, 'No se pudo enviar la foto');
+    online = true;
+    server.answer = (_) => FakeBikeIntake.facts({'color': 'Rojo'});
+    await send();
+    expect(session.problem, isNull);
+    expect(server.started, hasLength(2));
+  });
+
   test('una foto poco clara pide otra y no busca ficha', () async {
     server.answer = (_) => {'clear': false, 'facts': {}, 'source': null};
     await begin();
@@ -248,6 +300,19 @@ void main() {
     expect(server.asked, isEmpty, reason: 'lo manda a leer quien la sacó');
     await session.attach('bici');
     expect(server.attached, [('del-telefono', 'bici')]);
+  });
+
+  test('el computador reintenta con las fotos del teléfono, no con una copia',
+      () async {
+    server.set = {'readingStatus': 'failed'};
+    await session.follow('juego', form: () => form, fill: fill);
+    await pumpEventQueue();
+    expect(session.problem, 'No se pudo leer la foto');
+    server.answer = (_) => FakeBikeIntake.facts({'color': 'Rojo'});
+    await session.begin(session.capture!,
+        bikeId: 'bici', form: () => form, fill: fill);
+    expect(form, {'color': 'Rojo'});
+    expect([session.setId, server.uploads, server.started], ['juego', {}, []]);
   });
 
   test('una foto del teléfono que no sirve pide otra', () async {
