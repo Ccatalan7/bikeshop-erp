@@ -57,6 +57,11 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "«Reseña» → «Es suya»; si está mal, «No es suya». A quien ya la dejó no se le " +
   "vuelve a pedir, ni sola ni desde el chat; a los demás, una vez al año. Se guardan " +
   "en google_reviews. Desde la versión 1.19.0.\n" +
+  "- Cuánto comprar: Compras → Lo que no puede faltar propone para el tiempo que falta " +
+  "hasta la compra siguiente a ese proveedor más lo que demora. Ese plazo sale de sus " +
+  "últimas facturas, entre 14 y 45 días. Para fijar otro se toca la cosa y, junto a " +
+  "«Cada … · demora …», el lápiz «Plazos del proveedor»: vale para todo lo que se le " +
+  "compra a él.\n" +
   "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
   "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
   "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +

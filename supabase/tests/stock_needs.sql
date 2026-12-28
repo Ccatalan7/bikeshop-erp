@@ -736,6 +736,15 @@ select is((select count(*) from jsonb_array_elements(public.assistant_list_stock
             where not p.by_eye and i->>'detail' not like '%. Pedir ' || (i->>'orderUnits') || ' ya cuenta ' || p.every_days
                   || ' días hasta la compra siguiente y ' || p.lead_days || ' de demora%'), 0::bigint,
   'la cantidad dice que ya cuenta la compra siguiente y la demora de su proveedor');
+-- Por qué más de lo que se va en ese tiempo (20261228130000).
+select is((select string_agg(i->>'need', ', ') from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'to_order',20)->'items') i
+             join public.stock_needs_now_internal(pg_temp.shop()) n on n.label = i->>'need'
+             join public.stock_need_position_internal(pg_temp.shop()) p on p.need_key = n.need_key
+            where not p.by_eye and round(p.m * (p.every_days + p.lead_days) / 7.0) > 1
+              and n.have + n.coming + n.on_site + greatest(n.suggest, n.topup) > round(p.m * (p.every_days + p.lead_days) / 7.0)
+              and i->>'detail' not like '%: en ese tiempo se van unas ' || round(p.m * (p.every_days + p.lead_days) / 7.0) || ', y lo demás es reserva%'), null,
+  'y qué parte es reserva');
+select ok((select bool_or(i->>'detail' like '%y lo demás es reserva%') from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'to_order',20)->'items') i), 'en algo que se pide');
 select is((select count(*) from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'all',20)->'items') i
             where i->>'detail' like '%Fichas del grupo%'), 0::bigint, 'la lista entera no repite cada ficha');
 select ok((select i->>'detail' ~ 'Fichas del grupo: [^;]+ \(-?[0-9]+\); [^;]+ \(-?[0-9]+\)$'
