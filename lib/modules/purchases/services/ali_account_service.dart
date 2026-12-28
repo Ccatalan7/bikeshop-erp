@@ -94,6 +94,8 @@ class AliAccountService {
     }
     throw AliAccountException(switch (reason) {
       'app_key_missing' => 'Falta la clave de la aplicación de AliExpress',
+      'app_secret_wrong' =>
+        'La clave de la aplicación de AliExpress no calza: hay que pegarla de nuevo',
       'not_allowed' => 'Sin permiso para editar ajustes',
       _ => 'No se pudo abrir AliExpress',
     });

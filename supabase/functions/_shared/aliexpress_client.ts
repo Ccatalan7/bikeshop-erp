@@ -30,6 +30,11 @@ export class AliExpressError extends Error {
     );
   }
 
+  /** La clave de la aplicación no es la que entregó AliExpress. */
+  get wrongKey(): boolean {
+    return /IncompleteSignature|InvalidApp/i.test(this.code);
+  }
+
   /** Vale la pena repetir lo mismo dentro de un momento. Sólo para leer. */
   get temporary(): boolean {
     return /CallLimit|ServiceUnavailable|ServiceTimeout|InternalError|timeout|^http_5|^isp\./i
@@ -38,8 +43,9 @@ export class AliExpressError extends Error {
 }
 
 export function aliExpressApp(): AliExpressApp | null {
-  const key = Deno.env.get("ALIEXPRESS_APP_KEY") ?? "";
-  const secret = Deno.env.get("ALIEXPRESS_APP_SECRET") ?? "";
+  // Se pegan a mano: un espacio o un salto de línea de más daría otra firma.
+  const key = (Deno.env.get("ALIEXPRESS_APP_KEY") ?? "").trim();
+  const secret = (Deno.env.get("ALIEXPRESS_APP_SECRET") ?? "").trim();
   return /^\d+$/.test(key) && secret ? { key, secret } : null;
 }
 
@@ -113,6 +119,7 @@ export async function callAliExpressSystem(
   app: AliExpressApp,
   request: Fetch = fetch,
   now = Date.now(),
+  timeoutMs = 20_000,
 ): Promise<Record<string, unknown>> {
   const all: Record<string, string> = {
     ...params,
@@ -121,7 +128,7 @@ export async function callAliExpressSystem(
     timestamp: String(now),
   };
   all.sign = await signAliExpress(all, app.secret, path);
-  const body = await send(`${aliExpressGateway}/rest${path}`, all, request, 20_000);
+  const body = await send(`${aliExpressGateway}/rest${path}`, all, request, timeoutMs);
   const refused = refusal(body);
   if (refused) throw refused;
   return body;

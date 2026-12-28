@@ -34,6 +34,24 @@ export function aliExpressAuthorizationUrl(state: string, app: AliExpressApp): s
   return url.toString();
 }
 
+/**
+ * Prueba la clave antes de mandar a nadie a entrar en su cuenta: con un código
+ * inventado, AliExpress revisa primero la firma. Sólo una firma mala dice que
+ * no; sin red o con otro rechazo no se detiene a nadie.
+ */
+export async function aliExpressKeyWorks(
+  app: AliExpressApp,
+  request: Fetch = fetch,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  try {
+    await callAliExpressSystem("/auth/token/create", { code: "0" }, app, request, now(), 5_000);
+    return true;
+  } catch (error) {
+    return !(error instanceof AliExpressError && error.wrongKey);
+  }
+}
+
 export type AliExpressTokens = {
   access: string;
   accessUntil: string;

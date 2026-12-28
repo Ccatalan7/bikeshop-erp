@@ -4,6 +4,7 @@ import {
   assertRejects,
 } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
+  aliExpressApp,
   AliExpressError,
   aliExpressList,
   callAliExpress,
@@ -12,6 +13,7 @@ import {
 } from "./aliexpress_client.ts";
 import {
   aliExpressAuthorizationUrl,
+  aliExpressKeyWorks,
   completeAliExpressConnection,
   readAliExpressTokens,
   renewAliExpressConnection,
@@ -91,6 +93,34 @@ Deno.test("la autorización lleva el permiso y la dirección registrada", () => 
     url.searchParams.get("redirect_uri"),
     "https://taller.test/functions/v1/aliexpress-oauth",
   );
+});
+
+Deno.test("la clave se prueba antes de mandar a alguien a entrar en su cuenta", async () => {
+  // Lo que contestó de verdad a una clave inventada, el 2026-12-28.
+  const wrong = answering({
+    code: "IncompleteSignature",
+    type: "ISV",
+    message: "The request signature does not conform to platform standards",
+    request_id: "r2",
+  });
+  assertEquals(await aliExpressKeyWorks(app, wrong.request, () => at), false);
+  assert(wrong.sent[0].url.endsWith("/rest/auth/token/create"));
+  // Con la clave buena rechaza el código, que es inventado.
+  const right = answering({ code: "InvalidCode", type: "ISV", message: "Invalid code" });
+  assertEquals(await aliExpressKeyWorks(app, right.request, () => at), true);
+  // Sin red no se sabe: no detiene a nadie.
+  const down = (() => Promise.reject(new Error("sin red"))) as typeof fetch;
+  assertEquals(await aliExpressKeyWorks(app, down, () => at), true);
+});
+
+Deno.test("la clave pegada con un espacio o un salto de línea es la misma", () => {
+  Deno.env.set("ALIEXPRESS_APP_KEY", " 12345678\n");
+  Deno.env.set("ALIEXPRESS_APP_SECRET", "helloworld \n");
+  assertEquals(aliExpressApp(), app);
+  Deno.env.set("ALIEXPRESS_APP_SECRET", "  ");
+  assertEquals(aliExpressApp(), null);
+  Deno.env.delete("ALIEXPRESS_APP_KEY");
+  Deno.env.delete("ALIEXPRESS_APP_SECRET");
 });
 
 Deno.test("la vuelta guarda las dos llaves en el taller del permiso", async () => {

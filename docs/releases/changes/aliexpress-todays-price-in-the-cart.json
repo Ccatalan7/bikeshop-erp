@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/purchases/services/ali_account_service.dart",
-      "sha256": "2564c53165987093a19903267c3537cc7ae001ff41cc866b414f86df5bb4865a"
+      "sha256": "eca821ebde0a2860699528948bd9ee14e8a791db65d0b97221a55fb8768f2946"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",

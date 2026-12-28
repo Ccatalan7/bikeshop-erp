@@ -12,6 +12,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { aliExpressApp, AliExpressError } from "../_shared/aliexpress_client.ts";
 import {
   aliExpressAuthorizationUrl,
+  aliExpressKeyWorks,
   completeAliExpressConnection,
   renewAliExpressConnection,
 } from "../_shared/aliexpress_connection.ts";
@@ -57,6 +58,12 @@ serve(async (req) => {
     } catch (error) {
       const requestId = error instanceof AliExpressError ? error.requestId : "";
       console.error("[ALIEXPRESS-OAUTH] return", codeOf(error), requestId);
+      if (error instanceof AliExpressError && error.wrongKey) {
+        return words(
+          "La clave de la aplicación de AliExpress no calza. Hay que pegarla de nuevo y conectar otra vez desde el ERP.",
+          502,
+        );
+      }
       return words(
         `AliExpress no quedó conectado (${codeOf(error)}). Conectar de nuevo desde el ERP.`,
         502,
@@ -83,6 +90,10 @@ serve(async (req) => {
     if (!app) return json({ ok: false, error: "app_key_missing" }, 409);
     const { data, error } = await person.rpc("start_aliexpress_connection_v1");
     if (error || !data) return json({ ok: false, error: "not_allowed" }, 403);
+    if (!await aliExpressKeyWorks(app)) {
+      console.error("[ALIEXPRESS-OAUTH] start app_secret_wrong");
+      return json({ ok: false, error: "app_secret_wrong" }, 409);
+    }
     return json({ ok: true, url: aliExpressAuthorizationUrl(String(data), app) });
   }
 

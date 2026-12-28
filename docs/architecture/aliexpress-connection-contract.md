@@ -25,8 +25,14 @@ precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
   secreto lo carga el dueño.
 - Se conecta en el carro de AliExpress, franja «Cuenta de AliExpress sin conectar» →
   «Conectar» (`AliAccountStrip`). La ve quien edita ajustes, y sólo cuando hay algo que
-  hacer. Se entra con la cuenta **compradora**: el botón rojo «Quick access with
-  AliExpress» de su página lleva a la entrada de vendedores, que es otra cuenta.
+  hacer. Abre la página donde AliExpress pregunta por «Vinabike ERP»: tiene un solo
+  botón, «Buyer login», y se entra con la cuenta **compradora**. La consola
+  (`openservice.aliexpress.com`) es otra cosa: su botón rojo «Quick access with
+  AliExpress» lleva a la entrada de vendedores, que es otra cuenta.
+- Antes de abrir esa página se prueba la clave de la aplicación con un código inventado
+  (`aliExpressKeyWorks`): AliExpress revisa primero la firma, y a una clave mala contesta
+  `IncompleteSignature`. Así nadie entra a su cuenta en vano. La clave se lee sin los
+  espacios que se cuelan al pegarla.
 - La llave de uso dura 30 días y la de renovar, 60. **Renovar no alarga la de 60**: cada
   dos meses una persona autoriza otra vez. La base renueva sola a mitad de plazo
   (`renew_aliexpress_connections`, cada hora) y diez días antes avisa en la campana, con
