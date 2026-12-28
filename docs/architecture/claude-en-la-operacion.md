@@ -54,7 +54,8 @@ proveedor se compra».
   Reemplaza a «cinco semanas, hasta completar dos meses», que pedía parejo lo
   barato y lo caro, lo que rota y lo que no:
   - se cubre el tiempo entre un pedido y el siguiente **más lo que demora en
-    llegar**, que es dato de cada proveedor;
+    llegar**, medidos en las compras de cada proveedor (`20261228120000`); si una
+    persona decide otro plazo, manda ella;
   - la venta de 52 semanas se lee con sus ceros, sin las semanas de un evento ni
     las que estuvo agotado con prueba;
   - cada unidad se compra si la probabilidad de venderla por su margen alcanza a
@@ -67,6 +68,13 @@ proveedor se compra».
   semana sobre un año de ventas reales con el mismo presupuesto. La nueva atiende
   más pedidos y pierde menos margen comprando algo menos. Con la regla vieja el
   asistente proponía luces delanteras que sobraban para más de un año.
+- **El plazo se mide, no se supone** (2026-12-28). La regla nació suponiendo 14 días
+  entre compras y a los proveedores se les compra cada 33 a 64. Un año de ventas
+  repetido con las 67 cosas que se compran seguido: a ese ritmo, el plazo supuesto
+  dejaba ir $1,1 millones de margen al año, y el medido, con tope de 45 días, unos
+  $120 mil, con $590 mil más en el estante. Aguantó ventas al azar, el doble de costo
+  por la plata parada y pedir más seguido. Lo propuesto ese día pasó de $243.856 a
+  $494.898, con $388.000 a la semana para comprar.
 - **Una pieza se compara por lo que calza, no por su nombre.** Las pastillas se
   juntan por la forma de la placa (`20261220095000`): un código sólo vale con su
   marca, porque DUST y ZTTO usan el mismo número para placas distintas

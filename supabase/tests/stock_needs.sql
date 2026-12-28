@@ -375,6 +375,10 @@ select is(public.refresh_stock_needs_internal('5e7e0000-0000-4000-8000-000000000
 select pg_temp.soy('5e7e0000-0000-4000-8000-000000000091');
 update public.company_settings set value = 'on' where key = 'stock_forecast_mode'
   and tenant_id = '5e7e0000-0000-4000-8000-000000000001';
+-- Con los plazos que decidió el equipo se hicieron las cuentas de abajo. Lo
+-- que se mide cuando nadie decidió va aparte (20261228120000).
+select public.stock_supplier_cycle_save_v1(supplier::uuid, 14, 7)
+  from unnest(array['5e7e0000-0000-4000-8000-000000000031', '5e7e0000-0000-4000-8000-000000000032']) supplier;
 
 -- 20261220120000. Colas independientes del código de compra. Para media 2
 -- y varianza 6, r=1, P(D>=k)=(2/3)^k. En Poisson m=3, se resta P(0)+P(1).
@@ -425,12 +429,47 @@ select results_eq($$select need_key, per_month, round(worth,6), suggest, topup f
   $$values ('camara:26:auto',4.345,0.083918,0,1),('camara:29:auto',4.345,0.800852,5,0)$$,
   'con cinco se suma una de paso, con una se piden cinco. La séptima vale menos de 0,05');
 select is((select every_days + lead_days from public.stock_need_position_internal(pg_temp.shop()) where need_key='camara:29:auto'),21,
-  'sin decisión se cubren tres semanas');
+  'con lo que decidió el equipo se cubren tres semanas');
 select public.stock_supplier_cycle_save_v1('5e7e0000-0000-4000-8000-000000000031',14,28);
 select is((select suggest from listado where need_key='camara:29:auto'),9,'con seis semanas se llega a diez sin rearmar la serie');
 select is((public.stock_need_detail_v1('camara:29:auto')->>'lead_days')::int,28,'el detalle trae el plazo que decidió el equipo');
-select is((select decided_by from public.stock_supplier_cycles where tenant_id = pg_temp.shop()), auth.uid(),'quién decidió el plazo');
+select is((select decided_by from public.stock_supplier_cycles where tenant_id = pg_temp.shop() and supplier_id = '5e7e0000-0000-4000-8000-000000000031'), auth.uid(),'quién decidió el plazo');
 select throws_ok($$select public.stock_supplier_cycle_save_v1('5e7e0000-0000-4000-8000-000000000031',0,28)$$, '23514', null, 'el ciclo es positivo');
+-- Sin decisión manda lo medido en las últimas compras (20261228120000).
+create view pg_temp.plazo as select every_days, lead_days from public.stock_need_position_internal(pg_temp.shop()) where need_key = 'camara:29:auto';
+create function pg_temp.compras(p_days integer[], p_llega integer default null) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  delete from public.purchase_receipts where receipt_number like 'RM-%' and tenant_id = pg_temp.shop();
+  delete from public.purchase_invoices where invoice_number like 'M-%' and tenant_id = pg_temp.shop();
+  insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, total, status, date, created_at, tax_treatment)
+  select ('5e7e0000-0000-4000-8000-0000000005' || lpad(n::text, 2, '0'))::uuid, pg_temp.shop(), '5e7e0000-0000-4000-8000-000000000031', 'M-' || n, 1, 'received',
+         pg_temp.local_date(pg_temp.today() - d), now(), 'tax_included' from unnest(p_days) with ordinality v(d, n);
+  if p_llega is not null then
+    insert into public.purchase_receipts (tenant_id, purchase_invoice_id, receipt_number, status, received_at, idempotency_key, operation_id)
+    select i.tenant_id, i.id, 'RM-' || i.invoice_number, 'posted', i.date + p_llega * interval '1 day', 'RM-' || i.invoice_number, gen_random_uuid()
+      from public.purchase_invoices i where i.invoice_number like 'M-%' and i.tenant_id = pg_temp.shop();
+  end if;
+  set local session_replication_role = origin;
+end $$;
+delete from public.stock_supplier_cycles where tenant_id = pg_temp.shop();
+select results_eq('table plazo', $$values (30, 7)$$, 'con una sola compra no se mide nada');
+select pg_temp.compras(array[75, 110, 145], 13);
+select results_eq('table plazo', $$values (35, 13)$$, 'cada cuánto se le compra y cuánto demora salen de sus compras');
+select pg_temp.compras(array[41, 75, 76, 110, 145]);
+select results_eq('table plazo', $$values (34, 7)$$, 'dos facturas de la misma semana son un pedido, y sin recepciones la demora es de siete');
+select results_eq($$select need_key, round(worth,6), suggest, topup from listado where need_key like 'camara:%' order by need_key$$,
+  $$values ('camara:26:auto',0.083918,4,0),('camara:29:auto',0.800852,9,0)$$,
+  'se pide para las seis semanas hasta la compra siguiente, y ordena lo que se pierde en las próximas tres');
+select pg_temp.compras(array[140, 240, 340]);
+select is((select every_days from plazo), 45, 'nunca se cubre más de mes y medio');
+select pg_temp.compras(array[48, 56, 64, 72]);
+select is((select every_days from plazo), 14, 'ni menos de dos semanas');
+select public.stock_supplier_cycle_save_v1('5e7e0000-0000-4000-8000-000000000031',20,3);
+select results_eq('table plazo', $$values (20, 3)$$, 'lo que decide una persona manda sobre lo medido');
+select is((select count(*)::integer from public.stock_supplier_rhythm_internal('5e7e0000-0000-4000-8000-000000000002')), 0, 'cada taller mide lo suyo');
+select pg_temp.compras('{}');
+select public.stock_supplier_cycle_save_v1('5e7e0000-0000-4000-8000-000000000032',14,7);
 select public.stock_supplier_cycle_save_v1('5e7e0000-0000-4000-8000-000000000031',14,7);
 select public.stock_need_decide_v1('camara:29:auto','sometimes',11);
 select is((select suggest from listado where need_key='camara:29:auto'),10,'el mínimo es piso incluso si se usa sólo a veces');

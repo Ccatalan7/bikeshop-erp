@@ -293,16 +293,22 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   una persona.
 - **Cuánto pedir** · `stock_needs_now_internal` vuelve a descontar las reservas
   y las necesidades de trabajos. Suma lo libre en el estante, en cajas y en
-  camino. Cubre el ciclo de compra más la demora, por defecto 14 y 7 días.
+  camino. Cubre el tiempo hasta la compra siguiente más la demora de ese
+  proveedor: lo que decidió una persona («Plazos del proveedor») o, si nadie
+  decidió, lo medido en sus compras (`stock_supplier_rhythm_internal`,
+  `20261228120000`): la mitad de los últimos seis intervalos, entre 14 y 45
+  días, y de las últimas recepciones, de 7 para arriba. Con menos de tres datos,
+  30 y 7.
   La demanda de ese período usa la media y la varianza muestral semanales
   multiplicadas por el número de semanas. Poisson cuando la varianza no supera
   la media, binomial negativa en otro caso.
 - Cada unidad adicional vale la probabilidad de venderla por el margen neto
   dividido por el costo. El margen es precio / 1,19 menos costo, con piso cero.
   Sin precio o costo se usa la mediana de las necesidades de su familia, o uno
-  si falta. Se toman hasta 60 unidades con valor de al menos 0,05. El de la
-  primera (`worth`) ordena «Falta». Desde 0,10 se propone pedir, por debajo
-  se suma de paso. Un mínimo descubierto o evento que vence antes de la próxima
+  si falta. Se toman hasta 60 unidades con valor de al menos 0,05. Si la
+  primera vale 0,10 o más se propone pedir, por debajo se suma de paso. El orden
+  de «Falta» (`worth`) es otro: el de la primera unidad mirando sólo dos semanas
+  más la demora, para que lo agotado no compita con lo que falta en un mes. Un mínimo descubierto o evento que vence antes de la próxima
   compra se propone por el mayor de los objetivos, sin sumar dos veces.
 - **A ojo** · Si todas las fichas tienen `track_stock = false`, se usa la
   misma revisión del estante que en insumos. Lo visto vale 30 días. Con poco

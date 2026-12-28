@@ -3459,16 +3459,15 @@ app y volvió con una versión vieja; se supo por los registros del servidor, qu
 instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
 atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
-**R-214 · Cada cuánto se le pide a un proveedor es un supuesto (2026-12-28, abierto).** `stock_supplier_cycles` le da a
-AliExpress 30 días entre pedidos y 14 de demora; a los demás, sin fila, 14 y 7. La demora está bien: las tres últimas cajas de
-AliExpress llegaron a los 14, 12 y 13 días, y los otros demoran entre 1 y 8. El intervalo no: de los últimos seis, la mitad pasa
-de 46 días en AliExpress, 49 en RBX y Derman, 41 en Comercial Ciclo y TeknoBike, 33 en Andes. Si se sigue pidiendo a ese ritmo,
-lo propuesto queda corto: con 45 días AliExpress pasaría de $96.799 a $134.046 (11 pastillas B01 y no 7, 8 discos y no 5). No se
-cambió: la lista avisa cuándo pedir desde el 20-dic y debería acortar el intervalo. → Medirlo otra vez a fines de enero; si no
-bajó, usar el intervalo medido donde nadie haya decidido uno (`decided_by` vacío).
-
 ### Cerrado
 
+- 2026-12-28 · **R-214: lo que falta comprar se calculaba con un plazo que nadie midió.** Suponía 14 días entre compras y 7 de
+  demora para todos (30 y 14 en AliExpress, puestos por la instalación); de los últimos seis intervalos, la mitad pasa de 46 días
+  en AliExpress, 49 en RBX y Derman, 41 en Comercial Ciclo y TeknoBike, 33 en Andes. Con ese ritmo y un año de ventas reales, el
+  plazo supuesto dejaba ir $1.114.836 de margen; el medido, $118.770, con $590 mil más de stock medio. Ahora sale de las
+  compras (`stock_supplier_rhythm_internal`, `20261228120000`), con tope de 45 días; lo decide una persona si quiere. La demora
+  de AliExpress eran 14, 12 y 13 días en las tres últimas cajas. **Lo que se probó y no quedó:** proponer sólo lo urgente y
+  dejar el resto para sumar a mano pierde el doble; la urgencia ordena la lista y nada más.
 - 2026-12-28 · **R-213: una caja sin IVA se habría ingresado con uno que no existe.** `supplier_order_receive_v1` dividía todo
   total por 1,19 y registraba `tax_included`: $11.900 pagados a AliExpress habrían quedado como $10.000 de costo y $1.900 de
   crédito. No entró ninguna. Cómo cobra un proveedor lo responde ahora una sola función (`supplier_no_tax_internal`,
