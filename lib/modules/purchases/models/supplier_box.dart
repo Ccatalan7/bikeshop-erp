@@ -173,6 +173,7 @@ class SupplierBox {
     this.arrivedAt,
     this.net,
     this.total,
+    this.noTax = false,
     this.isReady = false,
     this.isClosed = false,
     this.purchaseId,
@@ -194,6 +195,9 @@ class SupplierBox {
   final DateTime? arrivedAt;
   final int? net;
   final int? total;
+
+  /// El proveedor no cobra IVA aparte: el neto es todo lo que se paga.
+  final bool noTax;
 
   /// Trae sus líneas: se puede revisar e ingresar aquí.
   final bool isReady;
@@ -234,6 +238,7 @@ class SupplierBox {
       arrivedAt: _instant(raw['arrived_at']),
       net: _whole(raw['net']),
       total: _whole(raw['total']),
+      noTax: raw['no_tax'] == true,
       isReady: raw['ready'] == true && lines.isNotEmpty,
       isClosed: raw['closed'] == true,
       purchaseId: _text(raw['purchase_id']),

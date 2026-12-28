@@ -244,6 +244,26 @@ void main() {
     expect(find.text('Factura 5551 · \$11.305 · por pagar'), findsOneWidget);
   });
 
+  testWidgets('el total no nombra un IVA que no se cobra', (tester) async {
+    await pump(tester, order: FakeSupplierBoxService.second);
+    expect(find.text('Total con IVA'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    final box = service.box2;
+    service.box2 = SupplierBox(
+        id: box.id,
+        supplier: 'Importadora Tres',
+        orderedAt: box.orderedAt,
+        net: 10000,
+        total: 10000,
+        noTax: true,
+        isReady: true,
+        lines: box.lines);
+    await pump(tester, order: FakeSupplierBoxService.second);
+    expect(find.text('Total con IVA'), findsNothing);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('10.000'), findsOneWidget);
+  });
+
   testWidgets('se busca en el catálogo, o entra como insumo sin ficha',
       (tester) async {
     await pump(tester);

@@ -88,11 +88,13 @@ cualquier otro valor lo apaga, sin publicar la app.
 ## El costo y el IVA
 
 Las compras de AliExpress se registran sin IVA aparte: el costo guardado es todo lo que
-se pagó. El carro, el panel y el presupuesto suman 19 % sólo a los proveedores cuya
-última compra recibida lo cobró aparte (`no_tax` en `stock_cart_suppliers_internal`); el
-asistente lo dice en el renglón. Antes de recibir una caja de AliExpress por «Llegó la
-caja» hay que enseñárselo también: `supplier_order_receive_v1` supone que el total trae
-IVA (R-213).
+se pagó. Cómo cobra un proveedor lo dice su última compra recibida, y lo responde una
+sola función (`supplier_no_tax_internal`, `20261228110000`):
+
+- el carro, el panel y el presupuesto suman 19 % sólo al que lo cobra aparte, y el
+  asistente lo dice en el renglón;
+- «Llegó la caja» ingresa la compra sin IVA, por todo lo que se pagó, y reparte el envío
+  en el costo de cada unidad.
 
 ## Pruebas
 

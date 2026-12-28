@@ -229,6 +229,27 @@ void main() {
       expect(controller.total, 11900);
     });
 
+    test('al que no cobra IVA aparte no se le suma', () async {
+      service.box2 = SupplierBox.fromMap({
+        'id': FakeSupplierBoxService.second,
+        'supplier': 'Importadora Tres',
+        'ordered_at': '2026-12-12T18:00:00+00:00',
+        'net': 11900,
+        'total': 11900,
+        'no_tax': true,
+        'ready': true,
+        'lines': [
+          {'id': 'm1', 'description': 'DISCO', 'quantity': 10, 'unit': 1000},
+        ],
+      });
+      await controller.open(FakeSupplierBoxService.second);
+      expect(controller.total, 11900);
+      controller.setArrived(line('m1'), 5);
+      controller.setChargedMissing(line('m1'), false);
+      expect(controller.total, 5950, reason: 'con su parte del envío');
+      expect(service.box2.unitCostOf(line('m1')), 1190);
+    });
+
     test('lo revisado queda en el equipo para seguir al otro día', () async {
       await controller.open(FakeSupplierBoxService.first);
       controller

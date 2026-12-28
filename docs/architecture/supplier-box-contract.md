@@ -72,7 +72,9 @@ nada**, por los mismos caminos que una compra a mano:
 - **La compra** con su asiento. El total del papel manda. Sin él vale el del pedido
   y, si cambió lo que cobraron, la misma proporción con que el proveedor descontó
   sus líneas: un descuento global va en la factura, no en el precio de cada línea, y
-  de ahí sale el costo.
+  de ahí sale el costo. Al proveedor que no cobra IVA aparte se le registra sin IVA
+  (`supplier_no_tax_internal`, `20261228110000`), y la pantalla dice «Total»; si el
+  pedido trae su IVA, manda el pedido.
 - **El pago**, con la fecha del banco y por el total de la compra, no más. Si el
   monto calza, el movimiento queda conciliado
   (`supplier_order_bank_link_internal`, sobre

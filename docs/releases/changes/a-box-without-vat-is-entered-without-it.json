@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "a-box-without-vat-is-entered-without-it",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/supplier_box.dart",
+      "sha256": "0c82d76b26e8c11fe53bee1b0dd7b6b05cffb7cd06fce5397b39d1582c6f7f16"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_box_controller.dart",
+      "sha256": "99c4b2e994c1a992067fd985017b4aa11e737f742cbeb164cd12f75d314328b6"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "c969e3d10fc4f93431016c6dc6b2e400d18c878cbd303575cec62915d2fce0c2"
+    }
+  ]
+}

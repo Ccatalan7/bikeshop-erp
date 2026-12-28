@@ -285,5 +285,41 @@ select is((select string_agg(l.account_code || ' ' || s, ', ' order by l.account
       where j.tenant_id = 'ca1a0000-0000-4000-8000-000000000001' and j.status = 'posted' and j.source_module = 'purchase_invoices' and j.source_reference like '808%' group by 1 having sum(l.debit_amount - l.credit_amount) <> 0) l),
   '1105 8000.00, 2101 -9520.00, 2120 1520.00', 'y el libro queda con una sola compra');
 
+-- 9. Al que no cobra IVA aparte (20261228110000) ---------------------------------------------
+
+insert into public.suppliers (id, tenant_id, name) values (pg_temp.s('03'), 'ca1a0000-0000-4000-8000-000000000001', 'Importadora Tres');
+insert into public.products (id, tenant_id, name, sku, price, cost, tax_rate, product_type, purchase_treatment, is_service, track_stock, is_set, is_active, supplier_id, inventory_qty, stock_quantity) values
+  (pg_temp.p('16'), 'ca1a0000-0000-4000-8000-000000000001', 'DISCO 160', 'CA-16', 9000, 0, 19, 'product', 'inventory', false, true, false, true, pg_temp.s('03'), 0, 0);
+insert into public.supplier_orders (id, tenant_id, supplier_id, origin, order_ref, ordered_at, net_amount, tax_amount, total_amount, lines_state)
+select pg_temp.o(v.n), 'ca1a0000-0000-4000-8000-000000000001', pg_temp.s('03'), 'portal', v.ref, now() - interval '3 days', v.net, v.tax, v.net + v.tax, 'ok'
+  from (values ('09', 'I-1', 11900, 0), ('0a', 'I-2', 11900, 0), ('0b', 'I-3', 10000, 1900)) v(n, ref, net, tax);
+insert into public.supplier_order_lines (id, tenant_id, order_id, line_no, supplier_code, description, quantity, unit_net, line_net, product_id)
+select pg_temp.o(v.l), 'ca1a0000-0000-4000-8000-000000000001', pg_temp.o(v.n), 1, 'I16', 'DISCO 160', 10, 1000, 10000, pg_temp.p('16')
+  from (values ('91', '09'), ('92', '0a'), ('93', '0b')) v(l, n);
+select is((select j->'no_tax' from (select public.supplier_order_box_v1(pg_temp.o('09')) as j) x), null, 'de un proveedor nuevo no se supone que venga sin IVA');
+set local session_replication_role = replica;
+insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, supplier_name, date, status, subtotal, net_amount, tax, iva_amount, total, paid_amount, tax_treatment, items) values
+  (pg_temp.o('f4'), 'ca1a0000-0000-4000-8000-000000000001', 'AE-1', pg_temp.s('03'), 'Importadora Tres', now() - interval '40 days', 'received', 5000, 5000, 0, 0, 5000, 5000, 'no_tax', '[]');
+set local session_replication_role = origin;
+select is((select array[uno.j->>'no_tax', dos.j->>'no_tax', con.j->>'no_tax'] from (select public.supplier_order_box_v1(pg_temp.o('09')) as j) uno,
+    (select public.supplier_order_box_v1(pg_temp.o('06')) as j) dos, (select public.supplier_order_box_v1(pg_temp.o('0b')) as j) con),
+  array['true', null, null], 'la caja dice si viene sin IVA: lo dice la última compra, y manda el pedido que lo trae');
+create temp table sin_iva on commit drop as
+select public.supplier_order_receive_v1(pg_temp.o('09'), pg_temp.lineas(pg_temp.o('09')), '{"number": "I-1"}') as r;
+select is((select array[p.tax_treatment, p.total::text, p.net_amount::text, p.tax::text, p.discount_value::text] from public.purchase_invoices p, sin_iva where p.id = (r#>>'{invoice,id}')::uuid),
+  array['no_tax', '11900.00', '11900.00', '0.00', '0'], 'entra por todo lo que se pagó');
+select is((select string_agg(l.account_code || ' ' || (l.debit_amount - l.credit_amount)::text, ', ' order by l.account_code)
+     from public.journal_entries j join public.journal_lines l on l.entry_id = j.id
+    where j.tenant_id = 'ca1a0000-0000-4000-8000-000000000001' and j.source_module = 'purchase_invoices' and j.source_reference = 'I-1' and l.debit_amount <> l.credit_amount),
+  '1105 11900.00, 2101 -11900.00', 'sin un crédito de IVA que no existe');
+select is((select round(cost)::integer from public.products where id = pg_temp.p('16')), 1190, 'y el costo de cada una lleva su parte del envío');
+create temp table mitad on commit drop as
+select public.supplier_order_receive_v1(pg_temp.o('0a'), pg_temp.lineas(pg_temp.o('0a'), '{"1": {"charged": 5, "arrived": 5}}'), '{"number": "I-2"}') as r;
+select is((select p.total::text || ' ' || p.tax::text from public.purchase_invoices p, mitad where p.id = (r#>>'{invoice,id}')::uuid), '5950.00 0.00', 'si cobraron menos, tampoco se le suma');
+create temp table con_iva on commit drop as
+select public.supplier_order_receive_v1(pg_temp.o('0b'), pg_temp.lineas(pg_temp.o('0b')), '{"number": "I-3"}') as r;
+select is((select array[p.tax_treatment, p.net_amount::text, p.tax::text] from public.purchase_invoices p, con_iva where p.id = (r#>>'{invoice,id}')::uuid),
+  array['tax_included', '10000.00', '1900.00'], 'y el pedido que trae su IVA entra con él');
+
 select * from finish();
 rollback;

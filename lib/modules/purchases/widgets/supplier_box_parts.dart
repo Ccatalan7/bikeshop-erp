@@ -394,7 +394,7 @@ class _SupplierBoxPaperCardState extends State<SupplierBoxPaperCard> {
             const SizedBox(height: 18),
             CashAmountField(
               key: const ValueKey('box-total'),
-              label: 'Total con IVA',
+              label: controller.box?.noTax == true ? 'Total' : 'Total con IVA',
               value: controller.total,
               onChanged: controller.setTotal,
               onSubmitted: widget.onDone,

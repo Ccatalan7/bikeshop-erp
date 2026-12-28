@@ -190,7 +190,8 @@ class SupplierBoxController extends ChangeNotifier {
     }
     final ordered = box.total ?? 0;
     if (asOrdered && ordered > 0) return ordered;
-    return ((gross * box.factor).round() * 1.19).round();
+    final net = (gross * box.factor).round();
+    return box.noTax ? net : (net * 1.19).round();
   }
 
   bool get isTotalWritten => _total != null && _total != expectedTotal;
