@@ -309,6 +309,19 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
           ),
         ],
       ]),
+      if (box.unbilled case final unbilled when unbilled.isNotEmpty) ...[
+        AISurfaceTitle(
+          title: 'No facturado',
+          trailing: supplierBoxUnits(
+              unbilled.fold(0, (sum, item) => sum + item.quantity)),
+        ),
+        AISurface.rows(children: [
+          for (final (index, item) in unbilled.indexed) ...[
+            if (index > 0) const AISurfaceRule.inner(),
+            SupplierBoxUnbilledRow(item: item),
+          ],
+        ]),
+      ],
     ];
   }
 

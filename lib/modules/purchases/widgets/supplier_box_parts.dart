@@ -664,6 +664,48 @@ class SupplierBoxJobRow extends StatelessWidget {
   }
 }
 
+/// Algo que se pidió y no viene en la factura: se lee, no se marca.
+class SupplierBoxUnbilledRow extends StatelessWidget {
+  const SupplierBoxUnbilledRow({super.key, required this.item});
+
+  final SupplierBoxUnbilled item;
+
+  @override
+  Widget build(BuildContext context) {
+    final quiet = TextStyle(
+      fontSize: 14,
+      height: 1.3,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontFeatures: _figures,
+    );
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AISurface.inset, vertical: 11),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                item.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: quiet,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              stockCountNumber(item.quantity),
+              style: quiet.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Cuánto hay ahora de uno.
 class SupplierBoxStockRow extends StatelessWidget {
   const SupplierBoxStockRow({super.key, required this.product});

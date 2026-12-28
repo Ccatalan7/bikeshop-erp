@@ -14,12 +14,21 @@
   "title": "Abrir «Hoy» ya no dice «Guardando…»",
   "summary": "Con la conexión lenta, leer lo que hay que atender hoy salía como un guardado, y después como «Sin guardar», aunque nadie hubiera cambiado nada. También pasaba al abrir la revisión de los chats.",
   "items": [
-    "«Hoy» y la revisión de los chats se vuelven a pedir solos después de un corte, sin dejar nada en «Sin guardar»."
+    "«Hoy» y la revisión de los chats se vuelven a pedir solos después de un corte, sin dejar nada en «Sin guardar».",
+    "Lo que quedó así de antes se quita solo al abrir la app, y el detalle de «Cambios sin guardar» se lee bien."
   ],
   "evidence": [
     {
       "path": "lib/shared/services/network/request_safety.dart",
       "sha256": "af255da713ecdd422dd02ded35cd6509cfac246f21fe57de99b652d0fed38fcf"
+    },
+    {
+      "path": "lib/shared/services/network/unsaved_changes_journal.dart",
+      "sha256": "f2f84093132d06057b7b8a2efa97fc97d7ba47d9d14111bbafd6f29e36d50f1a"
+    },
+    {
+      "path": "lib/shared/widgets/connection_status_prompt.dart",
+      "sha256": "28c489517a1366731ffe0df597c3c09b337ac4fbceddf1b543d0bb81a2ac221b"
     }
   ]
 }

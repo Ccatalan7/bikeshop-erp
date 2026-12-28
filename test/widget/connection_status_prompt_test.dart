@@ -173,12 +173,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cliente · Juan Peña'), findsOneWidget);
     expect(find.textContaining('Puede que haya llegado'), findsOneWidget);
+    expect(find.text('Si ya está guardado, reenviarlo lo deja dos veces'),
+        findsOneWidget);
+    // Se lee: el tono callado es el del contenido, no el de la barra oscura.
+    final context = tester.element(find.text('Cliente · Juan Peña'));
     expect(
-        find.textContaining('revisa que no esté ya guardado'), findsOneWidget);
+        tester
+            .widget<Text>(find.textContaining('Puede que haya llegado'))
+            .style!
+            .color,
+        Theme.of(context).colorScheme.onSurfaceVariant);
 
     await tester.tap(find.text('Descartar'));
     await tester.pumpAndSettle();
-    expect(find.text('¿Descartarlo? No se va a guardar.'), findsOneWidget);
+    expect(find.text('No se va a guardar'), findsOneWidget);
     await tester.tap(find.text('Descartar'));
     await tester.pumpAndSettle();
     expect(journal.pendingCount, 0);
@@ -249,7 +257,7 @@ void main() {
     expect(find.text('Cliente · Dora'), findsOneWidget);
     expect(find.textContaining('Se envía solo cuando vuelva la conexión'),
         findsOneWidget);
-    expect(find.textContaining('Si ya lo volviste a hacer'), findsNothing);
+    expect(find.textContaining('reenviarlo lo deja dos veces'), findsNothing);
   });
 
   testWidgets('lo que espera a la persona le avisa si ya lo repitió',
@@ -261,7 +269,7 @@ void main() {
         .tap(find.textContaining('1 cambio sin guardar', findRichText: true));
     await tester.pumpAndSettle();
     expect(find.textContaining('No llegó al servidor'), findsOneWidget);
-    expect(find.textContaining('Si ya lo volviste a hacer, descártalo'),
+    expect(find.text('Si ya se hizo de nuevo, reenviarlo lo deja dos veces'),
         findsOneWidget);
   });
 }

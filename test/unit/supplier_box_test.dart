@@ -54,10 +54,16 @@ void main() {
           },
           {'id': 'l3', 'description': 'sin cantidad'},
         ],
+        'unbilled': [
+          {'description': 'Cámara aro 29', 'quantity': 4},
+          {'description': 'sin cantidad'},
+          {'description': 'nada', 'quantity': 0},
+        ],
         'waiting': [
           {'id': 'o2', 'supplier': 'Comercial Dos', 'lines': 4},
         ],
       });
+      expect(box.unbilled, [(name: 'Cámara aro 29', quantity: 4)]);
       expect(box.total, 32487);
       expect(box.paid, (on: DateTime.utc(2026, 12, 14), amount: 32487));
       expect(box.documentNumber, '5551');

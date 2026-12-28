@@ -400,7 +400,7 @@ void main() {
       total: box.total,
       noTax: true,
       isReady: true,
-      lines: [
+      lines: const [
         SupplierBoxLine(
           id: 'g1',
           description: 'Bicycle brake · Color: LF RR',
@@ -413,7 +413,7 @@ void main() {
           pack: 'paquete-g1',
           isGuess: true,
         ),
-        const SupplierBoxLine(
+        SupplierBoxLine(
           id: 'g2',
           description: 'Auriculares CNC · Color: 4444S',
           name: 'Juego de dirección Zeta 44/44 mm',
@@ -543,6 +543,89 @@ void main() {
     service.readFailure = null;
     await press(tester, find.text('Reintentar'));
     expect(find.text('Pedida el 10 de diciembre'), findsOneWidget);
+  });
+
+  testWidgets('lo que no facturaron se lee aparte, y no se marca ni se cuenta',
+      (tester) async {
+    service.box2 = SupplierBox(
+      id: FakeSupplierBoxService.second,
+      supplierId: 'proveedor-dos',
+      supplier: 'Comercial Dos',
+      orderedAt: DateTime.utc(2026, 12, 12, 18),
+      net: 35500,
+      total: 42245,
+      isReady: true,
+      documentNumber: '5551',
+      documentOn: DateTime.utc(2026, 12, 15),
+      lines: const [
+        SupplierBoxLine(
+            id: 'm1',
+            code: '10011',
+            description: 'CAMARA 26 A/V',
+            quantity: 10,
+            unit: 1500,
+            product: FakeSupplierBoxService.tube26),
+        SupplierBoxLine(
+            id: 'm2',
+            code: '10012',
+            description: 'CADENA 9 VEL 116L',
+            quantity: 2,
+            unit: 10250,
+            product: FakeSupplierBoxService.chain),
+      ],
+      unbilled: const [
+        (
+          name: 'Cámara Alfa aro 29 x 1.75-2.35 válvula auto 48 mm',
+          quantity: 4
+        ),
+        (name: 'Piola de cambio MTB 1,90 m', quantity: 1),
+      ],
+    );
+    await pump(tester, order: FakeSupplierBoxService.second);
+    expect(find.text('No facturado'), findsOneWidget);
+    expect(find.text('5 unidades'), findsOneWidget);
+    expect(find.text('12 unidades'), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNWidgets(2));
+    await captureFrame('caja-no-facturado');
+    await press(tester, mark('m1'));
+    await press(tester, mark('m2'));
+    await press(tester, save);
+    expect(service.sent.single.lines.keys, ['m1', 'm2']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que no facturaron, en el teléfono y en oscuro',
+      (tester) async {
+    service.box2 = SupplierBox(
+      id: FakeSupplierBoxService.second,
+      supplier: 'Comercial Dos',
+      orderedAt: DateTime.utc(2026, 12, 12, 18),
+      net: 15000,
+      total: 17850,
+      isReady: true,
+      lines: const [
+        SupplierBoxLine(
+            id: 'm1',
+            description: 'CAMARA 26 A/V',
+            quantity: 10,
+            unit: 1500,
+            product: FakeSupplierBoxService.tube26),
+      ],
+      unbilled: const [
+        (
+          name: 'Cámara Alfa aro 29 x 1.75-2.35 válvula auto 48 mm',
+          quantity: 4
+        ),
+        (name: 'Piola de cambio MTB 1,90 m', quantity: 1),
+      ],
+    );
+    await pump(tester,
+        order: FakeSupplierBoxService.second,
+        size: const Size(393, 852),
+        brightness: Brightness.dark);
+    await captureFrame('caja-no-facturado-tel');
+    expect(find.text('No facturado'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('en el teléfono el botón va al pie y el papel debajo',

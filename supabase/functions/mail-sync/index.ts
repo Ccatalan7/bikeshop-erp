@@ -55,6 +55,7 @@ import {
   type ZohoSyncFolder,
   zohoSyncFolders,
 } from "../_shared/mail_sync_parse.ts";
+import { readTaxFiles } from "../_shared/mail_tax_file.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -185,6 +186,9 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
       await transferReceipts(admin, deadline).catch(() =>
         console.warn("[mail-sync] transfer receipt worker unavailable")
       );
+      await electronicInvoices(admin, deadline).catch(() =>
+        console.warn("[mail-sync] electronic invoice worker unavailable")
+      );
     } catch (error) {
       failure = safeMessage(error);
     }
@@ -263,6 +267,30 @@ async function transferReceipts(admin: Admin, deadline: Deadline) {
   }
 }
 
+// Las facturas electrónicas que llegaron (20261229000000): se bajan tal como
+// vienen y la base las lee.
+async function electronicInvoices(admin: Admin, deadline: Deadline) {
+  await readTaxFiles({
+    goesOn: () => !deadline.passed(20_000),
+    claim: async () => {
+      const { data, error } = await admin.rpc("claim_mail_tax_file_v1");
+      if (error) throw error;
+      return data as { tenant_id: string; message_id: string; part: string } | null;
+    },
+    download: (file) => downloadMailAttachment(admin, file.tenant_id, file.message_id, file.part),
+    save: async (file, xml, failure) => {
+      const { error } = await admin.rpc("save_mail_tax_file_v1", {
+        p_message_id: file.message_id,
+        p_part: file.part,
+        p_xml: xml,
+        p_error: failure,
+      });
+      if (error) throw error;
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Sincronización
 // ---------------------------------------------------------------------------
 

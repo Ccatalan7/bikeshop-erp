@@ -306,6 +306,9 @@ class SupplierBoxWaiting {
 /// El pago que está en el banco.
 typedef SupplierBoxPaid = ({DateTime on, int amount});
 
+/// Algo que se pidió y el proveedor no facturó (20261229010000).
+typedef SupplierBoxUnbilled = ({String name, int quantity});
+
 @immutable
 class SupplierBox {
   const SupplierBox({
@@ -328,6 +331,7 @@ class SupplierBox {
     this.documentNumber,
     this.documentOn,
     this.lines = const [],
+    this.unbilled = const [],
     this.waiting = const [],
   });
 
@@ -364,6 +368,9 @@ class SupplierBox {
   final String? documentNumber;
   final DateTime? documentOn;
   final List<SupplierBoxLine> lines;
+
+  /// Lo que se pidió y la factura no trae: no viene en la caja.
+  final List<SupplierBoxUnbilled> unbilled;
   final List<SupplierBoxWaiting> waiting;
 
   static SupplierBox fromMap(Object? raw) {
@@ -405,6 +412,14 @@ class SupplierBox {
       documentNumber: document is Map ? _text(document['number']) : null,
       documentOn: document is Map ? _day(document['on']) : null,
       lines: lines,
+      unbilled: [
+        if (raw['unbilled'] case final List<Object?> items)
+          for (final item in items)
+            if (item is Map)
+              if ((_text(item['description']), _whole(item['quantity']))
+                  case (final name?, final quantity?) when quantity > 0)
+                (name: name, quantity: quantity),
+      ],
       waiting: SupplierBoxWaiting.listFrom(raw['waiting']),
     );
   }

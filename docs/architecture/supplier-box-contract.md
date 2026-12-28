@@ -33,7 +33,9 @@ estaba.
   tildes, en la ficha, la tienda y los códigos. La búsqueda general compara letra por
   letra y no mira el nombre de la tienda. Un número corto no se busca dentro de un
   código de barras: «26» es un aro.
-- El número de factura, si llegó por correo y es uno solo.
+- El número y la fecha de la factura, si llegó la electrónica; si no, el número que
+  nombra el correo, cuando es uno solo.
+- Lo que se pidió y no vino en la factura.
 - Las otras cajas que esperan, y el chat del proveedor.
 
 Un pedido que llegó sin su detalle (`ready = false`) no se puede revisar así: entra
@@ -51,6 +53,39 @@ Si vinieron menos, hay que saber **si las cobraron**. Se propone que sí cuando 
 total del papel es el del pedido entero, o cuando eso fue lo que se pagó y nadie
 escribió otro total. Lo revisado queda en el equipo por persona y por pedido: una
 caja se puede seguir al otro día.
+
+## La factura electrónica del proveedor (2026-12-28)
+
+TeknoBike y Comercial Ciclo mandan por correo el mismo archivo que recibe el SII, con
+el folio, la fecha y cada producto con su código, cantidad y precio. El ERP lo lee y la
+caja ya no se revisa contra lo pedido sino contra **lo facturado**: queda marcar lo que
+viene y tocar «Ingresar» (`20261229000000`, `20261229010000`).
+
+- **Cómo llega.** `mail-sync` baja el XML de los correos de proveedores después de cada
+  sincronización (`claim_mail_tax_file_v1`, hasta cinco intentos) y lo guarda tal como
+  vino en `mail_tax_files`. `tax_documents_read_internal` lo lee y queda en
+  `received_tax_documents`. Se toma sólo lo que viene a nombre del taller: el RUT del
+  receptor tiene que ser el nuestro. El proveedor sale del RUT de quien la emite; si la
+  ficha todavía no lo tiene, de quien mandó el correo, siempre que el nombre se parezca, y
+  ahí mismo se le completa.
+- **De qué pedido es** (`supplier_order_bill_internal`, en la pasada de cada diez
+  minutos), en este orden: el que ya nombra ese folio, el que nombra la factura, el del
+  mismo total y el que tiene la mitad de sus productos. Un pedido lleva una factura; la
+  segunda es otra compra, con su número y su caja.
+- **El pedido pasa a ser lo facturado:** sus líneas, su neto, su IVA y su total. Lo que
+  se pidió y no vino en ella queda en `supplier_orders.unbilled`, la caja lo muestra
+  aparte («No facturado», sin casilla) y deja de contarse como en camino, así que «Lo que
+  no puede faltar» lo vuelve a proponer. Si viene en otra factura, sale de ahí solo.
+- **Sin pedido, la compra nace de la factura** («Factura N»), si a ese proveedor se le
+  compran productos: la luz y el dominio también mandan factura. Una que ya está
+  registrada no crea nada, y lo que ya entró no se reescribe.
+- **El descuento global** va en el documento y no en cada línea: cada costo queda con su
+  parte. Si las líneas no suman el neto que dice la factura, valen el folio y la fecha, y
+  las líneas las pone una persona.
+- **El papel ya viene lleno**: número y fecha. La compra vence el día que dice la factura.
+
+Nada se registra ni se paga solo: lo que viene en la caja lo dice una persona. Se probó
+con las seis facturas que habían llegado desde octubre; las seis suman su neto al peso.
 
 ## Una compra de AliExpress (2026-12-28)
 
@@ -148,12 +183,18 @@ después la caja se puede ingresar de nuevo con su mismo número.
   (origen `portal`, mismo número) y entra con `supplier_order_receive_v1`, que lo
   cruza con el banco por sí mismo. Pasó con una compra a Andes del 29 de septiembre,
   casi tres meses sin compra (2026-12-23).
+- **Que la compra diga más que la factura no es un error por sí solo.** En una de octubre
+  el banco pagó justo lo que dice la compra: se había transferido algo más junto con la
+  factura, al parecer el despacho, y quedó en su propia línea. Se mira el pago antes de
+  corregir (2026-12-28).
+- **El XML del SII trae el nombre de la norma en la raíz** (`xmlns`) y suele venir en
+  ISO-8859-1. Sin quitar el primero, ninguna ruta encuentra nada; sin respetar lo segundo,
+  las eñes llegan rotas. Uno que no es del SII queda anotado con su error y no se pide
+  otra vez.
 
-## Lo que sigue
-
-Hay proveedores que mandan la factura en XML por correo, con su número, sus productos
-y sus precios. Leerla dejaría sólo marcar lo que viene.
-
-Pruebas: `supabase/tests/the_box_arrives.sql`, `test/unit/supplier_box_test.dart`,
+Pruebas: `supabase/tests/the_box_arrives.sql`,
+`supabase/tests/the_electronic_invoice_is_read.sql`,
+`supabase/tests/the_order_becomes_what_was_billed.sql`,
+`supabase/functions/_shared/mail_tax_file_test.ts`, `test/unit/supplier_box_test.dart`,
 `test/widget/supplier_box_page_test.dart`,
 `test/widget/supplier_boxes_strip_test.dart`; las de AliExpress, en su contrato.

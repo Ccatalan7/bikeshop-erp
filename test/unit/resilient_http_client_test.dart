@@ -831,6 +831,34 @@ void main() {
       reopened.dispose();
     });
 
+    test('lo que una versión anterior anotó y sólo lee no vuelve', () async {
+      Map<String, Object?> left(String id, String rpc) => {
+            'id': id,
+            'created_at': '2026-12-28T17:00:00Z',
+            'user_id': 'usuario-1',
+            'method': 'POST',
+            'url': '$_base/rest/v1/rpc/$rpc',
+            'body': base64Encode(utf8.encode('{}')),
+            'label': 'Cambio',
+            'effect': 'insert',
+            'resource_key': 'POST /rest/v1/rpc/$rpc',
+          };
+      final store = _MemoryStore();
+      store.values['lectura'] = jsonEncode(left('lectura', 'agent_today_v1'));
+      store.values['a-medias'] = jsonEncode(
+          {...left('a-medias', 'agent_today_v1'), 'in_flight': true});
+      store.values['guardado'] =
+          jsonEncode(left('guardado', 'record_freight_expense_v1'));
+      final opened = UnsavedChangesJournal(
+        store: store,
+        currentUserId: () => 'usuario-1',
+      );
+      await opened.load();
+      expect([for (final change in opened.pending) change.id], ['guardado']);
+      expect(store.values.keys, ['guardado']);
+      opened.dispose();
+    });
+
     test('la identidad de un registro nuevo dura hasta soltarla', () async {
       final first = await RecordIdentities.of('cliente:nuevo');
       expect(await RecordIdentities.of('cliente:nuevo'), first);

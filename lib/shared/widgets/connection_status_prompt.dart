@@ -170,7 +170,9 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
                 ? '1 cambio sin guardar'
                 : '$pending cambios sin guardar',
             maxLines: compact ? 2 : 1,
-            detail: 'Quedaron en este equipo',
+            detail: pending == 1
+                ? 'Quedó en este equipo'
+                : 'Quedaron en este equipo',
             actionLabel: 'Revisar',
             onTap: () => _openJournal(anchorContext),
           ),
@@ -264,16 +266,6 @@ class UnsavedChangesPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'No llegaron al servidor y quedaron guardados en este equipo. '
-                'Lo que no puede quedar dos veces aunque lo repitas se envía '
-                'solo apenas vuelve la conexión; lo demás lo decides tú.',
-                style: text.bodySmall?.copyWith(
-                  color: roles.shell.mutedForeground,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 4),
               for (var index = 0; index < changes.length; index++) ...[
                 if (index > 0) Divider(height: 1, color: roles.hairline),
                 _UnsavedChangeRow(
@@ -326,14 +318,11 @@ class _UnsavedChangeRowState extends State<_UnsavedChangeRow> {
     setState(() {
       _outcome = switch (result) {
         UnsavedChangeResend.saved => null,
-        UnsavedChangeResend.rejected =>
-          'El servidor no lo aceptó: mira el motivo antes de volver a intentar.',
-        UnsavedChangeResend.stillOffline =>
-          'Tampoco llegó: sigue sin conexión.',
-        UnsavedChangeResend.serverBusy =>
-          'El servidor no pudo atenderlo ahora. Prueba de nuevo en un rato.',
+        UnsavedChangeResend.rejected => 'El servidor no lo aceptó',
+        UnsavedChangeResend.stillOffline => 'Tampoco llegó: sigue sin conexión',
+        UnsavedChangeResend.serverBusy => 'El servidor no pudo atenderlo ahora',
         UnsavedChangeResend.unavailable =>
-          'No se puede reenviar desde aquí: vuelve a hacerlo en su pantalla.',
+          'No se puede reenviar: se hace de nuevo en su pantalla',
       };
     });
   }
@@ -356,7 +345,8 @@ class _UnsavedChangeRowState extends State<_UnsavedChangeRow> {
         : change.notSent
             ? 'No llegó al servidor'
             : 'Puede que haya llegado';
-    final muted = roles.shell.mutedForeground;
+    // El tono callado de la barra oscura no se lee sobre esta superficie clara.
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -399,10 +389,10 @@ class _UnsavedChangeRowState extends State<_UnsavedChangeRow> {
                       const SizedBox(height: 4),
                       Text(
                         mayHaveArrived
-                            ? 'Antes de reenviar, revisa que no esté ya '
-                                'guardado: si lo está, quedaría dos veces.'
-                            : 'Si ya lo volviste a hacer, descártalo: '
-                                'reenviarlo lo dejaría dos veces.',
+                            ? 'Si ya está guardado, reenviarlo lo deja dos '
+                                'veces'
+                            : 'Si ya se hizo de nuevo, reenviarlo lo deja dos '
+                                'veces',
                         style: text.bodySmall?.copyWith(
                           color: roles.warning.onContainer,
                           height: 1.3,
@@ -444,7 +434,7 @@ class _UnsavedChangeRowState extends State<_UnsavedChangeRow> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '¿Descartarlo? No se va a guardar.',
+                        'No se va a guardar',
                         style: text.bodySmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),

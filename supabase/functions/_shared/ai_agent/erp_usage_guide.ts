@@ -77,6 +77,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "producto es, cuántas trae cada paquete, o que trae dos distintos. Si una compra no " +
   "aparece, el carro de AliExpress tiene «Traer una compra»: se pega el número de " +
   "cualquiera de sus pedidos. Desde la versión 1.20.0.\n" +
+  "- La factura electrónica que un proveedor manda por correo (hoy TeknoBike y Comercial " +
+  "Ciclo) se lee sola: la caja trae sus productos, precios, número y fecha, y vence el " +
+  "día que ella dice. Queda marcar lo que vino e «Ingresar». Lo que se pidió y no " +
+  "facturaron sale aparte, en «No facturado», y se vuelve a proponer para comprar. Si no " +
+  "había pedido, la compra nace de la factura. No hay que subirla ni escribirla. «No " +
+  "facturado» se ve desde la versión 1.21.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +

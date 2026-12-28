@@ -384,6 +384,10 @@ class UnsavedChangesJournal extends ChangeNotifier {
       for (final entry in raw.entries) {
         final change = UnsavedChange.fromJson(_tryDecode(entry.value));
         if (change == null || _live.contains(change.id)) continue;
+        if (_onlyReads(change)) {
+          unawaited(_store.remove(change.id));
+          continue;
+        }
         if (change.inFlight) {
           // Se anotó, salió (o iba a salir) y la app se cerró antes de saber.
           final interrupted = change.copyWith(
@@ -402,6 +406,14 @@ class UnsavedChangesJournal extends ChangeNotifier {
     }
     _loaded = true;
     notifyListeners();
+  }
+
+  /// Una versión anterior pudo anotar como guardado algo que sólo lee
+  /// («Hoy», 2026-12-28): con lo que se sabe ahora no es un cambio de nadie.
+  static bool _onlyReads(UnsavedChange change) {
+    final url = Uri.tryParse(change.url);
+    return url != null &&
+        !classifyRequest(change.method, url, headers: change.headers).isWrite;
   }
 
   /// Anota en el equipo un guardado **antes** de mandarlo. Devuelve el número

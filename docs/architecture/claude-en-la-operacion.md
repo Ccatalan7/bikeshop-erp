@@ -438,8 +438,8 @@ resolver un reclamo o una garantía, borrar.
   dueño apruebe los textos. Falta el plazo en el presupuesto.
 - 2026-12-17 · Que alguien nuevo pueda, primera parte: «Llegó la caja»
   (`20261218020000`, `supplier-box-contract.md`). Se marca lo que sale de la caja y
-  entra de una vez la compra, su pago, la recepción y el stock. Falta: leer la factura
-  que algunos proveedores mandan en XML; en «Hoy», lo que entra por la puerta
+  entra de una vez la compra, su pago, la recepción y el stock. La factura
+  que mandan en XML se lee desde el 2026-12-28. Falta: en «Hoy», lo que entra por la puerta
   («Recibir», «Vender»); «Venta Rápida» partiendo por lo que más se vende; el cliente
   por su celular y una fecha propuesta al recibir; y las guías de la primera vez.
 - 2026-12-17 · Vitrina (módulo 5), primera parte: «Contar» en Inventario y en «Hoy»

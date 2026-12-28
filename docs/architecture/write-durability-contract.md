@@ -147,9 +147,12 @@ sabía qué era, y reenviarlo sólo gastaba un folio.
   aunque la persona lo haya repetido con otra llave. Si el reenvío llega tarde
   y ya no calza, queda en «Revisar» con el motivo del servidor.
 - **Espera a la persona** todo lo demás. El panel dice «Puede que haya
-  llegado» y pide revisar antes de «Reenviar» si es un alta simple, o «Si ya lo
-  volviste a hacer, descártalo» si reenviarlo no duplica lo suyo pero sí una
-  repetición. «Descartar» pide confirmación.
+  llegado» y avisa antes de «Reenviar» que quedaría dos veces: si ya está
+  guardado, en un alta simple, o si ya se hizo de nuevo, cuando reenviarlo no
+  duplica lo suyo pero sí una repetición. «Descartar» pide confirmación.
+- **Lo que sólo lee no queda.** Si una versión anterior tomó una lectura por un
+  guardado y falló, la nota sale sola al abrir la app: se vuelve a mirar con lo
+  que se sabe ahora (`_onlyReads`, 2026-12-28).
 - **Se resuelve sola** si después llega un guardado igual (misma llave, mismo
   registro, o el mismo contenido sin `created_at`/`updated_at`/
   `p_client_sent_at` y, en un alta con identidad, sin el `id`): la persona lo

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "supplier-invoices-fill-the-purchase",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Las facturas de TeknoBike y Comercial Ciclo llenan la compra solas",
+  "summary": "Antes había que comparar la caja con lo pedido y copiar del papel el número, los productos y los precios. Ahora la factura electrónica que llega por correo trae todo: queda marcar lo que vino y tocar «Ingresar».",
+  "items": [
+    "Lo que se pidió y no facturaron sale aparte, en «No facturado», y se vuelve a proponer para comprar.",
+    "Lo que se le compra a un proveedor fuera de su página también aparece en Compras: la compra nace de su factura."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/supplier_box.dart",
+      "sha256": "7eb8fb4e45189c90b031ef68dfd8971013548d7e3c37e51d8ce70fd8a2e13599"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "3b7cb9745c4edb3b23b69c260ed547762753fb57d85e8edc9ce03014a6a52899"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "8edee62b705c6bf830b6d302dcc47158ad31925dc2eef4ec9ea0f9616ac1b80b"
+    }
+  ]
+}
