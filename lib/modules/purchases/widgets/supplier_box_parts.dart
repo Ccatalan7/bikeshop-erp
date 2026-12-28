@@ -11,7 +11,10 @@ import '../../inventory/widgets/stock_count_parts.dart'
     show StockCountField, StockCountPhoto, stockCountNumber;
 import '../models/supplier_box.dart';
 import '../models/supplier_box_copy.dart';
+import '../models/supplier_due.dart';
+import '../models/supplier_due_copy.dart';
 import '../services/supplier_box_controller.dart';
+import '../services/supplier_dues_service.dart';
 import 'supplier_pack_sheet.dart' show SupplierListingPhoto;
 
 // Las piezas de «Llegó la caja» (`supplier_box_view.dart`).
@@ -360,7 +363,7 @@ class _SupplierBoxPaperCardState extends State<SupplierBoxPaperCard> {
     final asking = controller.pending == SupplierBoxPending.paper;
     final today = controller.today;
     final paid = supplierBoxPaid(box, controller.total, now: controller.now);
-    final matches = (controller.unpaid ?? 2).abs() <= 1;
+    final matches = box.settles(controller.total);
     return IgnorePointer(
       ignoring: controller.isSaving,
       child: AISurface(
@@ -658,6 +661,110 @@ class SupplierBoxJobRow extends StatelessWidget {
             semanticLabel: 'Abrir el trabajo de $who',
             onPressed: onOpen,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una pieza que quedó debiendo en una compra anterior: puede venir en esta caja.
+class SupplierBoxDueRow extends StatefulWidget {
+  const SupplierBoxDueRow({
+    super.key,
+    required this.due,
+    required this.now,
+    required this.touch,
+    this.service,
+  });
+
+  final SupplierDue due;
+  final DateTime now;
+  final bool touch;
+
+  @visibleForTesting
+  final SupplierDuesService? service;
+
+  @override
+  State<SupplierBoxDueRow> createState() => _SupplierBoxDueRowState();
+}
+
+class _SupplierBoxDueRowState extends State<SupplierBoxDueRow> {
+  bool _here = false, _busy = false, _failed = false;
+
+  Future<void> _set(bool here) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    final saved = await (widget.service ?? SupplierDuesService.shared)
+        .end(widget.due, here ? SupplierDueEnd.arrived : SupplierDueEnd.open);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _failed = !saved;
+      if (saved) _here = here;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = VinabikeThemeRoles.of(context).success;
+    final title = supplierDueTitle(widget.due);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AISurface.inset, 10, 12, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.28,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
+                    color: scheme.onSurface,
+                    fontFeatures: _figures,
+                  ),
+                ),
+                _Sub(_failed
+                    ? 'No se guardó'
+                    : supplierDueWhere(widget.due, now: widget.now)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (_here) ...[
+            Icon(Icons.check, size: 18, color: success.accent),
+            const SizedBox(width: 5),
+            Text(
+              'Llegó',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: success.onContainer,
+              ),
+            ),
+            AILink(
+              key: ValueKey('box-due-undo-${widget.due.id}'),
+              label: 'Deshacer',
+              touch: widget.touch,
+              onPressed: () => _set(false),
+            ),
+          ] else
+            AIRowButton(
+              key: ValueKey('box-due-${widget.due.id}'),
+              label: 'Llegó',
+              busy: _busy,
+              touch: widget.touch,
+              width: 84,
+              semanticLabel: 'Llegó $title',
+              onPressed: () => _set(true),
+            ),
         ],
       ),
     );

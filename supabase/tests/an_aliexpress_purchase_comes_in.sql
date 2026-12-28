@@ -200,7 +200,7 @@ select public.supplier_order_receive_v1((select id from compra),
   jsonb_build_object('number', pg_temp.ref(), 'on', (select (ordered_at at time zone 'America/Santiago')::date from compra), 'total', 29611)) as r;
 select is((select (r #>> '{invoice,number}') || ' ' || (r #>> '{invoice,total}')::numeric::integer || ' ' || (r #>> '{invoice,balance}')::numeric::integer from entro), pg_temp.ref() || ' 29611 0', 'entra como compra pagada');
 select is((select r ->> 'paid_on' from entro), (select (paid_at at time zone 'America/Santiago')::date::text from compra), 'con la fecha en que se pagó');
-select is((select m.code || ' ' || p.amount::integer from public.purchase_payments p join public.payment_methods m on m.id = p.payment_method_id where p.invoice_id = (select (r #>> '{invoice,id}')::uuid from entro)), 'card 29611', 'con tarjeta');
+select is((select m.code || ' ' || p.amount::integer from public.purchase_payments p join public.payment_methods m on m.id = p.payment_method_id where p.invoice_id = (select (r #>> '{invoice,id}')::uuid from entro)), 'card 41611', 'con tarjeta, por lo que se cobró: lo anulado queda a favor hasta que lo devuelvan (20261229060000)');
 select is((select tax_treatment || ' ' || (date at time zone 'America/Santiago')::date from public.purchase_invoices where id = (select (r #>> '{invoice,id}')::uuid from entro)),
   'no_tax ' || (select (ordered_at at time zone 'America/Santiago')::date from compra), 'sin IVA aparte y con su fecha');
 select is((select array_agg(sku || ' ' || stock_quantity order by sku) from public.products where tenant_id = pg_temp.t()), array['AL-11 2', 'AL-12 2', 'AL-13 4', 'AL-14 1', 'AL-15 0'], 'y sube el stock de lo que vino');

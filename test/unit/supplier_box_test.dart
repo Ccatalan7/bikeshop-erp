@@ -8,6 +8,7 @@ import 'package:vinabike_erp/shared/services/form_drafts/form_draft_store.dart';
 import 'package:vinabike_erp/shared/services/network/request_safety.dart';
 
 import '../support/fake_supplier_box_service.dart';
+import '../support/fake_supplier_dues_gateway.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -445,7 +446,44 @@ void main() {
         'Igual a lo pagado el 14 de diciembre');
     expect(supplierBoxPaid(box, 45000, now: now),
         '\$43.316 pagados el 14 de diciembre · faltan \$1.684');
+    expect(supplierBoxPaid(box, 43000, now: now),
+        '\$43.316 pagados el 14 de diciembre · quedan \$316 a favor');
     expect(supplierBoxPaid(FakeSupplierBoxService().box2, 1, now: now), isNull);
+  });
+
+  test('lo que debía de antes explica un pago más corto (20261229020000)', () {
+    final box = SupplierBox.fromMap({
+      'id': 'pedido',
+      'supplier_id': 'norte',
+      'supplier': 'Distribuidora Norte',
+      'ordered_at': '2026-12-12T18:00:00Z',
+      'ready': true,
+      'total': 35700,
+      'paid': {'on': '2026-12-14', 'amount': 29700},
+      'dues': [
+        dueMoney('a'),
+        // Lo que sólo se reclamó no se puede descontar todavía.
+        dueMoney('c', state: 'claimed', amount: 900),
+        duePiece('b', 'Biela izquierda'),
+      ],
+      'lines': [
+        {'id': 'l1', 'description': 'CAMARA 29', 'quantity': 30, 'unit': 1000},
+      ],
+    });
+    expect(box.credit, 6000);
+    expect(box.owedPieces.single.item, 'Biela izquierda');
+    expect(box.settles(35700), isTrue);
+    expect(supplierBoxPaid(box, 35700, now: now),
+        '\$29.700 pagados el 14 de diciembre + \$6.000 a favor');
+    expect(box.settles(36000), isFalse);
+    expect(supplierBoxPaid(box, 36000, now: now),
+        '\$29.700 pagados el 14 de diciembre · faltan \$6.300');
+    expect(
+        SupplierBox.fromMap({
+          'id': 'x',
+          'ordered_at': '2026-12-12T18:00:00Z',
+        }).dues,
+        isEmpty);
   });
 
   test('por qué no entró, en palabras', () {

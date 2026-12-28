@@ -118,8 +118,7 @@ class PurchaseDocumentPdfGenerator {
                     ),
                     pw.SizedBox(height: 1),
                     pw.Text(
-                      ChileanUtils.formatCurrency(
-                          invoice.total - invoice.paidAmount),
+                      ChileanUtils.formatCurrency(invoice.owed),
                       style: pw.TextStyle(
                         fontSize: 12,
                         fontWeight: pw.FontWeight.bold,
@@ -320,14 +319,18 @@ class PurchaseDocumentPdfGenerator {
                         _buildPdfTotalRow('IVA (19%)', invoice.ivaAmount),
                       pw.Divider(thickness: 0.3, color: PdfColors.grey400),
                       _buildPdfTotalRow('Total', invoice.total, isTotal: true),
+                      if (invoice.settledWithoutPaying > 0) ...[
+                        pw.Divider(thickness: 0.3, color: PdfColors.grey400),
+                        _buildPdfTotalRow(
+                            'Crédito', -invoice.settledWithoutPaying),
+                      ],
                       if (invoice.paidAmount > 0) ...[
                         pw.Divider(thickness: 0.3, color: PdfColors.grey400),
                         _buildPdfTotalRow(
                             'Pago realizado', -invoice.paidAmount),
                       ],
                       pw.Divider(thickness: 1, color: PdfColors.grey800),
-                      _buildPdfTotalRow(
-                          'Saldo adeudado', invoice.total - invoice.paidAmount,
+                      _buildPdfTotalRow('Saldo adeudado', invoice.owed,
                           isTotal: true),
                     ],
                   ),

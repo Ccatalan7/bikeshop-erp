@@ -30,6 +30,7 @@ before the first command of a task, not to restate it.
 | **Banco, caja y resultado** (cartolas, conciliación, contar el efectivo, qué viene por pagar, el IVA del mes, cuánto queda para comprar y cuánto quedó cada mes) | `docs/architecture/bank-reconciliation-contract.md`, `docs/architecture/cash-count-contract.md`, `docs/architecture/cash-ahead-contract.md` y `docs/architecture/month-review-contract.md` |
 | **Contar la bodega** (el stock de la ficha contra el del estante, ajustes por conteo, por qué el ERP creía tener lo que no hay) | `docs/architecture/stock-count-contract.md` |
 | **Llegó la caja** (ingresar lo que manda un proveedor: lo pedido contra lo que viene, la compra, su pago y el stock de una vez) | `docs/architecture/supplier-box-contract.md` |
+| **Lo que debe un proveedor** (plata a favor, piezas que faltaron, notas de crédito de compra, qué lee Claude en su chat) | `docs/architecture/lo-que-debe-un-proveedor.md` |
 | **Una guía para el equipo** (el botón «Guía de…», las pantallas que muestra), o cambiar una pantalla que sale en una | `docs/guides/README.md`: se corrige en la misma tarea y hay pruebas que lo exigen |
 | **Las fotos con que se ingresa una bici** (cámara guiada, lectura de los datos, imagen de catálogo) | `docs/architecture/bike-photo-intake-contract.md` |
 | **AliExpress por la vía oficial** (autorizar la cuenta, renovarla, leer precio, stock, envío y pedidos) | `docs/architecture/aliexpress-connection-contract.md` |
@@ -151,7 +152,8 @@ que encuentres se mide, se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md`
 en la misma tarea y se arregla si cabe. Lo terminado y probado se
 publica **a cualquier hora** y sin esperar la palabra del dueño (2026-12-12, y
 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller,
-hazlo nomás»; compuertas en §3 de ese archivo). Fuera del horario del taller
+hazlo nomás»; compuertas en §3 de ese archivo), con varios cambios por
+versión y no una por cada uno (2026-12-28). Fuera del horario del taller
 queda sólo lo que le para el trabajo: reiniciar la base, una migración que
 bloquea una tabla en uso, un relleno masivo. El dueño quiere agentes que
 encuentren las fallas y las mejoras sin que él las señale: ese archivo dice
@@ -262,9 +264,18 @@ esfuerzo antes de cada envío. Desde ese día:
 - **Publicar no espera su palabra ni la hora** (dueño, 2026-12-12: «he
   repetido hasta el cansancio que dejen de esperar a que yo diga "publícalo"
   para publicar»; 2026-12-23: «para con esa mierda que no puedes publicar en
-  horario de taller, hazlo nomás»). Lo terminado y probado sale en la misma ronda —tienda, web,
-  Mac y Android— por `docs/development/RELEASES.md`, junto en una tanda y no
-  un push por cada ajuste. Corrige la regla anterior que lo hacía esperar.
+  horario de taller, hazlo nomás»). Lo terminado y probado sale —tienda, web,
+  Mac y Android— por `docs/development/RELEASES.md`. Corrige la regla anterior
+  que lo hacía esperar.
+- **Pero no tan seguido** (dueño, 2026-12-28: «está bien que comités y
+  publiques los cambios, pero no tan seguido… no hasta el más puto mínimo
+  cambio lo vas a publicar, ¿ya? Eh, acumúlalos un poquito y ahí los vas
+  publicando»). Ese día salieron siete versiones y al taller le aparecieron
+  actualizaciones «a cada rato».
+  - Se comitea en local y varios cambios salen en una versión: como guía, una
+    al día. Un `push` a `main` publica la web, así que espera a la tanda.
+  - No esperan lo que le tiene parado el trabajo a alguien ni lo que el dueño
+    pide ver.
 - **No hay contador** (dueño, 2026-12-12: «si no tenemos contador… toda esta
   weá la hacemos para nosotros nomás, para registros internos… tú decides qué
   es lo mejor»). El criterio contable —método, contrapartida de un ajuste,

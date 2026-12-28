@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'supplier_due.dart';
+
 // La caja de un pedido a proveedor (`supplier_order_box_v1`, 20261218020000):
 // lo que se pidió, con el producto de cada línea, lista para revisar contra lo
 // que viene.
@@ -332,6 +334,7 @@ class SupplierBox {
     this.documentOn,
     this.lines = const [],
     this.unbilled = const [],
+    this.dues = const [],
     this.waiting = const [],
   });
 
@@ -371,6 +374,9 @@ class SupplierBox {
 
   /// Lo que se pidió y la factura no trae: no viene en la caja.
   final List<SupplierBoxUnbilled> unbilled;
+
+  /// Lo que ese proveedor debía de antes (20261229020000).
+  final List<SupplierDue> dues;
   final List<SupplierBoxWaiting> waiting;
 
   static SupplierBox fromMap(Object? raw) {
@@ -420,9 +426,28 @@ class SupplierBox {
                   case (final name?, final quantity?) when quantity > 0)
                 (name: name, quantity: quantity),
       ],
+      dues: SupplierDue.listFrom(raw['dues']),
       waiting: SupplierBoxWaiting.listFrom(raw['waiting']),
     );
   }
+
+  /// La plata que debía: al ingresar la caja se descuenta sola si calza.
+  int get credit => dues
+      .where((due) => due.isMoney && !due.isClaimed)
+      .fold(0, (sum, due) => sum + (due.amount ?? 0));
+
+  /// Las piezas que debía: pueden venir en esta caja.
+  List<SupplierDue> get owedPieces => [
+        for (final due in dues)
+          if (!due.isMoney) due,
+      ];
+
+  /// Lo pagado cuadra con [total]: justo, o con lo que tenían a favor.
+  bool settles(int total) => switch (paid) {
+        final paid? => (total - paid.amount).abs() <= 1 ||
+            credit > 0 && (total - paid.amount - credit).abs() <= 1,
+        null => false,
+      };
 
   /// Se compró en una publicación: no trae papel, y su número y su fecha son los
   /// de la compra.

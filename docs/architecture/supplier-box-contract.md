@@ -36,6 +36,8 @@ estaba.
 - El número y la fecha de la factura, si llegó la electrónica; si no, el número que
   nombra el correo, cuando es uno solo.
 - Lo que se pidió y no vino en la factura.
+- Lo que ese proveedor debía de antes: una pieza que puede venir en esta caja, con su
+  «Llegó», y la plata a favor que explica un pago más corto.
 - Las otras cajas que esperan, y el chat del proveedor.
 
 Un pedido que llegó sin su detalle (`ready = false`) no se puede revisar así: entra
@@ -130,11 +132,16 @@ nada**, por los mismos caminos que una compra a mano:
   de ahí sale el costo. Al proveedor que no cobra IVA aparte se le registra sin IVA
   (`supplier_no_tax_internal`, `20261228110000`), y la pantalla dice «Total»; si el
   pedido trae su IVA, manda el pedido.
-- **El pago**, con la fecha del banco y por el total de la compra, no más. Si el
-  monto calza, el movimiento queda conciliado
-  (`supplier_order_bank_link_internal`, sobre
-  `apply_bank_reconciliation_actions_v3`); si no, queda para Conciliación. Quien no
-  puede anotar pagos ingresa la caja igual, y la compra queda por pagar.
+- **El pago**, con la fecha del banco y por lo que de verdad salió. El movimiento queda
+  conciliado (`supplier_order_bank_link_internal`, sobre
+  `apply_bank_reconciliation_actions_v3`). Lo que se pagó de más queda a favor, y lo de
+  menos se descuenta si calza con lo que ese proveedor debía
+  ([lo-que-debe-un-proveedor.md](lo-que-debe-un-proveedor.md)). Quien no puede anotar
+  pagos ingresa la caja igual, y la compra queda por pagar.
+- **Lo pagado en línea se cobra justo** (`20261229060000`): un cargo parecido del mismo
+  vendedor es de otra compra y no se usa. El pago es lo que sumaba al comprar
+  (`supplier_orders.ordered_total`); si un vendedor anuló después lo suyo, la diferencia
+  queda a favor hasta que la devuelva.
 - **La recepción** (`create_purchase_goods_receipt`), que sube el stock. Lo que
   cobraron y no venía queda como faltante, con el mismo registro de siempre, y la
   pantalla deja escrito el reclamo en el chat del proveedor; lo manda una persona.

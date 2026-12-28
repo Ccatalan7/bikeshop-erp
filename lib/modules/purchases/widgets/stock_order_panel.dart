@@ -8,7 +8,9 @@ import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
+import '../models/supplier_due_copy.dart';
 import '../services/stock_needs_controller.dart';
+import '../services/supplier_dues_service.dart';
 import 'stock_controls.dart';
 
 /// El pedido que se va armando, por proveedor: qué, cuántos y cuánto suma.
@@ -329,6 +331,7 @@ class StockSupplierOrder extends StatelessWidget {
                 onPressed: () => onQuantity(line.need, line.quantity),
               ),
             ),
+          if (order.canOrder) _Owed(supplierId: order.supplierId),
           if (order.canOrder) ...[
             const SizedBox(height: 14),
             if (!titled && order.hasTotal)
@@ -376,6 +379,73 @@ class StockSupplierOrder extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lo que ese proveedor quedó debiendo de antes: sale escrito en el pedido, que es
+/// cuando se puede descontar. Sin deudas no ocupa lugar.
+class _Owed extends StatefulWidget {
+  const _Owed({required this.supplierId});
+
+  final String supplierId;
+
+  @override
+  State<_Owed> createState() => _OwedState();
+}
+
+class _OwedState extends State<_Owed> {
+  @override
+  void initState() {
+    super.initState();
+    SupplierDuesService.shared.follow();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: SupplierDuesService.shared,
+        builder: (context, _) {
+          final dues = supplierDuesToAsk(
+              SupplierDuesService.shared.of(widget.supplierId));
+          if (dues.isEmpty) return const SizedBox.shrink();
+          final now = DateTime.now().toUtc();
+          return Column(
+            key: ValueKey('stock-order-owed-${widget.supplierId}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Part(title: supplierDuesHeading(dues), count: dues.length),
+              for (final due in dues)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        supplierDueTitle(due),
+                        style: TextStyle(
+                          fontSize: 13.6,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        [
+                          supplierDueWhere(due, now: now),
+                          if (supplierDueState(due) case final state?) state,
+                        ].where((part) => part.isNotEmpty).join(' · '),
+                        style: TextStyle(
+                          fontSize: 12.4,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 }
 
 /// `Héctor · desde el lun 7`.

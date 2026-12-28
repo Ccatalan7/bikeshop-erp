@@ -22,8 +22,11 @@ String? supplierBoxPaid(SupplierBox box, int total, {required DateTime now}) {
   final when = cashSincePlainDay(paid.on, now: now);
   final gap = total - paid.amount;
   if (gap.abs() <= 1) return 'Igual a lo pagado $when';
-  return '${cashMoney(paid.amount)} pagados $when · '
-      '${gap > 0 ? 'faltan' : 'sobran'} ${cashMoney(gap.abs())}';
+  final said = '${cashMoney(paid.amount)} pagados $when';
+  if (gap < 0) return '$said · quedan ${cashMoney(-gap)} a favor';
+  return box.settles(total)
+      ? '$said + ${cashMoney(box.credit)} a favor'
+      : '$said · faltan ${cashMoney(gap)}';
 }
 
 /// Lo que se compró en la publicación: `MS-01B · 6 paquetes de 4`.

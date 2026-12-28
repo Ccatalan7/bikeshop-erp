@@ -268,6 +268,23 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
     final lines = box.lines;
     final units = lines.fold(0, (sum, line) => sum + line.quantity);
     return [
+      if (box.owedPieces case final owed when owed.isNotEmpty) ...[
+        AISurfaceTitle(
+          title: 'Pendiente de antes',
+          trailing: '${owed.length}',
+        ),
+        AISurface.rows(children: [
+          for (final (index, due) in owed.indexed) ...[
+            if (index > 0) const AISurfaceRule.inner(),
+            SupplierBoxDueRow(
+              key: ValueKey('box-owed-${due.id}'),
+              due: due,
+              now: _controller.now.toUtc(),
+              touch: touch,
+            ),
+          ],
+        ]),
+      ],
       AISurfaceTitle(
         title: [
           supplierBoxOrdered(box, now: _controller.now),

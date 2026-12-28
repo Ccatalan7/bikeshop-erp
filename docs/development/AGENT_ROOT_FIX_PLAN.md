@@ -62,7 +62,7 @@ reales.
 |---|---|---|
 | Medir, leer, documentar, pruebas, scripts de diagnóstico | Cualquier hora, con pocas consultas | El agente |
 | Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
-| **Publicar la app, la web o la tienda** | **Cualquier hora** (dueño, 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller, hazlo nomás») | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, en una tanda |
+| **Publicar la app, la web o la tienda** | **Cualquier hora** (dueño, 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller, hazlo nomás») | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, **varios cambios por versión y como guía una al día** (dueño, 2026-12-28: «no hasta el más puto mínimo cambio lo vas a publicar… acumúlalos un poquito»). No espera lo que le para el trabajo a alguien |
 | **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar en la base los disparadores o comandos del guardado; relleno masivo | **Fuera del horario del taller en Chile** | **El agente, sin pedir la palabra** |
 | **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo, a cualquier hora | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
 | **Arreglo de contabilidad, plata o datos** que el agente encuentra (ventas, gastos, pagos, asientos, inventario), no destructivo | Cualquier hora si es liviano; fuera de horario si es masivo o toca el guardado | **El agente, sin preguntar** (dueño, 2026-12-06). Se prueba como dice `docs/development/AGENT_SESSIONS.md`; lo contable se corrige con reverso, no borrando |
@@ -3482,6 +3482,18 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   faltó anotado aparte (`supplier-box-contract.md`, «La factura electrónica del proveedor»). Las seis que habían llegado suman
   su neto al peso, y se reconocieron los 16 productos de TeknoBike. **Lo que enseñó:** `received_tax_documents` existía desde
   agosto, bien pensada y vacía; faltaba quien la llenara. Antes de crear una tabla se mira si ya hay una esperando el dato.
+- 2026-12-28 · **R-230: la foto de la bici no salía en los trabajos del teléfono, y al mando se le suponía un número.** El
+  ingreso por fotos dejaba la imagen en la ficha, y la tarjeta del teléfono dibujaba siempre el mismo ícono: sólo la tabla del
+  computador la mostraba (`BikePhotoThumbnail`). El mismo día, a una bici con el mando numerado hasta el 6 la lectura le puso 7,
+  por «otro número tapado». Ahora el lector copia los números que se ven y el código arma las velocidades
+  (`bike-photo-intake-contract.md`). **Lo que enseñó:** a un modelo se le pide lo que se lee, no la conclusión.
+- 2026-12-28 · **R-229: lo que un proveedor quedaba debiendo se olvidaba.** Quedaba dicho en su chat, y la compra siguiente se
+  pagaba entera. Ahora se anota solo, desde el chat, el pago y la caja, con su nota de crédito y su asiento, y se descuenta
+  cuando la compra siguiente se paga justo por menos (`lo-que-debe-un-proveedor.md`). Puesto a prueba con los nueve chats
+  reales, encontró las dos cosas que se debían y ninguna que no. Al construirlo salieron tres defectos: varias pantallas de
+  Compras calculaban el saldo restando total menos pagado, así que una compra saldada con lo que debían se habría visto por
+  pagar; la nota de crédito bajaba el IVA sin un documento que lo respaldara; y a una compra en línea se le podía asignar un
+  cargo parecido de otra. **Lo que enseñó:** el saldo lo lleva la base, y ninguna pantalla lo calcula de nuevo.
 - 2026-12-28 · **R-227: «Guardando…» cuando nadie guardaba nada.** «Hoy» se lee al abrir la app, y con la conexión lenta
   salía como un guardado pendiente y después como «Sin guardar». La app sabe que una función sólo lee por su nombre, por una
   lista o porque la base la declara `STABLE`; las que se ponen al día al leerse (anotan qué se vio, cierran lo resuelto) no

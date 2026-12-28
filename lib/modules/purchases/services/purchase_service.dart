@@ -287,6 +287,7 @@ class PurchaseService extends ChangeNotifier {
       paidAmount: invoice.paidAmount,
       creditedAmount: invoice.creditedAmount,
       supplierCreditBalance: invoice.supplierCreditBalance,
+      supplierCreditReceived: invoice.supplierCreditReceived,
       receiptFulfillment: invoice.receiptFulfillment,
       transportCarriers: invoice.transportCarriers,
       freightInInvoice: invoice.freightInInvoice,

@@ -71,8 +71,10 @@ Nada de eso rige:
      borrándolo: el libro conserva la historia.
 - **Publicar no espera la palabra del dueño (2026-12-12) ni la hora
   (2026-12-23: «hazlo nomás»).** Lo terminado y
-  probado sale por `RELEASES.md` en la misma ronda, en una tanda; las
-  compuertas están en `AGENT_ROOT_FIX_PLAN.md`, §3.
+  probado sale por `RELEASES.md`; las compuertas están en
+  `AGENT_ROOT_FIX_PLAN.md`, §3. Desde el 2026-12-28 va **con varios cambios
+  por versión**, como guía una al día: «acumúlalos un poquito y ahí los vas
+  publicando». Mientras tanto quedan comiteados en local, sin `push`.
 - **Siguen siendo del dueño:**
   - mover plata de verdad: pagos, transferencias y cobros;
   - escribirle a un cliente en su nombre;

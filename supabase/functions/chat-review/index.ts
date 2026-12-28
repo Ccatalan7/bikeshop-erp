@@ -7,7 +7,8 @@
 //
 // Con un `check_id` en vez de un `review_id` hace la otra mitad del trabajo:
 // volver a mirar lo que quedó pendiente cuando algo se movió
-// (../_shared/agent_open_check.ts).
+// (../_shared/agent_open_check.ts). Con un `supplier_read_id` lee el chat con un
+// proveedor y dice qué quedó debiendo (../_shared/supplier_chat_read.ts).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
@@ -23,12 +24,19 @@ import {
   runChatReview,
 } from "../_shared/chat_review.ts";
 import { loadClaudeModels } from "../_shared/claude_models.ts";
+import {
+  parseSupplierChatReadTicket,
+  runSupplierChatRead,
+  SUPPLIER_CHAT_READ_DEFAULT_EFFORT,
+} from "../_shared/supplier_chat_read.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const EFFORT = Deno.env.get("CHAT_REVIEW_EFFORT") || CHAT_REVIEW_DEFAULT_EFFORT;
 const CHECK_EFFORT = Deno.env.get("AGENT_OPEN_CHECK_EFFORT") || AGENT_OPEN_CHECK_DEFAULT_EFFORT;
+const SUPPLIER_EFFORT = Deno.env.get("SUPPLIER_CHAT_READ_EFFORT") ||
+  SUPPLIER_CHAT_READ_DEFAULT_EFFORT;
 
 // Un boleto es un uuid y 64 caracteres hexadecimales.
 const MAX_REQUEST_BYTES = 512;
@@ -59,7 +67,10 @@ serve(async (request) => {
   }
   const ticket = parseChatReviewTicket(payload);
   const check = ticket ? null : parseAgentOpenCheckTicket(payload);
-  if (!ticket && !check) return jsonResponse({ ok: false, error: "invalid_ticket" }, 400);
+  const supplier = ticket || check ? null : parseSupplierChatReadTicket(payload);
+  if (!ticket && !check && !supplier) {
+    return jsonResponse({ ok: false, error: "invalid_ticket" }, 400);
+  }
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     console.error("[CHAT-REVIEW] Required server configuration is absent");
     return jsonResponse({ ok: false, error: "server_not_configured" }, 503);
@@ -94,8 +105,15 @@ serve(async (request) => {
       model: (await loadClaudeModels(rpc)).open_checks,
       effort: CHECK_EFFORT,
     }, check!);
-  const label = ticket ? "Review" : "Open check";
-  const work = (ticket ? review() : openCheck()).then((outcome) => {
+  const supplierRead = async () =>
+    await runSupplierChatRead({
+      rpc,
+      createMessage,
+      model: (await loadClaudeModels(rpc)).supplier_chat_read,
+      effort: SUPPLIER_EFFORT,
+    }, supplier!);
+  const label = ticket ? "Review" : check ? "Open check" : "Supplier chat";
+  const work = (ticket ? review() : check ? openCheck() : supplierRead()).then((outcome) => {
     // Estados y conteos solamente: nunca un nombre, un mensaje ni un id.
     console.log(`[CHAT-REVIEW] ${label}`, JSON.stringify(outcome));
   }).catch((_) => {

@@ -324,7 +324,8 @@ diciéndote manualmente cada vez que lo cambies». Migración `20261222070000`.
 **Un solo lugar.** `claude_model_routes` tiene una fila por función (el asistente
 con sus cuatro opciones, los pantallazos, la búsqueda en internet, la revisión de
 chats, lo que sigue pendiente, las respuestas fuera de horario, el buscador, los
-textos, los documentos, los comprobantes y la foto de una bici), con el modelo en uso
+textos, los documentos, los comprobantes, lo que debe un proveedor y la foto de una
+bici), con el modelo en uso
 y el anterior.
 Antes estaba repartido entre secretos (`AI_AGENT_*_MODEL`, que ya no lee nadie) y
 constantes de seis funciones. Una función lo pide con `loadClaudeModels`

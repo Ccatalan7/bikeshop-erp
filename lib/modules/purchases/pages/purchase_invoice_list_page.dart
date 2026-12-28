@@ -332,7 +332,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           case 'pending':
             return purchaseInvoiceIsOwed(invoice);
           case 'paid':
-            return invoice.paidAmount >= invoice.total;
+            return purchaseInvoiceIsPaid(invoice);
           case 'overdue':
             return purchaseInvoiceIsOwed(invoice) &&
                 invoice.dueDate != null &&
@@ -381,9 +381,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           comparison = a.total.compareTo(b.total);
           break;
         case 'balance':
-          final aBalance = a.total - a.paidAmount;
-          final bBalance = b.total - b.paidAmount;
-          comparison = aBalance.compareTo(bBalance);
+          comparison = a.owed.compareTo(b.owed);
           break;
       }
 
@@ -868,7 +866,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         .where((i) => i.status == PurchaseInvoiceStatus.draft)
         .length;
     final pendingCount = allInvoices.where(purchaseInvoiceIsOwed).length;
-    final paidCount = allInvoices.where((i) => i.paidAmount >= i.total).length;
+    final paidCount = allInvoices.where(purchaseInvoiceIsPaid).length;
     final overdueCount = allInvoices
         .where((i) =>
             purchaseInvoiceIsOwed(i) &&
@@ -1226,8 +1224,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       itemBuilder: (context, index) {
         final invoice = invoices[index];
         final isSelected = _selectedInvoice?.id == invoice.id;
-        final rawBalance = invoice.total - invoice.paidAmount;
-        final balance = rawBalance.abs() < 0.01 ? 0.0 : rawBalance;
+        final balance = invoice.owed;
         final isDark = theme.brightness == Brightness.dark;
 
         return Container(
@@ -1915,9 +1912,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   }
 
   Widget _buildCell(String column, PurchaseInvoice invoice, double width) {
-    final rawBalance = invoice.total - invoice.paidAmount;
-    // Tolerance of $1 for rounding differences (e.g. payment of 61612 on total of 61612.25)
-    final balance = rawBalance.abs() < 1.0 ? 0.0 : rawBalance;
+    final balance = invoice.owed;
 
     Widget content;
     switch (column) {
@@ -2033,7 +2028,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     };
 
     final isPaid = status == PurchaseInvoiceStatus.paid ||
-        (invoice.paidAmount > 0 && _effectiveBalance(invoice) <= 1);
+        (invoice.paidAmount > 0 && invoice.owed <= 1);
     if (fulfillment.isClosedWithDifference) {
       return (
         label: isPaid ? 'PAGADA · CERRADA CON DIF.' : 'CERRADA CON DIF.',
@@ -2361,20 +2356,11 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           _selectedPaymentMethod = _paymentMethods.first;
         }
         // Pre-fill the balance
-        final balance = _effectiveBalance(invoice);
+        final balance = invoice.owed;
         _paymentAmountController.text =
             balance > 0 ? balance.toStringAsFixed(0) : '';
       });
     }
-  }
-
-  double _effectiveBalance(PurchaseInvoice invoice) {
-    final b = invoice.balance;
-    if (b.abs() < 1) return 0;
-    if (b > 0) return b;
-    final calculated = invoice.total - invoice.paidAmount;
-    if (calculated.abs() < 1) return 0;
-    return calculated < 0 ? 0 : calculated;
   }
 
   Future<void> _submitInlinePayment(PurchaseInvoice invoice) async {
@@ -2400,7 +2386,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       );
       return;
     }
-    final balance = _effectiveBalance(invoice);
+    final balance = invoice.owed;
     final amountCents = (amount * 100).round();
     final balanceCents = (balance * 100).round();
     if (amountCents > balanceCents) {
@@ -2563,7 +2549,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     VoidCallback? onActionPressed;
     final List<Widget> secondaryActions = [];
 
-    final effectiveBalance = _effectiveBalance(invoice);
+    final effectiveBalance = invoice.owed;
     final fulfillment = _fulfillmentFor(invoice);
     final isDirectPurchase =
         invoice.sourceDocumentWorkflowKind == 'direct_purchase';
@@ -3047,7 +3033,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   }
 
   DocumentPaperStatus _documentPreviewStatus(PurchaseInvoice invoice) {
-    final effectiveBalance = _effectiveBalance(invoice);
+    final effectiveBalance = invoice.owed;
     final fulfillment = _fulfillmentFor(invoice);
     final now = DateTime.now();
     final isPaid = invoice.status == PurchaseInvoiceStatus.paid ||
@@ -3157,7 +3143,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
 
   Widget _buildInlinePaymentForm(PurchaseInvoice invoice) {
     final theme = Theme.of(context);
-    final balance = _effectiveBalance(invoice);
+    final balance = invoice.owed;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -3624,8 +3610,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   }
 
   Widget _buildInvoiceDocument(PurchaseInvoice invoice, double containerWidth) {
-    final rawBalance = invoice.total - invoice.paidAmount;
-    final balance = rawBalance.abs() < 0.01 ? 0.0 : rawBalance;
+    final balance = invoice.owed;
 
     // Calculate responsive sizes based on width
     final double scale = (containerWidth / 800.0).clamp(0.6, 1.0);
@@ -3823,6 +3808,11 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                     const Divider(),
                     _buildTotalRow('Total', invoice.total,
                         isTotal: true, scale: scale),
+                    if (invoice.settledWithoutPaying > 0) ...[
+                      const Divider(),
+                      _buildTotalRow('Crédito', invoice.settledWithoutPaying,
+                          isNegative: true, scale: scale),
+                    ],
                     if (invoice.paidAmount > 0) ...[
                       const Divider(),
                       _buildTotalRow('Pago realizado', invoice.paidAmount,

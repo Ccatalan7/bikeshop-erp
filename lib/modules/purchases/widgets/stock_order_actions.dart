@@ -10,6 +10,7 @@ import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
 import '../../bikeshop/services/job_parts_service.dart';
 import '../services/stock_needs_controller.dart';
+import '../services/supplier_dues_service.dart';
 
 /// Lo que se hace con un pedido: lo mismo en «Lo que no puede faltar» y en el
 /// chat del asistente.
@@ -61,6 +62,8 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
     final chats = context.read<ChatProvider>();
     final toolbar = context.read<RightToolbarService>();
     final greeting = _greeting(order.supplierId);
+    final dues = SupplierDuesService.shared;
+    final owed = dues.load();
     final ids = await stockNeeds.ask(order, inChat: true);
     if (ids == null) {
       stockToast('No se pudo preparar');
@@ -68,7 +71,10 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
     }
     chats.setConversationDraft(
       chatId,
-      order.message(greeting: await greeting),
+      order.message(
+        greeting: await greeting,
+        dues: await owed.then((_) => dues.of(order.supplierId)),
+      ),
       title: 'Pedido a ${order.supplier}',
       subtitle: 'Sin enviar',
     );

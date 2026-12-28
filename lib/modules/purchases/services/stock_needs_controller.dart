@@ -7,6 +7,8 @@ import '../../bikeshop/services/job_parts_service.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
+import '../models/supplier_due.dart';
+import '../models/supplier_due_copy.dart';
 import 'stock_needs_service.dart';
 
 @immutable
@@ -189,8 +191,9 @@ class StockOrder {
 
   /// El mensaje para el proveedor. Pregunta si lo tiene y cuánto es, que es
   /// como se hace cada pedido. Cada línea lleva «8 × …»: así la base reconoce
-  /// que fue el pedido lo que salió (20261216193000).
-  String message({String? greeting}) {
+  /// que fue el pedido lo que salió (20261216193000). Lo que [dues] quedó
+  /// debiendo de antes va al final: es cuando se puede descontar.
+  String message({String? greeting, Iterable<SupplierDue> dues = const []}) {
     final buffer = StringBuffer(
       '${greeting == null ? 'Hola' : 'Hola $greeting'}, '
       '¿me puede reservar esto, por favor?\n',
@@ -221,6 +224,9 @@ class StockOrder {
       } else {
         buffer.write('\n• ${line.quantity} × ${line.title}');
       }
+    }
+    if (supplierDuesInOrder(dues) case final owed?) {
+      buffer.write('\n\n$owed');
     }
     buffer.write('\n\n¿Me confirma si lo tiene y el total? Gracias.');
     return buffer.toString();

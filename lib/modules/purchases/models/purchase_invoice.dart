@@ -132,6 +132,9 @@ class PurchaseInvoice {
   final double balance;
   final double creditedAmount;
   final double supplierCreditBalance;
+
+  /// Lo que se pagó con el saldo a favor de otra compra (20261229020000).
+  final double supplierCreditReceived;
   final PurchaseReceiptFulfillment? receiptFulfillment;
 
   /// Transportistas de los gastos de despacho o flete vinculados a la factura
@@ -180,6 +183,7 @@ class PurchaseInvoice {
     this.supplierRefundedAmount = 0,
     this.creditedAmount = 0,
     this.supplierCreditBalance = 0,
+    this.supplierCreditReceived = 0,
     this.receiptFulfillment,
     this.transportCarriers,
     this.freightInInvoice,
@@ -187,6 +191,17 @@ class PurchaseInvoice {
   })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now(),
         balance = balance ?? (total - (paidAmount));
+
+  /// Lo que falta pagar, como lo lleva la base: lo pagado, las notas de crédito y
+  /// lo que se descontó de otra compra ya están restados. Menos de un peso es
+  /// redondeo.
+  double get owed => balance < 1 ? 0 : balance;
+
+  /// Lo que se saldó sin que saliera plata: notas de crédito y saldo a favor.
+  double get settledWithoutPaying {
+    final rest = total - paidAmount - owed;
+    return rest < 1 ? 0 : rest;
+  }
 
   PurchaseInvoice copyWith({
     String? id,
@@ -227,6 +242,7 @@ class PurchaseInvoice {
     double? supplierRefundedAmount,
     double? creditedAmount,
     double? supplierCreditBalance,
+    double? supplierCreditReceived,
     PurchaseReceiptFulfillment? receiptFulfillment,
     List<String>? transportCarriers,
     bool? freightInInvoice,
@@ -276,6 +292,8 @@ class PurchaseInvoice {
       creditedAmount: creditedAmount ?? this.creditedAmount,
       supplierCreditBalance:
           supplierCreditBalance ?? this.supplierCreditBalance,
+      supplierCreditReceived:
+          supplierCreditReceived ?? this.supplierCreditReceived,
       receiptFulfillment: receiptFulfillment ?? this.receiptFulfillment,
       transportCarriers: transportCarriers ?? this.transportCarriers,
       freightInInvoice: freightInInvoice ?? this.freightInInvoice,
@@ -343,6 +361,8 @@ class PurchaseInvoice {
       creditedAmount: (json['credited_amount'] as num?)?.toDouble() ?? 0,
       supplierCreditBalance:
           (json['supplier_credit_balance'] as num?)?.toDouble() ?? 0,
+      supplierCreditReceived:
+          (json['supplier_credit_received'] as num?)?.toDouble() ?? 0,
       receiptFulfillment: json.containsKey('receipt_state')
           ? PurchaseReceiptFulfillment.fromListReadModel(json)
           : null,
@@ -414,6 +434,14 @@ bool purchaseInvoiceIsOwed(PurchaseInvoice invoice) =>
         invoice.status == PurchaseInvoiceStatus.received ||
         invoice.status == PurchaseInvoiceStatus.paid) &&
     invoice.balance > 0.5;
+
+/// Está en el libro y no se le debe nada, se haya pagado con plata o con lo que
+/// el proveedor tenía a favor.
+bool purchaseInvoiceIsPaid(PurchaseInvoice invoice) =>
+    (invoice.status == PurchaseInvoiceStatus.confirmed ||
+        invoice.status == PurchaseInvoiceStatus.received ||
+        invoice.status == PurchaseInvoiceStatus.paid) &&
+    invoice.balance <= 0.5;
 
 enum PurchaseInvoiceStatus {
   draft('Borrador'),

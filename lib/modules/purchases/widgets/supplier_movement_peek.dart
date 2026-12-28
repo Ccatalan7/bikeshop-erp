@@ -821,12 +821,18 @@ class _PeekBody extends StatelessWidget {
             // de 146.976 con 140.549 pagados y saldo 0 no cuadra a la vista.
             if (invoice.creditedAmount > 0)
               _Figure('Crédito', '−${_money(invoice.creditedAmount)}'),
+            if (invoice.supplierCreditReceived > 0)
+              _Figure('A favor', '−${_money(invoice.supplierCreditReceived)}'),
             _Figure('Pagado', _money(invoice.paidAmount)),
-            _Figure(
-              'Saldo',
-              _money(invoice.balance),
-              color: invoice.balance > 0 ? warning : null,
-            ),
+            // Lo que se pagó de más queda a favor para la compra siguiente.
+            if (invoice.supplierCreditBalance > 0)
+              _Figure('Queda a favor', _money(invoice.supplierCreditBalance))
+            else
+              _Figure(
+                'Saldo',
+                _money(invoice.balance),
+                color: invoice.balance > 0 ? warning : null,
+              ),
           ]),
           if (invoice.items.isNotEmpty)
             _PeekLines(

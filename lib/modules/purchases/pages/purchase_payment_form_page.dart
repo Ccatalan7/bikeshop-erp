@@ -56,17 +56,7 @@ class _PurchasePaymentFormPageState extends State<PurchasePaymentFormPage> {
     return int.tryParse(normalized);
   }
 
-  /// Effective balance: guards against cases where the DB trigger hasn't updated yet or was negative
-  double get _effectiveBalance {
-    if (_invoice == null) return 0;
-    final b = _invoice!.balance;
-    if (b.abs() < 1) return 0;
-    if (b > 0) return b;
-    double calculated = (_invoice!.total - _invoice!.paidAmount);
-    if (calculated.abs() < 1) return 0;
-    if (calculated < 0) calculated = 0;
-    return calculated;
-  }
+  double get _effectiveBalance => _invoice?.owed ?? 0;
 
   @override
   void initState() {

@@ -33,6 +33,8 @@ import '../../crm/models/google_review.dart';
 import '../../crm/services/google_reviews_service.dart';
 import '../../crm/widgets/google_review_widgets.dart';
 import '../../purchases/models/purchase_invoice.dart';
+import '../../purchases/models/supplier_due.dart';
+import '../../purchases/models/supplier_due_copy.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../settings/services/appearance_service.dart';
@@ -88,6 +90,7 @@ import '../services/conversation_jobs_service.dart';
 import 'conversation_job_actions.dart';
 import 'conversation_job_event_line.dart';
 import 'conversation_job_strip.dart';
+import 'supplier_dues_strip.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
@@ -5139,6 +5142,13 @@ class _ChatWindowState extends State<ChatWindow> {
           if (_selectedMessages.isNotEmpty) _buildMessageSelectionToolbar(),
           if (_conversationJobs?.focus != null)
             _buildConversationJobStrip(_conversationJobs!),
+          if (_duesSupplierId case final supplierId?)
+            SupplierDuesStrip(
+              supplierId: supplierId,
+              compact: widget.compact,
+              onRemind: (dues) =>
+                  unawaited(_remindSupplierDues(supplierId, dues, messages)),
+            ),
           if (pendingDraft != null) _buildPreparedHandoffBanner(pendingDraft),
 
           // Pending Chat Request Banner (for employees reviewing customer requests)
@@ -8474,6 +8484,49 @@ class _ChatWindowState extends State<ChatWindow> {
       'rejected' => 'Rechazada',
       _ => status,
     };
+  }
+
+  /// De qué proveedor es el chat, para lo que nos debe.
+  String? get _duesSupplierId {
+    final conversation = widget.conversation;
+    if (!conversation.isSupplierConversation) return null;
+    final id = conversation.contextHint?.supplierId ??
+        (conversation.effectiveContextType == 'supplier'
+            ? conversation.effectiveContextId
+            : null);
+    return id == null || id.trim().isEmpty ? null : id.trim();
+  }
+
+  /// Deja escrito el recordatorio, sin pisar lo que ya se estaba escribiendo.
+  Future<void> _remindSupplierDues(
+    String supplierId,
+    List<SupplierDue> dues,
+    List<Message> messages,
+  ) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final greeted = messages.any((message) =>
+        message.metadata['message_direction'] == 'outbound' &&
+        DateUtils.dateOnly(message.createdAt.toLocal()) == today);
+    String? greeting;
+    if (!greeted) {
+      try {
+        greeting = await _messagingService
+            .getSupplierPrimaryContactGreeting(supplierId);
+      } catch (error) {
+        debugPrint('[Chat] supplier greeting: $error');
+      }
+    }
+    if (!mounted) return;
+    final text =
+        supplierDuesReminder(dues, greeting: greeting, greeted: greeted);
+    if (text == null) return;
+    final written = _messageController.text.trimRight();
+    final next = written.isEmpty ? text : '$written\n\n$text';
+    _messageController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _restoreComposerFocus();
   }
 
   Widget _buildPreparedHandoffBanner(ConversationDraft draft) {

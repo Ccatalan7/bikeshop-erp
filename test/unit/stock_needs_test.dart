@@ -3,11 +3,13 @@ import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
+import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
+import '../support/fake_supplier_dues_gateway.dart';
 
 /// Lo que no puede faltar: «hay productos que simplemente se compran para
 /// clientes… pero hay cosas que sí o sí no pueden faltar» (dueño, 2026-12-16).
@@ -226,6 +228,22 @@ void main() {
       // `stock_need_ask_sent_internal` (20261216193000) busca esto mismo.
       expect(RegExp(r'\d+ × ').allMatches(message), hasLength(2));
       expect(stock.orders.last.message(), startsWith('Hola, ¿me puede'));
+    });
+
+    test('lo que quedó debiendo va al final, y no parece otra línea', () {
+      final message = stock.orders.first.message(
+        dues: SupplierDue.listFrom([
+          dueMoney('a'),
+          duePiece('b', 'Biela izquierda'),
+        ]),
+      );
+      expect(
+          message,
+          endsWith('\n\nQuedaron de antes \$6.000 a favor (factura 9001) y 1 '
+              'biela izquierda que faltó en la factura 9002: ¿los puede '
+              'considerar en este pedido?\n\n¿Me confirma si lo tiene y el '
+              'total? Gracias.'));
+      expect(RegExp(r'\d+ × ').allMatches(message), hasLength(2));
     });
 
     test('«Ya lo pedí» lo pasa a lo que viene', () async {

@@ -5,13 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:vinabike_erp/modules/purchases/models/purchase_invoice_draft_seed.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_box.dart';
+import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
 import 'package:vinabike_erp/modules/purchases/pages/supplier_box_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/supplier_box_controller.dart';
+import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.dart';
 import 'package:vinabike_erp/shared/services/form_drafts/form_draft_store.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_supplier_box_service.dart';
+import '../support/fake_supplier_dues_gateway.dart';
 import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
@@ -219,7 +222,10 @@ void main() {
     await press(tester, find.text('No la cobraron'));
     // (10 × 1.500 + 9.500 + 50 × 120) × 0,91 × 1,19.
     expect(find.text('33.028'), findsOneWidget);
-    expect(find.text('\$43.316 pagados el 14 de diciembre · sobran \$10.288'),
+    // Lo que se pagó de más queda a favor (20261229020000).
+    expect(
+        find.text(
+            '\$43.316 pagados el 14 de diciembre · quedan \$10.288 a favor'),
         findsOneWidget);
     await press(tester, find.text('La cobraron'));
     expect(find.text('43.316'), findsOneWidget);
@@ -626,6 +632,54 @@ void main() {
     await captureFrame('caja-no-facturado-tel');
     expect(find.text('No facturado'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que debía de antes se marca si viene en esta caja',
+      (tester) async {
+    final before = SupplierDuesService.shared;
+    final gateway = FakeSupplierDuesGateway([
+      dueMoney('plata'),
+      duePiece('biela', 'Biela izquierda'),
+    ]);
+    SupplierDuesService.shared = SupplierDuesService(gateway: gateway);
+    addTearDown(() => SupplierDuesService.shared = before);
+    final box = service.box2;
+    service.box2 = SupplierBox(
+      id: box.id,
+      supplierId: 'norte',
+      supplier: 'Distribuidora Norte',
+      orderedAt: box.orderedAt,
+      arrivedAt: DateTime.utc(2026, 12, 16, 15),
+      net: 10000,
+      total: 11900,
+      isReady: true,
+      documentNumber: '5551',
+      documentOn: box.documentOn,
+      paid: (on: DateTime.utc(2026, 12, 14), amount: 5900),
+      lines: box.lines,
+      dues: SupplierDue.listFrom(gateway.rows),
+    );
+    await pump(tester, order: FakeSupplierBoxService.second);
+    expect(find.text('Pendiente de antes'), findsOneWidget);
+    expect(find.text('1 biela izquierda'), findsOneWidget);
+    expect(find.text('Factura 9002 · 5 dic'), findsOneWidget);
+    expect(find.text('\$5.900 pagados el 14 de diciembre + \$6.000 a favor'),
+        findsOneWidget);
+    await captureFrame('caja-debia');
+    await press(tester, find.byKey(const ValueKey('box-due-biela')));
+    expect(gateway.ended, ['biela arrived']);
+    expect(find.text('Llegó'), findsOneWidget);
+    await captureFrame('caja-debia-llego');
+    await press(tester, find.byKey(const ValueKey('box-due-undo-biela')));
+    expect(gateway.ended.last, 'biela open');
+    expect(find.byKey(const ValueKey('box-due-biela')), findsOneWidget);
+    // Sin red, la caja sigue y la pieza también.
+    gateway.failure = StateError('sin red');
+    await press(tester, find.byKey(const ValueKey('box-due-biela')));
+    expect(find.text('No se guardó'), findsOneWidget);
+    await press(tester, mark('m1'));
+    await press(tester, save);
+    expect(service.sent.single.order, FakeSupplierBoxService.second);
   });
 
   testWidgets('en el teléfono el botón va al pie y el papel debajo',

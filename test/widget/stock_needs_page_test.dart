@@ -10,6 +10,7 @@ import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
 import 'package:vinabike_erp/modules/purchases/pages/stock_needs_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
@@ -17,6 +18,8 @@ import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_stock_needs_service.dart';
+import '../support/fake_supplier_dues_gateway.dart';
+import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
 class _Messaging extends MessagingService {
@@ -74,6 +77,7 @@ class _Inventory extends InventoryService {
 void main() {
   setUpAll(() async {
     await loadRealFonts();
+    await prepareFrameCapture();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
@@ -261,6 +265,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.loads, greaterThan(loads));
     expect(find.text('Escribirle el pedido'), findsNothing);
+  });
+
+  testWidgets('lo que quedó debiendo se ve en su pedido y sale escrito',
+      (tester) async {
+    final before = SupplierDuesService.shared;
+    SupplierDuesService.shared = SupplierDuesService(
+      gateway: FakeSupplierDuesGateway([
+        dueMoney('plata'),
+        duePiece('biela', 'Biela izquierda'),
+        duePiece('otra', 'Cadena', supplier: 'otro-proveedor'),
+      ]),
+    );
+    addTearDown(() => SupplierDuesService.shared = before);
+    await pump(tester);
+    final owed = find.byKey(const ValueKey('stock-order-owed-norte'));
+    expect(find.descendant(of: owed, matching: find.text('Nos debe')),
+        findsOneWidget);
+    expect(find.text('\$6.000 a favor'), findsOneWidget);
+    expect(find.text('1 biela izquierda'), findsOneWidget);
+    expect(find.text('1 cadena'), findsNothing, reason: 'es de otro');
+    // No suma ni resta en el pedido: el proveedor dice cómo lo descuenta.
+    expect(find.text('\$27.500 neto', findRichText: true), findsOneWidget);
+    await captureFrame('pedido-debe');
+    final write = find.text('Escribirle el pedido').first;
+    await tester.ensureVisible(write);
+    await tester.tap(write);
+    await tester.pumpAndSettle();
+    expect(
+        chats.getConversationDraft('chat-norte')!.body,
+        contains('Quedaron de antes \$6.000 a favor (factura 9001) y 1 biela '
+            'izquierda que faltó en la factura 9002'));
   });
 
   testWidgets('«Ya lo pedí» lo anota y se puede deshacer', (tester) async {

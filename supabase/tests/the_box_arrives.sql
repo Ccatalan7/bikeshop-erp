@@ -229,10 +229,11 @@ select public.supplier_order_receive_v1(pg_temp.o('03'), pg_temp.lineas(pg_temp.
 select is((select array[p.invoice_number, p.supplier_invoice_number, p.total::text, p.net_amount::text] from public.purchase_invoices p, parte where p.id = (r#>>'{invoice,id}')::uuid),
   array['56-REPU', '56', '16460.00', '13832.00'], 'lo que no cobraron baja el total con el mismo descuento, y el número de otro proveedor no se pisa');
 select is((select count(*)::integer from public.journal_entries where tenant_id = 'ca1a0000-0000-4000-8000-000000000001' and source_module = 'purchase_invoices' and source_reference = '56-REPU'), 1, 'con su propio asiento');
-select is((select array[r->>'units', r->>'missing', r->>'bank_linked'] from parte), array['5', '2', 'false'], 'faltan dos que cobraron');
+select is((select array[r->>'units', r->>'missing', r->>'bank_linked'] from parte), array['5', '2', 'true'], 'faltan dos que cobraron');
 select is(array[pg_temp.stock('11'), pg_temp.stock('12')], array[16, 3], 'sube sólo lo que venía');
 select is((select string_agg(shortage_quantity || ' ' || discrepancy_reason, ',') from public.purchase_receipt_lines l, parte where l.purchase_invoice_id = (r#>>'{invoice,id}')::uuid and shortage_quantity > 0), '2 No venía en la caja', 'y lo que falta queda anotado');
-select is((select amount from public.purchase_payments y, parte where y.invoice_id = (r#>>'{invoice,id}')::uuid), 16460.00, 'el pago cubre la compra, no más');
+select is((select amount from public.purchase_payments y, parte where y.invoice_id = (r#>>'{invoice,id}')::uuid), 20000.00, 'el pago es el que salió del banco');
+select is((select supplier_credit_balance from public.purchase_invoices p, parte where p.id = (r#>>'{invoice,id}')::uuid), 3540.00, 'y lo de más queda a favor (20261229020000)');
 
 -- 6. El total del papel manda, y quien no anota pagos ingresa igual ----------------------
 

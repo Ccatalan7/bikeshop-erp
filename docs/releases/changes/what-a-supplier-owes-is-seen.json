@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "what-a-supplier-owes-is-seen",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "Lo que nos debe un proveedor se anota solo y se cobra en el pedido siguiente",
+  "summary": "Antes quedaba dicho en el chat y la compra siguiente se pagaba entera. Ahora la plata a favor y las piezas que faltaron se leen del chat, del pago y de la caja, con su nota de crédito y su asiento.",
+  "items": [
+    "«Nos debe» sale arriba del chat del proveedor. «Recordárselo» deja escrito el mensaje, y pide la nota de crédito formal si falta.",
+    "Va también en el pedido siguiente, y al ingresar su caja se marca lo pendiente que venía.",
+    "La compra que se pagó por menos justo en lo que debían queda pagada, y se ve cuánto fue saldo a favor."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "178e21d0baf1b222df46c42f5b8d01ce60188d334d67577d948dd635514b2747"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/supplier_dues_strip.dart",
+      "sha256": "19accc2c5bd55a30a5b01e7575f2eb0ce09c5fe6908f9bb3337eaca302a7b415"
+    },
+    {
+      "path": "lib/modules/purchases/models/purchase_invoice.dart",
+      "sha256": "5b9080a8c250d73f998a84423acb63e366002cc59c26fc547438cd34c109e1a3"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_box.dart",
+      "sha256": "4f9b4fff2af7f3345fa174daef8c9754f7d8cbf4c18399ce7819118356216fa1"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_box_copy.dart",
+      "sha256": "add6f5c46e35e9f441d050693d5cd39ff7ebef476b3b9011725c46d9df303fbd"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_due.dart",
+      "sha256": "0b355df4971ce682deace5b1883d082ff955df3c2dac18a7183258075148922e"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_due_copy.dart",
+      "sha256": "4a299e3a450c00bfcf048d31179d8d9974fbd33cc41020b8495b5cef17e3d8d7"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "c5852a1cbd5d82b16960c8ba2a1748ea26dbb13c5757dd103a1a7f7753ca88a9"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payment_form_page.dart",
+      "sha256": "75ca6ebe3dc17af732f43d202c7d2dad6745ab0b4409448d205c85a90b1dbd2b"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_service.dart",
+      "sha256": "fa5593a5ac7b4c53e6296b4e16a2e8c63be5d910f555474e8e0a1855cf5bb14d"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "b66ea2f684a6e10b043b4896e7c36360969e411cea86ffef533d700e1456bde0"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_dues_service.dart",
+      "sha256": "f3e3236155d50519fa5912209a77c47adfd0b87a332ef4810b918accb3893bdb"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "1cdc71a9aee1cc41192edae3ee204b680ef6811272dbccbd5e3259d7b94f7973"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "1f8508cd63184adee11886a6b5f2326e1002e4df474ebae9cbde9e4124f4511b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "5c0022faba888da13ab0815416d287573f09c3862719db8280d25c63ebff0096"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "ed2f1f7702f16f6755931a830c79300c08e7b545a345b119e8fce65ebfde155d"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_movement_peek.dart",
+      "sha256": "5903260a7ce20593fd569ff33f977c99e64f6c2f736180a305eba581e406b4a7"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "38d48d07dce43fb7434bd9f83366a0b0db6fcd53c2cb0c612ee794babbe0ef15"
+    },
+    {
+      "path": "lib/shared/utils/purchase_document_pdf_generator.dart",
+      "sha256": "087dec271ff2b2108b52c4373cc674841a043e95e285d0d00e21b1dd732ede07"
+    }
+  ]
+}
