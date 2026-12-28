@@ -214,7 +214,9 @@ void main() {
         return '${label.state} · ${label.detail}';
       }
 
-      expect(said(50000), r'Alcanza · quedan $32.000 a la semana');
+      // Hasta el domingo tocan $23.000: lo que cabe ahí no baja lo que viene.
+      expect(said(10000), r'Alcanza · quedan $13.000 esta semana');
+      expect(said(50000), r'Alcanza · $32.000 a la semana desde el lunes');
       expect(said(200000), r'Justo · al 10 de enero quedan $47.000');
       expect(said(300000), r'No alcanza · al 10 de enero faltan $53.000');
       // Lo que va a quedar es una proyección: en miles.

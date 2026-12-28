@@ -74,6 +74,10 @@ demás gastos y lo que viene; la compra no se resta, porque es lo que se busca.
    de `(saldo de esa semana − una semana de sueldos) × 7 / días que faltan`. Manda
    la semana más justa, y se redondea hacia abajo a mil.
 5. `short` dice cuánto falta cuando ni sin comprar se llega.
+6. **Una compra se resta de esta semana.** Si cabe en lo que le toca hasta el domingo,
+   dice cuánto queda («quedan $274.000 esta semana») y las que vienen no bajan; si se
+   lleva más, dice cuánto hay por semana desde el lunes. Hasta el 2026-12-28 repetía la
+   cifra semanal en los dos casos y parecía que la compra no se hubiera restado.
 
 Es una semana de sueldos y no más a propósito: es lo único que no puede esperar.
 

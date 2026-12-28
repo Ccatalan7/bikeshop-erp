@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "an-order-says-what-is-left-this-week",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Una compra dice cuánto queda para comprar esta semana",
+  "summary": "Con un pedido puesto, «Alcanza» repetía la cifra semanal completa y se leía como si la compra no se hubiera restado.",
+  "items": [
+    "En un pedido y en «Disponible»: «Alcanza · quedan $274.000 esta semana». Si la compra se lleva más que eso, cuánto hay por semana desde el lunes."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "27b334618aaa597555b0b5ef6138c11f62b202919e459f62cae01dfbf4165947"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "9e79efadc675b9f671be33ac39a0a379103e7e8d144200e64843adaa5966e624"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_view.dart",
+      "sha256": "4dbe0f58b718cdc9ccc614d24bef6a2cd54ca365be6b8bb814cd848c2c441187"
+    }
+  ]
+}

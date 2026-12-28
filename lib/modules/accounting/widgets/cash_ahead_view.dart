@@ -549,7 +549,7 @@ class _CashAheadViewState extends State<CashAheadView> {
   }
 }
 
-/// `Alcanza · quedan $130.000 a la semana`.
+/// `Alcanza · quedan $130.000 esta semana`.
 class AheadSpendResult extends StatelessWidget {
   const AheadSpendResult({
     super.key,

@@ -282,7 +282,8 @@ void main() {
     expect(find.text(r'$41.000'), findsOneWidget);
     expect(find.text('Una compra de'), findsOneWidget);
     expect(find.text(r'$50.000'), findsOneWidget);
-    expect(find.textContaining(r'quedan $32.000 a la semana'), findsOneWidget);
+    expect(find.textContaining(r'$32.000 a la semana desde el lunes'),
+        findsOneWidget);
     expect(find.text(r'Con la compra de $50.000 y $32.000 por semana'),
         findsOneWidget);
 

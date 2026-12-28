@@ -291,6 +291,7 @@ class SpendOutcome {
     required this.left,
     required this.week,
     this.perWeek = 0,
+    this.thisWeek = 0,
   });
 
   final SpendState state;
@@ -301,6 +302,10 @@ class SpendOutcome {
 
   /// Lo que se puede comprar por semana desde el lunes.
   final int perWeek;
+
+  /// Lo que todavía se puede comprar esta semana. Cero si la compra se llevó
+  /// más de lo que le tocaba.
+  final int thisWeek;
 }
 
 /// La cuenta entera.
@@ -402,11 +407,13 @@ class CashAhead {
           (week.balance - amount - cushion) * 7 / _days(monday, week.to);
       if (each < perWeek) perWeek = each;
     }
+    final rest = budget * _days(today, weeks.first.to) / 7 - amount;
     return SpendOutcome(
       state: SpendState.enough,
       left: left,
       week: tightest,
       perWeek: (perWeek / 1000).floor() * 1000,
+      thisWeek: rest > 0 ? (rest / 1000).floor() * 1000 : 0,
     );
   }
 

@@ -116,7 +116,8 @@ void main() {
     await tester.enterText(key('ahead-spend'), '50000');
     await tester.pumpAndSettle();
     expect(
-        find.text(r'Alcanza · quedan $32.000 a la semana', findRichText: true),
+        find.text(r'Alcanza · $32.000 a la semana desde el lunes',
+            findRichText: true),
         findsOneWidget);
   });
 
