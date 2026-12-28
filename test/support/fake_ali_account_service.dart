@@ -29,6 +29,23 @@ class FakeAliAccountService implements AliAccountService {
     return true;
   }
 
+  /// Lo que contesta la base cada vez que se mira la compra: primero al traerla.
+  List<Map<String, Object?>> purchases = [];
+  final List<String> followed = [];
+
+  AliPurchase _next() => AliPurchase.fromMap(
+      purchases.length > 1 ? purchases.removeAt(0) : purchases.single);
+
+  @override
+  Future<AliPurchase> follow(String text, {bool byBrowser = false}) async {
+    followed.add(text);
+    if (refusal case final label?) throw AliAccountException(label);
+    return _next();
+  }
+
+  @override
+  Future<AliPurchase> purchase(String number) async => _next();
+
   @override
   Future<Uri> authorizationUrl() async {
     starts++;

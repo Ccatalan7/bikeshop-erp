@@ -35,6 +35,16 @@ export class AliExpressError extends Error {
     return /IncompleteSignature|InvalidApp/i.test(this.code);
   }
 
+  /** Ese pedido no es de la cuenta conectada. */
+  get notOurs(): boolean {
+    return /insufficient-permission/i.test(this.code);
+  }
+
+  /** Demasiadas preguntas seguidas: corta un segundo o más. */
+  get tooFast(): boolean {
+    return /CallLimit/i.test(this.code);
+  }
+
   /** Vale la pena repetir lo mismo dentro de un momento. Sólo para leer. */
   get temporary(): boolean {
     return /CallLimit|ServiceUnavailable|ServiceTimeout|InternalError|timeout|^http_5|^isp\./i

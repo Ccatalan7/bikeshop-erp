@@ -12,6 +12,7 @@ import '../../inventory/widgets/stock_count_parts.dart'
 import '../models/supplier_box.dart';
 import '../models/supplier_box_copy.dart';
 import '../services/supplier_box_controller.dart';
+import 'supplier_pack_sheet.dart' show SupplierListingPhoto;
 
 // Las piezas de «Llegó la caja» (`supplier_box_view.dart`).
 
@@ -51,9 +52,13 @@ class SupplierBoxRow extends StatelessWidget {
     final missing = line.quantity - (arrived ?? line.quantity);
     final waiting =
         !marked && controller.pending == SupplierBoxPending.unmarked;
-    final enabled = !controller.isSaving;
+    final enabled = !controller.isSaving && !controller.isPacking;
     final toggle = enabled ? () => controller.toggle(line) : null;
-    final name = product?.name ?? line.description;
+    final name = product?.name ?? supplierBoxLineName(line);
+    // Lo que reconoció Claude se compara con la foto de lo que se compró, no con
+    // la de la ficha.
+    final listing =
+        line.photoUrl != null && (line.isGuess || product?.imageUrl == null);
     return InkWell(
       // Tocar la fila es marcarla.
       onTap: toggle,
@@ -84,7 +89,10 @@ class SupplierBoxRow extends StatelessWidget {
                     canRequestFocus: false,
                     borderRadius: BorderRadius.circular(11),
                     child: IgnorePointer(
-                      child: StockCountPhoto(url: product?.imageUrl),
+                      // Sin foto en la ficha, la de lo que se compró.
+                      child: listing
+                          ? SupplierListingPhoto(url: line.photoUrl)
+                          : StockCountPhoto(url: product?.imageUrl),
                     ),
                   ),
                 ),
@@ -105,6 +113,16 @@ class SupplierBoxRow extends StatelessWidget {
                           color: scheme.onSurface,
                         ),
                       ),
+                      if (line.isComing) const _Sub('Todavía en camino'),
+                      if (line.isGuess && product != null && !marked)
+                        _Sub(
+                          'Por confirmar',
+                          color: VinabikeThemeRoles.of(context)
+                              .warning
+                              .onContainer,
+                        ),
+                      if (product == null && line.pack != null)
+                        if (supplierBoxPack(line) case final pack?) _Sub(pack),
                       if (product == null)
                         _Choose(
                           key: ValueKey('box-choose-${line.id}'),
@@ -119,6 +137,8 @@ class SupplierBoxRow extends StatelessWidget {
                         )
                       else if (arrived != null && missing != 0)
                         _Sub('Pedidas ${line.quantity}', strong: true)
+                      else if (supplierBoxPack(line) case final pack?)
+                        _Sub(pack)
                       else if (line.code case final code?)
                         _Sub(code),
                     ],
@@ -177,10 +197,13 @@ class SupplierBoxRow extends StatelessWidget {
 }
 
 class _Sub extends StatelessWidget {
-  const _Sub(this.text, {this.strong = false});
+  const _Sub(this.text, {this.strong = false, this.color});
 
   final String text;
   final bool strong;
+
+  /// Un estado, y no un dato.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -194,10 +217,15 @@ class _Sub extends StatelessWidget {
         style: TextStyle(
           fontSize: strong ? 13.5 : 12.5,
           height: 1.3,
-          fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
-          color: strong
-              ? VinabikeThemeRoles.of(context).warning.onContainer
-              : scheme.onSurfaceVariant,
+          fontWeight: strong
+              ? FontWeight.w700
+              : color == null
+                  ? FontWeight.w400
+                  : FontWeight.w600,
+          color: color ??
+              (strong
+                  ? VinabikeThemeRoles.of(context).warning.onContainer
+                  : scheme.onSurfaceVariant),
           fontFeatures: _figures,
         ),
       ),
@@ -361,7 +389,7 @@ class _SupplierBoxPaperCardState extends State<SupplierBoxPaperCard> {
                       fontFeatures: _figures,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Factura',
+                      labelText: box.isOnline ? 'Compra' : 'Factura',
                       hintText: 'Número',
                       hintStyle: TextStyle(
                         fontSize: 16,
@@ -390,7 +418,9 @@ class _SupplierBoxPaperCardState extends State<SupplierBoxPaperCard> {
               ],
             ),
             if (asking && controller.number.isEmpty)
-              const _Doubt('Sin número de factura'),
+              _Doubt(box.isOnline
+                  ? 'Sin número de compra'
+                  : 'Sin número de factura'),
             const SizedBox(height: 18),
             CashAmountField(
               key: const ValueKey('box-total'),
@@ -468,9 +498,16 @@ class _Doubt extends StatelessWidget {
 
 /// La caja ya entró: cuántas unidades y en qué compra quedó.
 class SupplierBoxEnteredCard extends StatelessWidget {
-  const SupplierBoxEnteredCard({super.key, required this.entered});
+  const SupplierBoxEnteredCard({
+    super.key,
+    required this.entered,
+    this.online = false,
+  });
 
   final SupplierBoxEntered entered;
+
+  /// De una publicación: su número es el de la compra y no el de una factura.
+  final bool online;
 
   @override
   Widget build(BuildContext context) {
@@ -540,7 +577,8 @@ class SupplierBoxEnteredCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 [
-                  if (number != null) 'Factura $number',
+                  if (number != null)
+                    '${online ? 'Compra' : 'Factura'} $number',
                   if (!entered.already) cashMoney(entered.total),
                   entered.isPaid ? 'pagada' : 'por pagar',
                 ].join(' · '),

@@ -23,6 +23,7 @@ Future<bool?> showProductEditorDialog({
   String? initialSupplierCode,
   double? initialCost,
   String? initialSupplierId,
+  String? initialImageUrl,
   ValueChanged<Product>? onSaved,
 }) {
   return showGeneralDialog<bool>(
@@ -72,6 +73,7 @@ Future<bool?> showProductEditorDialog({
                       initialSupplierCode: initialSupplierCode,
                       initialCost: initialCost,
                       initialSupplierId: initialSupplierId,
+                      initialImageUrl: initialImageUrl,
                       onSaved: onSaved,
                     ),
                   ),

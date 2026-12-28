@@ -68,6 +68,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "ahí mismo, «Conectar» (o «Autorizar de nuevo», cada dos meses), y se entra en la " +
   "página de AliExpress. El botón sale sólo cuando falta, a quien puede editar " +
   "ajustes. El ERP no paga ni pide la contraseña.\n" +
+  "- Lo que se compra en AliExpress entra solo, ya pagado, con la cuenta conectada: " +
+  "sale «En camino» en Compras, con cuándo llega, y al llegar en «En el taller, sin " +
+  "ingresar» y en Hoy. No se registra a mano: se abre con «Ingresar», se marca lo que " +
+  "vino y entran la compra, su pago y el stock. Cada línea trae la foto y la variante " +
+  "que se compró. Lo que nunca se había comprado lo reconoce Claude por la foto y " +
+  "queda «Por confirmar»; marcarlo es confirmarlo. Tocando la foto se cambia qué " +
+  "producto es, cuántas trae cada paquete, o que trae dos distintos. Si una compra no " +
+  "aparece, el carro de AliExpress tiene «Traer una compra»: se pega el número de " +
+  "cualquiera de sus pedidos. Desde la versión 1.20.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +

@@ -33,6 +33,28 @@ void main() {
       );
     });
 
+    test('una página de AliExpress nombra sus pedidos en la dirección', () {
+      Set<String> numbers(String url) =>
+          AliExpressDailyInvoiceService.orderNumbersIn(url);
+      expect(
+          numbers('https://www.aliexpress.com/p/order/detail.html'
+              '?orderId=8100000000001234'),
+          {'8100000000001234'});
+      expect(
+          numbers('https://www.aliexpress.com/p/result/index.html'
+              '?orderIds=8100000000001234%2C8100000000011234&x=1'),
+          {'8100000000001234', '8100000000011234'});
+      expect(
+          numbers('https://es.aliexpress.com/item/1005000000000001.html'
+              '?spm=8100000000001234'),
+          isEmpty,
+          reason: 'una publicación no es un pedido');
+      expect(numbers('https://www.aliexpress.com/p/order/index.html'), isEmpty);
+      expect(
+          numbers('https://otra.example/?orderId=8100000000001234'), isEmpty);
+      expect(numbers('about:blank'), isEmpty);
+    });
+
     test('resolves a canonical detail URL from the order number', () {
       final uri = AliExpressDailyInvoiceService.resolveOrderDetailUri(
         <String, dynamic>{

@@ -28,7 +28,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../dev/agent_web_views.dart';
+import '../../modules/purchases/pages/supplier_box_page.dart';
+import '../../modules/purchases/services/ali_account_service.dart';
 import '../../modules/purchases/services/purchase_service.dart';
+import '../../modules/purchases/services/supplier_box_service.dart';
 import '../../modules/purchases/services/supplier_credential_service.dart';
 import '../../modules/storage/models/app_stored_file.dart';
 import '../../modules/storage/services/app_file_storage_service.dart';
@@ -1075,6 +1078,11 @@ class _WebViewModulePageState extends State<WebViewModulePage>
   /// Días de compra que ya tienen factura emitida en el ERP.
   final Set<String> _aliExpressInvoicedDates = <String>{};
 
+  /// Las compras que el ERP ya trajo por la cuenta conectada y se ingresan
+  /// cuando llega su caja (20261228220000): tampoco falta registrarlas. El día
+  /// y su pedido.
+  final Map<String, String> _aliExpressFollowedByDate = <String, String>{};
+
   /// The registered invoice behind each invoiced day, so «Día ya facturado»
   /// can open it instead of only stating it.
   final Map<String, String> _aliExpressInvoiceIdsByDate = <String, String>{};
@@ -1103,6 +1111,8 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       final purchaseService = context.read<PurchaseService>();
       final invoiced = <String>{};
       final invoiceIds = <String, String>{};
+      final followed = <String, String>{};
+      final online = await _followedAliExpressPurchases();
       for (final day in orderDates) {
         final date = DateTime.tryParse(day);
         if (date == null) continue;
@@ -1112,6 +1122,9 @@ class _WebViewModulePageState extends State<WebViewModulePage>
           invoiced.add(day);
           final id = existing.id?.trim();
           if (id != null && id.isNotEmpty) invoiceIds[day] = id;
+        } else if (online[number] case final String order) {
+          invoiced.add(day);
+          followed[day] = order;
         }
       }
       if (!mounted || generation != _aliExpressInvoiceDateRefreshGeneration) {
@@ -1124,6 +1137,9 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         _aliExpressInvoiceIdsByDate
           ..clear()
           ..addAll(invoiceIds);
+        _aliExpressFollowedByDate
+          ..clear()
+          ..addAll(followed);
       });
       _announceAliExpressPendingDays();
     } catch (error) {
@@ -1131,6 +1147,43 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       // simplemente no afirma nada sobre facturas ya emitidas.
       debugPrint('⚠️ [AliExpress] No se pudo revisar facturas del día: $error');
     }
+  }
+
+  /// `AE131226` y su pedido, de las que el ERP ya sigue. Sin respuesta no se sabe:
+  /// vale lo que digan las facturas.
+  Future<Map<String, String>> _followedAliExpressPurchases() async {
+    try {
+      final waiting = await SupplierBoxService().waiting();
+      return {
+        for (final order in waiting.coming)
+          if (order.isOnline) order.ref!: order.id,
+        for (final box in waiting.here)
+          if (box.ref case final ref?) ref: box.id,
+      };
+    } catch (error) {
+      debugPrint('⚠️ [AliExpress] No se pudo revisar lo que viene: $error');
+      return const {};
+    }
+  }
+
+  /// Los números que este navegador ya mandó: uno alcanza por sesión.
+  static final Set<String> _sentAliExpressOrders = <String>{};
+
+  /// Un pedido que se abre, o el que se acaba de pagar, trae su compra al ERP. La
+  /// base descarta los que no son de la cuenta conectada y los de hace meses.
+  void _followAliExpressOrderIn(String url) {
+    final numbers = AliExpressDailyInvoiceService.orderNumbersIn(url)
+        .where(_sentAliExpressOrders.add)
+        .toList();
+    if (numbers.isEmpty) return;
+    unawaited(() async {
+      try {
+        await AliAccountService().follow(numbers.join(' '), byBrowser: true);
+      } catch (error) {
+        // Sin la cuenta conectada, o de otra: se registra como siempre.
+        debugPrint('[AliExpress] order not followed: $error');
+      }
+    }());
   }
 
   static const _aliExpressOrderDatesPrefsKey = 'browser.aliexpress.orderDates';
@@ -1340,6 +1393,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     final hasOrders = _aliExpressOrderDates.contains(selectedKey);
     final alreadyInvoiced = _aliExpressInvoicedDates.contains(selectedKey);
     final invoiceId = _aliExpressInvoiceIdsByDate[selectedKey];
+    final followedId = _aliExpressFollowedByDate[selectedKey];
     final invoiceNumber =
         AliExpressPendingDaysService.invoiceNumberForDate(selectedDate);
 
@@ -1354,17 +1408,21 @@ class _WebViewModulePageState extends State<WebViewModulePage>
             : hasOrders
                 ? VbNoticeTone.warning
                 : VbNoticeTone.info,
-        title: alreadyInvoiced
-            ? 'Día ya facturado'
-            : hasOrders
-                ? 'Compras sin factura'
-                : 'Fecha sin marca',
-        body: alreadyInvoiced
-            ? 'Ya existe una factura registrada para esta fecha.'
-            : hasOrders
-                ? 'Las compras de este día aún no se registran en el ERP.'
-                : 'No consta una compra para esta fecha en el índice disponible.',
-        action: alreadyInvoiced && invoiceId != null
+        title: followedId != null
+            ? 'Compra en el ERP'
+            : alreadyInvoiced
+                ? 'Día ya facturado'
+                : hasOrders
+                    ? 'Compras sin factura'
+                    : 'Fecha sin marca',
+        body: followedId != null
+            ? 'Se ingresa cuando llega la caja.'
+            : alreadyInvoiced
+                ? 'Ya existe una factura registrada para esta fecha.'
+                : hasOrders
+                    ? 'Las compras de este día aún no se registran en el ERP.'
+                    : 'No consta una compra para esta fecha en el índice disponible.',
+        action: alreadyInvoiced && (invoiceId ?? followedId) != null
             ? TextButton(
                 key: const ValueKey('aliexpress-open-existing-invoice'),
                 onPressed: () {
@@ -1381,11 +1439,17 @@ class _WebViewModulePageState extends State<WebViewModulePage>
                   }
                   Navigator.of(context).pop();
                   workspaces.addWorkspace(
-                    title: 'Factura $invoiceNumber',
-                    initialRoute: '/purchases/$invoiceId',
+                    title: followedId != null
+                        ? 'Compra $invoiceNumber'
+                        : 'Factura $invoiceNumber',
+                    initialRoute: followedId != null
+                        ? SupplierBoxPage.routeOf(followedId)
+                        : '/purchases/$invoiceId',
                   );
                 },
-                child: Text('Abrir factura $invoiceNumber'),
+                child: Text(followedId != null
+                    ? 'Abrir $invoiceNumber'
+                    : 'Abrir factura $invoiceNumber'),
               )
             : null,
       ),
@@ -1400,9 +1464,11 @@ class _WebViewModulePageState extends State<WebViewModulePage>
               status: _aliExpressInvoicedDates.contains(value)
                   ? VbMarkedDateStatus.invoiced
                   : VbMarkedDateStatus.pending,
-              label: _aliExpressInvoicedDates.contains(value)
-                  ? 'Compra ya facturada'
-                  : 'Compra sin factura',
+              label: _aliExpressFollowedByDate.containsKey(value)
+                  ? 'Compra en el ERP'
+                  : _aliExpressInvoicedDates.contains(value)
+                      ? 'Compra ya facturada'
+                      : 'Compra sin factura',
             ),
       };
 
@@ -5113,6 +5179,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     });
     _syncAddressField(displayValue);
     _publishBrowserWorkspaceState(url: displayValue, title: _pageTitle);
+    _followAliExpressOrderIn(displayValue);
   }
 
   Uri? _normalizeAddress(String input, {String? baseUrl}) {

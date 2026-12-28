@@ -87,6 +87,32 @@ void main() {
         stockReadAt(DateTime.utc(2026, 12, 27, 22, 5), now: now), 'ayer 19:05');
   });
 
+  test('el total cuenta con el descuento habitual y se sabe cuánto pesa', () {
+    // Oficial con IVA, 7.000 el paquete; al pagar suele quedar en 5.000. El
+    // envío es gratis desde 9.000 por la compra completa.
+    final usual = {
+      ...raw,
+      'list_cost': 7000,
+      'shipping_cost': 0,
+      'free_over': 9000,
+    };
+    expect(buy(usual).costFor(7), 10000);
+    expect(buy(usual).listCostFor(7), 14000);
+    expect(offer(usual).unitCostFor(8), 1250);
+    expect(offer(usual).listUnitCostFor(8), 1750);
+    expect(offer(usual).freeOver, 9000);
+    final set = {...usual, 'units': 1, 'share': 0.5};
+    expect(offer(set).listUnitCostFor(1), 3500, reason: 'La mitad del juego');
+    // Sin descuento contado no hay otra cifra.
+    expect(buy(raw).listCostFor(8), buy(raw).costFor(8));
+    expect(offer().listUnitCostFor(8), isNull);
+    expect(buy({...usual, 'state': 'out_of_stock'}).listCostFor(7), 9800);
+    expect(buy(usual).listCostFor(0), 0);
+    // Estimado, un movimiento chico es el descuento y no el precio.
+    expect(aliChange(offer(usual), 8), isNull, reason: '4 % sobre 1.200');
+    expect(aliChange(offer({...usual, 'paid': 1000}), 8), '25 %');
+  });
+
   test('una respuesta que no se entiende no es una oferta', () {
     expect(AliOffer.fromMap(null), isNull);
     expect(AliOffer.fromMap({...raw, 'state': 'otro'}), isNull);

@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
+  lookAround,
   money,
   readAliExpress,
   readFreight,
@@ -264,6 +265,7 @@ Deno.test("un pedido hecho a mano se lee línea por línea", () => {
     },
   });
   assertEquals((parcel.last as { text: string }).text, "En Chile");
+  assertEquals((parcel.first as { text: string }).text, "Salió");
   assertEquals(parcel.eta, new Date(1740273780000).toISOString());
 });
 
@@ -291,7 +293,7 @@ const list = (over: Partial<ReadingList> = {}): ReadingList => ({
   orders: ["8200000000000001"],
   ...over,
 });
-const quick = { pause: () => Promise.resolve() };
+const quick = { pause: () => Promise.resolve(), gap: 0 };
 
 Deno.test("una publicación se pide una vez aunque se quieran dos variantes", async () => {
   const kept: Record<string, unknown>[] = [];
@@ -328,8 +330,58 @@ Deno.test("una publicación se pide una vez aunque se quieran dos variantes", as
   );
   assertEquals(tally, { quotes: 2, orders: 1, failed: 0, error: null });
   assertEquals(asked.filter((method) => method === "aliexpress.ds.product.get").length, 1);
-  assertEquals(kept.map((row) => row.state ?? row.status), ["ok", "ok", "FINISH"]);
-  assertEquals(kept[0].shipping, 0);
+  // Los pedidos primero: son pocos y alguien puede estar esperando uno.
+  assertEquals(kept.map((row) => row.state ?? row.status), ["FINISH", "ok", "ok"]);
+  assertEquals(kept[1].shipping, 0);
+});
+
+Deno.test("sin stock para esos paquetes no se cotiza el envío, y no es una falla", async () => {
+  const kept: Record<string, unknown>[] = [];
+  const { asked, request } = answers((method) => envelope(method, product()));
+  const tally = await readAliExpress(
+    list({ orders: [], variants: [{ item_id: "9", sku_id: "222", packs: 5 }] }),
+    app,
+    "uso",
+    (quotes) => {
+      kept.push(...quotes as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    quick,
+  );
+  assertEquals(asked, ["aliexpress.ds.product.get"]);
+  assertEquals([kept[0].state, kept[0].price, kept[0].error], ["out_of_stock", 7200, undefined]);
+  assertEquals(tally, { quotes: 1, orders: 0, failed: 0, error: null });
+});
+
+Deno.test("un envío que hoy no quiso cotizar no hace fallar la lectura", async () => {
+  const kept: Record<string, unknown>[] = [];
+  const { request } = answers((method) =>
+    envelope(
+      method,
+      method === "aliexpress.ds.product.get" ? product() : {
+        result: { success: false, code: 508, msg: "DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT" },
+      },
+    )
+  );
+  const tally = await readAliExpress(
+    list({ orders: [], variants: [{ item_id: "9", sku_id: "111", packs: 1 }] }),
+    app,
+    "uso",
+    (quotes) => {
+      kept.push(...quotes as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    quick,
+  );
+  assertEquals([kept[0].state, kept[0].price, kept[0].shipping, kept[0].error], [
+    "ok",
+    6800,
+    undefined,
+    "freight_508",
+  ]);
+  assertEquals(tally, { quotes: 1, orders: 0, failed: 0, error: null });
 });
 
 Deno.test("la forma de una respuesta no dice qué trae", async () => {
@@ -450,4 +502,152 @@ Deno.test("sin autorización deja de preguntar y anota cada una", async () => {
   assertEquals(kept.length, 6);
   assertEquals(kept.every((row) => row.error), true);
   assertEquals(tally.error, "IllegalAccessToken");
+});
+
+Deno.test("se mira a los dos lados hasta que varios seguidos no son de la compra", async () => {
+  const ours = new Set(["8300000000035678", "8300000000055678", "8300000000085678"]);
+  const seen: string[] = [];
+  await lookAround("8300000000055678", (orderId) => {
+    seen.push(orderId);
+    return Promise.resolve(ours.has(orderId));
+  }, { quiet: 4 });
+  const numbers = [...seen].sort();
+  // Cuatro que no son después del último de cada lado.
+  assertEquals([numbers[0], numbers.at(-1)], ["8299999999995678", "8300000000125678"]);
+  assertEquals(new Set(seen).size, seen.length);
+});
+
+const bought = (moment: string, line: Record<string, unknown> = {}) => ({
+  result: {
+    gmt_create: moment,
+    order_paidtime_string: "2026-12-28T10:00:05.1-08:00[America/Los_Angeles]",
+    order_status: "WAIT_SELLER_SEND_GOODS",
+    user_order_amount: { amount: "9000", currency_code: "CLP" },
+    child_order_list: {
+      aeop_child_order_info: [{
+        product_id: 9,
+        sku_id: "111",
+        product_name: "Pads",
+        product_count: 2,
+        ...line,
+      }],
+    },
+  },
+});
+
+Deno.test("con un número se leen todos los pedidos de esa compra", async () => {
+  const kept: Record<string, unknown>[] = [];
+  const mine: Record<string, unknown> = {
+    "8300000000035678": bought("2026-12-29 02:00:00"),
+    "8300000000055678": bought("2026-12-29 02:00:00", { product_id: 7, product_name: "Stem" }),
+    // De la cuenta, pero de otra compra: se guarda y no se mezcla.
+    "8300000000095678": bought("2026-12-29 05:00:00"),
+  };
+  const { asked, request } = answers((method, form) => {
+    if (method === "aliexpress.trade.ds.order.get") {
+      const { order_id } = JSON.parse(form.get("single_order_query")!);
+      return mine[order_id] ? envelope(method, mine[order_id]) : {
+        error_response: { code: 15, sub_code: "isv.insufficient-permission", msg: "Remote" },
+      };
+    }
+    if (method === "aliexpress.ds.product.get") {
+      return envelope(method, form.get("product_id") === "9" ? product() : { rsp_code: 605 });
+    }
+    return { error_response: { code: 15, sub_code: "sin seguimiento" } };
+  });
+  const tally = await readAliExpress(
+    list({
+      variants: [],
+      orders: ["8300000000035678"],
+      fresh: ["8300000000035678"],
+      around: ["8300000000035678"],
+    }),
+    app,
+    "uso",
+    (_quotes, orders) => {
+      kept.push(...orders as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    quick,
+  );
+  assertEquals(tally, { quotes: 0, orders: 3, failed: 0, error: null });
+  const family = kept.filter((order) => order.family).map((order) => order.order_id).sort();
+  assertEquals(family, ["8300000000035678", "8300000000055678"]);
+  const [line] = kept.find((order) => order.family && order.order_id === family[0])!
+    .lines as Record<string, unknown>[];
+  assertEquals([line.title, line.variant, typeof line.photo_url], [
+    "Disco de freno G3",
+    "Color: 160mm 2 piezas",
+    "string",
+  ]);
+  // La que ya no está a la venta conserva el nombre con que se compró.
+  const [gone] = kept.find((order) => order.order_id === family[1])!
+    .lines as Record<string, unknown>[];
+  assertEquals([gone.title, gone.variant, gone.photo_url], ["Stem", null, null]);
+  assertEquals(asked.filter((method) => method === "aliexpress.ds.product.get").length, 2);
+});
+
+Deno.test("si un vecino no se pudo leer, la compra no se da por completa", async () => {
+  const kept: Record<string, unknown>[] = [];
+  const { request } = answers((method, form) => {
+    if (method !== "aliexpress.trade.ds.order.get") return { error_response: { code: 15 } };
+    const { order_id } = JSON.parse(form.get("single_order_query")!);
+    if (order_id === "8300000000035678") return envelope(method, bought("2026-12-29 02:00:00"));
+    return {
+      error_response: {
+        code: 15,
+        sub_code: order_id === "8300000000045678"
+          ? "isp.service-unavailable"
+          : "isv.insufficient-permission",
+      },
+    };
+  });
+  const tally = await readAliExpress(
+    list({ variants: [], orders: ["8300000000035678"], around: ["8300000000035678"] }),
+    app,
+    "uso",
+    (_quotes, orders) => {
+      kept.push(...orders as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    quick,
+  );
+  assertEquals([tally.failed, tally.error], [1, "isp.service-unavailable"]);
+  assertEquals(kept.some((order) => order.family), false);
+});
+
+Deno.test("si le preguntan muy seguido espera y sigue; no deja la compra a medias", async () => {
+  let cuts = 0;
+  const waits: number[] = [];
+  const { request } = answers((method, form) => {
+    const { order_id } = JSON.parse(form.get("single_order_query") ?? "{}");
+    if (order_id === "8300000000045678" && cuts < 3) {
+      cuts += 1;
+      return { error_response: { code: "AppApiCallLimit", msg: "limited" } };
+    }
+    if (order_id === "8300000000035678") return envelope(method, bought("2026-12-29 02:00:00"));
+    return { error_response: { code: 15, sub_code: "isv.insufficient-permission" } };
+  });
+  const kept: Record<string, unknown>[] = [];
+  const tally = await readAliExpress(
+    list({ variants: [], orders: ["8300000000035678"], around: ["8300000000035678"] }),
+    app,
+    "uso",
+    (_quotes, orders) => {
+      kept.push(...orders as Record<string, unknown>[]);
+      return Promise.resolve();
+    },
+    request,
+    {
+      gap: 0,
+      pause: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    },
+  );
+  assertEquals([tally.failed, waits], [0, [1500, 3000, 4500]]);
+  assertEquals(kept.some((order) => order.family), true);
 });

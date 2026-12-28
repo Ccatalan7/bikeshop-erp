@@ -20,6 +20,7 @@ import '../models/stock_need_copy.dart';
 import '../services/ali_account_service.dart';
 import '../services/stock_needs_controller.dart';
 import 'ali_account_strip.dart';
+import 'ali_purchase_dialog.dart';
 import 'stock_cart_add.dart';
 import 'stock_controls.dart';
 import 'stock_order_panel.dart';
@@ -53,8 +54,17 @@ class StockCartView extends StatelessWidget {
     }
   }
 
-  void _openBudget(BuildContext context) {
-    const route = '/accounting/available';
+  /// Una compra ya hecha, por su número.
+  Future<void> _follow(BuildContext context) async {
+    final id = await showAliPurchaseDialog(context, service: ali?.service);
+    if (id == null || !context.mounted) return;
+    _openPage(context, '/purchases/box/$id');
+  }
+
+  void _openBudget(BuildContext context) =>
+      _openPage(context, '/accounting/available');
+
+  void _openPage(BuildContext context, String route) {
     final spaces = context.read<WorkspaceManager?>();
     if (spaces != null) {
       unawaited(spaces.pushActiveWorkspace<void>(route));
@@ -233,6 +243,11 @@ class StockCartView extends StatelessWidget {
                                     touch: touch,
                                     onPressed: () => addToStockCart(
                                         context, controller, order.supplierId)),
+                                if (phone && ali != null)
+                                  _Follow(
+                                      controller: ali!,
+                                      onPressed: () =>
+                                          unawaited(_follow(context))),
                               ])),
                         if (phone) Padding(padding: pad, child: summary),
                       ])),
@@ -358,6 +373,18 @@ class StockCartView extends StatelessWidget {
         Text(
             '${order.count} ${order.count == 1 ? 'producto' : 'productos'} · ${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
             style: TextStyle(color: scheme.onSurfaceVariant)),
+        // El precio oficial no trae lo que AliExpress descuenta al pagar: el
+        // total ya cuenta con lo habitual, y aquí se ve cuánto pesa.
+        if (order.payableWithoutDiscount case final full? when order.hasTotal)
+          Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                const Expanded(child: Text('Sin el descuento habitual')),
+                Text(_money(full),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()])),
+              ])),
         if (ali case final ali?)
           _PricesRead(controller: ali)
         else
@@ -424,6 +451,10 @@ class StockCartView extends StatelessWidget {
             touch: MediaQuery.sizeOf(context).width < 900,
             onPressed: _busy ? null : () => ordered(order)),
       ],
+      if (!phone)
+        if (ali case final ali?)
+          _Follow(
+              controller: ali, onPressed: () => unawaited(_follow(context))),
       if (!phone && open.isNotEmpty) ...[
         const SizedBox(height: 20),
         const Text('Abrir en AliExpress',
@@ -544,6 +575,28 @@ class _PricesRead extends StatelessWidget {
                       onPressed: () => _read(context))),
         ]);
       });
+}
+
+/// Traer una compra ya hecha en AliExpress. Sólo con la cuenta conectada.
+class _Follow extends StatelessWidget {
+  const _Follow({required this.controller, required this.onPressed});
+  final AliAccountController controller;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) =>
+          controller.account?.state == AliAccountState.active
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Center(
+                      child: StockLink(
+                          key: const ValueKey('ali-purchase'),
+                          label: 'Traer una compra',
+                          touch: MediaQuery.sizeOf(context).width < 900,
+                          onPressed: onPressed)))
+              : const SizedBox.shrink());
 }
 
 class _Columns extends StatelessWidget {
@@ -873,10 +926,14 @@ class _CartItem extends StatelessWidget {
         if (offer.packInDoubt) const Text('Revisar cuántas trae'),
         if (offer.unitCostFor(row.line.quantity) case final today?)
           Text('Hoy ${each(today)}'),
+        if (offer.listUnitCostFor(row.line.quantity) case final full?)
+          Text('Sin el descuento habitual ${each(full)}'),
         if (offer.shippingCost case final shipping?)
-          Text(shipping <= 0
-              ? 'Envío incluido'
-              : 'Envío ${jobStepMoney(shipping)}'),
+          Text(offer.freeOver != null
+              ? 'Envío gratis desde ${jobStepMoney(offer.freeOver!)}'
+              : shipping <= 0
+                  ? 'Envío incluido'
+                  : 'Envío ${jobStepMoney(shipping)}'),
       ],
       if (offer.paid case final paid?)
         Text([

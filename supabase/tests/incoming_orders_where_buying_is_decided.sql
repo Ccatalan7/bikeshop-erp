@@ -80,13 +80,15 @@ select is((select string_agg(coalesce(i->>'orderNumber', '-') || ' ' || (i->>'st
      from viene, jsonb_array_elements(r->'items') with ordinality as e(i, ord)),
   '9002 arrived, FC-7 ordered, 9001 shipping, 9003 ordered, - shipping',
   'primero lo que está en el local sin ingresar, después lo demás y al final los bultos sin pedido');
-select is((select (r#>'{items,2}') - 'entityId' - 'orderedOn' - 'shippedOn' from viene),
+select is((select (r#>'{items,2}') - 'entityId' - 'orderedOn' - 'shippedOn' - 'expectedOn' - 'expectedBy' from viene),
   jsonb_build_object('supplierName', 'Valle', 'orderNumber', '9001', 'state', 'shipping', 'arrivedOn', null,
     'carrier', 'Transporte Prueba', 'freightNumber', '285000001', 'freightDue', 9000, 'total', 50000.00,
     'purchaseRegistered', false, 'noNewsForAMonth', false, 'linesComplete', true, 'lineCount', 2,
     'lines', jsonb_build_array('10 × Viene cadena 6 vel · stock hoy 0 · $2.990 neto c/u',
                                '50 × CABLE SIN FICHA · sin ficha en el ERP · $120 neto c/u')),
   'cada pedido con lo que cobra el transporte y sus líneas escritas');
+select is((select array_agg(jsonb_typeof(i->'expectedOn') || ' ' || jsonb_typeof(i->'expectedBy') order by ord) from viene, jsonb_array_elements(r->'items') with ordinality as e(i, ord)),
+  array['null null', 'string string', 'string string', 'string string', 'null null'], 'y cuándo llega el que todavía no está aquí');
 select is((select (r->'items'->3->>'noNewsForAMonth') from viene), 'true', 'un pedido viejo sin señales lo dice');
 select is((select (r->>'totalMatches') || ' ' || (r->>'hasMore') from viene), '5 false', 'y cuántos son');
 select is(public.assistant_list_incoming_orders_v1(2)->>'hasMore', 'true', 'con tope, avisa que hay más');

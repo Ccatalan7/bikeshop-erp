@@ -139,10 +139,12 @@ String? aliPacks(AliOffer offer, int quantity) {
 }
 
 /// `14 %`: cuánto subió o bajó desde la última compra. Nada si casi no se
-/// movió. Hacia dónde lo dice la flecha.
+/// movió, y con un descuento estimado eso es menos de 15 %: el de cada compra se
+/// mueve así de por sí. Hacia dónde lo dice la flecha.
 String? aliChange(AliOffer offer, int quantity) {
   final change = offer.changeFor(quantity);
-  if (change == null || change.abs() < 0.03) return null;
+  final still = offer.listCost == null ? 0.03 : 0.15;
+  if (change == null || change.abs() < still) return null;
   return '${(change.abs() * 100).round()} %';
 }
 

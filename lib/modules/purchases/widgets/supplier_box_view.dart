@@ -59,7 +59,6 @@ class SupplierBoxView extends StatefulWidget {
   /// En el escritorio, el título con su flecha.
   final Widget? header;
 
-  static const double maxWidth = 760;
   static const double paperWidth = 372;
   static const double wideMin = 700;
   static const double sideMin = 1000;
@@ -186,22 +185,14 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
     final box = _controller.box;
     if (box == null) return _waiting(context);
     final top = widget.header == null ? 10.0 : 0.0;
-    Widget page(List<Widget> children, {double? maxWidth}) => ListView(
+    Widget page(List<Widget> children) => ListView(
           controller: _scroll,
           padding: EdgeInsets.fromLTRB(side, top, side, wide ? 32 : 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: maxWidth ?? SupplierBoxView.maxWidth,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
           ],
         );
@@ -230,14 +221,7 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: SupplierBoxView.maxWidth + side,
-            ),
-            child: page(_lines(box, touch: false)),
-          ),
-        ),
+        Expanded(child: page(_lines(box, touch: false))),
         // El papel sigue a la vista mientras se baja por la lista.
         SizedBox(
           width: SupplierBoxView.paperWidth + side,
@@ -285,7 +269,16 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
     final units = lines.fold(0, (sum, line) => sum + line.quantity);
     return [
       AISurfaceTitle(
-        title: supplierBoxOrdered(box, now: _controller.now),
+        title: [
+          supplierBoxOrdered(box, now: _controller.now),
+          if (supplierBoxArrives(
+            on: box.arrivesOn,
+            lateDays: box.lateDays,
+            now: _controller.now,
+          )
+              case final arrives?)
+            arrives,
+        ].join(' · '),
         trailing: supplierBoxUnits(units),
       ),
       StockCartProposals.box(
@@ -320,7 +313,11 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
   }
 
   List<Widget> _document() => [
-        const AISurfaceTitle(title: 'Lo que dice el papel'),
+        AISurfaceTitle(
+          title: _controller.box?.isOnline == true
+              ? 'La compra'
+              : 'Lo que dice el papel',
+        ),
         SupplierBoxPaperCard(
           key: _paper,
           controller: _controller,
@@ -331,7 +328,10 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
   // ── Lo que dejó ───────────────────────────────────────────────────────────
 
   List<Widget> _result(SupplierBoxEntered entered, {required bool touch}) => [
-        SupplierBoxEnteredCard(entered: entered),
+        SupplierBoxEnteredCard(
+          entered: entered,
+          online: _controller.box?.isOnline == true,
+        ),
         if (_controller.jobs case final jobs when jobs.isNotEmpty) ...[
           AISurfaceTitle(title: 'Esperaban esto', trailing: '${jobs.length}'),
           AISurface.rows(children: [

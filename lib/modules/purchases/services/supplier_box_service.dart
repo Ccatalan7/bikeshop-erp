@@ -23,10 +23,14 @@ class SupplierBoxService {
         params: {'p_order_id': orderId},
       ));
 
-  /// Las que ya están en el taller y nadie ha ingresado.
-  Future<List<SupplierBoxArrived>> arrived() async =>
-      SupplierBoxArrived.listFrom(
-          await _supabase.rpc<Object?>('supplier_orders_in_transit_v1'));
+  /// Las que ya están en el taller sin ingresar, y lo que viene en camino.
+  Future<SupplierBoxes> waiting() async {
+    final raw = await _supabase.rpc<Object?>('supplier_orders_in_transit_v1');
+    return (
+      here: SupplierBoxArrived.listFrom(raw),
+      coming: SupplierBoxComing.listFrom(raw),
+    );
+  }
 
   /// Los productos del catálogo que calzan con esas palabras.
   Future<List<SupplierBoxProduct>> products(String text) async =>
@@ -34,6 +38,14 @@ class SupplierBoxService {
         'supplier_box_products_v1',
         params: {'p_text': text},
       ));
+
+  /// Dice qué trae cada paquete de una línea (`supplier_order_pack_v1`,
+  /// 20261228220000). La próxima compra de esa variante ya lo trae.
+  Future<void> pack(String lineId, List<SupplierPackPart> parts) =>
+      _supabase.rpc<void>('supplier_order_pack_v1', params: {
+        'p_line_id': lineId,
+        'p_parts': [for (final part in parts) part.toMap()],
+      });
 
   /// Los trabajos que esperaban algo de lo que llegó en esa compra.
   Future<List<SupplierBoxJob>> jobs(String purchaseId) async =>

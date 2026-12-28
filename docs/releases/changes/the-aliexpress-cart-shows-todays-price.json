@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "the-aliexpress-cart-shows-todays-price",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "El carro de AliExpress usa los precios de hoy",
+  "summary": "El costo de cada cosa era el de la última compra. Ahora es el de hoy, con cuánto subió o bajó desde entonces, y dice lo que ya no tiene stock.",
+  "items": [
+    "El total cuenta paquetes enteros, el envío y el descuento que AliExpress suele hacer al pagar, y dice cuánto sería sin él."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "cc78e3709ef817406f0c891f0b3876a612df0066f03e814cd2fb7fa1b007e30e"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "d93d4810ca4b5dc77fe0dc233c365648a2e1df58775590615dc8cf8b0933c5aa"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "c24021dfaa0c73ef41216d4d597ec4ea0ffdb36188211e2bf6a5cf898a2f73e0"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "9511f2dd59b3f4dc6316493898711359584a2af143ae27da0302cce33ad6406d"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "ac5cab66ab801adf85d0f004738bb42ac8c2cf8625349cab5de57420d653d9a2"
+    }
+  ]
+}

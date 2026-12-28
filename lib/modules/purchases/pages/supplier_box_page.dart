@@ -19,6 +19,7 @@ import '../models/supplier_box.dart';
 import '../models/supplier_box_copy.dart';
 import '../services/supplier_box_controller.dart';
 import '../widgets/supplier_box_product_sheet.dart';
+import '../widgets/supplier_pack_sheet.dart';
 import '../widgets/supplier_box_view.dart';
 
 /// Compras › Llegó la caja: lo que se pidió, revisado contra lo que viene.
@@ -90,30 +91,79 @@ class _SupplierBoxPageState extends State<SupplierBoxPage> {
   /// próxima que falte.
   Future<void> _choose(SupplierBoxLine line) async {
     final box = _controller.box;
-    if (box == null) return;
+    if (box == null || _controller.isPacking) return;
     final chain = _controller.pending == SupplierBoxPending.product;
-    final choice = await showSupplierBoxProductSheet(
-      context,
-      line: line,
-      unitCost: box.unitCostOf(line),
-      current: _controller.productOf(line),
-      onSearch: _controller.search,
-    );
-    if (!mounted || choice == null) return;
-    switch (choice) {
-      case SupplierBoxPick(:final product):
-        _controller.setProduct(line, product);
-      case SupplierBoxWithoutCard():
-        _controller.setLoose(line);
-      case SupplierBoxCreate():
-        final product = await _create(box, line);
-        if (!mounted || product == null) return;
-        _controller.setProduct(line, product);
+    if (line.pack != null && _controller.productOf(line) != null) {
+      final parts = await showSupplierPackSheet(
+        context,
+        box: box,
+        line: line,
+        onFind: () => _find(box, line),
+      );
+      if (!mounted || parts == null) return;
+      await _pack(line, parts);
+      return;
     }
+    final choice = await _ask(box, line);
+    if (!mounted || choice == null) return;
+    if (choice is SupplierBoxWithoutCard) {
+      _controller.setLoose(line);
+    } else {
+      final product = await _productFor(choice, box, line);
+      if (!mounted || product == null) return;
+      if (line.pack == null) {
+        _controller.setProduct(line, product);
+      } else if (!await _pack(line, [
+        SupplierPackPart(product: product, units: line.units ?? 1),
+      ])) {
+        return;
+      }
+    }
+    if (!mounted) return;
     final next = _controller.pendingLine;
     if (chain && next != null && _controller.needsProduct(next)) {
       await _choose(next);
     }
+  }
+
+  Future<SupplierBoxChoice?> _ask(SupplierBox box, SupplierBoxLine line) =>
+      showSupplierBoxProductSheet(
+        context,
+        box: box,
+        line: line,
+        current: line.pack == null ? _controller.productOf(line) : null,
+        onSearch: _controller.search,
+      );
+
+  Future<SupplierBoxProduct?> _productFor(
+    SupplierBoxChoice choice,
+    SupplierBox box,
+    SupplierBoxLine line,
+  ) async =>
+      switch (choice) {
+        SupplierBoxPick(:final product) => product,
+        SupplierBoxCreate() => await _create(box, line),
+        SupplierBoxWithoutCard() => null,
+      };
+
+  /// Un producto para lo que trae el paquete.
+  Future<SupplierBoxProduct?> _find(
+    SupplierBox box,
+    SupplierBoxLine line,
+  ) async {
+    final choice = await _ask(box, line);
+    if (!mounted || choice == null) return null;
+    return _productFor(choice, box, line);
+  }
+
+  Future<bool> _pack(SupplierBoxLine line, List<SupplierPackPart> parts) async {
+    final saved = await _controller.setPack(line, parts);
+    if (!saved && mounted) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('No se guardó')));
+    }
+    return saved;
   }
 
   /// Deja escrito el reclamo en el chat del proveedor. Lo manda una persona.
@@ -156,7 +206,9 @@ class _SupplierBoxPageState extends State<SupplierBoxPage> {
     String? createdId;
     await showProductEditorDialog(
       context: context,
-      initialName: line.description,
+      initialName: supplierBoxLineName(line),
+      // La base la copia a lo nuestro al guardar el producto (20261205084500).
+      initialImageUrl: line.photoUrl,
       initialSupplierCode: line.code,
       initialCost: cost > 0 ? cost.toDouble() : null,
       initialSupplierId: box.supplierId,

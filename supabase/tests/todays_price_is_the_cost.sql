@@ -185,13 +185,60 @@ rollback to savepoint sin_proveedor;
 create temporary table dice on commit drop as
   select i from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') i;
 select is((select max((i ->> 'mustOrderNet')::numeric) from dice), round(pg_temp.total()), 'y el asistente también');
-select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con envío: % de 4, antes 1400 cada una y hoy 1375, llegaría entre el __-__ y el __-__%'
+select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío: % de 4, antes 1400 cada una y hoy 1375, llegaría entre el __-__ y el __-__%'
              from dice where i ->> 'need' = 'Pastillas de disco B01'), 'el asistente dice de dónde sale');
 select ok((select max(octet_length(i ->> 'detail')) < 1536 from dice), 'dentro de lo que el asistente puede leer');
 select is((select p ->> 'cost' from jsonb_array_elements(public.stock_needs_v1() -> 'needs') n, jsonb_array_elements(n -> 'products') p
             where n ->> 'key' = 'pastillas:b01'), '1375.00', 'la ficha de la lista trae el mismo costo');
 select public.stock_cart_save_v1(jsonb_build_object('kind', 'need', 'supplier_id', pg_temp.i(21), 'product_id', pg_temp.i(31), 'need_key', 'pastillas:b01', 'quantity', 7));
 select is(public.stock_needs_v1() #> '{cart,0,buy,ali,pack_cost}', '5000'::jsonb, 'y la línea que dejó el equipo en el carro');
+
+-- Lo que cobra de verdad (20261228210000): el precio oficial con IVA, menos lo que
+-- esa cuenta suele obtener al pagar.
+savepoint de_verdad;
+create function pg_temp.pedido(n integer, p_day date, p_sale numeric, p_discount numeric, p_paid numeric, p_shop integer default 1) returns void language sql as $$
+  insert into public.aliexpress_orders (tenant_id, order_id, status, created_text, currency, lines)
+  values (pg_temp.i(p_shop), '82' || lpad(n::text, 14, '0'), 'FINISH', p_day::text || ' 08:00:21', 'CLP',
+          jsonb_build_array(jsonb_build_object('sale', p_sale, 'discount', p_discount, 'paid', p_paid)))
+$$;
+select pg_temp.pedido(1, current_date - 30, 10000, 3000, 8330), pg_temp.pedido(2, current_date - 60, 20000, 2000, 21420);
+select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0::numeric, 'con dos pedidos no se sabe cuánto suele descontar');
+select pg_temp.pedido(3, current_date - 90, 10000, 5000, 5950);
+select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.25, 'con tres, lo descontado sobre lo que valían: pesa más el más grande');
+select pg_temp.pedido(4, current_date - 400, 90000, 0, 107100), pg_temp.pedido(5, current_date - 20, 50000, null, 59500), pg_temp.pedido(6, current_date - 20, 50000, 0, 0);
+select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.25, 'no cuentan el de hace más de un año, el que no lo dice ni el que no se pagó');
+select is(public.aliexpress_discount_internal(pg_temp.i(2)), 0::numeric, 'ni los de otro taller');
+savepoint exagerado;
+select pg_temp.pedido(7, current_date - 10, 900000, 800000, 119000);
+select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.5, 'y nunca más de la mitad');
+rollback to savepoint exagerado;
+-- El envío es gratis desde un monto por compra completa; el IVA se suma antes de descontar.
+update public.aliexpress_quotes set price_has_tax = false, shipping = 2700, shipping_has_tax = null, free_over = 9000 where tenant_id = pg_temp.i(1) and sku_id = '222';
+select is((pg_temp.compra('pastillas:b01') -> 'ali') - 'read_at' - 'arrives_from' - 'arrives_to' - 'bought_on',
+  '{"state":"ok","item_id":"1005000000000222","sku_id":"222","units":4,"pack_cost":4463,"list_cost":5950,"shipping_cost":0,"free_over":9000,"stock":50,"unit_cost":1115.75,"paid":1400}'::jsonb,
+  'lo que se pagaría, lo que sería sin descuento y desde cuánto no hay envío');
+select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 7), 8926::numeric, 'el pedido suma lo que se pagaría');
+select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío, menos el 25 % que suele descontar al pagar: % de 4, antes 1400 cada una y hoy 1116 (sin ese descuento, 1488), llegaría%'
+             from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') i where i ->> 'need' = 'Pastillas de disco B01'),
+  'y el asistente dice las dos cifras');
+rollback to savepoint de_verdad;
+
+-- El precio de cada día queda guardado: uno por día y por variante.
+create function pg_temp.dias() returns text language sql as $$
+  select string_agg(d.day - current_date || ':' || coalesce(d.price::text, '-') || ':' || d.state, ' ' order by d.day)
+    from public.aliexpress_price_days d where d.tenant_id = pg_temp.i(1) and d.sku_id = '222'
+$$;
+savepoint por_dia;
+update public.aliexpress_quotes set price = 5200, read_at = (current_date - 1 + time '15:00') at time zone 'America/Santiago' where tenant_id = pg_temp.i(1) and sku_id = '222';
+update public.aliexpress_quotes set price = 5100, read_at = (current_date + time '09:00') at time zone 'America/Santiago' where tenant_id = pg_temp.i(1) and sku_id = '222';
+update public.aliexpress_quotes set price = 4900, read_at = (current_date + time '19:00') at time zone 'America/Santiago' where tenant_id = pg_temp.i(1) and sku_id = '222';
+select is(pg_temp.dias(), '-1:5200:ok 0:4900:ok', 'el último de cada día');
+update public.aliexpress_quotes set error = 'timeout', failed_at = now(), price = 1 where tenant_id = pg_temp.i(1) and sku_id = '222';
+select is(pg_temp.dias(), '-1:5200:ok 0:4900:ok', 'una lectura que falló no cambia el del día');
+rollback to savepoint por_dia;
+select ok(not exists (select from unnest(array['anon', 'authenticated']) r where has_table_privilege(r, 'public.aliexpress_price_days', 'select'))
+  and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['public.aliexpress_discount_internal(uuid)', 'public.keep_aliexpress_price_day_internal()']) f
+                   where has_function_privilege(r, f, 'execute')), 'nadie lo mira ni lo llama directo');
 
 -- La propuesta sin tocar se encarga tal cual: la base la compara con la suya.
 savepoint encargo;

@@ -1,8 +1,9 @@
 # AliExpress por la vía oficial
 
 La cuenta con que el taller compra en AliExpress, autorizada para que el ERP lea
-precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
-(`20261228070000` a `20261228100000`, `20261228140000` y `20261228150000`).
+precios, stock, envío y pedidos sin abrir páginas, y para que lo comprado entre solo.
+Desde el 2026-12-28 (`20261228070000` a `20261228100000`, `20261228140000`,
+`20261228150000` y `20261228210000` a `20261228230000`).
 
 ## Lo que no se mueve
 
@@ -14,8 +15,8 @@ precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
   carros del mismo día, si sale igual que comprando en la página con sus ofertas.
 - **Un número que no se entiende queda sin respuesta, nunca en cero.** Un envío que
   no se pudo leer no es envío gratis.
-- Lo leído son precios de otro: la compra contable, la recepción y el stock siguen
-  en su lugar de siempre.
+- Lo leído no toca la contabilidad ni el stock. La compra, su pago y la mercadería
+  entran cuando una persona revisa la caja y toca «Ingresar».
 
 ## La cuenta
 
@@ -55,6 +56,69 @@ precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
 - `aliexpress_prices_v1` entrega el costo puesto acá por unidad del taller: paquetes,
   envío e IVA si la vía oficial dice que falta. Si no lo dice, `tax` queda sin respuesta.
 
+## Lo comprado entra solo
+
+Nadie copia números ni arma la compra. Del pedido a la caja lista para ingresar:
+
+1. **Un número basta.** Llega por el aviso de AliExpress (`aliexpress-notices`), por un
+   correo suyo, al abrir un pedido en el navegador del ERP o pegándolo en el carro
+   («Traer una compra»). `aliexpress_own_numbers_internal` reconoce los de la cuenta: los
+   últimos cuatro dígitos de un pedido son los de quien compra, y así una publicación no
+   se confunde con un pedido.
+2. **Los demás se encuentran.** AliExpress parte una compra en un pedido por vendedor.
+   Los de una misma compra comparten el segundo en que se crearon y tienen números
+   vecinos (de diez mil en diez mil): `lookAround` los busca y para tras ocho vacíos.
+3. **Queda una compra** (`aliexpress_purchases_settle_internal`): `supplier_orders` de
+   origen `portal`, con el nombre que ya usaba el taller (`AE131126`, y `-2` la segunda
+   del día), pagada, con todo lo que se pagó repartido en sus líneas. La que alguien ya
+   registró a mano se une a su factura, y lo que se pagó y no quedó en ella aparece
+   aparte para ingresarlo.
+4. **Cada línea trae su producto.** Lo dice la última vez que se ingresó esa variante.
+   Un paquete puede traer varias o dos productos distintos (delantero y trasero).
+5. **Va en camino y llega** con lo que dice el transporte, y entra por «Llegó la caja»
+   (`supplier-box-contract.md`) con su pago del día de la compra.
+
+La lectura se repite cada seis horas mientras algo viaja, y al tiro si hay un aviso.
+Un pedido anulado por el vendedor sale de la compra; si se anulan todos, se cierra.
+
+### Lo que nunca se había comprado
+
+Al terminar una lectura, `aliexpress-catalog` le pasa a Claude las variantes sin
+producto (`aliexpress_items_to_name_internal`): foto, variante, título en inglés y
+precio, con los nombres del catálogo y cómo se recibieron otras. Usa el modelo de
+`product_sheet_read`. `save_aliexpress_item_names` guarda qué producto es, cuántas trae
+el paquete y con qué nombre crearlo.
+
+- **Lo seguro queda puesto y «Por confirmar».** Marcar la línea es confirmarlo. Lo
+  dudoso no se pone: sale primero al elegir.
+- **No enseña la variante hasta que una persona la ingresa** (`source.guess`), ni se usa
+  su precio. En una compra ya registrada sólo vale si ese producto está en su factura.
+- Medido el 2026-12-28 con las 27 variantes ya compradas, sin decirle las respuestas:
+  las que dio por seguras estaban todas bien. Una parecía un error y no lo era: ese
+  asiento estaba dos veces en el catálogo, y lo vio por lo que dice en la foto.
+- Se intenta tres veces y sólo cuando falta algo: mandar el catálogo cuesta.
+
+### Los avisos
+
+En la consola, *Webhooks*: tipos 51 y 53 a `…/functions/v1/aliexpress-notices`.
+
+- La firma va en `Authorization`: HMAC-SHA256 de la clave de la aplicación más el cuerpo
+  tal como llega, con el secreto, en hexadecimal.
+- Hay que contestar 200 en menos de medio segundo; si no, reintenta doce veces cada
+  media hora, y si falla más de la mitad deja de avisar. Por eso primero se contesta y
+  después se anota.
+- Es una dirección por aplicación. *API Push Log* muestra cada entrega.
+- **Falta verlo con una compra hecha a mano**: la documentación habla de pedidos creados
+  por la vía oficial. Mientras no se compruebe, el navegador y «Traer una compra» son el
+  segundo camino.
+
+### Lo que no hay
+
+La vía oficial no lista pedidos. `aliexpress.ds.commissionorder.listbyindex` existe, pero
+con esta aplicación contesta siempre que se pasó del límite, y es sólo para los que
+pagan comisión. Tampoco dice seguidores del vendedor, Combo Ahorro, SuperOfertas ni
+monedas.
+
 ## El precio de hoy es el costo
 
 Apagado hasta comparar las primeras lecturas con lo que cobra la página.
@@ -91,7 +155,16 @@ cualquier otro valor lo apaga, sin publicar la app.
   publicación ya no está y `602`, que no la venden a Chile.
 - `shipping_fee_cent` viene en la moneda y no en centavos. El peso chileno no tiene
   decimales: ahí todo punto o coma es de miles.
-- Los descuentos y combos de la página no aparecen en el precio oficial.
+- Los descuentos y combos de la página no aparecen en el precio oficial. El que hace al
+  pagar se mide con lo ya comprado (`20261228210000`).
+- Más de unas cinco llamadas por segundo contestan `AppApiCallLimit`: van cada 200 ms y
+  se reintentan. Un envío que no se lee (`508`) se vuelve a pedir; mientras, vale el
+  último que se supo.
+- La hora de creación de un pedido es la de China, sin decirlo; la del pago trae su zona.
+- `end_reason: CANCELED` sale también en pedidos entregados. Anulado es el que terminó sin
+  haber salido nunca.
+- Los nombres en español son una traducción mala («auriculares» por un juego de
+  dirección). El de un pedido viene en inglés.
 - La forma de cada primera respuesta queda en el registro de `aliexpress-catalog`
   («shape»): claves, tipos y cifras cortas, sin lo que dice la publicación ni el pedido.
 
@@ -109,6 +182,8 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 ## Pruebas
 
 `supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`,
-`todays_price_is_the_cost.sql`, `stock_cart.sql`; `_shared/aliexpress_connection_test.ts`,
-`aliexpress_catalog_test.ts`; `test/widget/ali_account_strip_test.dart`,
+`todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
+`what_never_was_bought_gets_its_name.sql`; `_shared/aliexpress_connection_test.ts`,
+`aliexpress_catalog_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
+`test/widget/ali_account_strip_test.dart`, `ali_purchase_dialog_test.dart`,
 `stock_cart_page_test.dart`, `test/unit/ali_offer_test.dart`, `stock_cart_test.dart`.

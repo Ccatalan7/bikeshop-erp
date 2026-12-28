@@ -115,6 +115,9 @@ class ProductFormPage extends StatefulWidget {
   final double? initialCost;
   final String? initialSupplierId;
 
+  /// La foto de la publicación en que se compró.
+  final String? initialImageUrl;
+
   /// La marca con la que nace un producto nuevo: «Nuevo producto» desde la
   /// página de una marca (2026-11-15) lo crea ya con ella.
   final String? initialBrandId;
@@ -136,6 +139,7 @@ class ProductFormPage extends StatefulWidget {
     this.initialSupplierCode,
     this.initialCost,
     this.initialSupplierId,
+    this.initialImageUrl,
     this.initialBrandId,
     this.onSaved,
   });
@@ -845,6 +849,8 @@ class _ProductFormPageState extends State<ProductFormPage>
     if (cost != null && cost > 0) {
       _costController.text = cost.toStringAsFixed(0);
     }
+    final image = widget.initialImageUrl?.trim() ?? '';
+    if (image.isNotEmpty) _imageUrl = image;
     // La marca se resuelve por id cuando `_loadBrands` termina, que corre
     // justo después de la semilla.
     final brandId = widget.initialBrandId?.trim() ?? '';

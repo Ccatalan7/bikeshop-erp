@@ -11,6 +11,8 @@ import '../../ai_assistant/widgets/ai_row_button.dart';
 import '../../inventory/widgets/stock_count_parts.dart' show StockCountPhoto;
 import '../models/supplier_box.dart';
 import '../models/supplier_box_copy.dart';
+import 'supplier_pack_sheet.dart'
+    show SupplierListingFacts, SupplierListingPhoto;
 
 /// Lo que se resolvió de una línea.
 sealed class SupplierBoxChoice {
@@ -41,16 +43,16 @@ typedef SupplierBoxSearch = Future<List<SupplierBoxProduct>> Function(
 /// escritorio va al centro.
 Future<SupplierBoxChoice?> showSupplierBoxProductSheet(
   BuildContext context, {
+  required SupplierBox box,
   required SupplierBoxLine line,
-  required int unitCost,
   required SupplierBoxSearch onSearch,
   SupplierBoxProduct? current,
 }) {
   final size = MediaQuery.sizeOf(context);
   final wide = size.width >= 700;
   Widget sheet(BuildContext context) => SupplierBoxProductSheet(
+        box: box,
         line: line,
-        unitCost: unitCost,
         current: current,
         onSearch: onSearch,
         touch: !wide,
@@ -96,8 +98,8 @@ Future<SupplierBoxChoice?> showSupplierBoxProductSheet(
 class SupplierBoxProductSheet extends StatefulWidget {
   const SupplierBoxProductSheet({
     super.key,
+    required this.box,
     required this.line,
-    required this.unitCost,
     required this.onSearch,
     required this.touch,
     required this.onChoice,
@@ -105,8 +107,8 @@ class SupplierBoxProductSheet extends StatefulWidget {
     this.current,
   });
 
+  final SupplierBox box;
   final SupplierBoxLine line;
-  final int unitCost;
 
   /// El que tiene puesto, si ya tiene.
   final SupplierBoxProduct? current;
@@ -185,6 +187,7 @@ class _SupplierBoxProductSheetState extends State<SupplierBoxProductSheet> {
     final scheme = Theme.of(context).colorScheme;
     final line = widget.line;
     final current = widget.current;
+    final unitCost = widget.box.unitCostOf(line);
     final candidates = [
       for (final product in line.candidates)
         if (product.id != current?.id) product,
@@ -197,44 +200,60 @@ class _SupplierBoxProductSheetState extends State<SupplierBoxProductSheet> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (line.pack != null) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SupplierListingPhoto(url: line.photoUrl, size: 84),
+                ),
+                const SizedBox(width: 14),
+              ],
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          line.description,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 17.5,
-                            height: 1.24,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: scheme.onSurface,
-                          ),
+                  child: line.pack != null
+                      ? SupplierListingFacts(
+                          box: widget.box,
+                          line: line,
+                          touch: widget.touch,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                line.description,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 17.5,
+                                  height: 1.24,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                supplierBoxUnits(line.quantity),
+                                if (unitCost > 0)
+                                  '${cashMoney(unitCost)} '
+                                      '${widget.box.noTax ? '' : 'neto '}cada una',
+                                if (line.code case final code?) 'código $code',
+                              ].join(' · '),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.35,
+                                color: scheme.onSurfaceVariant,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          supplierBoxUnits(line.quantity),
-                          if (widget.unitCost > 0)
-                            '${cashMoney(widget.unitCost)} neto cada una',
-                          if (line.code case final code?) 'código $code',
-                        ].join(' · '),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.35,
-                          color: scheme.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
               SizedBox.square(

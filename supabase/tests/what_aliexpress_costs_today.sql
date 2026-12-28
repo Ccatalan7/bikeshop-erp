@@ -100,7 +100,7 @@ update public.aliexpress_reads set ticket_hash = encode(extensions.digest('bolet
  where tenant_id = '9f228080-0000-4000-8000-000000000001';
 select is(public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'otro'), null, 'un boleto cualquiera no vale');
 create temporary table lectura on commit drop as select public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'boleto') as r;
-select is((select r - 'run' - 'variants' from lectura),
+select is((select r - 'run' - 'variants' - 'fresh' - 'around' from lectura),
   '{"country":"CL","currency":"CLP","language":"es_ES","orders":["8200000000000002","8200000000000001"]}'::jsonb, 'el suyo trae qué leer y para dónde');
 select is(public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'boleto'), null, 'una sola vez');
 
@@ -110,22 +110,20 @@ select ok(public.store_aliexpress_reading('9f228080-0000-4000-8000-000000000001'
   '[{"item_id":"1005006114758950","sku_id":"111","packs":2,"state":"ok","title":"Pastillas 4 pares","variant":"B01","currency":"CLP","price":5000,"price_has_tax":true,"stock":90,"shipping":1000,"shipping_has_tax":true,"days_min":10,"days_max":20},
     {"item_id":"1005008348621271","sku_id":"222","packs":1,"state":"ok","currency":"CLP","price":6000,"price_has_tax":false,"stock":5,"shipping":0},
     {"item_id":"1005005789807730","sku_id":"333","packs":1,"state":"ok","currency":"CLP","price":9000,"error":"freight_500"}]'::jsonb,
-  '[{"order_id":"8200000000000001","status":"FINISH","total":5724,"currency":"CLP","lines":[{"item_id":"1005008348621271","packs":1,"paid":5724}]},
+  '[{"order_id":"8200000000000001","status":"FINISH","family":true,"total":5724,"currency":"CLP","lines":[{"item_id":"1005008348621271","packs":1,"paid":5724}]},
     {"order_id":"8200000000000002","error":"order_unreadable"}]'::jsonb, false, null), 'lo leído se guarda por partes');
+
+create temporary table precios on commit drop as
+  select o.* from public.aliexpress_offers_internal('9f228080-0000-4000-8000-000000000001') o;
+select is((select unit_cost from precios where need_key = 'pastillas:b01'), 1375.00, 'dos paquetes de cuatro a $5.000 con $1.000 de envío son $1.375 cada una');
+select is((select unit_cost from precios where need_key = 'pastillas:sram'), 1785.00, 'si el IVA no viene en el precio, se suma');
+select ok((select unit_cost is null and offer ->> 'state' = 'unread' from precios where need_key = 'caliper:trasero'), 'sin el envío no hay costo por unidad');
+select is((select (offer ->> 'arrives_to')::date - (offer ->> 'arrives_from')::date from precios where need_key = 'pastillas:b01'), 10, 'y cuándo llegaría');
+select ok((select (offer ->> 'pack_in_doubt')::boolean from precios where need_key = 'pastillas:sram'), 'el paquete dudoso queda a la vista');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"9f228080-0001-4000-8000-000000000001"}', true);
-create temporary table precios on commit drop as select public.aliexpress_prices_v1() as r;
-select is((select r #>> '{connection,state}' from precios), 'active', 'el equipo ve la conexión');
-select is((select (v ->> 'unit_cost')::numeric from precios, jsonb_array_elements(r -> 'variants') v where v ->> 'need' = 'pastillas:b01'),
-  1375.00, 'dos paquetes de cuatro a $5.000 con $1.000 de envío son $1.375 cada una');
-select is((select (v ->> 'unit_cost')::numeric from precios, jsonb_array_elements(r -> 'variants') v where v ->> 'need' = 'pastillas:sram'),
-  1785.00, 'si el IVA no viene en el precio, se suma');
-select ok((select not (v ? 'unit_cost') and (v ->> 'price')::numeric = 9000 from precios, jsonb_array_elements(r -> 'variants') v where v ->> 'need' = 'caliper:trasero'),
-  'sin el envío no hay costo por unidad');
-select is((select (v ->> 'arrives_to')::date - (v ->> 'arrives_from')::date from precios, jsonb_array_elements(r -> 'variants') v where v ->> 'need' = 'pastillas:b01'),
-  10, 'y cuándo llegaría');
-select ok((select (v ->> 'pack_in_doubt')::boolean from precios, jsonb_array_elements(r -> 'variants') v where v ->> 'need' = 'pastillas:sram'), 'el paquete dudoso queda a la vista');
+select is(public.aliexpress_connection_v1() ->> 'state', 'active', 'el equipo ve la conexión');
 select throws_ok($$select * from public.aliexpress_quotes$$, '42501', null, 'nadie mira la tabla');
 select throws_ok($$select public.redeem_aliexpress_reading('9f228080-0000-4000-8000-000000000001', 'x')$$, '42501', null, 'ni canjea un boleto');
 select is(public.refresh_aliexpress_prices_v1(), true, 'el equipo pide los de hoy');

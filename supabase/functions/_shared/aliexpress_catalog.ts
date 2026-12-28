@@ -1,6 +1,7 @@
 // Leer por la vía oficial lo que el taller ya compró en AliExpress
 // (20261228080000): la variante de siempre con su precio, stock y envío a
-// Chile, y los pedidos cuyo número conoce el ERP.
+// Chile, y los pedidos. De una compra basta un número: con él se encuentran los
+// demás (20261228220000).
 //
 // La base dice qué leer y guarda lo leído. Aquí no se decide si conviene ni se
 // compra nada. Un número que no se entiende queda sin responder: nunca cero.
@@ -246,6 +247,7 @@ export function readTracking(envelope: Row): Row[] {
       number: words(parcel.mail_no, 80),
       carrier: words(parcel.carrier_name, 120),
       eta: moment(parcel.eta_time_stamps),
+      first: steps.at(-1) ?? null,
       last: steps[0] ?? null,
       items: aliExpressList(parcel.package_item_list).slice(0, 50).map((entry) => ({
         item_id: words(entry.item_id, 30),
@@ -254,6 +256,42 @@ export function readTracking(envelope: Row): Row[] {
       })),
     };
   });
+}
+
+/**
+ * Qué es una línea del pedido: su título en español, la variante y la foto. De una
+ * publicación que ya no está queda el nombre con que se compró.
+ */
+export function describeLine(line: Row, product: Row | undefined, parcels: Row[]): Row {
+  const sku = aliExpressList(product?.ae_item_sku_info_dtos)
+    .find((entry) => words(entry.sku_id) === line.sku_id);
+  const base = (product?.ae_item_base_info_dto ?? {}) as Row;
+  const packed = parcels.flatMap((parcel) => (parcel.items ?? []) as Row[])
+    .find((entry) => entry.item_id === line.item_id && entry.variant);
+  return {
+    ...line,
+    title: words(base.subject, 300) ?? line.name,
+    variant: (sku && variantOf(sku)) ?? packed?.variant ?? null,
+    photo_url: product ? photoOf(sku ?? {}, product) : null,
+  };
+}
+
+/**
+ * Los demás pedidos de una compra. AliExpress los numera juntos, de a diez o veinte
+ * mil: se mira a cada lado hasta que varios seguidos no son de la cuenta. `look`
+ * dice si ese número es de la misma compra.
+ */
+export async function lookAround(
+  seed: string,
+  look: (orderId: string) => Promise<boolean>,
+  { step = 10_000n, quiet = 8, most = 150 } = {},
+): Promise<void> {
+  await Promise.all([-1n, 1n].map(async (side) => {
+    let misses = 0;
+    for (let turn = 1; misses < quiet && turn <= most; turn += 1) {
+      misses = await look(String(BigInt(seed) + side * step * BigInt(turn))) ? 0 : misses + 1;
+    }
+  }));
 }
 
 /**
@@ -283,7 +321,15 @@ async function each<T>(entries: T[], width: number, work: (entry: T) => Promise<
   }));
 }
 
-export type ReadingList = Place & { run: string; variants: Wanted[]; orders: string[] };
+export type ReadingList = Place & {
+  run: string;
+  variants: Wanted[];
+  orders: string[];
+  /** Los que se leen por primera vez, con la foto y la variante de cada cosa. */
+  fresh?: string[];
+  /** Uno por compra: de ahí se buscan los demás. */
+  around?: string[];
+};
 
 /**
  * La lectura entera. `keep` guarda por partes: si se corta, queda lo que
@@ -298,21 +344,31 @@ export async function readAliExpress(
   {
     deadline = Date.now() + 110_000,
     pause = (ms: number) => new Promise((go) => setTimeout(go, ms)),
+    // Cinco por segundo: con más, AliExpress corta (AppApiCallLimit).
+    gap = 200,
     look = (_method: string, _shape: unknown) => {},
   } = {},
 ): Promise<{ quotes: number; orders: number; failed: number; error: string | null }> {
   const tally = { quotes: 0, orders: 0, failed: 0, error: null as string | null };
   let stopped = false;
   const seen = new Set<string>();
+  let free = 0;
   const ask = async (method: string, params: Record<string, string>) => {
-    if (stopped || Date.now() > deadline) throw new AliExpressError("out_of_time");
-    let answer: Row;
-    try {
-      answer = await callAliExpress(method, params, app, accessToken, request);
-    } catch (error) {
-      if (!(error instanceof AliExpressError) || !error.temporary) throw error;
-      await pause(1_500);
-      answer = await callAliExpress(method, params, app, accessToken, request);
+    let answer: Row | undefined;
+    for (let turn = 1; answer === undefined; turn += 1) {
+      const now = Date.now();
+      const start = Math.max(now, free);
+      free = start + gap;
+      if (start > now) await pause(start - now);
+      if (stopped || Date.now() > deadline) throw new AliExpressError("out_of_time");
+      try {
+        answer = await callAliExpress(method, params, app, accessToken, request);
+      } catch (error) {
+        const again = error instanceof AliExpressError &&
+          (error.tooFast ? turn < 4 : error.temporary && turn < 2);
+        if (!again) throw error;
+        await pause(1_500 * turn);
+      }
     }
     if (!seen.has(method)) {
       seen.add(method);
@@ -329,6 +385,92 @@ export async function readAliExpress(
     return code;
   };
 
+  const products = new Map<string, Promise<Row>>();
+  const product = (itemId: string) => {
+    const asked = products.get(itemId) ?? ask("aliexpress.ds.product.get", {
+      product_id: itemId,
+      ship_to_country: list.country,
+      target_currency: list.currency,
+      target_language: list.language,
+    });
+    products.set(itemId, asked);
+    return asked;
+  };
+
+  // Los pedidos van primero: son pocos y alguien puede estar esperando uno.
+  const read = new Map<string, Row>();
+  const fresh = new Set(list.fresh ?? []);
+  const readOne = async (orderId: string): Promise<Row> => {
+    const order = readOrder(
+      orderId,
+      await ask("aliexpress.trade.ds.order.get", {
+        single_order_query: JSON.stringify({ order_id: orderId }),
+      }),
+    );
+    read.set(orderId, order);
+    return order;
+  };
+  /** En qué va y, la primera vez, qué es cada cosa. */
+  const finish = async (order: Row, first: boolean) => {
+    try {
+      order.packages = readTracking(
+        await ask("aliexpress.ds.order.tracking.get", {
+          ae_order_id: String(order.order_id),
+          language: "en_US",
+        }),
+      );
+    } catch (_) {
+      // Un pedido sin despachar no tiene seguimiento: el pedido vale igual.
+      order.packages = [];
+    }
+    if (first) {
+      order.lines = await Promise.all((order.lines as Row[]).map(async (line) => {
+        const seen = line.item_id ? await product(String(line.item_id)).catch(() => null) : null;
+        return describeLine(line, seen?.result as Row | undefined, order.packages as Row[]);
+      }));
+    }
+    tally.orders += 1;
+    await keep([], [order]);
+  };
+  await each(list.orders, 3, async (orderId) => {
+    try {
+      await finish(await readOne(orderId), fresh.has(orderId));
+    } catch (error) {
+      await keep([], [{ order_id: orderId, error: failure(error) }]);
+    }
+  });
+  const looked = new Set<unknown>();
+  for (const seed of list.around ?? []) {
+    const moment = read.get(seed)?.created_text;
+    if (!moment || looked.has(moment)) continue;
+    looked.add(moment);
+    let whole = true;
+    // Primero cuáles son: preguntar por uno que no es toma lo mismo que por uno que sí.
+    const found: Row[] = [];
+    await lookAround(seed, async (orderId) => {
+      try {
+        const known = read.get(orderId);
+        const order = known ?? await readOne(orderId);
+        if (!known) found.push(Object.assign(order, { neighbour: true }));
+        return order.created_text === moment;
+      } catch (error) {
+        if (error instanceof AliExpressError && error.notOurs) return false;
+        failure(error);
+        whole = false;
+        return false;
+      }
+    });
+    await each(found, 4, (order) => finish(order, true));
+    // A medias no se da por completa: la lectura siguiente los busca de nuevo.
+    if (whole) {
+      await keep(
+        [],
+        [...read.values()].filter((order) => order.created_text === moment)
+          .map((order) => ({ ...order, family: true })),
+      );
+    }
+  }
+
   const items = new Map<string, Wanted[]>();
   for (const want of list.variants) {
     items.set(want.item_id, [...(items.get(want.item_id) ?? []), want]);
@@ -337,12 +479,7 @@ export async function readAliExpress(
     let quotes: Quote[];
     try {
       quotes = readProduct(
-        await ask("aliexpress.ds.product.get", {
-          product_id: itemId,
-          ship_to_country: list.country,
-          target_currency: list.currency,
-          target_language: list.language,
-        }),
+        await product(itemId),
         wanted,
         list,
       );
@@ -352,7 +489,8 @@ export async function readAliExpress(
       return;
     }
     for (const quote of quotes) {
-      if (quote.state !== "ok" && quote.state !== "out_of_stock") continue;
+      // Agotada, el envío no importa.
+      if (quote.state !== "ok") continue;
       try {
         const freight = readFreight(
           await ask("aliexpress.ds.freight.query", {
@@ -373,38 +511,19 @@ export async function readAliExpress(
         if (currency && currency !== quote.currency) throw new AliExpressError("freight_currency");
         Object.assign(quote, shipping, state ? { state } : {});
       } catch (error) {
+        // De una publicación cotiza un envío cada tanto (508,
+        // DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT). La base conserva el último y
+        // no es una falla de la lectura.
+        if (error instanceof AliExpressError && error.code === "freight_508") {
+          quote.error = error.code;
+          continue;
+        }
         // El precio vale igual; sin el envío no hay costo puesto en Chile.
         quote.error = failure(error);
       }
     }
     tally.quotes += quotes.length;
     await keep(quotes, []);
-  });
-
-  await each(list.orders, 3, async (orderId) => {
-    try {
-      const order = readOrder(
-        orderId,
-        await ask("aliexpress.trade.ds.order.get", {
-          single_order_query: JSON.stringify({ order_id: orderId }),
-        }),
-      );
-      try {
-        order.packages = readTracking(
-          await ask("aliexpress.ds.order.tracking.get", {
-            ae_order_id: orderId,
-            language: "en_US",
-          }),
-        );
-      } catch (_) {
-        // Un pedido sin despachar no tiene seguimiento: el pedido vale igual.
-        order.packages = [];
-      }
-      tally.orders += 1;
-      await keep([], [order]);
-    } catch (error) {
-      await keep([], [{ order_id: orderId, error: failure(error) }]);
-    }
   });
   return tally;
 }

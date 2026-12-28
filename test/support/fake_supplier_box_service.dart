@@ -9,6 +9,7 @@ class FakeSupplierBoxService extends SupplierBoxService {
   static const String first = 'pedido-uno';
   static const String second = 'pedido-dos';
   static const String bare = 'pedido-sin-detalle';
+  static const String online = 'compra-en-linea';
 
   static const SupplierBoxProduct tube26 = SupplierBoxProduct(
       id: 'p-camara-26',
@@ -35,12 +36,34 @@ class FakeSupplierBoxService extends SupplierBoxService {
       stock: 3,
       cost: 1600);
 
+  static const SupplierBoxProduct pads = SupplierBoxProduct(
+      id: 'p-pastilla',
+      name: 'Pastilla de freno Delta resina MS-01B',
+      sku: 'DEL-01',
+      stock: 2,
+      cost: 1100);
+  static const SupplierBoxProduct front = SupplierBoxProduct(
+      id: 'p-freno-delantero',
+      name: 'Freno de disco Epsilon delantero',
+      sku: 'EPS-D',
+      stock: 0,
+      cost: 9000);
+  static const SupplierBoxProduct rear = SupplierBoxProduct(
+      id: 'p-freno-trasero',
+      name: 'Freno de disco Epsilon trasero',
+      sku: 'EPS-T',
+      stock: 0,
+      cost: 9000);
+
   /// Todo lo que la búsqueda encuentra.
   static const List<SupplierBoxProduct> catalog = [
     tube26,
     chain,
     cable,
-    tube29
+    tube29,
+    pads,
+    front,
+    rear,
   ];
 
   /// Pagada entera, con 9 % de descuento sobre las líneas.
@@ -101,6 +124,47 @@ class FakeSupplierBoxService extends SupplierBoxService {
     ],
   );
 
+  /// Comprada en publicaciones (20261228220000): lo que ya se compró antes viene
+  /// con su producto, y cada paquete trae varias.
+  SupplierBox boxOnline = SupplierBox(
+    id: online,
+    supplierId: 'proveedor-en-linea',
+    supplier: 'AliExpress',
+    ref: 'AE131226',
+    orderedAt: DateTime.utc(2026, 12, 13, 18),
+    arrivedAt: DateTime.utc(2026, 12, 16, 15),
+    net: 64000,
+    total: 64000,
+    noTax: true,
+    isReady: true,
+    documentNumber: 'AE131226',
+    documentOn: DateTime.utc(2026, 12, 13),
+    lines: [
+      SupplierBoxLine(
+          id: 'a1',
+          description: 'Pastilla de freno resina · Color: MS-01B-4 Pairs',
+          quantity: 24,
+          unit: 1000,
+          product: pads,
+          variant: 'Color: MS-01B-4 Pairs',
+          packs: 6,
+          units: 4,
+          pack: 'paquete-pastillas',
+          link: Uri.parse('https://www.aliexpress.com/item/1.html')),
+      SupplierBoxLine(
+          id: 'a2',
+          description: 'Bicycle brake caliper set · Color: Black',
+          quantity: 2,
+          unit: 20000,
+          variant: 'Color: Black',
+          packs: 2,
+          units: 1,
+          pack: 'paquete-frenos',
+          link: Uri.parse('https://www.aliexpress.com/item/2.html'),
+          isComing: true),
+    ],
+  );
+
   /// Los que esperaban algo de la primera caja.
   List<SupplierBoxJob> jobsWaiting = const [
     SupplierBoxJob(
@@ -136,7 +200,7 @@ class FakeSupplierBoxService extends SupplierBoxService {
   Completer<void>? gate;
 
   /// Las que esperan en el taller.
-  List<SupplierBoxArrived> waiting = [
+  List<SupplierBoxArrived> here = [
     SupplierBoxArrived(
       id: first,
       supplier: 'Repuestos Uno',
@@ -152,10 +216,13 @@ class FakeSupplierBoxService extends SupplierBoxService {
     ),
   ];
 
+  /// Lo que todavía no llega.
+  List<SupplierBoxComing> coming = [];
+
   @override
-  Future<List<SupplierBoxArrived>> arrived() async {
+  Future<SupplierBoxes> waiting() async {
     if (readFailure case final failure?) throw failure;
-    return waiting;
+    return (here: here, coming: coming);
   }
 
   @override
@@ -165,6 +232,7 @@ class FakeSupplierBoxService extends SupplierBoxService {
     return switch (orderId) {
       first => box1,
       second => box2,
+      online => boxOnline,
       bare => SupplierBox(
           id: bare,
           supplierId: 'proveedor-uno',
@@ -174,6 +242,60 @@ class FakeSupplierBoxService extends SupplierBoxService {
         ),
       _ => throw StateError('supplier_order_not_found'),
     };
+  }
+
+  final List<({String line, List<(String, int)> parts})> packed = [];
+  Object? packFailure;
+
+  /// Vuelve a escribir las líneas de ese paquete, como `supplier_order_pack_v1`:
+  /// una por producto, y el precio repartido entre ellos.
+  @override
+  Future<void> pack(String lineId, List<SupplierPackPart> parts) async {
+    packed.add((
+      line: lineId,
+      parts: [for (final part in parts) (part.product.id, part.units)],
+    ));
+    if (packFailure case final failure?) throw failure;
+    final box = boxOnline;
+    final line = box.lines.firstWhere((line) => line.id == lineId);
+    final old = box.packOf(line);
+    final paid =
+        old.fold<double>(0, (sum, line) => sum + line.quantity * line.unit);
+    final packs = line.packs!;
+    boxOnline = SupplierBox(
+      id: box.id,
+      supplierId: box.supplierId,
+      supplier: box.supplier,
+      ref: box.ref,
+      orderedAt: box.orderedAt,
+      arrivedAt: box.arrivedAt,
+      net: box.net,
+      total: box.total,
+      noTax: box.noTax,
+      isReady: box.isReady,
+      documentNumber: box.documentNumber,
+      documentOn: box.documentOn,
+      lines: [
+        for (final other in box.lines)
+          if (other.id == old.first.id)
+            for (final (index, part) in parts.indexed)
+              SupplierBoxLine(
+                id: '${line.pack}-${packed.length}-$index',
+                description: line.description,
+                quantity: packs * part.units,
+                unit: paid / parts.length / (packs * part.units),
+                product: part.product,
+                variant: line.variant,
+                packs: packs,
+                units: part.units,
+                pack: line.pack,
+                link: line.link,
+                isComing: line.isComing,
+              )
+          else if (!old.contains(other))
+            other,
+      ],
+    );
   }
 
   @override
@@ -193,7 +315,11 @@ class FakeSupplierBoxService extends SupplierBoxService {
     await gate?.future;
     if (saveFailure case final failure?) throw failure;
     SupplierBoxService.changes.value++;
-    final box = orderId == first ? box1 : box2;
+    final box = switch (orderId) {
+      first => box1,
+      online => boxOnline,
+      _ => box2,
+    };
     final products = {for (final product in catalog) product.id: product};
     return SupplierBoxEntered(
       purchaseId: 'compra-$orderId',

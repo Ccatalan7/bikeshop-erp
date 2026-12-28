@@ -55,6 +55,63 @@ class AliAccount {
 
 enum AliAccountState { none, active, ended }
 
+/// En qué va una compra que se trajo por su número (20261228220000).
+enum AliPurchaseState { reading, ready, unpaid, cancelled, failed }
+
+/// La compra de un número de pedido. AliExpress la parte en uno por vendedor:
+/// con uno se encuentran los demás.
+@immutable
+class AliPurchase {
+  const AliPurchase({
+    required this.number,
+    required this.state,
+    this.orderId,
+    this.ref,
+    this.total,
+    this.lines = 0,
+    this.unknown = 0,
+  });
+
+  final String number;
+  final AliPurchaseState state;
+
+  /// El pedido al proveedor en que quedó, y cómo lo nombra el taller.
+  final String? orderId;
+  final String? ref;
+  final int? total;
+  final int lines;
+
+  /// Las que todavía no tienen producto.
+  final int unknown;
+
+  static AliPurchase fromMap(Object? raw) {
+    if (raw is! Map) throw const FormatException('Compra sin estado');
+    final order = raw['order'];
+    final lines = order is Map && order['lines'] is List
+        ? order['lines'] as List
+        : const [];
+    return AliPurchase(
+      number: '${raw['number']}',
+      state: switch (raw['state']) {
+        'ready' => AliPurchaseState.ready,
+        'unpaid' => AliPurchaseState.unpaid,
+        'cancelled' => AliPurchaseState.cancelled,
+        'failed' => AliPurchaseState.failed,
+        _ => AliPurchaseState.reading,
+      },
+      orderId: order is Map ? order['id'] as String? : null,
+      ref: order is Map ? order['ref'] as String? : null,
+      total: order is Map
+          ? num.tryParse('${order['total'] ?? ''}')?.round()
+          : null,
+      lines: lines.length,
+      unknown: lines
+          .where((line) => line is Map && line['product_id'] == null)
+          .length,
+    );
+  }
+}
+
 /// Por qué no se pudo empezar, en una etiqueta.
 class AliAccountException implements Exception {
   const AliAccountException(this.label);
@@ -75,6 +132,29 @@ class AliAccountService {
   /// personas a la vez esperan la misma lectura.
   Future<bool> readPrices() async =>
       await _supabase.rpc('refresh_aliexpress_prices_v1') == true;
+
+  /// Trae la compra de un número de pedido, o de un enlace que lo lleve. Los que
+  /// encuentra el navegador del ERP no traen compras de hace meses.
+  Future<AliPurchase> follow(String text, {bool byBrowser = false}) async {
+    try {
+      return AliPurchase.fromMap(await _supabase.rpc(
+        'follow_aliexpress_order_v1',
+        params: {'p_text': text, 'p_by': byBrowser ? 'browser' : 'person'},
+      ));
+    } on PostgrestException catch (error) {
+      throw AliAccountException(switch (error.message) {
+        'aliexpress_order_number_missing' => 'Falta el número del pedido',
+        'aliexpress_order_not_ours' =>
+          'Ese número no es un pedido de la cuenta conectada',
+        'aliexpress_not_connected' => 'AliExpress sin conectar',
+        _ => 'No se pudo traer',
+      });
+    }
+  }
+
+  Future<AliPurchase> purchase(String number) async =>
+      AliPurchase.fromMap(await _supabase
+          .rpc('aliexpress_purchase_v1', params: {'p_number': number}));
 
   /// La página de AliExpress donde una persona autoriza con la cuenta con que
   /// se compra. Sirve una vez y dura quince minutos.
@@ -112,6 +192,7 @@ class AliAccountController extends ChangeNotifier {
   }) : _service = service ?? AliAccountService();
 
   final AliAccountService _service;
+  AliAccountService get service => _service;
 
   /// Llegaron precios nuevos.
   final VoidCallback onRead;

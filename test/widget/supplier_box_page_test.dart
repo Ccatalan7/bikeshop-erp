@@ -290,6 +290,156 @@ void main() {
     expect(service.sent.single.lines['l3'], (50, 50, null));
   });
 
+  testWidgets('una compra en línea dice qué se compró y qué trae cada paquete',
+      (tester) async {
+    await pump(tester, order: FakeSupplierBoxService.online);
+    expect(find.text('Pedida el 13 de diciembre'), findsOneWidget);
+    expect(find.text('MS-01B-4 Pairs · 6 paquetes de 4'), findsOneWidget);
+    expect(find.text('Todavía en camino'), findsOneWidget,
+        reason: 'la compra llega en dos bultos y uno falta');
+    expect(find.text('La compra'), findsOneWidget);
+    expect(find.text('Lo que dice el papel'), findsNothing);
+    expect(find.text('Compra'), findsOneWidget);
+    expect(find.text('AE131226'), findsWidgets);
+    expect(find.text('Total'), findsOneWidget, reason: 'sin IVA aparte');
+    await captureFrame('compra-en-linea');
+
+    Future<void> look(String text) async {
+      await tester.enterText(
+          find.byKey(const ValueKey('box-product-search')), text);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await press(tester, find.text('Es éste'));
+    }
+
+    // Lo que no se había comprado: primero su producto…
+    await press(tester, choose('a2'));
+    expect(find.text('Bicycle brake caliper set'), findsWidgets);
+    expect(find.text('Black · 2 paquetes a \$20.000'), findsOneWidget);
+    await captureFrame('compra-en-linea-elegir');
+    await look('Epsilon delantero');
+    expect(service.packed.single.parts, [('p-freno-delantero', 1)]);
+    expect(find.text('Freno de disco Epsilon delantero'), findsOneWidget);
+
+    // … y como venía el juego, el otro.
+    final photo = find.byKey(const ValueKey('box-photo-paquete-frenos-1-0'));
+    await press(tester, photo);
+    expect(find.text('En cada paquete'), findsOneWidget);
+    expect(find.text('2 unidades · \$20.000 cada una'), findsOneWidget);
+    await press(tester, find.byKey(const ValueKey('pack-add')));
+    await look('Epsilon trasero');
+    expect(find.text('2 unidades · \$10.000 cada una'), findsNWidgets(2),
+        reason: 'el precio del juego va por mitades');
+    await captureFrame('compra-en-linea-paquete');
+    await press(tester, find.byKey(const ValueKey('pack-save')));
+    expect(service.packed.last.parts,
+        [('p-freno-delantero', 1), ('p-freno-trasero', 1)]);
+    expect(find.text('Freno de disco Epsilon trasero'), findsOneWidget);
+
+    for (final id in ['a1', 'paquete-frenos-2-0', 'paquete-frenos-2-1']) {
+      await press(tester, mark(id));
+    }
+    await press(tester, save);
+    final sent = service.sent.single;
+    expect(sent.lines, {
+      'a1': (24, 24, 'p-pastilla'),
+      'paquete-frenos-2-0': (2, 2, 'p-freno-delantero'),
+      'paquete-frenos-2-1': (2, 2, 'p-freno-trasero'),
+    });
+    expect(sent.paper,
+        (number: 'AE131226', on: DateTime.utc(2026, 12, 13), total: 64000));
+    expect(find.text('Compra AE131226 · \$64.000 · por pagar'), findsOneWidget);
+    await captureFrame('compra-en-linea-ingresada');
+  });
+
+  testWidgets('lo que traía el paquete se corrige sin perder lo marcado',
+      (tester) async {
+    await pump(tester,
+        order: FakeSupplierBoxService.online, size: const Size(393, 852));
+    await press(tester, mark('a1'));
+    IconData box(String id) => tester
+        .widget<Icon>(
+            find.descendant(of: mark(id), matching: find.byType(Icon)))
+        .icon!;
+    final marked = box('a1');
+    expect(box('a2'), isNot(marked));
+    await press(tester, find.byKey(const ValueKey('box-photo-a1')));
+    expect(find.text('24 unidades · \$1.000 cada una'), findsOneWidget);
+    await captureFrame('compra-en-linea-paquete-tel');
+    await press(
+        tester,
+        find.descendant(
+            of: find.byKey(const ValueKey('pack-units-0')),
+            matching: find.byIcon(Icons.remove)));
+    expect(find.text('18 unidades · \$1.333 cada una'), findsOneWidget);
+    await press(tester, find.byKey(const ValueKey('pack-save')));
+    expect(service.packed.single.line, 'a1');
+    expect(service.packed.single.parts, [('p-pastilla', 3)]);
+    expect(find.text('MS-01B-4 Pairs · 6 paquetes de 3'), findsOneWidget);
+    expect(box('paquete-pastillas-1-0'), marked, reason: 'ya estaba marcada');
+
+    service.packFailure = StateError('sin red');
+    await press(
+        tester, find.byKey(const ValueKey('box-photo-paquete-pastillas-1-0')));
+    await press(tester, find.byKey(const ValueKey('pack-save')));
+    expect(find.text('No se guardó'), findsOneWidget);
+    expect(find.text('MS-01B-4 Pairs · 6 paquetes de 3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que reconoció Claude se confirma al marcarlo',
+      (tester) async {
+    final box = service.boxOnline;
+    service.boxOnline = SupplierBox(
+      id: box.id,
+      supplier: box.supplier,
+      ref: box.ref,
+      orderedAt: box.orderedAt,
+      arrivesOn: DateTime.utc(2026, 12, 18),
+      net: box.net,
+      total: box.total,
+      noTax: true,
+      isReady: true,
+      lines: [
+        SupplierBoxLine(
+          id: 'g1',
+          description: 'Bicycle brake · Color: LF RR',
+          quantity: 2,
+          unit: 20000,
+          product: FakeSupplierBoxService.front,
+          variant: 'Color: LF RR',
+          packs: 2,
+          units: 1,
+          pack: 'paquete-g1',
+          isGuess: true,
+        ),
+        const SupplierBoxLine(
+          id: 'g2',
+          description: 'Auriculares CNC · Color: 4444S',
+          name: 'Juego de dirección Zeta 44/44 mm',
+          quantity: 2,
+          unit: 12000,
+          variant: 'Color: 4444S',
+          packs: 2,
+          units: 1,
+          pack: 'paquete-g2',
+        ),
+      ],
+    );
+    await pump(tester, order: FakeSupplierBoxService.online);
+    expect(
+        find.text('Pedida el 13 de diciembre · Llega mañana'), findsOneWidget);
+    expect(find.text('Freno de disco Epsilon delantero'), findsOneWidget);
+    expect(find.text('Por confirmar'), findsOneWidget);
+    expect(find.text('Juego de dirección Zeta 44/44 mm'), findsOneWidget,
+        reason: 'con el nombre del taller, no con el que tradujo AliExpress');
+    expect(find.textContaining('Auriculares'), findsNothing);
+    await captureFrame('compra-en-linea-por-confirmar');
+    await press(tester, mark('g1'));
+    expect(find.text('Por confirmar'), findsNothing);
+    expect(find.text('LF RR'), findsOneWidget);
+  });
+
   testWidgets('la foto dice qué producto es, y deja cambiarlo', (tester) async {
     await pump(tester);
     await press(tester, find.byKey(const ValueKey('box-photo-l1')));

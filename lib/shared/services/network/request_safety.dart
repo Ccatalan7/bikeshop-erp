@@ -287,6 +287,8 @@ const Set<String> _readsWithoutReadName = {
   'stock_need_detail_v1',
   // Si la cuenta de AliExpress sigue autorizada (20261228070000).
   'aliexpress_connection_v1',
+  // En qué quedó la compra de un número (20261228220000).
+  'aliexpress_purchase_v1',
   'stock_events_v1',
   'supplier_availability_targets_v1',
   'supplier_box_jobs_v1',
@@ -426,6 +428,8 @@ const Map<String, String> _rpcLabels = {
   'record_cash_count_v1': 'Conteo de caja',
   'stock_count_save_v1': 'Conteo de la bodega',
   'supplier_order_receive_v1': 'Caja de un proveedor',
+  'supplier_order_pack_v1': 'Paquete de un proveedor',
+  'follow_aliexpress_order_v1': 'Compra de AliExpress',
   'job_part_decide_v1': 'Repuesto del trabajo',
   'job_part_tell_v1': 'Fecha dicha al cliente',
   'record_freight_expense_v1': 'Flete',

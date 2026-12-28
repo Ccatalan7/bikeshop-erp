@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "aliexpress-purchases-come-in-by-themselves",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Lo que se compra en AliExpress entra solo al ERP",
+  "summary": "Antes había que juntar los pedidos del día y armar la factura a mano. Ahora la compra aparece sola en Compras; cuando llega, se revisa la caja y entran la compra, su pago y el stock de una vez.",
+  "items": [
+    "Cada línea trae la foto y la opción que se compró. Lo que nunca se había comprado se reconoce por la foto y queda «Por confirmar».",
+    "Compras muestra «En camino» lo que viene de cada proveedor, con el día en que llega, para no pedirlo ni registrarlo dos veces."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "1ff81a7ca9d09fe084cd533754291ab9d27b915d7cea55b2e0156d5a2d85c271"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_editor_dialog.dart",
+      "sha256": "abb7d8eedbe2a90c5757a81a4c26908433a4d9600935496ac44b51f9632bc626"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_box.dart",
+      "sha256": "556e85e3e6567594b5f218a3eadabee3da4664fcc937a86ee7c49a1accfe496a"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_box_copy.dart",
+      "sha256": "5eb3d337cf63c68d2741589f13830327572b22f369b4d4872cfd30f6b26ef3fa"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_box_page.dart",
+      "sha256": "6551d583f5c55710d6be7065b21f08ac26381f4bda7e07658b487b980db4ad92"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "37cf1f80ae5c78746370baf9b1d58052a6a6eb3a8e996f60367072699cde1da5"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_box_controller.dart",
+      "sha256": "bfdc2ed016015306db984833713ba7712fa74aeaf70adcab8cf7b64a0b7d32ea"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_box_service.dart",
+      "sha256": "25362265cc0cc4f4a985a41126e3e488106f85ec44e618511ff9ac9f4871a635"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_purchase_dialog.dart",
+      "sha256": "0fb0e68fc8ec4404ed528e65f399fc71f4d9771f25c8cc8d3990fadb66ba0bba"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "19f4dc4ac1694a451bc4b29845c7e3465b5248d1d2b1aab07996b42883c3ad53"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_product_sheet.dart",
+      "sha256": "3e9809eaf2009bf86bbfa677f1f554b313c8bb2fe7fd5acdda46e2c1550847d2"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "0cd60c05491d39087ffccc3eacbf322cd790e46eb92f5a3e54a696a4b23d8807"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_boxes_strip.dart",
+      "sha256": "1275cf63e2254e32ffa7db400ad6d989206242fafff673b9c5bc84a3ce950ee8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_pack_sheet.dart",
+      "sha256": "4dd1709c4e882219f1dad04d65f5765ed4d660dcbb4ef615a03080b041ada8f1"
+    },
+    {
+      "path": "lib/shared/services/aliexpress_daily_invoice_service.dart",
+      "sha256": "4dbf71f3101abbdfecd56282de0f955fd60bce5a102b51cfbc7c26881bcfcc09"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "2168c21f600803a8a42b3b724026272107eba6036580795e7f5dd565ffa01510"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "2ff0f0031939306c38b858256ccd7dcd8533c124527a1aa8966227d48afc31b2"
+    }
+  ]
+}

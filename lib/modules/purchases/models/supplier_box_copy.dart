@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../accounting/models/cash_count_copy.dart';
 import 'supplier_box.dart';
@@ -24,6 +25,50 @@ String? supplierBoxPaid(SupplierBox box, int total, {required DateTime now}) {
   return '${cashMoney(paid.amount)} pagados $when · '
       '${gap > 0 ? 'faltan' : 'sobran'} ${cashMoney(gap.abs())}';
 }
+
+/// Lo que se compró en la publicación: `MS-01B · 6 paquetes de 4`.
+String? supplierBoxPack(SupplierBoxLine line) {
+  if (line.pack == null) return null;
+  final packs = line.packs ?? line.quantity, units = line.units ?? 1;
+  final said = [
+    if (line.variant case final variant?) supplierBoxVariant(variant),
+    if (units > 1) '${packs == 1 ? '1 paquete' : '$packs paquetes'} de $units',
+  ];
+  return said.isEmpty ? null : said.join(' · ');
+}
+
+/// Con qué nombre se muestra una línea sin producto: el que le daría el taller,
+/// si se sabe, y no el que tradujo AliExpress.
+String supplierBoxLineName(SupplierBoxLine line) =>
+    line.name ?? line.description;
+
+/// `Llega el 2 de enero`, `Atrasado 3 días`.
+String? supplierBoxArrives({
+  required DateTime? on,
+  required int lateDays,
+  required DateTime now,
+}) {
+  if (lateDays > 0) {
+    return lateDays == 1 ? 'Atrasado 1 día' : 'Atrasado $lateDays días';
+  }
+  if (on == null) return null;
+  final today = shopTime(now);
+  final days = DateTime.utc(on.year, on.month, on.day)
+      .difference(DateTime.utc(today.year, today.month, today.day))
+      .inDays;
+  return days == 1
+      ? 'Llega mañana'
+      : 'Llega ${cashSincePlainDay(on, now: now)}';
+}
+
+/// `Color: Rojo; Tamaño: 160 mm` dice `Rojo, 160 mm`. «Color» es como llama
+/// AliExpress a cualquier opción.
+String supplierBoxVariant(String variant) => [
+      for (final option in variant.split(';'))
+        option.contains(':')
+            ? option.substring(option.indexOf(':') + 1).trim()
+            : option.trim(),
+    ].where((option) => option.isNotEmpty).join(', ');
 
 /// De dónde sale y cuánto valía: para distinguir dos que se parecen.
 String supplierBoxProductFacts(SupplierBoxProduct product) => [

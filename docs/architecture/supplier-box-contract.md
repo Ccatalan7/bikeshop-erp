@@ -21,7 +21,9 @@ estaba.
 - **Cada línea con su producto**, por el código del proveedor. La que todavía no lo
   tiene trae hasta cuatro que se le parecen (`supplier_line_candidates_internal`:
   «cable» y «piola» son lo mismo). **Ninguno se pone solo**: el nombre no prueba
-  que sea ése (`product-identity-matching-contract.md`).
+  que sea ése (`product-identity-matching-contract.md`). La excepción es una compra
+  de AliExpress: con su foto y su variante, Claude pone lo que da por seguro y queda
+  «Por confirmar» hasta que alguien marca la línea.
 - **El pago que está en el banco** (`supplier_order_payment_internal`): un
   movimiento sin usar, entre dos días antes y sesenta después del pedido, por el
   monto justo y a nombre de ese proveedor. El nombre se aprende de los pagos que ya
@@ -49,6 +51,24 @@ Si vinieron menos, hay que saber **si las cobraron**. Se propone que sí cuando 
 total del papel es el del pedido entero, o cuando eso fue lo que se pagó y nadie
 escribió otro total. Lo revisado queda en el equipo por persona y por pedido: una
 caja se puede seguir al otro día.
+
+## Una compra de AliExpress (2026-12-28)
+
+Entra sola (`aliexpress-connection-contract.md`, «Lo comprado entra solo») y se revisa
+aquí mismo, con lo que tiene de distinto (`20261228220000`, `20261228230000`):
+
+- **No trae papel.** Su número y su fecha son los de la compra («La compra», «Compra») y
+  ya está pagada: si el banco todavía no la muestra, el pago queda con tarjeta el día en
+  que se pagó y la conciliación lo encuentra después.
+- **La foto y la variante de lo comprado** van en cada línea: es lo que hay que buscar en
+  la caja.
+- **Se compra por paquete** («MS-01B · 6 paquetes de 4»). Tocando la foto se dice qué trae
+  cada uno: otro producto, cuántas, o dos distintos con el precio por mitades
+  (`supplier_order_pack_v1`). Se guarda de inmediato, sin perder lo marcado, y la próxima
+  compra de esa variante ya lo trae.
+- **Llega en uno o dos bultos.** La línea cuyo bulto viaja dice «Todavía en camino».
+- Crear el producto parte con el nombre que le daría el taller, su costo y la foto de la
+  publicación, que la base copia a lo nuestro.
 
 ## Ficha propuesta al recibir (2026-12-20)
 
@@ -104,7 +124,9 @@ después la caja se puede ingresar de nuevo con su mismo número.
 
 - «Hoy»: «Ingresar» en la que llegó, y **«Llegó»** en la que viene en camino: no
   todo transporte avisa que entregó.
-- Compras › Facturas de compra: «En el taller, sin ingresar», arriba de la lista.
+- Compras › Facturas de compra, arriba de la lista: «En el taller, sin ingresar» y «En
+  camino», con el día en que se espera cada pedido. Lo que ya viene no se registra otra
+  vez, y se puede abrir para dejar listos sus productos antes de que llegue.
 
 ## Trampas
 
@@ -134,4 +156,4 @@ y sus precios. Leerla dejaría sólo marcar lo que viene.
 
 Pruebas: `supabase/tests/the_box_arrives.sql`, `test/unit/supplier_box_test.dart`,
 `test/widget/supplier_box_page_test.dart`,
-`test/widget/supplier_boxes_strip_test.dart`.
+`test/widget/supplier_boxes_strip_test.dart`; las de AliExpress, en su contrato.

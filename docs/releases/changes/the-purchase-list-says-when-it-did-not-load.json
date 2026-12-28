@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "the-purchase-list-says-when-it-did-not-load",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "75e6541a23d43143ed92fb28a6b90e1e2a0247c7bf338c128fe63ffdb971ba82"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_list_empty.dart",
+      "sha256": "51bda74c26fc8bd54cdf1423a230dfe52fc1c7459545ae955df1eb2f8a0aa12d"
+    }
+  ]
+}

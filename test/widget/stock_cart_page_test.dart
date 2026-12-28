@@ -161,8 +161,11 @@ void main() {
       need('disco', 'Disco de 160 mm', 'Disco de freno 160 mm', 6, 2900, {
         'units': 2,
         'pack_cost': 5800,
+        // Sin lo que AliExpress suele descontar al pagar.
+        'list_cost': 8200,
+        'free_over': 9000,
         'unit_cost': 2900,
-        'paid': 3400,
+        'paid': 3500,
       }),
       need('freno', 'Freno hidráulico trasero', 'Freno hidráulico trasero', 1,
           20500, {
@@ -211,10 +214,8 @@ void main() {
         // 11.000 + 17.400 + 41.000 + 2.980 + 43.000: paquetes enteros, y lo
         // que no se puede volver a comprar, con su última compra.
         expect(find.text(r'$115.380'), findsWidgets);
-        for (final moved in ['Subió', 'Bajó']) {
-          expect(
-              find.bySemanticsLabel(
-                  RegExp('$moved 15 % desde la última compra')),
+        for (final moved in ['Subió 15 %', 'Bajó 17 %']) {
+          expect(find.bySemanticsLabel(RegExp('$moved desde la última compra')),
               findsOneWidget);
         }
         expect(find.textContaining('Sin stock'), findsOneWidget);
@@ -225,6 +226,8 @@ void main() {
           expect(find.textContaining('Viene en juego'), findsOneWidget);
           expect(find.textContaining('Precios de AliExpress · hoy '),
               findsOneWidget);
+          expect(find.text('Sin el descuento habitual'), findsOneWidget);
+          expect(find.text(r'$122.580'), findsOneWidget);
           // Se abre lo que hoy se puede comprar: ni lo agotado ni lo que
           // nunca se compró allá.
           expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
@@ -259,8 +262,21 @@ void main() {
           reason: fact);
     }
     expect(find.textContaining(r'Antes $1.200 c/u · 28 sep'), findsOneWidget);
+    expect(find.textContaining('Sin el descuento habitual '), findsNothing);
     await captureFrame('carro-hoy-detalle');
     expect(find.text('Abrir en AliExpress'), findsNWidgets(2));
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disco de freno 160 mm').first);
+    await tester.pumpAndSettle();
+    for (final fact in [
+      r'Hoy $2.900 c/u',
+      r'Sin el descuento habitual $4.100 c/u',
+      r'Envío gratis desde $9.000',
+    ]) {
+      expect(find.text(fact), findsOneWidget, reason: fact);
+    }
+    await captureFrame('carro-hoy-detalle-descuento');
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
     account.afterReading = [

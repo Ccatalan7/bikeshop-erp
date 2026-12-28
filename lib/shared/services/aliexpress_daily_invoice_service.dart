@@ -66,6 +66,29 @@ class AliExpressDailyInvoiceService {
     return false;
   }
 
+  /// Los pedidos que nombra una página de AliExpress en su dirección: el que se
+  /// abre (`orderId`) y los que se acaban de pagar (`orderIds`).
+  static Set<String> orderNumbersIn(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !isTrustedUri(uri)) return const {};
+    return {
+      for (final MapEntry(:key, :value) in uri.queryParametersAll.entries)
+        if (_orderKeys.contains(key.toLowerCase()))
+          for (final text in value)
+            for (final found in _orderNumber.allMatches(text)) found[0]!,
+    };
+  }
+
+  static const Set<String> _orderKeys = {
+    'orderid',
+    'orderids',
+    'order_id',
+    'order_ids',
+    'tradeid',
+    'tradeids',
+  };
+  static final RegExp _orderNumber = RegExp(r'(?<!\d)\d{15,17}(?!\d)');
+
   static Uri? resolveOrderDetailUri(Map<String, dynamic> order) {
     final pageUrl = order['pageUrl']?.toString().trim() ?? '';
     final parsed = Uri.tryParse(pageUrl);

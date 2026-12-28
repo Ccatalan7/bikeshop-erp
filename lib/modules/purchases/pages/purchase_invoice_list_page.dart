@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
 import '../../../shared/widgets/open_record_scope.dart';
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/purchase_document_pdf_generator.dart';
@@ -25,6 +28,7 @@ import '../services/purchase_receiving_service.dart';
 import '../services/purchase_supplier_return_service.dart';
 import '../services/purchase_service.dart';
 import '../widgets/purchase_invoice_evidence_dropdown.dart';
+import '../widgets/purchase_list_empty.dart';
 import '../widgets/purchase_receipt_resolution_register.dart';
 import '../widgets/supplier_boxes_strip.dart';
 import 'purchase_credit_note_page.dart';
@@ -172,9 +176,34 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<PurchaseService>().getPurchaseInvoicesForList();
+      if (mounted) unawaited(_loadInvoices());
     });
   }
+
+  /// La última lectura falló, y no hay una anterior que mostrar.
+  bool _listFailed = false;
+
+  Future<void> _loadInvoices({bool refresh = false}) async {
+    if (_listFailed) setState(() => _listFailed = false);
+    try {
+      await context
+          .read<PurchaseService>()
+          .getPurchaseInvoicesForList(forceRefresh: refresh);
+    } on AuthorityScopeChangedException {
+      // La sesión terminó de abrirse a media lectura: se lee con ella.
+      if (mounted) await _loadInvoices(refresh: refresh);
+    } catch (error) {
+      debugPrint('[PurchaseInvoiceList] not loaded: $error');
+      if (mounted) setState(() => _listFailed = true);
+    }
+  }
+
+  Widget _emptyList(PurchaseService purchases) => PurchaseListEmpty(
+        loaded: purchases.hasListInvoicesCache,
+        failed: _listFailed,
+        filtered: purchases.listInvoices.isNotEmpty,
+        onRetry: () => unawaited(_loadInvoices(refresh: true)),
+      );
 
   @override
   void dispose() {
@@ -281,11 +310,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     }
   }
 
-  Future<void> _refreshInvoiceList() async {
-    await context
-        .read<PurchaseService>()
-        .getPurchaseInvoicesForList(forceRefresh: true);
-  }
+  Future<void> _refreshInvoiceList() => _loadInvoices(refresh: true);
 
   double _taxCreditBase(PurchaseInvoice invoice) {
     if (invoice.ivaAmount <= 0) return 0;
@@ -422,7 +447,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
 
           if (_selectedInvoice == null)
             SupplierBoxesStrip(
-              onEnter: (box) => context.push(SupplierBoxPage.routeOf(box.id)),
+              onOpen: (id) => context.push(SupplierBoxPage.routeOf(id)),
             ),
 
           // Main content
@@ -1194,21 +1219,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
 
   Widget _buildInvoiceCardsList(List<PurchaseInvoice> invoices) {
     final theme = Theme.of(context);
-    if (invoices.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 48, color: theme.hintColor),
-            const SizedBox(height: 12),
-            Text(
-              'No se encontraron facturas de compra',
-              style: TextStyle(color: theme.hintColor, fontSize: 14),
-            ),
-          ],
-        ),
-      );
-    }
+    if (invoices.isEmpty) return _emptyList(context.read<PurchaseService>());
 
     return ListView.builder(
       itemCount: invoices.length,
@@ -1392,24 +1403,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
   Widget _buildInvoiceTable(
       List<PurchaseInvoice> invoices, PurchaseService purchaseService) {
     final theme = Theme.of(context);
-    if (invoices.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 64, color: theme.hintColor),
-            const SizedBox(height: 16),
-            Text(
-              _searchTerm.isEmpty
-                  ? 'No hay facturas de compra'
-                  : 'No se encontraron documentos',
-              style:
-                  theme.textTheme.titleMedium?.copyWith(color: theme.hintColor),
-            ),
-          ],
-        ),
-      );
-    }
+    if (invoices.isEmpty) return _emptyList(purchaseService);
 
     return Container(
       decoration: BoxDecoration(

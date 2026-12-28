@@ -3468,6 +3468,17 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-225: lo que se compraba en AliExpress se registraba a mano, y algo se perdía.** Había que abrir la página,
+  juntar los pedidos del día y armar la factura; mientras tanto el ERP volvía a proponer lo que ya venía. Al leer por la vía
+  oficial los 31 pedidos de las tres compras del año, cada una calzó al peso con lo pagado y apareció uno que nadie había
+  ingresado: su plata estaba anotada como un gasto de envío. Ahora la compra entra sola con un número cualquiera de los suyos
+  (`aliexpress-connection-contract.md`, «Lo comprado entra solo») y espera en Compras a que alguien revise la caja. Lo que
+  nunca se había comprado lo reconoce Claude por la foto: puesto a prueba con lo ya comprado, todo lo que dio por seguro
+  estaba bien. **Lo que enseñó:** el título en español de AliExpress no sirve para reconocer nada; la foto y la variante, sí.
+- 2026-12-28 · **R-226: la lista de compras decía «No hay facturas de compra» cuando no había cargado.** La página pedía la
+  lista y no miraba el resultado: al abrirla con la app recién partida, la sesión terminaba de entrar a media lectura, la
+  lectura se descartaba bien y nadie pedía otra. Lo mismo pasaba sin conexión. Ahora se lee de nuevo con la sesión que quedó,
+  y si falla dice «No cargó» con su «Reintentar» (`PurchaseListEmpty`). El vacío se dice sólo cuando la lista llegó vacía.
 - 2026-12-28 · **R-224: la ficha de fábrica de una bici dependía de que el celular siguiera despierto.** Leer la foto son dos
   pasos y el segundo lo pedía el teléfono. Una de las tres primeras bicis reales se quedó sin él: la persona guardó el teléfono
   apenas sacó las fotos. Lo que el servidor puede seguir solo no se le pide a una pantalla. Ahora encadena los dos.

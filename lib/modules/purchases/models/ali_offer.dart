@@ -33,7 +33,9 @@ class AliOffer {
     this.packInDoubt = false,
     this.share = 1,
     this.packCost,
+    this.listCost,
     this.shippingCost,
+    this.freeOver,
     this.unitCost,
     this.paid,
     this.variant,
@@ -59,8 +61,16 @@ class AliOffer {
   /// delantero y trasero. Se paga entero igual.
   final double share;
 
-  /// Lo que se paga por un paquete y por traerlo, con todo incluido.
+  /// Lo que se paga por un paquete y por traerlo, con todo incluido. El precio
+  /// oficial no trae lo que AliExpress descuenta al pagar: aquí ya va restado lo
+  /// que esa cuenta suele obtener (20261228210000).
   final double? packCost, shippingCost;
+
+  /// El mismo paquete sin ese descuento. Nulo si no se restó nada.
+  final double? listCost;
+
+  /// Desde cuánto el envío es gratis, por la compra completa.
+  final double? freeOver;
 
   /// Por unidad del taller: hoy, con los paquetes que se leyeron, y en la
   /// última compra.
@@ -85,11 +95,25 @@ class AliOffer {
           ? 0
           : packsFor(quantity) * packCost! + shippingCost!;
 
+  /// Lo mismo si esta vez no hay descuento.
+  double? listTotalFor(int quantity) {
+    final total = totalFor(quantity), list = listCost;
+    if (total == null || list == null || quantity <= 0) return total;
+    return total + packsFor(quantity) * (list - packCost!);
+  }
+
   /// Lo que sale cada unidad si se lleva esa cantidad: el envío se reparte
   /// entre todas las que llegan.
   double? unitCostFor(int quantity) {
     final total = totalFor(quantity);
     if (total == null || quantity <= 0) return buyable ? unitCost : null;
+    return total * share / (packsFor(quantity) * units);
+  }
+
+  /// Lo que saldría cada una sin el descuento habitual. Nulo si no se restó.
+  double? listUnitCostFor(int quantity) {
+    final total = listCost == null ? null : listTotalFor(quantity);
+    if (total == null || quantity <= 0) return null;
     return total * share / (packsFor(quantity) * units);
   }
 
@@ -118,6 +142,8 @@ class AliOffer {
       packInDoubt: raw['pack_in_doubt'] == true,
       share: number('share') ?? 1,
       packCost: number('pack_cost'),
+      listCost: number('list_cost'),
+      freeOver: number('free_over'),
       shippingCost: number('shipping_cost'),
       unitCost: number('unit_cost'),
       paid: number('paid'),

@@ -149,6 +149,20 @@ class StockOrder {
       _included.fold(0.0, (sum, line) => sum + paid(line.net)) +
       added.fold(0.0, (sum, line) => sum + (paidFor(line) ?? 0));
 
+  /// Lo que se pagaría si esta vez AliExpress no hiciera el descuento de siempre.
+  /// Nulo si el total no lleva ninguno.
+  double? get payableWithoutDiscount {
+    double extra(StockNeedBuy? buy, int quantity) => buy == null
+        ? 0
+        : paid(buy.listCostFor(quantity) - buy.costFor(quantity));
+    final discount =
+        lines.fold(0.0, (sum, l) => sum + extra(l.buy, l.quantity)) +
+            added
+                .where((l) => !l.isListing)
+                .fold(0.0, (sum, l) => sum + extra(l.buy, l.quantity));
+    return discount < 1 ? null : payable + discount;
+  }
+
   static int payableOf(List<StockOrder> orders) =>
       orders.fold(0.0, (sum, order) => sum + order.payable).round();
 

@@ -519,6 +519,8 @@ const toolContracts = {
       "orderedOn",
       "shippedOn",
       "arrivedOn",
+      "expectedOn",
+      "expectedBy",
       "carrier",
       "freightNumber",
       "freightDue",
@@ -4342,6 +4344,7 @@ function validateIncomingOrders(result: AgentToolResultEnvelope): void {
       !["ordered", "ready", "invoiced", "shipping", "arrived"].includes(String(item.state)) ||
       !nullableDate(item.orderedOn) || !nullableDate(item.shippedOn) ||
       !nullableDate(item.arrivedOn) || (item.state === "arrived" && item.arrivedOn === null) ||
+      !nullableDate(item.expectedOn) || !nullableDate(item.expectedBy) ||
       !nullableString(item.carrier) || !nullableString(item.freightNumber) ||
       !(item.freightDue === null || finiteNumber(item.freightDue)) ||
       !(item.total === null || finiteNumber(item.total)) ||

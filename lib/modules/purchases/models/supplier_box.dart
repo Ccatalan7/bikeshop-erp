@@ -61,6 +61,15 @@ class SupplierBoxLine {
     this.code,
     this.product,
     this.candidates = const [],
+    this.photoUrl,
+    this.variant,
+    this.packs,
+    this.units,
+    this.pack,
+    this.link,
+    this.isComing = false,
+    this.isGuess = false,
+    this.name,
   });
 
   final String id;
@@ -79,6 +88,28 @@ class SupplierBoxLine {
   /// Los que se le parecen, para elegir.
   final List<SupplierBoxProduct> candidates;
 
+  /// Lo comprado en una publicación (20261228220000): su foto, la variante que se
+  /// eligió, cuántos paquetes y cuántas trae cada uno.
+  final String? photoUrl;
+  final String? variant;
+  final int? packs;
+  final int? units;
+
+  /// De qué paquete sale: las líneas del mismo se cambian juntas. Nulo si el
+  /// proveedor vende por unidad.
+  final String? pack;
+  final Uri? link;
+
+  /// Su bulto todavía viaja.
+  final bool isComing;
+
+  /// El producto lo reconoció Claude por la foto (20261228230000): marcar la
+  /// línea es confirmarlo.
+  final bool isGuess;
+
+  /// Cómo se llamaría en el catálogo lo que todavía no tiene producto.
+  final String? name;
+
   static SupplierBoxLine? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _text(raw['id']);
@@ -93,8 +124,34 @@ class SupplierBoxLine {
       unit: _number(raw['unit']) ?? 0,
       product: SupplierBoxProduct.fromMap(raw['product']),
       candidates: SupplierBoxProduct.listFrom(raw['candidates']),
+      photoUrl: _text(raw['photo']),
+      variant: _text(raw['variant']),
+      packs: _whole(raw['packs']),
+      units: _whole(raw['units']),
+      pack: _text(raw['pack']),
+      link: switch (_text(raw['link'])) {
+        final link? => Uri.tryParse(link),
+        null => null,
+      },
+      isComing: raw['coming'] == true,
+      isGuess: raw['guess'] == true,
+      name: _text(raw['name']),
     );
   }
+}
+
+/// Lo que trae cada paquete de una publicación: un producto y cuántos.
+@immutable
+class SupplierPackPart {
+  const SupplierPackPart({required this.product, this.units = 1});
+
+  final SupplierBoxProduct product;
+  final int units;
+
+  SupplierPackPart withUnits(int units) =>
+      SupplierPackPart(product: product, units: units);
+
+  Map<String, Object?> toMap() => {'product': product.id, 'units': units};
 }
 
 /// Una caja que está en el taller y nadie ha ingresado
@@ -104,6 +161,7 @@ class SupplierBoxArrived {
   const SupplierBoxArrived({
     required this.id,
     required this.supplier,
+    this.ref,
     this.arrivedAt,
     this.total,
     this.lines = 0,
@@ -111,6 +169,9 @@ class SupplierBoxArrived {
 
   final String id;
   final String supplier;
+
+  /// Cómo lo nombra el proveedor, o el taller si se compró en línea.
+  final String? ref;
   final DateTime? arrivedAt;
   final int? total;
   final int lines;
@@ -130,6 +191,7 @@ class SupplierBoxArrived {
               SupplierBoxArrived(
                 id: id,
                 supplier: supplier,
+                ref: _text(order['ref']),
                 arrivedAt: _instant(order['delivered_at']),
                 total: _whole(order['total']),
                 lines: order['lines'] is List
@@ -140,6 +202,88 @@ class SupplierBoxArrived {
         .compareTo(a.arrivedAt?.millisecondsSinceEpoch ?? 0));
   }
 }
+
+/// Un pedido que todavía no llega (`supplier_orders_in_transit_v1`).
+@immutable
+class SupplierBoxComing {
+  const SupplierBoxComing({
+    required this.id,
+    required this.supplier,
+    required this.orderedAt,
+    this.ref,
+    this.arrivesOn,
+    this.lateDays = 0,
+    this.total,
+    this.lines = 0,
+    this.isOnline = false,
+  });
+
+  final String id;
+  final String supplier;
+  final DateTime orderedAt;
+
+  /// Cómo lo nombra el proveedor, o el taller si se compró en línea.
+  final String? ref;
+
+  /// El día en que se espera, y cuántos lleva de atraso.
+  final DateTime? arrivesOn;
+  final int lateDays;
+  final int? total;
+  final int lines;
+
+  /// Se compró en AliExpress con la cuenta conectada: ya está pagado y entra a
+  /// Compras cuando se ingresa su caja.
+  final bool isOnline;
+
+  /// Los que vienen, primero el que llega antes. El que lleva un mes sin señales
+  /// puede que no venga: no se promete.
+  static List<SupplierBoxComing> listFrom(Object? raw) {
+    final orders = raw is Map ? raw['orders'] : null;
+    return [
+      if (orders is List)
+        for (final order in orders)
+          if (order is Map &&
+              const {'ordered', 'ready', 'invoiced', 'shipping'}
+                  .contains(order['state']) &&
+              order['registered_at'] == null &&
+              order['stale'] != true)
+            if ((
+              _text(order['id']),
+              _text(order['supplier_name']),
+              _instant(order['ordered_at'])
+            )
+                case (final id?, final supplier?, final orderedAt?))
+              SupplierBoxComing(
+                id: id,
+                supplier: supplier,
+                orderedAt: orderedAt,
+                ref: _text(order['ref']),
+                arrivesOn: order['arrival'] is Map
+                    ? _day((order['arrival'] as Map)['on'])
+                    : null,
+                lateDays: order['arrival'] is Map
+                    ? _whole((order['arrival'] as Map)['late_days']) ?? 0
+                    : 0,
+                total: _whole(order['total']),
+                lines: order['lines'] is List
+                    ? (order['lines'] as List).length
+                    : 0,
+                isOnline: _onlineRef.hasMatch(_text(order['ref']) ?? '') &&
+                    order['origin'] == 'portal',
+              ),
+    ]..sort((a, b) =>
+        (a.arrivesOn ?? a.orderedAt).compareTo(b.arrivesOn ?? b.orderedAt));
+  }
+
+  /// `AE131226`, y `AE131226-2` la segunda del día.
+  static final RegExp _onlineRef = RegExp(r'^AE\d{6}(-\d+)?$');
+}
+
+/// Lo que un proveedor ya mandó o va a mandar.
+typedef SupplierBoxes = ({
+  List<SupplierBoxArrived> here,
+  List<SupplierBoxComing> coming,
+});
 
 /// Otra caja que espera en el taller.
 @immutable
@@ -171,6 +315,8 @@ class SupplierBox {
     this.supplierId,
     this.ref,
     this.arrivedAt,
+    this.arrivesOn,
+    this.lateDays = 0,
     this.net,
     this.total,
     this.noTax = false,
@@ -193,6 +339,10 @@ class SupplierBox {
   final String? ref;
   final DateTime orderedAt;
   final DateTime? arrivedAt;
+
+  /// El día en que se espera, si todavía no llega, y cuántos lleva de atraso.
+  final DateTime? arrivesOn;
+  final int lateDays;
   final int? net;
   final int? total;
 
@@ -223,6 +373,7 @@ class SupplierBox {
       throw const FormatException('supplier_order_box_v1 sin caja');
     }
     final paid = raw['paid'];
+    final arrival = raw['arrival'];
     final document = raw['document'];
     final lines = [
       if (raw['lines'] case final List<Object?> lines)
@@ -236,6 +387,8 @@ class SupplierBox {
       ref: _text(raw['ref']),
       orderedAt: ordered,
       arrivedAt: _instant(raw['arrived_at']),
+      arrivesOn: arrival is Map ? _day(arrival['on']) : null,
+      lateDays: arrival is Map ? _whole(arrival['late_days']) ?? 0 : 0,
       net: _whole(raw['net']),
       total: _whole(raw['total']),
       noTax: raw['no_tax'] == true,
@@ -255,6 +408,18 @@ class SupplierBox {
       waiting: SupplierBoxWaiting.listFrom(raw['waiting']),
     );
   }
+
+  /// Se compró en una publicación: no trae papel, y su número y su fecha son los
+  /// de la compra.
+  bool get isOnline => lines.any((line) => line.pack != null);
+
+  /// Lo que trae el paquete de una línea, con sus demás productos.
+  List<SupplierBoxLine> packOf(SupplierBoxLine line) => line.pack == null
+      ? [line]
+      : [
+          for (final other in lines)
+            if (other.pack == line.pack) other,
+        ];
 
   /// Lo que suman las líneas antes del descuento del proveedor.
   double get gross =>

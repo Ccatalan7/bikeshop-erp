@@ -27,6 +27,8 @@ function order(overrides: JsonObject = {}): JsonObject {
     orderedOn: "2026-12-10",
     shippedOn: "2026-12-15",
     arrivedOn: null,
+    expectedOn: "2026-12-18",
+    expectedBy: "2026-12-21",
     carrier: "Transporte Prueba",
     freightNumber: "285000001",
     freightDue: 9000,

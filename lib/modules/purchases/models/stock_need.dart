@@ -382,6 +382,10 @@ class StockNeedBuy {
   double costFor(int quantity) =>
       ali?.totalFor(quantity) ?? cost * quantity / (ali?.share ?? 1);
 
+  /// Lo mismo sin el descuento que AliExpress suele hacer al pagar.
+  double listCostFor(int quantity) =>
+      ali?.listTotalFor(quantity) ?? costFor(quantity);
+
   static StockNeedBuy? fromMap(Object? raw) {
     if (raw is! Map || raw['product_id'] == null) return null;
     return StockNeedBuy(

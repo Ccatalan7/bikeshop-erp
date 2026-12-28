@@ -105,6 +105,128 @@ void main() {
       expect(SupplierBoxArrived.listFrom(null), isEmpty);
     });
 
+    test('lo que viene, primero lo que llega antes', () {
+      final raw = {
+        'orders': [
+          {
+            'id': 'llego',
+            'supplier_name': 'Uno',
+            'state': 'arrived',
+            'ordered_at': '2026-12-01T18:00:00Z',
+          },
+          {
+            'id': 'sin-fecha',
+            'supplier_name': 'Dos',
+            'state': 'ordered',
+            'ordered_at': '2026-12-20T18:00:00Z',
+          },
+          {
+            'id': 'en-linea',
+            'supplier_name': 'AliExpress',
+            'origin': 'portal',
+            'ref': 'AE131226-2',
+            'state': 'shipping',
+            'ordered_at': '2026-12-13T18:00:00Z',
+            'arrival': {'on': '2026-12-18', 'late_days': 2},
+            'total': '14415.00',
+            'lines': [<String, Object?>{}],
+          },
+          {
+            'id': 'sin-senales',
+            'supplier_name': 'Tres',
+            'state': 'ordered',
+            'stale': true,
+            'ordered_at': '2026-10-01T18:00:00Z',
+          },
+          {
+            'id': 'registrado',
+            'supplier_name': 'Cuatro',
+            'state': 'shipping',
+            'registered_at': '2026-12-16T19:00:00Z',
+            'ordered_at': '2026-12-15T18:00:00Z',
+          },
+          {'id': 'sin-nombre', 'state': 'shipping'},
+        ],
+      };
+      final coming = SupplierBoxComing.listFrom(raw);
+      expect([for (final order in coming) order.id], ['en-linea', 'sin-fecha']);
+      final online = coming.first;
+      expect((online.arrivesOn, online.lateDays, online.total, online.lines),
+          (DateTime.utc(2026, 12, 18), 2, 14415, 1));
+      expect(online.isOnline, isTrue);
+      expect(coming.last.isOnline, isFalse);
+      expect(SupplierBoxComing.listFrom(null), isEmpty);
+    });
+
+    test('lo comprado en una publicación trae su paquete', () {
+      final box = SupplierBox.fromMap({
+        'id': 'o1',
+        'ordered_at': '2026-12-13T18:00:00Z',
+        'ready': true,
+        'arrival': {'on': '2027-01-02'},
+        'lines': [
+          {
+            'id': 'l1',
+            'description': 'Bicycle brake · Color: LF RR',
+            'quantity': 2,
+            'unit': 19501.0,
+            'photo': 'https://ae01.alicdn.com/kf/a.jpg',
+            'variant': 'Color: LF RR; Envíos desde: China',
+            'packs': 2,
+            'units': 1,
+            'pack': 'o:i:s',
+            'link': 'https://es.aliexpress.com/item/1.html',
+            'coming': true,
+            'guess': true,
+            'product': {'id': 'p1', 'name': 'Freno delantero'},
+          },
+          {
+            'id': 'l2',
+            'description': 'Bicycle brake · Color: LF RR',
+            'quantity': 2,
+            'unit': 19501.0,
+            'packs': 2,
+            'units': 1,
+            'pack': 'o:i:s',
+            'product': {'id': 'p2', 'name': 'Freno trasero'},
+          },
+          {
+            'id': 'l3',
+            'description': 'Auriculares',
+            'name': 'Juego de dirección 44/44',
+            'quantity': 8,
+            'unit': 1000,
+            'variant': 'Color: MS-01B',
+            'packs': 2,
+            'units': 4,
+            'pack': 'o:i:t',
+          },
+        ],
+      });
+      expect(box.isOnline, isTrue);
+      expect(box.arrivesOn, DateTime.utc(2027, 1, 2));
+      final [front, rear, headset] = box.lines;
+      expect(box.packOf(rear), [front, rear]);
+      expect((front.isGuess, front.isComing, front.link!.host),
+          (true, true, 'es.aliexpress.com'));
+      expect((rear.isGuess, rear.link), (false, null));
+      expect(supplierBoxPack(front), 'LF RR, China');
+      expect(supplierBoxPack(headset), 'MS-01B · 2 paquetes de 4');
+      expect(supplierBoxLineName(headset), 'Juego de dirección 44/44');
+      expect(supplierBoxLineName(front), 'Bicycle brake · Color: LF RR');
+    });
+
+    test('cuándo llega', () {
+      String? arrives(DateTime? on, [int late = 0]) =>
+          supplierBoxArrives(on: on, lateDays: late, now: now);
+      expect(arrives(null), isNull);
+      expect(arrives(DateTime.utc(2026, 12, 17)), 'Llega hoy');
+      expect(arrives(DateTime.utc(2026, 12, 18)), 'Llega mañana');
+      expect(arrives(DateTime.utc(2026, 12, 22)), 'Llega el 22 de diciembre');
+      expect(arrives(DateTime.utc(2026, 12, 16), 1), 'Atrasado 1 día');
+      expect(arrives(DateTime.utc(2026, 12, 12), 5), 'Atrasado 5 días');
+    });
+
     test('los trabajos que esperaban algo', () {
       final jobs = SupplierBoxJob.listFrom([
         {

@@ -39,6 +39,7 @@ class SupplierBoxController extends ChangeNotifier {
   List<SupplierBoxJob> _jobs = const [];
   bool _loading = false;
   bool _saving = false;
+  bool _packing = false;
   bool _disposed = false;
   bool _asked = false;
   String? _asking;
@@ -64,6 +65,9 @@ class SupplierBoxController extends ChangeNotifier {
   Object? get error => _box == null ? _error : null;
   bool get isLoading => _loading;
   bool get isSaving => _saving;
+
+  /// Se está guardando qué trae un paquete.
+  bool get isPacking => _packing;
   Object? get saveError => _saveError;
   SupplierBoxEntered? get entered => _entered;
 
@@ -161,6 +165,49 @@ class SupplierBoxController extends ChangeNotifier {
     _products.remove(line.id);
     _loose.add(line.id);
     _touched();
+  }
+
+  /// Dice qué trae cada paquete de una línea. Queda guardado de inmediato: las
+  /// líneas vuelven escritas de nuevo, y lo que ya se marcó sigue marcado.
+  Future<bool> setPack(
+    SupplierBoxLine line,
+    List<SupplierPackPart> parts,
+  ) async {
+    final box = _box;
+    if (box == null || _locked || _packing || parts.isEmpty) return false;
+    final opening = _opening;
+    final old = box.packOf(line);
+    final marked = old.every(isMarked);
+    _packing = true;
+    _notify();
+    try {
+      await _service.pack(line.id, parts);
+      final fresh = await _service.box(box.id);
+      if (_disposed || opening != _opening) return false;
+      for (final gone in old) {
+        _arrived.remove(gone.id);
+        _charged.remove(gone.id);
+        _products.remove(gone.id);
+        _loose.remove(gone.id);
+      }
+      _box = fresh;
+      if (marked) {
+        for (final next in fresh.lines) {
+          if (next.pack == line.pack) _arrived[next.id] = next.quantity;
+        }
+      }
+      _packing = false;
+      _touched();
+      return true;
+    } catch (error) {
+      debugPrint('[SupplierBox] pack failed: $error');
+      return false;
+    } finally {
+      if (_packing) {
+        _packing = false;
+        _notify();
+      }
+    }
   }
 
   // El papel ------------------------------------------------------------------
@@ -273,7 +320,7 @@ class SupplierBoxController extends ChangeNotifier {
   // Ingresarla ----------------------------------------------------------------
 
   bool get _locked => _saving || _entered != null || _box == null;
-  bool get canSave => !_locked && _box!.isReady;
+  bool get canSave => !_locked && !_packing && _box!.isReady;
 
   (String, int) get _paper => (_number, total);
   bool get isPaperDoubtful => _number.isEmpty || isTotalFar;
