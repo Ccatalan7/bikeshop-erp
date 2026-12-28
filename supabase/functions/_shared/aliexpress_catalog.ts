@@ -10,7 +10,7 @@ import {
   type AliExpressApp,
   AliExpressError,
   aliExpressList,
-  callAliExpress,
+  aliExpressReader,
 } from "./aliexpress_client.ts";
 
 type Fetch = typeof fetch;
@@ -19,7 +19,7 @@ type Row = Record<string, unknown>;
 export type Wanted = { item_id: string; sku_id: string; packs: number };
 export type Place = { country: string; currency: string; language: string };
 
-const words = (value: unknown, max = 500): string | null => {
+export const words = (value: unknown, max = 500): string | null => {
   const text = typeof value === "string" || typeof value === "number"
     ? String(value).replace(/\s+/g, " ").trim()
     : "";
@@ -82,6 +82,14 @@ function photoOf(sku: Row, product: Row): string | null {
   return url && /^https:\/\/[a-z0-9.-]+\.(alicdn|aliexpress-media)\.com\//i.test(url) ? url : null;
 }
 
+const propertiesOf = (product: Row): Record<string, string> =>
+  Object.fromEntries(
+    aliExpressList(product.ae_item_properties).slice(0, 60).map((entry) => [
+      words(entry.attr_name, 80),
+      words(entry.attr_value, 240),
+    ]).filter((pair): pair is [string, string] => Boolean(pair[0] && pair[1])),
+  );
+
 /** El precio de una variante para esa cantidad: el de oferta, o el tramo si baja. */
 function priceOf(sku: Row, packs: number, currency: string) {
   const list = money(sku.sku_price, currency);
@@ -110,12 +118,7 @@ export function readProduct(envelope: Row, wanted: Wanted[], place: Place): Quot
   if (skus.length === 0) throw new AliExpressError("product_without_variants");
   const store = (product.ae_store_info ?? {}) as Row;
   const selling = (words(base.product_status_type) ?? "onSelling") === "onSelling";
-  const properties = Object.fromEntries(
-    aliExpressList(product.ae_item_properties).slice(0, 60).map((entry) => [
-      words(entry.attr_name, 80),
-      words(entry.attr_value, 240),
-    ]).filter((pair): pair is [string, string] => Boolean(pair[0] && pair[1])),
-  );
+  const properties = propertiesOf(product);
   return wanted.map((want) => {
     const sku = skus.find((entry) => words(entry.sku_id) === want.sku_id);
     const currency = words((sku ?? skus[0]).currency_code, 3) ?? place.currency;
@@ -155,6 +158,52 @@ export function readProduct(envelope: Row, wanted: Wanted[], place: Place): Quot
   });
 }
 
+/** Una publicación entera, para mirar si vende lo mismo: sin elegir variante. */
+export type Listing = {
+  item_id: string;
+  title: string;
+  photo_url: string | null;
+  rating: number | null;
+  reviews: number;
+  sold: number;
+  properties: Record<string, string>;
+  variants: { sku_id: string; variant: string | null; price: number | null; stock: number }[];
+};
+
+/** «2614», «5000+», «10,000+»: al menos ésas. */
+export const atLeast = (value: unknown): number =>
+  Number((words(value, 20) ?? "").match(/^\d[\d.,]*/)?.[0].replace(/\D/g, "") || 0);
+
+export function readListing(itemId: string, envelope: Row, place: Place): Listing | null {
+  const product = envelope.result as Row | undefined;
+  if ((words(envelope.rsp_code) ?? "200") !== "200" || !product) return null;
+  const base = (product.ae_item_base_info_dto ?? {}) as Row;
+  const title = words(base.subject);
+  const skus = aliExpressList(product.ae_item_sku_info_dtos);
+  if ((words(base.product_status_type) ?? "onSelling") !== "onSelling" || !title) return null;
+  const variants = skus.slice(0, 120).flatMap((sku) => {
+    const id = words(sku.sku_id, 40);
+    const currency = words(sku.currency_code, 3) ?? place.currency;
+    return id === null || currency !== place.currency ? [] : [{
+      sku_id: id,
+      variant: variantOf(sku),
+      price: priceOf(sku, 1, currency).price,
+      stock: whole(sku.sku_available_stock) ?? 0,
+    }];
+  });
+  if (variants.length === 0) return null;
+  return {
+    item_id: itemId,
+    title,
+    photo_url: photoOf({}, product),
+    rating: money(base.avg_evaluation_rating, "USD"),
+    reviews: atLeast(base.evaluation_count),
+    sold: atLeast(base.sales_count),
+    properties: propertiesOf(product),
+    variants,
+  };
+}
+
 /** El envío más barato a Chile; entre iguales, el que llega antes. */
 export function readFreight(envelope: Row, place: Place): Row | null {
   const result = (envelope.result ?? {}) as Row;
@@ -189,6 +238,32 @@ export function readFreight(envelope: Row, place: Place): Row | null {
   if (options.length === 0) return { state: "not_shipped" };
   options.sort((a, b) => a.shipping! - b.shipping! || (a.days_max ?? 999) - (b.days_max ?? 999));
   return options[0];
+}
+
+/** Lo que cuesta traer a Chile los paquetes de esa variante, para sumarlo a su precio. */
+export async function shippingOf(
+  quote: Row & Wanted,
+  place: Place,
+  ask: (method: string, params: Record<string, string>) => Promise<Row>,
+): Promise<Row> {
+  const freight = readFreight(
+    await ask("aliexpress.ds.freight.query", {
+      queryDeliveryReq: JSON.stringify({
+        quantity: quote.packs,
+        shipToCountry: place.country,
+        productId: quote.item_id,
+        selectedSkuId: quote.sku_id,
+        language: place.language,
+        locale: place.language,
+        currency: place.currency,
+      }),
+    }),
+    place,
+  );
+  const { state, shipping_currency: currency, ...shipping } = freight ?? {};
+  // Un envío en otra moneda no se suma al precio.
+  if (currency && currency !== quote.currency) throw new AliExpressError("freight_currency");
+  return { ...shipping, ...(state ? { state } : {}) };
 }
 
 /** Un pedido por su número: en qué va y cuánto costó cada línea. */
@@ -314,7 +389,7 @@ export function shapeOf(value: unknown, depth = 8): unknown {
 }
 
 /** De a pocas a la vez, en orden, sin que una falla detenga a las otras. */
-async function each<T>(entries: T[], width: number, work: (entry: T) => Promise<void>) {
+export async function each<T>(entries: T[], width: number, work: (entry: T) => Promise<void>) {
   const queue = [...entries];
   await Promise.all(Array.from({ length: Math.min(width, queue.length) }, async () => {
     for (let entry = queue.shift(); entry !== undefined; entry = queue.shift()) await work(entry);
@@ -344,32 +419,15 @@ export async function readAliExpress(
   {
     deadline = Date.now() + 110_000,
     pause = (ms: number) => new Promise((go) => setTimeout(go, ms)),
-    // Cinco por segundo: con más, AliExpress corta (AppApiCallLimit).
     gap = 200,
     look = (_method: string, _shape: unknown) => {},
   } = {},
 ): Promise<{ quotes: number; orders: number; failed: number; error: string | null }> {
   const tally = { quotes: 0, orders: 0, failed: 0, error: null as string | null };
-  let stopped = false;
+  const reader = aliExpressReader(app, accessToken, request, { deadline, pause, gap });
   const seen = new Set<string>();
-  let free = 0;
   const ask = async (method: string, params: Record<string, string>) => {
-    let answer: Row | undefined;
-    for (let turn = 1; answer === undefined; turn += 1) {
-      const now = Date.now();
-      const start = Math.max(now, free);
-      free = start + gap;
-      if (start > now) await pause(start - now);
-      if (stopped || Date.now() > deadline) throw new AliExpressError("out_of_time");
-      try {
-        answer = await callAliExpress(method, params, app, accessToken, request);
-      } catch (error) {
-        const again = error instanceof AliExpressError &&
-          (error.tooFast ? turn < 4 : error.temporary && turn < 2);
-        if (!again) throw error;
-        await pause(1_500 * turn);
-      }
-    }
+    const answer: Row = await reader.ask(method, params);
     if (!seen.has(method)) {
       seen.add(method);
       look(method, shapeOf(answer));
@@ -381,7 +439,7 @@ export async function readAliExpress(
     tally.failed += 1;
     tally.error ??= code;
     // Sin autorización no sirve seguir preguntando.
-    if (error instanceof AliExpressError && error.reconnect) stopped = true;
+    if (error instanceof AliExpressError && error.reconnect) reader.stop();
     return code;
   };
 
@@ -492,24 +550,7 @@ export async function readAliExpress(
       // Agotada, el envío no importa.
       if (quote.state !== "ok") continue;
       try {
-        const freight = readFreight(
-          await ask("aliexpress.ds.freight.query", {
-            queryDeliveryReq: JSON.stringify({
-              quantity: quote.packs,
-              shipToCountry: list.country,
-              productId: itemId,
-              selectedSkuId: quote.sku_id,
-              language: list.language,
-              locale: list.language,
-              currency: list.currency,
-            }),
-          }),
-          list,
-        );
-        const { state, shipping_currency: currency, ...shipping } = freight ?? {};
-        // Un envío en otra moneda no se suma al precio.
-        if (currency && currency !== quote.currency) throw new AliExpressError("freight_currency");
-        Object.assign(quote, shipping, state ? { state } : {});
+        Object.assign(quote, await shippingOf(quote, list, ask));
       } catch (error) {
         // De una publicación cotiza un envío cada tanto (508,
         // DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT). La base conserva el último y

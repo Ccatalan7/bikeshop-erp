@@ -551,6 +551,12 @@ verify_jwt = false
 # comes from that redeem and never from the request.
 verify_jwt = false
 
+[functions.aliexpress-search]
+# Started by the database after a price reading, with its own DB-generated,
+# hashed, single-use ticket: what to look for comes from redeeming it through a
+# service-only RPC and never from the request.
+verify_jwt = false
+
 [functions.aliexpress-notices]
 # AliExpress posts the order notices here with its own HMAC signature in the
 # Authorization header, which is not a Supabase JWT. Nothing happens without

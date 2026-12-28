@@ -169,6 +169,50 @@ export async function callAliExpress(
 }
 
 /**
+ * Las preguntas de una lectura, a cinco por segundo: con más, AliExpress corta
+ * (AppApiCallLimit). Sólo se leen datos, así que un tropiezo se repite. Pasado el
+ * plazo, o sin autorización (`stop`), no se pregunta más.
+ */
+export function aliExpressReader(
+  app: AliExpressApp,
+  accessToken: string,
+  request: Fetch = fetch,
+  {
+    deadline = Date.now() + 110_000,
+    pause = (ms: number): Promise<unknown> => new Promise((go) => setTimeout(go, ms)),
+    gap = 200,
+  } = {},
+) {
+  let free = 0;
+  let stopped = false;
+  return {
+    stop: () => {
+      stopped = true;
+    },
+    ask: async (
+      method: string,
+      params: Record<string, string>,
+    ): Promise<Record<string, unknown>> => {
+      for (let turn = 1;; turn += 1) {
+        const now = Date.now();
+        const start = Math.max(now, free);
+        free = start + gap;
+        if (start > now) await pause(start - now);
+        if (stopped || Date.now() > deadline) throw new AliExpressError("out_of_time");
+        try {
+          return await callAliExpress(method, params, app, accessToken, request);
+        } catch (error) {
+          const again = error instanceof AliExpressError &&
+            (error.tooFast ? turn < 4 : error.temporary && turn < 2);
+          if (!again) throw error;
+          await pause(1_500 * turn);
+        }
+      }
+    },
+  };
+}
+
+/**
  * Sus listas vienen envueltas en un objeto con el nombre del tipo
  * (`delivery_options.delivery_option_d_t_o`), y a veces peladas.
  */

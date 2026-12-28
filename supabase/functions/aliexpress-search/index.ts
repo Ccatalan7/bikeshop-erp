@@ -1,0 +1,162 @@
+// Busca en otras tiendas de AliExpress la misma cosa que el taller tiene que
+// comprar (20261229100000). La llama la base con un boleto de un solo uso, al
+// terminar la lectura de precios: de cada cosa una vez por semana, y antes si la
+// de siempre ya no se puede comprar. Qué es lo mismo y qué se comprueba está en
+// `_shared/aliexpress_search.ts`; si conviene lo decide la base.
+
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
+import { each, type Place } from "../_shared/aliexpress_catalog.ts";
+import { aliExpressApp, AliExpressError, aliExpressReader } from "../_shared/aliexpress_client.ts";
+import { type Found, parseThings, searchThing } from "../_shared/aliexpress_search.ts";
+import { base64Of } from "../_shared/base64.ts";
+import {
+  type ClaudeModelsRpc,
+  loadClaudeModels,
+  noteClaudeCall,
+} from "../_shared/claude_models.ts";
+import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
+import { claudeCallError } from "../_shared/claude_stop.ts";
+import { downloadPhoto } from "../_shared/product_photo_copy.ts";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// La función tiene 150 segundos. Lo que no alcanza a empezar se busca mañana.
+const LAST_START_MS = 65_000;
+const CLAUDE_MS = 60_000;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+serve(async (req) => {
+  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+  const started = Date.now();
+  const raw = await req.text();
+  let body: Record<string, unknown> = {};
+  try {
+    if (raw.length <= 1024) body = JSON.parse(raw) ?? {};
+  } catch (_) {
+    body = {};
+  }
+  const tenantId = String(body.tenant_id ?? "");
+  const ticket = String(body.ticket ?? "");
+  if (!uuid.test(tenantId) || !ticket) return json({ ok: false, error: "invalid_request" }, 400);
+  const db = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  );
+  const { data } = await db.rpc("redeem_aliexpress_search", {
+    p_tenant_id: tenantId,
+    p_ticket: ticket,
+  });
+  if (!data) return json({ ok: false, error: "ticket_not_valid" }, 401);
+  const list = data as Place & { run: string; things: unknown };
+  let model = "";
+  const save = async (
+    productId: string | null,
+    found: Found,
+    finished = false,
+  ) => {
+    const { error } = await db.rpc("save_aliexpress_search", {
+      p_tenant_id: tenantId,
+      p_run: list.run,
+      p_product_id: productId,
+      p_looked: found.looked,
+      p_finds: found.finds,
+      p_quotes: found.quotes,
+      p_model: model || null,
+      p_error: found.error,
+      p_finished: finished,
+    });
+    if (error) throw new AliExpressError("store_failed");
+  };
+  const empty = (error: string | null): Found => ({ looked: 0, finds: [], quotes: [], error });
+  const tally = { things: 0, looked: 0, same: 0, unsure: 0, late: 0, error: null as string | null };
+  try {
+    const app = aliExpressApp();
+    if (!app) throw new AliExpressError("app_key_missing");
+    const key = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+    if (!key) throw new AliExpressError("claude_key_missing");
+    const { data: token } = await db.rpc("get_aliexpress_access_token", { p_tenant_id: tenantId });
+    if (!token) throw new AliExpressError("not_connected");
+    const rpc: ClaudeModelsRpc = (fn, args) => db.rpc(fn, args);
+    model = (await loadClaudeModels(rpc)).product_sheet_read;
+    const anthropic = new Anthropic({ apiKey: key, timeout: CLAUDE_MS, maxRetries: 0 });
+    const reader = aliExpressReader(app, String(token), fetch, { deadline: started + 125_000 });
+
+    const claude = async (request: Record<string, unknown>) => {
+      let failure: string | null = null;
+      try {
+        const message = await anthropic.messages.create(
+          { ...request, model } as unknown as Parameters<typeof anthropic.messages.create>[0],
+        ) as unknown as Record<string, unknown>;
+        const tokens = claudeTokenUsage(message.usage);
+        const cost = claudeCostMicrousd(model, tokens);
+        if (cost !== null) {
+          await db.from("ai_usage_events").insert({
+            tenant_id: tenantId,
+            source: "erp_tasks",
+            model,
+            input_tokens: tokens.inputTokens,
+            output_tokens: tokens.outputTokens,
+            cache_write_1h_tokens: tokens.cacheWrite1hTokens,
+            cache_write_5m_tokens: tokens.cacheWrite5mTokens,
+            cache_read_tokens: tokens.cacheReadTokens,
+            cost_microusd: cost,
+          });
+        }
+        return message;
+      } catch (thrown) {
+        failure = claudeCallError(thrown);
+        throw new AliExpressError(`claude_${failure}`.slice(0, 60));
+      } finally {
+        await noteClaudeCall(rpc, { route: "product_sheet_read", model, error: failure });
+      }
+    };
+
+    await each(parseThings(list.things), 3, async (thing) => {
+      if (Date.now() - started > LAST_START_MS) {
+        tally.late += 1;
+        return;
+      }
+      let found: Found;
+      try {
+        found = await searchThing(thing, {
+          place: list,
+          ask: reader.ask,
+          claude,
+          photo: async (url) => {
+            const got = await downloadPhoto(fetch, url);
+            return "bytes" in got
+              ? { media_type: got.type.contentType, data: base64Of(got.bytes) }
+              : null;
+          },
+        });
+      } catch (thrown) {
+        // Una cosa que no se pudo buscar no deja a las otras sin buscar.
+        found = empty(thrown instanceof AliExpressError ? thrown.code : "unexpected");
+        if (thrown instanceof AliExpressError && thrown.reconnect) reader.stop();
+      }
+      tally.things += 1;
+      tally.looked += found.looked;
+      tally.same += found.finds.filter((find) => find.verdict === "same").length;
+      tally.unsure += found.finds.filter((find) => find.verdict === "unsure").length;
+      tally.error ??= found.error;
+      await save(thing.product_id, found);
+    });
+    await save(null, empty(tally.error), true);
+    // Cuentas y códigos: nunca una llave ni lo que dice una publicación.
+    console.log("[ALIEXPRESS-SEARCH]", JSON.stringify({ ...tally, ms: Date.now() - started }));
+    return json({ ok: true, ...tally });
+  } catch (error) {
+    const code = error instanceof AliExpressError ? error.code : "unexpected";
+    console.error("[ALIEXPRESS-SEARCH]", code);
+    await save(null, empty(code), true).catch(() => {});
+    return json({ ok: false, error: code }, 502);
+  }
+});
