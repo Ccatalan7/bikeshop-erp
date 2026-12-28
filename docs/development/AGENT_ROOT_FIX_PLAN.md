@@ -3218,7 +3218,15 @@ cliente falló uno, el ya anotado en R-197.
   tiempo de la base y lo segundo que más pesa. En horario del taller el 10 %
   más lento pasa de 1,5 a 2,2 s, y el 12-23 dos lecturas pasaron el límite y
   respondieron 500. Sigue bajo el 1,5 s que se puso para retomarla, pero el
-  promedio no muestra los cortes: **falta medir** qué parte creció.
+  promedio no muestra los cortes. **Medido el 2026-12-28 en reposo, con 12
+  trabajos activos: 0,53 s**, y en horario del taller se duplica porque la base
+  comparte procesador. Por parte, en milisegundos: trabajos 164 (de ellos, lo
+  que le falta a cada uno 83, su plan de pasos 44 y los chats 27), lo que hay
+  que contarle a quien retira 70, comprar 60, precios 40, cuentas 32, banco 28,
+  conteo 28, repuestos 18; las otras ocho suman 35. No hay una causa única.
+  Se arregló lo que crecía solo (`20261228170000`): lo que le falta a un trabajo
+  recorría todas las líneas del taller por cada bici. «Hoy» baja un 8 %, y la
+  ficha de la bici y el papel que se entrega, un 30 %.
 - **La vigilancia de los modelos corre cada diez minutos** (`claude_models`,
   779 pasadas en siete días, ninguna encontró nada; 64 sin aviso). Es
   liviana; anotada por ser un reloj.
