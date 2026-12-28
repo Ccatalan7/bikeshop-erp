@@ -421,12 +421,6 @@ class MessagingService {
     };
   }
 
-  bool _isActivePurchaseInvoice(Map<String, dynamic> invoice) {
-    return ConversationActivity.isActivePurchaseInvoiceStatus(
-      _text(invoice['status']),
-    );
-  }
-
   Set<String> _phoneLookupCandidates(String phone) {
     final trimmed = phone.trim();
     final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
@@ -769,7 +763,12 @@ class MessagingService {
             supplierId,
             () => invoice,
           );
-          if (_isActivePurchaseInvoice(invoice)) {
+          final latest = latestPurchaseInvoiceBySupplierId[supplierId];
+          if (ConversationActivity.isPurchaseInProgress(
+            status: _text(invoice['status']),
+            date: _dateValue(invoice['date']),
+            latest: _dateValue(latest?['date']),
+          )) {
             activePurchaseInvoiceBySupplierId.putIfAbsent(
               supplierId,
               () => invoice,

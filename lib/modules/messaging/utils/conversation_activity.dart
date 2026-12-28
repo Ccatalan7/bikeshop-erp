@@ -70,6 +70,26 @@ class ConversationActivity {
         value == 'confirmado';
   }
 
+  /// Si una compra sigue en curso con su proveedor. [latest] es la fecha de la
+  /// última compra que se le hizo.
+  ///
+  /// Un borrador que quedó atrás no lo está: lo que pedía se compró de otra
+  /// forma y nadie lo borró. Uno de septiembre seguía arriba del chat en
+  /// diciembre, con cinco compras pagadas después (2026-12-28).
+  static bool isPurchaseInProgress({
+    required String? status,
+    required DateTime? date,
+    required DateTime? latest,
+  }) {
+    if (!isActivePurchaseInvoiceStatus(status)) return false;
+    final value = normalizeStatus(status);
+    if (value != 'draft' && value != 'borrador') return true;
+    if (date == null || latest == null) return true;
+    return latest.difference(date) <= _draftLeftBehind;
+  }
+
+  static const _draftLeftBehind = Duration(days: 30);
+
   static bool isActiveSalesInvoiceStatus(String? status) {
     final value = normalizeStatus(status);
     if (value.isEmpty) return true;

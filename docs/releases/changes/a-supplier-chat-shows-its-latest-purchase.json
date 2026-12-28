@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "a-supplier-chat-shows-its-latest-purchase",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "El chat de un proveedor muestra su última compra, no un borrador viejo",
+  "summary": "Un borrador que nadie borró seguía arriba del chat como la compra en curso, aunque después se hubieran hecho otras. Ahora deja de contar cuando quedó más de un mes atrás de la última compra.",
+  "items": [
+    "Lo enviado o confirmado sigue arriba hasta que llega."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/utils/conversation_activity.dart",
+      "sha256": "392ab6160015b625ac6c071e883f6ae7f157d45219026b9867e8282b25410ee7"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "074cf1b05f13b643a28593de73de7fd3a734d808df8e0f6944d016e08a8cb93d"
+    },
+    {
+      "path": "lib/modules/messaging/pages/employee_chat_page.dart",
+      "sha256": "7022fd854414d2a67a24c3b953a5241f1d4706bfcb70224c7f233ecff5f784ed"
+    },
+    {
+      "path": "lib/shared/widgets/quick_supplier_messages_panel.dart",
+      "sha256": "78e1c466ba8143aac04b1227cc0aa22716368f8aa71b4117cc6112388d07c081"
+    }
+  ]
+}

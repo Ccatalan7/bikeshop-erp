@@ -1461,8 +1461,10 @@ class _QuickSupplierChatEntry {
 
   List<PurchaseInvoice> get activeInvoices => invoices
       .where(
-        (invoice) => ConversationActivity.isActivePurchaseInvoiceStatus(
-          invoice.status.name,
+        (invoice) => ConversationActivity.isPurchaseInProgress(
+          status: invoice.status.name,
+          date: invoice.date,
+          latest: invoices.first.date,
         ),
       )
       .toList();
