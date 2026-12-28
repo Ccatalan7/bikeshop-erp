@@ -168,13 +168,13 @@ Deno.test("de lo que mira Claude queda lo que se ve y lo que de verdad falta", (
       { part: "rear brake", look: "hidden", seen: "unclear" },
       // Una bici siempre trae cuadro: ese «no trae» es una lectura mala.
       { part: "frame", look: "", seen: "none" },
-      { part: "saddle", look: "x".repeat(200), seen: "yes" },
+      { part: "saddle", look: "x".repeat(300), seen: "yes" },
       { part: "campana", look: "gold", seen: "yes" },
     ])),
     [
       { part: "front brake", look: null },
       { part: "pedals", look: "white plastic b platform /b" },
-      { part: "saddle", look: "x".repeat(160) },
+      { part: "saddle", look: "x".repeat(240) },
     ],
   );
   assertEquals(partLooks(said([])), null);
@@ -298,6 +298,18 @@ Deno.test("la instrucción lleva lo leído, limpio, y no lo que falta", async ()
     "This bicycle has NO front derailleur. Do not draw them.",
   );
   assertStringIncludes(bare, "real bicycle: chainrings: single, silver; pedals: white plastic.");
+  // Las palabras del cuadro van con su lugar y reemplazan a la marca y el modelo sueltos.
+  const written = portraitPrompt({ brand: "Oxford", model: "Jade" }, [
+    {
+      part: "lettering",
+      look: "OXFORD large blue on the down tube, ALUMINUM small on a seat stay",
+    },
+  ]);
+  assertStringIncludes(
+    written,
+    "only where it says: OXFORD large blue on the down tube, ALUMINUM small on a seat stay. No other word",
+  );
+  assert(!written.includes("reads: Oxford, Jade") && !written.includes("How each of its parts"));
   let asked: unknown = null;
   const b = bench({
     draw: (_, facts) => {

@@ -191,7 +191,12 @@ export function portraitPrompt(
     ["crankset", facts.crankset],
     ["tires", facts.tires],
   ] as const).filter(([, name]) => name).map(([part, name]) => `${part} ${name}`).join(", ");
-  const seen = looks.filter((one) => one.look).map((one) => `${one.part}: ${one.look}`).join("; ");
+  const seen = looks.filter((one) => one.look && one.part !== "lettering")
+    .map((one) => `${one.part}: ${one.look}`).join("; ");
+  // Palabra por palabra y con su lugar: a una Oxford que en el tirante dice «ALUMINUM» le
+  // escribió ahí una palabra que no existe, y «ALUMINUM» donde no va (2026-12-28). Pedirle
+  // que deje fuera la letra chica no sirve: dibuja la que ve en la foto.
+  const words = looks.find((one) => one.part === "lettering")?.look;
   const missing = looks.filter((one) => one.look === null).map((one) => one.part);
   // Sólo si falta un freno: a una bici de un plato no le falta ninguna piola de freno.
   const unbraked = missing.some((part) => part.includes("brake"))
@@ -201,7 +206,11 @@ export function portraitPrompt(
     "Turn the bicycle in the FIRST image, a phone photo taken at a workshop, into one catalog product photograph.",
     "The other two images show only the target style: framing, white ground, light and shadow. Never copy anything from their bicycles.",
     "It must be the same bicycle as in the first image: frame shape with every tube starting and ending where it does there, every painted area and its exact place and color, brand and model lettering, rim decals, fork, stem, handlebar, saddle, seatpost, crank, chainrings, derailleurs, brakes, tires, pedals, and any rack, basket or mudguards it carries.",
-    lettering ? `The lettering on the frame reads: ${lettering}.` : "",
+    words
+      ? `The words on its frame and fork, each exactly as written, once, and only where it says: ${words}. No other word, letter or number goes on the frame or the fork.`
+      : lettering
+      ? `The lettering on the frame reads: ${lettering}.`
+      : "",
     facts.color ? `Its colors, in Spanish: ${facts.color}.` : "",
     "Remove the whole background, also between the spokes, and anything that is not part of the bicycle: stand, lock, bag, bottle, tag, person. Clean, without mud or dust.",
     "Exact perpendicular lateral view of the side the photo shows: with the drivetrain toward the viewer the front wheel is at right, otherwise at left. Both wheels perfectly round on the same baseline, the whole bicycle centered and filling 93 percent of the image width in a landscape 3:2 frame.",

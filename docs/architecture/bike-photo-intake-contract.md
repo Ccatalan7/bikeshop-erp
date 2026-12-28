@@ -226,6 +226,11 @@ Una muestra para elegir se hace como la va a hacer el sistema, sin nadie que la 
   («NO front brake»). También la silueta del cuadro, tubo por tubo: sin ella, unos tirantes
   que seguían hasta el tubo de arriba salieron cortos. Son 5 a 8 segundos y US$0,03 más. Si
   falla, la imagen se hace sólo con la foto.
+- **Las palabras del cuadro van una por una, con su tubo** (`lettering`). Con la marca y el
+  modelo sueltos, a una Oxford que dice «ALUMINUM» en el tirante le escribió ahí una palabra
+  que no existe, y «ALUMINUM» en la vaina, donde no va; a una GT, dos más (2026-12-28).
+  Dictadas quedan en su lugar, y la chica se lee o casi: a este tamaño no da para más.
+  Pedirle que la deje fuera no sirve, porque dibuja la que ve en la foto.
 - **Las piezas leídas sin duda en la foto van en el pedido.** Sin ellas le escribió «XT»
   de Shimano a la biela de una bici con SRAM. Lo que no se lee queda sin letras.
 

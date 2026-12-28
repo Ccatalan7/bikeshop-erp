@@ -3484,7 +3484,9 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 - 2026-12-28 · **R-221: a la imagen de catálogo de una bici le aparecían piezas que no tiene.** La primera que ingresó el taller
   con foto, una fija sin frenos, salió con uno. El modelo de imágenes completa lo que una bici suele traer, aunque se le pida
   que no. Ahora recibe escrito cómo es cada pieza y cuáles faltan (`bike_portrait_look.ts`). Probado con esa misma foto y con
-  dos MTB corrientes, una de ellas sin pedales: las tres fieles. La de la bici real se hizo de nuevo.
+  dos MTB corrientes, una de ellas sin pedales: las tres fieles. La de la bici real se hizo de nuevo. Lo mismo pasaba con las
+  letras: a las dos que siguieron les escribió palabras que no existen en los tubos con letra chica. Se le dictan una por una,
+  con su lugar.
 - 2026-12-28 · **R-220: una dirección que el ERP no tiene mostraba «Page Not Found / GoException», en inglés y sin el menú.** Se
   llega escribiéndola mal en la página web o con un enlace antiguo. Dice «Página no encontrada», cuál era, y va al Inicio. La
   misma prueba recorre cada enlace que escribe el ERP y falla si alguno no abre una pantalla
