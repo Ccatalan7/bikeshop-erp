@@ -16,13 +16,17 @@
   "summary": "«Lo que no puede faltar» proponía para tres semanas, y a casi todos los proveedores se les compra cada mes y medio. Ahora mira cada cuánto se le compra a cada uno y cuánto demora.",
   "items": [
     "La cantidad cubre hasta la compra siguiente a ese proveedor, según sus últimas facturas. El plazo se puede cambiar en «Plazos del proveedor».",
-    "Lo que se acaba antes va primero.",
-    "El total de la lista es lo que se paga, con IVA. A AliExpress no se le suma."
+    "Lo que se acaba antes va primero, y el total es lo que se paga, con IVA. A AliExpress no se le suma.",
+    "«Conectar», en el carro de AliExpress, avisa si la clave de la aplicación no calza."
   ],
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
       "sha256": "49b3f674abe3a11875915c7b5332d9c2d40d67e7c89664656e0976c47645e087"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "eca821ebde0a2860699528948bd9ee14e8a791db65d0b97221a55fb8768f2946"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_need_row.dart",
