@@ -12,10 +12,10 @@
     "ios"
   ],
   "module": "general",
-  "title": "«Hoy» dice lo que se paga por lo que falta pedir",
-  "summary": "Decía $494.898 neto y la lista de compras, $564.107: la misma compra con dos cifras.",
+  "title": "Lo que falta pedir tiene una sola cifra: lo que se paga",
+  "summary": "«Hoy» y la tarjeta del asistente decían $494.898 neto, y el presupuesto de la lista de compras, $564.107: la misma compra con dos cifras.",
   "items": [
-    "Es la misma cifra de «Lo que no puede faltar», con IVA. El asistente contesta con la misma."
+    "En «Hoy», en «Lo que no puede faltar» y en el asistente, el total es lo que se paga, con IVA. Cada proveedor sigue con su neto."
   ],
   "evidence": [
     {
@@ -25,6 +25,18 @@
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
       "sha256": "3e72659ef5927df2531c10e6462907abfd4c736d39f4a2919964c2c6dd81621b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "fc22dc34fa894dc72f2608f153e7c78d774852df859c24668a5ba51bdeaf127f"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "bb7b87a1f0b5c59f45952898e13e8156f556401148421c0f83751c0645ced455"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "9373d5d8d6ecc6f77c2840bba7765db9116cc1af887f159ace56af3478a0e59f"
     }
   ]
 }

@@ -49,13 +49,9 @@ class StockOrderPanel extends StatelessWidget {
   /// Si alcanza para este pedido, debajo del título.
   final Widget? budget;
 
-  static double netOf(List<StockOrder> orders) =>
-      orders.fold(0, (sum, order) => sum + order.net);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final net = netOf(orders);
     return ListView(
       key: const PageStorageKey('stock-order'),
       padding: const EdgeInsets.only(bottom: 28),
@@ -79,9 +75,9 @@ class StockOrderPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (net > 0 && orders.every((o) => o.hasTotal))
-                  StockNet(net,
-                      size: 16, isFinal: orders.every((o) => o.noTax)),
+                if (orders.any((o) => o.isNotEmpty) &&
+                    orders.every((o) => o.hasTotal))
+                  StockNet.total(orders, size: 16),
                 if (onChoose != null)
                   IconButton(
                       tooltip: 'Abrir otro carro',
@@ -120,12 +116,19 @@ class StockOrderPanel extends StatelessWidget {
 /// «$30.690 neto». Al proveedor que no cobra IVA aparte se le paga eso mismo:
 /// va sin apellido.
 class StockNet extends StatelessWidget {
-  const StockNet(this.amount,
-      {super.key, required this.size, this.isFinal = false});
+  StockNet(StockOrder order, {super.key, required this.size})
+      : amount = order.net,
+        note = order.noTax ? null : 'neto';
+
+  /// Lo que se paga por varios pedidos juntos. Sumar lo neto de cada uno daba
+  /// una cifra que no salía en ninguna otra parte.
+  StockNet.total(List<StockOrder> orders, {super.key, required this.size})
+      : amount = StockOrder.payableOf(orders).toDouble(),
+        note = orders.every((order) => order.noTax) ? null : 'con IVA';
 
   final double amount;
   final double size;
-  final bool isFinal;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -141,9 +144,9 @@ class StockNet extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        if (!isFinal)
+        if (note case final String note)
           TextSpan(
-            text: ' neto',
+            text: ' $note',
             style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
           ),
       ]),
@@ -236,7 +239,7 @@ class StockSupplierOrder extends StatelessWidget {
                     ),
                   )
                 else if (order.hasTotal)
-                  StockNet(order.net, size: 14, isFinal: order.noTax)
+                  StockNet(order, size: 14)
                 else
                   const Text('Faltan precios'),
               ],
@@ -343,7 +346,7 @@ class StockSupplierOrder extends StatelessWidget {
                         ),
                       ),
                     ),
-                    StockNet(order.net, size: 15, isFinal: order.noTax),
+                    StockNet(order, size: 15),
                   ],
                 ),
               ),

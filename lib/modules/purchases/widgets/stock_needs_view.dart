@@ -571,10 +571,15 @@ class _Header extends StatelessWidget {
       value: rhythm,
       onChanged: onRhythm,
     );
-    final field = SizedBox(width: 230, child: _SearchField(search: search));
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 860) {
+        // En una línea cede la búsqueda: las pestañas se leen enteras.
+        final oneLine = constraints.maxWidth >= 880;
+        final field = SizedBox(
+          width: oneLine ? (constraints.maxWidth - 714).clamp(166, 230) : 230,
+          child: _SearchField(search: search),
+        );
+        if (oneLine) {
           return Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: StockNeedColumns.gutter,

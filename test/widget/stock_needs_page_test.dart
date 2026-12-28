@@ -159,7 +159,8 @@ void main() {
     expect(row('camara:29:auto'), findsOneWidget);
 
     expect(find.text('Distribuidora Norte'), findsOneWidget);
-    expect(find.text('\$29.000 neto', findRichText: true), findsOneWidget);
+    // Cada proveedor, neto; el total, lo que se paga, como en el presupuesto.
+    expect(find.text('\$34.510 con IVA', findRichText: true), findsOneWidget);
     expect(find.text('\$27.500 neto', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
