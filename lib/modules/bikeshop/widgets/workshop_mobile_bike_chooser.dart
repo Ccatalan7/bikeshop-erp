@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/bikeshop_models.dart';
+import 'bike_photo_thumbnail.dart';
 
 class WorkshopMobileBikeChooser extends StatelessWidget {
   const WorkshopMobileBikeChooser({
@@ -109,6 +110,7 @@ class WorkshopMobileBikeChooser extends StatelessWidget {
                   final bike = bikes[index];
                   final bikeId = bike.id ?? 'index-$index';
                   final subtitle = _bikeSubtitle(bike, index);
+                  final photo = BikePhotoThumbnail.urlOf([bike]);
                   return Semantics(
                     button: true,
                     excludeSemantics: true,
@@ -118,6 +120,13 @@ class WorkshopMobileBikeChooser extends StatelessWidget {
                       minTileHeight: 56,
                       contentPadding:
                           const EdgeInsets.symmetric(horizontal: 20),
+                      leading: photo == null
+                          ? null
+                          : BikePhotoThumbnail(
+                              url: photo,
+                              width: 72,
+                              height: 48,
+                            ),
                       title: Text(
                         bike.displayName,
                         maxLines: 1,

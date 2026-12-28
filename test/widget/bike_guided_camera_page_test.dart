@@ -142,7 +142,7 @@ void main() {
     bench.sees = PartView.part;
     await bench.aim(.22, .66, .32, 6);
     expect(bench.camera.shots, 2);
-    expect(find.text('Apunta a la manilla derecha'), findsOneWidget);
+    expect(find.text('Números del mando derecho'), findsOneWidget);
     await captureFrame('camara-manilla');
     bench.sees = PartView.other;
     await bench.aim(.22, .66, .32, 30);
@@ -167,7 +167,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bike-camera-shutter')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(bench.camera.shots, 2);
-    expect(find.text('Apunta a la manilla derecha'), findsOneWidget);
+    expect(find.text('Números del mando derecho'), findsOneWidget);
   });
 
   testWidgets('el botón saca la foto aunque la guía no reconozca nada',

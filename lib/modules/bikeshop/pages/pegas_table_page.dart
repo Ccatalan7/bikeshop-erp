@@ -47,6 +47,7 @@ import '../services/job_quote_lines.dart';
 import '../services/job_parts_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../services/job_intake_service.dart';
+import '../widgets/bike_photo_thumbnail.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_next_step_runner.dart';
 import '../widgets/job_move_questions.dart';
@@ -5603,6 +5604,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     late final String eyebrow;
     late final String label;
     late final IconData icon;
+    String? photo;
     VoidCallback? onTap;
 
     if (job.isSaleWorkflow) {
@@ -5623,6 +5625,9 @@ class _PegasTablePageState extends State<PegasTablePage>
           ? '$linkedBikeCount vinculadas'
           : displayedBike.displayName;
       icon = Icons.pedal_bike_outlined;
+      photo = BikePhotoThumbnail.urlOf(
+        linkedBikes.isEmpty ? [displayedBike] : linkedBikes,
+      );
       if (customer != null) {
         onTap = () => unawaited(_openMobileJobBike(job, customer));
       }
@@ -5643,36 +5648,45 @@ class _PegasTablePageState extends State<PegasTablePage>
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(9),
+              if (photo != null)
+                BikePhotoThumbnail(
+                  key: ValueKey('workshop-job-photo-$jobKey'),
+                  url: photo,
+                )
+              else
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    size: 17,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Icon(
-                  icon,
-                  size: 17,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      eyebrow,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
+                    // Con la foto a la vista, el nombre toma sus dos líneas.
+                    if (photo == null) ...[
+                      Text(
+                        eyebrow,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
+                      const SizedBox(height: 2),
+                    ],
                     Text(
                       label,
-                      maxLines: 1,
+                      maxLines: photo == null ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -5681,7 +5695,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                   ],
                 ),
               ),
-              if (onTap != null)
+              if (onTap != null && photo == null)
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 18,

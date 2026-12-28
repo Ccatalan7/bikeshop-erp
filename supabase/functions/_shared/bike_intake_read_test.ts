@@ -96,6 +96,57 @@ Deno.test("lo que se ve: cada dato con su certeza y sólo si está bien escrito"
   assert(Object.values(reading!.facts).every((fact) => fact.from === "foto"));
 });
 
+Deno.test("los piñones son los que dice el mando, no los que alguien cuenta", async () => {
+  const speeds = async (counted: string | null, numbers: string, end: boolean) => {
+    const { reading } = await readBikePhotos({
+      ask: () =>
+        Promise.resolve(says({
+          clear: true,
+          shifter_numbers: numbers,
+          shifter_end: end,
+          facts: counted ? [row("speeds", counted, { confidence: "low" })] : [],
+        })),
+    }, { stage: "see", photos, facts: {}, seen: null });
+    const fact = reading?.facts.speeds;
+    return fact ? [fact.value, fact.confidence] : null;
+  };
+  // Con la palanca encima del último número, el 7 que falta no se inventa.
+  assertEquals(await speeds("7", "1 2 3 4 5 6", false), ["6", "low"]);
+  assertEquals(await speeds("3x7", "1 2 3 4 5 6", true), ["3x6", "high"]);
+  assertEquals(await speeds(null, "1-2-3-4-5-6-7-8", true), ["8", "high"]);
+  // El mando de los platos, o una ventanilla cortada: no dice cuántos piñones son.
+  assertEquals(await speeds("3x7", "1 2 3", true), ["3x7", "low"]);
+  assertEquals(await speeds("9", "", false), ["9", "low"]);
+  assertEquals(await speeds(null, "1 2 3", false), null);
+  assertEquals(await speeds(null, "1 2 3 4 5", false), null);
+  assertEquals(await speeds(null, "1 2 3 4 5", true), ["5", "high"]);
+});
+
+Deno.test("la ficha de fábrica no cambia los piñones del mando: sólo pone los platos", () => {
+  const onShifter = {
+    value: "6",
+    confidence: "high" as const,
+    from: "foto" as const,
+    evidence: "El mando derecho marca hasta el 6",
+  };
+  const sheet = (value: string) => ({
+    facts: {
+      speeds: { value, confidence: "low" as const, from: "ficha" as const, evidence: "«7-speed»" },
+    },
+    source: "https://fabrica.example/modelo",
+  });
+  const with3 = completeWithSheet(seen({ speeds: onShifter }), sheet("3x7")).facts.speeds;
+  assertEquals([with3?.value, with3?.confidence, with3?.from], ["3x6", "low", "foto"]);
+  const whole = completeWithSheet(
+    seen({ speeds: { ...onShifter, value: "2x6" } }),
+    sheet("3x7"),
+  ).facts.speeds;
+  assertEquals([whole?.value, whole?.confidence], ["2x6", "high"]);
+  // Contados a ojo valen menos que la ficha.
+  const counted = completeWithSheet(seen({ speeds: photoFact("7", "low") }), sheet("3x8"));
+  assertEquals(counted.facts.speeds?.value, "3x8");
+});
+
 Deno.test("una foto que no sirve no llena nada, aunque traiga datos", async () => {
   const { reading } = await readBikePhotos({
     ask: () => Promise.resolve(says({ clear: false, facts: [row("brand", "Inventada")] })),

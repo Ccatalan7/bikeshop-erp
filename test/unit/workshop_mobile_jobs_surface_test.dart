@@ -404,6 +404,8 @@ void main() {
       'Widget _buildMobileJobObject',
       'Widget _buildJobStatusControl',
     );
+    // La foto que dejó el ingreso, si alguna de sus bicis la tiene.
+    expect(mobileObject, contains('BikePhotoThumbnail.urlOf('));
     expect(mobileObject, contains('if (customer != null)'));
     expect(mobileObject, contains('onTap = () =>'));
     expect(mobileObject, contains('button: onTap != null'));

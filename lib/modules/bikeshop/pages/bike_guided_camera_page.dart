@@ -335,7 +335,7 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
             : switch (_shot) {
                 BikeShot.full => hint.label,
                 BikeShot.drivetrain => 'Apunta al cambio trasero',
-                BikeShot.cockpit => 'Apunta a la manilla derecha',
+                BikeShot.cockpit => 'Números del mando derecho',
               };
     final fits = _framing.fits || _shooting;
     return Semantics(

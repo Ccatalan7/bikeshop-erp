@@ -42,7 +42,8 @@ nada.
 - **La tercera es la manilla derecha, no el manubrio.** Con el manubrio entero, que fue lo
   primero, las letras de la manilla quedaban en seis pixeles («¿de qué sirve esa foto?»).
   De cerca se lee la marca del freno y del mando, y el derecho lleva el del cambio
-  trasero.
+  trasero. La guía dice «Números del mando derecho» (2026-12-28): apuntando a la manilla, la
+  ventanilla de los números quedaba de lado y cortada en el 3.
 - **Una foto automática se revisa después de sacarla.** Si quedó sin la bici entera se
   bota y sigue mirando, una sola vez: peor que una foto regular es no poder avanzar.
 - **En Android no se le pide un tamaño al complemento** (`_OwnSizes`). Así la foto sale
@@ -121,6 +122,11 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
 - **De la manilla derecha salen `brake_levers` y `shifters`** (2026-12-22). Van con las
   observaciones de la foto, como «Manillas» y «Mandos». El lector los anota sólo si la foto
   es de la misma bici: con la manilla de otra, no los puso.
+- **Los piñones son los que dice el mando** (2026-12-28). A una bici con el mando numerado
+  hasta el 6 le puso 7, por «otro número tapado», y se notó en el taller. El lector copia los números
+  que se ven y si después del último no hay otro; el código arma las velocidades
+  (`speedsOnShifter`). La ficha de fábrica no los cambia: sólo pone los platos. Contados en la
+  foto del piñón son siempre dudosos, y mandan menos que la ficha.
 - **Un modelo a medio leer no se adivina.** Con «Reba» adivinado en una horquilla que
   era Recon, la búsqueda llegó a la ficha de otra versión.
 - **El color sale de la paleta del formulario** (`_shared/bike_colors.ts`), de uno a

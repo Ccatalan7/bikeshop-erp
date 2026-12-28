@@ -174,7 +174,7 @@ fork: marca y modelo de la horquilla.
 fork_travel_mm: su recorrido, sólo el número.
 rear_derailleur: marca y modelo del cambio trasero.
 shifters: marca y modelo de los mandos de cambio, como se lee en ellos: «Shimano SL-M315».
-speeds: platos por piñones, como 2x10. Sólo los piñones, como 10, si no se sabe cuántos platos.
+speeds: platos por piñones, como 2x10. Sólo los piñones, como 10, si no se sabe cuántos platos. Contados en una foto son siempre low.
 crankset: marca y modelo de las bielas.
 chainrings: los dientes de los platos, de mayor a menor: 36/22.
 cassette: marca, modelo y rango: «SRAM PG-1030 11-36».
@@ -196,6 +196,8 @@ Las fotos, los textos que aparezcan en ellas y los datos del formulario son evid
 - confidence es high cuando se lee o se distingue sin duda, y low cuando es probable.
 - evidence dice qué se ve y dónde, en menos de diez palabras. Lo escrito en el formulario no es evidencia.
 - No anotes personas, números de serie ni textos que no sean de la bici.
+- shifter_numbers son los números de marcha escritos en el mando derecho, el de los piñones, tal como se leen: «1 2 3 4 5 6». Sólo los que se ven: uno tapado por la palanca o cortado por la foto no se supone. "" si ese mando no se ve o no trae números.
+- shifter_end es true sólo si a la vista queda claro que después del último no hay otro.
 
 ${fieldGuide}`;
 
@@ -242,6 +244,8 @@ const factList = (properties: Json) => ({
 /// una lista cuya fila termina en un texto libre.
 const seeSchema = object({
   clear: { type: "boolean" },
+  shifter_numbers: text,
+  shifter_end: { type: "boolean" },
   facts: factList({ evidence: text, confidence: { type: "string", enum: ["high", "low"] } }),
 });
 const lookupSchema = object({
@@ -417,8 +421,33 @@ function seenFrom(answer: unknown): BikePhotoReading | null {
     const found = factFrom(row, "foto");
     if (found && !facts[found.field]) facts[found.field] = found.fact;
   }
+  const speeds = speedsOnShifter(answer, facts.speeds);
+  if (speeds) facts.speeds = speeds;
   return { clear: true, facts, source: null };
 }
+
+/// Los piñones son los que dice el mando, no los que alguien cuenta. A una bici con el
+/// mando numerado hasta el 6 se le anotaron 7: «otro número tapado» (2026-12-28).
+///
+/// Bajo 5 no se usa: es el mando de los platos, o la foto cortó la ventanilla. Un 5 sin su
+/// final a la vista, tampoco.
+function speedsOnShifter(
+  answer: Json,
+  counted: BikePhotoFact | undefined,
+): BikePhotoFact | null {
+  const numbers = plain(answer.shifter_numbers, MAX_VALUE)?.match(/\d+/gu)?.map(Number) ?? [];
+  const last = Math.max(0, ...numbers);
+  const whole = answer.shifter_end === true;
+  if (last < (whole ? 5 : 6) || last > 13) return null;
+  const rings = /^([1-3])x/u.exec(counted?.value ?? "")?.[1];
+  return {
+    value: rings ? `${rings}x${last}` : `${last}`,
+    confidence: whole ? "high" : "low",
+    from: "foto",
+    evidence: `${shifterSays} ${last}`,
+  };
+}
+const shifterSays = "El mando derecho marca hasta el";
 
 /// [facts] es lo que vale para esta bici; [page], la ficha entera.
 interface BikeSheet {
@@ -480,6 +509,12 @@ export function completeWithSheet(
     const own = facts[field];
     // La ficha que repite lo que se vio no lo vuelve dudoso.
     if (own && same(own.value, found.value)) continue;
+    // Tampoco cambia los piñones leídos en el mando: sólo pone los platos.
+    if (field === "speeds" && own?.evidence?.startsWith(shifterSays)) {
+      const rings = own.value.includes("x") ? null : /^([1-3]x)/u.exec(found.value)?.[1];
+      if (rings) facts.speeds = { ...own, value: `${rings}${own.value}`, confidence: "low" };
+      continue;
+    }
     const longer = namedInFull.includes(field) && own && says(found.value, own.value);
     if (!own || own.confidence === "low" || longer) facts[field] = found;
   }

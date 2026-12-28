@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-shows-the-bike-photo",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "bikeshop",
+  "title": "La foto de la bici se ve en los trabajos del teléfono",
+  "summary": "La tarjeta de cada trabajo mostraba siempre el mismo ícono, aunque la bici se hubiera ingresado con foto. La imagen sólo salía en la tabla del computador.",
+  "items": [
+    "En Trabajos, cada tarjeta lleva la foto de su bici. Si se ingresó sin foto, queda el ícono.",
+    "En un trabajo con varias bicis, cada una muestra la suya al elegir cuál abrir.",
+    "Al fotografiar el mando, la cámara pide sus números: con ellos se sabe cuántas velocidades tiene."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "55974bda58f5ae99657f9f5c7c4c24f09c47702d01e65e72b5f0ed01d28f859e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "4c6afc90837e14abb867875c8da561f8ff832892474d98c4c23106c9d30403ae"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_photo_thumbnail.dart",
+      "sha256": "2ac8fe7ea7348c2866c4d89ea726ad102a9af29d5c1a77b0cb14fe5c0ca98fb5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/workshop_mobile_bike_chooser.dart",
+      "sha256": "64a484f09c985a89de7022945ef59f4d592dc9996b41f4430455609b370f90f4"
+    }
+  ]
+}
