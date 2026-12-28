@@ -133,6 +133,36 @@ void main() {
     expect([server.started.length, told], [2, 2]);
   });
 
+  test('con el teléfono en un bolsillo, lo leído se recoge al volver',
+      () async {
+    var looks = 0;
+    server.answer = (_) => throw const SocketException('conexión cortada');
+    server.onLook = () => switch (++looks) {
+          1 => throw const SocketException('todavía sin red'),
+          2 => {'readingStatus': 'pending', 'reading': null},
+          3 => {
+              'readingStatus': 'seen',
+              'reading': FakeBikeIntake.facts({'color': 'Rojo'})
+            },
+          _ => {
+              'readingStatus': 'done',
+              'reading': FakeBikeIntake.facts({'color': 'Rojo'},
+                  low: {'years': '2013'})
+            },
+        };
+    await begin();
+    expect(form, {'color': 'Rojo', 'years': '2013'});
+    expect([session.problem, session.step], [null, BikeIntakeStep.done]);
+    expect(server.started, hasLength(1));
+  });
+
+  test('si el servidor no pudo leerlas, tampoco se espera', () async {
+    server.answer = (_) => throw const SocketException('conexión cortada');
+    server.set = {'readingStatus': 'failed', 'reading': null};
+    await begin();
+    expect(session.problem, 'No se pudo leer la foto');
+  });
+
   test('si el computador no se enteró de las fotos, reintentar las manda',
       () async {
     var online = false;

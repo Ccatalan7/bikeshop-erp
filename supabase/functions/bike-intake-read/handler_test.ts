@@ -17,7 +17,9 @@ const answer = (clear = true): Json => ({
   }],
 });
 
-function world(change: Partial<IntakePorts> & { set?: Partial<BikePhotoSet> | null } = {}) {
+function world(
+  change: Partial<IntakePorts> & { set?: Partial<BikePhotoSet> | null; searches?: boolean } = {},
+) {
   const seen = {
     begun: [] as string[],
     finished: [] as { stage: string; reading: unknown; error: string | null }[],
@@ -26,7 +28,7 @@ function world(change: Partial<IntakePorts> & { set?: Partial<BikePhotoSet> | nu
     notes: [] as unknown[],
     sessions: [] as string[],
   };
-  const { set, ...ports } = change;
+  const { set, searches: _, ...ports } = change;
   const made: IntakePorts = {
     photoSet: () =>
       Promise.resolve(
@@ -39,9 +41,10 @@ function world(change: Partial<IntakePorts> & { set?: Partial<BikePhotoSet> | nu
           ...set,
         },
       ),
+    // La ficha se busca aparte, en su prueba.
     begin: (_, stage) => {
       seen.begun.push(stage);
-      return Promise.resolve(null);
+      return Promise.resolve(stage === "lookup" && !change.searches ? "too_many_readings" : null);
     },
     finish: (_, stage, result) => {
       seen.finished.push({ stage, reading: result.reading, error: result.error });
@@ -121,7 +124,7 @@ Deno.test("lo que ya se leyó se contesta sin gastar de nuevo", async () => {
     facts: { brand: { value: "Trek", confidence: "high", from: "foto", evidence: null } },
     source: null,
   };
-  const { seen, call } = world({ set: { reading, readingStatus: "seen" } });
+  const { seen, call } = world({ set: { reading, readingStatus: "seen" }, searches: true });
   assertEquals(await (await call()).json(), reading);
   assertEquals([seen.asked, seen.begun.length], [0, 0]);
   // Buscar la ficha sí es otro paso.
@@ -135,7 +138,7 @@ Deno.test("una búsqueda que falló se repite, y lo que se vio sigue sirviendo",
     facts: { brand: { value: "Trek", confidence: "high", from: "foto", evidence: null } },
     source: null,
   };
-  const failed = world({ set: { reading, readingStatus: "failed" } });
+  const failed = world({ set: { reading, readingStatus: "failed" }, searches: true });
   assertEquals(await (await failed.call()).json(), reading);
   assertEquals(failed.seen.asked, 0);
   await failed.call({ setId: SET, stage: "lookup", facts: {} });
@@ -143,7 +146,7 @@ Deno.test("una búsqueda que falló se repite, y lo que se vio sigue sirviendo",
   // Con otra foto en el juego, lo anterior ya no vale.
   const more = world({ set: { reading, readingStatus: "pending" } });
   await more.call();
-  assertEquals(more.seen.begun, ["see"]);
+  assertEquals(more.seen.begun, ["see", "lookup"]);
 });
 
 Deno.test("una foto que no se entendió no se busca en internet", async () => {
@@ -201,7 +204,11 @@ Deno.test("si la búsqueda demora más que la puerta, se contesta «sigue» y te
   let release = (_: Json) => {};
   const slow = new Promise<Json>((resolve) => release = resolve);
   let left: Promise<unknown> = Promise.resolve();
-  const { seen, call } = world({ ask: () => slow, background: (work) => left = work });
+  const { seen, call } = world({
+    ask: () => slow,
+    background: (work) => left = work,
+    searches: true,
+  });
   const response = await call({ setId: SET, stage: "lookup", facts: {} }, {}, 5);
   assertEquals([response.status, await response.json()], [202, { pending: true }]);
   assertEquals(seen.finished, []);
@@ -217,6 +224,7 @@ Deno.test("la ficha encontrada va a guardarse entera y se contesta con su lugar 
   const kept = { clear: true, facts: {}, source: "https://example.com/f", modelSheet: { id: "x" } };
   const pages: unknown[] = [];
   const { call } = world({
+    searches: true,
     set: {
       readingStatus: "seen",
       reading: { clear: true, facts: {}, source: null },
@@ -253,4 +261,51 @@ Deno.test("la ficha encontrada va a guardarse entera y se contesta con su lugar 
   assertEquals(response.status, 200);
   assertEquals(await response.json(), kept);
   assertEquals(pages, [["lookup", "Marlin 5 Gen 3", "2026"]]);
+});
+
+Deno.test("la ficha se busca sola al terminar de ver, sin hacer esperar a nadie", async () => {
+  let release = (_: Json) => {};
+  const slow = new Promise<Json>((resolve) => release = resolve);
+  const later: Promise<unknown>[] = [];
+  const asked: string[] = [];
+  const { seen, call } = world({
+    searches: true,
+    ask: (_, stage) => {
+      asked.push(stage);
+      return stage === "see" ? Promise.resolve(answer()) : slow;
+    },
+    background: (work) => later.push(work),
+  });
+  const response = await call({ setId: SET, stage: "see", facts: { model: "Marlin" } });
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).facts.brand.value, "Trek");
+  assertEquals([seen.begun, seen.finished.length], [["see", "lookup"], 1]);
+  release({
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: JSON.stringify({ found: false, source: "", facts: [] }) }],
+  });
+  await Promise.all(later);
+  assertEquals(asked, ["see", "lookup"]);
+  assertEquals(seen.finished.map((done) => [done.stage, done.error]), [["see", null], [
+    "lookup",
+    null,
+  ]]);
+});
+
+Deno.test("de una foto que no sirve, o si ver falló, no se busca ninguna ficha", async () => {
+  const unclear = world({ searches: true, ask: () => Promise.resolve(answer(false)) });
+  await unclear.call();
+  const failed = world({ searches: true, ask: () => Promise.reject(new Error("caído")) });
+  await failed.call();
+  assertEquals([unclear.seen.begun, failed.seen.begun], [["see"], ["see"]]);
+});
+
+Deno.test("quien pide la ficha mientras se busca recibe «sigue», y no parte otra", async () => {
+  const { seen, call } = world({
+    set: { reading: { clear: true, facts: {}, source: null }, readingStatus: "seen" },
+    begin: () => Promise.resolve("already_searching"),
+  });
+  const response = await call({ setId: SET, stage: "lookup", facts: {} });
+  assertEquals([response.status, await response.json()], [202, { pending: true }]);
+  assertEquals(seen.asked, 0);
 });

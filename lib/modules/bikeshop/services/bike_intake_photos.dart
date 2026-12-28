@@ -399,8 +399,7 @@ class BikeIntakeSession extends ChangeNotifier {
     }
     try {
       _go(BikeIntakeStep.seeing);
-      final seen = BikePhotoReading.parse(
-          await gateway.read(id, 'see', _written(form())));
+      final seen = await _see(id, _written(form()), gone);
       if (gone()) return;
       if (!seen.clear) {
         unclear = true;
@@ -490,21 +489,64 @@ class BikeIntakeSession extends ChangeNotifier {
     portrait = null;
   }
 
+  /// El servidor contestó que no. Lo demás es la conexión: él sigue leyendo.
+  static bool _refused(Object error) =>
+      error is FunctionException || error is StateError;
+
+  /// Lo que se ve en las fotos. Con el teléfono en un bolsillo la conexión se corta y el
+  /// servidor lee igual (2026-12-28): al volver se recoge de ahí, en vez de decir que no
+  /// se pudo.
+  Future<BikePhotoReading> _see(
+      String id, Map<String, String> form, bool Function() gone) async {
+    try {
+      return BikePhotoReading.parse(await gateway.read(id, 'see', form));
+    } on Object catch (error) {
+      if (_refused(error)) rethrow;
+      debugPrint('Se cortó la lectura; se recoge del servidor: $error');
+      for (var i = 0; i < 15 && !gone(); i++) {
+        await Future<void>.delayed(patience);
+        final set = await _lookQuietly(id);
+        final status = set?['readingStatus'];
+        if (set?['reading'] case final Map reading when status != 'pending') {
+          return BikePhotoReading.parse(reading);
+        }
+        if (status == 'failed') break;
+      }
+      rethrow;
+    }
+  }
+
+  /// La busca el servidor solo, al terminar de ver las fotos: pedirla aquí dice que ya
+  /// está en eso, o parte una si no alcanzó.
   Future<BikePhotoReading?> _search(
       String id, Map<String, String> form, bool Function() gone) async {
-    final answer = await gateway.read(id, 'lookup', form);
-    if (answer['pending'] != true) return BikePhotoReading.parse(answer);
+    try {
+      final answer = await gateway.read(id, 'lookup', form);
+      if (answer['pending'] != true) return BikePhotoReading.parse(answer);
+    } on Object catch (error) {
+      if (_refused(error)) rethrow;
+      debugPrint('Se cortó la búsqueda; se recoge del servidor: $error');
+    }
     for (var i = 0; i < 60 && !gone(); i++) {
       await Future<void>.delayed(patience);
-      final set = await gateway.look(id);
+      final set = await _lookQuietly(id);
       switch (set?['readingStatus']) {
         case 'done' when set?['reading'] is Map:
           return BikePhotoReading.parse(set!['reading'] as Map);
-        case 'failed' || null:
+        case 'failed':
           return null;
       }
     }
     return null;
+  }
+
+  Future<Map<String, dynamic>?> _lookQuietly(String id) async {
+    try {
+      return await gateway.look(id);
+    } on Object catch (error) {
+      debugPrint('No se supo del juego de fotos: $error');
+      return null;
+    }
   }
 
   /// La imagen la pide el servidor apenas la foto sirve; aquí se espera para

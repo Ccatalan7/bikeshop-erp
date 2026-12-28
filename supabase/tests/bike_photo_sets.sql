@@ -118,7 +118,15 @@ select ok(not public.bike_photo_read_finish_v1(pg_temp.id(1), pg_temp.id(41), 's
 select results_eq($$ select reading_status, reading_error, reading->>'n' from public.bike_photo_sets $$,
   $$ values ('done', null::text, '3') $$, 'no pisa la completa');
 
-select is((select count(public.bike_photo_read_begin_v1(pg_temp.id(1), pg_temp.id(41), 'lookup'))::integer from generate_series(1, 9)), 2,
+-- La ficha la busca el servidor solo: quien la pida mientras tanto espera esa (20261228200000).
+select is(public.bike_photo_read_begin_v1(pg_temp.id(1), pg_temp.id(41), 'lookup'), null, 'se busca la ficha');
+select is(public.bike_photo_read_begin_v1(pg_temp.id(1), pg_temp.id(41), 'lookup'), 'already_searching', 'una sola vez, aunque la pidan dos');
+select is((select read_calls from public.bike_photo_sets where id = pg_temp.id(41)), 2, 'y se cuenta una');
+update public.bike_photo_sets set searching_since = clock_timestamp() - interval '151 seconds' where id = pg_temp.id(41);
+select is(public.bike_photo_read_begin_v1(pg_temp.id(1), pg_temp.id(41), 'lookup'), null, 'si la búsqueda murió a la mitad, se puede hacer de nuevo');
+select public.bike_photo_read_finish_v1(pg_temp.id(1), pg_temp.id(41), 'lookup', '{full,drivetrain,zoom-1}', '{"clear":true,"n":3}', null);
+select is((select searching_since from public.bike_photo_sets where id = pg_temp.id(41)), null, 'al terminar ya nadie la busca');
+select is((select count(public.bike_photo_read_begin_v1(pg_temp.id(1), pg_temp.id(41), 'see'))::integer from generate_series(1, 9)), 4,
           'ocho lecturas por juego y no más');
 select is((select read_calls from public.bike_photo_sets), 8, 'las que no se hicieron no cuentan');
 

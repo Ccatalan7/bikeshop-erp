@@ -15,12 +15,13 @@
   "title": "Las fotos de la bici se leen también con los acercamientos",
   "summary": "Con la foto del cambio y la de la manilla, la lectura se cortaba y había que sacarlas de nuevo. Ahora termina, y la imagen de la bici ya no le agrega piezas que no tiene.",
   "items": [
-    "«Reintentar» lee las fotos que ya se enviaron, sin subirlas otra vez."
+    "«Reintentar» lee las fotos que ya se enviaron, sin subirlas otra vez.",
+    "Con el celular guardado la lectura sigue, y aparece al volver."
   ],
   "evidence": [
     {
       "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
-      "sha256": "1cc97bf7674363541150cddfae600f0fb70584423c637e783cc00b43cf55f64f"
+      "sha256": "f563bc495b99759b4a63a553e4be63a35f1837966ee1f05f9a8da71b0c277324"
     }
   ]
 }

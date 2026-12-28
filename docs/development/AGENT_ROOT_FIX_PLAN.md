@@ -3468,6 +3468,9 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-224: la ficha de fábrica de una bici dependía de que el celular siguiera despierto.** Leer la foto son dos
+  pasos y el segundo lo pedía el teléfono. Una de las tres primeras bicis reales se quedó sin él: la persona guardó el teléfono
+  apenas sacó las fotos. Lo que el servidor puede seguir solo no se le pide a una pantalla. Ahora encadena los dos.
 - 2026-12-28 · **R-223: lo mandado al celular había que mandarlo dos veces.** Cuatro de cuatro envíos reales: la persona abre la
   app ella misma, no toca la notificación, y la app le muestra lo de antes. Se vio en los registros, segundo a segundo: el
   teléfono despierta al llegar el primer aviso y sólo abre la tarea tras el segundo. Ahora la app pregunta al abrirse si algo la

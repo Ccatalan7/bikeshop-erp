@@ -5,6 +5,7 @@ import {
   type BikePhoto,
   type BikePhotoName,
   bikePhotoNames,
+  type BikePhotoReading,
   type BikeReadStage,
   type BikeSheetPage,
   MAX_INTAKE_REQUEST_BYTES,
@@ -36,7 +37,8 @@ export interface BikeIntakeResult {
 export interface IntakePorts {
   /// El juego con la sesión de quien pregunta. Null: no es de su taller.
   photoSet(setId: string): Promise<BikePhotoSet | null>;
-  /// Aparta una lectura. Un código si ya no corresponde leer.
+  /// Aparta una lectura. Un código si ya no corresponde leer: `already_searching` es que
+  /// la ficha ya se está buscando.
   begin(set: BikePhotoSet, stage: BikeReadStage): Promise<string | null>;
   /// Guarda lo leído y, si se encontró, la ficha del modelo en el catálogo. Contesta
   /// la lectura como quedó, con esa ficha, o null si no se guardó. `set.files` son las
@@ -90,11 +92,13 @@ export async function handleBikeIntake(
   if (stored && (asked.stage === "see" || set.readingStatus === "done")) return json(stored);
   if (!ports.ask) return json({ error: "not_configured" }, 503);
   const refusal = await ports.begin(set, asked.stage);
+  // El resultado se recoge del juego, igual que el de una búsqueda larga.
+  if (refusal === "already_searching") return json({ pending: true }, 202);
   if (refusal) return json({ error: refusal }, refusals[refusal] ?? 409);
 
-  const started = Date.now();
   const ask = ports.ask;
-  const work = (async () => {
+  const read = async (stage: BikeReadStage, seen: BikePhotoReading | null) => {
+    const started = Date.now();
     let result: BikeIntakeResult;
     let facts = 0;
     try {
@@ -102,11 +106,11 @@ export async function handleBikeIntake(
       if (!photos) {
         result = { reading: null, page: null, error: "fotos_no_disponibles" };
       } else {
-        const read = await readBikePhotos({ ask: (body) => ask(body, asked.stage) }, {
-          stage: asked.stage,
+        const read = await readBikePhotos({ ask: (body) => ask(body, stage) }, {
+          stage,
           photos,
           facts: asked.facts,
-          seen: onlySeen(stored),
+          seen: onlySeen(seen),
         });
         facts = Object.keys(read.reading?.facts ?? {}).length;
         result = { reading: read.reading, page: read.page, error: read.failure };
@@ -114,9 +118,20 @@ export async function handleBikeIntake(
     } catch (error) {
       result = { reading: null, page: null, error: claudeCallError(error) };
     }
-    ports.note({ stage: asked.stage, error: result.error, ms: Date.now() - started, facts });
-    const kept = await ports.finish(set, asked.stage, result);
+    ports.note({ stage, error: result.error, ms: Date.now() - started, facts });
+    const kept = await ports.finish(set, stage, result);
     return { error: result.error, reading: kept ?? result.reading };
+  };
+  const work = (async () => {
+    const answer = await read(asked.stage, stored);
+    const seen = asked.stage === "see" && !answer.error ? storedReading(answer.reading) : null;
+    // La ficha se busca sin que la pidan: el 2026-12-28 el celular que la iba a pedir ya
+    // estaba en un bolsillo. Se aparta antes de contestar, para que la app que la pida
+    // enseguida espere esta y no parta otra.
+    if (seen?.clear && !await ports.begin(set, "lookup").catch(() => "unavailable")) {
+      ports.background(read("lookup", seen).catch(() => {}));
+    }
+    return answer;
   })();
   // Si la app se va o el reloj gana, la lectura igual termina y queda guardada.
   ports.background(work.catch(() => {}));

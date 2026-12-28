@@ -135,6 +135,13 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
   `pending` sin un código: una función que muere no alcanza a anotar nada. Se ve en los
   registros, como un 546.
 - **«Reintentar» lee de nuevo las fotos que ya llegaron**, sin subirlas otra vez.
+- **La ficha la busca el servidor solo, al terminar de ver** (20261228200000). La pedía el
+  celular, y con la tercera bici real la persona sacó las fotos y guardó el teléfono: lo visto
+  llegó al computador y la ficha nunca se buscó. Se aparta antes de contestar
+  (`searching_since`); una app que la pida igual recibe 202 `{pending: true}` y la recoge del
+  juego. Si la función muere a la mitad, a los 150 segundos se puede buscar de nuevo.
+- **El celular recoge lo que se leyó sin él.** Si la conexión se corta, mira el juego por un
+  minuto antes de decir que no se pudo. Un no del servidor se dice al tiro.
 - A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.
   El registro lleva códigos, cuentas y tiempos, nunca lo leído.
 
