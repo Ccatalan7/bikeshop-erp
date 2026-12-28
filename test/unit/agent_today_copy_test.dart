@@ -1282,6 +1282,20 @@ void main() {
       expect(line.primary!.action, AgentTodayAction.openStockNeeds);
     });
 
+    test('pedir: con lo que se paga, la misma cifra de la lista', () {
+      final line = _line({
+        'kind': 'stock_buy',
+        'group': 'calm',
+        'count': 3,
+        'net': 32180,
+        'payable': 38294,
+        'needs': needs,
+      });
+      expect(_facts(line),
+          '!2 agotadas · \$38.294 · Distribuidora Norte, Tienda de afuera');
+      expect((line.money, line.moneyNote), (38294, null));
+    });
+
     test('precios por aprobar: cuántos y cuánto suman al mes', () {
       final line = _line({
         'kind': 'price_review',

@@ -991,6 +991,7 @@ class AgentTodayItem {
     this.needs = const [],
     this.manual,
     this.net,
+    this.payable,
     this.gain,
     this.week,
     this.app,
@@ -1052,6 +1053,10 @@ class AgentTodayItem {
 
   /// Cuánto suma, neto, lo que falta pedir.
   final double? net;
+
+  /// Lo que se paga por eso, como lo suma «Lo que no puede faltar». Nulo si a
+  /// algo le falta el costo, o con una base anterior al 2026-12-28.
+  final double? payable;
 
   /// Cuánto más entraría al mes con los precios propuestos.
   final double? gain;
@@ -1133,6 +1138,7 @@ class AgentTodayItem {
       ],
       manual: isManual ? ShopManualAsk.fromMap(raw['ask'], left: count) : null,
       net: _number(raw['net']),
+      payable: _number(raw['payable']),
       gain: _number(raw['gain']),
       week: WeekReview.fromMap(raw['week']),
       app: AgentTodayApp.fromMap(raw['app']),

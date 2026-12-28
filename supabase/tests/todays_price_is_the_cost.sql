@@ -145,6 +145,43 @@ $$;
 select ok(pg_temp.total() > 0, 'hay algo que pedir');
 select is((select (t.data ->> 'net')::numeric from public.agent_today_stock_internal(pg_temp.i(1), null, now()) t where t.kind = 'stock_buy'),
   round(pg_temp.total()), '«Hoy» dice ese total');
+
+-- Y lo que se paga: IVA sólo a quien lo cobra aparte.
+create function pg_temp.hoy() returns jsonb language sql as $$
+  select t.data from public.agent_today_stock_internal(pg_temp.i(1), null, now()) t where t.kind = 'stock_buy'
+$$;
+create function pg_temp.pagado(p_sin_iva uuid) returns numeric language sql as $$
+  select round(sum(public.stock_need_order_cost_internal(n.buy, n.suggest)
+                   * case when (n.buy ->> 'supplier_id')::uuid = p_sin_iva then 1 else 1.19 end))
+    from public.stock_needs_now_internal(pg_temp.i(1)) n where n.suggest > 0
+$$;
+select is((pg_temp.hoy() ->> 'payable')::numeric, pg_temp.pagado(null), 'sin saber cómo cobra un proveedor, se le suma el IVA');
+savepoint sin_iva;
+set local session_replication_role = replica;
+insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, supplier_name, date, status, subtotal, total, tax_treatment)
+values (pg_temp.i(61), pg_temp.i(1), 'HOY-1', pg_temp.i(21), 'AliExpress', now() - interval '50 days', 'received', 1000, 1000, 'no_tax');
+set local session_replication_role = origin;
+select is((pg_temp.hoy() ->> 'payable')::numeric, pg_temp.pagado(pg_temp.i(21)), 'a quien no lo cobra aparte no se le suma');
+select ok((pg_temp.hoy() ->> 'payable')::numeric between (pg_temp.hoy() ->> 'net')::numeric + 1 and (pg_temp.hoy() ->> 'net')::numeric * 1.19 - 1,
+  'así que el total queda entre lo neto y todo con IVA');
+select ok(public.agent_today_line_internal('stock_buy', pg_temp.hoy(), now(), 'America/Santiago')
+            like '%' || public.agent_money_internal((pg_temp.hoy() ->> 'payable')::numeric) || ' con IVA%', 'el asistente lee la misma cifra');
+rollback to savepoint sin_iva;
+savepoint sin_costo;
+update public.stock_need_products set bought_cost = null where tenant_id = pg_temp.i(1) and need_key = 'camara:29:auto';
+update public.products set cost = 0 where id = pg_temp.i(32);
+select is((pg_temp.compra('camara:29:auto') ->> 'cost')::numeric, 0::numeric, 'una cosa sin costo conocido');
+select is(pg_temp.hoy() -> 'payable', 'null'::jsonb, 'deja el total sin decir, y no a medias');
+rollback to savepoint sin_costo;
+savepoint sin_proveedor;
+delete from public.stock_need_products where tenant_id = pg_temp.i(1) and need_key = 'camara:29:auto';
+select is((select string_agg(need_key, ',') from public.stock_needs_now_internal(pg_temp.i(1)) where suggest > 0 and buy ->> 'supplier_id' is null),
+  'camara:29:auto', 'una cosa que nunca se compró');
+select is((pg_temp.hoy() ->> 'payable')::numeric,
+  (select round(sum(public.stock_need_order_cost_internal(n.buy, n.suggest) * 1.19))
+     from public.stock_needs_now_internal(pg_temp.i(1)) n where n.suggest > 0 and n.buy ->> 'supplier_id' is not null),
+  'no está en ningún pedido y no suma, como en la lista');
+rollback to savepoint sin_proveedor;
 create temporary table dice on commit drop as
   select i from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') i;
 select is((select max((i ->> 'mustOrderNet')::numeric) from dice), round(pg_temp.total()), 'y el asistente también');

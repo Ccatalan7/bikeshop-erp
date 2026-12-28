@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "today-says-what-is-paid",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "«Hoy» dice lo que se paga por lo que falta pedir",
+  "summary": "Decía $494.898 neto y la lista de compras, $564.107: la misma compra con dos cifras.",
+  "items": [
+    "Es la misma cifra de «Lo que no puede faltar», con IVA. El asistente contesta con la misma."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "961a1d61fe8254a58cc4df9f80851921dc7ba147ad7ce75388cf288623337f39"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "3e72659ef5927df2531c10e6462907abfd4c736d39f4a2919964c2c6dd81621b"
+    }
+  ]
+}

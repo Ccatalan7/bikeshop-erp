@@ -82,6 +82,9 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   y después no salió ningún comprobante. La primera versión, que sólo miraba si
   el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
   quien dice `company_settings.agent_today_owner`; sin elegir, todo el equipo.
+- **Lo que falta pedir** dice lo que se paga (`payable`, `20261228160000`), la misma
+  cifra de «Lo que no puede faltar»: IVA sólo a quien lo cobra aparte. Lo que no tiene
+  a quién pedirse no suma. `net` queda para las versiones instaladas antes.
 - **Los pagos** (`agent_today_bills_internal`, `20261218010000`) son para quien
   manda: lo que vence en cinco días y lo que venció sin que aparezca pagado. Una
   fila abierta no se da por hecha: sale cuando el pago aparece en el libro o

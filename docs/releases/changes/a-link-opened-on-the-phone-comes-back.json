@@ -16,8 +16,7 @@
   "summary": "Una publicación de AliExpress, la tienda o el sitio de un proveedor se abrían sin forma de volver, y el botón atrás cerraba la ficha que había quedado detrás.",
   "items": [
     "«Volver» o el botón atrás cierran la página y muestran la pantalla de antes, como estaba. Dentro de un sitio, atrás retrocede primero.",
-    "Un enlace del asistente se ve al tocarlo; al volver, el asistente sigue abierto.",
-    "En la página web del ERP, los enlaces abren una pestaña del navegador."
+    "Un enlace del asistente se ve al tocarlo. En la página web del ERP, los enlaces abren una pestaña del navegador."
   ],
   "evidence": [
     {

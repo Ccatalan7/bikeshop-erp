@@ -894,15 +894,17 @@ AgentTodayLine agentTodayLine(
           if (gone > 0)
             AgentTodayFact(gone == 1 ? '1 agotada' : '$gone agotadas',
                 urgent: true),
-          if ((item.net ?? 0) > 0)
+          if (item.payable case final double paid)
+            AgentTodayFact(jobStepMoney(paid), money: true)
+          else if ((item.net ?? 0) > 0)
             AgentTodayFact('${jobStepMoney(item.net!)} neto', money: true),
           if (suppliers.isNotEmpty)
             AgentTodayFact(suppliers.length > 2
                 ? '$named y ${suppliers.length - 2} más'
                 : named),
         ],
-        money: item.net,
-        moneyNote: 'neto',
+        money: item.payable ?? item.net,
+        moneyNote: item.payable == null ? 'neto' : null,
         primary: const AgentTodayButton(
             'Ver pedido', AgentTodayAction.openStockNeeds),
       );
