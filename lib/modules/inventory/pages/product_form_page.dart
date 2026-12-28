@@ -54,6 +54,7 @@ import '../services/product_on_order_terms_service.dart';
 import '../services/product_sheet_service.dart';
 import '../widgets/set_configuration_widget.dart';
 import '../widgets/product_set_conversion_panel.dart';
+import '../widgets/product_store_state.dart';
 import '../models/product_set_conversion.dart';
 import 'product_set_conversion_page.dart';
 import '../widgets/product_sku_field_row.dart';
@@ -10936,37 +10937,51 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
   }
 
   /// The page row shared by the General, SEO and WhatsApp tabs: a link only
-  /// while the saved product is active and published, because the store
-  /// answers 404 for anything else; otherwise it says what is missing.
+  /// while the store shows the saved product, because it answers 404 for
+  /// anything else; otherwise it says what is missing.
   Widget _buildStorePageRow(ThemeData theme, {required String title}) {
     final saved = _existingProduct;
     final savedLive = saved != null && saved.isActive && saved.isPublished;
     final liveAfterSave = _isActive && _isPublished;
-    final url = savedLive ? _storePageUri : null;
     final item = _isServiceForm ? 'el servicio' : 'el producto';
-    final String emptyText;
-    if (saved == null) {
-      emptyText = 'Aparece al guardar $item publicado.';
-    } else if (!savedLive) {
-      emptyText = liveAfterSave
-          ? 'Se publica al guardar.'
-          : 'Sin página: $item no está publicado.';
-    } else if (_storeSettingsLoading) {
-      emptyText = 'Buscando la dirección de la tienda…';
-    } else if (_storeSettingsUnread) {
-      emptyText = 'No se pudo leer la dirección de la tienda; vuelve a abrir '
-          'la ficha.';
-    } else {
-      emptyText = 'Falta la dirección de la tienda en Sitio web › '
-          'Configuración.';
-    }
-    return _buildUrlToolRow(
-      theme,
-      title: title,
-      url: url,
-      emptyText: emptyText,
-      onOpen: _openStorePage,
-      note: url != null && !liveAfterSave ? 'Deja de verse al guardar.' : null,
+    return ProductStoreStateBuilder(
+      productId: savedLive ? saved.id : null,
+      version: saved?.updatedAt,
+      builder: (context, store) {
+        final asking = store.presence == ProductStorePresence.loading;
+        final blocked = store.presence == ProductStorePresence.blocked;
+        final url = savedLive && !asking && !blocked ? _storePageUri : null;
+        final String emptyText;
+        if (saved == null) {
+          emptyText = 'Aparece al guardar $item publicado.';
+        } else if (!savedLive) {
+          emptyText = liveAfterSave
+              ? 'Se publica al guardar.'
+              : 'Sin página: $item no está publicado.';
+        } else if (blocked) {
+          emptyText = 'Sin página: ${store.reason}.';
+        } else if (asking) {
+          emptyText = 'Revisando la tienda…';
+        } else if (_storeSettingsLoading) {
+          emptyText = 'Buscando la dirección de la tienda…';
+        } else if (_storeSettingsUnread) {
+          emptyText = 'No se pudo leer la dirección de la tienda; vuelve a '
+              'abrir la ficha.';
+        } else {
+          emptyText = 'Falta la dirección de la tienda en Sitio web › '
+              'Configuración.';
+        }
+        return _buildUrlToolRow(
+          theme,
+          title: title,
+          url: url,
+          emptyText: emptyText,
+          onOpen: _openStorePage,
+          note: url != null && !liveAfterSave
+              ? 'Deja de verse al guardar.'
+              : null,
+        );
+      },
     );
   }
 

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "a-product-says-why-the-store-hides-it",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "La ficha dice por qué un producto no se ve en la tienda",
+  "summary": "Un producto publicado pero sin foto, o con el precio bajo el costo, decía «Publicado» y ofrecía un enlace que no existe. Ahora dice qué le falta.",
+  "items": [
+    "«No se ve: sin foto» o «bajo costo» en el panel de la lista, y lo mismo en «Tienda Online» de la ficha.",
+    "Con el panel abierto, el precio y el costo de la lista quedan en una sola línea."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "41fe4b61b2b1ada8cc5eff199a4538ee3c2983bed6822c3ec20deabdc4e69b00"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "9638ebe0341d337d9c7bad0247ad2aecbf5d29004c0cb5bb3f0cbfebab759766"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "84a6e25e7fe3b2d79d264799820a46fc837f38b9016ca5829ac86ce3f2ed9b6b"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_store_state.dart",
+      "sha256": "dc66806c92978336dcffd96aa9b4b68e236cf376ea509450bccdf81e3774b99a"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_service.dart",
+      "sha256": "9c4f5b6d16c154a984f4e67e0077afd6993d3d0303a548e5bd1c25e9036145b0"
+    }
+  ]
+}

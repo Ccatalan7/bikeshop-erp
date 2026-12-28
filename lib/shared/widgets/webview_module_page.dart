@@ -68,6 +68,7 @@ import '../utils/browser_alert_policy.dart';
 import '../utils/file_download.dart';
 import 'vb_marked_date_picker.dart';
 import 'vb_notice.dart';
+import 'web_page_back.dart';
 
 /// Persistent browser workspace - loads a website as a first-class workspace.
 ///
@@ -82,12 +83,17 @@ class WebViewModulePage extends StatefulWidget {
   final IconData icon;
   final Color? iconColor;
 
+  /// Cierra la página y vuelve a la pantalla desde la que se abrió. Sólo en el
+  /// teléfono, y nulo si no hay a dónde volver.
+  final VoidCallback? onLeave;
+
   const WebViewModulePage({
     super.key,
     required this.url,
     required this.title,
     this.icon = Icons.web,
     this.iconColor,
+    this.onLeave,
   });
 
   @override
@@ -781,16 +787,16 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     await _fetchCurrentDocumentThroughRelay(sourceUrlOverride: sourceUrl);
   }
 
-  Future<void> _goBack() async {
+  Future<bool> _goBack() async {
     final controller = _controller;
-    if (controller != null && await controller.canGoBack()) {
-      if (mounted) {
-        setState(_clearRelayPreviewState);
-      } else {
-        _clearRelayPreviewState();
-      }
-      await controller.goBack();
+    if (controller == null || !await controller.canGoBack()) return false;
+    if (mounted) {
+      setState(_clearRelayPreviewState);
+    } else {
+      _clearRelayPreviewState();
     }
+    await controller.goBack();
+    return true;
   }
 
   Future<void> _goForward() async {
@@ -1686,10 +1692,12 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       if (operator == null || client.auth.currentUser?.id != operator) return;
       if (payments.isNotEmpty) {
         try {
-          await client.rpc('stock_cart_paid_v1', params: {'p_orders': payments});
+          await client
+              .rpc('stock_cart_paid_v1', params: {'p_orders': payments});
         } catch (_) {
           if (mounted) {
-            _showBrowserSnack('No se pudo actualizar el carro. Vuelve a leer las compras del día.');
+            _showBrowserSnack(
+                'No se pudo actualizar el carro. Vuelve a leer las compras del día.');
           }
         }
         if (!mounted || client.auth.currentUser?.id != operator) return;
@@ -5265,7 +5273,15 @@ class _WebViewModulePageState extends State<WebViewModulePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    return WebPageBack(
+      canGoBack: _canGoBack,
+      goBack: _goBack,
+      onLeave: widget.onLeave,
+      child: _buildPage(context),
+    );
+  }
 
+  Widget _buildPage(BuildContext context) {
     if (!_usesNativeBrowser) {
       return _buildFallbackView(context);
     }

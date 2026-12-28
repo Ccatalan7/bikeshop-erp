@@ -388,9 +388,11 @@ Flutter sólo podía imitar en el navegador:
   (`lib/modules/inventory/utils/product_store_page.dart`), con el origen de
   `store_url`. Lo usan la ficha del producto (`Tienda Online` › General,
   «Página en la tienda»; SEO y WhatsApp) y «Abrir en la tienda» de la lista.
-  La ficha lo ofrece sólo si el producto guardado está activo y publicado, y
-  carga la configuración del sitio ella misma: el ERP no la carga hasta abrir
-  su módulo (2026-11-02).
+  Los dos lo ofrecen sólo si la tienda muestra el producto, que lo decide la base
+  (`catalog_web_states_v1`) y no el interruptor «Publicado»: con uno sin foto o
+  bajo el costo la tienda contesta 404, y apagado, 410 `[Prod 2026-12-28]`. La
+  ficha carga la configuración del sitio ella misma: el ERP no la carga hasta
+  abrir su módulo (2026-11-02).
 - Cabeceras y redirecciones: `firebase.json` (target `store`); robots:
   `web/robots.txt` (el build lo reescribe y le agrega
   `sitemap-retirados.xml`, que sólo existe en el build).

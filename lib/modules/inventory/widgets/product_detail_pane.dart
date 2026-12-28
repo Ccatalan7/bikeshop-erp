@@ -18,6 +18,7 @@ import '../utils/product_margin.dart';
 import '../utils/product_set_inventory_projection.dart';
 import 'product_image_viewer.dart';
 import 'product_sheet_block.dart';
+import 'product_store_state.dart';
 
 enum ProductDetailPaneTab { details, movements, cost }
 
@@ -63,6 +64,7 @@ class ProductDetailPane extends StatefulWidget {
     this.costBuilder,
     this.initialTab = ProductDetailPaneTab.details,
     this.readSheet = readProductSheet,
+    this.readStoreBlock = readProductStoreBlock,
   });
 
   static const Key paneKey = Key('product-detail-pane');
@@ -123,6 +125,7 @@ class ProductDetailPane extends StatefulWidget {
 
   /// Quién lee la ficha técnica.
   final ProductSheetReader readSheet;
+  final ProductStoreBlockReader readStoreBlock;
 
   @override
   State<ProductDetailPane> createState() => _ProductDetailPaneState();
@@ -920,27 +923,46 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
     return [
       _DetailRow(
         label: 'Tienda web',
-        value: Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            if (record.isPublished && storeUri != null && openStore != null)
-              _MetaLink(
-                linkKey: ProductDetailPane.openStoreKey,
-                label: 'Abrir en la tienda ↗',
-                tooltip: storeUri.toString(),
-                style: type.link,
-                onTap: () => openStore(storeUri),
-              ),
-            VbStatusBadge(
-              label: record.isPublished ? 'Publicado' : 'No publicado',
-              tone: record.isPublished
-                  ? VbStatusTone.success
-                  : VbStatusTone.neutral,
-            ),
-          ],
+        value: ProductStoreStateBuilder(
+          productId: record.isPublished ? widget.product.id : null,
+          version: widget.product.updatedAt,
+          read: widget.readStoreBlock,
+          builder: (context, store) {
+            final shown = store.presence == ProductStorePresence.shown ||
+                store.presence == ProductStorePresence.unread;
+            return Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (shown && storeUri != null && openStore != null)
+                  _MetaLink(
+                    linkKey: ProductDetailPane.openStoreKey,
+                    label: 'Abrir en la tienda ↗',
+                    tooltip: storeUri.toString(),
+                    style: type.link,
+                    onTap: () => openStore(storeUri),
+                  ),
+                switch (store.presence) {
+                  ProductStorePresence.loading =>
+                    const VbStatusBadge(label: 'Revisando…'),
+                  ProductStorePresence.shown ||
+                  ProductStorePresence.unread =>
+                    const VbStatusBadge(
+                      label: 'Publicado',
+                      tone: VbStatusTone.success,
+                    ),
+                  ProductStorePresence.off =>
+                    const VbStatusBadge(label: 'No publicado'),
+                  ProductStorePresence.blocked => VbStatusBadge(
+                      label: 'No se ve: ${store.shortReason}',
+                      tone: VbStatusTone.warning,
+                    ),
+                },
+              ],
+            );
+          },
         ),
       ),
       _DetailRow(

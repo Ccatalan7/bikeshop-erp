@@ -3601,6 +3601,21 @@ class _ProductListPageState extends State<ProductListPage> {
     );
   }
 
+  /// Un monto en su columna, siempre en una línea: con el panel del producto
+  /// abierto, «$ 19.990» se partía en dos.
+  Widget _moneyCell(double amount, TextStyle? style) => Align(
+        alignment: Alignment.centerRight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            ChileanUtils.formatCurrency(amount),
+            maxLines: 1,
+            softWrap: false,
+            style: style,
+          ),
+        ),
+      );
+
   Widget _buildHeaderCell(ThemeData theme, String text,
       {int flex = 1,
       TextAlign align = TextAlign.left,
@@ -3885,10 +3900,9 @@ class _ProductListPageState extends State<ProductListPage> {
                 if (_isColumnVisible(ProductTableColumn.price))
                   Expanded(
                     flex: 1,
-                    child: Text(
-                      ChileanUtils.formatCurrency(product.price),
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                    child: _moneyCell(
+                      product.price,
+                      theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -3897,10 +3911,9 @@ class _ProductListPageState extends State<ProductListPage> {
                 if (_isColumnVisible(ProductTableColumn.cost))
                   Expanded(
                     flex: 1,
-                    child: Text(
-                      ChileanUtils.formatCurrency(product.cost),
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                    child: _moneyCell(
+                      product.cost,
+                      theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),

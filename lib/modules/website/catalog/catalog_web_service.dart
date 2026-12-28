@@ -197,6 +197,25 @@ class CatalogWebService {
     return CatalogRules.fromSettings(settings);
   }
 
+  /// What keeps [productId] out of the store, with the rule's code; null when
+  /// it has its page.
+  Future<String?> loadWebBlock({
+    required String tenantId,
+    required String productId,
+  }) async {
+    final rows = await _client.rpc<dynamic>(
+      'catalog_web_states_v1',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_product_ids': [productId],
+      },
+    );
+    if (rows is! List || rows.isEmpty) {
+      throw StateError('catalog_web_states_v1 did not name the product');
+    }
+    return (rows.first as Map)['block'] as String?;
+  }
+
   /// «Vender en la web» on or off; off keeps [reason] in the same write
   /// (`catalog_set_web_sale_v2`, 20261211233000).
   Future<CatalogWebSaleResult> setWebSale({

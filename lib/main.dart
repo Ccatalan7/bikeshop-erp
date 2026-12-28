@@ -122,6 +122,7 @@ import 'shared/widgets/window_zoom_scope.dart';
 import 'shared/widgets/branded_loading.dart';
 import 'shared/widgets/connection_status_prompt.dart';
 import 'shared/widgets/workspace_prompt_bar.dart';
+import 'shared/widgets/workspace_router_host.dart';
 import 'shared/services/form_drafts/form_draft_store.dart';
 import 'shared/widgets/desktop_update_prompt.dart';
 import 'shared/widgets/android_update_prompt.dart';
@@ -2206,6 +2207,9 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
     };
     context.read<WorkspaceManager>()
       ..openOutsideWorkspace = toolbar.openChatLink
+      ..openPageOutside = kIsWeb
+          ? ((page) => unawaited(launchUrl(page, webOnlyWindowName: '_blank')))
+          : null
       ..uncoverWorkspace =
           () => mounted ? RightToolbar.uncoverWorkspace(context) : null;
   }
@@ -2500,7 +2504,10 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
   Widget _buildWorkspaceRouter() {
     return Provider<Workspace>.value(
       value: widget.workspace,
-      child: Router.withConfig(config: _router),
+      child: WorkspaceRouterHost(
+        router: _router,
+        visible: _isActiveWorkspace(),
+      ),
     );
   }
 

@@ -604,6 +604,10 @@ class Workspace {
   /// El nombre con que se abrió una página («Guía de ingreso»), que la pestaña
   /// conserva mientras la muestra en vez de tomar el del sitio.
   ({Uri page, String title})? givenTitle;
+
+  /// La pestaña desde la que se abrió ésta, y cómo volver a mostrar lo que la
+  /// tapaba en el teléfono.
+  ({Workspace tab, VoidCallback? coverAgain})? openedFrom;
   bool isHydrated;
 
   Workspace({
@@ -1284,6 +1288,11 @@ class WorkspaceManager extends ChangeNotifier {
   ///
   /// With [keepTitle] the tab goes on being called [title] while it shows that
   /// page, instead of taking the name of the site.
+  ///
+  /// The tab remembers where it was opened from: a phone has no tab bar, and
+  /// going back closes it and shows that page again ([returnToOpener]). Where
+  /// the ERP has no browser of its own the page goes to [openPageOutside], and
+  /// the answer is the tab that stays in view.
   String? openBrowserWorkspace(
     String url, {
     String? title,
@@ -1293,7 +1302,14 @@ class WorkspaceManager extends ChangeNotifier {
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return null;
     }
+    final outside = openPageOutside;
+    if (outside != null) {
+      outside(uri);
+      return activeWorkspace?.id;
+    }
     if (_workspaces.length >= maxWorkspaces) return null;
+    final opener = activeWorkspace;
+    final coverAgain = uncoverWorkspace?.call();
 
     final cleanTitle = title?.trim();
     final resolvedTitle = cleanTitle?.isNotEmpty == true
@@ -1307,6 +1323,9 @@ class WorkspaceManager extends ChangeNotifier {
       ),
     );
     final opened = workspaceById(id);
+    if (opener != null) {
+      opened?.openedFrom = (tab: opener, coverAgain: coverAgain);
+    }
     if (keepTitle && opened != null) {
       opened
         ..givenTitle = (page: uri, title: resolvedTitle)
@@ -1314,6 +1333,27 @@ class WorkspaceManager extends ChangeNotifier {
       notifyListeners();
     }
     return id;
+  }
+
+  /// Where a web page goes when the ERP has no browser of its own: in the web
+  /// build, a tab of the person's browser. The shell sets it.
+  void Function(Uri page)? openPageOutside;
+
+  /// Whether the tab [workspace] was opened from is still there.
+  bool canReturnToOpener(Workspace workspace) {
+    final opener = workspace.openedFrom?.tab;
+    return opener != null && _workspaces.contains(opener);
+  }
+
+  /// Closes [workspace] and shows the tab it was opened from, as it was left.
+  /// Answers false when there is nowhere to go back to or its guard refuses.
+  Future<bool> returnToOpener(Workspace workspace) async {
+    final from = workspace.openedFrom;
+    if (from == null || !canReturnToOpener(workspace)) return false;
+    if (!await requestCloseWorkspaceById(workspace.id)) return false;
+    switchToWorkspaceById(from.tab.id);
+    from.coverAgain?.call();
+    return true;
   }
 
   /// Records the actual page loaded inside a browser workspace without

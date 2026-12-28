@@ -7,6 +7,7 @@ import 'package:vinabike_erp/modules/inventory/models/inventory_models.dart';
 import 'package:vinabike_erp/modules/inventory/utils/product_margin.dart';
 import 'package:vinabike_erp/modules/inventory/utils/product_set_inventory_projection.dart';
 import 'package:vinabike_erp/modules/inventory/widgets/product_detail_pane.dart';
+import 'package:vinabike_erp/modules/inventory/widgets/product_store_state.dart';
 import 'package:vinabike_erp/modules/inventory/widgets/product_image_viewer.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -108,6 +109,7 @@ void main() {
     VoidCallback? onClose,
     Brightness brightness = Brightness.light,
     ProductSheetReader? readSheet,
+    ProductStoreBlockReader? readStoreBlock,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1280, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -139,6 +141,7 @@ void main() {
                   onFilterByBrand: onFilterByBrand,
                   onFilterBySupplier: onFilterBySupplier,
                   storeProductUri: storeProductUri,
+                  readStoreBlock: readStoreBlock ?? (_) async => null,
                   onOpenUri: onOpenUri,
                   supplierProductUri: supplierProductUri,
                   onOpenSupplierProduct: onOpenSupplierProduct,
@@ -411,6 +414,34 @@ void main() {
       await tester.tap(find.byKey(ProductDetailPane.openStoreKey));
       await tester.pump();
       expect(opened, storeUri);
+    });
+
+    testWidgets('encendido pero sin foto: la tienda no lo muestra',
+        (tester) async {
+      await pumpPane(
+        tester,
+        record: product(),
+        storeProductUri: Uri.parse('https://www.vinabike.cl/productos/x/y'),
+        onOpenUri: (_) {},
+        readStoreBlock: (_) async => 'missing_image',
+      );
+
+      expect(find.text('No se ve: sin foto'), findsOneWidget);
+      expect(find.text('Publicado'), findsNothing);
+      expect(find.byKey(ProductDetailPane.openStoreKey), findsNothing);
+    });
+
+    testWidgets('si no se pudo preguntar, dice lo que sabe', (tester) async {
+      await pumpPane(
+        tester,
+        record: product(),
+        storeProductUri: Uri.parse('https://www.vinabike.cl/productos/x/y'),
+        onOpenUri: (_) {},
+        readStoreBlock: (_) async => throw StateError('sin internet'),
+      );
+
+      expect(find.text('Publicado'), findsOneWidget);
+      expect(find.byKey(ProductDetailPane.openStoreKey), findsOneWidget);
     });
 
     testWidgets('sin publicar no hay enlace a la tienda', (tester) async {

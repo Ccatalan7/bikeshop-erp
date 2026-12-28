@@ -2317,13 +2317,6 @@ distorsiona (AliExpress no tiene pedidos con eventos; Comercial Ciclo da 12 día
 TeknoBike 2). Arreglo: medir la llegada con un hecho del día (aviso del transporte,
 recepción con caja abierta) y dejar fuera el ingreso tardío. Lo encontró GPT.
 
-**R-119 · «Cámara 29 MTB» junta todos los anchos (2026-12-18).** `stock_need_key` pone
-las cámaras 27,5 y 29 en una sola necesidad por válvula, sin ancho, y
-`job_part_key_internal` deja que el repuesto de un trabajo use cualquiera de ellas. Una
-cámara para 40–62 mm no cubre un neumático de 70 mm. Por medir contra el catálogo antes
-de cambiar la regla: la agrupación sirve para estimar la demanda; el calce se comprueba
-al asignar una unidad. Lo encontró GPT.
-
 **R-120 · El motivo «Delgado» del disco usa un mínimo fijo de 1,55 mm (2026-12-18).**
 El mínimo depende del rotor: 1,5 en Shimano, 1,55 y 1,7 en SRAM según el grosor nuevo.
 Un rotor de 2 mm con 1,6 mm no queda como peligro. Hay 6 discos medidos en total; el
@@ -3232,7 +3225,7 @@ cliente falló uno, el ya anotado en R-197.
 - **El disco del Mac del dueño: 14 GB libres.** `.claude/worktrees` ocupa 18 GB
   en 18 copias; 10 no tienen nada sin guardar ni commits fuera de `main`.
 
-**R-210 · La foto de una cámara muestra otra medida que su ficha (2026-12-27, abierto).**
+**R-218 · La foto de una cámara muestra otra medida que su ficha (2026-12-27, abierto; decía R-210, que era de otro).**
 En la tienda, la 10TEN aro 26 (código 23209, 2 en stock) se vende como 1.95-2.20 y la caja de la
 foto dice 2.30/2.50. O la foto es de otra o la medida está mal: se resuelve mirando la caja en la
 bodega. No se sabe si hay más: **falta medir**, comparando lo que se lee en la foto con el nombre y
@@ -3401,11 +3394,6 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 El motor de compatibilidad anterior, apagado, todavía nombra unas 70. Se van con él, cuando el nuevo lo reemplace
 (Master Schema §6.6); antes no estorban. También sobra `products.specifications`, que ya no lee nadie.
 
-**R-191 · Un enlace interno que no vuelve (2026-12-23, abierto, leve).** En el teléfono, ocho pantallas abren un enlace
-en el navegador del ERP sin dejar cómo volver a lo que se estaba haciendo: la lista y el formulario de productos, el
-proveedor, los pedidos web, los precios de servicios, el asistente, los avisos de AliExpress y el buscador general. Se
-arregla en su dueño, abriéndolo como una pantalla más (`ReturnNavigation`).
-
 **R-193 · El formulario de un servicio trae documentación para programadores (2026-12-23, abierto).** Al editar un
 servicio, cuatro bloques explican la arquitectura («Mapa del backbone», «Semántica del backbone», «Tester del wizard» y
 cómo se sincroniza con el diagnóstico): unas 1.300 líneas de `product_form_page.dart` con palabras como «target
@@ -3461,6 +3449,24 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-28 · **R-215 y R-191: en Android, «atrás» le hablaba a una pestaña que no se veía.** Todas las pestañas del ERP siguen
+  vivas y cada una oía el botón: contestaba la primera que se abrió. Al abrir un enlace desde una ficha (una publicación de
+  AliExpress, la tienda, el sitio de un proveedor), «atrás» cerraba la ficha escondida, en la página no pasaba nada y al final se
+  cerraba la app. Reproducido con dos pestañas en una prueba. Ahora contesta sólo la que está a la vista
+  (`WorkspaceRouterHost`) y la página recuerda desde dónde se abrió: vuelve ahí y se cierra (`returnToOpener`). Se arregló en
+  el dueño, así que lo heredan las nueve pantallas que abren enlaces. **Lo que se encontró de paso:** desde el asistente, que
+  en el teléfono tapa la pantalla, el enlace se abría debajo y parecía no hacer nada; y Android 16 pregunta por adelantado si
+  la app atiende el «atrás», y la respuesta quedaba de la pestaña anterior.
+- 2026-12-28 · **R-216: en la página web del ERP, un enlace abría una página que decía que no se podía abrir.** Ahí no hay
+  navegador propio, y todos terminaban en «El navegador embebido avanzado no está disponible». Ahora el enlace va a una
+  pestaña del navegador de la persona (`openPageOutside`).
+- 2026-12-28 · **R-217: la ficha daba por publicado lo que la tienda no muestra.** Leía el interruptor y no la regla: 215
+  productos encendidos (157 sin foto y 58 bajo el costo; 68 con stock) decían «Publicado» y ofrecían un enlace que contesta
+  404. Es lo mismo que R-206 en otros dos lugares. La ficha y el panel le preguntan a la base (`catalog_web_states_v1`) y dicen
+  el motivo.
+- 2026-12-28 · **R-119: «Cámara 29 MTB» junta todos los anchos, y está bien.** Medido contra el catálogo: de las 27 de 29
+  activas (17 con válvula de auto y 10 con francesa), dos no dicen su ancho y las demás van de 1,50 a 2,50; ninguna es para un
+  neumático más ancho. Separarlas partiría la demanda sin cambiar qué se compra. Si entra una para «plus», se separa ésa.
 - 2026-12-28 · **R-214: lo que falta comprar se calculaba con un plazo que nadie midió.** Suponía 14 días entre compras y 7 de
   demora para todos (30 y 14 en AliExpress, puestos por la instalación); de los últimos seis intervalos, la mitad pasa de 46 días
   en AliExpress, 49 en RBX y Derman, 41 en Comercial Ciclo y TeknoBike, 33 en Andes. Con ese ritmo y un año de ventas reales, el

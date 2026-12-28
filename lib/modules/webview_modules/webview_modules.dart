@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../shared/services/return_navigation.dart';
-import '../../shared/utils/responsive_viewport.dart';
 import '../../shared/widgets/main_layout.dart';
+import '../../shared/widgets/web_page_back.dart';
 import '../../shared/widgets/webview_module_page.dart';
 
 /// WhatsApp Web Module - Always accessible from sidebar
@@ -110,20 +109,16 @@ class GenericWebToolPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // En el teléfono no hay barra de pestañas: una página abierta encima de
-    // otra pantalla se cierra con «Volver» y deja esa pantalla como estaba.
-    final opened = ResponsiveViewport.usesCompactShell(context) &&
-        ReturnNavigation.canReturn(context);
+    final leave = webPageLeave(context);
     return MainLayout(
-      title: opened ? name : null,
-      onBackPressed: opened
-          ? () => ReturnNavigation.close(context, fallbackRoute: '/dashboard')
-          : null,
+      title: leave == null ? null : name,
+      onBackPressed: leave,
       child: WebViewModulePage(
         url: url,
         title: name,
         icon: icon,
         iconColor: iconColor,
+        onLeave: leave,
       ),
     );
   }

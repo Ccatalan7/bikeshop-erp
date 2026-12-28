@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "a-link-opened-on-the-phone-comes-back",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Un enlace abierto en el teléfono vuelve a la pantalla de origen",
+  "summary": "Una publicación de AliExpress, la tienda o el sitio de un proveedor se abrían sin forma de volver, y el botón atrás cerraba la ficha que había quedado detrás.",
+  "items": [
+    "«Volver» o el botón atrás cierran la página y muestran la pantalla de antes, como estaba. Dentro de un sitio, atrás retrocede primero.",
+    "Un enlace del asistente se ve al tocarlo; al volver, el asistente sigue abierto.",
+    "En la página web del ERP, los enlaces abren una pestaña del navegador."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "2360c54aed3d5d7ce062510142b06ae107c8a348ac6d7c10cf4c7d94591e8183"
+    },
+    {
+      "path": "lib/modules/webview_modules/webview_modules.dart",
+      "sha256": "5fd5065e4975a169e8603a7ab5fd4ffef8ac20741dbaa68117f852657ab75f61"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "ca4d208cd31bb53c2a7038f6a67ef8e609e717a4f28597a1cf8ef3a993250c40"
+    },
+    {
+      "path": "lib/shared/widgets/web_page_back.dart",
+      "sha256": "db2a1b31610d71be3dc6bb6eccdf23ff05058acaaac024426d8a4d078ac6d07d"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "0344c324691eb0f50f6e27f701878cc431d31c2a2bd73ff1a6b355e04ba8cb54"
+    },
+    {
+      "path": "lib/shared/widgets/workspace_router_host.dart",
+      "sha256": "cec40c0eabb46bc593369691c88973e4ae916322283ebfdcb275e0fc5dac0bc0"
+    }
+  ]
+}
