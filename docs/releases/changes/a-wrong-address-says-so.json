@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "a-wrong-address-says-so",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Una dirección que no existe lo dice, con el menú a la vista",
+  "summary": "Un enlace antiguo o una dirección mal escrita mostraba un error técnico en inglés, sin menú para seguir.",
+  "items": [
+    "Dice «Página no encontrada», qué dirección era, y deja el menú y un botón al Inicio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "8a22a2048741c3fd10662ce1361c5559db35706f2a69790b3f6210b432cee8ee"
+    },
+    {
+      "path": "lib/shared/widgets/erp_authorization_gate.dart",
+      "sha256": "03308f40974c60e14437d51d0b778653515ba9ee8a0a296b2954c5918bdfa1ff"
+    },
+    {
+      "path": "lib/shared/widgets/erp_notice.dart",
+      "sha256": "06176e4d3a1eac0258afbe45eb89bb8d37fa7242bcd77a5a85de741259fe2eef"
+    }
+  ]
+}

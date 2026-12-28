@@ -3468,6 +3468,10 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-220: una dirección que el ERP no tiene mostraba «Page Not Found / GoException», en inglés y sin el menú.** Se
+  llega escribiéndola mal en la página web o con un enlace antiguo. Dice «Página no encontrada», cuál era, y va al Inicio. La
+  misma prueba recorre cada enlace que escribe el ERP y falla si alguno no abre una pantalla
+  (`test/unit/erp_links_resolve_test.dart`): hoy, ninguno.
 - 2026-12-28 · **R-219: en la página web, el «atrás» del navegador no hacía nada, y en el inicio montaba la app dos veces.** El
   navegador avisa a qué dirección volvió y Flutter se la ofrece primero al navegador de más afuera, que no conoce las pantallas
   del ERP. Es también el gesto de volver del iPhone, que es como entra un trabajador. La recibe ahora la pestaña que se ve

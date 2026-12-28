@@ -11,6 +11,7 @@ import '../widgets/copyable_text_scope.dart';
 import '../widgets/deferred_load_notice.dart';
 import '../widgets/main_layout.dart';
 import '../widgets/erp_authorization_gate.dart';
+import '../widgets/erp_notice.dart';
 import '../pages/auth_callback_page.dart';
 import '../pages/app_link_landing_page.dart';
 import '../../modules/mail/pages/mail_inbox_page.dart' as mail;
@@ -362,6 +363,9 @@ class _PublicStoreShell extends StatelessWidget {
 }
 
 class AppRouter {
+  /// Una dirección que ninguna ruta reconoce.
+  static const missingPath = '/:direccion(.*)';
+
   static GoRouter createRouter(
     AuthService authService, {
     String? initialLocationOverride,
@@ -3467,6 +3471,19 @@ class AppRouter {
               () => erp.GenericWebToolPage(url: url, name: name),
             );
           },
+        ),
+
+        // Va última: recibe lo que ninguna ruta anterior reconoce.
+        GoRoute(
+          path: missingPath,
+          pageBuilder: (context, state) => _buildPageWithNoTransition(
+            context,
+            state,
+            MainLayout(
+              title: 'Viñabike ERP',
+              child: ErpNotice.missing(state.uri),
+            ),
+          ),
         ),
       ],
     );

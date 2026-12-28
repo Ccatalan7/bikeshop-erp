@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/shared/routes/app_router.dart';
+import 'package:vinabike_erp/shared/services/auth_service.dart';
+import 'package:vinabike_erp/shared/widgets/erp_notice.dart';
+
+class _NoSession extends ChangeNotifier implements AuthService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+/// Una dirección que el ERP no tiene mostraba «Page Not Found / GoException»,
+/// en inglés y sin el menú (2026-12-28).
+void main() {
+  late GoRouter router;
+  setUp(() => router = AppRouter.createRouter(_NoSession()));
+  tearDown(() => router.dispose());
+
+  String matched(String address) {
+    final found = router.configuration.findMatch(Uri.parse(address));
+    return found.isError ? 'error' : found.last.route.path;
+  }
+
+  test('una dirección inventada cae en la página del ERP', () {
+    expect((router.configuration.routes.last as GoRoute).path,
+        AppRouter.missingPath);
+    for (final address in ['/website/catalog', '/taller', '/no/existe/x']) {
+      expect(matched(address), AppRouter.missingPath, reason: address);
+    }
+    expect(matched('/taller/pegas'), '/taller/pegas');
+    expect(matched('/inventory/products/x1/edit'), ':id/edit');
+  });
+
+  // Lo que el código abre con `go`, `push` o `route:`. Un `$id` cuenta como
+  // cualquier identificador.
+  test('todo enlace que escribe el ERP abre una pantalla', () {
+    final opens = RegExp(
+      r"(?:\.(?:go|push|replace|pushReplacement)(?:<[^>(]*>)?\(\s*|\broute:\s*)"
+      r"'(/[^'\n]*)'",
+    );
+    // Apagadas en el menú: se ven en gris y no abren nada.
+    const off = {'/maintenance', '/analytics'};
+    final lost = <String>[];
+    var checked = 0;
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      if (file.path.startsWith('lib/public_store')) continue;
+      // Ninguna ruta la abre: su retiro está propuesto en
+      // `docs/development/INSPECCION_DEL_ERP.md`.
+      if (file.path.endsWith('/pegas_list_page.dart')) continue;
+      final code = file
+          .readAsStringSync()
+          .replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '');
+      for (final open in opens.allMatches(code)) {
+        final address = open
+            .group(1)!
+            .replaceAll(RegExp(r'\$\{[^}]*\}'), 'x1')
+            .replaceAll(RegExp(r'\$[a-zA-Z_]\w*'), 'x1');
+        // Una comilla dentro del `${…}` corta la dirección a medias.
+        if (address.contains(r'${')) continue;
+        checked++;
+        if (matched(address) == AppRouter.missingPath &&
+            !off.contains(address)) {
+          lost.add('${file.path}: ${open.group(1)}');
+        }
+      }
+    }
+    expect(checked, greaterThan(200));
+    expect(lost, isEmpty);
+  });
+
+  testWidgets('dice qué dirección era y lleva al Inicio', (tester) async {
+    final app = GoRouter(
+      initialLocation: '/website/catalog',
+      routes: [
+        GoRoute(
+            path: '/dashboard', builder: (_, __) => const Text('Inicio ok')),
+        GoRoute(
+          path: AppRouter.missingPath,
+          builder: (_, state) => Material(child: ErpNotice.missing(state.uri)),
+        ),
+      ],
+    );
+    addTearDown(app.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: app));
+    await tester.pumpAndSettle();
+    expect(find.text('Página no encontrada'), findsOneWidget);
+    expect(find.text('/website/catalog'), findsOneWidget);
+    await tester.tap(find.text('Inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inicio ok'), findsOneWidget);
+  });
+}
