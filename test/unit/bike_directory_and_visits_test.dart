@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_directory_entries.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_visit_history.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_line_systems.dart';
@@ -217,6 +218,23 @@ void main() {
       ).single;
       expect(row.stage, BikeWorkshopStage.readyForPickup);
       expect(row.waitingDays(today), 16);
+    });
+
+    test('«Probado» sigue en el taller: todavía no se retira', () {
+      final row = buildBikeDirectoryEntries(
+        bikes: [c],
+        customersById: customers,
+        jobs: [
+          _job('probado',
+              bikeId: c.id,
+              status: _status('PROBADO', 'Probado', StatusPhase.complete)
+                  .copyWith(stage: JobStage.workshop),
+              arrival: today.subtract(const Duration(days: 3)))
+        ],
+        jobBikesByJobId: const {},
+      ).single;
+      expect(row.stage, BikeWorkshopStage.inProgress);
+      expect(row.waitingDays(today), 3);
     });
 
     test('Todas sorts by the latest visit; En el taller groups by stage', () {

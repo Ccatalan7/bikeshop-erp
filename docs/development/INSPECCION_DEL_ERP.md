@@ -1530,3 +1530,54 @@ Propuestas:
    22. Le llega al cliente, así que lo decide el dueño.
 2. **Que un bloque del editor diga cuántos de sus elegidos se ven** («9 de 13»). Nace de la guía
    de Lo Vásquez, que perdió cuatro sin que nadie lo notara.
+
+### 2026-12-28 · Taller · estados y ciclo (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:42 de Chile: 709 trabajos vivos, 632 de ellos entregados, y 16 estados.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite de la base partió sin plantilla y hubo que rehacerla: diez minutos de volcado, y
+  mientras dura nadie puede ensayar una migración que toque una tabla que está leyendo.
+- Disco: 23 GB libres de 460, con la Papelera vacía.
+
+Lo que calza:
+- La tabla, el asistente y el directorio cuentan lo mismo: 12 trabajos activos, y las 9
+  bicis del taller son las mismas 9 en los dos lados.
+- La marca de pagado dice lo mismo que la factura en los 709.
+- Todo entregado tiene su fecha de entrega.
+- De los 16 estados, sólo «Desglosar» no se usó en 90 días.
+
+Encontrado:
+- **Cinco trabajos decían dos estados distintos y nada lo impedía** (R-45, R-94 y R-102, el
+  mismo hallazgo anotado tres veces). Una garantía entregada en marzo seguía «Terminado» para
+  lo que lee el texto. **Arreglado:** el texto sale del estado elegido, en la base, y los cinco
+  quedaron iguales.
+- **El chat escondía el trabajo cuando la bici estaba lista.** Tenía su propia regla de
+  «abierto» y dejaba fuera Terminado, justo cuando el cliente pregunta si puede venir: 3 de los
+  4 terminados sin retirar no salían en su chat. **Arreglado:** la misma regla del directorio.
+- **Bicicletas daba por lista para retirar una bici en «Probado»,** que para el resto del ERP
+  sigue en el taller. Hoy no hay ninguna; se usó 6 veces en 90 días. **Arreglado.**
+- **El asistente lee como terminado un trabajo reabierto:** mira si alguna vez tuvo fecha de
+  término, y esa fecha no se borra al reabrir. Hoy no hay ninguno abierto así. No se tocó.
+- **Siguen como el 2026-12-06:** 195 entregados sin fecha de término (el último, de julio), 53
+  trabajos con la bici sólo en la cabecera (R-44), 24 cancelados marcados «facturado», y 7 bicis
+  con un estado distinto del de su trabajo (R-43; la última, de noviembre).
+- **Vivo sin uso, sin tocar:** la página `pegas_list_page.dart` (2.276 líneas, ninguna ruta la
+  abre) con su `getDashboardStats` y `MechanicJob.isActive`, que traen otra regla de «activo»; y
+  en la base `migrate_job_statuses` y `mark_whatsapp_job_quote_sent`, que escriben el estado sin
+  el comando.
+
+Base: `20261228060000`, ensayada en `begin … rollback`: cambian sólo esos cinco, y quedan idénticos los
+activos, los hitos, las fechas, las entregas, los avisos, las facturas y el libro.
+
+Pruebas: 152 archivos de la app. Una falló por esperar 100 ms fijos a leer un archivo
+(`incoming_share_page_test.dart`); ahora espera a que termine.
+
+Propuestas:
+1. **Sacar la página vieja de trabajos y las dos funciones de la base sin uso.** Nace de que
+   conservan reglas propias de estado, que es de donde salió cada falla de esta área.
+2. **Un aviso para lo terminado que nadie retira hace meses.** Nace de un trabajo terminado hace
+   126 días, sin pagar y sin retirar: la tabla lo muestra igual que uno de ayer.

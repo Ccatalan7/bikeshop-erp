@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "chat-muestra-el-trabajo-terminado-20261228",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "El chat muestra el trabajo terminado",
+  "summary": "Cuando la bici está lista y nadie la ha retirado, el chat del cliente sigue mostrando su trabajo y su estado. Antes desaparecía al pasar a Terminado.",
+  "items": [
+    "El chat de un cliente con un trabajo Terminado sin retirar muestra su número y estado, y permite abrirlo desde ahí."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "cb7ea179e5406d40eea89072880530307abb432cfaa3d5858c6fa47b85126895"
+    },
+    {
+      "path": "supabase/migrations/20261228060000_a_job_has_one_status.sql",
+      "sha256": "e12ca4404790de23a9f72732d6417c6b8c5952ee9214822e973db170b5d07f00"
+    }
+  ]
+}

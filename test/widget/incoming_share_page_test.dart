@@ -127,6 +127,22 @@ const _directory = [
   ),
 ];
 
+/// Los archivos se leen de verdad: con el equipo cargado tardan más de lo que
+/// una espera fija aguanta, y la barra de avance nunca deja asentar.
+Future<void> fileHandedOver(WidgetTester tester) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    if (attempt > 0 &&
+        find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+      break;
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   const channel = MethodChannel('test/incoming_share_page');
   const compressorChannel = MethodChannel('test/media_compressor');
@@ -271,9 +287,8 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('José Pérez'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
 
     expect(find.text('Enviar por WhatsApp'), findsNothing);
     final offered = chats.takeOfferedComposerAttachments('cliente');
@@ -300,9 +315,8 @@ void main() {
     final (:chats, :toolbar) = await open(tester, batch);
     await tester.runAsync(() async {
       await tester.tap(find.text('Derman'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     expect(toolbar.activeTool, ToolbarTool.supplierMessages);
     chats.dispose();
   });
@@ -346,9 +360,8 @@ void main() {
     await tester.runAsync(() async {
       await tester
           .tap(find.byKey(const ValueKey('incoming-share-customer-c-ana')));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
 
     expect(chats.opened.single, {
       'phone': '+56 9 1111 2222',
@@ -383,9 +396,8 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('TeknoBike'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     expect(chats.opened.single['contextType'], 'supplier');
     expect(chats.opened.single['contextId'], 's-tekno');
     expect(toolbar.activeTool, ToolbarTool.supplierMessages);
@@ -419,9 +431,8 @@ void main() {
     await tester.pump();
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey('incoming-share-phone')));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     expect(chats.opened.single['phone'], '+56 9 5555 6666');
     expect(chats.opened.single['customerId'], isNull);
     expect(toolbar.activeTool, ToolbarTool.messages);
@@ -443,9 +454,8 @@ void main() {
     await tester.pump();
     await tester.runAsync(() async {
       await tester.tap(find.text('Ana Ibáñez'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     expect(
       find.textContaining('No se pudo abrir el chat con Ana Ibáñez'),
       findsOneWidget,
@@ -570,9 +580,8 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('José Pérez'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     final offered = chats.takeOfferedComposerAttachments('cliente');
     expect(offered.single.fileName, 'revision.mp4');
     expect(offered.single.extension, 'mp4');
@@ -627,9 +636,8 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(find.text('José Pérez'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
     final offered = chats.takeOfferedComposerAttachments('cliente').single;
     expect(offered.fileName, 'plano.jpg');
     expect(offered.bytes.length, lessThanOrEqualTo(5 * 1024 * 1024));
@@ -667,9 +675,8 @@ void main() {
     await tester.runAsync(() async {
       await tester
           .tap(find.byKey(const ValueKey('incoming-share-hub-expense')));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await fileHandedOver(tester);
 
     expect(find.text('Viñabike ERP'), findsNothing);
     final payload = ocr.take(OcrFileHandoffTarget.quickExpense);

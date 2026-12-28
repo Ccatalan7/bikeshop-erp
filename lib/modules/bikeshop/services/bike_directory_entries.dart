@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../crm/models/crm_models.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_stage.dart';
 import 'bike_search.dart';
 import 'bike_type_review.dart';
 import 'mechanic_job_visibility_policy.dart';
@@ -9,8 +10,9 @@ import 'mechanic_job_visibility_policy.dart';
 /// En qué punto del taller está una bici que todavía no se retira.
 ///
 /// Sale de la fase que el taller le dio a cada estado en `job_statuses`
-/// (Pendiente y Contactar son «por hacer»; Terminado y Probado, «completo»),
-/// no del nombre del estado: el taller los renombra («REPUESTOS»).
+/// (Pendiente y Contactar son «por hacer»; Terminado, «completo»), no del
+/// nombre del estado: el taller los renombra («REPUESTOS»). Un estado completo
+/// cuya etapa sigue siendo el taller («Probado») todavía no se retira.
 enum BikeWorkshopStage {
   toStart('Por empezar', 'Recibidas, sin empezar'),
   inProgress('En trabajo', 'Lo que más espera, arriba'),
@@ -76,6 +78,8 @@ class BikeDirectoryEntry {
     return switch (jobStatusPhase(job)) {
       StatusPhase.todo => BikeWorkshopStage.toStart,
       StatusPhase.inProgress => BikeWorkshopStage.inProgress,
+      StatusPhase.complete when job.customStatus?.stage == JobStage.workshop =>
+        BikeWorkshopStage.inProgress,
       StatusPhase.complete => BikeWorkshopStage.readyForPickup,
     };
   }

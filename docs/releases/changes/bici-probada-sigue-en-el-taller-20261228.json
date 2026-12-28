@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "bici-probada-sigue-en-el-taller-20261228",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Una bici probada no sale para retirar",
+  "summary": "En Bicicletas, un trabajo en Probado cuenta como «En trabajo» hasta que pasa a Terminado. Antes salía en «Para retirar».",
+  "items": [
+    "En Bicicletas, una bici en Probado sigue «En trabajo» y pasa a «Para retirar» recién con Terminado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
+      "sha256": "2275302045d59e8c8bda996b8e5243fdbe0cabb434661259541f70f76b00672d"
+    }
+  ]
+}

@@ -371,11 +371,11 @@ class MessagingService {
     };
   }
 
+  /// Terminado sigue en el taller: es justo cuando el cliente pregunta si la
+  /// puede retirar. La misma regla de `isMechanicJobIntakeInWorkshop`.
   bool _isOpenJob(Map<String, dynamic> job) {
     final status = _text(job['status'])?.toUpperCase();
-    return status != 'FINALIZADO' &&
-        status != 'ENTREGADO' &&
-        status != 'CANCELADO';
+    return status != 'ENTREGADO' && status != 'CANCELADO';
   }
 
   DateTime _jobSortDate(Map<String, dynamic> job) {

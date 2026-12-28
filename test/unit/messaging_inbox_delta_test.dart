@@ -142,6 +142,48 @@ void main() {
         'in.("author-a")');
   });
 
+  test('el chat muestra el trabajo terminado que nadie ha retirado', () async {
+    Future<String?> shown(String newest, String older) async {
+      respond = (request) => switch (_path(request)) {
+            'inbox_conversations_by_ids_v1' => _json([
+                {..._row('a'), 'context_type': null, 'context_id': null},
+              ]),
+            'inbox_context_hint_rows_v1' => _json({
+                'bindings': [
+                  {'conversation_id': 'a', 'customer_id': 'cliente'},
+                ],
+                'customers': [
+                  {'id': 'cliente', 'name': 'Cliente'},
+                ],
+                'mechanic_jobs': [
+                  {
+                    'id': 'nuevo',
+                    'customer_id': 'cliente',
+                    'job_number': 'NUEVO',
+                    'status': newest,
+                    'status_updated_at': '2026-12-26T12:00:00Z',
+                  },
+                  {
+                    'id': 'antiguo',
+                    'customer_id': 'cliente',
+                    'job_number': 'ANTIGUO',
+                    'status': older,
+                    'status_updated_at': '2026-11-02T12:00:00Z',
+                  },
+                ],
+              }),
+            _ => _json([]),
+          };
+      final rows = await service.getConversationsByIds({'a'});
+      return rows.single.contextHint?.jobNumber;
+    }
+
+    expect(await shown('FINALIZADO', 'ENTREGADO'), 'NUEVO');
+    expect(await shown('FINALIZADO', 'PENDIENTE'), 'NUEVO');
+    expect(await shown('ENTREGADO', 'FINALIZADO'), 'ANTIGUO');
+    expect(await shown('ENTREGADO', 'CANCELADO'), isNull);
+  });
+
   test('vacío no pide nada y un chat invisible no genera lecturas secundarias',
       () async {
     respond = (_) => _json([]);

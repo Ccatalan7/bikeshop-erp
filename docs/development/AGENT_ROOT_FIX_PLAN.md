@@ -1362,22 +1362,6 @@ Pasa por la guardia de trabajos pagados (`guard_paid_workshop_child_mutation`)
 y por las líneas de facturas pagadas: fuera de horario, ensayado con los
 cuadres. Después se sacan los «si no hay filas, la cabecera» de cada lector.
 
-**R-45 · El estado del trabajo está escrito dos veces y a veces no
-calzan.** Medido el 2026-12-09 al armar los recordatorios de retiro: en 5 de
-668 trabajos `mechanic_jobs.status` dice un estado y `status_id` apunta a
-otro. PG-00005 dice «Entregado» con el id de Terminado, y PG-00265 lo
-contrario: los dos se actualizaron el 2026-12-06, sin un cambio de estado
-registrado. Los otros tres son de julio. Quien lee el texto y quien lee el id
-ven trabajos distintos:
-- los avisos y sus recordatorios leen los dos;
-- las etapas (B4) leen el id;
-- la tabla lee el texto.
-
-Raíz: §2, «una misma cosa escrita en dos lugares». Arreglo: un solo dueño
-(el id, que trae la etapa), con el texto derivado por la base en la misma
-escritura. Antes, encontrar qué escribió el 2026-12-06 sin pasar por el
-comando de estado, y alinear los cinco con su historial.
-
 **R-49 · En el ERP web, la vista HTML del editor no carga la letra del sitio
 (2026-12-09).** Medido en Chrome, en `project-vinabike.web.app` con la sesión
 del dueño: el título «BICICLETAS PARA NIÑOS» del carrusel se rompe en
@@ -2098,19 +2082,6 @@ lectura. Las 69 están igual en producción (ninguna con una versión
 regla al revés (una de la lista que sea `VOLATILE`) no se exige: una función
 sin declarar es `VOLATILE` aunque sólo lea.
 
-**R-94 · Seis trabajos dicen dos estados distintos (2026-12-14).** Un trabajo
-guarda su estado dos veces: el texto `mechanic_jobs.status` y el estado elegido
-`status_id`. En PG-00005, PG-00265, PG-00331 (sin `status_id`), PG-00332,
-PG-00360 y PG-00455, creados entre el 2025-11-21 y el 2026-07-08, no coinciden
-(por ejemplo, el texto dice Entregado y el elegido, Terminado). Desde julio
-ninguno nuevo quedó así, pero nada lo impide: un camino que escriba sólo una
-columna vuelve a separarlas. El siguiente paso lee el elegido y, sin él, la
-etapa del texto (`20261215013000`), así que ya no propone «Diagnosticar» a un
-trabajo terminado. Raíz: el mismo hecho en dos columnas. Arreglo: que una
-derive de la otra en un disparador de la base, y alinear los seis con el
-registro de cambios de cada uno (cuál fue el último estado de verdad), por un
-comando con su rastro. Liviano.
-
 **R-95 · La plata se escribe de dos maneras (2026-12-15).** El dueño de cómo se
 escribe un monto es `VbMoneyText.formatClp` («$25.000», punto de miles), pero
 `lib/` tiene 57 `NumberFormat.currency` y sólo 8 llevan `es_CL`: los otros
@@ -2197,16 +2168,6 @@ productos y compras (`save_product_set_aggregate`, la conversión a juego y
 función por función, mirando que la app reconozca el código nuevo, como en la
 ficha de producto (`20261215214128`). La consulta que las lista está en
 `AGENT_DATABASE_CONTRACT.md`. Liviano por función.
-
-**R-102 · Seis trabajos antiguos tienen dos estados (2026-12-15).** El texto
-(`mechanic_jobs.status`) y el enlace (`status_id`) no coinciden: PG-00005,
-PG-00265, PG-00331 (sin enlace), PG-00332, PG-00360 y PG-00455. La pantalla
-muestra el enlace y varias funciones de la base leen el texto, así que el mismo
-trabajo está terminado para una y pendiente para la otra. Raíz: dos columnas
-para un solo dato; el comando de hoy escribe las dos, y estos vienen de antes
-(causa exacta sin medir). Arreglo: ver en su historial cuál vale, igualarlos y
-que la base derive el texto del enlace. Los encontró el ensayo de los abonos.
-Liviano.
 
 **R-103 · Una misma persona puede quedar con dos fichas de cliente
 (2026-12-15).** Con el nombre escrito de otra forma y sin celular nada avisa:
@@ -3500,6 +3461,11 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-28 · **R-45, R-94 y R-102: un trabajo podía decir dos estados.** Está escrito dos veces, el elegido (`status_id`) y
+  su código en texto (`status`), y nada exigía que calzaran: cinco no calzaban, entre ellos una garantía entregada en marzo que
+  el texto daba por terminada. Ahora el texto sale del elegido en la base, antes que cualquier otra regla de la tabla
+  (`trg_a_job_has_one_status`, `20261228060000`); quien escribe sólo el texto mueve también el elegido. Los cinco se
+  igualaron con los disparadores dormidos: despiertos partían un plazo de garantía o confirmaban una factura.
 - 2026-12-26 · **R-211: a quien ya había dejado su reseña en Google se le volvía a pedir.** El pedido automático sólo miraba
   si se le pidió en el año, y de las 51 reseñas se guardaban las cinco últimas, sin decir de quién eran. Ahora
   `google_reviews` guarda cada una con su cliente (29 de 51 reconocidas por la base) y a él no se le pide más; sale en su

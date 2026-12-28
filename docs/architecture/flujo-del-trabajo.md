@@ -71,7 +71,8 @@ Decisiones que no estaban en el lienzo:
   sin servicio, pero Entregado manda el comprobante de entrega con garantía. El
   taller ya cerraba esos trabajos como Cancelado (4 de 8 en 90 días).
 - **Un trabajo viejo sin estado elegido** toma la etapa de su texto: proponía
-  «Diagnosticar» a uno terminado (R-94 de `AGENT_ROOT_FIX_PLAN.md`).
+  «Diagnosticar» a uno terminado (R-94 de `AGENT_ROOT_FIX_PLAN.md`). Desde el 2026-12-28 la base no deja que el texto y el
+  elegido digan cosas distintas.
 
 Cómo se mide si el botón acierta: `mechanic_job_step_agreement` cruza cada
 cambio con lo que el botón proponía antes. Antes de prenderlo, con las líneas
