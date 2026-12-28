@@ -47,7 +47,8 @@ insert into public.user_fcm_tokens (user_id, fcm_token, device_type, updated_at,
   (pg_temp.id(12), 'otro', 'android', now(), 'Tablet', pg_temp.id(73)),
   (pg_temp.id(15), 'ajeno', 'android', now(), 'Ajeno', pg_temp.id(75));
 insert into public.customers (id, tenant_id, name, is_active) values (pg_temp.id(21), pg_temp.id(1), 'Camila Rojas', true);
-insert into public.bikes (id, tenant_id, customer_id, brand, model) values (pg_temp.id(31), pg_temp.id(1), pg_temp.id(21), 'Trek', 'Marlin');
+insert into public.bikes (id, tenant_id, customer_id, brand, model) values
+  (pg_temp.id(31), pg_temp.id(1), pg_temp.id(21), 'Trek', 'Marlin'), (pg_temp.id(32), pg_temp.id(1), pg_temp.id(21), 'GT', 'Aggressor');
 set local session_replication_role = origin;
 insert into public.message_transcript_runtime (singleton, enabled, endpoint)
 values (true, true, 'https://taller.example.invalid/functions/v1/message-transcribe')
@@ -114,6 +115,37 @@ select is(public.phone_handoff_start_v2(pg_temp.id(81), p_bike_id => pg_temp.id(
 select is((select link_id from public.phone_handoffs where id = pg_temp.id(81)), (select first from made), 'y dice a qué aparato');
 select is(public.phone_handoff_start_v2(pg_temp.id(82), pg_temp.id(12), pg_temp.id(31)) ->> 'state', 'sent', 'sin vínculo sigue siendo por persona');
 select is((select link_id from public.phone_handoffs where id = pg_temp.id(82)), null, 'a todos sus celulares');
+
+-- ---------------------------------------------------------------------------
+-- Lo que espera al abrir la app, sin tocar la notificación (20261228190000)
+-- ---------------------------------------------------------------------------
+savepoint espera;
+create function pg_temp.waits(p_device integer default null) returns text language sql as $$
+  select right(public.phone_handoff_waiting_v1(pg_temp.id(p_device)) ->> 'id', 2)
+$$;
+select throws_ok($$ select set_config('request.jwt.claims', '{}', true), public.phone_handoff_waiting_v1() $$, '42501', 'bike_photo_forbidden', 'sin sesión, nada');
+select is((select string_agg(role_name, ', ') from unnest(array['anon', 'authenticated', 'service_role']) role_name
+            where has_function_privilege(role_name, 'public.phone_handoff_waiting_v1(uuid)', 'execute')), 'authenticated', 'la pregunta sólo el equipo');
+select pg_temp.as_person(11);
+select is(public.phone_handoff_start_v2(pg_temp.id(86), p_bike_id => pg_temp.id(32), p_link_id => (select first from made)) ->> 'error', null, 'va una al celular vinculado');
+select pg_temp.as_person(12);
+select is(pg_temp.waits(72), null, 'lo que mandó otra persona se abre desde su notificación, y lo del vínculo, si lo aceptó');
+select is(public.phone_link_change_v1((select first from made), p_opens => true) ->> 'opens', 'true', 'acepta que se abra solo');
+select is(pg_temp.waits(72), '86', 'en el celular vinculado se abre solo');
+select is(pg_temp.waits(73), null, 'en otro aparato de la misma persona, no');
+select is(pg_temp.waits(), null, 'ni en uno que no dice cuál es');
+select is(public.phone_handoff_start_v2(pg_temp.id(85), pg_temp.id(12), pg_temp.id(31)) ->> 'error', null, 'se manda una tarea a su propio celular');
+select is(pg_temp.waits(73), '85', 'lo suyo lo encuentra en cualquiera de sus aparatos');
+select pg_temp.as_person(11);
+select is(pg_temp.waits(71), null, 'quien lo mandó no lo recibe');
+select pg_temp.as_person(15);
+select is(pg_temp.waits(72), null, 'otro taller, nada');
+select pg_temp.as_person(12);
+select is(public.phone_handoff_move_v1(pg_temp.id(85), 'open') ->> 'state', 'open', 'la abre');
+select is(pg_temp.waits(73), null, 'una abierta ya no espera');
+update public.phone_handoffs set state = 'sent', created_at = now() - interval '11 minutes' where id = pg_temp.id(85);
+select is(pg_temp.waits(73), null, 'a los diez minutos ya nadie la espera');
+rollback to savepoint espera;
 
 -- Otra persona entra en ese celular: el vínculo es del aparato.
 update public.user_fcm_tokens set updated_at = now() - interval '1 hour' where device_key = pg_temp.id(72);

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-opens-what-the-computer-sent",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Al abrir la app en el celular aparece lo que mandó el computador",
+  "summary": "«Seguir en el celular» dependía de tocar la notificación. Si la app se abría a mano, mostraba lo anterior y había que enviar la tarea otra vez.",
+  "items": [
+    "La tarea que espera se abre sola al entrar a la app, hasta diez minutos después de enviarla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "13b5bea0c66a1beb6959f28de1d60f1893010b7f78a9abb2e5b81081b238dd8a"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/phone_intake_page.dart",
+      "sha256": "d16f11d859c2ee1fb2f7459dbb699953abe716730735d3fd1cd1788181abc15a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "5d95d85ed20738707486a97908697536aa6c8b9b17b4af83871a54398feac9c6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_handoff_watch.dart",
+      "sha256": "724be444a4e7734b58340a56e92168feb57542910c79db52ee531d1c1185d103"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "2dbfc67aef2c9f21bed4806e9bf46a9c2ffdb168d29d9a8e64e8d67a5dedf4b3"
+    }
+  ]
+}

@@ -3468,6 +3468,10 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-223: lo mandado al celular había que mandarlo dos veces.** Cuatro de cuatro envíos reales: la persona abre la
+  app ella misma, no toca la notificación, y la app le muestra lo de antes. Se vio en los registros, segundo a segundo: el
+  teléfono despierta al llegar el primer aviso y sólo abre la tarea tras el segundo. Ahora la app pregunta al abrirse si algo la
+  espera (`PhoneHandoffWatch`).
 - 2026-12-28 · **R-222: con ocho fotos, la lectura de una bici moría por memoria.** La segunda bici real falló cuatro veces en
   cinco minutos («Memory limit exceeded», 546) y pasó a la quinta por pesar un poco menos. `encodeBase64` de la biblioteca
   estándar suma letra por letra y V8 guarda cada suma: 5,8 MB de fotos ocupaban 251 MB de los 256 que tiene una función. Con

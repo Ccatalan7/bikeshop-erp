@@ -326,6 +326,14 @@ dice «Falta guardar en el computador».
   persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
   si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde
   está.
+- **También se abre al abrir la app** (`PhoneHandoffWatch`, 20261228190000). En los cuatro
+  primeros envíos reales, el 2026-12-28, pasó lo mismo: apretar el botón, tomar el teléfono y
+  abrir la app a mano. La notificación quedaba atrás, la app mostraba lo de antes y había que
+  mandarla de nuevo; el celular se abría 2 a 4 segundos después del segundo envío. Al partir y
+  al volver a ella, la app pregunta si algo la espera (`phone_handoff_waiting_v1`) y lo abre:
+  sólo lo que esa persona se mandó a sí misma, o lo de un celular vinculado que aceptó
+  abrirse solo, hasta diez minutos después. Lo que manda otra persona se abre desde su
+  notificación, que se retira cuando la tarea ya está en pantalla.
 - **Si llegó lo dice quien lo manda**, no el botón que se apretó: `push-notification`
   anota en `phone_handoffs.rang` a cuántos teléfonos se lo entregó Google
   (20261222180000). Cero, o doce segundos sin saber, es que no llegó. Mandarlo otra vez
@@ -384,5 +392,6 @@ que después esas vinculaciones uno las pueda administrar en settings».
 | `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
 | `phone_handoff_start_v2(id, a quién, bici, cliente, si se puede revisar, bici del trabajo, vínculo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico. Con un vínculo, sólo a ese aparato. La `v1` es de las versiones que no saben de vínculos |
 | `phone_handoff_v1(id)` | los dos | Cómo va |
+| `phone_handoff_waiting_v1(aparato)` | el celular | Lo que se abre solo al abrir la app, o nada |
 | `phone_handoff_rang_v1(id, teléfonos)` | quien manda el aviso | A cuántos les llegó. Sólo el servidor |
 | `phone_handoff_move_v1(id, paso, fotos, bici del trabajo)` | los dos | `open`, `photo`, `review` y `done` desde el teléfono; `saved` y `back` desde el computador |

@@ -177,6 +177,22 @@ Future<void> dismissConversationNotificationsWith(
   await plugin.cancel(conversationId.hashCode);
 }
 
+/// Retira el aviso de una tarea que el computador mandó a este celular
+/// (`phone_handoff_push.ts`): ya está abierta, y tocarlo después abriría algo
+/// terminado.
+Future<void> dismissPhoneHandoffNotification(
+    {required String bikeId, required String route}) async {
+  if (kIsWeb) return;
+  try {
+    final plugin = FlutterLocalNotificationsPlugin();
+    // La que pinta el sistema con la app cerrada, y la que pinta la app al frente.
+    await plugin.cancel(0, tag: 'phone-handoff-$bikeId');
+    await plugin.cancel(route.hashCode);
+  } catch (error) {
+    debugPrint('ℹ️ Could not dismiss a phone handoff: $error');
+  }
+}
+
 /// Who a chat notification says a message is from.
 ///
 /// A WhatsApp message carries its sender's profile name (`contact_name`). An
@@ -1647,6 +1663,9 @@ class NotificationService {
     _pendingTapRoute = null;
     return route;
   }
+
+  /// Abre [route] como si se hubiera tocado su notificación.
+  void openAsTapped(String route) => _deliverNotificationTap(route);
 
   void _deliverNotificationTap(String route) {
     if (_navigationStreamController.hasListener) {

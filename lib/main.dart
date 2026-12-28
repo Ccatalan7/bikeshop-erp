@@ -68,12 +68,14 @@ import 'modules/purchases/services/purchase_service.dart';
 import 'modules/purchases/services/supplier_relationship_service.dart';
 import 'modules/sales/services/sales_service.dart';
 import 'modules/settings/services/appearance_service.dart';
+import 'modules/bikeshop/pages/phone_intake_page.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
 import 'modules/bikeshop/services/chat_after_hours_controller.dart';
 import 'modules/bikeshop/services/chat_review_controller.dart';
 import 'modules/bikeshop/services/wheel_building_service.dart';
 import 'modules/bikeshop/services/workshop_outbox_resumer.dart';
 import 'modules/bikeshop/services/smart_task_service.dart';
+import 'modules/bikeshop/widgets/phone_handoff_watch.dart';
 import 'modules/tasks/services/task_service.dart';
 import 'modules/bikeshop/services/job_status_service.dart';
 import 'modules/hr/services/hr_service.dart';
@@ -1144,6 +1146,8 @@ class VinabikeApp extends StatelessWidget {
                             const DesktopUpdatePrompt(),
                             // Sólo escucha. Lo compartido abre su propia ruta.
                             const IncomingSharePrompt(),
+                            // Lo que el computador mandó a este celular.
+                            const PhoneHandoffWatch(),
                           ],
                         )),
                       ),
@@ -2466,6 +2470,12 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
         '🔔 [WorkspaceRouterView] Notification tap → navigating to: $route');
     try {
       if (opensOverCurrentPage(route)) {
+        // La app ya la abrió sola (`PhoneHandoffWatch`).
+        if (route.startsWith(phoneHandoffRoutePrefix) &&
+            PhoneIntakePage.showing(
+                route.substring(phoneHandoffRoutePrefix.length))) {
+          return;
+        }
         unawaited(
             context.read<WorkspaceManager>().pushActiveWorkspace<void>(route));
         return;

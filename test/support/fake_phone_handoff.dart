@@ -125,6 +125,18 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
   @override
   Future<PhoneHandoff?> look(String id) async => rows[id];
 
+  /// Cuántas veces preguntó el celular si algo lo espera.
+  int asked = 0;
+
+  @override
+  Future<PhoneHandoff?> waiting() async {
+    asked++;
+    _check();
+    return rows.values
+        .where((row) => row.state == PhoneHandoffState.sent)
+        .lastOrNull;
+  }
+
   @override
   Future<PhoneHandoff> move(String id, String to,
       {String? setId, String? jobBikeId}) async {

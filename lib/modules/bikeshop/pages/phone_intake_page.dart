@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/services/notification_service.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../services/bike_intake_photos.dart';
@@ -36,6 +37,11 @@ class PhoneIntakePage extends StatefulWidget {
   final PhoneHandoffSession? phone;
   final BikeIntakeSession? intake;
   final Future<BikeCapture?> Function(BuildContext context)? camera;
+
+  static final _onScreen = <String>[];
+
+  /// Ya está abierta: la notificación y la propia app no la abren dos veces.
+  static bool showing(String handoffId) => _onScreen.contains(handoffId);
 
   @override
   State<PhoneIntakePage> createState() => _PhoneIntakePageState();
@@ -72,6 +78,7 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   @override
   void initState() {
     super.initState();
+    PhoneIntakePage._onScreen.add(widget.handoffId);
     _phone.addListener(_moved);
     _intake.addListener(_refresh);
     unawaited(_open());
@@ -79,6 +86,7 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
 
   @override
   void dispose() {
+    PhoneIntakePage._onScreen.remove(widget.handoffId);
     _patience?.cancel();
     _phone.removeListener(_moved);
     _intake.removeListener(_refresh);
@@ -105,6 +113,9 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
       _loading = false;
       _refresh();
       if (!here) return;
+      // Pudo abrirla la app sin que nadie tocara su notificación.
+      unawaited(dismissPhoneHandoffNotification(
+          bikeId: _phone.current!.bikeId, route: _phone.current!.route));
       if (_phone.current!.isReview) return _goOn();
       if (_intake.photo == null) await _photograph();
     } on Object catch (error) {

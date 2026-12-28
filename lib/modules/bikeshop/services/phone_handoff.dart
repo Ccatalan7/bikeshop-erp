@@ -164,6 +164,10 @@ abstract class PhoneHandoffGateway {
       String? jobBikeId});
   Future<PhoneHandoff?> look(String id);
 
+  /// Lo que se abre solo en este celular: lo que esta persona se mandó hace un rato y
+  /// nadie ha abierto (20261228190000).
+  Future<PhoneHandoff?> waiting();
+
   /// Anota lo confirmado o corregido en el teléfono, sin mover la tarea.
   Future<PhoneHandoff> say(String id, Map<String, String> said);
 
@@ -218,6 +222,14 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
   Future<PhoneHandoff?> look(String id) async {
     final answer = await _client
         .rpc<Map<String, dynamic>?>('phone_handoff_v1', params: {'p_id': id});
+    return answer == null ? null : PhoneHandoff.fromJson(answer);
+  }
+
+  @override
+  Future<PhoneHandoff?> waiting() async {
+    final answer = await _client.rpc<Map<String, dynamic>?>(
+        'phone_handoff_waiting_v1',
+        params: {'p_device_key': await DeviceIdentity.key()});
     return answer == null ? null : PhoneHandoff.fromJson(answer);
   }
 
