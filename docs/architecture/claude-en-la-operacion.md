@@ -78,8 +78,8 @@ proveedor se compra».
 - **Estacionalidad: todavía no hay con qué medirla** (2026-12-28). El ERP tiene ventas
   desde noviembre de 2025. En ese único año, lo que se repone vendió 112 unidades al mes;
   enero y febrero, 100 y 79, y de septiembre a diciembre, 132. Con un año no se separa la
-  temporada del crecimiento: manda el promedio de 52 semanas. Se vuelve a mirar cuando
-  haya dos veranos completos, en marzo de 2028.
+  temporada del crecimiento: manda el promedio de 52 semanas. Se vuelve a mirar en
+  marzo de 2027, con dos veranos.
 - **Una pieza se compara por lo que calza, no por su nombre.** Las pastillas se
   juntan por la forma de la placa (`20261220095000`): un código sólo vale con su
   marca, porque DUST y ZTTO usan el mismo número para placas distintas
