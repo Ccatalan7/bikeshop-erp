@@ -355,6 +355,25 @@ void main() {
     expect(macosPublisher, contains("grep -Fq 'was not acquired by Runner'"));
   });
 
+  // El 2026-12-28 una máquina de GitHub quedó 25 minutos en un paso que toma
+  // segundos, y el tope del trabajo era una hora.
+  test('a source download that hangs is cut short and tried again', () {
+    for (final (workflow, step, times) in [
+      (androidWorkflow, 'Check out the exact release source', 1),
+      (macosWorkflow, 'Check out repository', 1),
+      (macosWorkflow, 'Check out release verification material', 1),
+    ]) {
+      final first = '- name: $step\n'
+          '        id: source\n'
+          '        continue-on-error: true\n'
+          '        timeout-minutes: 4\n';
+      final second = '- name: $step, second try\n'
+          r"        if: ${{ steps.source.outcome != 'success' }}";
+      expect(first.allMatches(workflow), hasLength(times), reason: step);
+      expect(second.allMatches(workflow), hasLength(times), reason: step);
+    }
+  });
+
   test('Android has the pinned NDK before Gradle runs', () {
     final ndk = androidWorkflow.indexOf('Install the Android NDK that Flutter');
     expect(ndk, greaterThan(androidWorkflow.indexOf('Set up Flutter')));

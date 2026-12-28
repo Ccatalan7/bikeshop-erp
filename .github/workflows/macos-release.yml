@@ -171,7 +171,20 @@ jobs:
       zip_name: ${{ steps.meta.outputs.zip_name }}
 
     steps:
+      # Una máquina de GitHub quedó 25 minutos bajando el código, que toma
+      # segundos (2026-12-28): con tope y un segundo intento sigue sola.
       - name: Check out repository
+        id: source
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Check out repository, second try
+        if: ${{ steps.source.outcome != 'success' }}
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -377,6 +390,17 @@ jobs:
 
     steps:
       - name: Check out release verification material
+        id: source
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Check out release verification material, second try
+        if: ${{ steps.source.outcome != 'success' }}
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}

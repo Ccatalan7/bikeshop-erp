@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "a-hung-source-download-is-tried-again",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "android"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/android-release.yml",
+      "sha256": "337c7ca1e11252abb6496201f1498d4b7ec9082fc4e5de91581ec5128716271d"
+    },
+    {
+      "path": ".github/workflows/macos-release.yml",
+      "sha256": "4fd8cafc62554d68092019c472212e6a6db9436b8167b00d16207a1b1cfc9de6"
+    },
+    {
+      "path": "test/unit/erp_update_publication_architecture_test.dart",
+      "sha256": "d1b56e2005669c6edfca163396ef464849fb7005143862d6ba2a7ffcfe7a10e4"
+    }
+  ]
+}

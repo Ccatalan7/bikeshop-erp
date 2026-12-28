@@ -79,6 +79,14 @@ publicador espera un minuto y repite esa corrida, una sola vez; si vuelve a fall
 la falla es del código, se detiene como siempre. Por qué se quedó sin su copia de las
 piezas y cómo se evita: R-166 en `AGENT_ROOT_FIX_PLAN.md`.
 
+**Bajar el código tiene tope y segundo intento (2026-12-28).** En la 1.19.4 la
+máquina de Android quedó 25 minutos en «Check out the exact release source»,
+que toma 28 segundos, y el tope del trabajo era una hora. Ahora ese paso se
+corta a los cuatro minutos y se repite solo, en Android y en Mac. Si otro paso
+se pega así, se ve con `gh run view <run> --json jobs` (el que sigue
+`in_progress`), se cancela la corrida y se lanza de nuevo el publicador: no
+alcanzó a publicar nada.
+
 **La compilación de Android bajaba una pieza que a veces llega dañada
 (2026-12-16, 1.0.122).** «Publish Android» falló a los cinco minutos con
 `Error on ZipFile unknown archive` al instalar el NDK. La imagen nueva de GitHub
