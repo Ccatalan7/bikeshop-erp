@@ -12,16 +12,20 @@
     "ios"
   ],
   "module": "general",
-  "title": "Un enlace abierto en el teléfono vuelve a la pantalla de origen",
-  "summary": "Una publicación de AliExpress, la tienda o el sitio de un proveedor se abrían sin forma de volver, y el botón atrás cerraba la ficha que había quedado detrás.",
+  "title": "En el teléfono, atrás vuelve a la pantalla de donde se venía",
+  "summary": "Una publicación de AliExpress, la tienda o el sitio de un proveedor se abrían sin forma de volver, y el botón atrás podía cerrar una ficha escondida o sacar de la app.",
   "items": [
-    "«Volver» o el botón atrás cierran la página y muestran la pantalla de antes, como estaba. Dentro de un sitio, atrás retrocede primero.",
-    "Un enlace del asistente se ve al tocarlo. En la página web del ERP, los enlaces abren una pestaña del navegador."
+    "«Volver» o el botón atrás cierran una página web y muestran la pantalla de antes, como estaba. Dentro de un sitio, atrás retrocede primero.",
+    "En Android, tras cerrar un diálogo o el asistente, atrás ya no saca de la app. Los enlaces del asistente se ven al tocarlos."
   ],
   "evidence": [
     {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "ff04dd04d0ff06f76e7c6da2586dea6d01a60c33e995a4f6b2f92015bc8727e0"
+    },
+    {
       "path": "lib/main.dart",
-      "sha256": "2360c54aed3d5d7ce062510142b06ae107c8a348ac6d7c10cf4c7d94591e8183"
+      "sha256": "23c42f137cda3996f1337e863a4aef02b8310098810e2fdcc531e1bc62f1edcd"
     },
     {
       "path": "lib/modules/webview_modules/webview_modules.dart",
@@ -41,7 +45,7 @@
     },
     {
       "path": "lib/shared/widgets/workspace_router_host.dart",
-      "sha256": "cec40c0eabb46bc593369691c88973e4ae916322283ebfdcb275e0fc5dac0bc0"
+      "sha256": "1234f2d4031cf20fbbc9bf491e89012f4addde66f693838201f957747c0f93ff"
     }
   ]
 }

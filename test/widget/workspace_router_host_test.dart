@@ -29,6 +29,7 @@ void main() {
     addTearDown(jobs.dispose);
     addTearDown(page.dispose);
     await tester.pumpWidget(MaterialApp(
+      onNavigationNotification: PhoneBackButton.onNavigationNotification,
       home: StatefulBuilder(builder: (context, setState) {
         return _Tabs(
           routers: [jobs, page],
@@ -101,6 +102,47 @@ void main() {
     show(0);
     await tester.pumpAndSettle();
     expect(told.last, isTrue, reason: 'aquí quedó una ficha abierta');
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('cerrar un diálogo no le quita el «atrás» a la ficha abierta',
+      (tester) async {
+    final told = <bool>[];
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        told.add(call.arguments as bool);
+      }
+      return null;
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpTabs(tester);
+    jobs.push('/ficha');
+    await tester.pumpAndSettle();
+    expect(told.last, isTrue);
+
+    Future<void> dialog() async {
+      final page = tester.element(find.byType(IndexedStack));
+      showDialog<void>(context: page, builder: (_) => const Text('¿Entregar?'));
+      await tester.pumpAndSettle();
+      expect(told.last, isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('¿Entregar?'), findsNothing);
+    }
+
+    await dialog();
+    expect(find.text('Trabajos: ficha'), findsOneWidget);
+    expect(told.last, isTrue, reason: 'la ficha sigue abierta');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Trabajos: lista'), findsOneWidget);
+    expect(told.last, isFalse);
+
+    // Sin nada abierto, un diálogo tampoco deja prometido un «atrás».
+    await dialog();
+    expect(told.last, isFalse);
     tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));

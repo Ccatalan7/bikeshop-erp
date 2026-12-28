@@ -1068,6 +1068,7 @@ class VinabikeApp extends StatelessWidget {
             // trabajo sin que su página deje de ser la actual: la vista
             // HTML del editor lo pregunta aquí (R-50).
             navigatorObservers: [OpenOverAppWatch.instance],
+            onNavigationNotification: PhoneBackButton.onNavigationNotification,
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,

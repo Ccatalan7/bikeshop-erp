@@ -3455,8 +3455,11 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   cerraba la app. Reproducido con dos pestañas en una prueba. Ahora contesta sólo la que está a la vista
   (`WorkspaceRouterHost`) y la página recuerda desde dónde se abrió: vuelve ahí y se cierra (`returnToOpener`). Se arregló en
   el dueño, así que lo heredan las nueve pantallas que abren enlaces. **Lo que se encontró de paso:** desde el asistente, que
-  en el teléfono tapa la pantalla, el enlace se abría debajo y parecía no hacer nada; y Android 16 pregunta por adelantado si
-  la app atiende el «atrás», y la respuesta quedaba de la pestaña anterior.
+  en el teléfono tapa la pantalla, el enlace se abría debajo y parecía no hacer nada. Y Android 16 pregunta por adelantado si
+  la app atiende el «atrás»: Flutter guarda sólo la última respuesta, así que cerrar un diálogo o el asistente dejaba un «no» y
+  «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
+  encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
+  cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
 - 2026-12-28 · **R-216: en la página web del ERP, un enlace abría una página que decía que no se podía abrir.** Ahí no hay
   navegador propio, y todos terminaban en «El navegador embebido avanzado no está disponible». Ahora el enlace va a una
   pestaña del navegador de la persona (`openPageOutside`).

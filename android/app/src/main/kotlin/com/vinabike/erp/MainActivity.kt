@@ -22,6 +22,12 @@ class MainActivity : FlutterActivity() {
     private var incomingShareChannel: MethodChannel? = null
     private var htmlPdfRenderer: HtmlPdfRenderer? = null
 
+    /**
+     * «Atrás» en la primera pantalla deja la app en segundo plano, como las demás del teléfono.
+     * Cerrarla botaba lo abierto y obligaba a partir de cero la próxima vez.
+     */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         PhoneHandoffReceiver.arrived(this, intent)
