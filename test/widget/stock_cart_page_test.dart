@@ -110,6 +110,174 @@ void main() {
     }
   }
 
+  /// Lo que ya se compró allá, con lo que cobra hoy. Todo inventado.
+  Future<FakeAliAccountService> pumpToday(WidgetTester tester,
+      {bool phone = false, Brightness brightness = Brightness.light}) async {
+    tester.view
+      ..physicalSize = phone ? const Size(412, 915) : const Size(1250, 760)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final parts = JobPartsService(gateway: FakeJobPartsGateway());
+    addTearDown(parts.dispose);
+    Map<String, Object?> need(String key, String label, String name, int units,
+        double cost, Map<String, Object?>? ali,
+        {double perMonth = 4, int have = 1}) {
+      final need = FakeStockNeedsService.need(key, label,
+          suggest: units, perMonth: perMonth, have: have, product: name);
+      need['buy'] = {
+        ...need['buy']! as Map,
+        'name': name,
+        'cost': cost,
+        'supplier_id': 'ali',
+        'supplier': 'AliExpress',
+        if (ali != null)
+          'ali': {
+            'state': 'ok',
+            'item_id': '10050000000001$units',
+            'sku_id': '$units',
+            'units': 1,
+            'shipping_cost': 0,
+            'arrives_from': '2027-01-09',
+            'arrives_to': '2027-01-17',
+            'bought_on': '2026-09-28',
+            'variant': 'Opción inventada',
+            'store': 'Tienda inventada',
+            'rating': 4.8,
+            ...ali,
+          },
+      };
+      return need;
+    }
+
+    shop = FakeStockNeedsService(needs: [
+      need('pastillas', 'Pastillas B01', 'Pastillas semimetálicas B01', 8,
+          1375, {
+        'units': 4,
+        'pack_cost': 5000,
+        'shipping_cost': 1000,
+        'unit_cost': 1375,
+        'paid': 1200,
+      }),
+      need('disco', 'Disco de 160 mm', 'Disco de freno 160 mm', 6, 2900, {
+        'units': 2,
+        'pack_cost': 5800,
+        'unit_cost': 2900,
+        'paid': 3400,
+      }),
+      need('freno', 'Freno hidráulico trasero', 'Freno hidráulico trasero', 1,
+          20500, {
+        'share': 0.5,
+        'pack_cost': 41000,
+        'unit_cost': 20500,
+        'paid': 20400,
+      }),
+      need('adaptador', 'Adaptador de válvula', 'Adaptador presta a auto', 10,
+          298, {'state': 'out_of_stock', 'units': 10, 'paid': 298}),
+      need('maza', 'Maza trasera 32', 'Maza trasera 32 perforaciones', 1, 43000,
+          null),
+    ]);
+    c = StockNeedsController(service: shop, parts: parts);
+    addTearDown(c.dispose);
+    final account = FakeAliAccountService({
+      'state': 'active',
+      'until': DateTime.now()
+          .toUtc()
+          .add(const Duration(days: 40))
+          .toIso8601String(),
+      'can_connect': true,
+      'prices': true,
+      'read_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.pacific, brightness: brightness),
+        home: StockCartPage(
+            supplierId: 'ali',
+            controller: c,
+            cashService: FakeCashAheadService(),
+            aliAccount: account,
+            includeWorkspaceShell: false)));
+    await tester.pumpAndSettle();
+    return account;
+  }
+
+  for (final phone in [false, true]) {
+    for (final brightness in Brightness.values) {
+      final name =
+          'carro-hoy-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
+      testWidgets(name, (tester) async {
+        await pumpToday(tester, phone: phone, brightness: brightness);
+        // 11.000 + 17.400 + 41.000 + 2.980 + 43.000: paquetes enteros, y lo
+        // que no se puede volver a comprar, con su última compra.
+        expect(find.text(r'$115.380'), findsWidgets);
+        for (final moved in ['Subió', 'Bajó']) {
+          expect(
+              find.bySemanticsLabel(
+                  RegExp('$moved 15 % desde la última compra')),
+              findsOneWidget);
+        }
+        expect(find.textContaining('Sin stock'), findsOneWidget);
+        expect(find.text('Conectar'), findsNothing);
+        if (!phone) {
+          expect(find.textContaining('2 paquetes de 4 · Llega 9–17 ene'),
+              findsOneWidget);
+          expect(find.textContaining('Viene en juego'), findsOneWidget);
+          expect(find.textContaining('Precios de AliExpress · hoy '),
+              findsOneWidget);
+          // Se abre lo que hoy se puede comprar: ni lo agotado ni lo que
+          // nunca se compró allá.
+          expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
+        }
+        expect(tester.takeException(), isNull);
+        await captureFrame(name);
+      });
+    }
+  }
+
+  testWidgets('se suma de a un paquete y el detalle dice de dónde sale',
+      (tester) async {
+    final account = await pumpToday(tester);
+    await tester.tap(find.bySemanticsLabel('Más: Pastillas semimetálicas B01'));
+    await tester.pumpAndSettle();
+    expect(c.orders.first.lines.first.quantity, 12);
+    expect(find.text(r'$16.000'), findsOneWidget);
+    await tester.tap(find.text('Pastillas semimetálicas B01').first);
+    await tester.pumpAndSettle();
+    for (final fact in [
+      'Opción inventada',
+      '3 paquetes de 4 · Llega 9–17 ene',
+      r'12 unidades · $16.000',
+      r'Hoy $1.333 c/u',
+      r'Envío $1.000',
+      'Tienda inventada · 4,8 de 5',
+    ]) {
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog), matching: find.text(fact)),
+          findsOneWidget,
+          reason: fact);
+    }
+    expect(find.textContaining(r'Antes $1.200 c/u · 28 sep'), findsOneWidget);
+    await captureFrame('carro-hoy-detalle');
+    expect(find.text('Abrir en AliExpress'), findsNWidgets(2));
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+    account.afterReading = [
+      {...account.answer!, 'reading': true},
+      {...account.answer!},
+    ];
+    final loads = shop.loads;
+    await tester.tap(find.byTooltip('Leer los precios de ahora'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Leyendo precios de AliExpress'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Leyendo precios de AliExpress'), findsNothing);
+    expect(shop.loads, loads + 1, reason: 'La lista trae los precios nuevos');
+  });
+
   testWidgets('el total es lo que se paga, con o sin IVA aparte',
       (tester) async {
     for (final (supplier, shown, label) in [

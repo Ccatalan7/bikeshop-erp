@@ -36,21 +36,41 @@ class _StockCartPageState extends State<StockCartPage>
   late final StockNeedsController stockNeeds =
       widget.controller ?? StockNeedsController();
 
+  /// Sólo en el carro de AliExpress, que se sabe al cargar los proveedores.
+  AliAccountController? _ali;
+
+  void _findAli() {
+    if (_ali != null || stockNeeds.supplier(widget.supplierId)?.ali != true) {
+      return;
+    }
+    _ali = AliAccountController(
+        service: widget.aliAccount, onRead: () => unawaited(stockNeeds.load()));
+    unawaited(_ali!.load());
+  }
+
+  Future<void> _reload() async {
+    unawaited(stockNeeds.load());
+    if (await _ali?.load() == true) stockToast('AliExpress conectado');
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    stockNeeds.addListener(_findAli);
     unawaited(stockNeeds.load());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(stockNeeds.load());
+    if (state == AppLifecycleState.resumed) unawaited(_reload());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    stockNeeds.removeListener(_findAli);
+    _ali?.dispose();
     if (widget.controller == null) stockNeeds.dispose();
     super.dispose();
   }
@@ -80,7 +100,7 @@ class _StockCartPageState extends State<StockCartPage>
                                 extras: const []),
                         controller: stockNeeds,
                         cashService: widget.cashService,
-                        aliAccount: widget.aliAccount,
+                        ali: _ali,
                         write: writeStockOrder,
                         ordered: markStockOrdered,
                       );

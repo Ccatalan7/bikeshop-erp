@@ -394,6 +394,8 @@ resolver un reclamo o una garantía, borrar.
   (`20261228070000`, `20261228080000`); falta que el dueño cargue el secreto y autorice.
   Revisado con GPT: se dejan para después crear pedidos y buscar en masa. De paso se
   corrigió el total del carro de AliExpress, que sumaba un IVA que no se paga (R-212).
+  El carro con el precio de hoy está hecho y apagado (`20261228100000`): se enciende
+  después de comparar la primera lectura con lo que cobra la página.
 - 2026-12-22 · Modelos nuevos, solos (`20261222070000`, «El modelo de cada función»).
   Primer examen, con Opus 5.6 y Sonnet 5.6 el día que salieron: el asistente pasó a los
   dos (14 de 14 en ambos, Opus en 7,0 segundos contra 9,9) y la lectura de documentos a

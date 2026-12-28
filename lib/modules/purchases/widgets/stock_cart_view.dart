@@ -13,6 +13,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../models/ali_offer.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
@@ -31,13 +32,13 @@ class StockCartView extends StatelessWidget {
       required this.write,
       required this.ordered,
       this.cashService,
-      this.aliAccount});
+      this.ali});
 
   final StockNeedsController controller;
   final StockOrder order;
   final ValueChanged<StockOrder> write, ordered;
   final CashAheadService? cashService;
-  final AliAccountService? aliAccount;
+  final AliAccountController? ali;
   bool get _busy => controller.cartBusy || controller.isBusy(order.supplierId);
 
   String get _total =>
@@ -62,16 +63,19 @@ class StockCartView extends StatelessWidget {
     }
   }
 
+  List<_Row> get _rows => [
+        for (final x in order.lines)
+          _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null, x.buy.ali),
+        for (final line in order.added)
+          _Row(line, controller.needFor(line.needKey), order.paidFor(line),
+              line.buy?.ali),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hair = VinabikeThemeRoles.of(context).hairline;
-    final all = [
-      for (final x in order.lines)
-        _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null),
-      for (final line in order.added)
-        _Row(line, controller.needFor(line.needKey), order.paidFor(line)),
-    ];
+    final all = _rows;
     final carry = all.where((r) => !r.over).toList();
     final over = all.where((r) => r.over).toList();
     final actors = <String, StockCartLine>{
@@ -131,8 +135,7 @@ class StockCartView extends StatelessWidget {
                         onPressed: () => addToStockCart(
                             context, controller, order.supplierId)),
                 ])),
-            if (controller.supplier(order.supplierId)?.ali == true)
-              AliAccountStrip(service: aliAccount),
+            if (ali case final ali?) AliAccountStrip(controller: ali),
             if (controller.isStale)
               ListTile(
                   leading: const Icon(Icons.cloud_off_outlined),
@@ -282,6 +285,7 @@ class StockCartView extends StatelessWidget {
                                           controller: controller,
                                           order: fresh,
                                           cashService: cashService,
+                                          ali: ali,
                                           write: (o) {
                                             Navigator.pop(sheet);
                                             write(o);
@@ -329,19 +333,18 @@ class StockCartView extends StatelessWidget {
 
   Widget _summary(BuildContext context, {required bool phone}) {
     final scheme = Theme.of(context).colorScheme;
-    final dates = [
-      for (final l in order.added)
-        if (l.isListing) l
+    // Lo que se puede abrir y comprar hoy en AliExpress.
+    final open = [
+      for (final r in _rows)
+        if (r.link != null && r.offer?.buyable != false) r
     ];
-    final from = [
-      for (final l in dates)
-        if (l.arrivesFrom != null) l.arrivesFrom!
-    ]..sort();
-    final to = [
-      for (final l in dates)
-        if (l.arrivesTo != null) l.arrivesTo!
-    ]..sort();
-    final now = DateTime.now();
+    final from = [for (final r in open) r.arrivesFrom].nonNulls.toList()
+      ..sort();
+    final to = [for (final r in open) r.arrivesTo].nonNulls.toList()..sort();
+    final arrives =
+        open.isEmpty || from.length < open.length || to.length < open.length
+            ? null
+            : stockDays(from.first, to.last);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!phone && order.isNotEmpty) ...[
         Text('Este pedido',
@@ -355,22 +358,22 @@ class StockCartView extends StatelessWidget {
         Text(
             '${order.count} ${order.count == 1 ? 'producto' : 'productos'} · ${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
             style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 18),
+        if (ali case final ali?)
+          _PricesRead(controller: ali)
+        else
+          const SizedBox(height: 18),
         if (order.hasTotal)
           PurchaseBudget(
               amount: order.payable.round(),
               label: order.noTax ? 'Este pedido' : null,
               service: cashService,
               onOpen: () => _openBudget(context)),
-        if (dates.isNotEmpty &&
-            from.length == dates.length &&
-            to.length == dates.length)
+        if (arrives != null)
           ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: const Text('Llegada estimada'),
-              subtitle: Text(
-                  '${stockDay(from.first, now: now)} – ${stockDay(to.last, now: now)}')),
+              subtitle: Text(arrives)),
       ],
       if (order.extras.isNotEmpty) ...[
         const SizedBox(height: 18),
@@ -421,22 +424,23 @@ class StockCartView extends StatelessWidget {
             touch: MediaQuery.sizeOf(context).width < 900,
             onPressed: _busy ? null : () => ordered(order)),
       ],
-      if (!phone && dates.isNotEmpty) ...[
+      if (!phone && open.isNotEmpty) ...[
         const SizedBox(height: 20),
         const Text('Abrir en AliExpress',
             style: TextStyle(fontWeight: FontWeight.bold)),
-        for (final l in dates)
+        for (final r in open)
           ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               title:
-                  Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: l.variant == null
-                  ? null
-                  : Text(l.variant!,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: switch (r.line.variant ?? r.offer?.variant) {
+                null => null,
+                final variant =>
+                  Text(variant, maxLines: 1, overflow: TextOverflow.ellipsis),
+              },
               trailing: const Icon(Icons.open_in_new, size: 16),
-              onTap: () => _open(context, l)),
+              onTap: () => _open(context, r)),
       ],
     ]);
   }
@@ -444,11 +448,12 @@ class StockCartView extends StatelessWidget {
 
 String _money(double amount) => jobStepMoney(amount.roundToDouble());
 
-Future<void> _open(BuildContext context, StockCartLine line) async {
-  final uri = Uri.tryParse(line.listing?['url']?.toString() ?? '');
+Future<void> _open(BuildContext context, _Row row) async {
+  final uri = row.link;
   final opened = uri != null &&
       await openAliExpressListing(context, uri,
-          variant: line.variant, needKey: line.needKey);
+          variant: row.line.variant ?? row.offer?.variant,
+          needKey: row.line.needKey ?? row.need?.key);
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo abrir la publicación')));
@@ -456,12 +461,23 @@ Future<void> _open(BuildContext context, StockCartLine line) async {
 }
 
 class _Row {
-  const _Row(this.line, this.need, this.paid);
+  const _Row(this.line, this.need, this.paid, this.offer);
   final StockCartLine line;
   final StockNeed? need;
 
-  /// Lo que se paga por la línea. Nulo o cero si no se sabe.
+  /// Lo que se paga por la línea. Nulo si no se sabe.
   final double? paid;
+
+  /// Lo que AliExpress cobra hoy por lo mismo que se compró antes.
+  final AliOffer? offer;
+
+  /// La publicación elegida, o la que se compró antes.
+  Uri? get link => line.isListing
+      ? Uri.tryParse(line.listing?['url']?.toString() ?? '')
+      : offer?.url;
+  DateTime? get arrivesFrom =>
+      line.isListing ? line.arrivesFrom : offer?.arrivesFrom;
+  DateTime? get arrivesTo => line.isListing ? line.arrivesTo : offer?.arrivesTo;
   bool get over => need?.byEye == false && (need?.months ?? 0) > 12;
   String get title => line.isListing || line.buy != null
       ? line.title
@@ -480,6 +496,54 @@ class _Row {
     if (months == 1) return '1 mes';
     return '${stockNumber(months)} meses';
   }
+}
+
+/// De cuándo son los precios de AliExpress, y volver a leerlos.
+class _PricesRead extends StatelessWidget {
+  const _PricesRead({required this.controller});
+  final AliAccountController controller;
+
+  Future<void> _read(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = await controller.readPrices();
+    if (failed != null) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final account = controller.account;
+        final readAt = account?.readAt;
+        if (account == null ||
+            !account.showsPrices ||
+            (readAt == null && !controller.reading)) {
+          return const SizedBox(height: 18);
+        }
+        final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+        return Row(children: [
+          Flexible(
+              child: Text(
+                  controller.reading
+                      ? 'Leyendo precios de AliExpress'
+                      : 'Precios de AliExpress · '
+                          '${stockReadAt(readAt!, now: DateTime.now())}',
+                  style: TextStyle(fontSize: 12.5, color: muted))),
+          SizedBox.square(
+              dimension: 48,
+              child: controller.reading
+                  ? const Center(
+                      child: SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)))
+                  : IconButton(
+                      tooltip: 'Leer los precios de ahora',
+                      icon: Icon(Icons.refresh, size: 19, color: muted),
+                      onPressed: () => _read(context))),
+        ]);
+      });
 }
 
 class _Columns extends StatelessWidget {
@@ -532,18 +596,29 @@ class _CartItem extends StatelessWidget {
         view == null ? Icons.inventory_2_outlined : Icons.shopping_bag_outlined,
         size: 22,
         color: muted);
+    final success = VinabikeThemeRoles.of(context).success.accent;
     final color = switch (view?['verdict']) {
-      'match' => VinabikeThemeRoles.of(context).success.accent,
+      'match' => success,
       'conflict' => scheme.error,
-      _ => view == null ? muted : warning,
+      _ => view != null || (row.offer?.buyable == false) ? warning : muted,
     };
     final label = switch (view?['verdict']) {
       'match' => 'Calza',
       'conflict' => 'No calza',
       _ => 'Falta saber',
     };
+    final offer = row.offer;
+    final arrives = stockDays(offer?.arrivesFrom, offer?.arrivesTo);
+    // Con el precio de hoy importa cómo viene y cuándo llega. Si no se puede
+    // volver a comprar, por qué: el total queda con el de la última vez.
+    final blocked = offer != null && !offer.buyable;
     final detail = [
-      if (view == null && n != null) n.label,
+      if (offer != null && !blocked) ...[
+        if (aliPacks(offer, line.quantity) case final packs?) packs,
+        if (arrives != null) 'Llega $arrives',
+      ] else if (blocked)
+        offer.state.label,
+      if (view == null && n != null && offer == null) n.label,
       if (view != null) label,
       if (line.variant != null) line.variant!,
       if (view != null && view['verdict'] != 'match' && view['reason'] != null)
@@ -556,10 +631,29 @@ class _CartItem extends StatelessWidget {
         : line.listedTotal != null
             ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
             : 'Sin precio';
+    final moved = offer == null ? null : aliChange(offer, line.quantity);
+    final rose = (offer?.changeFor(line.quantity) ?? 0) > 0;
+    final tone = rose ? warning : success;
+    final changed = moved == null
+        ? null
+        : Semantics(
+            label: '${rose ? 'Subió' : 'Bajó'} $moved desde la última compra',
+            excludeSemantics: true,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(rose ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 13, color: tone),
+              const SizedBox(width: 1),
+              Text(moved,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: tone,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ]));
     final step = StockStepper(
         value: line.quantity,
         label: row.title,
-        stepSize: line.packSize ?? 1,
+        stepSize: line.packSize ?? offer?.step ?? 1,
         limit: line.isListing ? 100000 : 500,
         touch: phone,
         onChanged: change);
@@ -609,7 +703,17 @@ class _CartItem extends StatelessWidget {
                               color:
                                   phone ? (row.over ? warning : muted) : color,
                               fontWeight: FontWeight.w500))),
+                  if (phone && changed != null) ...[
+                    const SizedBox(width: 6),
+                    changed,
+                  ],
                 ]),
+                if (phone && blocked)
+                  Text(offer.state.label,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: warning,
+                          fontWeight: FontWeight.w600)),
                 if (phone && view != null && view['verdict'] != 'match')
                   Text(label,
                       style: TextStyle(
@@ -673,12 +777,21 @@ class _CartItem extends StatelessWidget {
           step,
           SizedBox(
               width: 88,
-              child: Text(cost,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()]))),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(cost,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: blocked ? muted : null,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ])),
+                    if (changed != null) changed,
+                  ])),
           IconButton(
               tooltip: 'Sacar ${row.title}',
               icon: const Icon(Icons.close, size: 16),
@@ -710,7 +823,9 @@ class _CartItem extends StatelessWidget {
                         if (!n.byEye) 'Hay ${n.have}',
                         '${stockNumber(n.perMonth)} al mes'
                       ].join(' · ')),
-                    Text('${line.quantity} unidades · $cost'),
+                    Text(
+                        '${line.quantity} ${line.quantity == 1 ? 'unidad' : 'unidades'} · $cost'),
+                    if (row.offer case final offer?) ..._offerFacts(offer),
                     if (view != null) ...[
                       if (unit != null)
                         Text(
@@ -736,15 +851,44 @@ class _CartItem extends StatelessWidget {
                       change(0);
                     },
                     child: const Text('Sacar')),
-                if (line.isListing)
+                if (row.link != null)
                   VbButton(
                       label: 'Abrir en AliExpress',
                       onPressed: () {
                         Navigator.pop(dialog);
-                        unawaited(_open(context, line));
+                        unawaited(_open(context, row));
                       }),
               ],
             ));
+  }
+
+  /// Los paquetes y la llegada ya van arriba, en la línea que resume el
+  /// producto: aquí sólo lo que ahí no está.
+  List<Widget> _offerFacts(AliOffer offer) {
+    final now = DateTime.now();
+    String each(double value) => '${jobStepMoney(value)} c/u';
+    return [
+      if (offer.variant case final variant?) Text(variant),
+      if (offer.buyable) ...[
+        if (offer.packInDoubt) const Text('Revisar cuántas trae'),
+        if (offer.unitCostFor(row.line.quantity) case final today?)
+          Text('Hoy ${each(today)}'),
+        if (offer.shippingCost case final shipping?)
+          Text(shipping <= 0
+              ? 'Envío incluido'
+              : 'Envío ${jobStepMoney(shipping)}'),
+      ],
+      if (offer.paid case final paid?)
+        Text([
+          'Antes ${each(paid)}',
+          if (offer.boughtOn case final day?) stockDay(day, now: now),
+        ].join(' · ')),
+      if (offer.store case final store?)
+        Text([
+          store,
+          if (offer.rating case final rating?) '${stockNumber(rating)} de 5',
+        ].join(' · ')),
+    ];
   }
 }
 

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "aliexpress-todays-price-in-the-cart",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "7ef165b5c1c96cbf1f54053457679d35840fa5ec3e81ef3025e69881ae728132"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart.dart",
+      "sha256": "03771a5c34615428ec4cb06a52ef4ee497e62aea1bb4fc823cacf2d76ec6ba53"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "de1be2fdae42fb36814ee57556c0726f522e79fdf958f45f9bdf4326636dffb2"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "e1acf0a27a7637c77be658d518f4b840150195c4bd49c5b64594f299324a8b2e"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_cart_page.dart",
+      "sha256": "4e7e549ecb8bf4ca253ba4d0cb83f43548d29e3e71421f1379d4837f18a613d4"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "2564c53165987093a19903267c3537cc7ae001ff41cc866b414f86df5bb4865a"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "f46b082e4cddaec1c63192a15a946c1ce0238affb3436479c3dff1e7d0f62aa6"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_account_strip.dart",
+      "sha256": "1f0f6f65b41617f33d589c599d4d1e77aca3a4eca81db35e6b9a1d514680b2d0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "2efb2f6e7d8f2332a33125f974dde2d2dc77e5d8b95b9d4fa345f1c10080faa0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "106c3013445b7d190877085649bdd79226b8be1fba6045871c22eb171770360b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "fd5d17b2fc71e16a6f4c2e0b4a12d5bf87fb64360cd7e1d259c727cda1ef5260"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "6d5703fbb2f9eca2c9fb0ad69c8f0c3ce198c0cca18060344c63e17767020f8c"
+    }
+  ]
+}

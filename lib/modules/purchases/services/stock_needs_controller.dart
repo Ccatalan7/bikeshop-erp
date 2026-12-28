@@ -32,7 +32,7 @@ class StockOrderLine {
           buy: buy);
   final int quantity;
 
-  double get net => buy.cost * quantity;
+  double get net => buy.costFor(quantity);
 }
 
 /// Un repuesto que espera un trabajo, en el pedido al proveedor que lo vende.

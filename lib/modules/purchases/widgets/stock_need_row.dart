@@ -461,6 +461,7 @@ class StockNeedDetail extends StatelessWidget {
                   wide: wide,
                   child: StockStepper(
                     value: actions.quantityOf(need),
+                    stepSize: need.buy?.ali?.step ?? 1,
                     label: 'Pedir de ${need.label}',
                     touch: !wide,
                     onChanged: (value) => actions.setQuantity(need, value),

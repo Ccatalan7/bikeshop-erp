@@ -108,8 +108,8 @@ class StockCartLine {
   /// Sin IVA. Una publicación no lo cobra aparte: su precio es el final.
   double? get net {
     if (isListing) return currency == 'CLP' ? listedTotal : null;
-    final cost = buy?.cost;
-    return cost == null || cost <= 0 ? null : cost * quantity;
+    final cost = buy?.costFor(quantity) ?? 0;
+    return cost <= 0 ? null : cost;
   }
 
   Map<String, dynamic> get payload => {

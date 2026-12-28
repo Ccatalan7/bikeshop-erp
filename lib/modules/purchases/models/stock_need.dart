@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import 'ali_offer.dart';
 import 'stock_cart.dart';
 
 /// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
@@ -357,6 +358,7 @@ class StockNeedBuy {
     this.boughtOn,
     this.supplierId,
     this.supplier,
+    this.ali,
   });
 
   final String productId;
@@ -365,12 +367,18 @@ class StockNeedBuy {
   final String name;
   final String? sku;
 
-  /// Neto, de la última factura.
+  /// Por unidad y neto: el de la última factura, o el de hoy si se conoce.
   final double cost;
   final double price;
   final DateTime? boughtOn;
   final String? supplierId;
   final String? supplier;
+
+  /// Lo que AliExpress cobra hoy por lo mismo.
+  final AliOffer? ali;
+
+  /// Lo que cuesta traer esas unidades. Cero si no se sabe.
+  double costFor(int quantity) => ali?.totalFor(quantity) ?? cost * quantity;
 
   static StockNeedBuy? fromMap(Object? raw) {
     if (raw is! Map || raw['product_id'] == null) return null;
@@ -385,6 +393,7 @@ class StockNeedBuy {
       boughtOn: DateTime.tryParse(raw['bought_on']?.toString() ?? ''),
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
+      ali: AliOffer.fromMap(raw['ali']),
     );
   }
 }
@@ -403,6 +412,7 @@ class StockNeedProduct {
     this.boughtOn,
     this.supplierId,
     this.supplier,
+    this.ali,
   });
 
   final String id;
@@ -417,6 +427,7 @@ class StockNeedProduct {
   final DateTime? boughtOn;
   final String? supplierId;
   final String? supplier;
+  final AliOffer? ali;
 
   /// Para pedir éste en vez del que se propone. Sin proveedor no se puede.
   StockNeedBuy? get asBuy => supplierId == null
@@ -430,6 +441,7 @@ class StockNeedProduct {
           boughtOn: boughtOn,
           supplierId: supplierId,
           supplier: supplier,
+          ali: ali,
         );
 
   static StockNeedProduct? fromMap(Object? raw) {
@@ -445,6 +457,7 @@ class StockNeedProduct {
       boughtOn: DateTime.tryParse(raw['bought_on']?.toString() ?? ''),
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
+      ali: AliOffer.fromMap(raw['ali']),
     );
   }
 }

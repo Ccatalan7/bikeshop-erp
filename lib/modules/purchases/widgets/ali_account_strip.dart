@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,89 +9,29 @@ import 'stock_controls.dart';
 /// La cuenta de AliExpress en su carro, sólo cuando alguien tiene que hacer
 /// algo: conectarla, o autorizarla otra vez. Al día no ocupa espacio, y no se
 /// le muestra a quien no la puede conectar.
-class AliAccountStrip extends StatefulWidget {
-  const AliAccountStrip({super.key, this.service, this.openLink});
+class AliAccountStrip extends StatelessWidget {
+  const AliAccountStrip({super.key, required this.controller, this.openLink});
 
-  final AliAccountService? service;
+  final AliAccountController controller;
 
   /// Costura de prueba.
   final Future<bool> Function(Uri url)? openLink;
 
-  @override
-  State<AliAccountStrip> createState() => _AliAccountStripState();
-}
-
-class _AliAccountStripState extends State<AliAccountStrip>
-    with WidgetsBindingObserver {
-  late final AliAccountService _service = widget.service ?? AliAccountService();
-  AliAccount? _account;
-  bool _opening = false;
-
-  /// Se abrió la página: al volver a la app se mira si quedó conectada.
-  bool _waiting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    try {
-      final account = await _service.load();
-      if (!mounted) return;
-      final connected = _waiting && !account.needsPerson(DateTime.now());
-      setState(() {
-        _account = account;
-        if (connected) _waiting = false;
-      });
-      if (connected) _say('AliExpress conectado');
-    } catch (error) {
-      // Sin respuesta no se sabe si falta: no se muestra nada.
-      debugPrint('[AliAccount] not loaded: $error');
+  Future<void> _connect(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = await controller.connect(openLink ??
+        (url) => launchUrl(url, mode: LaunchMode.externalApplication));
+    if (failed != null) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
     }
   }
 
-  Future<void> _connect() async {
-    if (_opening) return;
-    setState(() => _opening = true);
-    try {
-      final url = await _service.authorizationUrl();
-      final open = widget.openLink ??
-          (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
-      _waiting = await open(url);
-      if (!_waiting) _say('No se pudo abrir AliExpress');
-    } on AliAccountException catch (error) {
-      _say(error.label);
-    } catch (error) {
-      debugPrint('[AliAccount] not opened: $error');
-      _say('No se pudo abrir AliExpress');
-    } finally {
-      if (mounted) setState(() => _opening = false);
-    }
-  }
-
-  void _say(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final account = _account, now = DateTime.now();
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: controller, builder: (context, _) => _strip(context));
+
+  Widget _strip(BuildContext context) {
+    final account = controller.account, now = DateTime.now();
     if (account == null || !account.canConnect || !account.needsPerson(now)) {
       return const SizedBox.shrink();
     }
@@ -131,7 +69,7 @@ class _AliAccountStripState extends State<AliAccountStrip>
                 ? 'Conectar'
                 : 'Autorizar de nuevo',
             touch: MediaQuery.sizeOf(context).width < 900,
-            onPressed: _opening ? null : _connect,
+            onPressed: controller.opening ? null : () => _connect(context),
           ),
         ],
       ),

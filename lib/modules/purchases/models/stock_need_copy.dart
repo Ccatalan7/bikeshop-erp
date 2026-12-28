@@ -1,4 +1,5 @@
 import '../../../shared/utils/shop_time.dart';
+import 'ali_offer.dart';
 import 'stock_need.dart';
 
 // Cómo se lee «Lo que no puede faltar»: en qué grupo va cada cosa y con qué
@@ -105,6 +106,44 @@ String stockDay(DateTime date, {required DateTime now}) {
   final day = date.isUtc ? shopTime(date) : date;
   final text = '${day.day} ${_months[day.month - 1]}';
   return day.year == shopTime(now).year ? text : '$text ${day.year}';
+}
+
+/// `14–22 ene`, `28 ene – 6 feb`, `14 ene`. Lo que está por llegar no lleva
+/// el año, aunque en diciembre sea el que viene.
+String? stockDays(DateTime? from, DateTime? to) {
+  if (from == null || to == null) return null;
+  String day(DateTime date) => '${date.day} ${_months[date.month - 1]}';
+  if (from == to) return day(to);
+  return from.month == to.month
+      ? '${from.day}–${day(to)}'
+      : '${day(from)} – ${day(to)}';
+}
+
+/// `hoy 07:50`, `ayer 19:05`, `22 dic`.
+String stockReadAt(DateTime at, {required DateTime now}) {
+  final read = shopTime(at), today = shopTime(now);
+  final days = DateTime.utc(today.year, today.month, today.day)
+      .difference(DateTime.utc(read.year, read.month, read.day))
+      .inDays;
+  if (days > 1) return stockDay(at, now: now);
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${days == 1 ? 'ayer' : 'hoy'} ${two(read.hour)}:${two(read.minute)}';
+}
+
+/// Cómo viene: `2 paquetes de 4`, `Viene en juego`. Nada si es de a uno.
+String? aliPacks(AliOffer offer, int quantity) {
+  if (offer.share < 1) return 'Viene en juego';
+  if (offer.units == 1) return null;
+  final packs = offer.packsFor(quantity);
+  return '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${offer.units}';
+}
+
+/// `14 %`: cuánto subió o bajó desde la última compra. Nada si casi no se
+/// movió. Hacia dónde lo dice la flecha.
+String? aliChange(AliOffer offer, int quantity) {
+  final change = offer.changeFor(quantity);
+  if (change == null || change.abs() < 0.03) return null;
+  return '${(change.abs() * 100).round()} %';
 }
 
 /// `visto hoy`, `visto hace 3 días`.

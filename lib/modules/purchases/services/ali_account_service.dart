@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,13 +8,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// escribe en AliExpress y no pasa por aquí.
 @immutable
 class AliAccount {
-  const AliAccount({required this.state, this.until, this.canConnect = false});
+  const AliAccount({
+    required this.state,
+    this.until,
+    this.canConnect = false,
+    this.showsPrices = false,
+    this.readAt,
+    this.reading = false,
+  });
 
   final AliAccountState state;
 
   /// Hasta cuándo se renueva sola. Después hay que autorizar otra vez.
   final DateTime? until;
   final bool canConnect;
+
+  /// Lo que falta se valora con el precio de hoy (20261228100000).
+  final bool showsPrices;
+
+  /// Cuándo se leyeron los precios, y si se están leyendo ahora.
+  final DateTime? readAt;
+  final bool reading;
 
   /// Con los mismos diez días con que avisa la campana.
   bool needsPerson(DateTime now) =>
@@ -30,6 +46,9 @@ class AliAccount {
       },
       until: DateTime.tryParse(raw['until']?.toString() ?? ''),
       canConnect: raw['can_connect'] == true,
+      showsPrices: raw['prices'] == true,
+      readAt: DateTime.tryParse(raw['read_at']?.toString() ?? ''),
+      reading: raw['reading'] == true,
     );
   }
 }
@@ -52,6 +71,11 @@ class AliAccountService {
   Future<AliAccount> load() async =>
       AliAccount.fromMap(await _supabase.rpc('aliexpress_connection_v1'));
 
+  /// Pide leer los precios ahora. Falso si no hay cuenta conectada. Dos
+  /// personas a la vez esperan la misma lectura.
+  Future<bool> readPrices() async =>
+      await _supabase.rpc('refresh_aliexpress_prices_v1') == true;
+
   /// La página de AliExpress donde una persona autoriza con la cuenta con que
   /// se compra. Sirve una vez y dura quince minutos.
   Future<Uri> authorizationUrl() async {
@@ -73,5 +97,99 @@ class AliAccountService {
       'not_allowed' => 'Sin permiso para editar ajustes',
       _ => 'No se pudo abrir AliExpress',
     });
+  }
+}
+
+/// La cuenta en el carro de AliExpress: si hay que autorizarla y de cuándo son
+/// los precios. Sigue una lectura hasta que termina y avisa para recargar.
+class AliAccountController extends ChangeNotifier {
+  AliAccountController({
+    AliAccountService? service,
+    required this.onRead,
+    this.every = const Duration(seconds: 4),
+  }) : _service = service ?? AliAccountService();
+
+  final AliAccountService _service;
+
+  /// Llegaron precios nuevos.
+  final VoidCallback onRead;
+  final Duration every;
+
+  AliAccount? _account;
+  AliAccount? get account => _account;
+
+  bool _opening = false, _waiting = false, _disposed = false;
+  bool get opening => _opening;
+  bool get reading => _account?.reading == true;
+
+  Timer? _follow;
+  int _looks = 0;
+
+  /// Devuelve verdadero si recién quedó conectada.
+  Future<bool> load() async {
+    try {
+      final before = _account;
+      final account = await _service.load();
+      if (_disposed) return false;
+      _account = account;
+      final connected = _waiting && !account.needsPerson(DateTime.now());
+      if (connected) _waiting = false;
+      if (before?.reading == true && !account.reading) onRead();
+      _lookAgain();
+      notifyListeners();
+      return connected;
+    } catch (error) {
+      // Sin respuesta no se sabe si falta algo: no se muestra nada.
+      debugPrint('[AliAccount] not loaded: $error');
+      return false;
+    }
+  }
+
+  /// Mira cada pocos segundos mientras se lee, hasta tres minutos.
+  void _lookAgain() {
+    _follow?.cancel();
+    if (!reading) {
+      _looks = 0;
+    } else if (++_looks * every.inSeconds <= 180) {
+      _follow = Timer(every, () => unawaited(load()));
+    }
+  }
+
+  /// Abre AliExpress para autorizar. Devuelve qué falló, o nulo.
+  Future<String?> connect(Future<bool> Function(Uri url) open) async {
+    if (_opening) return null;
+    _opening = true;
+    notifyListeners();
+    try {
+      _waiting = await open(await _service.authorizationUrl());
+      return _waiting ? null : 'No se pudo abrir AliExpress';
+    } on AliAccountException catch (error) {
+      return error.label;
+    } catch (error) {
+      debugPrint('[AliAccount] not opened: $error');
+      return 'No se pudo abrir AliExpress';
+    } finally {
+      _opening = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<String?> readPrices() async {
+    if (reading) return null;
+    try {
+      if (!await _service.readPrices()) return 'AliExpress sin conectar';
+      await load();
+      return null;
+    } catch (error) {
+      debugPrint('[AliAccount] prices not asked: $error');
+      return 'No se pudieron leer los precios';
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _follow?.cancel();
+    super.dispose();
   }
 }

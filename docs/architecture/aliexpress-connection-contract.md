@@ -2,7 +2,7 @@
 
 La cuenta con que el taller compra en AliExpress, autorizada para que el ERP lea
 precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
-(`20261228070000`, `20261228080000`, `20261228090000`).
+(`20261228070000`, `20261228080000`, `20261228090000`, `20261228100000`).
 
 ## Lo que no se mueve
 
@@ -49,6 +49,29 @@ precios, stock, envío y pedidos sin abrir páginas. Desde el 2026-12-28
 - `aliexpress_prices_v1` entrega el costo puesto acá por unidad del taller: paquetes,
   envío e IVA si la vía oficial dice que falta. Si no lo dice, `tax` queda sin respuesta.
 
+## El precio de hoy es el costo
+
+Apagado hasta comparar las primeras lecturas con lo que cobra la página.
+`company_settings.aliexpress_prices_mode` = `on` lo enciende para ese taller y
+cualquier otro valor lo apaga, sin publicar la app.
+
+- **Una sola función elige** (`aliexpress_offers_internal`): por necesidad y ficha, de
+  las variantes que ya se compraron, la que hoy sale más barata puesta acá. Todo lo
+  demás la hereda en `buy.ali`: qué conviene pedir primero, la lista, el carro, «Hoy»
+  y el asistente. Vale una lectura de hasta siete días y en pesos.
+- **Se paga el paquete entero.** `stock_need_order_cost_internal` cobra paquetes
+  completos más su envío, y lo propuesto se completa hasta el paquete: siete, si vienen
+  de a cuatro, son ocho. En el carro se suma y se resta de a un paquete.
+- **El precio por unidad depende de cuántas se lleven**, porque el envío se reparte. La
+  pantalla compara contra la última compra con la cantidad del carro
+  (`AliOffer.changeFor`), y calla si se movió menos de 3 %.
+- **Lo que no se puede volver a comprar no desaparece.** El renglón dice por qué (sin
+  stock, ya no está esa opción, ya no se vende, no llega a Chile, sin precio de hoy) y
+  conserva en gris lo que costó la última vez.
+- `aliexpress_connection_v1` dice si rigen, cuándo se leyeron y si se están leyendo:
+  «Precios de AliExpress · hoy 07:50», con su botón para leerlos otra vez. La pantalla
+  sigue la lectura hasta tres minutos y trae la lista de nuevo al terminar.
+
 ## Cómo responde AliExpress
 
 - Dos puertas: las llamadas del sistema (llaves) van a `/rest` y firman también la ruta;
@@ -74,5 +97,6 @@ IVA (R-213).
 ## Pruebas
 
 `supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`,
-`stock_cart.sql`; `_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`;
-`test/widget/ali_account_strip_test.dart`, `test/unit/stock_cart_test.dart`.
+`todays_price_is_the_cost.sql`, `stock_cart.sql`; `_shared/aliexpress_connection_test.ts`,
+`aliexpress_catalog_test.ts`; `test/widget/ali_account_strip_test.dart`,
+`stock_cart_page_test.dart`, `test/unit/ali_offer_test.dart`, `stock_cart_test.dart`.

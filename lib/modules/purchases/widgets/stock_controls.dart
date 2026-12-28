@@ -214,6 +214,9 @@ class StockStepper extends StatelessWidget {
   });
 
   final int value;
+
+  /// De a cuántas: las de un paquete. Con 7 y paquetes de 4, más son 8 y
+  /// menos son 4.
   final int stepSize;
   final int? limit;
 
@@ -229,6 +232,8 @@ class StockStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final height = touch ? 48.0 : 32.0;
+    final more = (value ~/ stepSize + 1) * stepSize;
+    final less = value <= 0 ? -1 : (value - 1) ~/ stepSize * stepSize;
     Widget step(IconData icon, String name, int next) => Semantics(
           button: true,
           enabled: onChanged != null && next >= 0,
@@ -261,7 +266,7 @@ class StockStepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          step(Icons.remove, 'Menos', value - stepSize),
+          step(Icons.remove, 'Menos', less),
           ConstrainedBox(
             constraints: BoxConstraints(minWidth: touch ? 28 : 22),
             child: Semantics(
@@ -278,12 +283,7 @@ class StockStepper extends StatelessWidget {
               ),
             ),
           ),
-          step(
-              Icons.add,
-              'Más',
-              limit != null && value + stepSize > limit!
-                  ? -1
-                  : value + stepSize),
+          step(Icons.add, 'Más', limit != null && more > limit! ? -1 : more),
         ],
       ),
     );

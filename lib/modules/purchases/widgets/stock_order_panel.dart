@@ -268,6 +268,7 @@ class StockSupplierOrder extends StatelessWidget {
               net: line.net,
               lead: StockStepper(
                 value: line.quantity,
+                stepSize: line.buy.ali?.step ?? 1,
                 label: line.need.label,
                 limit: 500,
                 touch: touch,
