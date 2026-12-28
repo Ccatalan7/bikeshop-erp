@@ -57,11 +57,11 @@
     },
     {
       "path": "lib/modules/purchases/widgets/stock_need_row.dart",
-      "sha256": "fd5d17b2fc71e16a6f4c2e0b4a12d5bf87fb64360cd7e1d259c727cda1ef5260"
+      "sha256": "f9dbc94927aa614e4e3a6438f4e334769be2e163f835936eb1fbcc5f7bf30b59"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
-      "sha256": "6d5703fbb2f9eca2c9fb0ad69c8f0c3ce198c0cca18060344c63e17767020f8c"
+      "sha256": "2f58ec1485f767ad579512d6cd18d25d06af32a76074dbdca7b9cb1cca95b83e"
     }
   ]
 }

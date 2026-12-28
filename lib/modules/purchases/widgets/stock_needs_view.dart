@@ -128,6 +128,10 @@ class _StockNeedsViewState extends State<StockNeedsView>
   bool isBusy(StockNeed need) => _controller.isBusy(need.key);
 
   @override
+  bool hasNoTax(String? supplierId) =>
+      supplierId != null && _controller.supplier(supplierId)?.noTax == true;
+
+  @override
   void toggleOrder(StockNeed need) => _controller.toggle(need);
 
   @override
@@ -771,7 +775,7 @@ class _GroupTitle extends StatelessWidget {
   }
 }
 
-/// En una pantalla angosta, el pedido en una línea al pie.
+/// En una pantalla angosta, el pedido en una línea al pie, con lo que se paga.
 class _OrderBar extends StatelessWidget {
   const _OrderBar({required this.orders, required this.onOpen});
 
@@ -804,7 +808,8 @@ class _OrderBar extends StatelessWidget {
                       filled == 0
                           ? 'Pedido'
                           : orders.every((o) => o.hasTotal)
-                              ? jobStepMoney(StockOrderPanel.netOf(orders))
+                              ? jobStepMoney(
+                                  StockOrder.payableOf(orders).toDouble())
                               : 'Faltan precios',
                       style: TextStyle(
                         fontSize: 17,

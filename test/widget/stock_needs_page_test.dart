@@ -177,6 +177,32 @@ void main() {
         find.bySemanticsLabel('Pedir 7 de Cadena de 6 a 8 v'), findsOneWidget);
   });
 
+  testWidgets('al que no cobra IVA aparte se le paga lo que dice',
+      (tester) async {
+    await pump(tester, size: const Size(960, 900));
+    // 29.000 netos, todo con IVA.
+    expect(find.text('\$34.510'), findsOneWidget);
+    for (final entry in [
+      service.needs.first['buy']! as Map<String, Object?>,
+      (service.needs.first['products']! as List).first as Map<String, Object?>,
+    ]) {
+      entry
+        ..['supplier_id'] = 'ali'
+        ..['supplier'] = 'AliExpress';
+    }
+    await controller.load();
+    await tester.pumpAndSettle();
+    // 20.000 de AliExpress y 9.000 netos de los demás.
+    expect(find.text('\$30.710'), findsOneWidget);
+    await open(tester, 'camara:27.5:auto');
+    expect(find.text('AliExpress · 27 oct · \$2.500'), findsOneWidget);
+    await tester.tap(find.text('Ver el pedido'));
+    await tester.pumpAndSettle();
+    expect(find.text('\$20.000', findRichText: true), findsWidgets);
+    expect(find.text('\$20.000 neto', findRichText: true), findsNothing);
+    expect(find.text('\$7.500 neto', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('tocar una la abre con lo que sirve para lo mismo',
       (tester) async {
     await pump(tester);

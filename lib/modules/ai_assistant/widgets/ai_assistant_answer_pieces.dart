@@ -295,7 +295,8 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
                 ),
               ),
               if (orders.isNotEmpty && orders.every((o) => o.hasTotal))
-                StockNet(StockOrderPanel.netOf(orders), size: 14.4),
+                StockNet(StockOrderPanel.netOf(orders),
+                    size: 14.4, isFinal: orders.every((o) => o.noTax)),
             ],
           ),
         ),

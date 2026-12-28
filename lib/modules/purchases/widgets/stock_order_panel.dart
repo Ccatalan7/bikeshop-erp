@@ -80,7 +80,8 @@ class StockOrderPanel extends StatelessWidget {
                   ),
                 ),
                 if (net > 0 && orders.every((o) => o.hasTotal))
-                  StockNet(net, size: 16),
+                  StockNet(net,
+                      size: 16, isFinal: orders.every((o) => o.noTax)),
                 if (onChoose != null)
                   IconButton(
                       tooltip: 'Abrir otro carro',
@@ -116,12 +117,15 @@ class StockOrderPanel extends StatelessWidget {
   }
 }
 
-/// «$30.690 neto».
+/// «$30.690 neto». Al proveedor que no cobra IVA aparte se le paga eso mismo:
+/// va sin apellido.
 class StockNet extends StatelessWidget {
-  const StockNet(this.amount, {super.key, required this.size});
+  const StockNet(this.amount,
+      {super.key, required this.size, this.isFinal = false});
 
   final double amount;
   final double size;
+  final bool isFinal;
 
   @override
   Widget build(BuildContext context) {
@@ -137,10 +141,11 @@ class StockNet extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        TextSpan(
-          text: ' neto',
-          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-        ),
+        if (!isFinal)
+          TextSpan(
+            text: ' neto',
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+          ),
       ]),
     );
   }
@@ -231,7 +236,7 @@ class StockSupplierOrder extends StatelessWidget {
                     ),
                   )
                 else if (order.hasTotal)
-                  StockNet(order.net, size: 14)
+                  StockNet(order.net, size: 14, isFinal: order.noTax)
                 else
                   const Text('Faltan precios'),
               ],
@@ -338,7 +343,7 @@ class StockSupplierOrder extends StatelessWidget {
                         ),
                       ),
                     ),
-                    StockNet(order.net, size: 15),
+                    StockNet(order.net, size: 15, isFinal: order.noTax),
                   ],
                 ),
               ),

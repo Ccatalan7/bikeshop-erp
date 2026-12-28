@@ -12,6 +12,9 @@ abstract interface class StockNeedActions {
   StockNeedBuy? buyOf(StockNeed need);
   int quantityOf(StockNeed need);
   bool isBusy(StockNeed need);
+
+  /// No cobra IVA aparte: el costo es todo lo que se paga.
+  bool hasNoTax(String? supplierId);
   DateTime get now;
 
   void toggleOrder(StockNeed need);
@@ -589,7 +592,9 @@ class _ProductLine extends StatelessWidget {
       if (product.supplier != null) product.supplier!,
       if (product.boughtOn != null)
         stockDay(product.boughtOn!, now: actions.now),
-      if (product.cost > 0) '${jobStepMoney(product.cost)} neto',
+      if (product.cost > 0)
+        '${jobStepMoney(product.cost)}'
+            '${actions.hasNoTax(product.supplierId) ? '' : ' neto'}',
     ].join(' · ');
     final quiet = stockCell(context, color: scheme.onSurfaceVariant);
     final name = InkWell(

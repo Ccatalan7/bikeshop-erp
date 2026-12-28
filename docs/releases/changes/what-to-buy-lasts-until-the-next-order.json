@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "what-to-buy-lasts-until-the-next-order",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Lo que falta comprar alcanza hasta la próxima compra",
+  "summary": "«Lo que no puede faltar» proponía para tres semanas, y a casi todos los proveedores se les compra cada mes y medio. Ahora mira cada cuánto se le compra a cada uno y cuánto demora.",
+  "items": [
+    "La cantidad cubre hasta la compra siguiente a ese proveedor, según sus últimas facturas. El plazo se puede cambiar en «Plazos del proveedor».",
+    "Lo que se acaba antes va primero.",
+    "El total de la lista es lo que se paga, con IVA. A AliExpress no se le suma."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "49b3f674abe3a11875915c7b5332d9c2d40d67e7c89664656e0976c47645e087"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "f9dbc94927aa614e4e3a6438f4e334769be2e163f835936eb1fbcc5f7bf30b59"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "568de6a1c05c202588b5731ca1d5b7d2db1825690c7513dac68c9ab43874a836"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "2f58ec1485f767ad579512d6cd18d25d06af32a76074dbdca7b9cb1cca95b83e"
+    }
+  ]
+}
