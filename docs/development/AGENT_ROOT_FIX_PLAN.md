@@ -3460,6 +3460,15 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
   «atrás» sacaba de la app con una ficha abierta. La respuesta junta ahora la de la pestaña que se ve y la de lo que está
   encima (`PhoneBackButton`). En la primera pantalla «atrás» deja la app en segundo plano; en Android 15 y anteriores la
   cerraba y había que partir de cero (`popSystemNavigator` en `MainActivity.kt`).
+- 2026-12-28 · **R-219: en la página web, el «atrás» del navegador no hacía nada, y en el inicio montaba la app dos veces.** El
+  navegador avisa a qué dirección volvió y Flutter se la ofrece primero al navegador de más afuera, que no conoce las pantallas
+  del ERP. Es también el gesto de volver del iPhone, que es como entra un trabajador. La recibe ahora la pestaña que se ve
+  (`BrowserBackToTab`), antes que nadie; si hay un diálogo, una herramienta o una pregunta de «sin guardar», se cierra o se
+  pregunta eso y la dirección no se mueve. Se prueba con un historial de mentira en
+  `test/widget/browser_back_to_tab_test.dart` y, en un navegador de verdad, con `back` y `forward` de
+  `scripts/dev/local_shop/drive.cjs`. Límite: con algo abierto sobre la primera pantalla de la visita no hay a dónde
+  retroceder y el navegador sale de la página, como en cualquier sitio; en el iPhone, abierto desde el ícono, el gesto no
+  hace nada.
 - 2026-12-28 · **R-216: en la página web del ERP, un enlace abría una página que decía que no se podía abrir.** Ahí no hay
   navegador propio, y todos terminaban en «El navegador embebido avanzado no está disponible». Ahora el enlace va a una
   pestaña del navegador de la persona (`openPageOutside`).

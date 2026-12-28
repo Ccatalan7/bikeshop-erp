@@ -215,6 +215,8 @@ python3 -B scripts/dev/local_shop/up.py down
 
 - Entra con la sesión de una usuaria inventada y nada sale del equipo. No usa
   la app de debug, que es una sola para todas las sesiones, ni producción.
+- `["back"]` y `["forward"]` son los del navegador, y el gesto de volver del
+  iPhone. Ninguna otra forma de ver el ERP los prueba.
 - `seed.sql` trae tres bicis en recepción. Para otro caso, otra semilla con
   `--seed`. `"dark":true` abre en oscuro. `up` parte siempre de cero.
 - Mostró en una hora lo que 700 pruebas en verde no decían: la bici del color

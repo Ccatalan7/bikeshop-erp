@@ -12,11 +12,11 @@
     "ios"
   ],
   "module": "general",
-  "title": "En el teléfono, atrás vuelve a la pantalla de donde se venía",
-  "summary": "Una publicación de AliExpress, la tienda o el sitio de un proveedor se abrían sin forma de volver, y el botón atrás podía cerrar una ficha escondida o sacar de la app.",
+  "title": "«Atrás» vuelve a la pantalla de donde se venía",
+  "summary": "Una publicación de AliExpress o el sitio de un proveedor se abrían sin forma de volver; en Android el botón atrás podía sacar de la app, y en la página web no hacía nada.",
   "items": [
-    "«Volver» o el botón atrás cierran una página web y muestran la pantalla de antes, como estaba. Dentro de un sitio, atrás retrocede primero.",
-    "En Android, tras cerrar un diálogo o el asistente, atrás ya no saca de la app. Los enlaces del asistente se ven al tocarlos."
+    "En el teléfono, «Volver» o el botón atrás cierran una página web y dejan la pantalla como estaba. Tras cerrar un diálogo, atrás ya no saca de la app.",
+    "En la página web del ERP funcionan el atrás del navegador y el gesto de volver del iPhone, y los enlaces se abren en otra pestaña."
   ],
   "evidence": [
     {
@@ -25,7 +25,7 @@
     },
     {
       "path": "lib/main.dart",
-      "sha256": "23c42f137cda3996f1337e863a4aef02b8310098810e2fdcc531e1bc62f1edcd"
+      "sha256": "5c67440fdd162a3ca476f2264bced2f2a0397f4b207476c08de7157257566814"
     },
     {
       "path": "lib/modules/webview_modules/webview_modules.dart",
@@ -34,6 +34,10 @@
     {
       "path": "lib/shared/services/workspace_manager.dart",
       "sha256": "ca4d208cd31bb53c2a7038f6a67ef8e609e717a4f28597a1cf8ef3a993250c40"
+    },
+    {
+      "path": "lib/shared/widgets/browser_back_to_tab.dart",
+      "sha256": "4ddb84dc56e13d04eecdc329c316e9f1314dea97d0bbe9c8565702079497d69b"
     },
     {
       "path": "lib/shared/widgets/web_page_back.dart",
@@ -46,6 +50,10 @@
     {
       "path": "lib/shared/widgets/workspace_router_host.dart",
       "sha256": "1234f2d4031cf20fbbc9bf491e89012f4addde66f693838201f957747c0f93ff"
+    },
+    {
+      "path": "scripts/dev/local_shop/drive.cjs",
+      "sha256": "51f73abe8df19f2d48f8898179f0aa2e950fa1a5f290a85c8e96cbf2d619b45a"
     }
   ]
 }

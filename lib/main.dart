@@ -120,6 +120,7 @@ import 'shared/services/desktop_update_service.dart';
 import 'shared/services/android_update_service.dart';
 import 'shared/widgets/window_zoom_scope.dart';
 import 'shared/widgets/branded_loading.dart';
+import 'shared/widgets/browser_back_to_tab.dart';
 import 'shared/widgets/connection_status_prompt.dart';
 import 'shared/widgets/workspace_prompt_bar.dart';
 import 'shared/widgets/workspace_router_host.dart';
@@ -1044,112 +1045,117 @@ class VinabikeApp extends StatelessWidget {
           // Authenticated = workspace system with OUTER Material context
           debugPrint('✅ [Main] User is AUTHENTICATED - using WORKSPACE SYSTEM');
 
-          return MaterialApp(
-            // Con la misma identidad que la pantalla de carga, el tema pasaba de
-            // uno a otro animado y el primer cuadro del ERP salía con el de la
-            // carga, que no trae sus colores: un aviso ya pendiente se caía.
-            key: const ValueKey('authenticated-erp-app'),
-            title: 'Vinabike',
-            // Canonical authenticated ERP theme owner. Public store and
-            // unauthenticated router hosts retain their separate theme
-            // boundaries.
-            theme: AppTheme.resolve(
-              preset: appearanceService.appearancePreset,
-              brightness: Brightness.light,
-            ),
-            darkTheme: AppTheme.resolve(
-              preset: appearanceService.appearancePreset,
-              brightness: Brightness.dark,
-            ),
-            themeMode: appearanceService.themeMode,
-            scrollBehavior: AppScrollBehavior(),
-            debugShowCheckedModeBanner: false,
-            // Un diálogo de este navegador queda encima del espacio de
-            // trabajo sin que su página deje de ser la actual: la vista
-            // HTML del editor lo pregunta aquí (R-50).
-            navigatorObservers: [OpenOverAppWatch.instance],
-            onNavigationNotification: PhoneBackButton.onNavigationNotification,
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [
-              Locale('es', ''),
-              Locale('en', ''),
-            ],
-            locale: const Locale('es', ''),
-            // Esc saca el cursor del campo cuando nada más usa la tecla.
-            builder: (context, child) => EscapeKeyScope(
-              child: KeyboardScrollScope(
-                child: WindowZoomScope(
-                  child: ScannerBridgeScope(
-                    child: RepaintBoundary(
-                      key: context
-                          .read<SmartScreenshotService>()
-                          .captureBoundaryKey,
-                      // Ingresos y gastos en la pantalla de inicio (Android).
-                      child: FinanceHomeWidgetSync(
-                        // Los avisos, compactos en una ventana ancha.
-                        child: NoticeWidthScope(
-                          child: child ?? const SizedBox.shrink(),
+          return BrowserBackToTab(
+            tab: () => context.read<WorkspaceManager>().activeWorkspace?.router,
+            above: () => OpenOverAppWatch.instance.navigator,
+            child: MaterialApp(
+              // Con la misma identidad que la pantalla de carga, el tema pasaba de
+              // uno a otro animado y el primer cuadro del ERP salía con el de la
+              // carga, que no trae sus colores: un aviso ya pendiente se caía.
+              key: const ValueKey('authenticated-erp-app'),
+              title: 'Vinabike',
+              // Canonical authenticated ERP theme owner. Public store and
+              // unauthenticated router hosts retain their separate theme
+              // boundaries.
+              theme: AppTheme.resolve(
+                preset: appearanceService.appearancePreset,
+                brightness: Brightness.light,
+              ),
+              darkTheme: AppTheme.resolve(
+                preset: appearanceService.appearancePreset,
+                brightness: Brightness.dark,
+              ),
+              themeMode: appearanceService.themeMode,
+              scrollBehavior: AppScrollBehavior(),
+              debugShowCheckedModeBanner: false,
+              // Un diálogo de este navegador queda encima del espacio de
+              // trabajo sin que su página deje de ser la actual: la vista
+              // HTML del editor lo pregunta aquí (R-50).
+              navigatorObservers: [OpenOverAppWatch.instance],
+              onNavigationNotification:
+                  PhoneBackButton.onNavigationNotification,
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [
+                Locale('es', ''),
+                Locale('en', ''),
+              ],
+              locale: const Locale('es', ''),
+              // Esc saca el cursor del campo cuando nada más usa la tecla.
+              builder: (context, child) => EscapeKeyScope(
+                child: KeyboardScrollScope(
+                  child: WindowZoomScope(
+                    child: ScannerBridgeScope(
+                      child: RepaintBoundary(
+                        key: context
+                            .read<SmartScreenshotService>()
+                            .captureBoundaryKey,
+                        // Ingresos y gastos en la pantalla de inicio (Android).
+                        child: FinanceHomeWidgetSync(
+                          // Los avisos, compactos en una ventana ancha.
+                          child: NoticeWidthScope(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            home: _WorkspaceDeepLinkBridge(
-              child: Selector<WorkspaceManager, bool>(
-                selector: (_, wm) => wm.workspaces.isEmpty,
-                builder: (context, isEmpty, _) {
-                  // Check if workspaces are initialized
-                  if (isEmpty) {
-                    debugPrint(
-                        '⚠️ [Main] WorkspaceManager has no workspaces yet, showing loading...');
-                    return const Scaffold(
-                      body: BrandedLoadingOverlay(
-                          message: 'Cargando espacios de trabajo...'),
-                    );
-                  }
+              home: _WorkspaceDeepLinkBridge(
+                child: Selector<WorkspaceManager, bool>(
+                  selector: (_, wm) => wm.workspaces.isEmpty,
+                  builder: (context, isEmpty, _) {
+                    // Check if workspaces are initialized
+                    if (isEmpty) {
+                      debugPrint(
+                          '⚠️ [Main] WorkspaceManager has no workspaces yet, showing loading...');
+                      return const Scaffold(
+                        body: BrandedLoadingOverlay(
+                            message: 'Cargando espacios de trabajo...'),
+                      );
+                    }
 
-                  return WorkspacePromptScaffold(
-                    // `⌘K` / `Ctrl+K` existe sólo dentro del ERP autenticado:
-                    // en la pantalla de acceso no hay nada que buscar.
-                    body: GlobalSearchShortcut(
-                      // Un diálogo abierto desde el armazón (el riel, la
-                      // barra de espacios) también nace con texto copiable.
-                      child: CopyableTextScope.host(
-                          child: Stack(
-                        children: [
-                          // Do not consume the top system inset here. The
-                          // compact MainLayout AppBar is the single owner that
-                          // both paints behind the status bar and positions its
-                          // toolbar below it. An outer SafeArea would erase the
-                          // descendant MediaQuery.padding.top and expose this
-                          // Scaffold's light canvas above the navy header.
-                          _WorkspaceShell(
-                            key: const ValueKey(
-                              'authenticated-workspace-shell',
+                    return WorkspacePromptScaffold(
+                      // `⌘K` / `Ctrl+K` existe sólo dentro del ERP autenticado:
+                      // en la pantalla de acceso no hay nada que buscar.
+                      body: GlobalSearchShortcut(
+                        // Un diálogo abierto desde el armazón (el riel, la
+                        // barra de espacios) también nace con texto copiable.
+                        child: CopyableTextScope.host(
+                            child: Stack(
+                          children: [
+                            // Do not consume the top system inset here. The
+                            // compact MainLayout AppBar is the single owner that
+                            // both paints behind the status bar and positions its
+                            // toolbar below it. An outer SafeArea would erase the
+                            // descendant MediaQuery.padding.top and expose this
+                            // Scaffold's light canvas above the navy header.
+                            _WorkspaceShell(
+                              key: const ValueKey(
+                                'authenticated-workspace-shell',
+                              ),
+                              authService: authService,
                             ),
-                            authService: authService,
-                          ),
-                          const QueryPerformanceGauge(),
-                          const DesktopUpdatePrompt(),
-                          // Sólo escucha. Lo compartido abre su propia ruta.
-                          const IncomingSharePrompt(),
-                        ],
-                      )),
-                    ),
-                    prompts: const [
-                      ConnectionStatusPrompt(),
-                      AndroidUpdatePrompt(),
-                      WebUpdatePrompt(),
-                      WebNoticesPrompt(),
-                    ],
-                  );
-                },
+                            const QueryPerformanceGauge(),
+                            const DesktopUpdatePrompt(),
+                            // Sólo escucha. Lo compartido abre su propia ruta.
+                            const IncomingSharePrompt(),
+                          ],
+                        )),
+                      ),
+                      prompts: const [
+                        ConnectionStatusPrompt(),
+                        AndroidUpdatePrompt(),
+                        WebUpdatePrompt(),
+                        WebNoticesPrompt(),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           );

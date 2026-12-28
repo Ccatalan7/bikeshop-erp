@@ -5,7 +5,8 @@
 //     '[["tap","Hoy",{"exact":true}],["shot","hoy"],["read","Falta"]]'
 //
 // Opciones: route, width, height, touch, dark. Pasos: tap, type, key, click, wheel,
-// wait, shot, read. Las fotos quedan en .tmp/local_shop/shots/.
+// wait, back, forward, shot, read. «back» y «forward» son los del navegador (y el
+// gesto de volver del iPhone). Las fotos quedan en .tmp/local_shop/shots/.
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../../..'), OUT = path.join(ROOT, '.tmp/local_shop'), SHOTS = path.join(OUT, 'shots');
 const { chromium } = require(path.join(ROOT, 'node_modules/playwright'));
@@ -84,6 +85,11 @@ async function main() {
       else if (what === 'key') { await v.page.keyboard.press(a); await v.page.waitForTimeout(500); }
       else if (what === 'click') { await (options.touch ? v.page.touchscreen.tap(a, b) : v.page.mouse.click(a, b)); await v.page.waitForTimeout(900); }
       else if (what === 'wheel') { await v.page.mouse.wheel(0, a); await v.page.waitForTimeout(700); }
+      else if (what === 'back' || what === 'forward') {
+        await v.page.evaluate((by) => history.go(by), what === 'back' ? -1 : 1);
+        await v.page.waitForTimeout(a ?? 1500);
+        console.log(what, new URL(v.page.url()).pathname);
+      }
       else if (what === 'read') console.log((await v.nodes()).filter((n) => n.leaf && (!a || new RegExp(a, 'i').test(n.text))).map((n) => `${Math.round(n.x)},${Math.round(n.y)} ${Math.round(n.w)}x${Math.round(n.h)} ${n.text.replace(/\n/g, ' / ').slice(0, 120)}`).join('\n'));
       else throw new Error(`paso desconocido: ${what}`);
     }
