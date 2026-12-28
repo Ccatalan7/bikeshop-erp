@@ -61,8 +61,30 @@ class _AliListingBarState extends State<AliListingBar> {
       : _cart.listingLine(_supplier!, _page.itemId, _page.variantKey);
   int? get _pack => _manualPack ?? _advice?.unitsPerPack ?? _line?.packSize;
   int get _step => _pack ?? 1;
-  int get _amount =>
-      _packs ?? (((_line?.quantity ?? 0) / _step).ceil().clamp(1, 100000));
+  int get _amount => _packs ?? ((_wanted / _step).ceil().clamp(1, 100000));
+
+  /// Lo que se va a llevar: lo que ya se guardó de esta o, si es nueva, lo que
+  /// el carro lleva de lo mismo.
+  int get _wanted {
+    if (_line case final line? when line.quantity > 0) return line.quantity;
+    final need = _need;
+    return need == null ? 0 : _cart.quantityOf(need);
+  }
+
+  /// Lo que alguien fijó de la publicación de siempre. Al guardar una que calza
+  /// queda en cero (20261229090000).
+  int get _replaces {
+    final need = _need;
+    if (need == null ||
+        (_line?.quantity ?? 0) > 0 ||
+        _advice?.verdict != 'match' ||
+        _advice?.assortment == true ||
+        _pack == null) {
+      return 0;
+    }
+    final chosen = _cart.needLine(need);
+    return chosen?.supplierId == _supplier ? chosen?.quantity ?? 0 : 0;
+  }
 
   @override
   void initState() {
@@ -511,8 +533,13 @@ class _AliListingBarState extends State<AliListingBar> {
                         )
                     ],
                   );
+            final replaces = _replaces;
             final previous = Text(
                 [
+                  if (replaces > 0)
+                    replaces == 1
+                        ? 'Reemplaza la del carro'
+                        : 'Reemplaza las $replaces del carro',
                   if (existing) 'Ya está · ${line.quantity} · ${line.actor}',
                   if (pending) 'Cambió el total',
                   if (_note != null) _note!,
@@ -546,18 +573,29 @@ class _AliListingBarState extends State<AliListingBar> {
                           : null,
                       icon: const Icon(Icons.add)),
                 ]);
+            final before = _page.currency == 'CLP' && each != null
+                ? need?.buy?.paidBefore
+                : null;
             final amount = Row(children: [
               Expanded(
-                  child: Text(
-                _page.price == null
-                    ? 'Precio sin leer'
-                    : _page.shipping == null
-                        ? '${_money(_page.price)} · envío sin leer'
-                        : each == null
-                            ? '${_money(_page.price)} / paquete'
-                            : '${_money(each)} c/u · con envío',
-                style: theme.textTheme.bodySmall,
-              )),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(
+                      _page.price == null
+                          ? 'Precio sin leer'
+                          : _page.shipping == null
+                              ? '${_money(_page.price)} · envío sin leer'
+                              : each == null
+                                  ? '${_money(_page.price)} / paquete'
+                                  : '${_money(each)} c/u · con envío',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (before != null)
+                      Text('Antes ${_money(before)} c/u',
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant)),
+                  ])),
               Text(_pack == null ? '—' : _money(total), style: titleStyle),
             ]);
             final save = FilledButton(
@@ -596,7 +634,10 @@ class _AliListingBarState extends State<AliListingBar> {
                         ? Row(children: [
                             Expanded(
                                 flex: 5,
-                                child: Column(children: [summary, controls])),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [summary, controls])),
                             const SizedBox(width: 16),
                             Expanded(
                                 flex: 4,
@@ -608,12 +649,21 @@ class _AliListingBarState extends State<AliListingBar> {
                             const SizedBox(width: 16),
                             Expanded(
                                 flex: 3,
-                                child: Column(children: [
-                                  quantity,
-                                  amount,
-                                  if (existing || pending || _note != null)
-                                    previous
-                                ])),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      quantity,
+                                      amount,
+                                      if (existing ||
+                                          pending ||
+                                          replaces > 0 ||
+                                          _note != null)
+                                        Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4),
+                                            child: previous)
+                                    ])),
                             const SizedBox(width: 16),
                             save,
                           ])
@@ -625,7 +675,10 @@ class _AliListingBarState extends State<AliListingBar> {
                                 stats,
                                 const SizedBox(height: 10),
                                 fit,
-                                if (existing || pending || _note != null)
+                                if (existing ||
+                                    pending ||
+                                    replaces > 0 ||
+                                    _note != null)
                                   Padding(
                                       padding: const EdgeInsets.only(top: 8),
                                       child: previous),

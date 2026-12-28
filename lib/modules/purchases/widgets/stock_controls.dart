@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
@@ -32,12 +33,13 @@ Color stockUrgentInk(BuildContext context) {
 /// Para cuánto alcanza: lo que hay y, más claro, lo que viene. La raya marca
 /// cuándo hay que pedir.
 class StockGauge extends StatelessWidget {
-  const StockGauge(
-      {super.key,
-      required this.need,
-      this.width = 92,
-      this.extra = 0,
-      this.over = false});
+  const StockGauge({
+    super.key,
+    required this.need,
+    this.width = 92,
+    this.extra = 0,
+    this.over = false,
+  });
 
   final StockNeed need;
   final double width;
@@ -101,7 +103,12 @@ class _GaugePainter extends CustomPainter {
     const bar = 8.0;
     final top = (size.height - bar) / 2;
     final rail = RRect.fromLTRBR(
-        0, top, size.width, top + bar, const Radius.circular(bar / 2));
+      0,
+      top,
+      size.width,
+      top + bar,
+      const Radius.circular(bar / 2),
+    );
     canvas
       ..drawRRect(rail, Paint()..color = track)
       ..save()
@@ -201,7 +208,7 @@ class StockOrderPill extends StatelessWidget {
 }
 
 /// Menos, la cantidad y más.
-class StockStepper extends StatelessWidget {
+class StockStepper extends StatefulWidget {
   const StockStepper({
     super.key,
     required this.value,
@@ -229,8 +236,66 @@ class StockStepper extends StatelessWidget {
   final bool touch;
 
   @override
+  State<StockStepper> createState() => _StockStepperState();
+}
+
+class _StockStepperState extends State<StockStepper> {
+  final _text = TextEditingController();
+  late final _focus = FocusNode(onKeyEvent: _key)..addListener(_left);
+  bool _typing = false;
+
+  @override
+  void dispose() {
+    _focus
+      ..removeListener(_left)
+      ..dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// Tocar la cifra la deja escribir: 70 no se suman de a uno.
+  void _type() {
+    final now = widget.value == 0 ? '' : '${widget.value}';
+    _text.value = TextEditingValue(
+      text: now,
+      selection: TextSelection(baseOffset: 0, extentOffset: now.length),
+    );
+    setState(() => _typing = true);
+  }
+
+  void _close({required bool save}) {
+    if (!_typing) return;
+    setState(() => _typing = false);
+    final typed = int.tryParse(_text.text);
+    if (!save || typed == null) return;
+    final next = _whole(typed);
+    if (next != widget.value) widget.onChanged?.call(next);
+  }
+
+  /// De un paquete no se compra una parte: 7, si vienen de a cuatro, son 8.
+  int _whole(int typed) {
+    final step = widget.stepSize, limit = widget.limit;
+    final next = (typed / step).ceil() * step;
+    return limit != null && next > limit ? limit ~/ step * step : next;
+  }
+
+  void _left() {
+    if (!_focus.hasFocus) _close(save: true);
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _close(save: false);
+    return KeyEventResult.handled;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final StockStepper(:value, :stepSize, :limit, :touch, :onChanged) = widget;
+    final label = widget.label;
     final height = touch ? 48.0 : 32.0;
     final more = (value ~/ stepSize + 1) * stepSize;
     final less = value <= 0 ? -1 : (value - 1) ~/ stepSize * stepSize;
@@ -239,10 +304,9 @@ class StockStepper extends StatelessWidget {
           enabled: onChanged != null && next >= 0,
           label: '$name: $label',
           excludeSemantics: true,
-          onTap: onChanged == null || next < 0 ? null : () => onChanged!(next),
+          onTap: onChanged == null || next < 0 ? null : () => onChanged(next),
           child: InkWell(
-            onTap:
-                onChanged == null || next < 0 ? null : () => onChanged!(next),
+            onTap: onChanged == null || next < 0 ? null : () => onChanged(next),
             child: SizedBox(
               width: touch ? 48 : 30,
               height: height,
@@ -256,34 +320,86 @@ class StockStepper extends StatelessWidget {
             ),
           ),
         );
+    final style = stockCell(
+      context,
+      color: scheme.onSurface,
+      weight: FontWeight.w700,
+    );
+    final typed = onChanged == null ? null : _type;
     return Material(
       color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(touch ? 12 : 9),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(
+          color: _typing ? scheme.primary : scheme.outlineVariant,
+          width: _typing ? 1.5 : 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           step(Icons.remove, 'Menos', less),
-          ConstrainedBox(
-            constraints: BoxConstraints(minWidth: touch ? 28 : 22),
-            child: Semantics(
+          if (_typing)
+            ConstrainedBox(
+              constraints: BoxConstraints(minWidth: touch ? 48 : 30),
+              child: IntrinsicWidth(
+                child: TextField(
+                  controller: _text,
+                  focusNode: _focus,
+                  autofocus: true,
+                  textAlign: TextAlign.center,
+                  style: style,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    semanticCounterText: '',
+                    hintText: '0',
+                    hintStyle: style.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  onSubmitted: (_) => _close(save: true),
+                  onTapOutside: (_) => _close(save: true),
+                ),
+              ),
+            )
+          else
+            Semantics(
+              button: typed != null,
               label: '$label: $value',
+              hint: typed == null ? null : 'Escribir la cantidad',
               excludeSemantics: true,
-              child: Text(
-                value == 0 ? empty ?? '0' : '$value',
-                textAlign: TextAlign.center,
-                style: stockCell(
-                  context,
-                  color: scheme.onSurface,
-                  weight: FontWeight.w700,
+              onTap: typed,
+              child: InkWell(
+                mouseCursor:
+                    typed == null ? MouseCursor.defer : SystemMouseCursors.text,
+                onTap: typed,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: touch ? 48 : 22,
+                    minHeight: height,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      value == 0 ? widget.empty ?? '0' : '$value',
+                      textAlign: TextAlign.center,
+                      style: style,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          step(Icons.add, 'Más', limit != null && more > limit! ? -1 : more),
+          step(Icons.add, 'Más', limit != null && more > limit ? -1 : more),
         ],
       ),
     );
@@ -386,10 +502,10 @@ class StockLink extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
         ),
         child: Text(label, semanticsLabel: semanticLabel),
       );

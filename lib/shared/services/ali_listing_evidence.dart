@@ -208,6 +208,29 @@ _Observation? _pack(Map<String, String> sources) {
   return null;
 }
 
+/// Cuántas unidades del taller trae el paquete. Una pastilla y un patín se
+/// venden por par: «4pcs» son dos. De una caja se cuentan cajas: cien terminales
+/// son una de cien. Lo que no da entero no se adivina.
+_Observation? _packFor(
+    String? needKey, int contents, Map<String, String> sources) {
+  final pack = _pack(sources);
+  if (pack == null) return null;
+  final size = pack.value as int;
+  final pairs = needKey?.startsWith('pastillas:') == true ||
+      needKey?.startsWith('patines:') == true;
+  if (pairs &&
+      !RegExp(r'\b\d+\s*(?:pares|pairs?)\b', caseSensitive: false)
+          .hasMatch(pack.quote)) {
+    return size.isEven
+        ? (value: size ~/ 2, source: pack.source, quote: pack.quote)
+        : null;
+  }
+  if (contents <= 1) return pack;
+  return size % contents == 0
+      ? (value: size ~/ contents, source: pack.source, quote: pack.quote)
+      : null;
+}
+
 String? _mount(String raw) {
   final text = _fold(raw);
   final center = RegExp(r'\bcenter ?lock\b').hasMatch(text);
@@ -520,6 +543,7 @@ AliListingAdvice _judge({
   required bool hasDetail,
   required Map<String, String> sources,
   required Object? claims,
+  int contents = 1,
 }) {
   final brand = _brand(sources);
   final variant = _fold(sources['variant']!);
@@ -540,7 +564,7 @@ AliListingAdvice _judge({
     );
   }
   final choices = <({String description, String? confirm})>[];
-  final pack = _pack(sources);
+  final pack = _packFor(needKey, contents, sources);
   final rows = claims is List
       ? claims.whereType<Map>().take(60).toList()
       : const <Map>[];

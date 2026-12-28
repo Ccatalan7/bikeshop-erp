@@ -207,6 +207,8 @@ class AliListingAdvisor {
       differs: differs,
       sources: _withPhotos(evidence, result, remaining.length),
       claims: result['facts'],
+      contents:
+          needs.where((n) => n.key == needKey).firstOrNull?.buy?.contents ?? 1,
     );
   }
 

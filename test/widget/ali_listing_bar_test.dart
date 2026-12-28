@@ -230,7 +230,7 @@ void main() {
         await pump(tester, phone: phone, brightness: mode);
         expect(find.text('Calza'), findsOneWidget);
         expect(find.text('Al carro'), findsOneWidget);
-        expect(find.textContaining('2.500 c/u'), findsOneWidget);
+        expect(find.textContaining('2.500 c/u · con envío'), findsOneWidget);
         await captureFrame(name);
         await tester.tap(find.text('Calza'));
         await tester.pumpAndSettle();
@@ -279,6 +279,41 @@ void main() {
     await tester.tap(find.text('Usar'));
     await tester.pumpAndSettle();
     expect(find.text('4 por paquete'), findsOneWidget);
+  });
+
+  // Se pedían las dos: la de siempre y la que se encontró después.
+  for (final phone in [false, true]) {
+    testWidgets('parte con lo que falta y reemplaza la del carro · $phone',
+        (tester) async {
+      service.needs[0] = FakeStockNeedsService.need(
+          'rotor', 'Disco de freno 160 mm',
+          family: 'Frenos', have: 0, perMonth: 2, suggest: 6, cost: 3150);
+      await cart.load();
+      await service.saveCart(const StockCartLine(
+          kind: 'need', quantity: 4, supplierId: 'ali', needKey: 'rotor'));
+      await cart.load();
+      await pump(tester, phone: phone);
+      expect(find.text('Paquetes · 4 u.'), findsOneWidget);
+      expect(find.text('Reemplaza las 4 del carro'), findsOneWidget);
+      expect(find.text(r'Antes $3.150 c/u'), findsOneWidget);
+      await captureFrame(
+          'franja-reemplaza-${phone ? 'telefono' : 'escritorio'}');
+      await tester.tap(find.text('Al carro'));
+      await tester.pumpAndSettle();
+      expect(service.saves.last.quantity, 4);
+      expect(find.textContaining('Reemplaza'), findsNothing);
+      expect(cart.quantityOf(cart.needFor('rotor')!), 0);
+    });
+  }
+
+  testWidgets('la que no calza no reemplaza nada', (tester) async {
+    service.needs[0] = FakeStockNeedsService.need(
+        'rotor', 'Disco de freno 160 mm',
+        family: 'Frenos', have: 0, perMonth: 2, suggest: 6);
+    await service.saveCart(const StockCartLine(
+        kind: 'need', quantity: 4, supplierId: 'ali', needKey: 'rotor'));
+    await pump(tester, advice: clash);
+    expect(find.textContaining('Reemplaza'), findsNothing);
   });
 
   testWidgets(

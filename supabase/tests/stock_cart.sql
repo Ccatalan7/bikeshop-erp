@@ -185,6 +185,31 @@ create function pg_temp.paid(v text,ref text,paid bool) returns jsonb language s
  select jsonb_build_array(jsonb_build_object('ref',ref,'paid',paid,'day',public.tenant_business_date(public.user_tenant_id(),now()),
     'items',jsonb_build_array(jsonb_build_object('item_id','123456','variant_key',v,'variant','Medida '||v,'packs',2))))
 $$;
+-- La publicación que calza ocupa el lugar de la de siempre (20261229090000).
+savepoint reemplazo;
+create function pg_temp.fija() returns integer language sql as $$
+ select x.quantity from public.stock_cart_open_internal(pg_temp.cid(1)) x where x.kind='need' and x.need_key='camara:29:auto'
+$$;
+select is(public.stock_cart_save_v1(pg_temp.line(4),(select c.revision from public.stock_cart_lines c
+  where c.tenant_id=pg_temp.cid(1) and c.kind='need' and not c.superseded))->>'ok','true','alguien fija cuatro de la de siempre');
+select is(public.stock_cart_save_v1(pg_temp.offer('sku:102',4))->>'ok','true','otra que no calza entra igual');
+select is(pg_temp.fija(),4,'y no reemplaza nada: quedan las dos a la vista');
+select is(public.stock_cart_save_v1(pg_temp.offer('sku:101',4)-'listing'||jsonb_build_object('listing',(pg_temp.offer('sku:101',4)->'listing')-'pack_size'))->>'ok',
+ 'true','la que no dice cuántas trae tampoco');
+select is(pg_temp.fija(),4,'sigue la que se fijó');
+select is(public.stock_cart_save_v1(pg_temp.offer('sku:101',4),1)->>'ok','true','la misma, ahora contada');
+select is(pg_temp.fija(),0,'la que calza deja en cero a la otra: no se pide el doble');
+select is(public.stock_cart_save_v1(pg_temp.offer('sku:101',0),2)->>'ok','true','se saca');
+select is(pg_temp.fija(),null,'y vuelve a valer lo calculado');
+-- Lo que se saca es para ese pedido: a las tres semanas se propone de nuevo.
+select is(public.stock_cart_save_v1(pg_temp.line(0))->>'ok','true','alguien la deja fuera');
+select is(pg_temp.fija(),0,'esta vez no va');
+set local session_replication_role=replica;
+update public.stock_cart_lines set updated_at=now()-interval '22 days' where tenant_id=pg_temp.cid(1) and kind='need' and not superseded;
+set local session_replication_role=origin;
+select is(pg_temp.fija(),null,'en el pedido siguiente se propone otra vez');
+select is(public.stock_cart_save_v1(pg_temp.line(3))#>>'{line,quantity}','3','y se puede fijar de nuevo');
+rollback to reemplazo;
 -- Dos dominios, una publicación. Números sintéticos que difieren en 2^51.
 select is(public.stock_cart_item_internal('9000000000000000'),'9000000000000000',
  'fuera del rango observado no se alteran los dígitos');

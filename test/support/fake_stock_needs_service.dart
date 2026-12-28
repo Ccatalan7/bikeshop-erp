@@ -98,6 +98,16 @@ class FakeStockNeedsService implements StockNeedsService {
         updatedAt: DateTime.utc(2026, 12, 20, 15));
     cart[line.key] = saved;
     saves.add(saved);
+    // La que calza ocupa el lugar de la de siempre (20261229090000).
+    final fixed = cart['need:${line.needKey}'];
+    if (line.isListing &&
+        line.quantity > 0 &&
+        line.coversNeed &&
+        fixed != null &&
+        fixed.supplierId == line.supplierId &&
+        fixed.quantity > 0) {
+      cart[fixed.key] = fixed.edit(units: 0, expected: fixed.revision + 1);
+    }
     notifyCart();
     return (ok: true, line: saved);
   }

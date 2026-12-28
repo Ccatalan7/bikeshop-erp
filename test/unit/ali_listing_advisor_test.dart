@@ -231,6 +231,45 @@ void main() {
       expect(a.unitsPerPack, units, reason: variant);
       if (units != null) expect(a.packEvidence, isNotNull);
     }
+    // Una pastilla se vende por par: cuatro piezas son dos.
+    for (final (title, variant, units) in [
+      ('Pastillas B01S', '4pcs', 2),
+      ('1 par/2 unidades de pastillas de freno', 'Negro', 1),
+      ('Pastillas B01S', 'Resin 4Pairs', 4),
+      ('Pastillas B01S', '3pcs', null),
+    ]) {
+      final a = await checkGroup(
+          title: title, variant: variant, target: 'pastillas:b01');
+      expect(a.unitsPerPack, units, reason: '$title · $variant');
+    }
+    // Lo que se compra por caja se cuenta en cajas: cien terminales son una.
+    for (final (variant, units) in [
+      ('100pcs', 1),
+      ('500 Pcs', 5),
+      ('50pcs', null)
+    ]) {
+      final a = await AliListingAdvisor(reader: (_, __, ___) async => {}).read(
+        title: 'Terminales de funda',
+        variant: variant,
+        properties: const {},
+        photos: const [],
+        needs: [
+          StockNeed.fromMap({
+            'key': 'terminal-piola',
+            'label': 'Terminal de piola',
+            'family': 'Insumos',
+            'buy': {
+              'product_id': 'x',
+              'name': 'Terminal 100pcs',
+              'contents': 100
+            }
+          })!
+        ],
+        needKey: 'terminal-piola',
+        detail: (key) async => StockForecast.fromMap({'key': key}),
+      );
+      expect(a.unitsPerPack, units, reason: variant);
+    }
     final kit =
         await examine(title: 'Pinzas 160 mm', variant: 'Front-Rear Calipers');
     expect(kit.verdict, 'unknown');

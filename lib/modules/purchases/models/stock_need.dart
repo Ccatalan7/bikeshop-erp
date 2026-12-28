@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
@@ -359,6 +361,7 @@ class StockNeedBuy {
     this.supplierId,
     this.supplier,
     this.ali,
+    this.contents = 1,
   });
 
   final String productId;
@@ -376,6 +379,15 @@ class StockNeedBuy {
 
   /// Lo que AliExpress cobra hoy por lo mismo.
   final AliOffer? ali;
+
+  /// Cuántas trae lo que se compra: cien terminales la caja, cincuenta metros
+  /// el rollo. La cantidad de un pedido son cajas.
+  final int contents;
+
+  /// Lo que costó cada una la última vez, con todo. Con el precio de hoy en
+  /// [cost], lo pagado queda en la oferta.
+  double? get paidBefore =>
+      ali != null ? ali!.paid : (boughtOn != null && cost > 0 ? cost : null);
 
   /// Lo que cuesta traer esas unidades. Cero si no se sabe. De un juego se
   /// paga entero, también con el precio de la última compra.
@@ -400,6 +412,7 @@ class StockNeedBuy {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
+      contents: math.max(_int(raw['contents']) ?? 1, 1),
     );
   }
 }
@@ -419,12 +432,16 @@ class StockNeedProduct {
     this.supplierId,
     this.supplier,
     this.ali,
+    this.contents = 1,
   });
 
   final String id;
   final String name;
   final String? sku;
   final int stock;
+
+  /// Cuántas trae la caja, el set o el rollo.
+  final int contents;
 
   /// En un año.
   final double sold;
@@ -448,6 +465,7 @@ class StockNeedProduct {
           supplierId: supplierId,
           supplier: supplier,
           ali: ali,
+          contents: contents,
         );
 
   static StockNeedProduct? fromMap(Object? raw) {
@@ -464,6 +482,7 @@ class StockNeedProduct {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
+      contents: math.max(_int(raw['contents']) ?? 1, 1),
     );
   }
 }

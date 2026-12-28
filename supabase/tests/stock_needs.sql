@@ -290,6 +290,32 @@ set local session_replication_role = origin;
 select lives_ok($$select public.stock_need_check_v1('piola:freno', 'low')$$, 'se anota lo que queda');
 select is((select state || ' ' || suggest from public.stock_needs_now_internal('5e7e0000-0000-4000-8000-000000000001') where need_key = 'piola:freno'),
   'low 2', 'queda poco: se pide para tres meses');
+-- Lo que viene por caja, set o rollo se pide por caja (20261229080000).
+select is((select string_agg(public.stock_need_contents_internal(v.nombre, v.costo)::text, ' ' order by v.o) from (values
+      (1, 'Terminal de funda 100pcs', 1603), (2, 'Set Parches 24U 32x50mm + Solución 20ml', 1416), (3, 'Pegamento, 12 Unidades, 20ml', 2841),
+      (4, 'FUNDA CAMBIO 4MM SIS 50 MTS C/U', 13970), (5, 'SET 100pcs CABLE CAMBIO 2.10 MTS MINIMO SET 100pcs', 16535)) v(o, nombre, costo)),
+  '100 24 12 50 100', 'el nombre dice cuántas trae');
+select is((select string_agg(public.stock_need_contents_internal(v.nombre, v.costo)::text, ' ' order by v.o) from (values
+      (1, 'Tope Terminal De Cable 500 Pcs', 20), (2, 'SET 100pcs CABLE CAMBIO LARGO 2.10 MTS', 158), (3, 'CABLE FRENO MTB BARRIL 2,00 MTS', 150),
+      (4, 'CABLE DE FRENO MTB 2000MM', 149), (5, 'Piola 2200x1.1mm 1U', 3928), (6, null, 100), (7, 'Set Parches 24U', null)) v(o, nombre, costo)),
+  '1 1 1 1 1 1 1', 'con el precio de a uno, el nombre sólo cuenta cómo la vende el proveedor');
+create temp table antes_caja on commit drop as
+  select p.name, p.cost, m.bought_on, m.bought_cost from public.products p join public.stock_need_products m on m.product_id = p.id
+   where p.id = '5e7e0000-0000-4000-8000-000000000105';
+set local session_replication_role = replica;
+update public.products set name = 'SET 100pcs CABLE FRENO MTB BARRIL' where id = '5e7e0000-0000-4000-8000-000000000105';
+update public.stock_need_products set bought_on = current_date - 30, bought_cost = 20000 where product_id = '5e7e0000-0000-4000-8000-000000000105';
+update public.stock_needs set weekly_mean = 20 where tenant_id = '5e7e0000-0000-4000-8000-000000000001' and need_key = 'piola:freno';
+set local session_replication_role = origin;
+select is((select concat_ws(' ', state, suggest, buy->>'contents') from public.stock_needs_now_internal('5e7e0000-0000-4000-8000-000000000001') where need_key = 'piola:freno'),
+  (select 'low ' || greatest(ceil(per_month * 3 / 100), 1) || ' 100' from public.stock_need_position_internal('5e7e0000-0000-4000-8000-000000000001') where need_key = 'piola:freno'),
+  'tres meses de piolas son una caja o dos, no doscientas');
+select ok((select suggest between 1 and 3 from public.stock_needs_now_internal('5e7e0000-0000-4000-8000-000000000001') where need_key = 'piola:freno'), 'y se pide en cajas');
+set local session_replication_role = replica;
+update public.products p set name = a.name from antes_caja a where p.id = '5e7e0000-0000-4000-8000-000000000105';
+update public.stock_need_products m set bought_on = a.bought_on, bought_cost = a.bought_cost from antes_caja a where m.product_id = '5e7e0000-0000-4000-8000-000000000105';
+update public.stock_needs set weekly_mean = 0.115 where tenant_id = '5e7e0000-0000-4000-8000-000000000001' and need_key = 'piola:freno';
+set local session_replication_role = origin;
 select throws_ok($$select public.stock_need_check_v1('camara:29:auto', 'low')$$, '22023', 'stock_need_unknown', 'una cámara se cuenta, no se mira');
 select throws_ok($$select public.stock_need_check_v1('piola:freno', 'quizás')$$, '23514', null, 'sólo hay tres respuestas');
 set local session_replication_role = replica;

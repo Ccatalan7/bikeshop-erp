@@ -510,18 +510,33 @@ class _Row {
       line.isListing ? line.arrivesFrom : offer?.arrivesFrom;
   DateTime? get arrivesTo => line.isListing ? line.arrivesTo : offer?.arrivesTo;
   bool get over => need?.byEye == false && (need?.months ?? 0) > 12;
+
+  /// Para cuántos meses alcanza lo que se lleva de algo que no se cuenta: una
+  /// caja de cien son cien.
+  double? get _byEyeMonths {
+    final n = need;
+    if (n == null || !n.byEye || n.perMonth <= 0 || line.quantity <= 0) {
+      return null;
+    }
+    return line.quantity * ((line.buy ?? n.buy)?.contents ?? 1) / n.perMonth;
+  }
+
   String get title => line.isListing || line.buy != null
       ? line.title
       : need?.label ?? line.title;
   String get lasts {
     final n = need;
-    if (n == null || n.byEye || n.perMonth <= 0) return 'Sin contar';
-    final months = ((n.have +
-                n.onSite +
-                n.coming +
-                (line.coversNeed ? line.quantity : 0)) /
-            n.perMonth)
-        .clamp(0.0, double.infinity);
+    final byEye = _byEyeMonths;
+    if (n == null || n.perMonth <= 0 || (n.byEye && byEye == null)) {
+      return 'Sin contar';
+    }
+    final months = byEye ??
+        ((n.have +
+                    n.onSite +
+                    n.coming +
+                    (line.coversNeed ? line.quantity : 0)) /
+                n.perMonth)
+            .clamp(0.0, double.infinity);
     if (months > 24) return 'Más de 2 años';
     if (months < 1) return stockLasts(months) ?? '—';
     if (months == 1) return '1 mes';
