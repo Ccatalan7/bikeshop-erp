@@ -1,6 +1,6 @@
 -- Lo que se pide cotizar en la web llega con su costo de hoy y su plazo de verdad (20261230040000).
 begin;
-select plan(54);
+select plan(58);
 
 insert into public.tenants (id, shop_name) values
   ('9f230040-0000-4000-8000-000000000001', 'Cotiza A'),
@@ -91,6 +91,14 @@ select is(pg_temp.pedidas(), 1, 'por la vía oficial');
 select is(public.read_web_quotes_on_ali_v1(), 0, 'y no dos veces a la vez');
 select is(pg_temp.busca(), array['web Maza Epsilon 32H x1'], 'la maza, aunque el taller no la tenga por reponer; el neumático no');
 
+-- En la lista se ve que falta saber de dos, aunque sólo a uno se le escriba (20261230060000).
+create function pg_temp.lista(p_number text) returns jsonb language sql as $$
+  select value from jsonb_array_elements(public.customer_quote_inbox_v1('9f230040-0000-4000-8000-000000000001') -> 'quotes') where value ->> 'number' = p_number
+$$;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"9f230040-0001-4000-8000-000000000001"}', true);
+select is((pg_temp.lista('COT-T-1') ->> 'openTasks')::integer, 2, 'la lista cuenta a los dos proveedores');
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
 -- Va antes que lo que falta en el taller.
 insert into public.stock_needs (tenant_id, need_key, label, family) values ('9f230040-0000-4000-8000-000000000001', 'volante:32', 'Volante 32', 'Transmisión');
 insert into public.stock_need_products (tenant_id, product_id, need_key, sold_year, bought_on, bought_cost, supplier_id) values
@@ -162,6 +170,9 @@ select ok(public.customer_quote_confirm_line_v1('9f230040-0000-4000-8000-0000000
   '{"availability":"on_order","lead_days_min":8,"lead_days_max":12,"unit_cost_net":42000,"customer_note":"Es el modelo de la foto","staff_note":"interna"}') is not null, 'una persona confirma');
 select ok(public.customer_quote_confirm_line_v1('9f230040-0000-4000-8000-000000000001', (pg_temp.linea('9f230040-0006-4000-8000-000000000001', 2)).id,
   '{"availability":"unavailable"}') is not null, 'y dice que del neumático no hay');
+select is((pg_temp.lista('COT-T-1') ->> 'openTasks')::integer, 0, 'con todo contestado está lista');
+select is((pg_temp.lista('COT-T-2') ->> 'openTasks')::integer, 1, 'la que sólo espera a AliExpress no');
+select ok((pg_temp.lista('COT-T-2') ->> 'nextDueAt')::timestamptz > now(), 'y tiene su plazo');
 select is(public.customer_quote_price_ali_lines_internal('9f230040-0000-4000-8000-000000000001'), 0, 'lo confirmado no se vuelve a escribir');
 select ok(public.customer_quote_send_offer_v1('9f230040-0000-4000-8000-000000000001', '9f230040-0006-4000-8000-000000000001', gen_random_uuid(), null) is not null, 'y la manda');
 select ok((select shown::text like '%Es el modelo de la foto%' and shown::text not like '%Tienda Uno%' and shown::text not like '%42000%' and shown::text not like '%interna%'

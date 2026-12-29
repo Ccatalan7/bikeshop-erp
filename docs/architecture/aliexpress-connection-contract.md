@@ -286,6 +286,9 @@ la misma vía de arriba:
   `supplier_offer`. **Sigue «por confirmar»:** la confirma y la manda una persona. Una
   nota escrita a mano no se pisa.
 - Mientras espera, su precio se lee cada madrugada con los demás.
+- La lista cuenta los proveedores de los que falta saber, no los mensajes por mandar
+  (`20261230060000`): sin tarea abierta, una cotización sin confirmar salía «Lista para
+  enviar».
 - Si la misma no aparece, la línea lo dice. Pasó con la primera: ocho publicaciones
   buenas y ninguna con ese núcleo. Lo que el taller compró una vez puede no volver.
 
