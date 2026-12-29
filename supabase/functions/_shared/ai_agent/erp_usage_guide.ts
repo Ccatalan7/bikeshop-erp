@@ -27,6 +27,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Documentos que nombra el asistente: el número de un trabajo, una factura, una compra o " +
   "un gasto se toca y abre ese registro al lado; en una tabla, la fila entera. Desde la " +
   "versión 1.23.0.\n" +
+  "- Anotar un gasto (Gastos Rápidos, en la barra derecha, o Contabilidad › Gastos › Nuevo " +
+  "gasto): la cuenta se elige sola con lo que se escribe. Un repuesto comprado en otro " +
+  "taller va a «Repuestos de talleres locales»; un flete, a la de siempre de ese " +
+  "transporte. Se puede cambiar. «Ya está anotado» avisa que ese gasto ya existe, con su " +
+  "número; igual deja registrarlo. Gastos Rápidos parte en Boleta, sin IVA: la factura se " +
+  "elige. Desde la versión 1.23.0.\n" +
   "- Juegos (sets): un juego no guarda stock propio. Muestra los juegos completos que " +
   "alcanzan sus piezas, y el stock se ajusta en cada pieza: su ficha, ícono azul de " +
   "«Stock actual». Un producto que ya existe se vuelve juego desde su ficha, sección " +

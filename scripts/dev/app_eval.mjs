@@ -19,6 +19,9 @@
 //  - La expresion es UNA expresion Dart. Para varias sentencias, una funcion
 //    asincrona llamada al tiro: `(() async { ...; })()`.
 //  - Ve lo que la libreria ve: sus clases, sus funciones y sus imports.
+//  - Puede correr en medio de un cuadro. Lo que cambia la pantalla (un campo,
+//    un `setState`, una pagina) va dentro de `Future(() { ... })`: suelto, el
+//    2026-12-29 dejo un panel en «Algo salio mal» y parecia una falla suya.
 //  - Lo que devuelve es una referencia, no el valor: para leer un resultado,
 //    la expresion lo imprime con `debugPrint('MARCA ...')` y se busca con
 //    `scripts/dev/native_session.sh out 40 MARCA`.

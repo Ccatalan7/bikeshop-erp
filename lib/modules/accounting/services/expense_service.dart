@@ -6,6 +6,7 @@ import '../../../shared/services/database_service.dart';
 import '../models/expense.dart';
 import '../models/expense_attachment.dart';
 import '../models/expense_category.dart';
+import '../models/expense_entry_check.dart';
 import '../models/expense_link.dart';
 import '../models/expense_line.dart';
 import '../models/expense_payment.dart';
@@ -76,6 +77,23 @@ class ExpenseService extends ChangeNotifier {
       _registerError('No se pudieron cargar los gastos: $e');
       rethrow;
     }
+  }
+
+  /// La cuenta de un gasto que se está anotando, si el texto o el proveedor la
+  /// dicen, y si ese gasto ya está. No guarda nada.
+  Future<ExpenseEntryCheck> checkEntry(ExpenseEntry entry) async {
+    final raw = await _databaseService.rpc(
+      'expense_entry_check_v1',
+      params: {
+        'p_text': entry.text,
+        'p_supplier_id': entry.supplierId,
+        'p_supplier_name': entry.supplierName,
+        'p_total': entry.total,
+        'p_issued_on': entry.day.toIso8601String().substring(0, 10),
+        'p_document_number': entry.document,
+      },
+    );
+    return ExpenseEntryCheck.fromJson(Map<String, dynamic>.from(raw as Map));
   }
 
   Future<List<Map<String, dynamic>>> fetchPaymentsForExpenses(

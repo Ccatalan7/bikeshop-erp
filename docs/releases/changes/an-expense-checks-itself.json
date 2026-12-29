@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "an-expense-checks-itself",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Un gasto se revisa al anotarlo",
+  "summary": "Un repuesto comprado en otro taller quedaba en «Suministros de Oficina», y un flete que el ERP ya tenía se podía anotar otra vez. Ahora el texto y el proveedor eligen la cuenta, y si el gasto ya está, se avisa antes de registrarlo.",
+  "items": [
+    "«Este mes» suma todos los gastos del mes; contaba sólo los seis últimos.",
+    "Gastos Rápidos parte en Boleta, que no lleva IVA. La factura se elige."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/expense_entry_check.dart",
+      "sha256": "9ca0a4738ecf03a214576c32751841fc3a4c7e862888ca0e5591a689d324b73f"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "3cec1f49316927d680eb8851b9a8be03ba692a4ea4623a6450f023f318b1c988"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_entry_watch.dart",
+      "sha256": "81bf3664c6587f6cf56973c02b4f7f3e002ca4686b01f4aee80785f01e5d7e22"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_service.dart",
+      "sha256": "4b60b24bd537e566b88f852122fa1b7dc13f2879c9ecfc63db7500f4a1d47e12"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_noted_strip.dart",
+      "sha256": "bed115a7a0ded29cf11df2c581c41e0679e054e2692a5a8235f11bc10c57ef96"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "1dd586f5996e885186373c79307300766dbdf1b114bf4c5efa8264de0272ad8d"
+    },
+    {
+      "path": "scripts/dev/app_eval.mjs",
+      "sha256": "8a25776f8e064b8cf4bd0da0ba1f8609cf551659059b214f7b0564f219d6e821"
+    }
+  ]
+}

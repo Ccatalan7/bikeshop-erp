@@ -3445,6 +3445,14 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-240: anotar un gasto dejaba cuatro errores sin que nadie los viera.** Los repuestos comprados en otro local tienen
+  su cuenta (5102) desde el 19 de septiembre y ninguno había caído en ella: el formulario partía en otra. Siete, $146.901, están
+  corregidos con `save_expense_aggregate`; la caja y los montos no se movieron. Dos fletes que el ERP anotó solo se anotaron otra vez
+  a mano y estuvieron dobles una semana. «Factura» venía puesta, y boletas sin número quedaban con IVA. Y «Este mes» sumaba los seis
+  últimos gastos: $51.950 de $1.238.736. → El texto y el proveedor proponen la cuenta, el gasto que ya está se avisa
+  (`20261230001000`, `20261230002000`), se parte en Boleta y las cifras miran todos. Medido antes de hacerlo: la regla del repetido
+  se habría equivocado una vez en el año. Quedan 4 facturas sin número de diciembre ($4.103 de IVA) sin tocar: puede haber una
+  factura de verdad entre ellas.
 - 2026-12-29 · **R-239: una pestaña no sabía qué página mostraba.** Miraba la dirección de go_router, que es la de la página de
   abajo: ni abrir otra encima con `push` ni cerrarla la cambian. Al cerrar un trabajo con su flecha, o al volver a la lista por el
   menú, la pestaña seguía en el trabajo: su nombre, el enlace de compartir, «atrás», lo que se reabre al actualizar la app y lo que

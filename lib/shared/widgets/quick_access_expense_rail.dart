@@ -16,7 +16,9 @@ import '../../modules/accounting/models/expense_link.dart';
 import '../../modules/accounting/models/expense_line.dart';
 import '../../modules/accounting/models/expense_template.dart';
 import '../../modules/accounting/services/accounting_service.dart';
+import '../../modules/accounting/services/expense_entry_watch.dart';
 import '../../modules/accounting/services/expense_service.dart';
+import '../../modules/accounting/widgets/expense_noted_strip.dart';
 import '../../modules/purchases/models/purchase_invoice.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../models/payment_method.dart';
@@ -31,6 +33,7 @@ import '../services/tenant_service.dart';
 import '../services/veryfi_adapter.dart';
 import '../services/veryfi_proxy_service.dart';
 import '../utils/chilean_utils.dart';
+import '../utils/responsive_viewport.dart';
 import 'ocr_upload_widget.dart';
 import '../services/network/operation_identity.dart';
 import '../services/network/transport_failure.dart';
@@ -136,7 +139,9 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   _QuickExpenseTab _activeTab = _QuickExpenseTab.capture;
 
   DateTime _expenseDate = DateTime.now();
-  ExpenseDocumentType _documentType = ExpenseDocumentType.invoice;
+  // Casi todo lo que se anota aquí es una boleta, que no da crédito de IVA: al
+  // partir en factura, el jabón y el almuerzo quedaban con IVA (2026-12-29).
+  ExpenseDocumentType _documentType = ExpenseDocumentType.receipt;
   Account? _selectedAccount;
   ExpenseCategory? _selectedCategory;
   String? _selectedPaymentMethodId;
@@ -150,7 +155,14 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   List<ExpenseCategory> _categories = const [];
   List<PaymentMethod> _paymentMethods = const [];
   List<shared_supplier.Supplier> _suppliers = const [];
-  List<Expense> _recentExpenses = const [];
+  List<Expense> _expenses = const [];
+
+  late final ExpenseEntryWatch _entryWatch;
+
+  /// La cuenta la eligió una persona, una plantilla o la lectura del
+  /// comprobante: ya no se propone otra.
+  bool _accountChosen = false;
+  bool _accountSuggested = false;
   List<ExpenseTemplate> _templates = const [];
   List<PurchaseInvoice> _purchaseInvoices = const [];
 
@@ -159,7 +171,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     super.initState();
     _ocrFileHandoffService = context.read<OcrFileHandoffService>();
     _ocrFileHandoffService.addListener(_handleOcrFileHandoffChanged);
+    _entryWatch = ExpenseEntryWatch(context.read<ExpenseService>().checkEntry)
+      ..addListener(_handleEntryCheck);
     _amountController.addListener(_handleFormValueChanged);
+    _referenceController.addListener(_lookAtEntry);
     _descriptionController.addListener(_handleDescriptionChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
@@ -169,6 +184,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   @override
   void dispose() {
     _newExpenseIdentity.renew();
+    _entryWatch.dispose();
     _ocrFileHandoffService.removeListener(_handleOcrFileHandoffChanged);
     _amountController.removeListener(_handleFormValueChanged);
     _descriptionController.removeListener(_handleDescriptionChanged);
@@ -183,6 +199,46 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
 
   void _handleOcrFileHandoffChanged() {
     unawaited(_consumePendingQuickExpenseOcrFile());
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _lookAtEntry();
+  }
+
+  void _lookAtEntry() {
+    _entryWatch.look((
+      text: _descriptionController.text,
+      supplierId: _selectedSupplier?.id,
+      supplierName: _supplierController.text.trim(),
+      total: _totalAmount,
+      day: DateUtils.dateOnly(_expenseDate),
+      document: _referenceController.text.trim(),
+    ));
+  }
+
+  void _handleEntryCheck() {
+    if (!mounted) return;
+    setState(() {
+      if (!_accountChosen) _suggestAccount(_entryWatch.check.accountId);
+    });
+  }
+
+  void _suggestAccount(String? accountId) {
+    final account =
+        _accounts.where((account) => account.id == accountId).firstOrNull;
+    if (account == null) {
+      if (!_accountSuggested) return;
+      _accountSuggested = false;
+      _selectedAccount = _resolveDefaultAccount(_accounts);
+      _selectedCategory =
+          _resolveDefaultCategory(_categories, _selectedAccount);
+      return;
+    }
+    _accountSuggested = true;
+    _selectedAccount = account;
+    _selectedCategory = _resolveCategoryForAccount(account);
   }
 
   bool get _hasIva => _documentType == ExpenseDocumentType.invoice;
@@ -247,30 +303,32 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     }).take(6);
   }
 
+  Iterable<Expense> get _recentExpenses => _expenses.take(6);
+
+  // Las cifras miran todos los gastos. Miraban los seis de la lista de abajo, y
+  // «Este mes» decía $51.950 cuando iban $1.238.736 (2026-12-29).
+  double _spentWhere(bool Function(DateTime day) counts) => _expenses
+      .where((expense) =>
+          expense.postingStatus != ExpensePostingStatus.voided &&
+          counts(expense.issueDate))
+      .fold(0, (sum, expense) => sum + expense.totalAmount);
+
   double get _monthExpenseTotal {
     final now = DateTime.now();
-    return _recentExpenses
-        .where((expense) =>
-            expense.issueDate.year == now.year &&
-            expense.issueDate.month == now.month)
-        .fold<double>(0, (sum, expense) => sum + expense.totalAmount);
+    return _spentWhere((day) => DateUtils.isSameMonth(day, now));
   }
 
   double get _todayExpenseTotal {
     final now = DateTime.now();
-    return _recentExpenses.where((expense) {
-      final issueDate = expense.issueDate;
-      return issueDate.year == now.year &&
-          issueDate.month == now.month &&
-          issueDate.day == now.day;
-    }).fold<double>(0, (sum, expense) => sum + expense.totalAmount);
+    return _spentWhere((day) => DateUtils.isSameDay(day, now));
   }
 
-  double get _pendingBalanceTotal {
-    return _recentExpenses
-        .where((expense) => expense.paymentStatus != ExpensePaymentStatus.paid)
-        .fold<double>(0, (sum, expense) => sum + expense.balance);
-  }
+  Iterable<Expense> get _pendingExpenses => _expenses.where((expense) =>
+      expense.postingStatus != ExpensePostingStatus.voided &&
+      expense.paymentStatus != ExpensePaymentStatus.paid);
+
+  double get _pendingBalanceTotal =>
+      _pendingExpenses.fold(0, (sum, expense) => sum + expense.balance);
 
   PaymentMethod? get _selectedPaymentMethod {
     final selectedId = _selectedPaymentMethodId;
@@ -340,11 +398,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     _lastAutoDescription = autoGenerated ? value : null;
   }
 
-  int get _pendingExpenseCount {
-    return _recentExpenses
-        .where((expense) => expense.paymentStatus != ExpensePaymentStatus.paid)
-        .length;
-  }
+  int get _pendingExpenseCount => _pendingExpenses.length;
 
   Future<void> _loadData({bool refresh = false}) async {
     if (!mounted) return;
@@ -406,7 +460,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       setState(() {
         _accounts = allAccounts;
         _categories = categories;
-        _recentExpenses = expenses.take(6).toList(growable: false);
+        _expenses = expenses;
         _suppliers = suppliers;
         _paymentMethods = methods;
         _templates = templates;
@@ -615,6 +669,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       _appliedTemplate = template;
       _selectedCategory = category ?? _selectedCategory;
       _selectedAccount = account ?? categoryAccount ?? _selectedAccount;
+      _accountChosen |= (account ?? categoryAccount) != null;
       _selectedSupplier = supplier ?? _selectedSupplier;
       if (supplier != null) {
         _supplierController.text = supplier.name;
@@ -744,6 +799,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   void _selectCategory(ExpenseCategory category) {
     setState(() {
       _selectedCategory = category;
+      _accountChosen = true;
       if (category.defaultAccountId != null) {
         for (final account in _accounts) {
           if (account.id == category.defaultAccountId) {
@@ -901,7 +957,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _setDescriptionText('');
         _referenceController.clear();
         _expenseDate = DateTime.now();
-        _documentType = ExpenseDocumentType.invoice;
+        _documentType = ExpenseDocumentType.receipt;
+        _accountChosen = false;
         _appliedTemplate = null;
         _selectedPurchaseInvoice = null;
         _linkToPurchaseInvoice = false;
@@ -1877,6 +1934,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       _expenseDate = parsedInvoice.date ?? DateTime.now();
       if (resolvedAccount != null) {
         _selectedAccount = resolvedAccount;
+        _accountChosen = true;
       }
       if (resolvedCategory != null) {
         _selectedCategory = resolvedCategory;
@@ -1929,6 +1987,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     _documentType = ExpenseDocumentType.invoice;
     _selectedAccount = null;
     _selectedCategory = null;
+    _accountChosen = false;
+    _accountSuggested = false;
     _selectedPaymentMethodId = null;
     _selectedSupplier = null;
     _appliedTemplate = null;
@@ -2655,6 +2715,13 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
               ),
             ),
           ),
+          if (_entryWatch.check.noted case final noted?)
+            ExpenseNotedStrip(
+              noted: noted,
+              onOpen: ResponsiveViewport.usesCompactShell(context)
+                  ? null
+                  : () => context.push('/accounting/expenses/${noted.id}'),
+            ),
           _buildSubmitBar(theme),
         ],
       ),
@@ -2837,7 +2904,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                 value: _pendingExpenseCount == 0
                     ? 'Ninguno'
                     : '$_pendingExpenseCount · ${_currencyFormat.format(_pendingBalanceTotal)}',
-                accentColor: const Color(0xFFC26A12),
+                accentColor:
+                    _pendingExpenseCount == 0 ? null : const Color(0xFFC26A12),
               ),
             ),
           ],
@@ -3759,7 +3827,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                 .toList(),
             onChanged: _isSaving
                 ? null
-                : (account) => setState(() => _selectedAccount = account),
+                : (account) => setState(() {
+                      _selectedAccount = account;
+                      _accountChosen = true;
+                    }),
           ),
         ),
         const SizedBox(height: 12),

@@ -21,7 +21,9 @@ import '../../accounting/services/accounting_service.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../models/expense.dart';
 import '../models/expense_line.dart';
+import '../services/expense_entry_watch.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_noted_strip.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../../shared/services/network/operation_identity.dart';
@@ -80,6 +82,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   PaymentMethod? _selectedPaymentMethod;
   shared_supplier.Supplier? _selectedSupplier;
 
+  /// Sólo en un gasto nuevo. La cuenta que elige una persona ya no se propone.
+  ExpenseEntryWatch? _entryWatch;
+  bool _accountChosen = false;
+  bool _accountSuggested = false;
+
   final NumberFormat _currencyFormat = ChileanUtils.currencyFormat;
 
   // Calculated values
@@ -107,9 +114,56 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         }
         setState(() => _newDraftSlot = slot);
       }));
+      _entryWatch = ExpenseEntryWatch(_expenseService.checkEntry)
+        ..addListener(_handleEntryCheck);
+      for (final field in [
+        _totalController,
+        _descriptionController,
+        _referenceController,
+      ]) {
+        field.addListener(_lookAtEntry);
+      }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
   }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _lookAtEntry();
+  }
+
+  void _lookAtEntry() {
+    if (_isLoading) return;
+    _entryWatch?.look((
+      text: _descriptionController.text,
+      supplierId: _selectedSupplier?.id,
+      supplierName: _selectedSupplier?.name ?? '',
+      total: _totalPaid,
+      day: DateUtils.dateOnly(_date),
+      document: _referenceController.text.trim(),
+    ));
+  }
+
+  void _handleEntryCheck() {
+    if (!mounted) return;
+    setState(() {
+      if (_accountChosen) return;
+      final account = _expenseAccounts
+          .where((account) => account.id == _entryWatch!.check.accountId)
+          .firstOrNull;
+      if (account == null && !_accountSuggested) return;
+      _accountSuggested = account != null;
+      _selectedAccount = account ?? _defaultAccount;
+    });
+  }
+
+  Account? get _defaultAccount => _expenseAccounts.isEmpty
+      ? null
+      : _expenseAccounts.firstWhere(
+          (a) => a.code == '6801' || a.code == '680100',
+          orElse: () => _expenseAccounts.first,
+        );
 
   Future<void> _loadData() async {
     setState(() {
@@ -179,12 +233,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         // Preview expense number (doesn't increment until save)
         _expenseNumberController.text = await _previewExpenseNumber();
 
-        if (_expenseAccounts.isNotEmpty) {
-          _selectedAccount = _expenseAccounts.firstWhere(
-            (a) => a.code == '6801' || a.code == '680100',
-            orElse: () => _expenseAccounts.first,
-          );
-        }
+        _selectedAccount = _defaultAccount;
       }
 
       setState(() => _isLoading = false);
@@ -235,6 +284,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   void dispose() {
     final slot = _newDraftSlot;
     if (slot != null) DraftSlots.release(slot);
+    _entryWatch?.dispose();
     _expenseNumberController.dispose();
     _totalController.dispose();
     _notesController.dispose();
@@ -293,6 +343,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         children: [
           // Top bar with title and save button
           _buildTopBar(context),
+          if (_entryWatch?.check.noted case final noted?)
+            ExpenseNotedStrip(
+              noted: noted,
+              onOpen: () => context.push('/accounting/expenses/${noted.id}'),
+            ),
 
           // Main content - two columns
           Expanded(
@@ -1291,7 +1346,10 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     );
 
     if (selected != null) {
-      setState(() => _selectedAccount = selected);
+      setState(() {
+        _selectedAccount = selected;
+        _accountChosen = true;
+      });
     }
   }
 
