@@ -21,7 +21,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
-      "sha256": "33605c6a0043c6bc2f712c1cadacca07f1cdffa7de141caef4b0361d12fef34e"
+      "sha256": "c20baf4ada99de6ec2403f8424b8f6c1f131851814a034cbba133dd241a5e63d"
     },
     {
       "path": "lib/shared/services/android_update_service_io.dart",

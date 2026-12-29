@@ -54,7 +54,7 @@
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "ee240e85ede68ba178fad86b3fb40d2a8f6e356ab6a0900cb300c6a2d38aaa4e"
+      "sha256": "5bc99e729b2eb2f1331300770881176176ae77284050e93643aab84e7cfa3458"
     }
   ]
 }
