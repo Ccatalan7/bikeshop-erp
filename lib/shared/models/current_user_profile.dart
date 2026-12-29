@@ -196,18 +196,23 @@ class CurrentUserProfile {
       role == 'accountant' ||
       permissions['access_accounting'] == true;
 
+  /// Comprar y anotar un gasto. No abre banco, sueldos ni resultado
+  /// (`rls_purchase_tenant_ids`, 20261230110000).
+  bool get canPurchase =>
+      canAccessAccounting || permissions['access_purchases'] == true;
+
   bool get canEditSettings =>
       role == 'owner' ||
       role == 'admin' ||
       permissions['edit_settings'] == true;
 
-  /// Los mismos roles que reciben el resumen del correo.
+  /// Los mismos roles que reciben el resumen del correo. Un cajero no: ahí
+  /// llegan las cartolas (20261230100000).
   bool get canReadBusinessMail =>
       role == 'owner' ||
       role == 'admin' ||
       role == 'manager' ||
       role == 'accountant' ||
-      role == 'cashier' ||
       permissions['read_mail'] == true;
 
   /// Cobrar y contar la caja del mostrador.

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../access/erp_access.dart';
 import '../utils/row_search.dart';
 import '../../modules/accounting/models/account.dart';
 import '../../modules/accounting/models/expense.dart';
@@ -23,6 +24,7 @@ import '../../modules/purchases/models/purchase_invoice.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../models/payment_method.dart';
 import '../models/supplier.dart' as shared_supplier;
+import '../services/current_user_profile_service.dart';
 import '../services/number_generation_service.dart';
 import '../services/ocr_file_handoff_service.dart';
 import '../services/payment_method_service.dart';
@@ -302,6 +304,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
           .matches([...supplier.identityNames, supplier.rut, supplier.phone]);
     }).take(6);
   }
+
+  bool get _keepsTheBooks => erpCan(
+      context.read<CurrentUserProfileService?>()?.profile,
+      ErpAccess.accounting);
 
   Iterable<Expense> get _recentExpenses => _expenses.take(6);
 
@@ -2638,13 +2644,15 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
             accentColor: theme.colorScheme.primary,
             onTap: () => context.push('/accounting/expenses'),
           ),
-          const SizedBox(height: 10),
-          _RailButton(
-            icon: Icons.sell_outlined,
-            tooltip: 'Categorías de gastos',
-            accentColor: const Color(0xFFFF8F00),
-            onTap: () => context.push('/accounting/expense-categories'),
-          ),
+          if (_keepsTheBooks) ...[
+            const SizedBox(height: 10),
+            _RailButton(
+              icon: Icons.sell_outlined,
+              tooltip: 'Categorías de gastos',
+              accentColor: const Color(0xFFFF8F00),
+              onTap: () => context.push('/accounting/expense-categories'),
+            ),
+          ],
           const Spacer(),
           _RailButton(
             icon: _isExpanded
@@ -2705,8 +2713,12 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(theme),
-                  const SizedBox(height: 14),
-                  _buildStats(theme),
+                  // Las cifras son del taller entero. Quien compra sin llevar la
+                  // contabilidad ve sus gastos, y sumarlos aquí diría otra cosa.
+                  if (_keepsTheBooks) ...[
+                    const SizedBox(height: 14),
+                    _buildStats(theme),
+                  ],
                   const SizedBox(height: 22),
                   _buildFormCard(theme),
                   const SizedBox(height: 26),
@@ -2718,9 +2730,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
           if (_entryWatch.check.noted case final noted?)
             ExpenseNotedStrip(
               noted: noted,
-              onOpen: ResponsiveViewport.usesCompactShell(context)
-                  ? null
-                  : () => context.push('/accounting/expenses/${noted.id}'),
+              onOpen:
+                  ResponsiveViewport.usesCompactShell(context) || !noted.opens
+                      ? null
+                      : () => context.push('/accounting/expenses/${noted.id}'),
             ),
           _buildSubmitBar(theme),
         ],
@@ -3033,7 +3046,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
           )
-        else
+        else if (_keepsTheBooks || appliedTemplate != null)
           PopupMenuButton<String>(
             enabled: !_isSaving,
             tooltip: 'Opciones de plantilla',
@@ -3054,7 +3067,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
               }
             },
             itemBuilder: (context) => [
-              if (appliedTemplate == null)
+              if (appliedTemplate == null) ...[
                 const PopupMenuItem(
                   value: 'save',
                   child: ListTile(
@@ -3063,15 +3076,16 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                     title: Text('Guardar esta captura'),
                   ),
                 )
-              else ...[
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.edit_outlined),
-                    title: Text('Editar plantilla'),
+              ] else ...[
+                if (_keepsTheBooks)
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.edit_outlined),
+                      title: Text('Editar plantilla'),
+                    ),
                   ),
-                ),
                 const PopupMenuItem(
                   value: 'clear',
                   child: ListTile(
@@ -3080,14 +3094,15 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                     title: Text('Dejar de usarla'),
                   ),
                 ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.delete_outline_rounded),
-                    title: Text('Eliminar plantilla'),
+                if (_keepsTheBooks)
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.delete_outline_rounded),
+                      title: Text('Eliminar plantilla'),
+                    ),
                   ),
-                ),
               ],
             ],
             icon: const Icon(Icons.more_horiz_rounded),
@@ -3746,8 +3761,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _buildQuickOcrDropZone(theme),
         const SizedBox(height: 10),
         _buildDocumentTypeSelector(theme),
-        const SizedBox(height: 10),
-        _buildSmartTemplates(theme),
+        if (_keepsTheBooks || _templates.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildSmartTemplates(theme),
+        ],
         const SizedBox(height: 26),
         _buildSectionHeading(
           theme,

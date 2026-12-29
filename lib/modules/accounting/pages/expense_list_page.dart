@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/access/erp_access.dart';
+import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -13,6 +15,7 @@ import '../models/expense_category.dart';
 import '../models/expense_link.dart';
 import '../models/expense_line.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_ownership.dart';
 
 class ExpenseListPage extends StatefulWidget {
   const ExpenseListPage({super.key});
@@ -246,8 +249,12 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
     }
   }
 
+  bool get _keepsTheBooks => erpCan(
+      context.read<CurrentUserProfileService?>()?.profile,
+      ErpAccess.accounting);
+
   Future<void> _editExpense(Expense expense) async {
-    if (expense.id == null) return;
+    if (expense.id == null || !expenseIsMineToChange(context, expense)) return;
 
     final changed =
         await context.push<bool>('/accounting/expenses/${expense.id}/edit');
@@ -257,7 +264,7 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
   }
 
   Future<void> _confirmDeleteExpense(Expense expense) async {
-    if (expense.id == null) return;
+    if (expense.id == null || !expenseIsMineToChange(context, expense)) return;
 
     List<ExpenseLink> links = const [];
     try {
@@ -649,12 +656,15 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
                 onPressed: _isLoading ? null : () => _loadData(refresh: true),
                 icon: const Icon(Icons.refresh_rounded),
               ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: 'Categorías',
-                onPressed: () => context.push('/accounting/expense-categories'),
-                icon: const Icon(Icons.sell_outlined),
-              ),
+              if (_keepsTheBooks) ...[
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Categorías',
+                  onPressed: () =>
+                      context.push('/accounting/expense-categories'),
+                  icon: const Icon(Icons.sell_outlined),
+                ),
+              ],
               const SizedBox(width: 8),
               AppButton(
                 text: isMobile ? 'Nuevo' : 'Nuevo gasto',
@@ -755,12 +765,14 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
             onPressed: _isLoading ? null : () => _loadData(refresh: true),
             icon: const Icon(Icons.refresh_rounded),
           ),
-          const SizedBox(width: 12),
-          IconButton.filledTonal(
-            tooltip: 'Categorías',
-            onPressed: () => context.push('/accounting/expense-categories'),
-            icon: const Icon(Icons.sell_outlined),
-          ),
+          if (_keepsTheBooks) ...[
+            const SizedBox(width: 12),
+            IconButton.filledTonal(
+              tooltip: 'Categorías',
+              onPressed: () => context.push('/accounting/expense-categories'),
+              icon: const Icon(Icons.sell_outlined),
+            ),
+          ],
           const SizedBox(width: 12),
           AppButton(
             text: 'Nuevo gasto',

@@ -15,14 +15,15 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select pg_temp.id(u.n), 'authenticated', 'authenticated', 'persona' || u.n || '-permisos@example.invalid', '', now(),
        '{"account_type": "erp_staff"}', '{}', now(), now()
-  from (values (11), (12), (13), (14), (15)) u(n);
-delete from public.user_profiles where user_id in (select pg_temp.id(n) from generate_series(11, 15) n);
+  from (values (11), (12), (13), (14), (15), (16)) u(n);
+delete from public.user_profiles where user_id in (select pg_temp.id(n) from generate_series(11, 16) n);
 insert into public.user_profiles (user_id, tenant_id, role, permissions, is_active) values
   (pg_temp.id(11), pg_temp.id(1), 'admin', '{}', true),
   (pg_temp.id(12), pg_temp.id(1), 'mechanic', '{"access_pos": true}', true),
   (pg_temp.id(13), pg_temp.id(1), 'mechanic', '{"access_accounting": true}', true),
   (pg_temp.id(14), pg_temp.id(1), 'mechanic', '{"edit_settings": true, "edit_prices": true, "delete_invoices": true}', true),
-  (pg_temp.id(15), pg_temp.id(1), 'cashier', '{"access_pos": true}', true);
+  (pg_temp.id(15), pg_temp.id(1), 'cashier', '{"access_pos": true}', true),
+  (pg_temp.id(16), pg_temp.id(1), 'cashier', '{"access_pos": true, "read_mail": true}', true);
 
 create function pg_temp.as_user(p_n integer) returns void language sql as $$
   select set_config('request.jwt.claims', case when p_n is null then '{}' else json_build_object('sub', pg_temp.id(p_n), 'role', 'authenticated')::text end, true),
@@ -62,7 +63,8 @@ select is(pg_temp.attempt(12, 'select 1 from public.accounts'), '0', 'el mecáni
 select is(pg_temp.attempt(13, 'select 1 from public.accounts where id = pg_temp.id(21)'), '1', 'con «Acceso contable», un mecánico la ve');
 select is(pg_temp.attempt(12, $$insert into public.expenses (tenant_id, expense_number) values (pg_temp.id(1), 'PERM-1')$$), '42501', 'ni anota un gasto');
 select is(pg_temp.attempt(12, 'select 1 from public.mail_mailboxes'), '0', 'el correo del negocio tampoco');
-select is(pg_temp.attempt(15, 'select 1 from public.mail_mailboxes'), '1', 'que un cajero sigue leyendo');
+select is(pg_temp.attempt(15, 'select 1 from public.mail_mailboxes'), '0', 'ni un cajero por su rol: ahí llegan las cartolas (20261230100000)');
+select is(pg_temp.attempt(16, 'select 1 from public.mail_mailboxes'), '1', 'con el permiso de correo, sí');
 
 -- Toda tabla de estas familias pide su permiso: una nueva no queda afuera por olvido.
 select is((select string_agg(c.relname, ', ' order by c.relname)
@@ -74,7 +76,7 @@ select is((select string_agg(c.relname, ', ' order by c.relname)
               and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive and p.polcmd in ('r', '*')
                              and pg_get_expr(p.polqual, p.polrelid) !~ 'rls_(accounting|payroll|hr)')
               and not exists (select 1 from pg_policy p where p.polrelid = c.oid and not p.polpermissive
-                                 and p.polname in ('needs_accounting', 'needs_mail', 'needs_users'))),
+                                 and p.polname in ('needs_accounting', 'needs_purchases', 'needs_mail', 'needs_users'))),
   null, 'toda tabla de contabilidad, compras, nómina y correo pide su permiso');
 
 -- 2. Los ajustes se leen y no se cambian. El cambio avisa, no se pierde callado.
@@ -88,24 +90,25 @@ select is(pg_temp.attempt(12, $$insert into public.company_bank_accounts (tenant
 -- 3. Las funciones: sin el permiso, 42501; con él, llegan a su propia revisión.
 create temp table guarded (routine text primary key, call text not null, answer text not null, reader integer not null);
 insert into guarded values
-  ('save_expense_aggregate', $$select public.save_expense_aggregate('k', null, null, '{}')$$, 'accounting_access_required', 13),
-  ('rebuild_expense_journal_entry', $$select public.rebuild_expense_journal_entry(gen_random_uuid())$$, 'accounting_access_required', 13),
-  ('get_expense_aggregate_save_operation', $$select public.get_expense_aggregate_save_operation('k')$$, 'accounting_access_required', 13),
+  ('save_expense_aggregate', $$select public.save_expense_aggregate('k', null, null, '{}')$$, 'purchases_access_required', 13),
+  ('rebuild_expense_journal_entry', $$select public.rebuild_expense_journal_entry(gen_random_uuid())$$, 'purchases_access_required', 13),
+  ('get_expense_aggregate_save_operation', $$select public.get_expense_aggregate_save_operation('k')$$, 'purchases_access_required', 13),
   ('confirm_online_order_payment', $$select public.confirm_online_order_payment(gen_random_uuid(), 'x', now())$$, 'accounting_access_required', 13),
   ('day_close_v1', $$select public.day_close_v1(null)$$, 'accounting_access_required', 13),
-  ('void_purchase_goods_receipt', $$select public.void_purchase_goods_receipt(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
-  ('create_purchase_supplier_return', $$select public.create_purchase_supplier_return(gen_random_uuid(), '[]', now(), 'x', null, null, 'k')$$, 'accounting_access_required', 13),
-  ('void_purchase_supplier_return', $$select public.void_purchase_supplier_return(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
+  ('void_purchase_goods_receipt', $$select public.void_purchase_goods_receipt(gen_random_uuid(), 'x', 'k')$$, 'purchases_access_required', 13),
+  ('create_purchase_supplier_return', $$select public.create_purchase_supplier_return(gen_random_uuid(), '[]', now(), 'x', null, null, 'k')$$, 'purchases_access_required', 13),
+  ('void_purchase_supplier_return', $$select public.void_purchase_supplier_return(gen_random_uuid(), 'x', 'k')$$, 'purchases_access_required', 13),
   ('void_purchase_credit_note', $$select public.void_purchase_credit_note(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
+  ('create_purchase_supplier_refund', $$select public.create_purchase_supplier_refund(gen_random_uuid(), now(), gen_random_uuid(), 1, 'x', 'x', 'k')$$, 'accounting_access_required', 13),
   ('void_purchase_supplier_refund', $$select public.void_purchase_supplier_refund(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
   ('void_purchase_receipt_documented_loss', $$select public.void_purchase_receipt_documented_loss(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
   ('void_sales_return_quarantine_resolution', $$select public.void_sales_return_quarantine_resolution(gen_random_uuid(), 'x', 'k')$$, 'accounting_access_required', 13),
   ('save_online_shipping_zones', $$select public.save_online_shipping_zones('[]')$$, 'settings_access_required', 14),
   ('save_online_shipping_bike_categories_v1', $$select public.save_online_shipping_bike_categories_v1('{}')$$, 'settings_access_required', 14),
   ('set_online_order_test_flag', $$select public.set_online_order_test_flag(gen_random_uuid(), true, 1, 'k')$$, 'settings_access_required', 14),
-  ('mail_inbox_v2', $$select public.mail_inbox_v2(null, null, null, 10, null, null)$$, 'mail_forbidden', 15),
-  ('mail_counts_v2', $$select public.mail_counts_v2(null)$$, 'mail_forbidden', 15),
-  ('mail_recipient_directory_v1', $$select public.mail_recipient_directory_v1()$$, 'mail_forbidden', 15);
+  ('mail_inbox_v2', $$select public.mail_inbox_v2(null, null, null, 10, null, null)$$, 'mail_forbidden', 16),
+  ('mail_counts_v2', $$select public.mail_counts_v2(null)$$, 'mail_forbidden', 16),
+  ('mail_recipient_directory_v1', $$select public.mail_recipient_directory_v1()$$, 'mail_forbidden', 16);
 
 select is((select string_agg(routine, ', ' order by routine) from guarded where pg_temp.attempt(12, call) <> '42501 ' || answer), null,
   'ninguna de estas funciones atiende a quien no tiene el permiso');
@@ -113,6 +116,20 @@ select is((select string_agg(routine, ', ' order by routine) from guarded where 
   'y todas atienden a quien lo tiene');
 select is((select string_agg(routine, ', ' order by routine) from guarded where pg_temp.attempt(11, call) like '42501 %'), null,
   'al administrador también');
+
+-- Lo mismo responde a la función que trae un correo entero o un adjunto (`mail-sync`).
+create function pg_temp.reads_mail(p_who integer) returns boolean language plpgsql as $$
+declare v boolean;
+begin
+  perform pg_temp.as_user(p_who);
+  set local role authenticated;
+  v := public.mail_can_read_v1();
+  reset role;
+  perform pg_temp.as_user(null);
+  return v;
+end $$;
+select is((select array_agg(pg_temp.reads_mail(n) order by n) from generate_series(11, 16) n), array[true, false, false, false, false, true],
+  'el administrador y quien tiene el permiso de correo; «Acceso contable» solo no lo abre');
 
 -- La caja del mostrador es de quien cobra; el mecánico 14 no tiene ese permiso.
 select is(pg_temp.attempt(12, 'select public.list_cash_counts_v1(1)'), '1', 'quien cobra ve la caja');
@@ -165,6 +182,24 @@ select is((select array_agg(k order by k) from unnest(pg_temp.home_keys(11)) k w
         'mechanicCostUsed', 'paidMechanicCost', 'pendingMechanicCost'],
   'al mecánico le faltan esas siete cifras y ninguna otra');
 
+-- Lo que en «Hoy» es del dueño, en un taller que no lo tiene anotado, es de quien lleva la contabilidad.
+insert into public.month_closings (tenant_id, month, figures)
+values (pg_temp.id(1), (date_trunc('month', now() at time zone 'America/Santiago') - interval '1 month')::date, '{"result": 123456}');
+create function pg_temp.today_kinds(p_who integer) returns text language plpgsql as $$
+declare v text;
+begin
+  perform pg_temp.as_user(p_who);
+  set local role authenticated;
+  select string_agg(distinct item->>'kind', ', ' order by item->>'kind') into v
+    from jsonb_array_elements(public.agent_today_v1()->'items') item where item->>'audience' = 'owner';
+  reset role;
+  perform pg_temp.as_user(null);
+  return v;
+end $$;
+select is(pg_temp.today_kinds(12), null, 'el mecánico no recibe cómo cerró el mes');
+select is(pg_temp.today_kinds(15), null, 'el cajero tampoco');
+select is(pg_temp.today_kinds(13), 'month_review', 'quien lleva la contabilidad, sí');
+
 -- 5. Un aviso lo ve quien puede abrir la pantalla a la que lleva.
 insert into public.erp_notifications (id, tenant_id, type, title, route, recipient_user_id) values
   (pg_temp.id(31), pg_temp.id(1), 'mechanic_job_created', 'Trabajo', '/taller/pegas?job=x', null),
@@ -195,8 +230,8 @@ select results_eq(
       ('/accounting'), ('/accounting/expenses/x'), ('/purchases?x=1'), ('/hr/payroll'), ('/hr/planning'), ('/settings/users'),
       ('/settings/meta'), ('/website/orders?order=x'), ('/website'), ('/purchases/box/x'), ('/mail/bandeja'), ('/taller/claude'), ('/taller/pegas/x'),
       ('/sales/invoices/x'), ('/sales/payments'), ('/reportes/x'), (null)) r(route)$$,
-  $$values ('/accounting', 'accounting'), ('/accounting/expenses/x', 'accounting'), ('/purchases?x=1', 'accounting'), ('/hr/payroll', 'accounting'),
-      ('/hr/planning', 'users'), ('/settings/users', 'users'), ('/settings/meta', 'settings'), ('/website/orders?order=x', 'accounting'),
+  $$values ('/accounting', 'accounting'), ('/accounting/expenses/x', 'accounting'), ('/purchases?x=1', 'purchases'), ('/hr/payroll', 'accounting'),
+      ('/hr/planning', 'users'), ('/settings/users', 'users'), ('/settings/meta', 'settings'), ('/website/orders?order=x', null),
       ('/website', 'settings'), ('/purchases/box/x', null), ('/mail/bandeja', 'mail'), ('/taller/claude', 'settings'), ('/taller/pegas/x', null),
       ('/sales/invoices/x', null), ('/sales/payments', 'accounting'), ('/reportes/x', null), (null, null)$$,
   'cada pantalla dice su permiso');

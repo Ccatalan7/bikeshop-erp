@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'tenant_service.dart';
+import '../access/erp_permissions.dart';
 import '../utils/auth_input_validation.dart';
 
 enum EmployeeErpLinkState {
@@ -593,7 +594,7 @@ class UserManagementService {
     final result = await inviteInternalUser(
       email: email,
       role: role,
-      permissions: permissions ?? _getDefaultPermissions(role),
+      permissions: permissions ?? erpPermissionsForRole(role),
       name: name,
       employeeId: employeeId,
     );
@@ -890,57 +891,5 @@ class UserManagementService {
 
   Future<void> _invokeAdminVoid(Map<String, dynamic> body) async {
     await _invokeAdmin<Map<String, dynamic>>(body);
-  }
-
-  Map<String, bool> _getDefaultPermissions(String role) {
-    switch (role) {
-      case 'admin':
-      case 'manager':
-        return {
-          'access_pos': true,
-          'create_invoices': true,
-          'edit_prices': true,
-          'delete_invoices': true,
-          'access_accounting': true,
-          'manage_users': true,
-          'can_manage_supplier_credentials': true,
-          'edit_settings': true,
-        };
-      case 'cashier':
-        return {
-          'access_pos': true,
-          'create_invoices': true,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': false,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-      case 'mechanic':
-        return {
-          'access_pos': false,
-          'create_invoices': false,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': false,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-      case 'accountant':
-        return {
-          'access_pos': false,
-          'create_invoices': false,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': true,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-      default:
-        return {};
-    }
   }
 }

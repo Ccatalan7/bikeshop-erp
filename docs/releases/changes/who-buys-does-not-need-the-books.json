@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "id": "who-buys-does-not-need-the-books",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "settings",
+  "title": "Una cuenta puede comprar sin ver sueldos ni banco",
+  "summary": "En Usuarios y roles está «Compras y gastos». Antes, para comprar había que dar «Acceso contable», que abre también las nóminas, el banco y el resultado del mes.",
+  "items": [
+    "Compra, ingresa lo que llega y anota pagos y gastos. De los gastos ve los suyos y los fletes; de la plata, cuánto queda para comprar en la semana.",
+    "Un pedido de la web lo prepara cualquiera del equipo. Confirmar o devolver su pago sigue siendo de quien tiene «Acceso contable».",
+    "En Pedidos online, «Todos» ya no sale cortado al lado del buscador."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "2d3237c087e6627ececef53302c5635b65506e4f2bcf20cb43bbb391f7fa38bd"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "af0024a817fb8a67698393ace4e5a3efb975ecc8ec7f70900d067887c00b3ed2"
+    },
+    {
+      "path": "lib/modules/accounting/models/expense_entry_check.dart",
+      "sha256": "c277da8c3a4b9713b3e96bd78f71e07fa6b8675759e93d4c178bec40aa14d6c9"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_detail_page.dart",
+      "sha256": "d94a0fa83dd4627870979182c34ebb1550432e121270abbe52013fa9aa184491"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "6ae6114e0d693778a26e30075d79b1ac56681e65d71cc2cb917c359fd834dfa9"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "d9b3abc0fd17ec962930bcb196faadb36950bf016e3ef4bcb6c3423a277187d1"
+    },
+    {
+      "path": "lib/modules/accounting/services/cash_ahead_service.dart",
+      "sha256": "1dedd2d171ccd51ba3a78261060fda472a4e643c9f5eb571b5cb1be106309696"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_service.dart",
+      "sha256": "8692e5b38a1b5b2534e570389defd1fdfc9e304d3451d2a38b2106fa6975940a"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_ownership.dart",
+      "sha256": "f4bd915f4e93720a842f7c4e120908a8733420629e1e18835806f7e001824f1a"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "43f7ec65b08da000205801efc76d93ce83368af1771fb3d1aa43a7401df55ae3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "6532425b30724d338e7eb00ebf56c94879d21bbdf84a74e0dda9f3e52e6cd518"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "c20baf4ada99de6ec2403f8424b8f6c1f131851814a034cbba133dd241a5e63d"
+    },
+    {
+      "path": "lib/modules/settings/pages/user_management_page.dart",
+      "sha256": "993f0cb9cadbdf812c1c925849ad9f414c56c5e8deb44eb4033424301cd44b81"
+    },
+    {
+      "path": "lib/modules/settings/widgets/user_edit_dialog.dart",
+      "sha256": "e3850b75c3eb8c64b189d78351f54c4b3e957cf838120edd4e72655aeff56f43"
+    },
+    {
+      "path": "lib/modules/settings/widgets/user_invite_dialog.dart",
+      "sha256": "6c1f66ac6bbb8cb487b753e0b44a6f4dcb667be66520584fcbf9c902b4359579"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "84fc31c4f4ae44480ff5b007af01fd02bf72e86ae3e69fddde92a3e753e4a7ff"
+    },
+    {
+      "path": "lib/shared/access/erp_access.dart",
+      "sha256": "e582e3895aa874c097bb15b01002470fac770e611963396906847ad8c92f1d68"
+    },
+    {
+      "path": "lib/shared/access/erp_permissions.dart",
+      "sha256": "d7b9bf94b7859165e90ecb0762e93eff92221f13a55bf4658f50f9c9f2c2d60f"
+    },
+    {
+      "path": "lib/shared/models/current_user_profile.dart",
+      "sha256": "9996c1fa4dfd4303023a9854995c038e87604741d82ee6a544f8c7b91d5c4701"
+    },
+    {
+      "path": "lib/shared/pages/my_profile_page.dart",
+      "sha256": "a8167665a26387ce2926409b13d83083888a4227c61c9b106e974955b3503537"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "5bc99e729b2eb2f1331300770881176176ae77284050e93643aab84e7cfa3458"
+    },
+    {
+      "path": "lib/shared/services/user_management_service.dart",
+      "sha256": "51f7d4c4166f8cde4c5261f0df40b7ee6e29cec882e31f44f61513b385d60fe6"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "32c6c412e53748528b4d40c79b611bb661c40d29d4f358f1397bf7e5beaef64e"
+    },
+    {
+      "path": "lib/shared/widgets/toolbar_tool_presentation.dart",
+      "sha256": "cc88c94c357eeff381fa595d512cd2202ca19c86cf52149516752f42f557a531"
+    }
+  ]
+}

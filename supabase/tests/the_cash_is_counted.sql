@@ -17,12 +17,14 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
 select v.id::uuid, 'authenticated', 'authenticated', v.mail, '', now(), '{"account_type":"erp_staff"}', jsonb_build_object('full_name', v.name), now(), now()
   from (values ('ca5a0000-0000-4000-8000-000000000091', 'meson-caja@example.invalid', 'Mesón Prueba'),
                ('ca5a0000-0000-4000-8000-000000000092', 'duena-caja@example.invalid', 'Dueña Prueba'),
-               ('ca5a0000-0000-4000-8000-000000000093', 'vecino-caja@example.invalid', 'Vecino Prueba')) v(id, mail, name);
+               ('ca5a0000-0000-4000-8000-000000000093', 'vecino-caja@example.invalid', 'Vecino Prueba'),
+               ('ca5a0000-0000-4000-8000-000000000094', 'cajero-caja@example.invalid', 'Cajero Prueba')) v(id, mail, name);
 delete from public.user_profiles where user_id::text like 'ca5a0000-0000-4000-8000-00000000009%';
 insert into public.user_profiles (user_id, tenant_id, role, permissions, is_active) values
   ('ca5a0000-0000-4000-8000-000000000091', 'ca5a0000-0000-4000-8000-000000000001', 'admin', '{"access_accounting":true}', true),
   ('ca5a0000-0000-4000-8000-000000000092', 'ca5a0000-0000-4000-8000-000000000001', 'admin', '{"access_accounting":true}', true),
-  ('ca5a0000-0000-4000-8000-000000000093', 'ca5a0000-0000-4000-8000-000000000002', 'admin', '{"access_accounting":true}', true);
+  ('ca5a0000-0000-4000-8000-000000000093', 'ca5a0000-0000-4000-8000-000000000002', 'admin', '{"access_accounting":true}', true),
+  ('ca5a0000-0000-4000-8000-000000000094', 'ca5a0000-0000-4000-8000-000000000001', 'cashier', '{"access_pos":true}', true);
 insert into public.company_settings (tenant_id, key, value) values
   ('ca5a0000-0000-4000-8000-000000000001', 'agent_today_owner', 'ca5a0000-0000-4000-8000-000000000092');
 insert into public.website_settings (tenant_id, key, value)
@@ -180,6 +182,18 @@ select is(pg_temp.saldo('6205'), 2500::bigint, 'la compra chica, en su cuenta');
 select is((select amount::bigint from public.employee_advances where tenant_id = 'ca5a0000-0000-4000-8000-000000000001'), 5000::bigint,
   'el adelanto se descuenta en el próximo sueldo');
 select is((select c->>'by' from conteo), 'Mesón Prueba', 'dice quién contó');
+
+-- Quien cobra y no lleva los sueldos ve el monto que salió y no a quién se le pagó (20261230100000).
+create temp table salidas on commit drop as select 'x'::text as quien, '{}'::jsonb as fila where false;
+insert into salidas select 'mesón', item from jsonb_array_elements(public.list_cash_counts_v1(5)->'counts') n, jsonb_array_elements(n->'items') item where item->>'kind' = 'wage';
+select pg_temp.entra('ca5a0000-0000-4000-8000-000000000094');
+insert into salidas select 'cajero', item from jsonb_array_elements(public.list_cash_counts_v1(5)->'counts') n, jsonb_array_elements(n->'items') item where item->>'kind' = 'wage';
+insert into salidas select 'cajero al contar', item from jsonb_array_elements(public.cash_count_context_v1()->'last'->'items') item where item->>'kind' = 'wage';
+select ok((select fila::text like '%Bruno%' from salidas where quien = 'mesón'), 'quien lleva los sueldos ve a quién');
+select is((select jsonb_agg(jsonb_build_object('q', quien, 't', fila->>'title', 'a', fila->'amount') order by quien) from salidas where quien <> 'mesón'),
+  '[{"q":"cajero","t":"Pago al equipo","a":-5000},{"q":"cajero al contar","t":"Pago al equipo","a":-5000}]'::jsonb, 'quien cobra, sólo cuánto');
+select ok((select bool_and(fila::text !~ 'Bruno|ca5a0000-0000-4000-8000-000000000071') from salidas where quien <> 'mesón'), 'sin nombre ni ficha');
+select pg_temp.entra('ca5a0000-0000-4000-8000-000000000091');
 
 -- El mismo envío otra vez, y la misma clave con otra cosa.
 select is(

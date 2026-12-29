@@ -137,7 +137,7 @@ select is(pg_temp.mira('almuerzo', null, 'Pedro Prueba', 5000, '2026-12-20')->>'
 select is(pg_temp.mira('Flete', (select flete from ids), 'Fletes Prueba', 13150, '2026-12-16')->'noted'->>'id',
   (select flete::text from hechos), 'el gasto que ya está se avisa');
 select is(pg_temp.mira('Flete', null, 'fletes prueba', 13150, '2026-12-18')->'noted', jsonb_build_object(
-    'id', (select flete from hechos), 'number', (select expense_number from public.expenses where id = (select flete from hechos)),
+    'id', (select flete from hechos), 'opens', true, 'number', (select expense_number from public.expenses where id = (select flete from hechos)),
     'total', 13150, 'issued_on', '2026-12-16', 'supplier', 'Fletes Prueba', 'text', 'flete de un proveedor'),
   'con el nombre a mano y dos días después, y dice cuál es');
 select is(pg_temp.mira('Flete', (select flete from ids), 'Fletes Prueba', 13150, '2026-12-19')->'noted', 'null'::jsonb,

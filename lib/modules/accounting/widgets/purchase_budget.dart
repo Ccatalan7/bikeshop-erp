@@ -10,7 +10,8 @@ import '../services/cash_count_service.dart';
 import 'cash_ahead_view.dart';
 
 /// Si un pedido alcanza, con la misma cuenta de Contabilidad › Disponible. Quien
-/// no lleva la contabilidad no lo ve, y si no carga, no estorba.
+/// compra sin llevar la contabilidad ve cuánto queda, y no de dónde sale; quien
+/// no compra no lo ve, y si no carga, no estorba.
 class PurchaseBudget extends StatefulWidget {
   const PurchaseBudget({
     super.key,
@@ -64,7 +65,7 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
   Future<void> _read() async {
     final request = ++_request;
     try {
-      final ahead = await _service.load();
+      final ahead = await _service.loadForBuying();
       if (mounted && request == _request) setState(() => _ahead = ahead);
     } catch (error) {
       if (mounted && request == _request) setState(() => _ahead = null);
@@ -85,10 +86,10 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
       padding: widget.padding,
       child: AISurface(
         child: Semantics(
-          button: true,
+          button: !ahead.onlyBudget,
           child: InkWell(
             key: const ValueKey('purchase-budget'),
-            onTap: widget.onOpen,
+            onTap: ahead.onlyBudget ? null : widget.onOpen,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(15, 11, 15, 13),
               child: AheadBudgetSummary(

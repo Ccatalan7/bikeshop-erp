@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../shared/access/erp_permissions.dart';
 import '../../../shared/utils/row_search.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -67,24 +68,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
     'mechanic': 'Mecánico',
     'accountant': 'Contador',
   };
-
-  static const _permissionOptions = <_PermissionOption>[
-    _PermissionOption('access_pos', 'Acceso a POS', Icons.point_of_sale),
-    _PermissionOption('create_invoices', 'Crear facturas', Icons.receipt_long),
-    _PermissionOption('edit_prices', 'Editar precios', Icons.sell_outlined),
-    _PermissionOption(
-        'delete_invoices', 'Eliminar facturas', Icons.delete_outline),
-    _PermissionOption(
-        'access_accounting', 'Acceso contable', Icons.account_balance),
-    _PermissionOption(
-        'manage_users', 'Gestionar usuarios', Icons.manage_accounts),
-    _PermissionOption(
-      'can_manage_supplier_credentials',
-      'Credenciales de proveedores',
-      Icons.key_outlined,
-    ),
-    _PermissionOption('edit_settings', 'Editar configuración', Icons.tune),
-  ];
 
   @override
   void initState() {
@@ -804,7 +787,9 @@ class _UserManagementPageState extends State<UserManagementPage> {
     required bool showingCompactDetail,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
+    // Un `Container` deja al contenido dentro del borde. Con `DecoratedBox`
+    // las filas, que son opacas, tapaban el borde de la izquierda.
+    return Container(
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(isDesktop ? 18 : 14),
@@ -1619,7 +1604,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
                   ),
               ],
             ),
-            _permissionsPreview(context, user['permissions']),
+            _permissionsPreview(
+              context,
+              user['role']?.toString(),
+              user['permissions'],
+            ),
           ],
         ),
         if (!isSelf && !isPrincipalOwner)
@@ -1916,7 +1905,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
                             _userService.resendInternalInvitation(invitationId),
                       ),
             ),
-            _permissionsPreview(context, invitation['permissions']),
+            _permissionsPreview(
+              context,
+              invitation['role']?.toString(),
+              invitation['permissions'],
+            ),
           ],
         ),
         _dangerAction(
@@ -2200,11 +2193,15 @@ class _UserManagementPageState extends State<UserManagementPage> {
     );
   }
 
-  Widget _permissionsPreview(BuildContext context, dynamic permissionsData) {
+  Widget _permissionsPreview(
+    BuildContext context,
+    String? role,
+    dynamic permissionsData,
+  ) {
     final permissions =
         Map<String, dynamic>.from(permissionsData as Map? ?? {});
-    final enabledCount = _permissionOptions
-        .where((option) => permissions[option.key] == true)
+    final enabledCount = ErpPermission.values
+        .where((option) => option.isOn(role, permissions))
         .length;
     final colorScheme = Theme.of(context).colorScheme;
     return Theme(
@@ -2217,13 +2214,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
         minTileHeight: 48,
         title: const Text('Permisos operativos'),
         subtitle: Text(
-          '$enabledCount de ${_permissionOptions.length} habilitados',
+          '$enabledCount de ${ErpPermission.values.length} habilitados',
         ),
         children: [
-          for (final option in _permissionOptions)
+          for (final option in ErpPermission.values)
             Builder(
               builder: (context) {
-                final enabled = permissions[option.key] == true;
+                final enabled = option.isOn(role, permissions);
                 return ListTile(
                   minTileHeight: 48,
                   contentPadding: EdgeInsets.zero,
@@ -2402,7 +2399,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final nameController = TextEditingController();
     final emailFocusNode = FocusNode();
     var selectedRole = 'cashier';
-    var permissions = _permissionsForRole(selectedRole);
+    var permissions = erpPermissionsForRole(selectedRole);
     var selectedEmployeeKey = _noEmployeeSelection;
     EmployeeAccessState? selectedEmployee;
     String? previousEmailPrefill;
@@ -2690,12 +2687,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
                             if (value == null) return;
                             setDialogState(() {
                               selectedRole = value;
-                              permissions = _permissionsForRole(value);
+                              permissions = erpPermissionsForRole(value);
                             });
                           },
                         ),
                         const SizedBox(height: 18),
-                        _permissionEditor(permissions, setDialogState),
+                        _permissionEditor(
+                            selectedRole, permissions, setDialogState),
                         if (invitationError != null) ...[
                           const SizedBox(height: 12),
                           Align(
@@ -3134,7 +3132,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     }
     var selectedRole = user['role']?.toString() ?? 'cashier';
     var permissions = Map<String, bool>.from(
-        user['permissions'] as Map? ?? _permissionsForRole(selectedRole));
+        user['permissions'] as Map? ?? erpPermissionsForRole(selectedRole));
 
     await showDialog<void>(
       context: context,
@@ -3161,12 +3159,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
                         if (value == null) return;
                         setDialogState(() {
                           selectedRole = value;
-                          permissions = _permissionsForRole(value);
+                          permissions = erpPermissionsForRole(value);
                         });
                       },
                     ),
                     const SizedBox(height: 18),
-                    _permissionEditor(permissions, setDialogState),
+                    _permissionEditor(
+                        selectedRole, permissions, setDialogState),
                   ],
                 ),
               ),
@@ -3415,6 +3414,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Widget _permissionEditor(
+    String role,
     Map<String, bool> permissions,
     void Function(void Function()) setDialogState,
   ) {
@@ -3427,13 +3427,17 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 .titleSmall
                 ?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        for (final option in _permissionOptions)
+        for (final option in ErpPermission.values)
           CheckboxListTile(
+            key: ValueKey('permission-${option.key}'),
             dense: true,
             contentPadding: EdgeInsets.zero,
-            value: permissions[option.key] ?? false,
-            onChanged: (value) =>
-                setDialogState(() => permissions[option.key] = value ?? false),
+            value: option.isOn(role, permissions),
+            // Lo que ya trae el rol o la contabilidad no se saca por separado.
+            onChanged: option.comesWith(role, permissions)
+                ? null
+                : (value) => setDialogState(
+                    () => permissions[option.key] = value ?? false),
             title: Row(
               children: [
                 Icon(option.icon, size: 18),
@@ -3591,57 +3595,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
     return 'Cuenta cliente actualizada. Revisa el correo enviado para completar el acceso.';
   }
 
-  Map<String, bool> _permissionsForRole(String role) {
-    switch (role) {
-      case 'admin':
-      case 'manager':
-        return {
-          'access_pos': true,
-          'create_invoices': true,
-          'edit_prices': true,
-          'delete_invoices': true,
-          'access_accounting': true,
-          'manage_users': true,
-          'can_manage_supplier_credentials': true,
-          'edit_settings': true,
-        };
-      case 'cashier':
-        return {
-          'access_pos': true,
-          'create_invoices': true,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': false,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-      case 'accountant':
-        return {
-          'access_pos': false,
-          'create_invoices': false,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': true,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-      case 'mechanic':
-      default:
-        return {
-          'access_pos': false,
-          'create_invoices': false,
-          'edit_prices': false,
-          'delete_invoices': false,
-          'access_accounting': false,
-          'manage_users': false,
-          'can_manage_supplier_credentials': false,
-          'edit_settings': false,
-        };
-    }
-  }
-
   String _roleLabel(dynamic role) {
     return _roleOptions[role?.toString()] ?? role?.toString() ?? 'Sin rol';
   }
@@ -3672,14 +3625,6 @@ tz.Location _shopLocation() {
   if (existing != null) return existing;
   tzdata.initializeTimeZones();
   return _shopLocationCache = tz.getLocation('America/Santiago');
-}
-
-class _PermissionOption {
-  const _PermissionOption(this.key, this.label, this.icon);
-
-  final String key;
-  final String label;
-  final IconData icon;
 }
 
 class _IdentityRowCopy {

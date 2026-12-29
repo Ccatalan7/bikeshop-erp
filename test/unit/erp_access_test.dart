@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/access/erp_access.dart';
+import 'package:vinabike_erp/shared/access/erp_permissions.dart';
 import 'package:vinabike_erp/shared/models/current_user_profile.dart';
 import 'package:vinabike_erp/shared/navigation/settings_destinations.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_menu_source.dart';
@@ -16,6 +17,11 @@ import 'package:vinabike_erp/shared/widgets/toolbar_tool_presentation.dart';
 void main() {
   final admin = _profile('admin');
   final mechanic = _profile('mechanic', {'access_pos': true});
+  final counter = _profile('cashier', {
+    'access_pos': true,
+    'create_invoices': true,
+    'access_purchases': true,
+  });
 
   test('un mecánico trabaja en el taller y no ve lo sensible', () {
     for (final open in [
@@ -34,6 +40,9 @@ void main() {
       '/chat',
       '/settings',
       '/settings/profile',
+      // Un pedido de la web lo prepara quien esté en el mesón.
+      '/website/orders',
+      '/website/orders?order=7',
     ]) {
       expect(erpReaches(mechanic, open), isTrue, reason: open);
     }
@@ -52,7 +61,6 @@ void main() {
       '/sales/reports',
       '/mail',
       '/website',
-      '/website/orders',
       '/settings/users',
       '/settings/company',
       '/settings/backup',
@@ -61,6 +69,94 @@ void main() {
       expect(erpReaches(mechanic, closed), isFalse, reason: closed);
       expect(erpReaches(admin, closed), isTrue, reason: closed);
     }
+  });
+
+  test('quien lleva el mesón compra y anota gastos sin llevar los libros', () {
+    for (final open in [
+      '/purchases',
+      '/purchases/needs',
+      '/purchases/cart/9',
+      '/purchases/new',
+      '/purchases/suppliers/9',
+      '/purchases/payments',
+      '/accounting/expenses',
+      '/accounting/expenses/new',
+      '/accounting/expenses/9/edit',
+      '/accounting/cash/count',
+      '/website/orders',
+      '/pos',
+    ]) {
+      expect(erpReaches(counter, open), isTrue, reason: open);
+    }
+    for (final closed in [
+      '/accounting',
+      '/accounting/available',
+      '/accounting/months',
+      '/accounting/bank-reconciliation',
+      '/accounting/expense-categories',
+      '/accounting/cash/day-close',
+      '/hr/payroll',
+      '/hr/employees',
+      '/tax-reports/f29',
+      '/sales/payments',
+      '/sales/reports',
+      '/mail',
+      '/website',
+      '/settings/users',
+    ]) {
+      expect(erpReaches(counter, closed), isFalse, reason: closed);
+    }
+  });
+
+  test('la app y el servidor conocen los mismos permisos y la misma partida',
+      () {
+    final server = File('supabase/functions/admin-user-management/index.ts')
+        .readAsStringSync();
+    List<String> quoted(String text) => [
+          for (final match in RegExp(r'"([a-z_]+)"').allMatches(text))
+            match.group(1)!,
+        ];
+    final keys = quoted(RegExp(
+      r'const canonicalPermissionKeys = \[([\s\S]*?)\] as const',
+    ).firstMatch(server)!.group(1)!);
+    expect([for (final p in ErpPermission.values) p.key], keys);
+
+    final grants = RegExp(r'const roleGrants[^=]*= \{([\s\S]*?)\n\};')
+        .firstMatch(server)!
+        .group(1)!;
+    for (final role in [
+      'admin',
+      'manager',
+      'cashier',
+      'mechanic',
+      'accountant'
+    ]) {
+      final line = RegExp('^  $role: (.+),\$', multiLine: true)
+          .firstMatch(grants)!
+          .group(1)!;
+      final granted = line == 'canonicalPermissionKeys' ? keys : quoted(line);
+      expect(
+        [
+          for (final entry in erpPermissionsForRole(role).entries)
+            if (entry.value) entry.key,
+        ],
+        unorderedEquals(granted),
+        reason: role,
+      );
+    }
+  });
+
+  test('un permiso que ya viene con otra cosa se muestra puesto', () {
+    expect(ErpPermission.purchases.isOn('admin', const {}), isTrue);
+    expect(
+      ErpPermission.purchases.isOn('mechanic', {'access_accounting': true}),
+      isTrue,
+    );
+    expect(ErpPermission.purchases.isOn('cashier', const {}), isFalse);
+    expect(ErpPermission.mail.isOn('cashier', const {}), isFalse);
+    expect(ErpPermission.mail.isOn('cashier', {'read_mail': true}), isTrue);
+    expect(ErpPermission.accounting.isOn('admin', const {}), isFalse,
+        reason: 'los de siempre dicen lo que está guardado');
   });
 
   test('cada permiso abre lo suyo, y sin perfil todavía se ofrece', () {
@@ -79,7 +175,7 @@ void main() {
 
   test('un aviso lo ve quien puede abrir la pantalla a la que lleva', () {
     final sql = File(
-      'supabase/migrations/20261226180000_each_account_reaches_its_permissions.sql',
+      'supabase/migrations/20261230110000_who_buys_does_not_need_the_books.sql',
     ).readAsStringSync();
     final body = RegExp(
       r'function public\.erp_notice_permission_internal\(p_route text\)'
@@ -92,7 +188,7 @@ void main() {
       ))
         (RegExp(match.group(1)!), match.group(2)),
     ];
-    expect(rules, hasLength(5));
+    expect(rules, hasLength(6));
     String? inBase(String route) {
       for (final (pattern, permission) in rules) {
         if (pattern.hasMatch(route)) return permission;
@@ -102,6 +198,7 @@ void main() {
 
     const names = {
       ErpAccess.accounting: 'accounting',
+      ErpAccess.purchases: 'purchases',
       ErpAccess.people: 'users',
       ErpAccess.settings: 'settings',
       ErpAccess.mail: 'mail',
@@ -172,7 +269,9 @@ void main() {
       ],
     );
     expect(purchases.reachableBy(mechanic), isNull);
+    expect(purchases.reachableBy(counter), same(purchases));
     expect(accounting.reachableBy(mechanic), isNull);
+    expect(accounting.reachableBy(counter), isNull);
     expect(
       sales.reachableBy(mechanic)!.items.map((item) => item.route),
       ['/sales/invoices'],
@@ -191,6 +290,10 @@ void main() {
     expect(tools(admin), contains(ToolbarTool.purchases));
     expect(tools(mechanic), isNot(contains(ToolbarTool.purchases)));
     expect(tools(mechanic), isNot(contains(ToolbarTool.expenses)));
+    expect(
+      tools(counter),
+      containsAll([ToolbarTool.purchases, ToolbarTool.expenses]),
+    );
     expect(tools(mechanic), contains(ToolbarTool.quickSale));
     expect(tools(mechanic), contains(ToolbarTool.tasks));
     expect(tools(_profile('mechanic')), isNot(contains(ToolbarTool.quickSale)));

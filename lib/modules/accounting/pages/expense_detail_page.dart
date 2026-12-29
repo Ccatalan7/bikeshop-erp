@@ -14,6 +14,7 @@ import '../models/expense_link.dart';
 import '../models/expense_line.dart';
 import '../models/expense_payment.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_ownership.dart';
 import '../../mail/work/mail_record_history.dart';
 
 class ExpenseDetailPage extends StatefulWidget {
@@ -79,7 +80,9 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
 
   Future<void> _confirmDeleteExpense() async {
     final expense = _expense;
-    if (expense?.id == null) return;
+    if (expense?.id == null || !expenseIsMineToChange(context, expense!)) {
+      return;
+    }
 
     final links = _expenseLinks;
     final confirmed = await showDialog<bool>(
@@ -93,7 +96,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Se eliminará ${expense!.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
+                'Se eliminará ${expense.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
                 style: theme.textTheme.bodyMedium,
               ),
               if (links.isNotEmpty) ...[
@@ -150,7 +153,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
 
     setState(() => _isProcessing = true);
     try {
-      await _expenseService.deleteExpense(expense!.id!);
+      await _expenseService.deleteExpense(expense.id!);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -387,7 +390,10 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                 const SizedBox(width: 8),
                 IconButton.outlined(
                   onPressed: () async {
-                    if (expense.id == null) return;
+                    if (expense.id == null ||
+                        !expenseIsMineToChange(context, expense)) {
+                      return;
+                    }
                     final updated = await context.push<bool>(
                       '/accounting/expenses/${expense.id}/edit',
                     );
@@ -417,7 +423,10 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () async {
-                      if (expense.id == null) return;
+                      if (expense.id == null ||
+                          !expenseIsMineToChange(context, expense)) {
+                        return;
+                      }
                       final updated = await context.push<bool>(
                         '/accounting/expenses/${expense.id}/edit',
                       );

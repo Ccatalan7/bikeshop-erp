@@ -136,14 +136,14 @@ const Map<ToolbarTool, ToolbarToolPresentation> toolbarToolPresentationCatalog =
     description: 'Anotar un gasto al vuelo',
     icon: Icons.receipt_long_outlined,
     group: ToolbarToolGroup.operations,
-    access: ErpAccess.accounting,
+    access: ErpAccess.purchases,
   ),
   ToolbarTool.purchases: ToolbarToolPresentation(
     title: 'Compras',
     description: 'Lo que falta y el pedido a cada proveedor',
     icon: Icons.shopping_cart_outlined,
     group: ToolbarToolGroup.operations,
-    access: ErpAccess.accounting,
+    access: ErpAccess.purchases,
   ),
   ToolbarTool.tasks: ToolbarToolPresentation(
     title: 'Tareas',

@@ -25,6 +25,9 @@ class FakeCashAheadService extends CashAheadService {
     return CashAhead.fromMap(raw)!;
   }
 
+  @override
+  Future<CashAhead> loadForBuying() => load();
+
   Future<void> _send(String what) async {
     sent.add(what);
     final failure = failures.isEmpty ? null : failures.removeAt(0);

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/access/erp_access.dart';
+import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/utils/notification_deep_link.dart';
@@ -98,8 +100,13 @@ Future<void> runAgentTodayAction(
         }
       case AgentTodayAction.enterOrder:
         if (item.order case final order?) {
+          // La factura ya anotada es de quien compra; la caja la ingresa
+          // cualquiera del taller.
           final purchase = order.purchaseId;
-          open(purchase == null
+          final buys = erpCan(
+              context.read<CurrentUserProfileService?>()?.profile,
+              ErpAccess.purchases);
+          open(purchase == null || !buys
               ? '/purchases/box/${order.id}'
               : '/purchases/$purchase');
         }

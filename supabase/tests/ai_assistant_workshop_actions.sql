@@ -35,8 +35,11 @@ select is(public.assistant_capabilities_internal_v2(
     'mechanic', 'mechanic', '{}'::jsonb) ? 'ai.write.workshop', true,
   'persisted mechanic receives governed workshop write capability');
 select is(public.assistant_capabilities_internal_v2(
-    'cashier', 'owner', '{}'::jsonb) ? 'ai.write.workshop', false,
-  'presentation owner cannot widen a persisted cashier into workshop writes');
+    'accountant', 'owner', '{}'::jsonb) ? 'ai.write.workshop', false,
+  'presentation owner cannot widen a persisted accountant into workshop writes');
+select is(public.assistant_capabilities_internal_v2(
+    'cashier', 'cashier', '{}'::jsonb) ? 'ai.write.workshop', true,
+  'whoever takes the counter gets workshop writes like a mechanic (20261230110000)');
 select ok((select pg_get_functiondef(function.oid) like all(array[
       '%get_workshop_job_context%', '%inspect_diagnosis_schema%',
       '%analyze_sales_period%', '%prepare_diagnosis_update%',

@@ -331,6 +331,7 @@ const Set<String> _readsWithoutReadName = {
   'home_deliveries_v1',
   'home_preferences_v1',
   'home_queues_v1',
+  'purchase_budget_v1',
 };
 
 /// Funciones con nombre de lectura que hacen algo (volátiles en producción el

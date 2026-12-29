@@ -151,7 +151,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "la abre al lado de la imagen; en Trabajos, tocando la foto. La imagen sale limpia y " +
   "como nueva: para ver en qué estado llegó vale la original. Desde la versión 1.22.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
-  "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
+  "los permisos de esa cuenta: Configuración → Usuarios y roles, la persona, «Editar rol y " +
+  "permisos». «Acceso a POS» cobra y cuenta la caja. «Compras y gastos» compra, ingresa lo " +
+  "que llega, anota el pago a un proveedor y los gastos, y ve cuánto queda para comprar en " +
+  "la semana, sin sueldos, banco ni resultado: de los gastos, sólo los que anotó esa " +
+  "persona y los fletes. «Acceso contable» abre sueldos, banco y resultado, y trae " +
+  "«Compras y gastos». El correo lo abre «Correo del negocio», o ser administrador, " +
+  "gerente o contador. Un pedido de la web lo prepara cualquiera del equipo; su pago lo " +
+  "confirma quien tiene «Acceso contable», y a los demás les dice «Pago por confirmar». Lo " +
+  "de compras y pedidos de la web, desde la versión 1.24.0.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +
   "aprobado después. «Deshacer» quita uno, el más nuevo, y el presupuesto vuelve a " +
   "pendiente cuando no queda ninguno. Para facturar no hace falta deshacer nada.\n" +

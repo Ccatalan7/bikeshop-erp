@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../access/erp_permissions.dart';
 import '../models/current_user_profile.dart';
 import '../models/employee_self_service.dart';
 import '../services/auth_service.dart';
@@ -3579,15 +3580,9 @@ class _AccessDetails extends StatelessWidget {
 
   final CurrentUserProfile profile;
 
-  static const _permissionLabels = <String, String>{
-    'access_pos': 'Acceder al POS',
-    'create_invoices': 'Crear facturas',
-    'edit_prices': 'Editar precios',
-    'delete_invoices': 'Eliminar facturas',
-    'access_accounting': 'Acceder a contabilidad',
-    'manage_users': 'Gestionar usuarios',
-    'can_manage_supplier_credentials': 'Gestionar credenciales de proveedores',
-    'edit_settings': 'Editar configuración',
+  static final _permissionLabels = <String, String>{
+    for (final permission in ErpPermission.values)
+      permission.key: permission.label,
   };
 
   @override
@@ -3680,7 +3675,11 @@ class _AccessDetails extends StatelessWidget {
     };
     for (final permission in permissions) {
       final group = switch (permission.key) {
-        'access_pos' || 'create_invoices' => 'Operación',
+        'access_pos' ||
+        'create_invoices' ||
+        'access_purchases' ||
+        'read_mail' =>
+          'Operación',
         'access_accounting' => 'Finanzas',
         'edit_prices' ||
         'delete_invoices' ||

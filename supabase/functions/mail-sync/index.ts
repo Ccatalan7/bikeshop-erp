@@ -121,7 +121,8 @@ serve(async (req) => {
   let auth: AuthContext;
   try {
     auth = await requireStaff(req, admin);
-  } catch (_) {
+  } catch (error) {
+    if (error instanceof HttpError) return json({ error: error.message }, error.status);
     return json({ error: "Unauthorized" }, 401);
   }
 
@@ -972,6 +973,11 @@ async function requireStaff(req: Request, admin: Admin): Promise<AuthContext> {
   if (profileError || !profile?.tenant_id || profile.is_active === false) {
     throw new Error("Unauthorized");
   }
+  // Un correo entero o un adjunto se bajan con las llaves del servidor: quién puede leerlos lo dice la
+  // base, con la misma regla de la bandeja.
+  const { data: reads, error: readsError } = await userClient.rpc("mail_can_read_v1");
+  if (readsError) throw readsError;
+  if (reads !== true) throw new HttpError(403, "Tu cuenta no abre el correo del negocio.");
   return {
     userId: data.user.id,
     tenantId: String(profile.tenant_id),

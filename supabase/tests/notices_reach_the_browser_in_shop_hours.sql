@@ -45,7 +45,9 @@ select is(pg_temp.rings(), '11 12* 13 15', 'abierto: suena a todos; con hora de 
 select pg_temp.hours(false);
 select is(pg_temp.rings(), '11 13 15', 'cerrado: sólo a quien lleva la contabilidad, y a un cliente en su chat');
 select pg_temp.hours(true);
-select is(pg_temp.rings('/website/orders/1'), '11 13 15', 'lo que lleva a una pantalla con permiso no le suena a quien no la abre');
+select is(pg_temp.rings('/accounting/months'), '11 13 15', 'lo que lleva a una pantalla con permiso no le suena a quien no la abre');
+select is(pg_temp.rings('/purchases/cart/1'), '11 13 15', 'una compra, a quien compra');
+select is(pg_temp.rings('/website/orders/1'), '11 12* 13 15', 'un pedido de la web, a todos: lo prepara quien esté');
 select is(pg_temp.rings('/taller/pegas/1'), '11 12* 13 15', 'y lo del taller, a todos');
 
 -- Un aparato, una cuenta.

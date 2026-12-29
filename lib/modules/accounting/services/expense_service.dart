@@ -354,8 +354,11 @@ class ExpenseService extends ChangeNotifier {
       var stored = outcome.row;
       final storedId = stored['id']?.toString();
       if (outcome.alreadySaved && storedId != null) {
-        // El intento anterior había llegado: queda lo último que se escribió.
-        final latest = Map<String, dynamic>.from(payload)..remove('created_at');
+        // El intento anterior había llegado: queda lo último que se escribió, y
+        // quién lo anotó sigue siendo quien lo anotó (la base lo puso al crear).
+        final latest = Map<String, dynamic>.from(payload)
+          ..remove('created_at')
+          ..remove('created_by');
         stored = await _databaseService.update('expenses', storedId, latest);
       }
 

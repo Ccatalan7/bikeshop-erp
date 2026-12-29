@@ -210,7 +210,8 @@ void main() {
 
     expect(operationGroup.hitTestable(), findsOneWidget);
     expect(administrationGroup, findsOneWidget);
-    expect(find.text('•  Acceder al POS'), findsOneWidget);
+    // Con el mismo nombre que en «Usuarios y roles».
+    expect(find.text('•  Acceso a POS'), findsOneWidget);
     expect(find.text('•  Gestionar usuarios'), findsOneWidget);
     expect(find.byType(Chip), findsNothing);
     expect(tester.takeException(), isNull);

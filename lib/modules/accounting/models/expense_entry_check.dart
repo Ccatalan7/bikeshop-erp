@@ -41,6 +41,7 @@ class NotedExpense {
     required this.day,
     this.supplier,
     this.text,
+    this.opens = true,
   });
 
   factory NotedExpense.fromJson(Map<String, dynamic> json) => NotedExpense(
@@ -50,6 +51,7 @@ class NotedExpense {
         day: DateTime.parse(json['issued_on'] as String),
         supplier: json['supplier'] as String?,
         text: json['text'] as String?,
+        opens: json['opens'] as bool? ?? true,
       );
 
   final String id;
@@ -58,4 +60,8 @@ class NotedExpense {
   final DateTime day;
   final String? supplier;
   final String? text;
+
+  /// Si quien pregunta puede abrirlo: lo anotó otra persona y quien compra sin
+  /// llevar la contabilidad ve sólo los suyos.
+  final bool opens;
 }

@@ -16,6 +16,8 @@ import 'package:vinabike_erp/modules/website/models/online_order_transfer.dart';
 import 'package:vinabike_erp/modules/website/pages/online_orders_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/modules/website/widgets/online_order_sheet.dart';
+import 'package:vinabike_erp/shared/models/current_user_profile.dart';
+import 'package:vinabike_erp/shared/services/current_user_profile_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/utils/chilean_utils.dart';
@@ -156,6 +158,7 @@ void main() {
     _OrdersFake service, {
     double width = 390,
     bool embedded = false,
+    CurrentUserProfile? profile,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -165,6 +168,7 @@ void main() {
       textScale: width <= 390 ? 1.3 : 1,
       service: service,
       inStorefrontEditor: embedded,
+      profile: profile,
     ));
     await tester.pump();
     await tester.tap(find.text('Cliente de Prueba').first);
@@ -181,6 +185,74 @@ void main() {
     expect(find.text('Confirmar pedido'), findsNothing);
     expect(find.text('Confirmar pago'), findsOneWidget);
     expect(service.stockCommands, isEmpty);
+  });
+
+  // El mesón prepara el pedido; que la plata llegó lo dice quien ve el banco.
+  // La base pide lo mismo (`confirm_online_order_payment`).
+  for (final width in [390.0, 1440.0]) {
+    testWidgets('sin contabilidad se prepara y no se toca el pago a ${width}px',
+        (tester) async {
+      final service = _OrdersFake([_transferOrder()])
+        ..transfer = OnlineOrderTransfer.fromJson({
+          'active': true,
+          'review': true,
+          'review_mail_id': 'correo-1',
+        });
+      await openTransfer(tester, service, width: width, profile: _counter);
+      expect(find.text('Stock por confirmar'), findsOneWidget);
+      expect(find.text('Confirmar pedido'), findsOneWidget);
+      expect(find.text('Confirmar transferencia'), findsNothing);
+      // El comprobante se nombra; el correo lo abre quien lo lee.
+      expect(find.text('Comprobante por revisar'), findsOneWidget);
+      expect(find.text('Ver comprobante en Correo'), findsNothing);
+      service.transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'confirmed_at': '2026-12-16T13:32:00Z',
+      });
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pump();
+      expect(service.stockCommands, [false]);
+      expect(find.textContaining('Stock confirmado'), findsOneWidget);
+      // En el teléfono la barra tiene un solo lugar y lo ocupa la venta: el
+      // pago pendiente ya va arriba, en la franja.
+      expect(
+        find.text(width < 600 ? 'Abrir venta ERP' : 'Pago por confirmar'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Pago pendiente'), findsWidgets);
+      expect(find.text('Confirmar transferencia'), findsNothing);
+
+      await tester.tap(find
+          .descendant(
+            of: find.byType(OnlineOrderSheet),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is PopupMenuButton<String>,
+            ),
+          )
+          .first);
+      await tester.pumpAndSettle();
+      for (final money in [
+        'Confirmar pago',
+        'Gestionar devolución',
+        'Marcar como prueba',
+      ]) {
+        expect(find.text(money), findsNothing, reason: money);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('un pedido pagado lo prepara el mesón', (tester) async {
+    final service = _OrdersFake([
+      _confirmedPaidOrder().copyWith(deliveryType: 'pickup'),
+    ]);
+    await openTransfer(tester, service, profile: _counter);
+    expect(find.text('Pago por confirmar'), findsNothing);
+    await tester.tap(find.text('Comenzar preparación'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(service.transitions, ['processing']);
+    expect(tester.takeException(), isNull);
   });
 
   for (final width in [390.0, 768.0, 1440.0]) {
@@ -463,6 +535,43 @@ void main() {
     expect(find.textContaining('El correo no quedó en cola'), findsOneWidget);
     expect(find.textContaining('Stock confirmado'), findsNothing);
     expect(find.text('Confirmar transferencia'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // La ventana de siempre del taller, con el menú abierto: «Todos» salía
+  // cortado mientras al lado sobraba lugar.
+  testWidgets('las listas caben enteras al lado del buscador', (tester) async {
+    tester.view.physicalSize = const Size(1070, 736);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(
+      brightness: Brightness.light,
+      service: _OrdersFake([
+        _confirmedPaidOrder(),
+        for (var i = 0; i < 78; i++)
+          _confirmedPaidOrder().copyWith(id: 'prueba-$i', isTest: true),
+      ]),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Pruebas (78)'), findsOneWidget);
+    final strip = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('Todos'),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first,
+    );
+    // La etiqueta, su número y el borde de la derecha.
+    expect(
+      tester.getRect(find.text('Todos')).right + 28,
+      lessThanOrEqualTo(strip.right),
+    );
+    expect(
+      tester.getSize(find.byType(TextField)).width,
+      greaterThanOrEqualTo(180),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -863,11 +972,16 @@ Widget _host({
   double textScale = 1,
   _OrdersFake? service,
   bool inStorefrontEditor = false,
+  CurrentUserProfile? profile,
 }) {
   final orders = service ?? _OrdersFake([_paidOrderWaitingForItsSale()]);
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<WebsiteService>.value(value: orders),
+      if (profile != null)
+        ChangeNotifierProvider<CurrentUserProfileService>(
+          create: (_) => _Profiles(profile),
+        ),
       // The rail with the chats is the ERP's; the storefront has none.
       if (!inStorefrontEditor)
         ChangeNotifierProvider(create: (_) => RightToolbarService()),
@@ -888,6 +1002,37 @@ Widget _host({
     ),
   );
 }
+
+class _Profiles extends CurrentUserProfileService {
+  _Profiles(this._value);
+
+  final CurrentUserProfile _value;
+
+  @override
+  CurrentUserProfile? get profile => _value;
+
+  @override
+  bool get isLoading => false;
+}
+
+/// Quien atiende el mesón: cobra y compra, sin contabilidad ni correo.
+const _counter = CurrentUserProfile(
+  userId: 'counter-user',
+  email: 'meson@example.invalid',
+  emailVerified: true,
+  displayName: 'Mesón',
+  tenantId: '9e400000-0000-4000-8000-000000000001',
+  tenantName: 'Tienda',
+  tenantSubdomain: 'tienda',
+  role: 'cashier',
+  permissions: {
+    'access_pos': true,
+    'create_invoices': true,
+    'access_purchases': true,
+  },
+  employeeLinkState: EmployeeLinkState.unlinked,
+  employee: null,
+);
 
 /// A paid order still waiting for its ERP sale (synthetic data).
 OnlineOrder _paidOrderWaitingForItsSale() {

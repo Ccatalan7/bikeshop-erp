@@ -398,7 +398,8 @@ pueden anular por separado; requieren una futura compensación canónica.
    **Avisar al cliente**.
 2. **Confirmar transferencia** sólo con el abono ya visto en la cuenta del
    banco. Un comprobante, por correo o en pantalla, no es el abono: la ficha
-   dice hasta qué día llega la cartola y si lo trae.
+   dice hasta qué día llega la cartola y si lo trae. El botón le sale a quien
+   lleva la contabilidad; a los demás, «Pago por confirmar».
 3. El producto se entrega con el pedido pagado, nunca antes. Si llega plata de
    más, se devuelve a la misma cuenta de la que vino y después de verla.
 

@@ -593,7 +593,8 @@ class AIAssistantSessionService extends ChangeNotifier {
       'accountant',
     };
     if (purchaseRoles.contains(role) ||
-        profile.permissions['access_accounting'] == true) {
+        profile.permissions['access_accounting'] == true ||
+        profile.permissions['access_purchases'] == true) {
       granted.add(AIToolPermission.purchasesRead);
     }
 

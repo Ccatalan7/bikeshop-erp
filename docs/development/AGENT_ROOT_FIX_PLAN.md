@@ -3439,6 +3439,15 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 
 ### Cerrado
 
+- 2026-12-29 · **R-247: para comprar había que poder ver los sueldos.** «Acceso contable» era todo o nada: sin él no se compraba ni se
+  anotaba un gasto; con él se abrían también las nóminas, el banco y el resultado del mes. Una cuenta de mesón quedaba en un extremo o
+  en el otro. → «Compras y gastos» (`20261230110000`): compra, ingresa, le paga a un proveedor y anota gastos; de los gastos ve los
+  suyos y los fletes, y de la plata, cuánto se puede comprar esta semana. Tres cosas que salieron al revisarlo: el correo venía con el
+  rol de caja y la caja decía a quién se le pagó (`20261230100000`), y un gasto reenviado tras un corte perdía a su autor, porque la
+  corrección mandaba `created_by` vacío. Los permisos y con cuáles parte cada rol estaban escritos en cuatro archivos y ya no decían lo
+  mismo: ahora en uno, y una prueba lo compara con el servidor. Se ensayó con una cuenta real y vuelta atrás: ve las mismas compras y
+  los mismos saldos que administración, y ninguna nómina. **Lo que se le muestra a medias a una cuenta se revisa por resta**: la primera
+  versión de la cifra para comprar traía los saldos por semana, y con ellos se sacaba cuánta plata hay.
 - 2026-12-29 · **R-246: un gasto no guardaba quién lo anotó.** La columna `created_by` existía y la llenaban la nómina y algunas funciones
   del servidor; lo que se anota en «Gastos Rápidos» o en el formulario quedaba sin autor. Nadie lo había visto porque el aviso sí nombra a
   la persona: la lee de la sesión en ese momento y no la guarda. → El mismo disparador que ya usan ventas y compras (`20261230090000`).

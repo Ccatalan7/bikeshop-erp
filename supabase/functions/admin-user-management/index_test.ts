@@ -50,6 +50,7 @@ import {
   setWorkerPortalAccess,
   unlinkInternalUserEmployee,
   updateInternalUser,
+  withUnsentPermissions,
 } from "./index.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message: string) {
@@ -700,11 +701,13 @@ Deno.test("strict role hierarchy blocks peer admins and manager elevation", () =
       permissions: {
         access_pos: true,
         create_invoices: true,
+        access_purchases: false,
         edit_prices: false,
         delete_invoices: false,
         access_accounting: false,
         manage_users: false,
         can_manage_supplier_credentials: false,
+        read_mail: false,
         edit_settings: false,
       },
     },
@@ -854,11 +857,13 @@ Deno.test("principal owner can legitimately manage an admin and canonical permis
   const allPermissions = {
     access_pos: true,
     create_invoices: true,
+    access_purchases: true,
     edit_prices: true,
     delete_invoices: true,
     access_accounting: true,
     manage_users: true,
     can_manage_supplier_credentials: true,
+    read_mail: true,
     edit_settings: true,
   };
   assertEquals(
@@ -874,6 +879,64 @@ Deno.test("principal owner can legitimately manage an admin and canonical permis
     updatedAt: "2026-07-26T12:00:00.000Z",
     isPrincipalOwner: false,
   });
+});
+
+Deno.test("quien administra da «Compras y gastos» aunque su cuenta sea de antes del permiso", () => {
+  const admin = {
+    userId: "11111111-1111-4111-8111-111111111111",
+    tenantId: "22222222-2222-4222-8222-222222222222",
+    role: "admin",
+    // Como están guardadas las cuentas de antes: ocho permisos, sin los dos nuevos.
+    permissions: {
+      access_pos: true,
+      create_invoices: true,
+      edit_prices: true,
+      delete_invoices: true,
+      access_accounting: true,
+      manage_users: true,
+      can_manage_supplier_credentials: true,
+      edit_settings: true,
+    },
+  };
+  const counter = authorizeStaffAssignment(admin, "cashier", {
+    access_pos: true,
+    create_invoices: true,
+    access_purchases: true,
+  });
+  assertEquals(
+    [counter.permissions.access_purchases, counter.permissions.access_accounting],
+    [true, false],
+    "el mesón compra sin llevar la contabilidad",
+  );
+  assertThrowsCode(
+    () =>
+      authorizeStaffAssignment(
+        { ...admin, role: "mechanic", permissions: { access_pos: true, manage_users: true } },
+        "mechanic",
+        { access_purchases: true },
+      ),
+    "permission_grant_forbidden",
+    "nadie da un permiso que no tiene",
+  );
+});
+
+Deno.test("una versión anterior de la app no apaga los permisos que no conoce", () => {
+  const stored = { access_pos: true, access_purchases: true, read_mail: true, edit_prices: true };
+  assertEquals(
+    withUnsentPermissions({ access_pos: true, edit_prices: false }, stored),
+    { access_purchases: true, read_mail: true, access_pos: true, edit_prices: false },
+    "lo que no mandó queda como estaba y lo que mandó manda",
+  );
+  assertEquals(
+    withUnsentPermissions({ access_pos: true, access_purchases: false, read_mail: false }, stored),
+    { edit_prices: true, access_pos: true, access_purchases: false, read_mail: false },
+    "apagarlo a propósito sigue apagándolo",
+  );
+  assertEquals(
+    withUnsentPermissions(undefined, stored),
+    undefined,
+    "cambiar sólo el rol parte con los del rol",
+  );
 });
 
 Deno.test("employee link target policy keeps the company owner outside HR identities", () => {

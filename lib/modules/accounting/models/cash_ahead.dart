@@ -292,6 +292,7 @@ class SpendOutcome {
     required this.week,
     this.perWeek = 0,
     this.thisWeek = 0,
+    this.upTo,
   });
 
   final SpendState state;
@@ -306,6 +307,10 @@ class SpendOutcome {
   /// Lo que todavía se puede comprar esta semana. Cero si la compra se llevó
   /// más de lo que le tocaba.
   final int thisWeek;
+
+  /// Hasta cuánto puede llegar un pedido, para quien compra sin llevar la
+  /// contabilidad: se le dice el tope y no cuánto falta.
+  final int? upTo;
 }
 
 /// La cuenta entera.
@@ -323,6 +328,7 @@ class CashAhead {
     this.usualIncome = 0,
     this.usualPurchases = 0,
     this.planned = const [],
+    this.onlyBudget = false,
   });
 
   final DateTime today;
@@ -345,6 +351,11 @@ class CashAhead {
   final int usualPurchases;
   final List<PlannedBill> planned;
 
+  /// Lo que recibe quien compra sin llevar la contabilidad
+  /// (`purchase_budget_v1`): cuánto a la semana y, en la única semana de
+  /// [weeks], hasta cuánto puede llegar un pedido. Sin plata, pagos ni sueldos.
+  final bool onlyBudget;
+
   /// Por fecha y, en el mismo día, el más grande primero.
   List<CashBill> get coming => [
         for (final bill in bills)
@@ -360,7 +371,8 @@ class CashAhead {
       ];
 
   /// Sin ventas ni plata registrada no hay cuenta que mostrar.
-  bool get isEmpty => total == 0 && usualIncome == 0 && bills.isEmpty;
+  bool get isEmpty =>
+      !onlyBudget && total == 0 && usualIncome == 0 && bills.isEmpty;
 
   static int _days(DateTime from, DateTime to) =>
       to.difference(from).inDays + 1;
@@ -396,6 +408,7 @@ class CashAhead {
         state: left < 0 ? SpendState.short : SpendState.tight,
         left: left,
         week: tightest,
+        upTo: onlyBudget ? tightest.balance : null,
       );
     }
     // Desde el lunes. Una compra chica deja esta semana con algo por gastar, pero
@@ -414,13 +427,15 @@ class CashAhead {
       week: tightest,
       perWeek: (perWeek / 1000).floor() * 1000,
       thisWeek: rest > 0 ? (rest / 1000).floor() * 1000 : 0,
+      upTo: onlyBudget ? tightest.balance : null,
     );
   }
 
   static CashAhead? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final today = _day(raw['today']);
-    final total = _integer(raw['total']);
+    final onlyBudget = raw['only_budget'] == true;
+    final total = onlyBudget ? 0 : _integer(raw['total']);
     if (today == null || total == null) return null;
     List<T> list<T>(Object? value, T? Function(Object?) read) => [
           if (value is List)
@@ -440,6 +455,7 @@ class CashAhead {
       usualIncome: _integer(normal['income']) ?? 0,
       usualPurchases: _integer(normal['purchases']) ?? 0,
       planned: list(raw['planned'], PlannedBill.fromMap),
+      onlyBudget: onlyBudget,
     );
   }
 }

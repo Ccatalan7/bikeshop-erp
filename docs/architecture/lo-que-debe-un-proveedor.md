@@ -105,7 +105,9 @@ La pasada (`supplier_dues_settle_internal`) corre cada diez minutos con
 - Si una compra que usó un saldo se anula, el saldo vuelve a deberse.
 
 La plata la cierra quien lleva la contabilidad (`can_manage_tenant_accounting`); una pieza, quien
-recibe la caja.
+recibe la caja. Con «Compras y gastos» y sin contabilidad se devuelve mercadería y se anula una
+recepción; la nota de crédito, dar algo por perdido y el reembolso de un proveedor siguen siendo de
+la contabilidad (`20261230110000`).
 
 ## Dónde se ve
 

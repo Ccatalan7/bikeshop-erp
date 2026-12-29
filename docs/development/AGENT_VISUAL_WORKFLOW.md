@@ -440,6 +440,25 @@ el mouse no es un dispositivo de arrastre. Si lo que hay que tocar queda bajo
 el borde de un menú anclado, se elige otro caso cuyo menú quepa (otro
 trabajo), no se arrastra.
 
+### Ver la app como la vería otra cuenta (2026-12-29)
+
+Son dos preguntas y se miran por separado, sin crear una cuenta ni pedir una
+contraseña:
+
+- **Qué le ofrece la app**: el getter `profile` de
+  `lib/shared/services/current_user_profile_service.dart` devuelve por un rato
+  un `CurrentUserProfile` inventado, con el rol y los permisos que se quieren
+  mirar y la marca `// TEMPORAL-perfil`. `reload`, recorrer el menú y las
+  pantallas, capturar. Después `git show HEAD:<archivo> > <archivo>`, `reload`
+  y `grep -rn "TEMPORAL-" lib` vacío. La base sigue contestando como la sesión
+  de verdad: una lista llena ahí no dice que esa cuenta la vea.
+- **Qué le contesta la base**: en un `begin … rollback` contra producción se le
+  da el permiso a una cuenta que exista, se toma su identidad
+  (`set local role authenticated` y `request.jwt.claims` con su `sub`) y se
+  cuentan las filas de cada tabla, al lado de las mismas cuentas como
+  administración. Así se vio que quien compra ve todas las compras y ninguna
+  nómina, antes de que la primera cuenta tuviera el permiso.
+
 ### Un cierre mandado no es un cierre hecho: se confirma con `read` (2026-12-15)
 
 Costó un trabajo real. En el ancho de teléfono se abrió la hoja de las fases de

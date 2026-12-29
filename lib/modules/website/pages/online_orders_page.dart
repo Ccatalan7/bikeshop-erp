@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../shared/access/erp_access.dart';
+import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/utils/row_search.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../../shared/services/right_toolbar_service.dart';
@@ -505,22 +508,36 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                   )
                 : Row(
                     children: [
-                      // The tabs get two thirds of what the tests switch
-                      // leaves and the search the rest, up to 260 px: on a
-                      // narrow window a fixed search hid all tabs but one.
-                      // Their counts are the page's totals, so no separate
-                      // «N pedidos» column competes for room.
+                      // The tabs take what they measure and the search the
+                      // rest, from 180 to 260 px. With fixed shares «Todos»
+                      // was cut while the search left room unused. Their
+                      // counts are the page's totals, so no separate
+                      // «N pedidos» column competes for it.
                       Expanded(
-                        flex: 2,
-                        child: _buildQueueTabs(counts),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 260),
-                            child: searchField,
+                        child: LayoutBuilder(
+                          builder: (context, room) => Row(
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.max(
+                                    room.maxWidth / 2,
+                                    room.maxWidth - 12 - 180,
+                                  ),
+                                ),
+                                child: _buildQueueTabs(counts),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 260),
+                                    child: searchField,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1251,7 +1268,12 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.only(left: 6, top: 1),
+                          // Bajo el nombre: sólo el que abre la ficha lleva
+                          // el margen y el borde del campo (6 + 1).
+                          padding: EdgeInsets.only(
+                            left: order.customerId == null ? 0 : 7,
+                            top: 1,
+                          ),
                           child: Text(
                             pickup
                                 ? 'Retiro en tienda'
@@ -1716,6 +1738,13 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     );
   }
 
+  bool _may(ErpAccess access) =>
+      erpCan(context.read<CurrentUserProfileService?>()?.profile, access);
+
+  /// Confirmar un pago o devolverlo es de quien lleva la contabilidad; preparar,
+  /// despachar y entregar, de quien esté en el mesón. La base pide lo mismo.
+  bool get _handlesMoney => _may(ErpAccess.accounting);
+
   Widget _buildOrderTableActions(
     OnlineOrder order, {
     Color? iconColor,
@@ -1765,12 +1794,13 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
             }
           },
           itemBuilder: (context) => [
-            if (OnlineOrderWorkflowPolicy.canConfirmManualPayment(
-              orderStatus: order.status,
-              paymentStatus: order.paymentStatus,
-              paymentMethod: order.paymentMethod,
-              hasInvoice: order.salesInvoiceId != null,
-            ))
+            if (_handlesMoney &&
+                OnlineOrderWorkflowPolicy.canConfirmManualPayment(
+                  orderStatus: order.status,
+                  paymentStatus: order.paymentStatus,
+                  paymentMethod: order.paymentMethod,
+                  hasInvoice: order.salesInvoiceId != null,
+                ))
               const PopupMenuItem(
                 value: 'confirm_payment',
                 child: ListTile(
@@ -1780,7 +1810,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                   title: Text('Confirmar pago'),
                 ),
               ),
-            if (order.hasPaymentProcessingAttention)
+            if (_handlesMoney && order.hasPaymentProcessingAttention)
               PopupMenuItem(
                 value: 'payment_processing',
                 child: ListTile(
@@ -1828,18 +1858,21 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                   title: Text('Etiqueta de despacho'),
                 ),
               ),
-            PopupMenuItem(
-              value: 'test_flag',
-              child: ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.science_outlined),
-                title: Text(
-                  order.isTest ? 'No es una prueba' : 'Marcar como prueba',
+            if (_may(ErpAccess.settings))
+              PopupMenuItem(
+                value: 'test_flag',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.science_outlined),
+                  title: Text(
+                    order.isTest ? 'No es una prueba' : 'Marcar como prueba',
+                  ),
                 ),
               ),
-            ),
-            if (order.salesInvoiceId != null && order.paymentStatus == 'paid')
+            if (_handlesMoney &&
+                order.salesInvoiceId != null &&
+                order.paymentStatus == 'paid')
               const PopupMenuItem(
                 value: 'correction',
                 child: ListTile(
@@ -1849,7 +1882,8 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                   title: Text('Gestionar devolución'),
                 ),
               ),
-            if (legalNextStatuses.contains('cancelled'))
+            if (legalNextStatuses.contains('cancelled') &&
+                (_handlesMoney || order.paymentStatus != 'paid'))
               PopupMenuItem(
                 value: 'cancel',
                 child: ListTile(
@@ -2479,7 +2513,10 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       service: context.read<WebsiteService>(),
       builder: sheet,
       manual: next,
-      onOpenMail: PublicLinkSemantics.publicStoreRuntime ? null : openMail,
+      onOpenMail:
+          PublicLinkSemantics.publicStoreRuntime || !_may(ErpAccess.mail)
+              ? null
+              : openMail,
     );
   }
 
@@ -2490,6 +2527,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     final websiteService = context.read<WebsiteService>();
     if (order.isCancelled) return null;
     if (order.hasPaymentProcessingAttention) {
+      if (!_handlesMoney) return null;
       return OnlineOrderSheetAction(
         label: order.paymentProcessingRequiresRefundReview
             ? 'Conciliar cobro'
@@ -2504,6 +2542,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       paymentMethod: order.paymentMethod,
       hasInvoice: order.salesInvoiceId != null,
     )) {
+      if (!_handlesMoney) return null;
       return OnlineOrderSheetAction(
         label: 'Confirmar pago',
         icon: Icons.account_balance_outlined,
@@ -2557,6 +2596,17 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     }
     if (_waitsForProviderPayment(order)) {
       return 'Esperando que el cliente pague en Mercado Pago';
+    }
+    if (!_handlesMoney) {
+      if (order.hasPaymentProcessingAttention) return 'Pago por revisar';
+      if (OnlineOrderWorkflowPolicy.canConfirmManualPayment(
+        orderStatus: order.status,
+        paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod,
+        hasInvoice: order.salesInvoiceId != null,
+      )) {
+        return 'Pago por confirmar';
+      }
     }
     if (order.isWaitingOnOrder) {
       return order.hasRecordedPayment || order.isPaymentAwaitingOnOrderStock

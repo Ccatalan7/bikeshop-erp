@@ -15,7 +15,7 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
   ('a7b00000-0000-4000-8000-000000000091', 'authenticated', 'authenticated',
    'caja-afinar@example.invalid', '', now(), '{}', '{}', now(), now());
 insert into public.user_profiles (user_id, tenant_id, role, permissions, is_active) values
-  ('a7b00000-0000-4000-8000-000000000091', 'a7b00000-0000-4000-8000-000000000001', 'cashier', '{}', true);
+  ('a7b00000-0000-4000-8000-000000000091', 'a7b00000-0000-4000-8000-000000000001', 'manager', '{}', true);
 
 set local session_replication_role = replica;
 insert into public.suppliers (id, tenant_id, name, email, website, is_active) values

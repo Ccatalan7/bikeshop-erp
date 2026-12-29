@@ -415,9 +415,47 @@ void main() {
       expect(opened, ['disponible']);
     });
 
-    testWidgets('quien no lleva la contabilidad no lo ve', (tester) async {
+    testWidgets('quien compra sin contabilidad ve cuánto, y no de dónde',
+        (tester) async {
+      // Lo que devuelve `purchase_budget_v1` sin acceso contable.
+      service.raw = {
+        'only_budget': true,
+        'today': '2026-12-29',
+        'budget': 400000,
+        'weeks': [
+          {'from': '2026-12-29', 'to': '2027-01-03', 'balance': 1200000},
+        ],
+      };
+      await budget(tester, 118431);
+      expect(find.text(r'$400.000'), findsOneWidget);
+      expect(find.text(r'$118.431'), findsOneWidget);
+      expect(
+        find.textContaining(r'Alcanza · quedan $224.000 esta semana',
+            findRichText: true),
+        findsOneWidget,
+      );
+      await tester.tap(key('purchase-budget'), warnIfMissed: false);
+      expect(opened, isEmpty, reason: 'la cuenta entera no se le abre');
+
+      await tester.pumpWidget(const SizedBox());
+      await budget(tester, 700000);
+      expect(
+        find.textContaining('Alcanza · se lleva lo de esta semana',
+            findRichText: true),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await budget(tester, 1300000);
+      expect(
+        find.textContaining(r'No alcanza · hasta $1.200.000',
+            findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('quien no compra no lo ve', (tester) async {
       service.loadFailure = const PostgrestException(
-          message: 'cash_ahead_forbidden', code: '42501');
+          message: 'purchase_budget_forbidden', code: '42501');
       await budget(tester, 59500);
       expect(find.byType(Text), findsNothing);
       expect(tester.takeException(), isNull);

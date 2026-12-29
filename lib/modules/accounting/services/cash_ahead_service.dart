@@ -37,6 +37,18 @@ class CashAheadService {
     return ahead;
   }
 
+  /// Lo que se puede comprar. Quien no lleva la contabilidad recibe sólo la
+  /// cifra de la semana y hasta cuánto puede llegar un pedido
+  /// ([CashAhead.onlyBudget]).
+  Future<CashAhead> loadForBuying() async {
+    final ahead =
+        CashAhead.fromMap(await _supabase.rpc<Object?>('purchase_budget_v1'));
+    if (ahead == null) {
+      throw const FormatException('purchase_budget_v1 sin cuenta');
+    }
+    return ahead;
+  }
+
   /// Agrega un pago o lo cambia. El [PlannedBill.id] lo pone la app: un envío
   /// repetido no lo agrega dos veces.
   Future<void> save(PlannedBill bill, {bool active = true}) async {
@@ -92,7 +104,8 @@ class CashAheadService {
   /// Quien no lleva la contabilidad no ve la cuenta.
   static bool isForbidden(Object error) =>
       error is PostgrestException &&
-      error.message.contains('cash_ahead_forbidden');
+      (error.message.contains('cash_ahead_forbidden') ||
+          error.message.contains('purchase_budget_forbidden'));
 
   static String _date(DateTime day) => '${day.year.toString().padLeft(4, '0')}-'
       '${day.month.toString().padLeft(2, '0')}-'

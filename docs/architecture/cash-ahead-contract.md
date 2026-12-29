@@ -137,8 +137,9 @@ borra el gasto por el camino de siempre y revierte el asiento
   (`?bill=<llave>`). Los sueldos van desde que la semana está guardada y abren
   Nóminas en esa semana; si nadie la guardó, desde el lunes.
 - Compras › «Lo que no puede faltar»: «Para comprar a la semana», lo que suma el
-  pedido con IVA y si alcanza (`PurchaseBudget`). A quien no lleva la contabilidad no
-  le aparece, y un error nunca detiene un pedido.
+  pedido con IVA y si alcanza (`PurchaseBudget`). Quien compra sin llevar la
+  contabilidad ve esa cifra y nada más; a quien no compra no le aparece. Un error
+  nunca detiene un pedido.
 - El asistente, con `check_available_funds` (`assistant_available_funds_v1`): «¿puedo
   comprar esto?», «¿qué hay que pagar?». Debajo de la respuesta, la misma cuenta leída
   en vivo (`AIAssistantFundsPiece`).
@@ -154,3 +155,9 @@ porque es una proyección y al peso cambia con cada minuto.
 
 Sólo quien puede llevar la contabilidad (`can_manage_tenant_accounting`). Las dos
 tablas se leen con RLS y se escriben sólo por sus comandos.
+
+Quien tiene «Compras y gastos» recibe por `purchase_budget_v1` una sola cosa: cuánto
+se puede comprar esta semana (`20261230110000`). El saldo no viaja, tampoco para
+decidir si un pedido más grande alcanza: con los saldos semana a semana, la primera
+versión dejaba sacar por resta cuánta plata hay. Va un tope, lo más grande que se
+puede pedir de una vez, que nunca pasa de tres semanas de compra.

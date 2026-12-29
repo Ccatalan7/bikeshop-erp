@@ -346,7 +346,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
           if (_entryWatch?.check.noted case final noted?)
             ExpenseNotedStrip(
               noted: noted,
-              onOpen: () => context.push('/accounting/expenses/${noted.id}'),
+              onOpen: noted.opens
+                  ? () => context.push('/accounting/expenses/${noted.id}')
+                  : null,
             ),
 
           // Main content - two columns

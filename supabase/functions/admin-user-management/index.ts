@@ -109,69 +109,53 @@ class HttpError extends Error {
   }
 }
 
-const rolePermissions: Record<StaffRole, Record<string, boolean>> = {
-  admin: {
-    access_pos: true,
-    create_invoices: true,
-    edit_prices: true,
-    delete_invoices: true,
-    access_accounting: true,
-    manage_users: true,
-    can_manage_supplier_credentials: true,
-    edit_settings: true,
-  },
-  manager: {
-    access_pos: true,
-    create_invoices: true,
-    edit_prices: true,
-    delete_invoices: true,
-    access_accounting: true,
-    manage_users: true,
-    can_manage_supplier_credentials: true,
-    edit_settings: true,
-  },
-  cashier: {
-    access_pos: true,
-    create_invoices: true,
-    edit_prices: false,
-    delete_invoices: false,
-    access_accounting: false,
-    manage_users: false,
-    can_manage_supplier_credentials: false,
-    edit_settings: false,
-  },
-  mechanic: {
-    access_pos: false,
-    create_invoices: false,
-    edit_prices: false,
-    delete_invoices: false,
-    access_accounting: false,
-    manage_users: false,
-    can_manage_supplier_credentials: false,
-    edit_settings: false,
-  },
-  accountant: {
-    access_pos: false,
-    create_invoices: false,
-    edit_prices: false,
-    delete_invoices: false,
-    access_accounting: true,
-    manage_users: false,
-    can_manage_supplier_credentials: false,
-    edit_settings: false,
-  },
-};
-
+// Los mismos permisos y la misma partida por rol que la app (`lib/shared/access/erp_permissions.dart`);
+// `test/unit/erp_access_test.dart` exige que digan lo mismo.
 const canonicalPermissionKeys = [
   "access_pos",
   "create_invoices",
+  "access_purchases",
   "edit_prices",
   "delete_invoices",
   "access_accounting",
   "manage_users",
   "can_manage_supplier_credentials",
+  "read_mail",
   "edit_settings",
 ] as const;
+
+type PermissionKey = typeof canonicalPermissionKeys[number];
+
+const roleGrants: Record<StaffRole, readonly PermissionKey[]> = {
+  admin: canonicalPermissionKeys,
+  manager: canonicalPermissionKeys,
+  cashier: ["access_pos", "create_invoices"],
+  mechanic: [],
+  accountant: ["access_purchases", "access_accounting", "read_mail"],
+};
+
+const rolePermissions = Object.fromEntries(
+  Object.entries(roleGrants).map(([role, granted]) => [
+    role,
+    Object.fromEntries(canonicalPermissionKeys.map((key) => [key, granted.includes(key)])),
+  ]),
+) as Record<StaffRole, Record<string, boolean>>;
+
+/**
+ * Lo que una cuenta ya puede hacer aunque no lo tenga anotado: compras vienen con la contabilidad, y el
+ * correo, con los roles que administran. Las cuentas de antes de esos dos permisos no los traen escritos.
+ */
+function holdsPermission(
+  role: string,
+  permissions: Record<string, unknown>,
+  key: PermissionKey,
+): boolean {
+  if (permissions[key] === true) return true;
+  const running = ["admin", "manager", "accountant"].includes(role);
+  if (key === "access_purchases") return running || permissions.access_accounting === true;
+  if (key === "read_mail") return running;
+  return false;
+}
 
 const canonicalPermissionKeySet = new Set<string>(canonicalPermissionKeys);
 
@@ -1490,7 +1474,7 @@ export async function updateInternalUser(
   const { role, permissions } = authorizeStaffAssignment(
     caller,
     body.role ?? target.role,
-    body.permissions,
+    withUnsentPermissions(body.permissions, target.permissions),
   );
 
   const { data, error } = await serviceClient
@@ -3774,7 +3758,7 @@ export function assertPermissionGrantAllowed(
   for (const key of canonicalPermissionKeys) {
     if (
       permissions[key] === true &&
-      caller.permissions[key] !== true
+      !holdsPermission(caller.role, caller.permissions, key)
     ) {
       throw new HttpError(
         403,
@@ -3783,6 +3767,26 @@ export function assertPermissionGrantAllowed(
       );
     }
   }
+}
+
+/**
+ * Una versión anterior de la app no manda los permisos que no conoce. Al editar una cuenta, ésos quedan como
+ * estaban en vez de apagarse.
+ */
+export function withUnsentPermissions(
+  requested: unknown,
+  stored: Record<string, unknown>,
+): unknown {
+  if (!requested || typeof requested !== "object" || Array.isArray(requested)) {
+    return requested;
+  }
+  const sent = requested as Record<string, unknown>;
+  return Object.fromEntries([
+    ...canonicalPermissionKeys
+      .filter((key) => !(key in sent) && stored[key] === true)
+      .map((key) => [key, true]),
+    ...Object.entries(sent),
+  ]);
 }
 
 export function authorizeStaffAssignment(
@@ -3801,7 +3805,8 @@ export function authorizeStaffAssignment(
     permissions = caller.isPrincipalOwner === true ? defaults : Object.fromEntries(
       canonicalPermissionKeys.map((key) => [
         key,
-        defaults[key] === true && caller.permissions[key] === true,
+        defaults[key] === true &&
+        holdsPermission(caller.role, caller.permissions, key),
       ]),
     );
   } else {

@@ -144,6 +144,17 @@ List<String> aheadWagesFacts(List<CashBill> wages, {required DateTime today}) {
   required DateTime today,
 }) {
   final day = aheadDay(outcome.week.to, today: today);
+  if (outcome.upTo case final upTo?) {
+    return switch (outcome.state) {
+      SpendState.enough => (
+          state: 'Alcanza',
+          detail: outcome.thisWeek > 0
+              ? 'quedan ${cashMoney(outcome.thisWeek)} esta semana'
+              : 'se lleva lo de esta semana',
+        ),
+      _ => (state: 'No alcanza', detail: 'hasta ${cashMoney(upTo)}'),
+    };
+  }
   return switch (outcome.state) {
     // Una compra que cabe en esta semana no baja lo de las que vienen: con ella
     // puesta, repetir la cifra semanal se leía como si no se hubiera restado.

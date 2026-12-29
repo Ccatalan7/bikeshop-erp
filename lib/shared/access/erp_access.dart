@@ -8,6 +8,7 @@ import '../models/current_user_profile.dart';
 /// reglas); esto evita ofrecer una pantalla que llegaría vacía.
 enum ErpAccess {
   accounting('Contabilidad'),
+  purchases('Compras y gastos'),
   people('Recursos humanos'),
   settings('Configuración'),
   mail('Correo'),
@@ -21,6 +22,7 @@ enum ErpAccess {
 
   bool isGrantedTo(CurrentUserProfile profile) => switch (this) {
         accounting => profile.canAccessAccounting,
+        purchases => profile.canPurchase,
         people => profile.canManageUsers,
         settings => profile.canEditSettings,
         mail => profile.canReadBusinessMail,
@@ -40,18 +42,22 @@ const Map<String, ErpAccess?> _accessByRoute = {
   // La caja del mostrador es de quien cobra; el cierre del día, no.
   '/accounting/cash': ErpAccess.register,
   '/accounting/cash/day-close': ErpAccess.accounting,
+  // Sin contabilidad, sólo los que esa persona anotó y el flete de una compra.
+  '/accounting/expenses': ErpAccess.purchases,
   '/tax-reports': ErpAccess.accounting,
   '/sales/payments': ErpAccess.accounting,
   '/sales/reports': ErpAccess.accounting,
   '/pos': ErpAccess.register,
-  '/purchases': ErpAccess.accounting,
+  '/purchases': ErpAccess.purchases,
   // Ingresar la caja que llega es trabajo del taller.
   '/purchases/box': null,
   '/hr': ErpAccess.people,
   '/hr/payroll': ErpAccess.accounting,
   '/mail': ErpAccess.mail,
   '/website': ErpAccess.settings,
-  '/website/orders': ErpAccess.accounting,
+  // Un pedido de la web lo prepara quien esté en el mesón. Confirmar su pago
+  // pide contabilidad en la base, y la pantalla no lo ofrece sin ella.
+  '/website/orders': null,
   '/tools/analytics': ErpAccess.settings,
   '/taller/avisos': ErpAccess.settings,
   '/taller/claude': ErpAccess.settings,

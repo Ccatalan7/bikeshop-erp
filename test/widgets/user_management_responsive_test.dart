@@ -211,6 +211,71 @@ void main() {
     },
   );
 
+  // Una cuenta de mesón: cobra y compra, sin ver sueldos, banco ni correo.
+  testWidgets(
+    '«Compras y gastos» se da por separado y viene con la contabilidad',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final userService = await _pumpPage(tester);
+      await tester.tap(find.byKey(const ValueKey('user-row-staff-alonso')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar rol y permisos'));
+      await tester.pumpAndSettle();
+
+      CheckboxListTile option(String key) => tester
+          .widget<CheckboxListTile>(find.byKey(ValueKey('permission-$key')));
+      Future<void> toggle(String key) async {
+        final target = find.byKey(ValueKey('permission-$key'));
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      expect(option('access_purchases').value, isFalse);
+      expect(option('read_mail').value, isFalse);
+
+      // La contabilidad ya compra: se ve encendido y no se apaga aparte.
+      await toggle('access_accounting');
+      expect(option('access_purchases').value, isTrue);
+      expect(option('access_purchases').onChanged, isNull);
+      await toggle('access_accounting');
+      expect(option('access_purchases').value, isFalse);
+      expect(option('access_purchases').onChanged, isNotNull);
+
+      await toggle('access_purchases');
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
+      final saved = userService.roleUpdates.single;
+      expect(saved.role, 'cashier');
+      expect(saved.permissions['access_purchases'], isTrue);
+      expect(saved.permissions['access_accounting'], isNot(isTrue));
+      expect(saved.permissions['read_mail'], isNot(isTrue));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  // Las filas son opacas: sin esto pintaban encima del borde de la tarjeta.
+  testWidgets('la lista queda dentro del borde de su tarjeta', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pumpPage(tester);
+    final list = find.byKey(const ValueKey('user-management-list-pane'));
+    final card = find
+        .ancestor(
+          of: list,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).border != null,
+          ),
+        )
+        .first;
+    expect(tester.getRect(list).left, tester.getRect(card).left + 1);
+  });
+
   testWidgets(
     'filtered empty state offers an in-place way back to the full list',
     (tester) async {
@@ -446,7 +511,10 @@ Future<_RecordingUserManagementService> _pumpPage(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
           child: child!,
         ),
-        home: UserManagementPage(initialOpenRequest: initialOpenRequest),
+        // En el ERP la página va dentro del marco, que trae el `Scaffold`.
+        home: Scaffold(
+          body: UserManagementPage(initialOpenRequest: initialOpenRequest),
+        ),
       ),
     ),
   );
@@ -459,6 +527,16 @@ class _RecordingUserManagementService extends UserManagementService {
 
   final searches = <String>[];
   final customerIds = <String?>[];
+  final roleUpdates = <({String role, Map<String, bool> permissions})>[];
+
+  @override
+  Future<void> updateUserRole({
+    required String userId,
+    required String newRole,
+    Map<String, bool>? newPermissions,
+  }) async {
+    roleUpdates.add((role: newRole, permissions: newPermissions ?? const {}));
+  }
 
   @override
   Future<Map<String, dynamic>> getIdentityOverview({

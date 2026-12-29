@@ -77,9 +77,13 @@ tributario» `[Repo]`.
      (`mercadoPagoOrderPaidAmount`). Los intereses de cuotas que paga el
      comprador quedan en `total_paid_amount` y no son del pedido `[Repo]`
      `[Prod 2026-10-13]`.
-   - Transferencia: el pedido queda pendiente con las instrucciones; el equipo
+   - Transferencia: el pedido queda pendiente con las instrucciones; se
      confirma con **Confirmar transferencia** (cartola, monto exacto, fecha,
-     referencia), nunca editando el estado a mano.
+     referencia), nunca editando el estado a mano. Confirmar un pago, revisarlo
+     o devolverlo es de quien lleva la contabilidad
+     (`confirm_online_order_payment` la pide); ver los pedidos, contar, confirmar
+     el stock, prepararlos y entregarlos, de cualquiera del equipo. A quien no
+     la lleva, la ficha le dice «Pago por confirmar» `[Repo 2026-12-29]`.
 5. **Confirmación** (`/pedido/:id`): se abre con el token
    (`get_public_online_order_by_access_token`); `noindex`. Correo transaccional
    por `send-transactional-order-email` (Resend). Desde el 2026-10-06 (fase 3c)
