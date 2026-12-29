@@ -1586,3 +1586,50 @@ Propuestas:
    conservan reglas propias de estado, que es de donde salió cada falla de esta área.
 2. **Un aviso para lo terminado que nadie retira hace meses.** Nace de un trabajo terminado hace
    126 días, sin pagar y sin retirar: la tabla lo muestra igual que uno de ayer.
+
+### 2026-12-29 · Taller · plata del trabajo (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:42 de Chile: 711 trabajos vivos, 668 con factura.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite de la base, entera en los tres relojes (486 s): dos rojos en los tres.
+  - R-195, que espera el sí del dueño.
+  - `supplier_credit_sums_internal`, del 28-dic, preguntaba el taller por fila. **Arreglada.**
+  - En el tercer reloj cayeron además dos archivos que se estaban editando mientras corría: la prueba nueva de esta noche, sin
+    su arreglo todavía, y una de otra sesión (`an_aliexpress_purchase_comes_in.sql`, sin commitear).
+- Disco: 17 GB libres de 460.
+
+Lo que calza:
+- «Pagado» y «facturado» del trabajo dicen lo mismo que su factura en los 711, y el total es el mismo en todos.
+- El saldo guardado es total menos pagado en todas las facturas vigentes, y los pagos suman lo que la factura dice.
+- Ninguna factura está en dos trabajos, y ningún cancelado tiene la factura viva.
+- Los 8 trabajos que deben son los mismos, por el mismo monto, en el asistente y en los pasos del trabajo; los 5 por retirar,
+  también en Inicio. Los pagos de más del 2026-12-07 ya no están.
+
+Encontrado:
+- **Claude creía que 28 clientes debían, y debían 11** (R-235). Al repasar un chat recibe si el cliente «debe», y esa cifra
+  sumaba facturas anuladas (14 clientes) y enviadas sin asiento. En la ficha del trabajo, 9 facturas anuladas salían «emitida,
+  con saldo». No se midió si alguna propuesta suya salió de ahí. **Arreglado** en la base, y `deploy_invariants.sql` no deja
+  sellar una migración que vuelva a mirar sólo la fecha de anulación.
+- **El pago proponía cobrar de más si la factura tenía una nota de crédito parcial.** La base lo rechazaba. Las 8 notas de
+  crédito que hay son por el total y sobre ventas sueltas, así que todavía no le pasó a nadie. **Arreglado** en la app, con una
+  sola cuenta para los ocho lugares que la hacían.
+- **La misma resta sigue en cuatro funciones de la base** (R-236). Hoy no cambia ninguna cifra.
+- **La bodega y la 1105 se separaron por una nota de crédito de compra** (R-237). Es del área 11; quedó anotada.
+- **Vivo sin uso, sin tocar:** `create_mechanic_job_journal_entry`, que asentaría un trabajo aparte de su factura. Nadie la
+  llama, nadie tiene permiso y no dejó ningún asiento.
+
+Base: `20261229180000`, ensayada en `begin … rollback` y releída en producción: las 24 fichas con factura anulada lo dicen y
+ninguna trae saldo; las 7 que deben siguen igual. El chequeo de cuadres da lo mismo antes y después.
+
+Pruebas: 13 archivos de la base en verde con la migración, y la del repaso de chats cae sin ella. De los 139 archivos de la app
+cayó uno, `workshop_mobile_jobs_surface_test.dart`, que fijaba el texto de la resta vieja: corregido, y pasó solo.
+
+La app quedó commiteada en `main`, sin empujar: esa noche ya había salido una versión y otra sesión tenía un commit esperando
+la siguiente.
+
+Propuesta:
+1. **Sacar `create_mechanic_job_journal_entry`** junto con las dos funciones sin uso que propuso la noche anterior.

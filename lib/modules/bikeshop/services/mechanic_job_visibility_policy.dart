@@ -96,8 +96,7 @@ double mechanicJobAmountOwed(MechanicJob job, {Invoice? invoice}) {
         invoice.status == InvoiceStatus.paid) {
       return 0;
     }
-    final owed = invoice.total - invoice.paidAmount;
-    return owed > 0.01 ? owed : 0;
+    return invoice.amountDue > 0.01 ? invoice.amountDue : 0;
   }
   if (job.invoiceId == null && !job.isInvoiced) return 0;
   if (job.isPaid) return 0;

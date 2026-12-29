@@ -134,6 +134,27 @@ select 1/(case when not exists (
     and routine.prosrc ~* 'in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(sent|enviad[oa])''[^)]*''(confirmed|paid|overdue)''|in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(confirmed|paid|overdue)''[^)]*''(sent|enviad[oa])'''
 ) then 1 else 0 end) as una_enviada_no_es_deuda;
 
+-- La fecha de anulación sola no dice si una factura cuenta: 36 anuladas la dicen
+-- sólo en su estado. El repaso de chats la miraba sola y le decía a Claude que
+-- debían 28 clientes, con 11 de verdad (20261229180000).
+
+select routine.oid::regprocedure as cree_que_sin_fecha_no_esta_anulada
+from pg_proc routine
+where routine.pronamespace = 'public'::regnamespace
+  and routine.prosrc ~ 'sales_invoices'
+  and routine.prosrc ~* '\m(sales_invoices|invoice|sale|inv|si|i)\.voided_at\s+is\s+(not\s+)?null'
+  and routine.prosrc !~ 'sales_invoice_(is_sale|state)_internal'
+order by 1;
+
+select 1/(case when not exists (
+  select routine.oid::regprocedure as cree_que_sin_fecha_no_esta_anulada
+  from pg_proc routine
+  where routine.pronamespace = 'public'::regnamespace
+    and routine.prosrc ~ 'sales_invoices'
+    and routine.prosrc ~* '\m(sales_invoices|invoice|sale|inv|si|i)\.voided_at\s+is\s+(not\s+)?null'
+    and routine.prosrc !~ 'sales_invoice_(is_sale|state)_internal'
+) then 1 else 0 end) as la_fecha_de_anulacion_no_basta;
+
 select routine.oid::regprocedure as mide_el_ciclo_por_su_cuenta
 from pg_proc routine
 where routine.pronamespace = 'public'::regnamespace

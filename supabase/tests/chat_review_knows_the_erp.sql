@@ -18,7 +18,7 @@
 --   it: a proposal is discarded, and a task it created is completed.
 -- All data is synthetic and rolled back.
 begin;
-select plan(52);
+select plan(54);
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -87,7 +87,15 @@ values
    '[{"product_name": "Cámara 29", "quantity": 2}]'::jsonb),
   ('9f032900-0000-4000-8000-000000000504', '9f032900-0000-4000-8000-000000000001',
    'FV-KNOW-4', '9f032900-0000-4000-8000-000000000111', 'confirmed', 12000, 0, 12000,
-   'mechanic_job', now() - interval '6 hours', '[]'::jsonb);
+   'mechanic_job', now() - interval '6 hours', '[]'::jsonb),
+  -- Neither is owed (R-235): one was cancelled without a date, as 36 real ones were, and one was
+  -- only sent. The customer's «debe» and their purchases below stay the same with them here.
+  ('9f032900-0000-4000-8000-000000000505', '9f032900-0000-4000-8000-000000000001',
+   'FV-KNOW-5', '9f032900-0000-4000-8000-000000000111', 'cancelled', 7000, 0, 7000,
+   'manual_sale', now() - interval '1 day', '[]'::jsonb),
+  ('9f032900-0000-4000-8000-000000000506', '9f032900-0000-4000-8000-000000000001',
+   'FV-KNOW-6', '9f032900-0000-4000-8000-000000000111', 'sent', 5000, 0, 5000,
+   'manual_sale', now() - interval '30 days', '[]'::jsonb);
 insert into public.sales_payments(id, tenant_id, invoice_id, payment_method_id, amount,
   created_at)
 values ('9f032900-0000-4000-8000-000000000511', '9f032900-0000-4000-8000-000000000001',
@@ -780,5 +788,15 @@ select is((select review.from_sequence from public.chat_reviews review
               and review.state = 'dispatched'),
   0::bigint, 'and that one starts at zero');
 
+-- R-235: a cancelled invoice says so on the job's card and owes nothing, dated or not.
+set local session_replication_role = replica;
+update public.sales_invoices set status = 'cancelled' where id = '9f032900-0000-4000-8000-000000000504';
+set local session_replication_role = origin;
+select is((select public.chat_review_job_card_internal(job)->'cobro'->>'estado'
+             from public.mechanic_jobs job where job.invoice_id = '9f032900-0000-4000-8000-000000000504'),
+  'anulada', 'a cancelled invoice without a date is not «emitida, con saldo»');
+select ok((select not (public.chat_review_job_card_internal(job)->'cobro' ? 'saldo')
+             from public.mechanic_jobs job where job.invoice_id = '9f032900-0000-4000-8000-000000000504'),
+  'and it has no balance to collect');
 select * from finish();
 rollback;

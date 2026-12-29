@@ -3443,8 +3443,25 @@ app y volvió con una versión vieja; se supo por los registros del servidor, qu
 instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
 atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
+**R-236 · Lo que falta cobrar todavía se resta sin las notas de crédito en cuatro funciones (2026-12-29, abierto,
+leve).** `conversation_jobs_v1`, `home_queues_internal`, `mechanic_job_step_facts_internal` y
+`workshop_active_jobs_internal_v1` calculan total menos pagado en vez de leer `sales_invoices.balance`. Hoy no cambia ninguna cifra: ninguna factura de un trabajo
+tiene nota de crédito y el saldo guardado calza en todas. Aparte, los pasos de un trabajo cancelado traen como saldo el total del
+trabajo (20 de 24); ninguna pantalla lo muestra. → Leer el saldo de la factura, y cero en un cancelado.
+
+**R-237 · Una nota de crédito de compra separó la bodega de la 1105 (2026-12-29, abierto, leve).** `just db-accounting` marca
+una sola diferencia, de cientos de pesos, en la nota de crédito de compra `6fbb7768`, registrada el 28-dic sobre una compra de
+octubre ya pagada. Estaba antes de los cambios de esa noche. Falta la causa: la sospecha es que lo devuelto salió de la bodega
+al costo de hoy y del libro al de la compra. → Reproducirla con esa nota y arreglar la que esté mal, con su ajuste.
+
 ### Cerrado
 
+- 2026-12-29 · **R-235: Claude creía que 28 clientes debían, y debían 11.** El repaso de chats decidía solo qué factura cuenta:
+  toda la que no tuviera fecha de anulación. 36 facturas anuladas lo dicen sólo en su estado, y las «enviadas» no tienen
+  asiento. En la ficha del trabajo, 9 anuladas salían «emitida, con saldo». → Las tres lecturas usan
+  `sales_invoice_state_internal` (`20261229180000`), como las demás desde R-111, y `deploy_invariants.sql` no deja sellar una migración
+  que mire sólo la fecha. En la app, ocho lugares restaban total menos pagado, sin las notas de crédito: ahora todos usan
+  `Invoice.amountDue`.
 - 2026-12-29 · **R-117: un pedido por chat contaba entero aunque el proveedor contestara que tenía menos.** Lo encontró GPT el
   18-dic; el primer pedido de verdad por chat salió el 28, con 7 cosas y 95 unidades. El proveedor contesta con una captura de su
   sistema: Claude la lee, la base comprueba que sume y la compara con lo pedido (`20261229150000`, `20261229160000`,

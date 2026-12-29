@@ -57,8 +57,7 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
   }
 
   double _effectiveBalance(Invoice invoice) {
-    final calculated =
-        (invoice.total - invoice.paidAmount).clamp(0.0, invoice.total);
+    final calculated = invoice.amountDue;
     return calculated.abs() < 1 ? 0 : calculated;
   }
 

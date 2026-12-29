@@ -2022,7 +2022,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         invoice.status == InvoiceStatus.cancelled) {
       return false;
     }
-    return invoice.total - invoice.paidAmount > 0.01;
+    return invoice.amountDue > 0.01;
   }
 
   bool _initialJobHandled = false;

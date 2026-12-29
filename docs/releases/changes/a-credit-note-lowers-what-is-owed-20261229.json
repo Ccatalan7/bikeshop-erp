@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "a-credit-note-lowers-what-is-owed-20261229",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "sales",
+  "title": "Una nota de crédito baja lo que se cobra",
+  "summary": "Con una nota de crédito por una parte de la factura, el formulario de pago proponía cobrar el total de antes y la base rechazaba ese pago por pasarse del saldo.",
+  "items": [
+    "El pago propone y acepta hasta lo que de verdad falta: el total menos sus notas de crédito y lo ya pagado.",
+    "La vista de la factura y «Sin pagar» de Trabajos muestran ese mismo saldo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "e7bcc350a91f38067b5c6fc9cfa3187f1e103962fadfcf7a8625babab6e6330f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
+      "sha256": "d7f9c755dc51ee587f6c2e76edf4fe02fd7afd4c00efcb40d3b8057a6d5c4dee"
+    },
+    {
+      "path": "lib/modules/sales/models/sales_models.dart",
+      "sha256": "a56b47c9576b38a98fd8855b8696009bd247b4d804697f462051b7b5935ab93b"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "31ac0d151bc9315d09f5c2256bd1e539bbc71525c926dd5799c6cdaad4096ddc"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "c12181937a025120a7de2dc445b94c630a6814e0598075fdf60dd846ded33e8b"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_payment_page.dart",
+      "sha256": "8a9f4292ec79ab380443557a497464ab504697e26413b63eaf0c7338cf983c2d"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_form.dart",
+      "sha256": "0f23e1b1de8437c90288a9f652980aee0d08ac79914048156afc262ea4e9b7af"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "7bf3bd2795f7ebb42f28eff41ebe375ccbcf3706b9ff861a0e6ab87c6204e7bb"
+    }
+  ]
+}

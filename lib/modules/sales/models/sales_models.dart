@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/models/product.dart'
@@ -116,6 +118,16 @@ class Invoice {
     this.voidOperationId,
   })  : createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
+
+  /// Lo que falta cobrar: el total menos sus notas de crédito, menos lo pagado
+  /// que no se devolvió. La misma cuenta de la base en
+  /// `recalculate_sales_invoice_settlement`, desde los montos y no desde
+  /// [balance], que puede venir de antes de cambiar el total.
+  double get amountDue {
+    final charged = max(total - creditedAmount, 0.0);
+    final received = max(paidAmount - refundedAmount, 0.0);
+    return max(charged - received, 0.0);
+  }
 
   Invoice copyWith({
     String? id,

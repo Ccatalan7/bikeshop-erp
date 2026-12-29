@@ -175,9 +175,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       _status == InvoiceStatus.draft &&
       !_isEditing;
   double get _outstandingAmount {
-    final paid = _loadedInvoice?.paidAmount ?? 0;
-    final total = _loadedInvoice?.total ?? _total;
-    return (total - paid).clamp(0, double.infinity);
+    return _loadedInvoice?.amountDue ?? _total;
   }
 
   bool get _canRegisterPayment =>

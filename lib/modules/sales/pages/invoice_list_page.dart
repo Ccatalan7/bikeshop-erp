@@ -1889,10 +1889,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   }
 
   DocumentPaperStatus _documentPreviewStatus(Invoice invoice) {
-    final calculatedBalance = invoice.total - invoice.paidAmount;
-    final effectiveBalance = invoice.balance > 0
-        ? invoice.balance
-        : calculatedBalance.clamp(0.0, invoice.total).toDouble();
+    final effectiveBalance =
+        invoice.balance > 0 ? invoice.balance : invoice.amountDue;
     final now = DateTime.now();
     final isPaid = invoice.status == InvoiceStatus.paid ||
         (invoice.paidAmount > 0 && effectiveBalance <= 1);
@@ -2738,12 +2736,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                           isNegative: true, scale: scale),
                     ],
                     const Divider(thickness: 2),
-                    _buildTotalRow(
-                        'Saldo adeudado',
-                        (invoice.total - invoice.paidAmount)
-                            .clamp(0.0, invoice.total),
-                        isTotal: true,
-                        scale: scale),
+                    _buildTotalRow('Saldo adeudado', invoice.amountDue,
+                        isTotal: true, scale: scale),
                   ],
                 ),
               ),
@@ -2825,8 +2819,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     final theme = Theme.of(context);
     final primaryColor = theme.colorScheme.primary;
 
-    final effectiveBalance =
-        (invoice.total - invoice.paidAmount).clamp(0.0, invoice.total);
+    final effectiveBalance = invoice.amountDue;
 
     switch (invoice.status) {
       case InvoiceStatus.draft:
@@ -3239,8 +3232,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   }
 
   Future<void> _openPaymentForm(Invoice invoice) async {
-    final effectiveBalance =
-        (invoice.total - invoice.paidAmount).clamp(0.0, invoice.total);
+    final effectiveBalance = invoice.amountDue;
     if (invoice.id == null || effectiveBalance <= 0) return;
     setState(() => _showPaymentTerminal = true);
   }

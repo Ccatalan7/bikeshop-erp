@@ -985,7 +985,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   double get _outstandingAmount {
     final invoice = _loadedInvoice;
     if (invoice == null) return 0;
-    return (invoice.total - invoice.paidAmount).clamp(0, double.infinity);
+    return invoice.amountDue;
   }
 
   bool get _canRequestPayment {

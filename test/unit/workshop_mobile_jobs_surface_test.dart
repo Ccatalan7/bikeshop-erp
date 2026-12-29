@@ -395,7 +395,7 @@ void main() {
     expect(
         table, contains('_openInvoicePreview(invoiceId!, invoice: invoice)'));
     expect(table, contains('_buildMobileFinancialSummary('));
-    expect(table, contains('invoice.total - invoice.paidAmount > 0.01'));
+    expect(table, contains('invoice.amountDue > 0.01'));
     expect(table, contains('_expandedMobileJobKeys'));
     expect(table, contains('AnimatedSize('));
 

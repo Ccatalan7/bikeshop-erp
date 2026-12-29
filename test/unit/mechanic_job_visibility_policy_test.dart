@@ -348,6 +348,32 @@ void main() {
       );
     });
 
+    test('a credit note lowers what is owed, and a refund puts it back', () {
+      // Los montos de la base: una nota de crédito de 3.000 sobre 10.000 y un
+      // abono de 4.000 del que se devolvieron 1.000.
+      final credited = Invoice.fromJson(const {
+        'id': 'invoice-1',
+        'tenant_id': 'tenant-1',
+        'date': '2026-12-29T12:00:00Z',
+        'status': 'confirmed',
+        'total': 10000,
+        'credited_amount': 3000,
+        'paid_amount': 4000,
+        'refunded_amount': 1000,
+        'balance': 4000,
+      });
+      expect(credited.amountDue, credited.balance);
+      expect(
+        mechanicJobAmountOwed(
+          bikeJob(invoiceId: 'invoice-1', isInvoiced: true, totalCost: 10000),
+          invoice: credited,
+        ),
+        4000,
+      );
+      // Un pago de más no es una deuda negativa.
+      expect(credited.copyWith(paidAmount: 20000).amountDue, 0);
+    });
+
     test('an overpaid invoice does not owe a negative amount', () {
       final job = bikeJob(invoiceId: 'invoice-1', isInvoiced: true);
       expect(

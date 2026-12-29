@@ -112,12 +112,11 @@ class _PaymentFormState extends State<PaymentForm> {
     return int.tryParse(normalized);
   }
 
-  /// Effective balance: always compute from total - paidAmount for consistency.
+  /// Effective balance: always compute from the amounts for consistency.
   /// The raw DB `balance` field can be stale if the invoice total was changed
   /// after a payment was recorded, causing it to disagree with paid_amount.
   double get _effectiveBalance {
-    final calculated = (widget.invoice.total - widget.invoice.paidAmount)
-        .clamp(0.0, widget.invoice.total);
+    final calculated = widget.invoice.amountDue;
     return calculated.abs() < 1 ? 0 : calculated;
   }
 
