@@ -6,8 +6,9 @@ bool isMechanicJobSaleFullyPaid(MechanicJob job, Invoice? invoice) {
   if (invoice == null) return job.isPaid;
   if (invoice.status == InvoiceStatus.paid) return true;
   if (invoice.status == InvoiceStatus.cancelled) return false;
-  final effectiveTotal = invoice.total > 0 ? invoice.total : job.totalCost;
-  return effectiveTotal > 0.01 && invoice.paidAmount >= effectiveTotal - 0.01;
+  if (invoice.total > 0) return invoice.amountDue <= 0.01;
+  // Una factura sin total todavía: manda el del trabajo.
+  return job.totalCost > 0.01 && invoice.amountReceived >= job.totalCost - 0.01;
 }
 
 bool isMechanicJobSaleActive(MechanicJob job, Invoice? invoice) {
@@ -18,6 +19,6 @@ bool isMechanicJobSaleActive(MechanicJob job, Invoice? invoice) {
 
 String mechanicJobSalePaymentLabel(MechanicJob job, Invoice? invoice) {
   if (isMechanicJobSaleFullyPaid(job, invoice)) return 'Pagado';
-  if ((invoice?.paidAmount ?? 0) > 0.01) return 'Abono parcial';
+  if ((invoice?.amountReceived ?? 0) > 0.01) return 'Abono parcial';
   return 'Cobro pendiente';
 }

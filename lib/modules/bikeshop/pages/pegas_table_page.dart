@@ -5347,8 +5347,9 @@ class _PegasTablePageState extends State<PegasTablePage>
     final customer = _customers[job.customerId];
     final bike = _bikes[job.bikeId];
     final invoice = job.invoiceId == null ? null : _invoices[job.invoiceId];
-    final displayTotal = invoice?.total ?? job.totalCost;
-    final paidAmount = invoice?.paidAmount ?? (job.isPaid ? displayTotal : 0.0);
+    final displayTotal = invoice?.amountCharged ?? job.totalCost;
+    final paidAmount =
+        invoice?.amountReceived ?? (job.isPaid ? displayTotal : 0.0);
     final outstanding = mechanicJobAmountOwed(job, invoice: invoice);
     final jobKey = job.id ?? job.jobNumber ?? 'sin-id';
     final isOverdue = job.isOverdue;
@@ -11190,8 +11191,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     return JobTotalSummary.of(
       phase: _phaseOf(job),
       amount: job.totalCost,
-      invoiceTotal: invoice?.total,
-      invoicePaid: invoice?.paidAmount ?? 0,
+      invoiceTotal: invoice?.amountCharged,
+      invoicePaid: invoice?.amountReceived ?? 0,
       isQuotation: job.isQuotationWorkflow,
       isStandaloneQuotation: job.isStandaloneQuotation,
       approved: (job.id != null && _approvalsByJob.containsKey(job.id)) ||

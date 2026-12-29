@@ -35,6 +35,17 @@ void main() {
         'Abono parcial');
   });
 
+  test('a credit note settles the sale like a payment', () {
+    // 40.000 con una nota de 15.000 y un abono de 25.000: no debe nada.
+    final credited = invoice(paid: 25000).copyWith(creditedAmount: 15000);
+    expect(isMechanicJobSaleFullyPaid(job, credited), isTrue);
+    expect(mechanicJobSalePaymentLabel(job, credited), 'Pagado');
+    // Lo devuelto deja de estar pagado.
+    final refunded = credited.copyWith(refundedAmount: 25000);
+    expect(isMechanicJobSaleActive(job, refunded), isTrue);
+    expect(mechanicJobSalePaymentLabel(job, refunded), 'Cobro pendiente');
+  });
+
   test('sale exits active when invoice is fully paid', () {
     expect(isMechanicJobSaleFullyPaid(job, invoice(paid: 40000)), isTrue);
     expect(isMechanicJobSaleActive(job, invoice(paid: 40000)), isFalse);

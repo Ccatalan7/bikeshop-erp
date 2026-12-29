@@ -3443,19 +3443,20 @@ app y volvió con una versión vieja; se supo por los registros del servidor, qu
 instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
 atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
-**R-236 · Lo que falta cobrar todavía se resta sin las notas de crédito en cuatro funciones (2026-12-29, abierto,
-leve).** `conversation_jobs_v1`, `home_queues_internal`, `mechanic_job_step_facts_internal` y
-`workshop_active_jobs_internal_v1` calculan total menos pagado en vez de leer `sales_invoices.balance`. Hoy no cambia ninguna cifra: ninguna factura de un trabajo
-tiene nota de crédito y el saldo guardado calza en todas. Aparte, los pasos de un trabajo cancelado traen como saldo el total del
-trabajo (20 de 24); ninguna pantalla lo muestra. → Leer el saldo de la factura, y cero en un cancelado.
-
-**R-237 · Una nota de crédito de compra separó la bodega de la 1105 (2026-12-29, abierto, leve).** `just db-accounting` marca
-una sola diferencia, de cientos de pesos, en la nota de crédito de compra `6fbb7768`, registrada el 28-dic sobre una compra de
-octubre ya pagada. Estaba antes de los cambios de esa noche. Falta la causa: la sospecha es que lo devuelto salió de la bodega
-al costo de hoy y del libro al de la compra. → Reproducirla con esa nota y arreglar la que esté mal, con su ajuste.
-
 ### Cerrado
 
+- 2026-12-29 · **R-237: una nota de crédito de compra separaba la bodega de su cuenta.** La nota rebajaba la 1105 y nadie le
+  avisaba al costo promedio: la bodega seguía valiendo lo de antes. No era un costo de hoy contra uno de la compra, como se
+  sospechaba: la nota no movía la tarjeta. → La compra entra a la tarjeta por lo que se pagó de verdad, como con su descuento
+  global (`20261229230000`): sin unidades baja lo que costó cada una; con unidades que nunca llegaron, las que quedan cuestan lo
+  mismo; anulada, vuelve. Lo ya vendido lo lleva al costo de ventas el cierre de la madrugada. El ensayo destapó otra: lo que se
+  igualó al poner en marcha la tarjeta (12-dic) también cambia de costo si cambia una compra anterior, y el cierre no lo tomaba.
+  Ensayado con el cierre incluido: la cuenta y la bodega quedan en cero, con $90 al costo de ventas.
+- 2026-12-29 · **R-236: lo que falta cobrar se restaba sin las notas de crédito en cuatro funciones** (`20261229233000`). El
+  Inicio y el paso siguiente leen el saldo de la factura; el chat y el asistente, lo cobrado sin la nota y lo recibido sin lo
+  devuelto. Ninguna cifra de hoy cambió, salvo 20 trabajos cancelados y sin factura que sumaban $1.921.000 de deuda que no existe,
+  en una lectura que ninguna pantalla mostraba. En la app quedaban cuatro restas más (la tabla y la tarjeta de trabajos, las
+  ventas por trabajo y la ficha del cliente): usan `Invoice.amountCharged` y `amountReceived`.
 - 2026-12-29 · **R-235: Claude creía que 28 clientes debían, y debían 11.** El repaso de chats decidía solo qué factura cuenta:
   toda la que no tuviera fecha de anulación. 36 facturas anuladas lo dicen sólo en su estado, y las «enviadas» no tienen
   asiento. En la ficha del trabajo, 9 anuladas salían «emitida, con saldo». → Las tres lecturas usan

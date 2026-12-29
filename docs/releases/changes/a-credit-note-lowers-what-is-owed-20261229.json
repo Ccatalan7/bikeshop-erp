@@ -19,8 +19,16 @@
   ],
   "evidence": [
     {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "7a0514662650f2475d745767f5918a768196599f18783a53a8292500d8663106"
+    },
+    {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "e7bcc350a91f38067b5c6fc9cfa3187f1e103962fadfcf7a8625babab6e6330f"
+      "sha256": "6e2d0caa559a1db02d58dfa0cde7c80124f67b55ce9f4040e3019de7cedb59ec"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_sale_ui_policy.dart",
+      "sha256": "45c792d7ce6532e8891e16f848a5ba4d21d23bcdeda2668e4e5b9425c115bcdf"
     },
     {
       "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
@@ -28,7 +36,7 @@
     },
     {
       "path": "lib/modules/sales/models/sales_models.dart",
-      "sha256": "a56b47c9576b38a98fd8855b8696009bd247b4d804697f462051b7b5935ab93b"
+      "sha256": "9f5195e702f5ac7d548d6bd9ce8168e0de810c108f6fdaf78c353ed996be3b25"
     },
     {
       "path": "lib/modules/sales/pages/invoice_form_page.dart",

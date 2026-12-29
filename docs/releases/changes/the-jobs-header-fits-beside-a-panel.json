@@ -18,7 +18,7 @@
   "evidence": [
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "e7bcc350a91f38067b5c6fc9cfa3187f1e103962fadfcf7a8625babab6e6330f"
+      "sha256": "6e2d0caa559a1db02d58dfa0cde7c80124f67b55ce9f4040e3019de7cedb59ec"
     },
     {
       "path": "lib/shared/guides/app_guide.dart",

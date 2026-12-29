@@ -73,6 +73,12 @@ Hay dos, y no son lo mismo:
   ([SII](https://www.sii.cl/preguntas_frecuentes/factura_electronica/001_003_7335.htm)).
   Cuando llega por correo reemplaza a la interna (`supplier_credit_document_internal`).
 
+**Baja lo que costó lo comprado** (`20261229230000`). La nota rebaja la cuenta Inventarios, y el
+costo promedio la sigue: un precio mal cobrado baja lo que costó cada unidad; si acredita unidades
+que nunca llegaron, las que quedan cuestan lo mismo. Lo que ya se había vendido lo lleva al costo
+de ventas el cierre de la madrugada. Lo devuelto a mano (`supplier_return`) sale de la bodega con
+su propio movimiento y no cuenta aquí.
+
 **El IVA no baja sin un documento.** Con la nota interna espera en la cuenta 2125, «IVA de
 notas por recibir». Hay una excepción: si la factura electrónica del proveedor ya venía por
 menos que la compra anotada, el documento es ése, y no hay que pedirle nada. Cuál de los dos

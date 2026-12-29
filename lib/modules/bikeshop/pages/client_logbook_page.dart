@@ -790,7 +790,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
 
   double get _paidTotal => (_invoices ?? const <Invoice>[])
       .where((invoice) => invoice.status != InvoiceStatus.cancelled)
-      .fold(0.0, (sum, invoice) => sum + invoice.paidAmount);
+      .fold(0.0, (sum, invoice) => sum + invoice.amountReceived);
 
   double get _owedTotal =>
       _owedInvoices.fold(0.0, (sum, invoice) => sum + invoice.balance);
