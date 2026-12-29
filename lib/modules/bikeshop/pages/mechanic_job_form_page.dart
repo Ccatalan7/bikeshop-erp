@@ -7985,32 +7985,37 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           if (physicalBikes > 1) _buildInlineBikeTabs(theme),
           FormDraftSkip(child: _buildPartsSection()),
           if (leaves.takesCounterApproval)
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Aprobación',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            ListenableBuilder(
+              listenable: _diagnosisGaps,
+              builder: (context, _) => Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Aprobación',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                for (final choice in JobIntakeApproval.values)
-                  JobIntakeChip(
-                    key: ValueKey('job-intake-approval-${choice.name}'),
-                    label: choice.label,
-                    selected: _intakeApproval == choice,
-                    touch: compact,
-                    // Sin líneas no hay qué aprobar.
-                    onTap: _isSaving ||
-                            (choice == JobIntakeApproval.atCounter &&
-                                total <= 0)
-                        ? null
-                        : () => setState(() => _intakeApproval = choice),
-                  ),
-              ],
+                  for (final choice in JobIntakeApproval.values)
+                    JobIntakeChip(
+                      key: ValueKey('job-intake-approval-${choice.name}'),
+                      label: choice.label,
+                      selected: _intakeApproval == choice,
+                      touch: compact,
+                      // Sin líneas no hay qué aprobar, salvo que «Recibir» las
+                      // vaya a agregar.
+                      onTap: _isSaving ||
+                              (choice == JobIntakeApproval.atCounter &&
+                                  total <= 0 &&
+                                  _intakeAsked.isEmpty)
+                          ? null
+                          : () => setState(() => _intakeApproval = choice),
+                    ),
+                ],
+              ),
             ),
         ],
       ),
@@ -8024,23 +8029,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: roles.hairline)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          VbButton(
-            label: 'Cancelar',
-            variant: VbButtonVariant.text,
-            onPressed: _isSaving ? null : _handleCancel,
-          ),
-          const SizedBox(width: 12),
-          VbButton(
-            key: const ValueKey('job-intake-submit'),
-            label: _intakeLeaves.submitLabel,
-            busy: _isSaving,
-            onPressed: _canSaveJob && !_isSaving ? _submitIntake : null,
-          ),
-        ],
-      ),
+      child: _buildIntakeSubmit(compact: false),
     );
   }
 
@@ -8056,29 +8045,80 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: roles.hairline)),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  VbMoneyText.formatClp(_total),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              VbButton(
-                key: const ValueKey('job-intake-submit'),
-                label: _intakeLeaves.submitLabel,
-                density: VbDensity.touch,
-                busy: _isSaving,
-                onPressed: _canSaveJob && !_isSaving ? _submitIntake : null,
-              ),
-            ],
-          ),
+          child: _buildIntakeSubmit(compact: true),
         ),
       ),
     );
+  }
+
+  Widget _buildIntakeSubmit({required bool compact}) => ListenableBuilder(
+        listenable: _diagnosisGaps,
+        builder: (context, _) {
+          final asked = _intakeAsked;
+          final ready = _canSaveJob && !_isSaving;
+          return JobIntakeSubmit(
+            label: _intakeLeaves.submitLabel,
+            total: _total,
+            asked: asked.fold(0, (sum, item) => sum + item.cost!),
+            approximate: asked.any((item) => item.approximate),
+            compact: compact,
+            busy: _isSaving || _intakePricing,
+            mustPrice: _intakeApproval == JobIntakeApproval.atCounter,
+            onCancel: _handleCancel,
+            onSubmit: ready ? _submitIntake : null,
+            onWithAsked: ready && _diagnosisGaps.busyKeys.isEmpty
+                ? _submitIntakeWithAsked
+                : null,
+          );
+        },
+      );
+
+  /// Lo que pidió, tiene precio y nadie agregó todavía.
+  List<BikePendingWork> get _intakeAsked =>
+      !JobIntakeService.shared.receivesWithPrice ||
+              !_intakeLeaves.takesCounterApproval
+          ? const []
+          : [
+              for (final item in _diagnosisGaps.items)
+                if (item.gap?.wanted == true &&
+                    item.cost != null &&
+                    !_diagnosisGaps.addedKeys.contains(item.key))
+                  item,
+            ];
+
+  bool _intakePricing = false;
+
+  /// Agrega lo que pidió y recibe. De un repuesto por elegir va el primero de
+  /// los que calzan, que es el que más se pone; se cambia en el trabajo. Si uno
+  /// no se pudo agregar no se recibe: seguiría entrando sin precio.
+  Future<void> _submitIntakeWithAsked() async {
+    if (_intakePricing || _isSaving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _intakePricing = true);
+    try {
+      for (final item in _intakeAsked) {
+        var added = false;
+        JobDiagnosisOption? option;
+        try {
+          option = item.gap!.best ??
+              (await JobDiagnosisGapService.shared.options(item)).firstOrNull;
+          if (!mounted) return;
+          added = option != null && await _putDiagnosisOption(item, option);
+        } catch (error) {
+          debugPrint('Could not price what they asked: $error');
+        }
+        // De un producto que no se pudo leer ya avisó quien lo lee.
+        if (option == null && mounted) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('No se pudo agregar · ${item.name}')),
+          );
+        }
+        if (!mounted || !added) return;
+      }
+    } finally {
+      if (mounted) setState(() => _intakePricing = false);
+    }
+    await _submitIntake();
   }
 
   Future<void> _pickIntakeCustomer() async {
@@ -21067,8 +21107,15 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   /// «Agregar» en una opción: queda la línea, en el lado que pide el
   /// diagnóstico y una por rueda. Como todo en el formulario, se guarda al
   /// guardar.
-  void _addDiagnosisOption(BikePendingWork item, JobDiagnosisOption option) {
-    if (_isCommercialSnapshotLocked) return;
+  void _addDiagnosisOption(BikePendingWork item, JobDiagnosisOption option) =>
+      unawaited(_putDiagnosisOption(item, option));
+
+  /// Si la línea quedó puesta.
+  Future<bool> _putDiagnosisOption(
+    BikePendingWork item,
+    JobDiagnosisOption option,
+  ) async {
+    if (_isCommercialSnapshotLocked) return false;
     final inventory = Provider.of<InventoryService>(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     final lines = _currentPartItems;
@@ -21107,11 +21154,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       return line.id;
     }
 
-    unawaited(
-      item.sameJob
-          ? _diagnosisGaps.add(item, () async => await build() != null)
-          : _bikePending.add(item, (_) => build()),
-    );
+    String? lineId;
+    if (item.sameJob) {
+      await _diagnosisGaps.add(
+          item, () async => (lineId = await build()) != null);
+    } else {
+      await _bikePending.add(item, (_) async => lineId = await build());
+    }
+    return lineId != null;
   }
 
   /// «Buscar otro»: el buscador de líneas, con lo que falta ya escrito.

@@ -31,6 +31,12 @@ void main() {
     ]);
     expect(onlyReview.intake, JobIntakeMode.off);
     expect(onlyReview.quickReview, isTrue);
+    expect(onlyReview.askedPrice, isFalse);
+    final withPrice = JobIntakeService.settingsFromRows([
+      {'key': 'intake_asked_price', 'value': 'on'},
+    ]);
+    expect(withPrice.askedPrice, isTrue);
+    expect(withPrice.quickReview, isFalse);
   });
 
   group('JobIntakeMode', () {

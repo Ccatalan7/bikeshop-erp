@@ -18,13 +18,16 @@ import 'package:vinabike_erp/shared/models/product.dart';
 import 'package:vinabike_erp/shared/services/inventory_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 
-/// «Recibir» para Camila, con las bicis que [shop] le conoce.
-Widget intakeScreen(IntakeShop shop, {required Widget Function(Widget) app}) =>
+/// «Recibir» para Camila, con las bicis que [shop] le conoce y los productos de
+/// [stock].
+Widget intakeScreen(IntakeShop shop,
+        {required Widget Function(Widget) app,
+        List<Product> stock = const []}) =>
     MultiProvider(
       providers: [
         ChangeNotifierProvider<BikeshopService>.value(value: shop),
         ChangeNotifierProvider<CustomerService>.value(value: _Customers()),
-        ChangeNotifierProvider<InventoryService>.value(value: _Stock()),
+        ChangeNotifierProvider<InventoryService>.value(value: _Stock(stock)),
         ChangeNotifierProvider<JobStatusService>.value(value: _Statuses()),
         ChangeNotifierProvider<TenantService>.value(value: TenantService()),
       ],
@@ -46,10 +49,12 @@ Bike camilasBike({String id = 'b', List<String> photos = const []}) => Bike(
       updatedAt: DateTime(2026, 12, 22),
     );
 
-/// Una sesión del taller, con «Recibir» y el diagnóstico rápido encendidos.
-/// [answer] contesta una función de la base; sin respuesta, viene vacía.
+/// Una sesión del taller, con «Recibir», el diagnóstico rápido y [settings]
+/// encendidos. [answer] contesta una función de la base; sin respuesta, viene
+/// vacía.
 Future<void> signInToShop(
-    {Object? Function(String rpc, Map<String, dynamic> args)? answer}) async {
+    {Object? Function(String rpc, Map<String, dynamic> args)? answer,
+    List<String> settings = const []}) async {
   String part(Object value) =>
       base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
   http.Response rows(Object? value, http.BaseRequest request) =>
@@ -77,6 +82,7 @@ Future<void> signInToShop(
         return rows([
           {'key': 'job_intake_mode', 'value': 'on'},
           {'key': 'quick_review', 'value': 'on'},
+          for (final key in settings) {'key': key, 'value': 'on'},
         ], request);
       }
       if (path.contains('/rpc/') && answer != null) {
@@ -211,10 +217,15 @@ class _Customers extends ChangeNotifier implements CustomerService {
 }
 
 class _Stock extends ChangeNotifier implements InventoryService {
+  _Stock(this.products);
+  @override
+  final List<Product> products;
   @override
   bool get hasLoaded => true;
   @override
-  List<Product> get products => [];
+  Future<Product?> getProductById(String id,
+          {bool forceRefresh = false}) async =>
+      products.where((product) => product.id == id).firstOrNull;
   @override
   Future<List<Product>> searchProducts(String query,
           {int limit = 200, ProductType? productType}) async =>

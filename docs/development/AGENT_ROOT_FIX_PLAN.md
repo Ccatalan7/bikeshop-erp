@@ -3447,8 +3447,11 @@ Con su sí pasa a `main`; medir a las dos semanas cuántas bicis siguen un día 
 **Falta la otra mitad: los pedidos puntuales.** De las 28 que pedían algo concreto («cambio de cámara trasera»), 13 entraron sin
 precio, y a ésas la revisión no les sirve: no hay nada que mirar. «Lo que pidió» ya muestra el servicio con su precio mientras se
 escribe (desde el 23 de diciembre) y acierta casi siempre, pero hay que agregarlo línea por línea y nada dice que la bici entra en
-$0: con el bloque puesto entran con precio 4 de 7; antes, 11 de 21. → Que el botón «Recibir» lo diga y lo resuelva en el mismo
-toque, con lienzo primero. Un cuadro después de recibir no sirve: el mesón ya terminó.
+$0: con el bloque puesto entran con precio 4 de 7; antes, 11 de 21. → Con algo pedido sin agregar, el botón pasa a «Recibir sin
+precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en un toque (`JobIntakeSubmit`). Está construido y apagado
+(`company_settings.intake_asked_price`): se enciende con el sí del dueño. Un cuadro después de recibir no sirve: el mesón ya
+terminó. De 45 pedidos puntuales con precio completo desde septiembre, 27 quedaban a menos de $2.000 o 15 % de lo cobrado; en casi
+todos los demás se agregó algo por el camino.
 
 ### Cerrado
 

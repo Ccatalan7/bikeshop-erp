@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/vb_button.dart';
+import '../../../shared/widgets/vb_money_text.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 
 /// Las piezas de «Recibir» (flujo del trabajo, bloque 3): una sección con su
-/// rótulo, los chips, las pestañas de «Deja» y el campo que se toca. Sin
-/// estado ni datos: la pantalla es el modo de alta de
+/// rótulo, los chips, las pestañas de «Deja», el campo que se toca y el
+/// cierre. Sin estado ni datos: la pantalla es el modo de alta de
 /// `mechanic_job_form_page.dart`.
 
 /// Una sección de la ficha de recepción: el rótulo en versalitas arriba, una
@@ -298,6 +301,120 @@ class JobIntakeField extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// El cierre de «Recibir». Cuando lo que pidió tiene precio y nadie lo agregó,
+/// el botón lo dice y lo agrega: la bici entraba en $0 y nada lo avisaba, con
+/// el precio a la vista un poco más arriba (R-250, 2026-12-29).
+class JobIntakeSubmit extends StatelessWidget {
+  const JobIntakeSubmit({
+    super.key,
+    required this.label,
+    required this.total,
+    required this.onSubmit,
+    this.onCancel,
+    this.asked = 0,
+    this.approximate = false,
+    this.onWithAsked,
+    this.mustPrice = false,
+    this.compact = false,
+    this.busy = false,
+  });
+
+  /// `Recibir`.
+  final String label;
+
+  /// Lo que ya está en el presupuesto.
+  final double total;
+
+  /// Lo que suma lo pedido que falta agregar. Cero: el cierre de siempre.
+  final double asked;
+
+  /// Hay un repuesto por elegir: el precio es el de los que más se ponen.
+  final bool approximate;
+
+  final VoidCallback? onSubmit;
+
+  /// Agrega lo que pidió y recibe.
+  final VoidCallback? onWithAsked;
+  final VoidCallback? onCancel;
+
+  /// El cliente ya dijo que sí: sin precio no hay qué aprobar.
+  final bool mustPrice;
+
+  /// En el teléfono va abajo, siempre a mano.
+  final bool compact;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final density = compact ? VbDensity.touch : null;
+    final offers = asked > 0;
+    String money(double amount) => VbMoneyText.formatClp(amount);
+    final receive = VbButton(
+      key: const ValueKey('job-intake-submit'),
+      label: !offers
+          ? label
+          : total > 0
+              ? '$label con ${money(total)}'
+              : '$label sin precio',
+      density: density,
+      variant: offers ? VbButtonVariant.secondary : VbButtonVariant.primary,
+      busy: busy && !offers,
+      onPressed: busy ? null : onSubmit,
+    );
+    if (!offers) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (compact)
+            Expanded(
+              child: Text(
+                money(total),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            )
+          else ...[
+            VbButton(
+              label: 'Cancelar',
+              variant: VbButtonVariant.text,
+              onPressed: busy ? null : onCancel,
+            ),
+            const SizedBox(width: 12),
+          ],
+          receive,
+        ],
+      );
+    }
+    final withAsked = VbButton(
+      key: const ValueKey('job-intake-submit-asked'),
+      label: '$label · ${approximate ? '≈ ' : ''}${money(total + asked)}',
+      semanticLabel: '$label con lo que pidió, '
+          '${approximate ? 'cerca de ' : ''}${money(total + asked)}',
+      density: density,
+      busy: busy,
+      onPressed: onWithAsked,
+    );
+    return OverflowBar(
+      alignment: MainAxisAlignment.end,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: compact ? 8 : 12,
+      overflowSpacing: 8,
+      children: [
+        if (!compact)
+          VbButton(
+            label: 'Cancelar',
+            variant: VbButtonVariant.text,
+            onPressed: busy ? null : onCancel,
+          ),
+        if (!mustPrice || total > 0) receive,
+        withAsked,
+      ],
     );
   }
 }

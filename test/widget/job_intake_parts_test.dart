@@ -142,4 +142,71 @@ void main() {
       expect(find.text('líneas'), findsOneWidget);
     }
   });
+
+  group('el cierre de «Recibir»', () {
+    testWidgets('sin nada pedido por agregar, el de siempre', (tester) async {
+      for (final compact in [false, true]) {
+        await _pump(
+          tester,
+          JobIntakeSubmit(
+              label: 'Recibir', total: 0, compact: compact, onSubmit: () {}),
+        );
+        expect(find.text('Recibir'), findsOneWidget);
+        expect(find.text('Cancelar'), compact ? findsNothing : findsOneWidget);
+        expect(find.text(r'$0'), compact ? findsOneWidget : findsNothing);
+      }
+    });
+
+    testWidgets('dice lo que entra y lo que falta', (tester) async {
+      final taps = <String>[];
+      Widget submit({double total = 0, bool approximate = false}) =>
+          JobIntakeSubmit(
+            label: 'Recibir',
+            total: total,
+            asked: 8000,
+            approximate: approximate,
+            onSubmit: () => taps.add('solo'),
+            onWithAsked: () => taps.add('con lo pedido'),
+          );
+      await _pump(tester, submit());
+      await tester.tap(find.text('Recibir sin precio'));
+      await tester.tap(find.text(r'Recibir · $8.000'));
+      expect(taps, ['solo', 'con lo pedido']);
+
+      await _pump(tester, submit(total: 4000, approximate: true));
+      expect(find.text(r'Recibir con $4.000'), findsOneWidget);
+      expect(find.text(r'Recibir · ≈ $12.000'), findsOneWidget);
+    });
+
+    testWidgets('en un celular angosto y con la letra grande cabe entero',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(360, 780)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(
+              size: Size(360, 780), textScaler: TextScaler.linear(1.4)),
+          child: JobIntakeSubmit(
+            label: 'Recibir',
+            total: 118000,
+            asked: 28000,
+            approximate: true,
+            compact: true,
+            onSubmit: () {},
+            onWithAsked: () {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (final key in ['job-intake-submit', 'job-intake-submit-asked']) {
+        final box = tester.getRect(find.byKey(ValueKey(key)));
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(360));
+        expect(box.height, greaterThanOrEqualTo(48));
+      }
+    });
+  });
 }

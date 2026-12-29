@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "receiving-says-it-has-no-price",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "eb37d272850e927f807acfb2f3380b6fdd6fb64fd2dd7182ce47f6d6e89d6b00"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_intake_service.dart",
+      "sha256": "096749777987ae69444a55240cee3a1fc91ca3d8dc73e670f9805223d4495a3a"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_parts.dart",
+      "sha256": "2a186687ed977a9722cfdadefb5f882347fc0ac2a8bad821166dfb7889ad93dc"
+    }
+  ]
+}

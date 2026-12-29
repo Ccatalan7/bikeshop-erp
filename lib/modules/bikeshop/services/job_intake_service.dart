@@ -19,6 +19,7 @@ class JobIntakeService extends ChangeNotifier {
   bool _loaded = false;
   String? _loadedTenantId;
   bool _quickReview = false;
+  bool _askedPrice = false;
   Future<JobIntakeMode>? _loading;
 
   JobIntakeMode get mode => _mode;
@@ -28,19 +29,27 @@ class JobIntakeService extends ChangeNotifier {
   bool get quickReviewEnabled =>
       _quickReview && _loadedTenantId == TenantService().currentTenantId;
 
-  static const quickReviewSettingKey = 'quick_review';
+  /// «Recibir» dice que la bici entra sin precio cuando lo que pidió lo tiene,
+  /// y lo agrega en el mismo toque.
+  bool get receivesWithPrice =>
+      _askedPrice && _loadedTenantId == TenantService().currentTenantId;
 
-  static ({JobIntakeMode intake, bool quickReview}) settingsFromRows(
+  static const quickReviewSettingKey = 'quick_review';
+  static const askedPriceSettingKey = 'intake_asked_price';
+
+  static ({JobIntakeMode intake, bool quickReview, bool askedPrice})
+      settingsFromRows(
     Iterable<Map<String, dynamic>> rows,
   ) {
     final settings = {for (final row in rows) row['key']: row['value']};
     return (
       intake: JobIntakeMode.fromCode(settings[JobIntakeMode.settingKey]),
       quickReview: settings[quickReviewSettingKey] == 'on',
+      askedPrice: settings[askedPriceSettingKey] == 'on',
     );
   }
 
-  /// Una sola lectura por taller para ambas opciones. [force] las refresca.
+  /// Una sola lectura por taller para las tres opciones. [force] las refresca.
   Future<JobIntakeMode> load({bool force = false}) {
     if (_loaded &&
         !force &&
@@ -59,21 +68,26 @@ class JobIntakeService extends ChangeNotifier {
           .from('company_settings')
           .select('key,value')
           .eq('tenant_id', tenantId)
-          .inFilter(
-              'key', const [JobIntakeMode.settingKey, quickReviewSettingKey]);
+          .inFilter('key', const [
+        JobIntakeMode.settingKey,
+        quickReviewSettingKey,
+        askedPriceSettingKey,
+      ]);
       if (tenantId != TenantService().currentTenantId) return JobIntakeMode.off;
       final settings = settingsFromRows(rows);
       final changed = settings.intake != _mode ||
           settings.quickReview != _quickReview ||
+          settings.askedPrice != _askedPrice ||
           tenantId != _loadedTenantId;
       _loaded = true;
       _loadedTenantId = tenantId;
       _quickReview = settings.quickReview;
+      _askedPrice = settings.askedPrice;
       _mode = settings.intake;
       if (changed) notifyListeners();
     } catch (error) {
-      if (_quickReview) {
-        _quickReview = false;
+      if (_quickReview || _askedPrice) {
+        _quickReview = _askedPrice = false;
         notifyListeners();
       }
       debugPrint('job intake mode read failed: $error');
