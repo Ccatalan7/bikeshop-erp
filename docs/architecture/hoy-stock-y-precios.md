@@ -182,7 +182,10 @@ primera vez. Con cinco versiones en un día la última siempre es de hace un rat
 así que el atraso se cuenta desde la primera que no instaló. A quien manda le
 aparece si esa persona la siguió usando un día entero después; un equipo apagado
 no está atrasado. Los anteriores a la 1.0.120 no se anotan: su versión sale de
-`workshop_command_attempts`.
+`workshop_command_attempts`. **Un celular cuenta aparte** desde la 1.24.0
+(`20261230070000`): dice la suya y la que se le ofrece, se compara con las de
+Android y tiene su propia fila; ahí nada se instala solo, así que «Pedírselo»
+explica dónde tocar.
 
 **La caja y los fletes** (`20261218008000`, pgTAP
 `supabase/tests/the_cash_is_counted.sql`): `agent_today_cash_internal` trae una

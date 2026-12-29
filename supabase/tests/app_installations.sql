@@ -91,6 +91,23 @@ select is((select a->>'waiting' from pg_temp.atrasados('2026-12-18 12:00-03') a)
 update public.app_installations set version = 'macos-v9.0.3-903', ready_version = null, waiting_for = null where installation_id = '5e3b0000-0000-4000-8000-0000000000a2';
 select is((select count(*)::integer from pg_temp.atrasados('2026-12-18 12:00-03')), 0, 'con la última, nadie va atrasado');
 
+-- El celular de la misma persona es otro equipo, con su propia versión (20261230070000).
+insert into public.app_versions_seen (tenant_id, platform, version, seen_since) values
+  ('5e3b0000-0000-4000-8000-000000000001', 'android', 'android-v9.0.1-2901', '2026-12-14 12:00-03'),
+  ('5e3b0000-0000-4000-8000-000000000001', 'android', 'android-v9.0.2-2902', '2026-12-16 12:00-03');
+insert into public.app_installations (tenant_id, installation_id, user_id, platform, version, version_since, ready_version, ready_since, waiting_for, seen_at) values
+  ('5e3b0000-0000-4000-8000-000000000001', '5e3b0000-0000-4000-8000-0000000000a3', '5e3b0000-0000-4000-8000-000000000092', 'android', 'android-v9.0.1-2901', '2026-12-14 12:00-03', 'android-v9.0.2-2902', '2026-12-16 12:00-03', 'tap', '2026-12-18 11:40-03');
+select is((select a from pg_temp.atrasados('2026-12-18 12:00-03') a) - 'since',
+  jsonb_build_object('user_id', '5e3b0000-0000-4000-8000-000000000092', 'person', 'Bruno', 'device', 'phone', 'version', '9.0.1', 'latest', '9.0.2', 'waiting', 'tap'),
+  'el celular atrasado sale aunque su computador esté al día, y contra las versiones del celular');
+select is((select item_key from public.agent_today_apps_internal('5e3b0000-0000-4000-8000-000000000001', null, '2026-12-18 12:00-03')),
+  'app:5e3b0000-0000-4000-8000-000000000092:android:9.0.1', 'con su propia fila');
+select is(public.agent_today_line_internal('app_behind', '{"app": {"person": "Bruno", "device": "phone", "version": "9.0.1", "latest": "9.0.2", "since": "2026-12-16T15:00:00Z"}}', '2026-12-18 12:00-03', 'America/Santiago'),
+  'El celular de Bruno sigue en la versión 9.0.1 · atrasado ' || public.agent_today_ago_internal('2026-12-16T15:00:00Z', '2026-12-18 12:00-03', 'America/Santiago') || ' · ya está la 9.0.2', 'y se dice que es el celular');
+update public.app_installations set version = 'macos-v9.0.1-901' where installation_id = '5e3b0000-0000-4000-8000-0000000000a2';
+select is((select count(*)::integer from pg_temp.atrasados('2026-12-18 12:00-03')), 2, 'los dos equipos pueden ir atrasados a la vez');
+delete from public.app_installations where installation_id = '5e3b0000-0000-4000-8000-0000000000a3';
+
 -- En «Hoy», y cómo se dice. Lo mira alguien de ese taller: la lista trae también
 -- lo que el manual pregunta, y eso no se le lee a un vecino.
 select pg_temp.como('5e3b0000-0000-4000-8000-000000000091');

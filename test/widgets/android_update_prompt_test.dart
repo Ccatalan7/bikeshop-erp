@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/hr/widgets/payroll_money_bar.dart';
 import 'package:vinabike_erp/shared/models/android_release_manifest.dart';
 import 'package:vinabike_erp/shared/services/android_update_service.dart';
+import 'package:vinabike_erp/shared/services/app_installation_service.dart';
 import 'package:vinabike_erp/shared/services/network/network_resilience.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -606,6 +607,78 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // R-207: nadie sabía qué versión corría un celular del taller.
+  testWidgets(
+      'the phone says which version it runs and which one it is offered',
+      (tester) async {
+    final installations = _FakeInstallations();
+    final service = _FakeAndroidUpdateService(release());
+    addTearDown(service.dispose);
+    Future<void> show(Key key) => tester.pumpWidget(
+          ChangeNotifierProvider<AndroidUpdateService>.value(
+            value: service,
+            child: MaterialApp(
+              home: Scaffold(
+                body:
+                    AndroidUpdatePrompt(key: key, installations: installations),
+              ),
+            ),
+          ),
+        );
+
+    // A debug build has no version to tell.
+    service.checkedAt = DateTime(2026, 12, 29);
+    await show(const ValueKey('a'));
+    await tester.pump();
+    expect(installations.said, isEmpty);
+
+    service.tag = 'android-v1.0.1-2003';
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(installations.said,
+        [('android-v1.0.1-2003', 'android-v1.0.2-4', 'tap')]);
+
+    // The same thing is not said every five minutes.
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(installations.said, hasLength(1));
+
+    // Without an answer it is said again at the next check.
+    installations.online = false;
+    service.release = null;
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(installations.said, hasLength(1));
+    installations.online = true;
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(installations.said.last, ('android-v1.0.1-2003', null, null));
+
+    // Nothing is said when the check itself did not work.
+    service
+      ..checkedAt = null
+      ..release = release();
+    await show(const ValueKey('b'));
+    await tester.pump();
+    expect(installations.said, hasLength(2));
+  });
+}
+
+class _FakeInstallations extends AppInstallationService {
+  final List<(String, String?, String?)> said = [];
+  bool online = true;
+
+  @override
+  Future<bool?> checkin({
+    required String version,
+    String? readyVersion,
+    String? waitingFor,
+  }) async {
+    if (!online) return null;
+    said.add((version, readyVersion, waitingFor));
+    return true;
+  }
 }
 
 class _FakeAndroidUpdateService extends AndroidUpdateService {
@@ -617,6 +690,8 @@ class _FakeAndroidUpdateService extends AndroidUpdateService {
   final String? currentStatusMessage;
   final bool installThrows;
   bool dismissed = false;
+  String tag = '';
+  DateTime? checkedAt;
   var installCalls = 0;
   var dismissCalls = 0;
   final List<bool> checkForces = [];
@@ -637,6 +712,17 @@ class _FakeAndroidUpdateService extends AndroidUpdateService {
 
   @override
   bool get isSupported => true;
+
+  @override
+  String get runningTag => tag;
+
+  @override
+  String? get offeredTag => release == null
+      ? null
+      : 'android-v${release!.versionName}-${release!.versionCode}';
+
+  @override
+  DateTime? get lastSuccessfulCheckAt => checkedAt;
 
   @override
   bool get isChecking => false;

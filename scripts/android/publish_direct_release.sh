@@ -749,6 +749,7 @@ esac
   --build-name "$VERSION_NAME" \
   --build-number "$VERSION_CODE" \
   --dart-define=AI_AGENT_GATEWAY_ENABLED=true \
+  --dart-define=VINABIKE_BUILD_TAG="android-v${VERSION_NAME}-$((VERSION_CODE + ANDROID_ARM64_VERSION_CODE_OFFSET))" \
   --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
 APK_PATH="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"

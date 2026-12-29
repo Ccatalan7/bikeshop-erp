@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/android_update_service.dart';
+import '../services/app_installation_service.dart';
 import 'desktop_update_prompt.dart' show showDesktopReleaseNotesDialog;
 
 class AndroidUpdatePrompt extends StatefulWidget {
-  const AndroidUpdatePrompt({super.key});
+  const AndroidUpdatePrompt({super.key, this.installations});
+
+  final AppInstallationService? installations;
 
   @override
   State<AndroidUpdatePrompt> createState() => _AndroidUpdatePromptState();
@@ -17,8 +20,15 @@ class _AndroidUpdatePromptState extends State<AndroidUpdatePrompt>
     with WidgetsBindingObserver {
   static const _pollInterval = Duration(minutes: 5);
 
+  /// Cada cuánto se repite que sigue con la misma versión.
+  static const _reportEvery = Duration(hours: 6);
+
+  late final AppInstallationService _installations =
+      widget.installations ?? AppInstallationService();
   Timer? _pollTimer;
   bool _isForeground = true;
+  (String, String?)? _reported;
+  DateTime _reportedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -30,9 +40,7 @@ class _AndroidUpdatePromptState extends State<AndroidUpdatePrompt>
       if (!mounted) return;
       if (_isForeground) {
         _startPolling();
-        unawaited(
-          context.read<AndroidUpdateService>().checkForUpdate(force: true),
-        );
+        unawaited(_check());
       }
     });
   }
@@ -48,19 +56,42 @@ class _AndroidUpdatePromptState extends State<AndroidUpdatePrompt>
 
     _startPolling();
     if (mounted) {
-      unawaited(
-        context.read<AndroidUpdateService>().checkForUpdate(force: true),
-      );
+      unawaited(_check());
     }
+  }
+
+  Future<void> _check() async {
+    final service = context.read<AndroidUpdateService>();
+    await service.checkForUpdate(force: true);
+    await _report(service);
+  }
+
+  /// Anota qué versión corre este celular y cuál se le ofrece: nada se instala
+  /// solo, y así se sabe desde lejos quién se quedó atrás.
+  Future<void> _report(AndroidUpdateService service) async {
+    if (service.runningTag.isEmpty || service.lastSuccessfulCheckAt == null) {
+      return;
+    }
+    final state = (service.runningTag, service.offeredTag);
+    if (state == _reported &&
+        DateTime.now().difference(_reportedAt) < _reportEvery) {
+      return;
+    }
+    final answer = await _installations.checkin(
+      version: state.$1,
+      readyVersion: state.$2,
+      waitingFor: state.$2 == null ? null : 'tap',
+    );
+    if (answer == null) return;
+    _reported = state;
+    _reportedAt = DateTime.now();
   }
 
   void _startPolling() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(_pollInterval, (_) {
       if (!mounted || !_isForeground) return;
-      unawaited(
-        context.read<AndroidUpdateService>().checkForUpdate(force: true),
-      );
+      unawaited(_check());
     });
   }
 

@@ -699,12 +699,16 @@ class AgentTodayApp {
     required this.person,
     required this.version,
     required this.latest,
+    this.onPhone = false,
     this.since,
     this.waiting,
   });
 
   final String userId;
   final String person;
+
+  /// Es el celular y no el computador de esa persona.
+  final bool onPhone;
   final String version;
   final String latest;
 
@@ -728,6 +732,7 @@ class AgentTodayApp {
       person: person,
       version: version,
       latest: latest,
+      onPhone: raw['device'] == 'phone',
       since: _instant(raw['since']),
       waiting: _text(raw['waiting']),
     );

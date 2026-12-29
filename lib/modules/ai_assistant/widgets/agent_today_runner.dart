@@ -260,9 +260,12 @@ Future<void> _askUpdate(BuildContext context, AgentTodayItem item) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   try {
     final task = await tasks.createTrayTask(
-      title: 'Actualizar el programa',
-      description: 'Arriba a la derecha, en el aviso de la versión nueva: '
-          '«Reiniciar». Toma 15 segundos.',
+      title: app.onPhone ? 'Actualizar el celular' : 'Actualizar el programa',
+      description: app.onPhone
+          ? 'Al abrir la app, abajo, en el aviso de la versión nueva: '
+              '«Instalar». Toma un minuto.'
+          : 'Arriba a la derecha, en el aviso de la versión nueva: '
+              '«Reiniciar». Toma 15 segundos.',
       assignedTo: app.userId,
       // Dos toques son la misma tarea.
       idempotencyKey: const Uuid().v5(Namespace.url.value, item.key),

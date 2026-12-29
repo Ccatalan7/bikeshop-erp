@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "a-phone-says-its-version",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "android"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "24271eb63b1d7292b75e0646c10a45644e53ca8abcf85657d343f68d70b57d55"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "429ce4e288497954bcbb02a40a830c3df2e3c9bbc05a9db4b308227758b4ac84"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "33605c6a0043c6bc2f712c1cadacca07f1cdffa7de141caef4b0361d12fef34e"
+    },
+    {
+      "path": "lib/shared/services/android_update_service_io.dart",
+      "sha256": "145c9bc741e4c73afe038079ce6b52c5e3f7a541ccfa233792062a57023cf620"
+    },
+    {
+      "path": "lib/shared/services/android_update_service_stub.dart",
+      "sha256": "4644eda2141afec8a90d3810fb6c6bf1f2428f0c2162814be0d94d834d6ddb42"
+    },
+    {
+      "path": "lib/shared/widgets/android_update_prompt.dart",
+      "sha256": "a3c8a5bc19053bee723abd02bb06a42125d787effff3fe23c6071cba149f441f"
+    },
+    {
+      "path": "scripts/android/publish_direct_release.sh",
+      "sha256": "ae27ce1ee03797e3e7caab76f3d32580c6628c28463e69d77147be37019a4727"
+    }
+  ]
+}

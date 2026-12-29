@@ -383,8 +383,10 @@ node scripts/releases/publish_android_workflow.mjs --prepared-state auto &
 - La versión que usa cada Mac se lee en `app_installations` (desde la 1.0.120:
   la que corre, la que tiene bajada y qué la detiene) y, para las anteriores, en
   `workshop_command_attempts.app_version`.
-- La de un celular no queda en la base (R-207). Se lee en los registros: el nombre del
-  APK que bajó (`request.path` con `erp-mobile-releases/…/releases/vinabike-erp-<versión>+<número>`,
+- La de un celular también, desde la 1.24.0: `android-v<versión>-<número>`, el mismo
+  número del manifiesto (lo pone `publish_direct_release.sh`). De uno que sigue en una
+  anterior se sabe sólo por los registros: el nombre del APK que bajó (`request.path` con
+  `erp-mobile-releases/…/releases/vinabike-erp-<versión>+<número>`,
   `just db-logs --from … --to …`, siete días). Qué aparato es lo dice `user_fcm_tokens.device_name`.
 
 **En los Mac se instala sola desde la 1.0.120 (2026-12-16).** Publicar no

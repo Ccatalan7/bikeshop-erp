@@ -980,14 +980,15 @@ AgentTodayLine agentTodayLine(
         'unsaved' || 'saving' => 'algo sin guardar',
         'in_use' => 'siempre en uso',
         'failed' || 'tried' => 'falló al instalarse',
-        'off' => 'se instala a mano',
+        'off' || 'tap' => 'se instala a mano',
         _ => null,
       };
       return AgentTodayLine(
         icon: Icons.system_update_alt_rounded,
         title: app == null
             ? 'Programa atrasado'
-            : 'El programa de ${app.person} sigue en la ${app.version}',
+            : 'El ${app.onPhone ? 'celular' : 'programa'} de ${app.person} '
+                'sigue en la ${app.version}',
         label: 'Programa atrasado',
         facts: [
           if (app?.since case final since?)

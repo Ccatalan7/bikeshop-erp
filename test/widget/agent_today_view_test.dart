@@ -1697,6 +1697,36 @@ void main() {
     expect(tasks.canceled, ['t1']);
     expect(service.marks.last, 'back app:u2:9.0.1');
   });
+
+  // Un celular pasó cinco días con una versión vieja y no se sabía (R-207).
+  testWidgets('un celular atrasado se dice como celular', (tester) async {
+    service
+      ..isOwner = true
+      ..items = [
+        {
+          'key': 'app:u2:android:9.0.1',
+          'kind': 'app_behind',
+          'group': 'calm',
+          'audience': 'owner',
+          'app': {
+            'user_id': 'u2',
+            'person': 'Bruno',
+            'device': 'phone',
+            'version': '9.0.1',
+            'latest': '9.0.2',
+            'since': '2026-12-14T15:00:00Z',
+            'waiting': 'tap',
+          },
+        },
+      ];
+    await pump(tester, panel: 520);
+    expect(find.text('El celular de Bruno sigue en la 9.0.1'), findsOneWidget);
+    expect(find.textContaining('ya está la 9.0.2 · se instala a mano'),
+        findsOneWidget);
+    await tester.tap(run('app:u2:android:9.0.1'));
+    await tester.pumpAndSettle();
+    expect(tasks.created, [('Actualizar el celular', 'u2')]);
+  });
 }
 
 /// Anota qué página se pidió abrir.

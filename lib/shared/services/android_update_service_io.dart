@@ -54,6 +54,17 @@ class AndroidUpdateService extends ChangeNotifier {
   }
 
   bool get isSupported => !kDebugMode && Platform.isAndroid;
+
+  /// La que corre, `android-v1.23.0-2267`: la pone quien publica
+  /// (`publish_direct_release.sh`). Vacía en una app de prueba.
+  String get runningTag => const String.fromEnvironment('VINABIKE_BUILD_TAG');
+
+  /// La siguiente, si hay, también después de cerrar el aviso.
+  String? get offeredTag => switch (_availableUpdate) {
+        null => null,
+        final release =>
+          'android-v${release.versionName}-${release.versionCode}',
+      };
   bool get isChecking => _isChecking;
   bool get isDownloading => _isDownloading;
   int get consecutiveCheckFailures => _consecutiveCheckFailures;

@@ -300,6 +300,12 @@ void main() {
     expect(firstRemoteMutation, greaterThan(integrityGate));
     expect(
       publisher.substring(build, integrityGate),
+      contains(r'--dart-define=VINABIKE_BUILD_TAG="android-v${VERSION_NAME}-'
+          r'$((VERSION_CODE + ANDROID_ARM64_VERSION_CODE_OFFSET))"'),
+      reason: 'The phone reports the version the manifest offers (R-207).',
+    );
+    expect(
+      publisher.substring(build, integrityGate),
       contains('APKSIGNER_OUTPUT'),
       reason: 'The signed APK must be verified before waiting on integrity.',
     );

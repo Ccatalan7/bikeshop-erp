@@ -4,6 +4,8 @@ import '../models/android_release_manifest.dart';
 
 class AndroidUpdateService extends ChangeNotifier {
   bool get isSupported => false;
+  String get runningTag => '';
+  String? get offeredTag => null;
   bool get isChecking => false;
   bool get isDownloading => false;
   int get consecutiveCheckFailures => 0;

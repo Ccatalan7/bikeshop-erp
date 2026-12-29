@@ -3437,14 +3437,12 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
-**R-207 · El celular no dice qué versión corre (2026-12-26, abierto, leve).** `app_installations` acepta Android, pero sólo la
-escribe `desktop_update_prompt.dart`: hay tres filas y las tres son de Mac. Un celular de trabajo pasó cinco días sin abrir la
-app y volvió con una versión vieja; se supo por los registros del servidor, que duran siete días. En Android además nada se
-instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
-atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
-
 ### Cerrado
 
+- 2026-12-29 · **R-207: el celular no decía qué versión corre.** Uno del taller pasó cinco días con una vieja y se supo por los
+  registros del servidor, que duran siete días. El APK se compilaba sin su etiqueta, así que ni el celular podía decirla ni sus
+  comandos del taller la traían. → La etiqueta va en la publicación, el celular se anota al abrir y «Hoy» avisa de uno atrasado como
+  de un Mac (`20261230070000`). Rige desde la 1.24.0: antes de instalarla, un celular sigue sin decir nada.
 - 2026-12-29 · **R-243: a una cotización de la web no se le podía contestar que no hay.** «Enviar oferta» pide algo disponible y
   «Anular» no le escribe a nadie, así que el cliente quedaba esperando; la tienda deja cotizar 240 agotados. Nadie lo había visto
   porque en dos meses no hubo una de un cliente: las anteriores eran pruebas. La primera, el 28 de diciembre, mostró además un
