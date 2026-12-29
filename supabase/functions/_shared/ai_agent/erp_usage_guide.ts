@@ -135,6 +135,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "nota, en el chat, y también en la lista de chats, la campana y «Hoy». «Puede tener " +
   "errores» avisa que se entendió a medias: conviene escucharla. Las que manda el taller " +
   "no se escriben. Desde la versión 1.24.0.\n" +
+  "- Lo que un cliente pide cotizar en la web queda en Ventas → Cotizaciones. Si se compra " +
+  "en AliExpress, el ERP lo busca solo en unos quince minutos: la línea trae el costo con " +
+  "envío, lo que deja al precio de la tienda y el enlace; si la misma no aparece, lo dice. " +
+  "El plazo sale de lo que ha demorado ese proveedor. No se manda sola: «Confirmar línea» y " +
+  "«Enviar oferta». Si no se consigue, la línea se marca «No hay» y «Avisar que no hay» se " +
+  "lo escribe al cliente y la cierra; «Anular» no le avisa. Desde la versión 1.24.0.\n" +
   "- La cotización que manda un proveedor por su chat (la captura de su sistema) se lee " +
   "sola y se compara con lo que se le pidió. Arriba de su chat salen el total por " +
   "transferir y qué no aparece, qué viene en menor cantidad y qué subió; «Preguntar» deja " +
