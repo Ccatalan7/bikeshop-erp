@@ -158,10 +158,14 @@ class AppGuideButton extends StatefulWidget {
     this.guide, {
     super.key,
     this.margin = EdgeInsets.zero,
+    this.compact = false,
   });
 
   final AppGuide guide;
   final EdgeInsets margin;
+
+  /// Sólo el ícono, donde el nombre no cabe.
+  final bool compact;
 
   @override
   State<AppGuideButton> createState() => _AppGuideButtonState();
@@ -182,6 +186,17 @@ class _AppGuideButtonState extends State<AppGuideButton> {
             return const SizedBox.shrink();
           }
           final scheme = Theme.of(context).colorScheme;
+          if (widget.compact) {
+            return Padding(
+              padding: widget.margin,
+              child: IconButton(
+                key: ValueKey('guide-${widget.guide.code}'),
+                tooltip: widget.guide.label,
+                onPressed: () => openAppGuide(context, widget.guide),
+                icon: const Icon(Icons.help_outline_rounded, size: 20),
+              ),
+            );
+          }
           return Padding(
             padding: widget.margin,
             child: TextButton.icon(

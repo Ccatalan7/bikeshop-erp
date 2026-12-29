@@ -82,10 +82,12 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   y después no salió ningún comprobante. La primera versión, que sólo miraba si
   el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
   quien dice `company_settings.agent_today_owner`; sin elegir, todo el equipo.
-- **Lo que falta pedir** dice lo que se paga (`payable`, `20261228160000`), la misma
-  cifra de «Lo que no puede faltar» y de la tarjeta del asistente (`StockNet.total`):
-  IVA sólo a quien lo cobra aparte. Lo que no tiene a quién pedirse no suma. Cada
-  proveedor sigue diciendo su neto. `net` queda para las versiones instaladas antes.
+- **El pedido se presenta solo cuando le toca a su proveedor** (`stock_buy`,
+  `20261229170000`): una fila por proveedor, con el mismo total de su carro, y no una con
+  los seis juntos. Las reglas están en «A quién le toca pedido», más abajo. Dice lo que se
+  paga (`payable`): IVA sólo a quien lo cobra aparte. `net` queda para las versiones
+  instaladas antes. Si deja de tocar sin que nadie lo pidiera, queda como `moved` y no como
+  hecho (`stock_order_placed_internal`).
 - **Los pagos** (`agent_today_bills_internal`, `20261218010000`) son para quien
   manda: lo que vence en cinco días y lo que venció sin que aparezca pagado. Una
   fila abierta no se da por hecha: sale cuando el pago aparece en el libro o
@@ -395,6 +397,38 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   que espera. Lo que no aparece se sigue esperando, porque puede ser un descuido;
   un «no me queda» lo suelta y, por 21 días, se propone primero a otro. Las reglas
   están en `lo-que-debe-un-proveedor.md` («Lo que cotiza»).
+
+### A quién le toca pedido (2026-12-29)
+
+El dueño: «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí para la
+aprobación?». El carro ya se armaba solo; faltaba que alguien se acordara de abrirlo. «Hoy»
+decía «Pedir 32 cosas · $552.156», que no es un paso que se pueda dar, y a AliExpress nadie
+le había comprado en 46 días.
+
+- `stock_orders_internal` suma cada pedido **como lo suma su carro**
+  (`StockNeedsController.orders`): lo que decidió el equipo, las publicaciones elegidas y lo
+  que espera un trabajo. Si cambia una regla en la app, cambia aquí: comparados el
+  2026-12-29 con los seis proveedores, dieron lo mismo al peso.
+- `stock_supplier_turns_internal` dice a quién le toca:
+  - pasó lo que suele pasar entre una compra y la otra, y ya hay la mitad de lo que se le
+    suele comprar (la mitad de sus últimas seis facturas);
+  - o en dos semanas ya se juntó lo de siempre.
+  Un pedido chico espera, porque el flete cuesta lo mismo. A quien no se le compra hace
+  quince meses no le toca solo. Cuenta como última compra también lo pedido que todavía no
+  trae factura.
+- Primero va el que más pierde si se espera (`loses`): la ganancia que se arriesga en las
+  dos semanas siguientes.
+- **Suena una vez** en el teléfono de quien puede abrir las compras
+  (`present_stock_orders_internal`, cada hora en `vinabike_stock_orders`): dos horas después
+  de abrir, para que también esté despierto el dueño, que vive cinco horas más atrás; uno
+  por día; en día de semana si hay que escribirle a alguien; y el mismo no vuelve antes de
+  siete días. Tocarlo abre el carro. `company_settings.stock_order_notice_mode`: `on`,
+  `shadow` (lo anota y no suena) o cualquier otro valor, apagado.
+- `stock_order_presentations` guarda qué se presentó y por cuánto. Con eso se mide si lo
+  propuesto es lo que después se compra. No mueve compras ni stock.
+
+Pruebas en `supabase/tests/the_order_presents_itself.sql` y
+`push-notification/stock_order_push_test.ts`.
 
 | Tabla | Guarda |
 |---|---|

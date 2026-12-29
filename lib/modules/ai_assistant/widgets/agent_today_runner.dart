@@ -149,6 +149,10 @@ Future<void> runAgentTodayAction(
         ).toString());
       case AgentTodayAction.openStockNeeds:
         open('/purchases/needs');
+      case AgentTodayAction.openStockCart:
+        if (item.turn case final turn?) {
+          open('/purchases/cart/${turn.supplierId}');
+        }
       case AgentTodayAction.openServicePrices:
         open('/inventory/services/prices');
       case AgentTodayAction.countCash:

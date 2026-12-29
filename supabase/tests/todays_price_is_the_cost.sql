@@ -143,12 +143,12 @@ create function pg_temp.total() returns numeric language sql as $$
   select sum(public.stock_need_order_cost_internal(n.buy, n.suggest)) from public.stock_needs_now_internal(pg_temp.i(1)) n where n.suggest > 0
 $$;
 select ok(pg_temp.total() > 0, 'hay algo que pedir');
-select is((select (t.data ->> 'net')::numeric from public.agent_today_stock_internal(pg_temp.i(1), null, now()) t where t.kind = 'stock_buy'),
-  round(pg_temp.total()), '«Hoy» dice ese total');
+select is((select round(sum(o.net)) from public.stock_orders_internal(pg_temp.i(1)) o), round(pg_temp.total()), 'los pedidos que presenta «Hoy» suman ese total');
 
 -- Y lo que se paga: IVA sólo a quien lo cobra aparte.
 create function pg_temp.hoy() returns jsonb language sql as $$
-  select t.data from public.agent_today_stock_internal(pg_temp.i(1), null, now()) t where t.kind = 'stock_buy'
+  select jsonb_build_object('count', sum(o.things), 'net', sum(o.net), 'payable', case when bool_and(o.payable is not null) then sum(o.payable) end)
+    from public.stock_orders_internal(pg_temp.i(1)) o
 $$;
 create function pg_temp.pagado(p_sin_iva uuid) returns numeric language sql as $$
   select round(sum(public.stock_need_order_cost_internal(n.buy, n.suggest)

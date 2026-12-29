@@ -117,7 +117,7 @@ create function pg_temp.ref() returns text language sql stable as $$
   select 'AE' || to_char((date_trunc('second', now() - interval '10 days')) at time zone 'America/Santiago', 'DDMMYY') $$;
 
 select is((public.aliexpress_reading_list_internal(pg_temp.t(), true) - 'orders'),
-  '{"variants": [], "fresh": ["8300000000905678", "8300000000035678", "8300000000015678"], "around": ["8300000000905678", "8300000000035678", "8300000000015678"]}'::jsonb,
+  '{"variants": [], "chosen": [], "fresh": ["8300000000905678", "8300000000035678", "8300000000015678"], "around": ["8300000000905678", "8300000000035678", "8300000000015678"]}'::jsonb,
   'la lectura de pedidos no pide precios y dice cuáles son nuevos');
 
 -- Dos de tres: falta buscar los demás.

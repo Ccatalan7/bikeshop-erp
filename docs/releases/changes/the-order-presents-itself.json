@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "the-order-presents-itself",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El pedido que toca sale armado en «Hoy» y avisa al teléfono",
+  "summary": "«Hoy» juntaba a todos los proveedores en «Pedir 32 cosas» y había que acordarse de a quién le tocaba. Ahora sale un pedido por proveedor, sólo cuando le toca, con el mismo total de su carro.",
+  "items": [
+    "«Ver pedido» abre el carro de ese proveedor: se cambia lo que haga falta y se pide.",
+    "El día en que toca suena una vez en el teléfono de quien compra, dos horas después de abrir."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "0972cfd0ad8fe9558511591788e5da11fb7323b6be20a11cece9c1fef2bd3b95"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "03762c7b7412bc96b83e028e2976700a41ccd419e036c55966ac368b10e7d36a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "a1a2815318ac1c0a574e802181f0802272f41021ffd89af0e08e75d6233907fb"
+    }
+  ]
+}

@@ -58,6 +58,9 @@ enum AgentTodayAction {
   /// Compras › Lo que no puede faltar, con el pedido armado.
   openStockNeeds,
 
+  /// El carro de ese proveedor.
+  openStockCart,
+
   /// Servicios › Precios, con los propuestos listos para aprobar.
   openServicePrices,
 
@@ -879,6 +882,28 @@ AgentTodayLine agentTodayLine(
       );
 
     case AgentTodayKind.stockBuy:
+      if (item.turn case final turn?) {
+        return AgentTodayLine(
+          icon: Icons.shopping_cart_outlined,
+          title: 'Pedir a ${turn.supplier}',
+          label: 'Carro listo',
+          facts: [
+            AgentTodayFact(item.count == 1 ? '1 cosa' : '${item.count} cosas'),
+            if (turn.gone > 0)
+              AgentTodayFact(
+                  turn.gone == 1 ? '1 agotada' : '${turn.gone} agotadas',
+                  urgent: true),
+            if (item.payable case final double paid)
+              AgentTodayFact(jobStepMoney(paid), money: true),
+            if (turn.days case final days?)
+              AgentTodayFact('última compra hace $days días'),
+          ],
+          money: item.payable,
+          primary: const AgentTodayButton(
+              'Ver pedido', AgentTodayAction.openStockCart),
+        );
+      }
+      // Una base anterior al 2026-12-29 junta a todos en una fila.
       final suppliers = <String>{
         for (final need in item.needs)
           if (need.supplier case final String name) name,

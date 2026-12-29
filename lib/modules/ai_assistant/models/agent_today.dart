@@ -938,6 +938,39 @@ class AgentTodayNeed {
   }
 }
 
+/// El proveedor al que le toca pedido (20261229170000): pasó lo que suele pasar
+/// entre una compra y la otra, o ya se juntó lo de siempre.
+@immutable
+class AgentTodayTurn {
+  const AgentTodayTurn({
+    required this.supplierId,
+    required this.supplier,
+    this.gone = 0,
+    this.days,
+  });
+
+  final String supplierId;
+  final String supplier;
+
+  /// Cuántas de las que siempre se usan ya no quedan.
+  final int gone;
+
+  /// Hace cuánto fue la última compra.
+  final int? days;
+
+  static AgentTodayTurn? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['supplier_id']), name = _text(raw['supplier']);
+    if (id == null || name == null) return null;
+    return AgentTodayTurn(
+      supplierId: id,
+      supplier: name,
+      gone: _number(raw['gone'])?.toInt() ?? 0,
+      days: _number(raw['days'])?.toInt(),
+    );
+  }
+}
+
 /// Un intento de contacto que todavía hay que resolver.
 @immutable
 class AgentTodayDelivery {
@@ -989,6 +1022,7 @@ class AgentTodayItem {
     this.beforeKeys = const [],
     this.afterKeys = const [],
     this.needs = const [],
+    this.turn,
     this.manual,
     this.net,
     this.payable,
@@ -1047,6 +1081,9 @@ class AgentTodayItem {
 
   /// Lo que falta, lo que se acaba o lo que hay que mirar.
   final List<AgentTodayNeed> needs;
+
+  /// A quién le toca pedido, con su carro ya armado.
+  final AgentTodayTurn? turn;
 
   /// La regla del manual que toca confirmar, o la pregunta.
   final ShopManualAsk? manual;
@@ -1136,6 +1173,7 @@ class AgentTodayItem {
           for (final entry in list)
             if (AgentTodayNeed.fromMap(entry) case final need?) need,
       ],
+      turn: AgentTodayTurn.fromMap(raw['turn']),
       manual: isManual ? ShopManualAsk.fromMap(raw['ask'], left: count) : null,
       net: _number(raw['net']),
       payable: _number(raw['payable']),

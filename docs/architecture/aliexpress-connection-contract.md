@@ -116,7 +116,8 @@ En la consola, *Webhooks*: tipos 51 y 53 a `…/functions/v1/aliexpress-notices`
 ### Dejar el pedido hecho, sin pagar (por construir)
 
 El dueño (2026-12-28): «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí
-para la aprobación?». Se puede. La función es
+para la aprobación?». Presentarlos ya se hace (`hoy-stock-y-precios.md` «A quién le toca pedido»).
+Dejar el pedido creado también se puede. La función es
 [`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create),
 del mismo grupo (*AE-Dropshipper*) que las que ya se usan. Consultada ese día con el pedido vacío,
 contesta que falta la dirección; las de vendedor contestan que no hay permiso.
@@ -126,8 +127,12 @@ contesta que falta la dirección; las de vendedor contestan que no hay permiso.
   no pide dos veces.
 - Pide la dirección con su `rut_no`, y por cada línea la publicación, la variante, la cantidad y el
   envío. Contesta un pedido por vendedor, y de ahí sigue «Lo comprado entra solo».
-- `promotion` y el error `A004_CANNOT_USER_COUPON` dicen que las ofertas no son las de la página:
-  por eso falta comparar dos carros del mismo día antes de prenderlo.
+- **Lo que decide si vale la pena es el descuento.** Lo que se paga en la página sale un cuarto
+  menos que el precio oficial (`aliexpress_discount_internal`), y `promotion` y el error
+  `A004_CANNOT_USER_COUPON` dicen que las ofertas de un pedido hecho así no son las mismas. Un
+  pedido creado tiene su total fijo. Por eso, antes de construir la pantalla, se deja uno de
+  verdad sin pagar, con el sí del dueño, y se mira cuánto pide: si es el precio lleno, esta vía no
+  sirve y lo que hay que acortar es agregar las cosas al carro de la página.
 - Lo crea el sí de una persona, viendo cada línea y el total. No hay pedido sin ese sí.
 
 ### Lo que no hay

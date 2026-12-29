@@ -325,10 +325,10 @@ select is((select state || ' ' || suggest from public.stock_needs_now_internal('
   'unseen 0', 'lo que se vio hace más de un mes ya no dice nada');
 
 -- 8. «Hoy».
-select is((select string_agg(item_key || ' ' || kind || ' ' || audience || ' ' || (data->>'count'), ', ' order by kind)
-             from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, '2026-12-16 14:00+00')),
-  'stock:buy:2026-12-16 stock_buy shop 2, stock:check:2026-W51 stock_check shop 1, stock:short:2026-W51 stock_short shop 1',
-  'mirar insumos, lo que se acaba y pedir: todo para el taller, donde está quien compra');
+select is((select string_agg(regexp_replace(item_key, '\d{4}-W\d\d$', 'semana') || ' ' || kind || ' ' || audience || ' ' || (data->>'count'), ', ' order by kind)
+             from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, now())),
+  'stock:buy:5e7e0000-0000-4000-8000-000000000031:semana stock_buy shop 1, stock:check:semana stock_check shop 1, stock:short:semana stock_short shop 1',
+  'mirar insumos, lo que se acaba y el pedido del proveedor al que le toca: todo para el taller, donde está quien compra');
 create function pg_temp.pedir() returns text language sql as $$
   select grp || ' ' || rank from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, now()) where kind = 'stock_buy' $$;
 select is(pg_temp.pedir(), 'calm 4', 'si de todo queda algo, pedir va con calma');
@@ -366,7 +366,7 @@ create function pg_temp.dice(p_query text, p_scope text) returns text language s
     from jsonb_array_elements(public.assistant_list_stock_needs_v1(p_query, p_scope, 20)->'items') with ordinality t(i, n) $$;
 select is(pg_temp.dice(null, 'to_order'),
 $pedir$Cámara 20, válvula auto | falta pedir | no queda, sólo a pedido, el equipo puso un mínimo de 3 | 3 | 0 | 2 | 18900
-Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
+Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir. Le toca pedido a Distribuidora Norte: la última compra fue hace 40 días y se le compra cada 30; su carro ya está armado | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
 Cámara 26, válvula auto | justo, para sumar de paso | quedan 5, se van 3 al mes, alcanza para 7 semanas | 1 | 1900 | Cámara 26 X 1.50/2.20 V/AUTO | Distribuidora Sur$pedir$,
   'lo que falta pedir, con el total en la primera');
 select is(pg_temp.dice('cámaras 29', 'all'),

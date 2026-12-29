@@ -62,6 +62,11 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "últimas facturas, entre 14 y 45 días. Para fijar otro se toca la cosa y, junto a " +
   "«Cada … · demora …», el lápiz «Plazos del proveedor»: vale para todo lo que se le " +
   "compra a él.\n" +
+  "- A quién le toca pedido: cuando pasó lo que suele pasar entre una compra y la otra, o " +
+  "ya se juntó lo que siempre se le compra, el carro de ese proveedor sale armado en Hoy " +
+  "(«Pedir a …», con el total) y suena una vez en el teléfono de quien compra, dos horas " +
+  "después de abrir. «Ver pedido» lo abre: se cambia lo que haga falta y se pide. El mismo " +
+  "no vuelve a sonar en una semana. El ERP no pide ni paga solo.\n" +
   "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
   "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
   "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +

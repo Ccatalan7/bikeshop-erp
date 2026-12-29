@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "the-jobs-header-fits-beside-a-panel",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Trabajos: el encabezado se lee entero con un panel abierto",
+  "summary": "Con el asistente u otro panel abierto al lado, el título desaparecía y «Nuevo trabajo» se salía del borde. Ahora la guía y otros botones quedan como ícono y todo cabe.",
+  "items": [
+    "El título y «Nuevo trabajo» siempre están a la vista. La guía sigue ahí, en su ícono."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "e8800f35862a52972e597f63fe30586a3cb5daf5fe5ff2d4104be7dc005ccf27"
+    },
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "9fb0047e0a6f679afa79511886fa5014693e4faa7e93279744fec9344bd1d674"
+    }
+  ]
+}

@@ -3797,116 +3797,124 @@ class _PegasTablePageState extends State<PegasTablePage>
           bottom: BorderSide(color: theme.dividerColor),
         ),
       ),
-      child: Row(
-        children: [
-          // Title section
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _isAnySelected
-                        ? '${_selectedJobIds.length} seleccionado${_selectedJobIds.length != 1 ? 's' : ''}'
-                        : 'Gestión de Trabajos',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.5,
+      // Con un panel abierto al lado queda poco ancho: primero se van los nombres
+      // de los botones y después lo que casi no se usa. El título queda siempre.
+      child: LayoutBuilder(builder: (context, box) {
+        final short = box.maxWidth < (kDebugMode ? 860 : 720);
+        final tight = isMobile || box.maxWidth < 640;
+        return Row(
+          children: [
+            // Title section
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _isAnySelected
+                          ? '${_selectedJobIds.length} seleccionado${_selectedJobIds.length != 1 ? 's' : ''}'
+                          : 'Gestión de Trabajos',
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.5,
+                              ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_filteredJobs.length} trabajo${_filteredJobs.length != 1 ? 's' : ''}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                ],
+              ),
+            ),
+
+            const SizedBox(width: 8),
+
+            // Bulk action buttons (shown when items selected)
+            if (_isAnySelected) ...[
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _selectedJobIds.clear()),
+                tooltip: 'Deseleccionar todo',
+              ),
+              const SizedBox(width: 8),
+              if (!isMobile) ...[
+                FilledButton.tonalIcon(
+                  onPressed: _exportSelectedToCSV,
+                  icon: const Icon(Icons.file_download, size: 20),
+                  label: const Text('Exportar'),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_filteredJobs.length} trabajo${_filteredJobs.length != 1 ? 's' : ''}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                const SizedBox(width: 8),
               ],
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // Bulk action buttons (shown when items selected)
-          if (_isAnySelected) ...[
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => setState(() => _selectedJobIds.clear()),
-              tooltip: 'Deseleccionar todo',
-            ),
-            const SizedBox(width: 8),
-            if (!isMobile) ...[
-              FilledButton.tonalIcon(
-                onPressed: _exportSelectedToCSV,
-                icon: const Icon(Icons.file_download, size: 20),
-                label: const Text('Exportar'),
+              FilledButton.icon(
+                onPressed: _bulkUpdateStatus,
+                icon: const Icon(Icons.edit, size: 20),
+                label: Text(isMobile ? 'Estado' : 'Cambiar Estado'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                ),
               ),
-              const SizedBox(width: 8),
-            ],
-            FilledButton.icon(
-              onPressed: _bulkUpdateStatus,
-              icon: const Icon(Icons.edit, size: 20),
-              label: Text(isMobile ? 'Estado' : 'Cambiar Estado'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ] else ...[
-            // Regular action buttons
-            if (!isMobile) ...[
+            ] else ...[
+              // Regular action buttons
+              if (!tight) ...[
+                IconButton(
+                  icon: Icon(_isSplitPaneEnabled
+                      ? Icons.vertical_split
+                      : Icons.vertical_split_outlined),
+                  onPressed: _toggleSplitPane,
+                  tooltip: _isSplitPaneEnabled
+                      ? 'Panel de detalles activado'
+                      : 'Panel de detalles desactivado',
+                  isSelected: _isSplitPaneEnabled,
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.file_download),
+                  onPressed: _exportAllToCSV,
+                  tooltip: 'Exportar Todo',
+                ),
+                const SizedBox(width: 8),
+              ],
               IconButton(
-                icon: Icon(_isSplitPaneEnabled
-                    ? Icons.vertical_split
-                    : Icons.vertical_split_outlined),
-                onPressed: _toggleSplitPane,
-                tooltip: _isSplitPaneEnabled
-                    ? 'Panel de detalles activado'
-                    : 'Panel de detalles desactivado',
-                isSelected: _isSplitPaneEnabled,
+                icon: const Icon(Icons.refresh),
+                onPressed: _loadData,
+                tooltip: 'Actualizar',
               ),
               const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.file_download),
-                onPressed: _exportAllToCSV,
-                tooltip: 'Exportar Todo',
-              ),
-              const SizedBox(width: 8),
+              if (!isMobile)
+                AppGuideButton(
+                  AppGuide.bikeIntake,
+                  margin: const EdgeInsets.only(right: 8),
+                  compact: short,
+                ),
+              if (kDebugMode) ...[
+                _buildDebugQuickJobButton(isMobile: isMobile || short),
+                const SizedBox(width: 8),
+              ],
+              if (isMobile)
+                FilledButton(
+                  onPressed: () {
+                    _markNeedsRefresh();
+                    context.push('/taller/pegas/nueva');
+                  },
+                  child: const Icon(Icons.add, size: 20),
+                )
+              else
+                _buildNewJobDropdown(),
             ],
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: _loadData,
-              tooltip: 'Actualizar',
-            ),
-            const SizedBox(width: 8),
-            if (!isMobile)
-              const AppGuideButton(
-                AppGuide.bikeIntake,
-                margin: EdgeInsets.only(right: 8),
-              ),
-            if (kDebugMode) ...[
-              _buildDebugQuickJobButton(isMobile: isMobile),
-              const SizedBox(width: 8),
-            ],
-            if (isMobile)
-              FilledButton(
-                onPressed: () {
-                  _markNeedsRefresh();
-                  context.push('/taller/pegas/nueva');
-                },
-                child: const Icon(Icons.add, size: 20),
-              )
-            else
-              _buildNewJobDropdown(),
           ],
-        ],
-      ),
+        );
+      }),
     );
   }
 

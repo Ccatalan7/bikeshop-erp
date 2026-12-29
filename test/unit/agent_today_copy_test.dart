@@ -1296,6 +1296,39 @@ void main() {
       expect((line.money, line.moneyNote), (38294, null));
     });
 
+    test('pedir: el proveedor al que le toca, y abre su carro', () {
+      final line = _line({
+        'kind': 'stock_buy',
+        'group': 'first',
+        'count': 7,
+        'net': 32180,
+        'payable': 38294,
+        'needs': needs,
+        'turn': {
+          'supplier_id': 'p1',
+          'supplier': 'Distribuidora Norte',
+          'gone': 1,
+          'units': 32,
+          'days': 46,
+          'every_days': 45,
+          'last_on': '2026-11-13',
+        },
+      });
+      expect(line.title, 'Pedir a Distribuidora Norte');
+      expect(_facts(line),
+          '7 cosas · !1 agotada · \$38.294 · última compra hace 46 días');
+      expect(line.primary!.action, AgentTodayAction.openStockCart);
+      // Sin el costo de algo no se dice un total a medias.
+      expect(
+          _facts(_line({
+            'kind': 'stock_buy',
+            'count': 1,
+            'net': 900,
+            'turn': {'supplier_id': 'p1', 'supplier': 'Distribuidora Norte'},
+          })),
+          '1 cosa');
+    });
+
     test('precios por aprobar: cuántos y cuánto suman al mes', () {
       final line = _line({
         'kind': 'price_review',

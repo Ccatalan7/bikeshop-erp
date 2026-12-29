@@ -85,6 +85,10 @@ import {
   DAY_CLOSED_NOTICE_TYPE,
 } from "./day_closed_push.ts";
 import {
+  buildStockOrderPush,
+  STOCK_ORDER_NOTICE_TYPE,
+} from "./stock_order_push.ts";
+import {
   buildFinanceWidgetMessage,
   FINANCE_WIDGET_SEEN_DAYS,
   financeWidgetTokens,
@@ -1660,6 +1664,21 @@ async function handleErpNotice(payload: ErpNoticePayload) {
       priority: "normal",
     });
   }
+  // A un proveedor le toca pedido y su carro está armado: suena a quien compra.
+  if (notice.type === STOCK_ORDER_NOTICE_TYPE) {
+    const order = buildStockOrderPush(notice, new Date());
+    if (order == null) {
+      return jsonResponse({
+        message: "Ignored order that is not news",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, order, {
+      subject: "Purchase",
+      ids: { notice_id: notice.id },
+      priority: "normal",
+    });
+  }
   // El taller contó la caja: suena en el teléfono de quien manda.
   if (notice.type === CASH_COUNTED_NOTICE_TYPE) {
     const counted = cashCountedNoticeIsNews(notice, new Date())
@@ -1720,6 +1739,7 @@ async function deliverStaffAlert(
       | "Claude stopped"
       | "Cash count"
       | "Day closed"
+      | "Purchase"
       | "Phone handoff";
     ids: Record<string, string>;
     roles?: string[];
