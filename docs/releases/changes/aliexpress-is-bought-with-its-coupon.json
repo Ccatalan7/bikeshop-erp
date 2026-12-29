@@ -12,7 +12,7 @@
     "ios"
   ],
   "module": "purchases",
-  "title": "AliExpress se compra con cupón, una publicación tras otra",
+  "title": "AliExpress se compra con su cupón",
   "summary": "El carro de AliExpress ya trae contado el cupón de la campaña, dice cuál es y acompaña la compra en la página hasta el total. Antes había que abrir cada publicación y buscar el código aparte.",
   "items": [
     "El carro dice cuándo hay cupones y cuánto saldría hoy sin ellos. Con la campaña abierta, el código que sirve y cuánto falta para el siguiente.",

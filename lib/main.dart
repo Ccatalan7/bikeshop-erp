@@ -37,6 +37,7 @@ import 'shared/services/current_user_profile_service.dart';
 import 'shared/services/employee_self_service_service.dart';
 import 'shared/services/user_management_service.dart';
 import 'shared/services/workspace_manager.dart';
+import 'shared/services/workspace_page_tracker.dart';
 import 'shared/config/supabase_config.dart';
 import 'shared/services/network/network_resilience.dart';
 import 'shared/services/network/operation_identity.dart';
@@ -2412,7 +2413,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
     with AutomaticKeepAliveClientMixin {
   late GoRouter _router;
   StreamSubscription<String>? _notificationTapSubscription;
-  String? _lastRouterLocation;
+  late WorkspacePageTracker _pages;
 
   @override
   bool get wantKeepAlive => true;
@@ -2431,15 +2432,13 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
     // Save the router reference to the workspace object so external UI
     // (like global floating buttons) can trigger navigation on the active tab
     widget.workspace.router = _router;
-    _lastRouterLocation = _currentRouterLocation();
-    _router.routerDelegate.addListener(_handleRouterLocationChanged);
+    _pages = _trackPages();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<WorkspaceManager>().handleWorkspaceRouteChange(
-            widget.workspace.id,
-            _currentRouterLocation(),
-          );
+      context
+          .read<WorkspaceManager>()
+          .handleWorkspaceRouteChange(widget.workspace.id, _pages.shown);
       _handOffInitialChatLink();
     });
 
@@ -2503,7 +2502,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
   /// Inicio en el espacio de trabajo, no el módulo de Mensajería.
   void _handOffInitialChatLink() {
     if (!_isActiveWorkspace()) return;
-    final route = _currentRouterLocation();
+    final route = _pages.shown;
     // `/chat` sin hilo es el módulo, abierto desde el menú o recargado.
     if (InternalChatLink.tryParse(route)?.conversationId == null) return;
     _openChatNotificationInToolbar(route);
@@ -2513,7 +2512,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
   @override
   void dispose() {
     _notificationTapSubscription?.cancel();
-    _router.routerDelegate.removeListener(_handleRouterLocationChanged);
+    _pages.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -2528,30 +2527,11 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
     );
   }
 
-  String _currentRouterLocation() {
-    return _router.routerDelegate.currentConfiguration.uri.toString();
-  }
-
-  void _handleRouterLocationChanged() {
-    if (!mounted) return;
-
-    final route = _currentRouterLocation();
-    if (route == _lastRouterLocation) return;
-    _lastRouterLocation = route;
-
-    final workspaceManager = context.read<WorkspaceManager>();
-    final fallbackRoute =
-        workspaceManager.handleWorkspaceRouteChange(widget.workspace.id, route);
-
-    if (fallbackRoute != null && fallbackRoute != route) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (_currentRouterLocation() != fallbackRoute) {
-          _router.go(fallbackRoute);
-        }
-      });
-    }
-  }
+  WorkspacePageTracker _trackPages() => WorkspacePageTracker(
+        manager: context.read<WorkspaceManager>(),
+        workspaceId: widget.workspace.id,
+        router: _router,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -2574,17 +2554,14 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
                 onPressed: () {
                   // Try to recreate router
                   setState(() {
-                    _router.routerDelegate
-                        .removeListener(_handleRouterLocationChanged);
+                    _pages.dispose();
                     _router.dispose();
                     _router = AppRouter.createRouter(
                       widget.authService,
                       initialLocationOverride: widget.workspace.currentRoute,
                     );
                     widget.workspace.router = _router;
-                    _lastRouterLocation = _currentRouterLocation();
-                    _router.routerDelegate
-                        .addListener(_handleRouterLocationChanged);
+                    _pages = _trackPages();
                   });
                 },
                 child: const Text('Retry'),

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, listEquals;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/web_url.dart';
 
@@ -141,6 +141,20 @@ String workspaceRouteIdentity(String route) {
         .replaceFirst(RegExp(r'\?(?=#|$)'), '');
   }
   return uri.replace(queryParameters: durableParameters).toString();
+}
+
+/// Las páginas abiertas en [router], de la de abajo a la que se ve.
+///
+/// La dirección de go_router (`RouteMatchList.uri`) es sólo la de abajo; las
+/// abiertas encima con `push` llevan la suya.
+List<String> workspaceOpenPages(GoRouter router) {
+  final configuration = router.routerDelegate.currentConfiguration;
+  final pages = [configuration.uri.toString()];
+  configuration.visitRouteMatches((match) {
+    if (match is ImperativeRouteMatch) pages.add(match.matches.uri.toString());
+    return true;
+  });
+  return pages;
 }
 
 String buildBrowserWorkspaceRoute({
@@ -1794,39 +1808,34 @@ class WorkspaceManager extends ChangeNotifier {
     }
 
     debugPrint('🧭 [WorkspaceManager] External push triggered to: $route');
-    final sourceRoute = activeWorkspace.currentRoute;
     final resultFuture = router.push<T>(route);
 
-    // The production workspace view also observes the delegate, but keeping
-    // this owner self-contained prevents a shell-only caller from leaving the
-    // tab identity stale while the pushed detail is visible.
+    // `WorkspacePageTracker` also tells the tab, but keeping this owner
+    // self-contained prevents a shell-only caller from leaving the tab identity
+    // stale while the pushed detail is visible.
     handleWorkspaceRouteChange(activeWorkspace.id, route);
 
     final result = await resultFuture;
     coverAgain?.call();
-    if (!identical(workspaceById(activeWorkspace.id)?.router, router)) {
-      return result;
+    if (identical(workspaceById(activeWorkspace.id)?.router, router)) {
+      _returnTo(activeWorkspace, workspaceOpenPages(router).last);
     }
+    return result;
+  }
 
-    final returnedRoute = workspaceRouteIdentity(
-      router.routerDelegate.currentConfiguration.uri.toString(),
-    );
-    final durableSource = workspaceRouteIdentity(sourceRoute);
-    if (returnedRoute == durableSource) {
-      // A routed `pop` is history traversal, not a brand-new visit to the
-      // source. Reconcile the workspace cursor so Back/Forward and the tab
-      // title describe the Navigator stack that is actually on screen.
-      final sourceIndex = activeWorkspace.routeHistory.lastIndexOf(
-        durableSource,
-        activeWorkspace.routeHistoryIndex - 1,
-      );
-      if (sourceIndex >= 0) {
-        activeWorkspace.routeHistoryIndex = sourceIndex;
-        activeWorkspace.isApplyingHistoryNavigation = true;
+  /// Closing a page goes back to the one that was still open under it, which
+  /// is not a new visit: Back and Forward go on from that one.
+  void _returnTo(Workspace workspace, String route) {
+    final below = workspaceRouteIdentity(route);
+    if (workspace.currentRoute != below) {
+      final index = workspace.routeHistory
+          .lastIndexOf(below, workspace.routeHistoryIndex - 1);
+      if (index >= 0) {
+        workspace.routeHistoryIndex = index;
+        workspace.isApplyingHistoryNavigation = true;
       }
     }
-    handleWorkspaceRouteChange(activeWorkspace.id, returnedRoute);
-    return result;
+    updateWorkspaceRouteById(workspace.id, route);
   }
 
   /// Navigate from an in-app shared link while preserving a useful back
@@ -2006,6 +2015,31 @@ class WorkspaceManager extends ChangeNotifier {
 
     updateWorkspaceRouteById(workspaceId, newRoute);
     return null;
+  }
+
+  /// The router of a tab went from showing [before] to showing [now]: its open
+  /// pages, the bottom one first ([workspaceOpenPages]).
+  ///
+  /// Answers where to send that router back when the page asked for opened in
+  /// another tab, like [handleWorkspaceRouteChange].
+  String? handleWorkspacePagesChange(
+    String workspaceId, {
+    required List<String> before,
+    required List<String> now,
+  }) {
+    final workspace = workspaceById(workspaceId);
+    if (workspace == null) return null;
+    final shown = now.last;
+    if (now.length < before.length &&
+        listEquals(before.sublist(0, now.length), now)) {
+      _returnTo(workspace, shown);
+      return null;
+    }
+    // Pushed over a pinned tab that cannot show it: a page with the menu asks
+    // for its own tab when it appears (`AppSidebar`), and one without it stays
+    // where it was opened.
+    if (now.length > 1 && !workspace.allowsRoute(shown)) return null;
+    return handleWorkspaceRouteChange(workspaceId, shown);
   }
 
   void updateWorkspaceRouteById(String workspaceId, String newRoute) {

@@ -2939,6 +2939,32 @@ class _AppSidebarState extends State<AppSidebar> {
   // Local state for last location to detect changes
   String? _lastLocation;
 
+  WorkspaceManager? _tabs;
+  Workspace? _tab;
+  bool _covered = false;
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_followTab);
+    super.dispose();
+  }
+
+  /// Al cerrar la página de encima, el menú vuelve a abrir el módulo de ésta:
+  /// se quedaba en el de la que se cerró (2026-12-29).
+  void _followTab() {
+    final own = _lastLocation;
+    final tab = _tab;
+    if (!mounted || own == null || tab == null) return;
+    final covered = tab.currentRoute != workspaceRouteIdentity(own);
+    if (covered == _covered) return;
+    _covered = covered;
+    if (!covered) {
+      context
+          .read<NavigationService>()
+          .setExpandedSection(_resolveSectionForPath(workspaceRoutePath(own)));
+    }
+  }
+
   /// Renders one destination of the shared model as an expanded-sidebar item.
   Widget _buildModuleWidget(
     AppDestinationModule module,
@@ -2972,6 +2998,12 @@ class _AppSidebarState extends State<AppSidebar> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tab = _maybeWorkspaceOf(context);
+    final tabs = context.read<WorkspaceManager>();
+    if (!identical(tabs, _tabs)) {
+      _tabs?.removeListener(_followTab);
+      _tabs = tabs..addListener(_followTab);
+    }
 
     // Defer GoRouter access to avoid blocking Navigator.push navigation
     // This is critical - accessing GoRouter synchronously blocks the UI thread

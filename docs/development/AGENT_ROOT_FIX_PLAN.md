@@ -3445,6 +3445,12 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-239: una pestaña no sabía qué página mostraba.** Miraba la dirección de go_router, que es la de la página de
+  abajo: ni abrir otra encima con `push` ni cerrarla la cambian. Al cerrar un trabajo con su flecha, o al volver a la lista por el
+  menú, la pestaña seguía en el trabajo: su nombre, el enlace de compartir, «atrás», lo que se reabre al actualizar la app y lo que
+  el asistente cree abierto. En el teléfono, abrir tampoco se anotaba. → `WorkspacePageTracker` mira todas las páginas abiertas
+  (`workspaceOpenPages`); cerrar una es volver, no una visita nueva. El menú del costado vuelve al módulo de la que se ve. Nadie lo
+  avisó: se vio en una captura de otra cosa.
 - 2026-12-29 · **R-238: el asistente botaba lo que había averiguado y olvidaba la pregunta.** Salió de leer una conversación
   real entera, no de una falla avisada: seis preguntas de quien atiende, una caída al minuto y otra que contestó de otra cosa.
   - Pidió una consulta más que las 18 permitidas y se perdió la respuesta, que ya estaba. → Al tope contesta con lo leído.

@@ -11,10 +11,9 @@
     "web"
   ],
   "module": "general",
-  "title": "El pedido que toca sale armado en «Hoy» y avisa al teléfono",
-  "summary": "«Hoy» juntaba a todos los proveedores en «Pedir 32 cosas» y había que acordarse de a quién le tocaba. Ahora sale un pedido por proveedor, sólo cuando le toca, con el mismo total de su carro.",
+  "title": "El pedido que toca sale armado en «Hoy»",
+  "summary": "«Hoy» juntaba a todos los proveedores en «Pedir 32 cosas» y había que acordarse de a quién le tocaba. Ahora sale un pedido por proveedor, sólo cuando le toca, con el mismo total de su carro, y «Ver pedido» lo abre.",
   "items": [
-    "«Ver pedido» abre el carro de ese proveedor: se cambia lo que haga falta y se pide.",
     "El día en que toca suena una vez en el teléfono de quien compra, dos horas después de abrir."
   ],
   "evidence": [

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "a-tab-knows-its-page",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "La pestaña dice la página que se ve",
+  "summary": "Al cerrar una ficha, la pestaña seguía con su nombre: compartir mandaba el enlace equivocado, «atrás» volvía a ella y el asistente la creía abierta. Ahora es siempre la página que se ve.",
+  "items": [
+    "El menú del costado también vuelve a abrir el módulo de la página que se ve."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "7fadeadcd2a4035bca233accd83c0c57c29621740f25c9cfee8d897ec9fa0058"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "476ae1bfd35576aa1790ab3e02a0a0c8c296d2e31e5e3bb9ce77577e1eb0f02b"
+    },
+    {
+      "path": "lib/shared/services/workspace_page_tracker.dart",
+      "sha256": "66de44e5e5d0b4b57dafb21246fb95d67fb0ab15c3cc90ad1cf3981f0f5a487e"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "d092af2a8ffbca7b65c6b636627e9a9905fc8e8c3afa26375b73dc32f48d9270"
+    }
+  ]
+}
