@@ -274,6 +274,15 @@ modificar o rechazar». Plan: [Cotizaciones y pedidos a pedido](https://claude.a
    nadie: con 240 agotados que se pueden cotizar, el cliente podía quedarse
    esperando para siempre. Se vio con la primera cotización de un cliente
    `[Prod 2026-12-29]`; la página y el botón salen en la próxima versión.
+   **Pedir lo mismo otra vez es la misma cotización** (`20261230120000`). Ese
+   mismo cliente la mandó de nuevo a los 92 segundos para agregar un comentario
+   más largo, y quedaron dos que contestar. Mientras nadie le ha respondido (sin
+   oferta mandada, de los últimos siete días), los mismos productos en las mismas
+   cantidades agregan el comentario a la que ya está, sin repetir el correo de
+   recibida, y el equipo recibe «Cotización: agregó un comentario». Con otra
+   cantidad u otro producto es otra, y también si el comentario ya no cabe
+   `[Prod 2026-12-29]`. La página lo dice al enviar: «Agregamos tu comentario a tu
+   cotización …», desde la próxima versión.
 7. **En el ERP**, Ventas › Cotizaciones junta las del sitio y las del taller:
    una «Cotización» de Trabajos sin bicicleta recibida se lista con su estado y
    se abre en Trabajos, su dueño; «Nueva cotización» crea una ahí

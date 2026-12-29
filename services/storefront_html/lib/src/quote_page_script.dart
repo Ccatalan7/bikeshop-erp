@@ -304,7 +304,7 @@ const quotePageScript = r'''
       save(NOTIFY, { e: byEmail, w: byWhatsapp });
       remember(receipt.quote_number, receipt.access_token);
       lines = []; persist(); delete form.dataset.key; f['notes'].value = '';
-      openQuote(receipt.access_token, true);
+      openQuote(receipt.access_token, receipt.joined || true);
     }).catch(function (err) {
       var code = (err.data && err.data.message) || '';
       var detail = (err.data && err.data.details) || '';
@@ -663,7 +663,11 @@ const quotePageScript = r'''
       }
       current.data = data;
       drawQuote();
-      if (fresh) toast('Recibimos tu cotización ' + (data.quote && data.quote.number) + '.');
+      // Asked again for the same: it joined the one that was waiting.
+      var number = data.quote && data.quote.number;
+      if (fresh) toast(fresh === 'comment' ? 'Agregamos tu comentario a tu cotización ' + number + '.'
+        : fresh === 'same' ? 'Ya estamos viendo tu cotización ' + number + '.'
+        : 'Recibimos tu cotización ' + number + '.');
       window.scrollTo(0, 0);
     }).catch(function () { toast('No pudimos abrir la cotización. Revisa tu conexión.', true); show('build'); });
   }

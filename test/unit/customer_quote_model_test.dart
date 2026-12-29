@@ -361,6 +361,16 @@ void main() {
       event('order_refunded', {'amount': 58000, 'reference': 'DEV-1'}).label,
       'Se devolvió el pago · \$58.000 · ref. DEV-1',
     );
+    // Lo mismo pedido otra vez suma su comentario a la que ya estaba.
+    final said = CustomerQuoteEvent.fromJson({
+      'event_type': 'note',
+      'actor_kind': 'customer',
+      'channel': 'web',
+      'occurred_at': '2026-12-28T23:04:00Z',
+      'detail': {'added': 'customer_notes'},
+    });
+    expect(said.label, 'El cliente agregó un comentario');
+    expect(event('note', {}).label, 'Nota');
     expect(order.canCancelAndRefund, isTrue,
         reason: 'paid and without a sale: cancelled by returning the money');
     expect(

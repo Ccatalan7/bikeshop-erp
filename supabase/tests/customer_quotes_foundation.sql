@@ -623,7 +623,8 @@ select is(
 -- Lo que se mide es el límite de pedidos, no el stock: a esta altura el
 -- pedido de la cotización aceptada ya apartó el neumático en stock, y desde
 -- 20261103080000 un agotado que no se ofrece se rechaza antes. Se pide el
--- neumático a pedido, que siempre se ofrece. R-34, 2026-12-07.
+-- neumático a pedido, que siempre se ofrece. R-34, 2026-12-07. Cada una por
+-- otra cantidad: lo mismo pedido otra vez es la misma (20261230120000).
 
 select set_config('request.jwt.claims', '{"sub":"c0a70000-0000-4000-8000-000000000094","role":"authenticated"}', true);
 select set_config('request.jwt.claim.sub', 'c0a70000-0000-4000-8000-000000000094', true);
@@ -633,12 +634,12 @@ select public.request_public_customer_quote_v1(
   jsonb_build_object('request_idempotency_key', '9b1c2a3b-4d5e-4f60-8a71-' || lpad(n::text, 12, '0'),
                      'notify_email', true,
                      'items', jsonb_build_array(jsonb_build_object(
-                       'product_id', 'c0a70000-0000-4000-8000-000000000012', 'quantity', 1))))
+                       'product_id', 'c0a70000-0000-4000-8000-000000000012', 'quantity', n))))
   from generate_series(1, 10) n;
 select throws_ok(
   $$select public.request_public_customer_quote_v1('c0a70000-0000-4000-8000-000000000001',
       '{"request_idempotency_key":"9b1c2a3b-4d5e-4f60-8a71-000000000099","notify_email":true,
-        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000012","quantity":1}]}')$$,
+        "items":[{"product_id":"c0a70000-0000-4000-8000-000000000012","quantity":11}]}')$$,
   '54000', 'quote_rate_limited', 'the eleventh quote of the day from one account is refused');
 -- Robot no tiene teléfono en su cuenta: no puede pedir avisos por WhatsApp.
 select throws_ok(

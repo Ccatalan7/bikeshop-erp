@@ -568,6 +568,9 @@ class CustomerQuoteEvent {
         'order_delivered' => 'Pedido entregado',
         'order_cancelled' => 'Pedido anulado',
         'order_refunded' => _refund(detail),
+        // Pidió lo mismo otra vez para agregar algo (20261230120000).
+        'note' when actorKind == 'customer' =>
+          'El cliente agregó un comentario',
         _ => 'Nota',
       };
 

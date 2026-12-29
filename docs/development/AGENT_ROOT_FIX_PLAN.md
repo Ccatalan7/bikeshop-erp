@@ -3439,6 +3439,11 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 
 ### Cerrado
 
+- 2026-12-29 · **R-248: agregar algo a una cotización abría otra.** El primer cliente que cotizó en la web la mandó dos veces en 92
+  segundos, la segunda con un comentario más largo: la página no tiene dónde agregar nada y la llave que evita repeticiones es una por
+  envío. Salía dos veces en «Hoy» y había que contestar las dos. → Lo mismo pedido otra vez, sin respuesta todavía, se junta con la
+  que está y suma el comentario (`20261230120000`). Una lista con la misma persona dos veces es una pista: se mira de dónde vienen las
+  dos filas antes de darlas por dos pedidos.
 - 2026-12-29 · **R-247: para comprar había que poder ver los sueldos.** «Acceso contable» era todo o nada: sin él no se compraba ni se
   anotaba un gasto; con él se abrían también las nóminas, el banco y el resultado del mes. Una cuenta de mesón quedaba en un extremo o
   en el otro. → «Compras y gastos» (`20261230110000`): compra, ingresa, le paga a un proveedor y anota gastos; de los gastos ve los

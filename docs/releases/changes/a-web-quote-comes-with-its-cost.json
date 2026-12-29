@@ -22,7 +22,7 @@
   "evidence": [
     {
       "path": "lib/modules/sales/models/customer_quote.dart",
-      "sha256": "35f6c13e1eb00b54e6af63ce392ba789bf4a92f4f4b3cdd1f2047c088f545328"
+      "sha256": "a97192dcff1fcdcfbf9da5fc4c2565c70ddddfa8b3bab76eed6441b19230118b"
     },
     {
       "path": "lib/modules/sales/services/customer_quote_service.dart",
@@ -38,7 +38,7 @@
     },
     {
       "path": "services/storefront_html/lib/src/quote_page_script.dart",
-      "sha256": "2564c9be55c8fa4fb837aff04d20a967a3c42a4cc9fbeecb6bf5bc7a46491db2"
+      "sha256": "ba98e533edbfc8143a4abadba3f6e7c383f2c0d02ffe4a2f58c62dd73210d515"
     },
     {
       "path": "services/storefront_html/test/storefront_handler_test.dart",
