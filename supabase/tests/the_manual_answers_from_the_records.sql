@@ -2,8 +2,8 @@ begin;
 select no_plan();
 
 -- El manual se contesta con los registros (20261217233000): las cifras se calculan solas y
--- se ponen al día, lo que los registros sugieren se confirma de a uno y sólo cuando está
--- quien sabe, y lo contestado entra al manual. El tope de tres por día es de cada persona
+-- se ponen al día, lo que nadie ha dicho se pregunta de a uno y sólo cuando está quien
+-- sabe, y lo contestado entra al manual. El tope de tres por día es de cada persona
 -- (20261217234000). Todo inventado, hasta el 16-12-2026.
 
 select set_config('request.jwt.claims', '{}', true);
@@ -111,61 +111,82 @@ select is(public.refresh_shop_manual_facts_internal(pg_temp.a(), pg_temp.ahora()
 select is((select string_agg(body, ' / ') from public.shop_manual_entries where tenant_id = pg_temp.a() and retired_at is null and title = 'Para cuándo prometer una bici'),
   'Siempre una semana.', 'y la cifra no vuelve a taparla');
 
--- Confirmar: de a una, tres por día.
+-- Se pregunta sólo lo que nadie ha dicho, de a una y hasta tres por día. Lo que sale de los
+-- registros ya vale, y se confirma o se corrige en el manual (20261230080000).
 insert into public.shop_manual_entries (id, tenant_id, area, title, body, source_kind, source_note, priority) values
   ('5e7d0000-0000-4000-8000-000000000021', pg_temp.a(), 'diagnostico', 'Cadena y piñón', 'El piñón va si salta.', 'records', '59 de 126 cambios', 90),
   ('5e7d0000-0000-4000-8000-000000000022', pg_temp.a(), 'precios', 'Cuándo se rebaja', 'Se baja el repuesto, no la mano de obra.', 'records', null, 80),
   ('5e7d0000-0000-4000-8000-000000000023', pg_temp.a(), 'taller', 'Dicho por el equipo', 'Esto ya lo dijo alguien.', 'team', null, 99),
   ('5e7d0000-0000-4000-8000-000000000024', pg_temp.a(), 'taller', 'De un manual de afuera', 'Los rayos van cruzados.', 'research', null, 40);
-insert into public.shop_manual_questions (id, tenant_id, area, question, context, title, priority) values
-  ('5e7d0000-0000-4000-8000-000000000031', pg_temp.a(), 'local', '¿Qué se hace al abrir?', 'Paso por paso.', 'Abrir el local', 85),
-  ('5e7d0000-0000-4000-8000-000000000032', pg_temp.a(), 'caja', '¿Qué se vendió en esa factura?', null, null, 10);
 create function pg_temp.toca() returns text language sql volatile as $$
   select coalesce((select (n.ask->>'kind') || ' ' || (n.ask->>'title') || ' ' || n.left_today || ' de ' || (n.ask->>'total') || ', van ' || (n.ask->>'done')
      from public.shop_manual_next_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) n), 'nada') $$;
+select is(pg_temp.toca(), 'nada', 'una regla de los registros no se pregunta');
+insert into public.shop_manual_questions (id, tenant_id, area, question, context, title, priority) values
+  ('5e7d0000-0000-4000-8000-000000000031', pg_temp.a(), 'local', '¿Qué se hace al abrir?', 'Paso por paso.', 'Abrir el local', 85),
+  ('5e7d0000-0000-4000-8000-000000000034', pg_temp.a(), 'local', '¿Y al cerrar?', null, 'Cerrar el local', 80),
+  ('5e7d0000-0000-4000-8000-000000000035', pg_temp.a(), 'bodega', '¿Dónde va cada cosa?', null, 'Dónde va cada cosa', 70),
+  ('5e7d0000-0000-4000-8000-000000000032', pg_temp.a(), 'caja', '¿Qué se vendió en esa factura?', null, null, 10);
 
-select is(pg_temp.toca(), 'entry Cadena y piñón 3 de 5, van 0', 'primero lo que más importa; ni las cifras ni lo que ya dijo alguien esperan');
+select is(pg_temp.toca(), 'question ¿Qué se hace al abrir? 3 de 4, van 0', 'primero la que más importa');
 select is((select n.ask - 'id' from public.shop_manual_next_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) n),
-  '{"kind": "entry", "area": "diagnostico", "title": "Cadena y piñón", "body": "El piñón va si salta.", "note": "59 de 126 cambios", "done": 0, "total": 5}'::jsonb,
-  'con su texto y su evidencia');
+  '{"kind": "question", "area": "local", "title": "¿Qué se hace al abrir?", "body": "Paso por paso.", "done": 0, "total": 4}'::jsonb,
+  'con lo que ayuda a contestarla');
 select is((select (r.data->>'count') || ' ' || (r.data#>>'{ask,title}') from public.agent_today_tasks_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) r where r.kind = 'questions'),
-  '3 Cadena y piñón', '«Hoy» la lleva entera');
+  '3 ¿Qué se hace al abrir?', '«Hoy» la lleva entera');
 
 set local role authenticated;
-select lives_ok($$select public.skip_shop_manual_v1('5e7d0000-0000-4000-8000-000000000021')$$, '«otra»');
+select lives_ok($$select public.skip_shop_manual_v1('5e7d0000-0000-4000-8000-000000000031')$$, '«otra»');
 reset role;
-select is(pg_temp.toca(), 'question ¿Qué se hace al abrir? 3 de 5, van 0', 'pasa a la siguiente y no gasta el día');
+select is(pg_temp.toca(), 'question ¿Y al cerrar? 3 de 4, van 0', 'pasa a la siguiente y no gasta el día');
 set local role authenticated;
 select is(public.answer_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000031', ' Primero la cortina, después la alarma. ') ?& array['entry_id', 'answered'], true, 'se contesta');
 reset role;
 select is((select e.title || ' | ' || e.body || ' | ' || e.source_kind || ' | ' || (e.reviewed_by = '5e7d0000-0000-4000-8000-000000000091')
      from public.shop_manual_questions q join public.shop_manual_entries e on e.id = q.entry_id where q.id = '5e7d0000-0000-4000-8000-000000000031'),
   'Abrir el local | Primero la cortina, después la alarma. | team | true', 'y entra al manual, revisada por quien la dijo');
-select is(pg_temp.toca(), 'entry Cuándo se rebaja 2 de 4, van 1', 'queda una menos hoy');
+select is(pg_temp.toca(), 'question ¿Y al cerrar? 2 de 3, van 1', 'queda una menos hoy');
 set local role authenticated;
-select lives_ok($$select public.review_shop_manual_entry_v1('5e7d0000-0000-4000-8000-000000000022', 'confirm')$$, '«así es»');
+select lives_ok($$select public.answer_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000034', 'Se guarda la caja.')$$, 'otra más');
 reset role;
-select is(pg_temp.toca(), 'entry De un manual de afuera 1 de 3, van 2', 'lo de afuera también se confirma');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 1 de 2, van 2', 'y queda una');
 set local role authenticated;
-select lives_ok($$select public.save_shop_manual_entry_v1('{"body": "Cruzados de a tres."}', '5e7d0000-0000-4000-8000-000000000024')$$, 'corregir');
+select lives_ok($$select public.answer_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000035', null)$$, 'descartar también cuenta');
 reset role;
 select is(pg_temp.toca(), 'nada', 'van tres: hasta mañana');
 select is((select count(*)::integer from public.agent_today_tasks_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) r where r.kind = 'questions'), 0, 'y «Hoy» no la muestra');
-update public.shop_manual_entries set reviewed_at = reviewed_at - interval '1 day' where tenant_id = pg_temp.a() and reviewed_at is not null;
-update public.shop_manual_entries set retired_at = retired_at - interval '1 day' where tenant_id = pg_temp.a() and retired_at is not null;
-update public.shop_manual_questions set answered_at = answered_at - interval '1 day' where tenant_id = pg_temp.a() and answered_at is not null;
-update public.shop_manual_entries set asked_on = asked_on - 1 where tenant_id = pg_temp.a() and asked_on is not null;
+create function pg_temp.pasa_un_dia() returns void language sql as $$
+  update public.shop_manual_entries set reviewed_at = reviewed_at - interval '1 day' where tenant_id = pg_temp.a() and reviewed_at is not null;
+  update public.shop_manual_entries set retired_at = retired_at - interval '1 day' where tenant_id = pg_temp.a() and retired_at is not null;
+  update public.shop_manual_questions set answered_at = answered_at - interval '1 day' where tenant_id = pg_temp.a() and answered_at is not null;
+  update public.shop_manual_questions set dropped_at = dropped_at - interval '1 day' where tenant_id = pg_temp.a() and dropped_at is not null;
+  update public.shop_manual_questions set asked_on = asked_on - 1 where tenant_id = pg_temp.a() and asked_on is not null;
+$$;
+select pg_temp.pasa_un_dia();
+set local role authenticated;
+select lives_ok($$select public.reopen_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000035')$$, 'la descartada se puede volver a abrir');
+select lives_ok($$select public.skip_shop_manual_v1('5e7d0000-0000-4000-8000-000000000035')$$, 'y dejarla para después');
+reset role;
+select pg_temp.pasa_un_dia();
 select is(pg_temp.toca(), 'question ¿Qué se vendió en esa factura? 2 de 2, van 0', 'al otro día, la que se dejó sigue detrás de las demás');
-update public.shop_manual_entries set asked_on = asked_on - 6 where tenant_id = pg_temp.a() and asked_on is not null;
-select is(pg_temp.toca(), 'entry Cadena y piñón 2 de 2, van 0', 'a la semana vuelve a su lugar');
+update public.shop_manual_questions set asked_on = asked_on - 6 where tenant_id = pg_temp.a() and asked_on is not null;
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 2 de 2, van 0', 'a la semana vuelve a su lugar');
+
+-- En el manual, la de los registros se confirma o se corrige, y eso cuenta en el día de quien lo hizo.
+set local role authenticated;
+select lives_ok($$select public.review_shop_manual_entry_v1('5e7d0000-0000-4000-8000-000000000022', 'confirm')$$, '«así es»');
+select lives_ok($$select public.save_shop_manual_entry_v1('{"body": "Cruzados de a tres."}', '5e7d0000-0000-4000-8000-000000000024')$$, 'corregir');
+reset role;
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 1 de 2, van 2', 'gastan dos');
+select pg_temp.pasa_un_dia();
 
 -- El tope es de cada persona, y lo que cierran los registros no gasta el de nadie.
 insert into public.shop_manual_questions (tenant_id, area, question, answer, answered_at)
 select pg_temp.a(), 'taller', 'Cerrada por los registros ' || g, 'La cifra la mantiene el ERP.', clock_timestamp() from generate_series(1, 3) g;
-select is(pg_temp.toca(), 'entry Cadena y piñón 2 de 2, van 0', 'cerrar tres desde los registros no gasta el día');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 2 de 2, van 0', 'cerrar tres desde los registros no gasta el día');
 insert into public.shop_manual_entries (tenant_id, area, title, body, source_kind, reviewed_at, reviewed_by)
 select pg_temp.a(), 'web', 'Confirmada por la dueña ' || g, 'Así es.', 'records', clock_timestamp(), '5e7d0000-0000-4000-8000-000000000092' from generate_series(1, 3) g;
-select is(pg_temp.toca(), 'entry Cadena y piñón 2 de 2, van 0', 'lo que confirma otra persona, tampoco');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 2 de 2, van 0', 'lo que confirma otra persona, tampoco');
 select is((select count(*)::integer from public.shop_manual_next_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000092', clock_timestamp())), 0, 'y ella ya hizo las suyas');
 update public.shop_manual_entries set reviewed_at = reviewed_at - interval '1 day' where tenant_id = pg_temp.a() and title like 'Confirmada por la dueña%';
 
@@ -176,11 +197,11 @@ set local role authenticated;
 select is(public.answer_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000033', null) - 'id', '{"answered": false}'::jsonb, 'se descarta');
 reset role;
 select is((select dropped_by from public.shop_manual_questions where id = '5e7d0000-0000-4000-8000-000000000033'), '5e7d0000-0000-4000-8000-000000000091'::uuid, 'queda quién la descartó');
-select is(pg_temp.toca(), 'entry Cadena y piñón 2 de 2, van 1', 'y cuenta en su día');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 2 de 2, van 1', 'y cuenta en su día');
 set local role authenticated;
 select lives_ok($$select public.reopen_shop_manual_question_v1('5e7d0000-0000-4000-8000-000000000033')$$, '«deshacer»');
 reset role;
-select is(pg_temp.toca(), 'entry Cadena y piñón 3 de 3, van 0', 'vuelve a estar abierta');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 3 de 3, van 0', 'vuelve a estar abierta');
 delete from public.shop_manual_questions where id = '5e7d0000-0000-4000-8000-000000000033';
 
 -- Una pregunta sin título (la de una factura) no entra al manual.
@@ -205,7 +226,7 @@ select is(pg_temp.toca(), 'nada', 'sin quien sabe en el local, no se ofrece');
 select isnt((select n.ask from public.shop_manual_next_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000092', clock_timestamp()) n), null, 'a la dueña, siempre');
 insert into public.attendances (id, tenant_id, employee_id, check_in, status) values
   ('5e7d0000-0000-4000-8000-000000000051', pg_temp.a(), '5e7d0000-0000-4000-8000-000000000041', clock_timestamp() - interval '2 hours', 'ongoing');
-select is(pg_temp.toca(), 'entry Cadena y piñón 1 de 1, van 1', 'marcó la entrada: se ofrece');
+select is(pg_temp.toca(), 'question ¿Dónde va cada cosa? 1 de 1, van 1', 'marcó la entrada: se ofrece');
 set local role authenticated;
 select is((select count(*)::integer from jsonb_array_elements(public.agent_today_v1()->'items') i where i->>'kind' = 'questions'), 1, '«Hoy» la lleva');
 reset role;
@@ -223,7 +244,7 @@ select is((select string_agg((i->>'title') || coalesce(' live ' || (i->>'live'),
      from jsonb_array_elements(public.shop_manual_v1()->'entries') i where i->>'area' in ('diagnostico', 'precios', 'taller')),
   'Cadena y piñón pending true, Cuándo se rebaja, De un manual de afuera, Dicho por el equipo, En cuánto terminan los trabajos live true',
   'dice qué se mantiene solo y qué espera confirmación');
-select is(public.shop_manual_v1()->'questions', '[]'::jsonb, 'y no quedan preguntas');
+select is((select string_agg(q->>'question', ', ') from jsonb_array_elements(public.shop_manual_v1()->'questions') q), '¿Dónde va cada cosa?', 'y qué falta por contestar');
 select is(public.assistant_search_shop_manual_v1('en cuánto terminan los trabajos', 3)#>>'{items,0,confirmed}', 'true', 'para el asistente, una cifra al día vale como confirmada');
 reset role;
 

@@ -249,13 +249,17 @@ Hay tres clases de regla, y cada una se mantiene distinto:
   suficiente. No espera confirmación. Corregirla a mano la deja fija: lo que dijo
   una persona manda.
 - **Lo que los registros sugieren** (`records`, `research`): llega escrita con su
-  evidencia en `source_note` y espera un «Así es»
-  (`review_shop_manual_entry_v1`) o una corrección
-  (`save_shop_manual_entry_v1`, con su `p_operation_key`).
+  evidencia en `source_note` y vale desde que entra. En «Manual del taller» se
+  confirma con «Así es» (`review_shop_manual_entry_v1`) o se corrige
+  (`save_shop_manual_entry_v1`, con su `p_operation_key`). Hasta el 2026-12-29
+  «Hoy» pedía además ese «Así es», de a una: nadie contestó ninguna en ocho días de
+  taller, y tapaban las preguntas que faltaban de verdad (`20261230080000`).
 - **Lo que dijo alguien** (`owner`, `team`): ya vale.
 
-**Una a la vez** (`shop_manual_next_internal`): «Hoy» pone delante la que más
-importa (`priority`), entera. Son tres decisiones por día **de cada persona**; lo
+**Una a la vez** (`shop_manual_next_internal`): «Hoy» pregunta sólo lo que nadie ha
+dicho, y pone delante la que más importa (`priority`), entera. Antes de dejar una
+pregunta ahí se busca en los registros y en lo que ya se sabe: el 2026-12-29, de once
+abiertas ocho se contestaban solas. Son tres decisiones por día **de cada persona**; lo
 que cierran los registros o decide otra no gasta las suyas. «Otra»
 (`skip_shop_manual_v1`) la deja detrás de las demás por una semana. Se ofrece
 cuando marcó la entrada quien más sabe (`company_settings.shop_manual_teacher`,
@@ -263,6 +267,11 @@ el id de su ficha de empleado; vacío, a cualquiera) y siempre a quien manda: la
 sesión del equipo del mesón la usan todos, así que no dice quién está. Por lo
 mismo no se sigue en `agent_today_items`: que esa persona salga no es que
 alguien lo hizo.
+
+**Una función nueva puede dejar vieja una regla.** El manual es lo que el asistente le
+enseña a quien recién llega: cuando cambia cómo se hace algo en el ERP, la regla que
+lo cuenta se corrige en la misma tarea. El 2026-12-29 doce contaban el camino
+anterior (ingresar una caja, pedir en AliExpress, cambiar el horario).
 
 `shop_manual_search_internal` busca por palabras sueltas, cada una según lo rara
 que es en el manual. El Asistente lo lee con `assistant_search_shop_manual_v1`,

@@ -3439,6 +3439,15 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 
 ### Cerrado
 
+- 2026-12-29 · **R-244: el manual del taller preguntaba lo que ya sabía y contaba caminos viejos.** En «Hoy», «Así se hace aquí»
+  ofreció 37 cosas durante ocho días de taller y nadie contestó ninguna: 26 eran reglas de los registros esperando un «Así es» que no
+  cambiaba nada, y de las 11 preguntas ocho se contestaban con los registros o con lo que ya está investigado. Doce reglas contaban
+  cómo se hacía antes (ingresar una caja, pedir en AliExpress, cambiar el horario), y con ellas contesta el asistente. → «Hoy» pregunta
+  sólo lo que nadie ha dicho (`20261230080000`): quedan tres. Las doce, corregidas en la base. **Cuando cambia cómo se hace algo, se
+  corrige también su regla.** Medir a los pocos días si alguien usa lo que se construye: una función que pide y nadie contesta no está lista.
+- 2026-12-29 · **R-245: una franja se acomodaba por un ancho fijo y no por lo que decía.** La del Inicio pasaba a dos líneas bajo 670 px;
+  con un panel abierto queda en 677 y el monto de ese día tenía seis cifras: «Esperando repue…». La prueba de la víspera medía a 548 con
+  $61.000 y pasaba. → Se mide el texto antes de elegir cómo va, y la prueba recorre todos los anchos con cuatro montos.
 - 2026-12-29 · **R-207: el celular no decía qué versión corre.** Uno del taller pasó cinco días con una vieja y se supo por los
   registros del servidor, que duran siete días. El APK se compilaba sin su etiqueta, así que ni el celular podía decirla ni sus
   comandos del taller la traían. → La etiqueta va en la publicación, el celular se anota al abrir y «Hoy» avisa de uno atrasado como
