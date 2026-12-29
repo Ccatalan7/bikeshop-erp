@@ -14,8 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_agent_gateway_contracts.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_image_attachment.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_reference.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_destination.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_document_index.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_reference_picker.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_turn_engine.dart';
@@ -87,6 +89,8 @@ typedef _Turn = ({String text, List<AIAssistantReference> references});
 class _CitingEngine extends AIAssistantService
     implements AIAssistantImageTurnEngine, AIAssistantReferenceTurnEngine {
   final List<_Turn> turns = <_Turn>[];
+  String reply = 'Listo.';
+  List<AIAssistantActionCard> cards = const <AIAssistantActionCard>[];
 
   @override
   Future<AIAssistantResponse> sendMessageWithReferences(
@@ -136,7 +140,7 @@ class _CitingEngine extends AIAssistantService
     AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
   }) async {
     turns.add((text: message, references: const []));
-    return const AIAssistantResponse(text: 'Listo.');
+    return AIAssistantResponse(text: reply, cards: cards);
   }
 }
 
@@ -174,6 +178,7 @@ Future<List<AIAssistantReferenceOption>> _find(
 Future<_Panel> _pump(
   WidgetTester tester, {
   AIAssistantReferenceSearch search = _find,
+  AIAssistantDocumentLookup? lookUp,
   Brightness brightness = Brightness.light,
   Size size = const Size(520, 860),
 }) async {
@@ -204,6 +209,7 @@ Future<_Panel> _pump(
           jobs: const [],
           turnServicesOverride: const AIAssistantTurnServices(),
           referenceSearch: search,
+          documentLookup: lookUp ?? (_) async => const {},
         ),
       ),
     ),
@@ -321,6 +327,61 @@ void main() {
     // En lo enviado se ve igual y se abre con push.
     await tester.tap(find.byType(AIAssistantReferenceChip));
     expect(panel.workspaces.pushed, ['/taller/pegas/${_id(1)}']);
+  });
+
+  testWidgets('un documento que nombra la respuesta se toca y se abre',
+      (tester) async {
+    final panel = await _pump(tester, lookUp: (names) async {
+      expect(names, ['GTO-09171', 'compra 98394', 'GTO-09999']);
+      return {
+        'GTO-09171': AIAssistantReference(
+            kind: AIAssistantReferenceKind.expense, id: _id(31), label: ''),
+        'compra 98394': AIAssistantReference(
+            kind: AIAssistantReferenceKind.purchaseInvoice,
+            id: _id(32),
+            label: ''),
+      };
+    });
+    panel.engine.reply = 'Sobra **GTO-09171**, de la compra 98394.\n\n'
+        '| Gasto | Monto |\n|---|---|\n| GTO-09171 | \$13.150 |\n'
+        '| GTO-09999 | \$8.910 |\n';
+    AIAssistantActionCard card(
+      AIAssistantEntityKind kind,
+      String title,
+      int n,
+    ) =>
+        AIAssistantActionCard(
+          kind: kind.name,
+          title: title,
+          destination:
+              AIAssistantEntityRef.verified(kind: kind, id: _id(n)).destination,
+          entityRef: AIAssistantEntityRef.verified(kind: kind, id: _id(n)),
+        );
+    panel.engine.cards = [
+      card(AIAssistantEntityKind.expense, 'GTO-09171 en tarjeta', 31),
+      card(AIAssistantEntityKind.purchaseInvoice, '98394 en tarjeta', 32),
+    ];
+    await _type(tester, 'cuál sobra');
+    await _key(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    await tester.tapOnText(find.textRange.ofSubstring('compra 98394'));
+    await tester.pumpAndSettle();
+    expect(panel.workspaces.pushed, ['/purchases/${_id(32)}']);
+
+    // Lo que ya se abre en la tabla no se repite abajo en una tarjeta.
+    expect(find.text('GTO-09171 en tarjeta'), findsNothing);
+    expect(find.text('98394 en tarjeta'), findsOneWidget);
+
+    // En la tabla, la fila entera: aquí se toca su monto.
+    await tester.tap(find.text(r'$13.150', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(panel.workspaces.pushed.last, '/accounting/expenses/${_id(31)}');
+
+    // El que no existe es texto y no abre nada.
+    await tester.tap(find.text('GTO-09999', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(panel.workspaces.pushed, hasLength(2));
   });
 
   testWidgets('las flechas eligen otra y Esc cierra sin borrar',
@@ -1067,6 +1128,40 @@ void main() {
           await _key(tester, LogicalKeyboardKey.enter);
           await tester.pump(const Duration(milliseconds: 300));
           await captureFrame('citar_pieza_$name');
+        } finally {
+          debugDisableShadows = true;
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+      testWidgets('captura los documentos de una respuesta, $name',
+          (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        debugDisableShadows = false;
+        try {
+          final panel = await _pump(
+            tester,
+            brightness: brightness,
+            size: size,
+            lookUp: (names) async => {
+              for (final name in names)
+                name: AIAssistantReference(
+                  kind: name.startsWith('GTO')
+                      ? AIAssistantReferenceKind.expense
+                      : AIAssistantReferenceKind.purchaseInvoice,
+                  id: _id(names.indexOf(name) + 1),
+                  label: '',
+                ),
+            },
+          );
+          panel.engine.reply = 'Es el **GTO-09176**: \$35.000 en efectivo, '
+              'anotado el 28 de diciembre. La compra 98394 es otra.\n\n'
+              '| Gasto | Fecha | Monto |\n|---|---|---|\n'
+              '| GTO-09170 | 23 dic | \$12.500 |\n'
+              '| GTO-09176 | 28 dic | \$35.000 |\n';
+          await _type(tester, 'el gasto de la cadena');
+          await _key(tester, LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          await captureFrame('documentos_$name');
         } finally {
           debugDisableShadows = true;
           debugDefaultTargetPlatformOverride = null;

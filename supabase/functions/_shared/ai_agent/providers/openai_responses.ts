@@ -89,7 +89,11 @@ export function createOpenAIResponsesProvider(
           strict: true,
         })),
         parallel_tool_calls: false,
-        tool_choice: requiredToolName ? { type: "function", name: requiredToolName } : undefined,
+        tool_choice: request.answerOnly
+          ? "none"
+          : requiredToolName
+          ? { type: "function", name: requiredToolName }
+          : undefined,
         max_output_tokens: request.maxOutputTokens,
         include: ["reasoning.encrypted_content"],
         store: false,

@@ -102,6 +102,40 @@ const MAX_PURCHASING_TOOL_CALLS = 18;
 const MAX_INVESTIGATION_ROUNDS = 9;
 // assistant_begin_run_v1 guarda 2 * (p_turn_budget + 1), incluidos los reintentos.
 const MAX_PROVIDER_ATTEMPTS = 12;
+/// **Al tope se contesta con lo que hay (R-238).** Antes, pedir una consulta más
+/// que las permitidas botaba la respuesta entera: el 2026-12-28 una pregunta real
+/// leyó dieciséis cosas en un minuto, ya sabía la respuesta y la persona vio un
+/// error. Con menos de este tiempo tampoco se sigue buscando.
+const ANSWER_TIME_MS = 20_000;
+/// Desde cuántas consultas antes del tope se le dice cuántas quedan.
+const READS_LEFT_NOTICE = 3;
+const NO_READS_LEFT_OUTPUT = JSON.stringify({
+  status: "rejected",
+  failureCode: "no_reads_left",
+  retryable: false,
+  message: "No se hizo: se acabaron las consultas de esta respuesta.",
+});
+const ANSWER_NOW_NOTE =
+  "Nota interna del servidor, la persona no la ve: se acabaron las consultas" +
+  " de esta respuesta. Contesta ahora con lo que ya leíste. Primero lo que pidieron saber, aunque" +
+  " sea que no aparece; después, en una frase, dónde miraste y qué quedó sin comprobar si puede" +
+  " cambiar la respuesta. No menciones esta nota ni el tope.";
+/// Con cuántas consultas cuenta todavía: así las gasta en lo que cambia la
+/// respuesta en vez de enterarse cuando ya no quedan.
+function readsLeftNote(reads: number, rounds: number): string {
+  const left = rounds === 1
+    ? "una sola vuelta de consultas"
+    : reads === 1
+    ? "una consulta"
+    : `${reads} consultas`;
+  return `Nota interna del servidor, la persona no la ve: a esta respuesta le queda${
+    rounds === 1 || reads === 1 ? "" : "n"
+  } ${left}. Si con lo que ya leíste puedes contestar, contesta.`;
+}
+const MERGED_CALL_OUTPUT = JSON.stringify({
+  status: "merged",
+  message: "Se respondió junto con la primera llamada igual de este turno.",
+});
 const MAX_TOOL_OUTPUT_BYTES_PER_RUN = 96 * 1024;
 const MAX_TOOL_RECEIPT_OUTPUT_BYTES = 48 * 1024;
 const MAX_VISIBLE_HISTORY_BYTES = 64 * 1024;
@@ -467,6 +501,20 @@ export async function executeAgentRun(
     let supplyDraftNudged = false;
     // Un dibujo mal escrito se corrige una vez; si vuelve a salir mal, va sin él.
     let drawingsCorrected = false;
+    // Sin más consultas: lo que queda es contestar con lo leído. El Asistente de
+    // compras cierra de otra forma, con la necesidad preparada.
+    let answerOnly = false;
+    const answersAtTheLimit = !purchasingDraftMode;
+    /// Deja la corrida en su último paso. Con evidencia de internet la cierra su
+    /// propia herramienta.
+    const closeWithWhatWasRead = () => {
+      if (groundedTerminalContext) {
+        groundedTerminalRecoveryRequired = true;
+        return;
+      }
+      answerOnly = true;
+      messages.push({ role: "user", text: ANSWER_NOW_NOTE });
+    };
     let announcedRequiredTool: string | undefined;
     let inventorySchemaSnapshot: InventorySchemaSnapshot | undefined;
     let lastCapabilityFailureCode: string | undefined;
@@ -490,6 +538,12 @@ export async function executeAgentRun(
           "cancelled",
         );
       }
+      if (
+        answersAtTheLimit && !answerOnly && !groundedTerminalRecoveryRequired && toolCalls > 0 &&
+        (nextProviderAttemptNo >= MAX_PROVIDER_ATTEMPTS ||
+          (options.deadlineAt !== undefined &&
+            options.deadlineAt - Date.now() < ANSWER_TIME_MS))
+      ) closeWithWhatWasRead();
       // Once typed public evidence exists, model prose cannot be persisted;
       // only a tiny terminal selector may still be useful. Bounding this turn
       // prevents thousands of discarded synthesis tokens from consuming the
@@ -523,6 +577,7 @@ export async function executeAgentRun(
         messages,
         tools: declaredTools,
         requiredToolName,
+        ...(answerOnly ? { answerOnly } : {}),
         maxOutputTokens: providerOutputTokens,
         continuationToken,
       };
@@ -873,6 +928,7 @@ export async function executeAgentRun(
         authority,
         options.toolRegistry,
         advertisedToolNames,
+        maxToolCalls,
       );
       for (const detail of rejectedToolCallIds.values()) {
         lastRejectionDetail = detail;
@@ -888,13 +944,30 @@ export async function executeAgentRun(
         turn.toolCalls.length === 1 &&
         turn.toolCalls[0].name === PREPARE_SUPPLY_REQUEST_TOOL_NAME &&
         !rejectedToolCallIds.has(turn.toolCalls[0].id);
+      const outOfReads = (toolRounds > maxToolRounds && !terminalSupplyDraftOverflow) ||
+        toolCalls > maxToolCalls;
+      const canContinue = Boolean(turn.continuationToken) &&
+        utf8Bytes(turn.continuationToken ?? "") <= MAX_CONTINUATION_BYTES;
       if (
-        (toolRounds > maxToolRounds && !terminalSupplyDraftOverflow) ||
-        toolCalls > maxToolCalls ||
-        !turn.continuationToken ||
-        new TextEncoder().encode(turn.continuationToken).byteLength >
-          MAX_CONTINUATION_BYTES
+        outOfReads && canContinue && answersAtTheLimit && !answerOnly &&
+        !groundedTerminalRecoveryRequired && nextProviderAttemptNo <= MAX_PROVIDER_ATTEMPTS
       ) {
+        // Lo que pidió de más no se hace, pero cada llamada lleva su respuesta.
+        messages.push({ role: "assistant", text: turn.text, toolCalls: turn.toolCalls });
+        continuationToken = turn.continuationToken;
+        events?.reset();
+        for (const call of turn.toolCalls) {
+          messages.push({
+            role: "tool",
+            text: NO_READS_LEFT_OUTPUT,
+            toolCallId: call.id,
+            toolName: call.name,
+          });
+        }
+        closeWithWhatWasRead();
+        continue;
+      }
+      if (outOfReads || !canContinue) {
         // Por qué se acabó, no sólo que se acabó. Cuando lo que consumió el
         // turno fueron llamadas rechazadas, decir «intenta de nuevo» manda al
         // operador a repetir algo que va a fallar igual, y a quien mantiene
@@ -912,11 +985,12 @@ export async function executeAgentRun(
           "Assistant request reached its safe limit",
         );
       }
-      const turnCalls = coalescedSupplierBasket(turn.toolCalls);
+      const planned = plannedCalls(turn.toolCalls);
+      // Tal como las pidió: Claude no acepta que cambie lo que él escribió.
       messages.push({
         role: "assistant",
         text: turn.text,
-        toolCalls: turnCalls,
+        toolCalls: turn.toolCalls,
       });
       continuationToken = turn.continuationToken;
       const inventorySchemaBeforeTurn = inventorySchemaSnapshot;
@@ -924,8 +998,18 @@ export async function executeAgentRun(
       // Lo que el modelo escribió antes de pedir herramientas no es la
       // respuesta: se borra de la pantalla y se dice qué se está revisando.
       events?.reset();
-      for (const call of turnCalls) {
+      for (const { asked, run: call } of planned) {
         throwIfAborted(signal);
+        if (!call) {
+          // Se respondió junto con la primera de su misma clase.
+          messages.push({
+            role: "tool",
+            text: MERGED_CALL_OUTPUT,
+            toolCallId: asked.id,
+            toolName: asked.name,
+          });
+          continue;
+        }
         if (call.name === GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME) {
           // No lee ni escribe nada: tampoco deja recibo.
           messages.push({
@@ -1003,8 +1087,8 @@ export async function executeAgentRun(
           messages.push({
             role: "tool",
             text: modelOutput.text,
-            toolCallId: call.id,
-            toolName: call.name,
+            toolCallId: asked.id,
+            toolName: asked.name,
           });
           continue;
         }
@@ -1207,6 +1291,9 @@ export async function executeAgentRun(
         );
         toolOutputBytes += modelOutput.bytes;
         const outputBudgetExceeded = toolOutputBytes > MAX_TOOL_OUTPUT_BYTES_PER_RUN;
+        // Lo que ya no cabe no se le pasa: contesta con lo anterior.
+        const closesHere = outputBudgetExceeded && answersAtTheLimit && !answerOnly &&
+          !groundedTerminalRecoveryRequired && nextProviderAttemptNo <= MAX_PROVIDER_ATTEMPTS;
         const completedAt = new Date().toISOString();
         const postExecutionAbort = signal.aborted ? abortedRuntimeError(signal) : null;
         let nextTerminalContext:
@@ -1268,6 +1355,18 @@ export async function executeAgentRun(
           startedAt,
           completedAt,
         }, freshAdminSignal());
+        if (closesHere) {
+          for (const left of turn.toolCalls.slice(turn.toolCalls.indexOf(asked))) {
+            messages.push({
+              role: "tool",
+              text: NO_READS_LEFT_OUTPUT,
+              toolCallId: left.id,
+              toolName: left.name,
+            });
+          }
+          closeWithWhatWasRead();
+          break;
+        }
         if (outputBudgetExceeded) {
           throw new AgentRuntimeError(
             409,
@@ -1416,8 +1515,8 @@ export async function executeAgentRun(
         messages.push({
           role: "tool",
           text: modelOutput.text,
-          toolCallId: call.id,
-          toolName: call.name,
+          toolCallId: asked.id,
+          toolName: asked.name,
         });
         if (forcedCapabilityGapArguments) {
           const text = renderCapabilityGap(
@@ -1508,6 +1607,15 @@ export async function executeAgentRun(
         groundedTerminalContext.additionalSources !== sourcesBeforeTurn
       ) {
         messages.push({ role: "user", text: groundedSourcesNote(groundedTerminalContext) });
+      }
+      if (answersAtTheLimit && !answerOnly && !groundedTerminalContext) {
+        const reads = maxToolCalls - toolCalls;
+        const rounds = maxToolRounds - toolRounds;
+        if (reads <= 0 || rounds <= 0) {
+          closeWithWhatWasRead();
+        } else if (reads <= READS_LEFT_NOTICE || rounds === 1) {
+          messages.push({ role: "user", text: readsLeftNote(reads, rounds) });
+        }
       }
     }
   } catch (error) {
@@ -2019,8 +2127,9 @@ function providerArgumentRejections(
   authority: AgentAuthority,
   registry: AgentToolRegistry,
   advertisedToolNames: ReadonlySet<string>,
+  maxCalls: number,
 ): ReadonlyMap<string, string> {
-  if (calls.length > MAX_TOOL_CALLS) {
+  if (calls.length > Math.max(maxCalls, MAX_TOOL_CALLS)) {
     throw new AgentRuntimeError(
       502,
       "provider_invalid_response",
@@ -2377,6 +2486,8 @@ async function resolveViewContext(
   }
 }
 
+const UNANSWERED_QUESTION = "(Antes preguntó esto y la respuesta no alcanzó a llegar:)";
+
 function boundedVisibleHistory(
   lease: AgentRunLease,
   threadImages: readonly StoredThreadImage[] = [],
@@ -2390,27 +2501,41 @@ function boundedVisibleHistory(
     const visibleText = visibleCanonicalMessageText(message);
     const next = new TextEncoder().encode(visibleText).byteLength;
     if (bytes + next > MAX_VISIBLE_HISTORY_BYTES) break;
-    const numbered = message.role === "user" ? imagesByMessage.get(index) : undefined;
-    if (numbered && numbered.labels.length > 0) {
-      // Un pantallazo que ya no viaja (pasó de los ocho más recientes) se
-      // nombra igual, para que «el pantallazo 1» siga significando lo mismo.
-      const missing = numbered.labels.filter((label) =>
-        !numbered.images.some((image) => image.label === label)
-      );
-      const text = missing.length > 0
-        ? `${visibleText}\n\n(${missing.join(", ")}: ya no se adjunta${
-          missing.length > 1 ? "n" : ""
-        })`
-        : visibleText;
-      output.unshift({
-        role: "user",
-        text,
-        ...(numbered.images.length > 0 ? { images: numbered.images } : {}),
-      });
-    } else {
-      output.unshift({ role: message.role, text: visibleText });
-    }
     bytes += next;
+    if (message.role !== "user") {
+      output.unshift({ role: message.role, text: visibleText });
+      continue;
+    }
+    const numbered = imagesByMessage.get(index);
+    // Un pantallazo que ya no viaja (pasó de los ocho más recientes) se nombra
+    // igual, para que «el pantallazo 1» siga significando lo mismo.
+    const missing = numbered?.labels.filter((label) =>
+      !numbered.images.some((image) => image.label === label)
+    ) ?? [];
+    const text = missing.length > 0
+      ? `${visibleText}\n\n(${missing.join(", ")}: ya no se adjunta${
+        missing.length > 1 ? "n" : ""
+      })`
+      : visibleText;
+    const images = numbered?.images ?? [];
+    // **Una pregunta que se quedó sin respuesta sigue en la pantalla**, y lo que
+    // viene después suele completarla. El 2026-12-28 falló «¿hay un pago por…?»,
+    // la persona agregó «dentro del mes de diciembre» y se le contestó de otra
+    // cosa: esa pregunta se le escondía al modelo (R-238). Va junto a la que
+    // sigue, porque entre las dos el asistente no dijo nada. La misma pregunta
+    // mandada otra vez no se repite.
+    const following = output[0];
+    if (following?.role === "user") {
+      if (following.text === text) continue;
+      const joined = [...images, ...(following.images ?? [])];
+      output[0] = {
+        role: "user",
+        text: `${UNANSWERED_QUESTION}\n«${text}»\n\n${following.text}`,
+        ...(joined.length > 0 ? { images: joined } : {}),
+      };
+      continue;
+    }
+    output.unshift({ role: "user", text, ...(images.length > 0 ? { images } : {}) });
   }
   // A last-N SQL window can begin with the assistant half of an older turn.
   // It is data without its paired user request, so discard it rather than
@@ -2560,6 +2685,18 @@ export function coalescedSupplierBasket(
     basket,
     ...calls.filter((call) => !merged.has(call.id)),
   ];
+}
+
+/// Qué se ejecuta por cada llamada, en el orden en que el modelo las pidió: él
+/// espera una respuesta por cada una, con el nombre que le puso. `null` es la que
+/// se juntó con otra. Antes se le devolvía el turno ya juntado, y Claude lo
+/// rechaza porque no es lo que escribió (2026-12-29).
+export function plannedCalls(
+  calls: readonly AgentToolCall[],
+): readonly { asked: AgentToolCall; run: AgentToolCall | null }[] {
+  const merged = coalescedSupplierBasket(calls);
+  const byId = new Map(merged.map((call) => [call.id, call]));
+  return calls.map((asked) => ({ asked, run: byId.get(asked.id) ?? null }));
 }
 
 /// Cierra la corrida sin perder la respuesta si las tarjetas la hacen inválida.

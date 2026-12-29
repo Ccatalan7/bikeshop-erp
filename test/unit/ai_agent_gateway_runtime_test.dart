@@ -371,7 +371,8 @@ void main() {
     // servidor contesta como a las de antes.
     expect(
       captured.headers['x-vinabike-ai-pieces'],
-      'opciones,grafico,dibujo,simulador,mensaje,pedido,hoy,disponible,stock_event',
+      'opciones,grafico,dibujo,simulador,mensaje,pedido,hoy,disponible,'
+      'documentos,stock_event',
     );
     expect(captured.headers.values, isNot(contains('service-role')));
     expect(jsonDecode(captured.body), <String, Object?>{'version': 1});

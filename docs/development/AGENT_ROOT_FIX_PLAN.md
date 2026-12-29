@@ -3445,6 +3445,17 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-238: el asistente botaba lo que había averiguado y olvidaba la pregunta.** Salió de leer una conversación
+  real entera, no de una falla avisada: seis preguntas de quien atiende, una caída al minuto y otra que contestó de otra cosa.
+  - Pidió una consulta más que las 18 permitidas y se perdió la respuesta, que ya estaba. → Al tope contesta con lo leído.
+  - La pregunta que falla se le escondía al modelo y en la pantalla seguía; «dentro del mes de diciembre» quedó sin a qué
+    referirse. → Sigue en la conversación (`20261229234000`).
+  - Contestó «no puedo mandarte un enlace» sobre cuatro gastos que acababa de nombrar. → Cada documento de una respuesta se toca
+    (`20261229235700`).
+  - Con eso arreglado contestó mal: dijo que ese pago no existía. La base decía que los gastos son arriendo y cuentas, y que los
+    pagos están en `expense_payments`, donde falta uno de cada tres. → Las descripciones dicen dónde queda una compra chica
+    (`20261229235000`, `20261229235500`). La misma pregunta lo encontró a la primera.
+  - Cada paso volvía a pagar todo lo leído. → Marca de caché en la última lectura: 85 % menos por paso en las largas.
 - 2026-12-29 · **R-237: una nota de crédito de compra separaba la bodega de su cuenta.** La nota rebajaba la 1105 y nadie le
   avisaba al costo promedio: la bodega seguía valiendo lo de antes. No era un costo de hoy contra uno de la compra, como se
   sospechaba: la nota no movía la tarjeta. → La compra entra a la tarjeta por lo que se pagó de verdad, como con su descuento

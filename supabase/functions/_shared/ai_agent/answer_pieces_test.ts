@@ -59,6 +59,17 @@ Deno.test("the app says what it draws, and anything else is ignored", () => {
   assertEquals(answerPiecesRule(new Set(["hoy"] as const)).includes("opciones"), false);
 });
 
+Deno.test("where a document number opens its record, asking for a link is writing the number", () => {
+  assertEquals([...parsePiecesHeader("documentos,opciones")], ["documentos", "opciones"]);
+  assertStringIncludes(answerPiecesRule(new Set(["documentos"] as const)), "GTO-01171");
+  // Una app que todavía no los abre no recibe la regla: prometería un toque que no hace nada.
+  assertEquals(answerPiecesRule(all).includes("GTO-01171"), false);
+  assertEquals(
+    finishAnswerPieces("Sobra GTO-01171.", new Set(["documentos"] as const), evidence()),
+    "Sobra GTO-01171.",
+  );
+});
+
 Deno.test("options go last, short, without marks and never repeated", () => {
   const text = finishAnswerPieces(
     "Vendiste $30.\n\n```opciones\n- **Comparar con noviembre**\n2. «Ver por cliente»\n" +

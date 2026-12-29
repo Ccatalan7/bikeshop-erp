@@ -16,6 +16,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'ai_assistant_document_link.dart';
 import 'assistant_drawing.dart';
 
 /// Las piezas que esta app sabe dibujar, con el nombre que les da el servidor.
@@ -30,6 +31,8 @@ const List<String> aiAssistantAnswerPieces = <String>[
   'pedido',
   'hoy',
   'disponible',
+  // Un número de documento se toca y abre su registro.
+  'documentos',
 ];
 
 @immutable
@@ -50,6 +53,29 @@ class AIAssistantAnswerTable extends AIAssistantAnswerBlock {
 
   /// Una celda por columna, siempre.
   final List<List<AIAssistantTableCell>> rows;
+
+  /// La misma tabla, donde sólo quedan como enlace los documentos que [opens]
+  /// acepta.
+  AIAssistantAnswerTable opening(
+    bool Function(AIAssistantDocumentLink link) opens,
+  ) =>
+      AIAssistantAnswerTable(
+        columns: columns,
+        rows: <List<AIAssistantTableCell>>[
+          for (final row in rows)
+            <AIAssistantTableCell>[
+              for (final cell in row)
+                AIAssistantTableCell(<AIAssistantTableSpan>[
+                  for (final span in cell.spans)
+                    switch (AIAssistantDocumentLink.fromHref(span.href)) {
+                      final link? when !opens(link) =>
+                        AIAssistantTableSpan(span.text, strong: span.strong),
+                      _ => span,
+                    },
+                ]),
+            ],
+        ],
+      );
 }
 
 /// Respuestas cortas para tocar en vez de escribir.
@@ -182,6 +208,22 @@ List<String> aiAssistantAnswerOptions(String text) => <String>[
       for (final block in parseAIAssistantAnswer(text))
         if (block is AIAssistantAnswerOptions) ...block.labels,
     ];
+
+/// Los documentos que nombran las tablas de [text].
+Iterable<AIAssistantDocumentLink> aiAssistantTableDocuments(
+  String text,
+) sync* {
+  if (!text.contains('|')) return;
+  for (final table
+      in parseAIAssistantAnswer(text).whereType<AIAssistantAnswerTable>()) {
+    for (final span
+        in table.rows.expand((row) => row).expand((cell) => cell.spans)) {
+      if (AIAssistantDocumentLink.fromHref(span.href) case final link?) {
+        yield link;
+      }
+    }
+  }
+}
 
 /// Separa [text]. Con [live], la respuesta todavía se está escribiendo: una
 /// tabla muestra sólo sus filas completas, y lo que parece el comienzo de una
@@ -387,19 +429,34 @@ List<AIAssistantTableSpan> _spans(String cell) {
   String plain(String value) =>
       value.replaceAll(RegExp(r'[*`]'), '').replaceAll(RegExp(r'\s+'), ' ');
   final spans = <AIAssistantTableSpan>[];
+  // Lo que parece un documento se marca aparte (AIAssistantAnswerTable.opening).
+  void add(String value, {bool strong = false}) {
+    final words = plain(value);
+    var from = 0;
+    for (final (start, end, link) in AIAssistantDocumentLink.within(words)) {
+      spans
+        ..add(
+            AIAssistantTableSpan(words.substring(from, start), strong: strong))
+        ..add(AIAssistantTableSpan(words.substring(start, end),
+            strong: strong, href: link.href));
+      from = end;
+    }
+    spans.add(AIAssistantTableSpan(words.substring(from), strong: strong));
+  }
+
   var from = 0;
   for (final match in _inline.allMatches(text)) {
-    if (match.start > from) {
-      spans.add(AIAssistantTableSpan(plain(text.substring(from, match.start))));
-    }
+    add(text.substring(from, match.start));
     final strong = match.group(1) ?? match.group(2);
-    spans.add(strong != null
-        ? AIAssistantTableSpan(plain(strong), strong: true)
-        : AIAssistantTableSpan(plain(match.group(3)!), href: match.group(4)));
+    if (strong != null) {
+      add(strong, strong: true);
+    } else {
+      spans.add(
+        AIAssistantTableSpan(plain(match.group(3)!), href: match.group(4)),
+      );
+    }
     from = match.end;
   }
-  if (from < text.length) {
-    spans.add(AIAssistantTableSpan(plain(text.substring(from))));
-  }
+  add(text.substring(from));
   return spans.where((span) => span.text.isNotEmpty).toList(growable: false);
 }

@@ -664,8 +664,19 @@ select is((select count(*)::text
     (select (payload->>'runId')::uuid from runtime_cancel), true,
     null, null, null
   )->'canonicalMessages') visible
+  where visible->>'content' = 'Busca stock crítico'), '1',
+  'a question left without an answer stays, because it is still on the screen');
+update public.assistant_runs set status = 'failed', error_code = 'provider_rejected'
+where id = (select (payload->>'runId')::uuid from runtime_cancel);
+select is((select count(*)::text
+  from jsonb_array_elements(public.assistant_run_snapshot_internal_v1(
+    (select (payload->>'runId')::uuid from runtime_cancel), true,
+    null, null, null
+  )->'canonicalMessages') visible
   where visible->>'content' = 'Busca stock crítico'), '0',
-  'failed or cancelled request messages do not poison later canonical history');
+  'one the provider did not accept does not poison later canonical history');
+update public.assistant_runs set status = 'cancelled', error_code = 'run_cancelled'
+where id = (select (payload->>'runId')::uuid from runtime_cancel);
 select ok(not exists (
   select 1
   from jsonb_array_elements(public.assistant_run_snapshot_internal_v1(

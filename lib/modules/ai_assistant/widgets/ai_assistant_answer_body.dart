@@ -6,6 +6,9 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/ai_assistant_answer_blocks.dart';
 import '../models/ai_assistant_destination.dart';
+import '../models/ai_assistant_document_link.dart';
+import '../models/ai_assistant_reference.dart';
+import '../services/ai_assistant_document_index.dart';
 import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_surfaces.dart';
 import 'assistant_drawing_view.dart';
@@ -30,6 +33,8 @@ class AIAssistantAnswerBody extends StatefulWidget {
     this.onOpenLink,
     this.onAsk,
     this.onOpenRecord,
+    this.documents,
+    this.onOpenDocument,
   });
 
   final String text;
@@ -48,6 +53,10 @@ class AIAssistantAnswerBody extends StatefulWidget {
   /// Abre en su pantalla un documento al que se llegó tocando un dibujo.
   final ValueChanged<AIAssistantEntityRef>? onOpenRecord;
 
+  /// Qué números de la respuesta son un documento del ERP, y cómo se abre uno.
+  final AIAssistantDocumentIndex? documents;
+  final ValueChanged<AIAssistantReference>? onOpenDocument;
+
   @override
   State<AIAssistantAnswerBody> createState() => _AIAssistantAnswerBodyState();
 }
@@ -61,23 +70,67 @@ class _AIAssistantAnswerBodyState extends State<AIAssistantAnswerBody> {
       parseAIAssistantAnswer(widget.text, live: widget.live);
 
   @override
+  void initState() {
+    super.initState();
+    _learnDocuments();
+  }
+
+  @override
   void didUpdateWidget(AIAssistantAnswerBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text || oldWidget.live != widget.live) {
+    if (oldWidget.text != widget.text ||
+        oldWidget.live != widget.live ||
+        oldWidget.documents != widget.documents) {
       _blocks = _parsed();
+      _learnDocuments();
     }
+  }
+
+  void _learnDocuments() {
+    // A medio escribir, un número todavía puede ser otro.
+    if (widget.onOpenDocument != null && !widget.live) {
+      widget.documents?.learn(widget.text);
+    }
+  }
+
+  bool _opens(AIAssistantDocumentLink link) =>
+      widget.onOpenDocument != null &&
+      !widget.live &&
+      widget.documents?[link] != null;
+
+  void _open(String? href) {
+    final link = AIAssistantDocumentLink.fromHref(href);
+    if (link == null) {
+      widget.onOpenLink?.call(href);
+      return;
+    }
+    final reference = widget.documents?[link];
+    if (reference != null) widget.onOpenDocument?.call(reference);
   }
 
   @override
   Widget build(BuildContext context) {
+    final documents = widget.documents;
+    return documents == null
+        ? _answer(context)
+        : ListenableBuilder(
+            listenable: documents,
+            builder: (context, _) => _answer(context),
+          );
+  }
+
+  Widget _answer(BuildContext context) {
     final theme = Theme.of(context);
     final styleSheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
       p: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onSurface,
         height: 1.5,
       ),
+      a: _linkStyle(theme),
     );
-    final open = widget.onOpenLink;
+    final open = widget.onOpenLink == null && widget.onOpenDocument == null
+        ? null
+        : _open;
     final textWidth = widget.textWidth;
     const inset = EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14);
     const drawingInset =
@@ -121,13 +174,16 @@ class _AIAssistantAnswerBodyState extends State<AIAssistantAnswerBody> {
           prose.add(ConstrainedBox(
             constraints: BoxConstraints(maxWidth: textWidth),
             child: MarkdownBody(
-              data: markdown,
+              data: AIAssistantDocumentLink.linked(markdown, _opens),
               styleSheet: styleSheet,
               onTapLink: open == null ? null : (_, href, __) => open(href),
             ),
           ));
         case AIAssistantAnswerTable():
-          prose.add(AIAssistantComparisonTable(table: block, onOpenLink: open));
+          prose.add(AIAssistantComparisonTable(
+            table: block.opening(_opens),
+            onOpenLink: open,
+          ));
           hasTable = true;
         case AIAssistantAnswerDrawing(:final drawing):
           add(AISurface(
@@ -266,6 +322,17 @@ const double _tightGap = 12;
 const double _rowPadding = 11;
 const double _minRowHeight = 42;
 
+/// Lo que se toca, en el texto y en las tablas. Lleva una raya suave además de
+/// su color: en oscuro el color de la acción es casi el de la letra.
+TextStyle _linkStyle(ThemeData theme) {
+  final color = theme.colorScheme.primary;
+  return TextStyle(
+    color: color,
+    decoration: TextDecoration.underline,
+    decorationColor: color.withValues(alpha: .45),
+  );
+}
+
 class _TableLook {
   const _TableLook({
     required this.header,
@@ -300,7 +367,7 @@ class _TableLook {
       line: scheme.outlineVariant,
       quiet: scheme.onSurfaceVariant,
       winner: roles?.success.accent ?? scheme.primary,
-      link: scheme.primary,
+      link: _linkStyle(theme),
     );
   }
 
@@ -310,7 +377,7 @@ class _TableLook {
   final Color line;
   final Color quiet;
   final Color winner;
-  final Color link;
+  final TextStyle link;
 
   TextSpan span(AIAssistantTableCell cell, {required bool names}) {
     final base = names ? name : this.cell;
@@ -324,11 +391,7 @@ class _TableLook {
           TextSpan(
             text: part.text,
             style: part.href != null
-                ? TextStyle(
-                    color: link,
-                    decoration: TextDecoration.underline,
-                    decorationColor: link,
-                  )
+                ? link
                 : !part.strong
                     ? null
                     : TextStyle(
@@ -549,11 +612,14 @@ class _TableSlice extends StatelessWidget {
             link: speaks && _link(row) != null ? true : null,
             onTap: speaks ? _link(row) : null,
             excludeSemantics: true,
-            child: _row(
-              height: layout.rowHeights[index],
-              lined: index < table.rows.length - 1,
-              alignment: CrossAxisAlignment.center,
-              cell: (column) => _cell(row[column], column),
+            child: _opening(
+              _link(row),
+              _row(
+                height: layout.rowHeights[index],
+                lined: index < table.rows.length - 1,
+                alignment: CrossAxisAlignment.center,
+                cell: (column) => _cell(row[column], column),
+              ),
             ),
           ),
       ],
@@ -594,17 +660,22 @@ class _TableSlice extends StatelessWidget {
     final open = onOpenLink;
     final links = cell.spans.where((span) => span.href != null);
     if (open == null || links.isEmpty) return text;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => open(links.first.href),
-        child: text,
-      ),
-    );
+    return _opening(() => open(links.first.href), text);
   }
 
-  /// El primer enlace de la fila, para quien la escucha entera.
+  Widget _opening(VoidCallback? open, Widget child) => open == null
+      ? child
+      : MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            child: child,
+          ),
+        );
+
+  /// El primer enlace de la fila: lo abre la fila entera, que es lo que se
+  /// alcanza a tocar en un teléfono. Una celda con otro abre el suyo.
   VoidCallback? _link(List<AIAssistantTableCell> row) {
     final open = onOpenLink;
     if (open == null) return null;

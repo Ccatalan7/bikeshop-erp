@@ -565,7 +565,8 @@ mandaba seguir «sin esa parte». Desde hoy:
 - **`query_data`** corre el `select` que escriba el modelo.
 - Un cálculo del ERP va antes que rehacer la cuenta con tablas: de ahí sale la
   pantalla, así que no la contradice.
-- Nueve vueltas y 18 llamadas. Un error vuelve con su motivo para corregirlo.
+- Nueve vueltas y 18 llamadas. Un error vuelve con su motivo para corregirlo. Al tope se contesta con lo
+  leído (R-238, `asistente-y-buscador.md`).
 - Mientras corre se ve qué está averiguando, con las palabras del modelo.
 
 | Control | Dónde |

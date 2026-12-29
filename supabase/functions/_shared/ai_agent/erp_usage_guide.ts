@@ -24,6 +24,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "eligen con el clip; en el teléfono, el clip abre «Galería» y «Cámara». Van con el " +
   "reporte: la sesión que lo atiende los abre. Con una app más vieja no aparece el clip: " +
   "se arregla actualizándola.\n" +
+  "- Documentos que nombra el asistente: el número de un trabajo, una factura, una compra o " +
+  "un gasto se toca y abre ese registro al lado; en una tabla, la fila entera. Desde la " +
+  "versión 1.23.0.\n" +
   "- Juegos (sets): un juego no guarda stock propio. Muestra los juegos completos que " +
   "alcanzan sus piezas, y el stock se ajusta en cada pieza: su ficha, ícono azul de " +
   "«Stock actual». Un producto que ya existe se vuelve juego desde su ficha, sección " +

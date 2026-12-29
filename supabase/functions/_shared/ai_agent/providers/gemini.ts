@@ -11,11 +11,7 @@ import {
   type LogicalModelRole,
 } from "../contracts.ts";
 import { type AgentModelProvider, ProviderError, requiredToolNameFor } from "./provider.ts";
-import {
-  discardProviderBody,
-  providerRejectionReason,
-  readProviderJson,
-} from "./http.ts";
+import { discardProviderBody, providerRejectionReason, readProviderJson } from "./http.ts";
 
 const defaultModels: Readonly<Record<LogicalModelRole, string>> = {
   fast: "gemini-3.6-flash",
@@ -93,7 +89,9 @@ export function createGeminiAgentProvider(config: GeminiAgentProviderConfig): Ag
               parametersJsonSchema: tool.parameters,
             })),
           }],
-          toolConfig: forcedToolName
+          toolConfig: request.answerOnly
+            ? { functionCallingConfig: { mode: "NONE" } }
+            : forcedToolName
             ? {
               functionCallingConfig: {
                 mode: "ANY",
@@ -156,9 +154,7 @@ export function createGeminiAgentProvider(config: GeminiAgentProviderConfig): Ag
         const retryable = rejectionIsRetryable(response.status);
         // Un rechazo no reintentable es el único que hay que poder diagnosticar
         // después: se rescata su enum de estado y se descarta el resto.
-        const reason = retryable
-          ? undefined
-          : await providerRejectionReason(response);
+        const reason = retryable ? undefined : await providerRejectionReason(response);
         await discardProviderBody(response);
         throw new ProviderError(
           retryable ? "provider_unavailable" : "provider_rejected",

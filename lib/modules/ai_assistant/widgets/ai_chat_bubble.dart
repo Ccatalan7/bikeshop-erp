@@ -33,6 +33,7 @@ import '../models/ai_assistant_reference.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
+import '../services/ai_assistant_document_index.dart';
 import '../services/ai_assistant_reference_picker.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
@@ -72,6 +73,7 @@ class AIChatPanel extends StatefulWidget {
   final bool allowJobCacheFallback;
   final AIAssistantTurnServices? turnServicesOverride;
   final AIAssistantReferenceSearch referenceSearch;
+  final AIAssistantDocumentLookup documentLookup;
 
   const AIChatPanel({
     super.key,
@@ -81,6 +83,7 @@ class AIChatPanel extends StatefulWidget {
     this.allowJobCacheFallback = true,
     @visibleForTesting this.turnServicesOverride,
     @visibleForTesting this.referenceSearch = searchAIAssistantReferences,
+    @visibleForTesting this.documentLookup = lookUpAIAssistantDocuments,
   });
 
   @override
@@ -94,6 +97,10 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// La lista que se abre con «#» o con su botón.
   late final AIAssistantReferencePicker _picker =
       AIAssistantReferencePicker(search: widget.referenceSearch);
+
+  /// Los documentos que nombran las respuestas de esta conversación.
+  late final AIAssistantDocumentIndex _documents =
+      AIAssistantDocumentIndex(lookUp: widget.documentLookup);
 
   /// Dónde está el «#» cuya lista se cerró con Esc: no se vuelve a abrir sola
   /// mientras se siga escribiendo ahí.
@@ -308,6 +315,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void _onSessionChanged() {
     if (_watchedSession?.status == AIAssistantSessionStatus.ready) return;
     _picker.close();
+    _documents.clear();
     _dropDictation();
     _controller.dropReferences();
   }
@@ -1220,6 +1228,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _inputFocus.removeListener(_syncPicker);
     _watchedSession?.removeListener(_onSessionChanged);
     _picker.dispose();
+    _documents.dispose();
     if (_dictating || _isListening) unawaited(_speechToText.cancel());
     _scrollController.dispose();
     _inputFocus.dispose();
@@ -1439,6 +1448,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
                                     onAsk: _askAbout,
                                     onOpenRecord: (record) => _openDestination(
                                         record.destination, record),
+                                    documents: _documents,
+                                    onOpenDocument: _openReference,
                                   ),
                                 ),
                                 if (index == reportAnywayIndex)
@@ -1918,6 +1929,8 @@ class _AssistantMessageBody extends StatelessWidget {
     required this.onAnswer,
     required this.onAsk,
     required this.onOpenRecord,
+    required this.documents,
+    required this.onOpenDocument,
   });
 
   final AIAssistantTranscriptEntry message;
@@ -1931,6 +1944,10 @@ class _AssistantMessageBody extends StatelessWidget {
   /// Lo que se abrió en un dibujo: preguntar por eso, o abrir su documento.
   final ValueChanged<String> onAsk;
   final ValueChanged<AIAssistantEntityRef> onOpenRecord;
+
+  /// Los números que nombra la respuesta y son un documento: se tocan.
+  final AIAssistantDocumentIndex documents;
+  final ValueChanged<AIAssistantReference> onOpenDocument;
 
   /// La respuesta sin su cierre «Revisado», que se dibuja aparte.
   final String bodyText;
@@ -1955,6 +1972,23 @@ class _AssistantMessageBody extends StatelessWidget {
     AIAssistantActionCard card,
     AIAssistantCardOption option,
   ) onOptionPreview;
+
+  /// Las tarjetas de lo que no se abre ya desde una tabla de la respuesta:
+  /// repetir ahí cada fila era una segunda lista de lo mismo.
+  List<AIAssistantActionCard> _cardsBesideTables() {
+    final opened = <String>{
+      for (final link in aiAssistantTableDocuments(bodyText))
+        if (documents[link] case final reference?) reference.id,
+    };
+    if (opened.isEmpty) return message.cards;
+    return <AIAssistantActionCard>[
+      for (final card in message.cards)
+        if (card.approvalRef != null ||
+            card.options.isNotEmpty ||
+            !opened.contains(card.entityRef?.id))
+          card,
+    ];
+  }
 
   void _openSourceInEmbeddedBrowser(BuildContext context, String? href) {
     final uri = Uri.tryParse(href?.trim() ?? '');
@@ -2013,6 +2047,8 @@ class _AssistantMessageBody extends StatelessWidget {
               onOpenLink: (href) => _openSourceInEmbeddedBrowser(context, href),
               onAsk: onAsk,
               onOpenRecord: onOpenRecord,
+              documents: documents,
+              onOpenDocument: onOpenDocument,
             ),
         if (checkedRows.isNotEmpty)
           narrow(Padding(
@@ -2024,22 +2060,31 @@ class _AssistantMessageBody extends StatelessWidget {
             ),
           )),
         if (message.cards.isNotEmpty)
-          narrow(Padding(
-            padding: EdgeInsets.only(
-                top: bodyText.trim().isEmpty && checkedRows.isEmpty ? 0 : 12),
-            child: AIAssistantActionCards(
-              cards: message.cards,
-              latest: latest,
-              onCard: onCard,
-              canResolveApproval: canResolveApproval,
-              approvalInFlightId: approvalInFlightId,
-              approvalDecisionInFlight: approvalDecisionInFlight,
-              approvalErrorFor: approvalErrorFor,
-              onApproval: onApproval,
-              onOption: onOption,
-              onOptionPreview: onOptionPreview,
-            ),
-          )),
+          ListenableBuilder(
+            listenable: documents,
+            builder: (context, _) {
+              final cards = _cardsBesideTables();
+              if (cards.isEmpty) return const SizedBox.shrink();
+              return narrow(Padding(
+                padding: EdgeInsets.only(
+                    top: bodyText.trim().isEmpty && checkedRows.isEmpty
+                        ? 0
+                        : 12),
+                child: AIAssistantActionCards(
+                  cards: cards,
+                  latest: latest,
+                  onCard: onCard,
+                  canResolveApproval: canResolveApproval,
+                  approvalInFlightId: approvalInFlightId,
+                  approvalDecisionInFlight: approvalDecisionInFlight,
+                  approvalErrorFor: approvalErrorFor,
+                  onApproval: onApproval,
+                  onOption: onOption,
+                  onOptionPreview: onOptionPreview,
+                ),
+              ));
+            },
+          ),
         if (options.isNotEmpty)
           narrow(Padding(
             padding: const EdgeInsets.only(top: 12),

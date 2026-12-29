@@ -192,6 +192,32 @@ select is(jsonb_array_length(public.assistant_reference_search_v1('987603') -> '
 select is(public.assistant_reference_search_v1('web-26-987603') #>> '{items,0,id}',
   'c1700000-0000-4000-8000-000000000081', 'its whole code does');
 
+-- Los números que nombra una respuesta: sólo se tocan los que son de verdad un
+-- documento de este taller (20261229235700).
+reset role;
+update public.expenses set document_number = '583'
+ where id = 'c1700000-0000-4000-8000-000000000071';
+set local role authenticated;
+create function pg_temp.named(p_names text[]) returns text language sql as $$
+  select string_agg((item ->> 'name') || ' = ' || (item ->> 'kind') || ' ' || right(item ->> 'id', 2), ' | '
+                    order by item ->> 'name' collate "C")
+    from jsonb_array_elements(public.assistant_named_documents_v1(p_names) -> 'items') item $$;
+select is(pg_temp.named(array['GTO-0987602', 'compra 987601', 'factura 583', 'PG-0987654',
+    'FV-0987601', 'factura 999', 'PG-0987655', 'GTO-0987602']),
+  'FV-0987601 = salesInvoice 41 | GTO-0987602 = expense 71 | PG-0987654 = workshopJob 31'
+  || ' | compra 987601 = purchaseInvoice 61 | factura 583 = expense 71',
+  'each number opens its own record, and one of another shop or that does not exist opens nothing');
+reset role;
+insert into public.expenses(id, tenant_id, expense_number, supplier_name, issue_date,
+  subtotal, tax_amount, total_amount, document_number) values
+('c1700000-0000-4000-8000-000000000072', 'c1700000-0000-4000-8000-000000000001',
+ 'GTO-0987603', 'Otro Inventado', now(), 1000, 0, 1000, '583');
+set local role authenticated;
+select is(pg_temp.named(array['factura 583']), null, 'with two possible ones none is opened');
+select throws_ok($$select public.assistant_named_documents_v1(
+  (select array_agg('GTO-' || lpad(n::text, 5, '0')) from generate_series(1, 61) n))$$,
+  '22023', null, 'sixty-one names at once are refused');
+
 -- El turno siguiente recuerda lo citado, y una cita ajena vuelve sin datos.
 reset role;
 update public.assistant_runs set status = 'succeeded', completed_at = now()

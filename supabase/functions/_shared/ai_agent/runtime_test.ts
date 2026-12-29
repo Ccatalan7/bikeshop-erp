@@ -24,6 +24,7 @@ import {
   coalescedSupplierBasket,
   executeAgentRun,
   OWNER_VOICE_RULE,
+  plannedCalls,
 } from "./runtime.ts";
 import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
 import type {
@@ -4746,6 +4747,7 @@ Deno.test("cancellation after tool execution records its receipt before stopping
 
 Deno.test("aggregate tool output exhaustion never leaves an executed tool without receipt", async () => {
   const store = new TestRunStore();
+  const sent: AgentProviderRequest[] = [];
   let executorCalls = 0;
   const executor: AgentToolExecutor = {
     execute() {
@@ -4768,45 +4770,46 @@ Deno.test("aggregate tool output exhaustion never leaves an executed tool withou
     },
     workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
   };
-  try {
-    await executeAgentRun(request(), authority, {
-      providerRouter: providerRouter(() =>
-        Promise.resolve({
-          text: "",
-          toolCalls: [1, 2, 3].map((ordinal) => ({
-            id: `call-${ordinal}`,
-            name: "search_inventory",
-            arguments: {
-              query: `query-${ordinal}`,
-              category: null,
-              availability: "any",
-              presentation: "answer",
-              sort: { field: "relevance", direction: "desc" },
-              limit: 10,
-              selectionMode: "all_matches",
-              operationalPredicates: [],
-              technicalPredicates: [],
-            },
-          })),
-          usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
-          finishReason: "tool_calls",
-          continuationToken: "opaque",
-        })
-      ),
-      toolRegistry: createDefaultAgentToolRegistry(),
-      toolExecutor: executor,
-      runStore: store,
-      auditHmacKey: hmacKey,
-      pricingCatalog,
-    }, new AbortController().signal);
-  } catch (error) {
-    assert(error instanceof AgentRuntimeError, "budget failure is typed");
-    assertEquals(
-      error.code,
-      "agent_budget_exhausted",
-      "aggregate output limit is explicit",
-    );
-  }
+  const response = await executeAgentRun(request(), authority, {
+    providerRouter: providerRouter((asked) => {
+      sent.push(asked);
+      if (asked.answerOnly) return Promise.resolve(finalTurn("Con lo leído, no aparece."));
+      return Promise.resolve({
+        text: "",
+        toolCalls: [1, 2, 3, 4].map((ordinal) => ({
+          id: `call-${ordinal}`,
+          name: "search_inventory",
+          arguments: {
+            query: `query-${ordinal}`,
+            category: null,
+            availability: "any",
+            presentation: "answer",
+            sort: { field: "relevance", direction: "desc" },
+            limit: 10,
+            selectionMode: "all_matches",
+            operationalPredicates: [],
+            technicalPredicates: [],
+          },
+        })),
+        usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
+        finishReason: "tool_calls",
+        continuationToken: "opaque",
+      });
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: executor,
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+  }, new AbortController().signal);
+  assertEquals(response.text, "Con lo leído, no aparece.", "what was read is still answered");
+  assertEquals(
+    sent[1].messages.filter((message) => message.role === "tool").map((message) =>
+      message.role === "tool" ? [message.toolCallId, message.text.includes("no_reads_left")] : []
+    ),
+    [["call-1", false], ["call-2", false], ["call-3", true], ["call-4", true]],
+    "every call has its answer, and what did not fit is not handed over",
+  );
   assertEquals(
     executorCalls,
     3,
@@ -5271,6 +5274,8 @@ Deno.test("malformed canonical history fails closed before provider execution", 
     ...store.leaseValue,
     canonicalMessages: [
       { role: "user", content: "first" },
+      { role: "assistant", content: "one" },
+      { role: "assistant", content: "two" },
       { role: "user", content: "second" },
     ],
   };
@@ -8668,7 +8673,11 @@ Deno.test("quien puede averiguar en la base tiene nueve vueltas y se ve qué bus
     nine.instructions[0].includes("AVERIGUAR POR TU CUENTA"),
     "the rule travels with the tools",
   );
-  assertEquals((await run(investigator, 10)).outcome, "agent_budget_exhausted", "ten is the cap");
+  assertEquals(
+    (await run(investigator, 10)).outcome,
+    "agent_budget_exhausted",
+    "ten is the cap, even for a model that keeps asking when it may only answer",
+  );
   const without = await run(authority, 1);
   assert(
     !without.instructions[0].includes("AVERIGUAR POR TU CUENTA"),
@@ -9283,4 +9292,181 @@ Deno.test("la vuelta de revisión no puede gastar un intento que la base ya no r
   const result = await investigate(["Listo"], [], { firstAttempt: 13 })
     .then(() => "unexpected provider call", (error) => error.code);
   assertEquals(result, "agent_budget_exhausted", "closed before generation");
+});
+
+// ── Al tope se contesta con lo que hay (R-238) ─────────────────────────────
+
+/// Quien puede consultar la base, con un modelo que pide [asks] consultas por
+/// vuelta hasta que se le dice que conteste.
+async function readUntilTold(
+  asks: readonly number[],
+  options: { deadlineAt?: number; firstAttempt?: number; obeys?: boolean } = {},
+) {
+  const investigator: AgentAuthority = {
+    ...authority,
+    capabilities: [...authority.capabilities, "ai.read.data"],
+  };
+  const store = new TestRunStore();
+  if (options.firstAttempt) {
+    store.leaseValue = { ...store.leaseValue, nextProviderAttemptNo: options.firstAttempt };
+  }
+  const sent: AgentProviderRequest[] = [];
+  let executed = 0;
+  const executor: AgentToolExecutor = {
+    execute: () => {
+      executed++;
+      const outputText = JSON.stringify({ status: "ok", columns: ["n"], rows: [[0]] });
+      return Promise.resolve({
+        result: {
+          authorityTenantId: tenantId,
+          asOf: "2026-12-29T12:00:00Z",
+          status: "success",
+          items: [],
+          resultCount: 1,
+          hasMore: false,
+          totalMatches: 1,
+        },
+        outputText,
+        outputBytes: outputText.length,
+        succeeded: true,
+      });
+    },
+    workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+  };
+  const outcome = await executeAgentRun(request(), investigator, {
+    providerRouter: providerRouter((asked) => {
+      sent.push({ ...asked, messages: [...asked.messages] });
+      const round = sent.length - 1;
+      if ((asked.answerOnly && options.obeys !== false) || round >= asks.length) {
+        return Promise.resolve(finalTurn("No aparece ningún pago por ese monto."));
+      }
+      return Promise.resolve({
+        text: "",
+        toolCalls: Array.from({ length: asks[round] }, (_, index) => ({
+          id: `call-${round}-${index}`,
+          name: "query_data",
+          arguments: { purpose: "Buscando el pago", sql: "select 1 as n", limit: 5 },
+        })),
+        usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
+        finishReason: "tool_calls",
+        continuationToken: "opaque",
+      });
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: executor,
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+    deadlineAt: options.deadlineAt,
+  }, new AbortController().signal).then(
+    (response) => response.text,
+    (error) => (error as AgentRuntimeError).code,
+  );
+  return { outcome, sent, executed, store };
+}
+
+const lastUserNote = (sent: AgentProviderRequest) => {
+  const last = sent.messages.at(-1);
+  return last?.role === "user" ? last.text : "";
+};
+
+Deno.test("la pregunta que pide más consultas de las que quedan se contesta con lo leído", async () => {
+  // Lo del 2026-12-28: dieciséis consultas en cinco vueltas y cuatro más pedidas.
+  const run = await readUntilTold([3, 4, 4, 5, 4]);
+  assertEquals(run.outcome, "No aparece ningún pago por ese monto.", "the person gets the answer");
+  assertEquals([run.executed, run.store.toolReceipts], [16, 16], "what did not fit is not run");
+  assertEquals(run.store.completions, ["succeeded"], "and it is not a failure");
+  const closing = run.sent.at(-1)!;
+  assertEquals(closing.answerOnly, true, "the last step may only answer");
+  assertEquals(
+    closing.messages.filter((message) =>
+      message.role === "tool" && message.text.includes("no_reads_left")
+    ).length,
+    4,
+    "each refused call still has its result",
+  );
+  assert(lastUserNote(closing).includes("Contesta ahora"), "and it is told to answer now");
+  assert(
+    lastUserNote(run.sent[4]).includes("2 consultas"),
+    "before that it was told how many were left",
+  );
+  assertEquals(run.sent.slice(0, -1).some((sent) => sent.answerOnly), false, "not a step before");
+});
+
+Deno.test("con las consultas justas se pasa directo a contestar", async () => {
+  const run = await readUntilTold([6, 6, 6, 1]);
+  assertEquals(run.outcome, "No aparece ningún pago por ese monto.", "eighteen reads still answer");
+  assertEquals([run.executed, run.sent.length], [18, 4], "without a step that would be refused");
+  assertEquals(run.sent[3].answerOnly, true, "the fourth step is the answer");
+});
+
+Deno.test("sin tiempo o sin intentos se contesta con lo que ya se leyó", async () => {
+  const late = await readUntilTold([1, 1, 1], { deadlineAt: Date.now() + 5_000 });
+  assertEquals(late.outcome, "No aparece ningún pago por ese monto.", "little time left");
+  assertEquals([late.executed, late.sent[1].answerOnly], [1, true], "it stops looking");
+  const last = await readUntilTold([1, 1, 1], { firstAttempt: 11 });
+  assertEquals(last.outcome, "No aparece ningún pago por ese monto.", "one attempt left");
+  assertEquals([last.executed, last.sent[1].answerOnly], [1, true], "it is kept for the answer");
+  const first = await readUntilTold([1], { deadlineAt: Date.now() + 5_000 });
+  assertEquals(first.sent[0].answerOnly, undefined, "with nothing read it is asked as always");
+});
+
+Deno.test("la pregunta que quedó sin respuesta sigue en la conversación", async () => {
+  const store = new TestRunStore();
+  store.leaseValue = {
+    ...store.leaseValue,
+    canonicalMessages: [
+      { role: "user", content: "las últimas facturas de Taller Uno" },
+      { role: "assistant", content: "Son tres." },
+      { role: "user", content: "¿hay algún pago por $35.000 de una cadena?" },
+      { role: "user", content: "dentro del mes de diciembre" },
+    ],
+  };
+  const sent: AgentProviderRequest[] = [];
+  const run = () =>
+    executeAgentRun(request(), authority, {
+      providerRouter: providerRouter((asked) => {
+        sent.push(asked);
+        return Promise.resolve(finalTurn());
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: unexpectedExecutor(),
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    }, new AbortController().signal);
+  await run();
+  const spoken = sent[0].messages.filter((message) => !message.text.startsWith("CONTEXTO_"));
+  assertEquals(spoken.map((message) => message.role), ["user", "assistant", "user"], "in turns");
+  assert(
+    spoken[2].text.includes("¿hay algún pago por $35.000 de una cadena?") &&
+      spoken[2].text.endsWith("dentro del mes de diciembre"),
+    "what follows completes the question that failed",
+  );
+  // La misma pregunta mandada otra vez, con «Reintentar».
+  store.leaseValue = {
+    ...store.leaseValue,
+    canonicalMessages: [
+      { role: "user", content: "¿cuánto vendimos?" },
+      { role: "user", content: "¿cuánto vendimos?" },
+    ],
+  };
+  await run();
+  assertEquals(sent[1].messages.at(-1)?.text, "¿cuánto vendimos?", "a retry is asked once");
+});
+
+Deno.test("las consultas que se juntan devuelven una respuesta por cada una", () => {
+  const line = (id: string, query: string): AgentToolCall => ({
+    id,
+    name: "rank_purchase_suppliers",
+    arguments: { query, category: null, brand: null, limit: 5 },
+  });
+  const other: AgentToolCall = { id: "z", name: "list_today", arguments: {} };
+  const planned = plannedCalls([other, line("a", "rayos 27.5"), line("b", "cadenas 11v")]);
+  assertEquals(planned.map(({ asked }) => asked.id), ["z", "a", "b"], "in the order it asked");
+  assertEquals(
+    planned.map(({ run }) => run?.name ?? null),
+    ["list_today", "rank_basket_suppliers", null],
+    "one runs for both and the other is told so",
+  );
 });

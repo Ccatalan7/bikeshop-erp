@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "what-the-assistant-names-opens",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Lo que nombra el asistente se toca y se abre",
+  "summary": "El asistente daba el número de un trabajo, una factura, una compra o un gasto y había que buscarlo aparte. Ahora ese número abre su registro. Y una pregunta larga contesta con lo que alcanzó a leer, en vez de quedarse sin respuesta.",
+  "items": [
+    "En una tabla se toca la fila entera. Lo que no está en el ERP queda como texto."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_answer_blocks.dart",
+      "sha256": "7fd684b75884a2cc72e1f01327dc454f64f468da365f32c5bec69e93da62745f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_document_link.dart",
+      "sha256": "4eeef8634bc930610a1c3cf400bd14bcaeb0ecaa93956383827a0da89bd1bcdb"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_document_index.dart",
+      "sha256": "9de97fead7e66861f2796dddcd344dab65620bde1f36960d889b0675750428f4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "cdbd27c39604896dae93857b397da6381e466147dcc605dff03522e39618f061"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "d716fc23d8611d45c737c57139030419ade4487cc6b19378c598ac485af8af1d"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "84c535ac6150d4d21eca58e238fce02740ff39df4508d32fde9b89ec1c73407c"
+    }
+  ]
+}

@@ -23,6 +23,8 @@ import { drawing, drawingAsWritten, type Drawn, drawnCut, simulator } from "./dr
 /// - `hoy` y `disponible`: las pone el servidor. No llevan cifras: la
 ///   app las lee en vivo y las dibuja como en su pantalla. `disponible` lleva el
 ///   monto por el que preguntaron, si preguntaron por uno.
+/// - `documentos`: no es un bloque. Cada número de documento de la respuesta se
+///   toca y abre su registro, así que un «acceso directo» es escribir el número.
 export const answerPieces = [
   "opciones",
   "grafico",
@@ -32,6 +34,7 @@ export const answerPieces = [
   "pedido",
   "hoy",
   "disponible",
+  "documentos",
   "stock_event", // Tarjeta de confirmación, no un bloque de texto.
 ] as const;
 export type AnswerPiece = (typeof answerPieces)[number];
@@ -99,6 +102,14 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " PROPUESTAS: cuando dejas algo por confirmar (una tarea, una línea, un diagnóstico), la" +
       " app muestra qué va a quedar, cuánto vale y sus botones: no lo describas ni expliques" +
       " cómo confirmarlo. Una frase con lo que falte decidir, si falta algo.";
+  }
+  if (pieces.has("documentos")) {
+    rule += " DOCUMENTOS: la app convierte en enlace cada número de documento que escribes" +
+      " («PG-00764», «FV-01376», «GTO-01171», «compra 13394»), también en una tabla: al tocarlo" +
+      " se abre ese registro. Nombra siempre así el que haya que revisar o cambiar («Compra" +
+      " 13394» al empezar una frase o una celda). Si piden un" +
+      " enlace, un acceso directo o abrirlo, escribe su número y di que lo toque; nunca que no" +
+      " puedes.";
   }
   if (pieces.has("dibujo")) rule += DRAWING_RULE;
   if (pieces.has("simulador")) rule += SIMULATOR_RULE;

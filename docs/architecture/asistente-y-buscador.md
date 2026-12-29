@@ -102,6 +102,43 @@ Una app anterior no manda la clave y su pedido no cambia.
   una cifra vieja del hilo, y `SearchPrivacy` no deja salir a internet a la
   persona ni el saldo citados.
 
+## Los documentos que nombra la respuesta (2026-12-29, 20261229235700)
+
+El asistente avisó de dos fletes anotados dos veces y nombró sus cuatro gastos. Le pidieron «algún
+acceso directo para revisar el caso» y contestó que no podía: las tarjetas salen de lo que lee cada
+herramienta, y lo de una consulta propia no trae ninguna.
+
+- **La app reconoce el número y la base dice si es de verdad un documento.**
+  `AIAssistantDocumentLink` encuentra lo que lo parece («GTO-01171», «compra 13394»), y
+  `AIAssistantDocumentIndex` pregunta todos juntos, una vez, con `assistant_named_documents_v1`. Sólo
+  quedan como enlace los que existen, son de este taller y esa persona puede ver. Al tocar ya se sabe
+  qué abrir.
+- **«factura 583» puede ser la compra 583 o la boleta 583 anotada en un gasto.** Se busca en los dos, y
+  con dos posibles no se toca: abrir uno sería adivinar.
+- Un folio lleva sus cinco cifras: «PG-1230» es un piñón de SRAM y no un trabajo.
+- Vale para las respuestas ya guardadas, en el texto y en las tablas. En una tabla abre la fila entera,
+  y la tarjeta que repetía esa misma fila debajo no sale.
+- El modelo lo sabe por la pieza `documentos` de `x-vinabike-ai-pieces`: sin ella no se le dice, porque
+  prometería un toque que esa app no tiene.
+
+## Al tope se contesta con lo que hay (2026-12-29, R-238)
+
+Una respuesta tiene nueve vueltas y 18 consultas. Pedir una más botaba la respuesta entera.
+
+- Lo que pide de más no se hace: cada llamada vuelve con `no_reads_left` y el paso siguiente va con
+  `answerOnly`, que en Claude es `tool_choice: none`. Lo mismo si queda un solo intento de los doce que
+  guarda la base, si quedan menos de 20 segundos o si lo leído ya no cabe.
+- Con tres consultas o una vuelta por delante se le dice cuántas quedan.
+- El Asistente de compras cierra de otra forma, con la necesidad preparada.
+- **Una pregunta sin respuesta sigue en la conversación** (`20261229234000`): en la pantalla se ve igual y
+  lo que se escribe después la completa. Va junto a la que sigue, porque entre las dos el asistente no
+  dijo nada. Sólo se deja fuera la que el proveedor no aceptó.
+- **Lo que ya leyó no se paga de nuevo en cada paso:** la última lectura lleva la marca de caché. La misma
+  pregunta larga pasó de US$0,13–0,20 a cerca de US$0,02 por paso.
+- **El asistente sabe lo que dice la base** (`comment on`). La primera respuesta completa decía que ese
+  pago no existía: la descripción de los gastos no contaba que ahí se anotan las compras chicas, ni la
+  de sus pagos que uno de cada tres está en el gasto mismo (`20261229235000`, `20261229235500`).
+
 ## El buscador traduce la frase del operador (2026-08-21)
 
 El operador no escribe predicados: escribe «motores de caja BSA con ancho de

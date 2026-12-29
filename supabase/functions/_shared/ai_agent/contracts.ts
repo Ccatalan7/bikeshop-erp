@@ -139,6 +139,8 @@ export interface AgentProviderRequest {
   messages: readonly AgentMessage[];
   tools: readonly AgentToolDefinition[];
   requiredToolName?: string;
+  /** Ya no quedan consultas: este turno sólo puede contestar (R-238). */
+  answerOnly?: boolean;
   maxOutputTokens: number;
   continuationToken?: string;
 }

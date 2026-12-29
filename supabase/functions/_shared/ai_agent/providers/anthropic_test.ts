@@ -82,6 +82,7 @@ function request(
     continuationToken?: string;
     modelRole?: LogicalModelRole;
     tools?: readonly AgentToolDefinition[];
+    answerOnly?: boolean;
   } = {},
 ): AgentProviderRequest {
   return {
@@ -89,6 +90,7 @@ function request(
     systemInstruction: "Server-owned policy",
     messages,
     tools: options.tools ?? [],
+    ...(options.answerOnly ? { answerOnly: true } : {}),
     maxOutputTokens: 512,
     continuationToken: options.continuationToken,
   };
@@ -508,13 +510,38 @@ Deno.test("Anthropic groups parallel tool results first and preserves thinking-o
         tool_use_id: "toolu_inventory",
         content: "result-toolu_inventory",
       },
+      // La marca va en la última lectura: el paso siguiente la lee guardada.
       {
         type: "tool_result",
         tool_use_id: "toolu_tasks",
         content: "result-toolu_tasks",
+        cache_control: { type: "ephemeral" },
       },
     ],
     "all tool_result blocks share the immediate user turn and precede later text",
+  );
+
+  // El último paso, cuando ya no quedan consultas.
+  await provider.generate(
+    request([
+      { role: "user", text: "Revisa stock y tareas" },
+      { role: "assistant", text: first.text, toolCalls: first.toolCalls },
+      ...first.toolCalls.map((call): AgentMessage => ({
+        role: "tool",
+        text: `result-${call.id}`,
+        toolCallId: call.id,
+        toolName: call.name,
+      })),
+      { role: "user", text: "Contesta ahora" },
+    ], { continuationToken: first.continuationToken, tools, answerOnly: true }),
+    new AbortController().signal,
+  );
+  assertEquals(payloads[2].tool_choice, { type: "none" }, "it can only answer");
+  assertEquals(payloads[2].tools, payloads[1].tools, "with the tools and the policy as they were");
+  assertEquals(payloads[2].system, payloads[1].system, "so both are read from the cache");
+  assert(
+    !JSON.stringify(payloads[2].messages).includes("cache_control"),
+    "nothing comes after, so nothing is kept",
   );
 });
 
