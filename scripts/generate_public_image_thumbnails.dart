@@ -20,6 +20,12 @@
 //
 // A photo is made again when its signature (ETag, or length and date)
 // changes; its new copies get new names, so they can be cached for a year.
+//
+// It also opens to Google each of those photos that our storage closes: a file
+// stored without its own `X-Robots-Tag` is served with `none`, which asks
+// search engines not to show it. The storage takes the tag only when a file is
+// stored, so the photo is stored again under its own name, byte for byte
+// ([PhotoStorage.showInGoogle]).
 // A photo that cannot be read or decoded is reported and skipped: its card
 // keeps the large photo. So is one whose copy does not look like it
 // ([photoDistance]). The run fails when the record or the storage cannot be
@@ -38,6 +44,15 @@ import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.
 
 const _bucket = 'vinabike-assets';
 const _maxPhotoBytes = 25 * 1024 * 1024;
+
+/// The header that says what search engines may do with a file.
+const _robotsTag = 'x-robots-tag';
+
+/// Whether that header's value keeps a photo out of Google's results.
+bool hidesFromGoogle(String? robotsTag) => (robotsTag ?? '')
+    .toLowerCase()
+    .split(RegExp('[^a-z-]+'))
+    .any(const {'none', 'noindex', 'noimageindex'}.contains);
 
 /// The photos the store shows of these product rows: the card's, which is the
 /// first one as the catalog listing returns it (no website columns), and
@@ -289,7 +304,7 @@ Future<void> main(List<String> args) async {
   }
   final limit = int.tryParse(options['limit'] ?? '');
   final dryRun = options.containsKey('dry-run');
-  final api = _Supabase(supabaseUrl, key);
+  final api = PhotoStorage(supabaseUrl, key);
   try {
     final products = await api.selectAll('products', {
       'select': 'id,image_url,image_url_optimized,image_urls,website_image_url,'
@@ -333,14 +348,28 @@ Future<void> main(List<String> args) async {
     var made = 0;
     var current = 0;
     var attempted = 0;
+    var opened = 0;
+    var touched = 0;
     final failures = <String>[];
+    final closed = <String>[];
     var next = 0;
     Future<void> worker() async {
       while (next < photos.length) {
-        if (limit != null && attempted >= limit) return;
+        if (limit != null && touched >= limit) return;
         final url = photos[next++];
         try {
-          final (:value, :webp) = await api.signature(url);
+          final (:value, :webp, :hidden) = await api.signature(url);
+          if (hidden) {
+            touched++;
+            try {
+              if (!dryRun) await api.showInGoogle(url);
+              opened++;
+              if (opened % 100 == 0) stdout.writeln('… $opened abiertas');
+            } on Object catch (error) {
+              // It stays as it was, and its copies are still due.
+              closed.add('$url: $error');
+            }
+          }
           final signature = value == null
               ? null
               : publicThumbnailSignature(value, webp: webp);
@@ -349,6 +378,7 @@ Future<void> main(List<String> args) async {
             continue;
           }
           attempted++;
+          if (!hidden) touched++;
           final bytes = await api.download(url);
           final finalSignature = signature ??
               publicThumbnailSignature(
@@ -392,7 +422,7 @@ Future<void> main(List<String> args) async {
           }
           made++;
           if (made % 50 == 0) stdout.writeln('… $made fotos con copias');
-        } on _WriteFailed {
+        } on WriteFailed {
           rethrow;
         } on Object catch (error) {
           failures.add('$url: $error');
@@ -403,16 +433,17 @@ Future<void> main(List<String> args) async {
     await Future.wait([for (var i = 0; i < 6; i++) worker()]);
     stdout.writeln(
       '${dryRun ? '(prueba, sin escribir) ' : ''}$made fotos con copias '
-      'nuevas, $current al día, ${failures.length} fallidas',
+      'nuevas, $current al día, ${failures.length} fallidas; '
+      '$opened abiertas a Google, ${closed.length} que siguen cerradas',
     );
-    for (final failure in failures.take(20)) {
+    for (final failure in [...failures.take(20), ...closed.take(20)]) {
       stdout.writeln('  - $failure');
     }
     if (attempted > 0 && failures.length * 3 > attempted) {
       stderr.writeln('Más de un tercio de las fotos falló.');
       exitCode = 1;
     }
-  } on _WriteFailed catch (error) {
+  } on WriteFailed catch (error) {
     stderr.writeln('No se pudo escribir: ${error.message}');
     exitCode = 1;
   } finally {
@@ -435,13 +466,17 @@ Map<String, String> _options(List<String> args) {
   return out;
 }
 
-class _WriteFailed implements Exception {
-  _WriteFailed(this.message);
+class WriteFailed implements Exception {
+  WriteFailed(this.message);
   final String message;
+
+  @override
+  String toString() => message;
 }
 
-class _Supabase {
-  _Supabase(this.url, this.key);
+/// The store's records and photos, as the job reads and writes them.
+class PhotoStorage {
+  PhotoStorage(this.url, this.key);
 
   final String url;
   final String key;
@@ -476,7 +511,7 @@ class _Supabase {
       final response = await request.close();
       final text = await response.transform(utf8.decoder).join();
       if (response.statusCode != 200) {
-        throw _WriteFailed('leer $table → ${response.statusCode}: $text');
+        throw WriteFailed('leer $table → ${response.statusCode}: $text');
       }
       final batch = (jsonDecode(text) as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
@@ -496,31 +531,122 @@ class _Supabase {
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      throw _WriteFailed('leer $function → ${response.statusCode}: $text');
+      throw WriteFailed('leer $function → ${response.statusCode}: $text');
     }
     return text.isEmpty ? null : jsonDecode(text);
   }
 
+  /// Where a photo is in our storage (bucket and name), `null` when it is
+  /// someone else's.
+  String? _ours(String photo) {
+    final address = Uri.parse(photo);
+    const public = '/storage/v1/object/public/';
+    return address.origin == Uri.parse(url).origin &&
+            address.path.startsWith(public)
+        ? address.path.substring(public.length)
+        : null;
+  }
+
   /// The photo's ETag, or its length and date, `null` when the host gives
-  /// neither (the bytes' hash is used then); and whether it is a WebP.
-  Future<({String? value, bool webp})> signature(String photo) async {
+  /// neither (the bytes' hash is used then); whether it is a WebP; and whether
+  /// it is ours and hidden from Google.
+  ///
+  /// Ours is asked for its first byte: the storage answers a HEAD with `none`
+  /// also for a photo that is open (2026-12-28).
+  Future<({String? value, bool webp, bool hidden})> signature(
+    String photo,
+  ) async {
+    final ours = _ours(photo) != null;
     final request = await _client
-        .openUrl('HEAD', Uri.parse(photo))
+        .openUrl(ours ? 'GET' : 'HEAD', Uri.parse(photo))
         .timeout(const Duration(seconds: 30));
+    if (ours) request.headers.set('range', 'bytes=0-0');
     final response = await request.close().timeout(const Duration(seconds: 30));
     await response.drain<void>();
-    if (response.statusCode != 200) {
-      throw HttpException('HEAD ${response.statusCode}');
+    if (response.statusCode != 200 && response.statusCode != 206) {
+      throw HttpException('${request.method} ${response.statusCode}');
     }
-    final webp = response.headers.contentType?.mimeType == 'image/webp';
-    final etag = response.headers.value('etag');
-    if (etag != null && etag.isNotEmpty) return (value: etag, webp: webp);
-    final length = response.headers.value('content-length');
-    final modified = response.headers.value('last-modified');
+    final headers = response.headers;
+    final webp = headers.contentType?.mimeType == 'image/webp';
+    final hidden = ours && hidesFromGoogle(headers[_robotsTag]?.join(','));
+    final etag = headers.value('etag');
+    if (etag != null && etag.isNotEmpty) {
+      return (value: etag, webp: webp, hidden: hidden);
+    }
+    // «bytes 0-0/105761» when only the first one came.
+    final length = headers.value('content-range')?.split('/').last ??
+        headers.value('content-length');
+    final modified = headers.value('last-modified');
     return (
       value: length != null && modified != null ? '$length|$modified' : null,
       webp: webp,
+      hidden: hidden,
     );
+  }
+
+  /// Stores one of our photos again under its own name, with the same bytes
+  /// and all it already said of itself, now open to Google.
+  ///
+  /// The bytes have to be those the storage has now, by their MD5: the network
+  /// in front may still give the ones of a photo that was just replaced. And
+  /// that network has to be told to ask again: with the same bytes it takes
+  /// the photo for the one it has, and repeats its old answer.
+  Future<void> showInGoogle(String photo) async {
+    final path = _ours(photo)!;
+    final info = jsonDecode(
+      utf8.decode(
+        (await _get('$url/storage/v1/object/info/$path')).bytes,
+      ),
+    ) as Map<String, dynamic>;
+    final (:bytes, :robots) = await _get(
+      '$url/storage/v1/object/authenticated/$path',
+    );
+    if (hidesFromGoogle(robots)) {
+      if (md5.convert(bytes).toString() !=
+          '${info['etag']}'.replaceAll('"', '')) {
+        throw StateError('lo que se leyó no es lo que está guardado');
+      }
+      final said = info['metadata'];
+      await _store(path, bytes, {
+        'content-type': '${info['content_type']}',
+        'cache-control': '${info['cache_control']}',
+        if (said is Map && said.isNotEmpty)
+          'x-metadata': base64Encode(utf8.encode(jsonEncode(said))),
+      });
+    }
+    final request = await _client
+        .deleteUrl(Uri.parse('$url/storage/v1/cdn/$path'))
+        .timeout(const Duration(seconds: 30));
+    _auth(request);
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    await response.drain<void>();
+    if (response.statusCode != 200) {
+      throw HttpException('renovar la red → ${response.statusCode}');
+    }
+  }
+
+  Future<({Uint8List bytes, String? robots})> _get(String address) async {
+    final request = await _client
+        .getUrl(Uri.parse(address))
+        .timeout(const Duration(seconds: 30));
+    _auth(request);
+    final response = await request.close().timeout(const Duration(seconds: 60));
+    final bytes = await _read(response);
+    if (response.statusCode != 200) {
+      throw HttpException('GET ${response.statusCode}');
+    }
+    return (bytes: bytes, robots: response.headers[_robotsTag]?.join(','));
+  }
+
+  Future<Uint8List> _read(HttpClientResponse response) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(const Duration(seconds: 60))) {
+      builder.add(chunk);
+      if (builder.length > _maxPhotoBytes) {
+        throw const HttpException('más de 25 MB');
+      }
+    }
+    return builder.takeBytes();
   }
 
   Future<Uint8List> download(String photo) async {
@@ -532,30 +658,36 @@ class _Supabase {
       await response.drain<void>();
       throw HttpException('GET ${response.statusCode}');
     }
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(const Duration(seconds: 60))) {
-      builder.add(chunk);
-      if (builder.length > _maxPhotoBytes) {
-        throw const HttpException('más de 25 MB');
-      }
-    }
-    return builder.takeBytes();
+    return _read(response);
   }
 
-  Future<void> upload(String path, Uint8List bytes) async {
+  Future<void> upload(String path, Uint8List bytes) =>
+      _store('$_bucket/$path', bytes, const {
+        'content-type': 'image/webp',
+        'cache-control': 'max-age=31536000',
+      });
+
+  /// Everything the job stores may be shown by Google.
+  Future<void> _store(
+    String path,
+    Uint8List bytes,
+    Map<String, String> headers,
+  ) async {
     final request = await _client.postUrl(
-      Uri.parse('$url/storage/v1/object/$_bucket/$path'),
+      Uri.parse('$url/storage/v1/object/$path'),
     );
     _auth(request);
+    headers.forEach(request.headers.set);
     request.headers
-      ..set('content-type', 'image/webp')
-      ..set('cache-control', 'max-age=31536000')
+      ..set(_robotsTag, 'all')
       ..set('x-upsert', 'true');
-    request.add(bytes);
+    request
+      ..contentLength = bytes.length
+      ..add(bytes);
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      throw _WriteFailed('subir $path → ${response.statusCode}: $text');
+      throw WriteFailed('subir $path → ${response.statusCode}: $text');
     }
   }
 
@@ -571,7 +703,7 @@ class _Supabase {
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
     if (response.statusCode >= 300) {
-      throw _WriteFailed('guardar $table → ${response.statusCode}: $text');
+      throw WriteFailed('guardar $table → ${response.statusCode}: $text');
     }
   }
 }

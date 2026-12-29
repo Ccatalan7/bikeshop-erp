@@ -895,8 +895,9 @@ first, then write content into the new key.
   products says `noindex` and points to its category, and the sitemap leaves
   it out. The category URL filtered by exactly a page's value answers 301 to
   that page; a page removed or renamed answers 301 to its category. The
-  category links its pages under the portada; on a page, its portada and
-  guide pick `catalog:<category>:landings`.
+  category links its pages under the portada, in the row of its subcategories
+  and after them when it has any (2026-12-28), and each of those links picks
+  `catalog:<category>:landings`; on a page, so do its portada and guide.
 - **Live figures.** A category's or a page's Google title and description may
   name `{cantidad}`, `{desde}`, `{hasta}` and `{marcas}`
   (`resolvePublicCatalogText`): the page fills them from its own listing and

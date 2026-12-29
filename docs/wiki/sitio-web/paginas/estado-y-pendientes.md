@@ -4,7 +4,7 @@ resumen: qué está en vivo hoy, qué falta y de quién depende — la lista de 
 fuentes: [repositorio, consolas-google, google-search-central]
 archivos: [supabase/migrations/20260728223000_harden_website_navigation_seed.sql, supabase/migrations/20260728230000_add_storefront_publication_contract.sql, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md]
 tablas: [website_navigation, website_settings, products, online_shipping_rate_tiers, web_presence_items_daily]
-revisado: 2026-12-11
+revisado: 2026-12-28
 ---
 
 # Estado y pendientes
@@ -96,6 +96,9 @@ en [seo-de-referentes](seo-de-referentes.md); lo que sigue es la lista de trabaj
 
 | Desde | Qué | Página |
 |---|---|---|
+| 2026-12-28 | **Volver a medir las fotos en Google** el 18 y el 28 de enero, con las mismas seis búsquedas y las mismas dos tiendas: el 28-dic, 18 de 45 resultados nuestros con foto (40 %) y ninguna tira, contra 34 de 45 y cuatro. Si las fichas suben y los listados no, lo que falta no es la foto | [SEO técnico](seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28) |
+| 2026-12-28 | Evaluar si las tallas y los colores de un modelo deben señalar como canónica una sola página: Google lo recomienda para las tiendas con una dirección por variante, y hoy cada una se señala a sí misma. No es lo que frena las fotos, y cambia qué páginas compiten: se mide antes con las de 715IND y las rodilleras | [SEO técnico](seo-tecnico.md#canonical) |
+| 2026-12-28 | Páginas de otras marcas en Componentes (Shimano, SRAM, RockShox, KMC), con su texto y su guía, como la de 715IND: sólo las que la gente busca y con tres productos o más | [catálogo](catalogo-y-fichas.md#guía-páginas-por-medida-y-cifras-al-día-2026-10-23) |
 | 2026-12-15 | Cuando salga la versión del ERP con «Guía de tallas», guardar una guía desde la app real (cambiar un dato y devolverlo) y mirar la ficha en la tienda. Hasta ahora la pantalla se probó con respuestas simuladas, y el comando, por SQL | [catálogo](catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15) |
 | 2026-12-11 | **«Escritorio» muestra la versión de teléfono cuando el editor queda angosto.** Con un chat abierto en la barra derecha, en una ventana de 1.495 px, a la página le quedan 743 px y dibuja su composición de teléfono, con los costados desenfocados. «Escritorio» debería mostrar siempre el diseño de escritorio, reducido para que quepa, como Wix, con sus manijas y barras a tamaño normal `[Prod 2026-12-11]` | [editor](editor-del-sitio.md) |
 | 2026-12-10 | **Texto enriquecido sobre la página, como etapa propia de la edición directa** (el dueño pidió la edición en la página «al nivel de Wix»): listas con viñeta o número, y pegar conservando negrita, cursiva y enlaces. Hoy un texto es una pieza con un solo `formatting` para todo él, y pegar lo deja en texto plano. Exige tres cosas. **Tramos dentro del texto**: un modelo de rangos o de líneas en el núcleo, con su esquema. **Los dos dibujos iguales**: `TextSpan` en Flutter y la tienda HTML, con su prueba de paridad como la del formato. **Migrar lo guardado**: cada texto actual pasa a un tramo único, sin cambiar cómo se ve. Además, la página que escribe tramos: selección, ⌘B/⌘I/⌘K y pegar. Tamaño: la más grande del proyecto, mayor que cualquiera de las etapas 1 a 5, porque cambia cómo se guardan todos los textos del sitio `[Repo 2026-12-10]` | [editor](editor-del-sitio.md#etapa-2-construida-2026-12-10-texto-botón-y-elementos-sobre-la-página) |

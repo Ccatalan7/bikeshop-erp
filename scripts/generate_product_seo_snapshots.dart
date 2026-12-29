@@ -15,6 +15,7 @@ import 'package:vinabike_erp/public_store/models/public_product_seo_copy.dart';
 import 'package:vinabike_erp/public_store/models/storefront_logo_source.dart';
 import 'package:vinabike_erp/public_store/seo/public_business_structured_data.dart';
 import 'package:vinabike_erp/public_store/seo/public_product_structured_data.dart';
+import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
 import 'package:vinabike_public_core/public_store/models/public_catalog_facets.dart'
     show publicSpecFiltersForRpc;
 import 'package:vinabike_public_core/public_store/seo/public_business_identity.dart';
@@ -232,6 +233,7 @@ void main(List<String> args) async {
   final publicAvailability = seoOwnerSource.publicAvailability;
   final onOrderProductIds = seoOwnerSource.onOrderProductIds;
   final productModelIds = seoOwnerSource.productModelIds;
+  final productColors = seoOwnerSource.productColors;
   final products = productCandidates
       .where((product) =>
           publicAvailability.containsKey((product['id'] ?? '').toString()))
@@ -248,6 +250,8 @@ void main(List<String> args) async {
       // A size or a color of a model: the store lists one card for all of
       // them (20261120230000).
       if (productModelIds[id] case final modelId?) 'model_id': modelId,
+      // Its color, which a short list shows on a card of its own.
+      if (productColors[id] case final color?) 'model_color': color,
     };
   }).toList(growable: false);
   final resolvedBrandNamesById = buildTenantSafeProductBrandNameMap(
@@ -3384,6 +3388,56 @@ Future<Map<String, String>> fetchSeoSnapshotProductModelIds({
   return modelIds;
 }
 
+typedef SeoSnapshotProductModelLoader = Future<Object?> Function(
+  String productId,
+);
+
+/// The color of each product of [productModelIds] whose model comes in more
+/// than one, by product id, from the read behind its page's own selector
+/// (`get_public_product_model_v1`), asked once for each model.
+///
+/// A short list of the store shows each color of a model on a card of its own
+/// ([publicListCardCount], 2026-12-28), and a category needs three cards to
+/// be offered to Google: «Cuadros» is one model in three colors, a page the
+/// store answers with `index,follow` and the sitemap has to name.
+Future<Map<String, String>> fetchSeoSnapshotProductColors({
+  required String supabaseUrl,
+  required String tenantId,
+  required String serviceRoleKey,
+  required Map<String, String> productModelIds,
+  SeoSnapshotProductModelLoader? loader,
+}) async {
+  final load = loader ??
+      (String productId) async => jsonDecode(
+            await seoSnapshotHttpPostRead(
+              Uri.parse(
+                '$supabaseUrl/rest/v1/rpc/get_public_product_model_v1',
+              ),
+              headers: {'apikey': serviceRoleKey},
+              body: {'p_tenant_id': tenantId, 'p_product_id': productId},
+            ),
+          );
+
+  final firstOfModel = <String, String>{};
+  for (final productId in productModelIds.keys.toList()..sort()) {
+    firstOfModel.putIfAbsent(productModelIds[productId]!, () => productId);
+  }
+  final colors = <String, String>{};
+  for (final productId in firstOfModel.values) {
+    final model = PublicProductModel.fromJson(await load(productId));
+    final axis = model?.choosableAxes
+        .where((axis) => isPublicColorAxis(axis.name))
+        .firstOrNull;
+    if (model == null || axis == null) continue;
+    for (final variant in model.variants) {
+      final id = variant['id'].toString();
+      final color = PublicProductModel.optionsOf(variant)[axis.name];
+      if (color != null && productModelIds.containsKey(id)) colors[id] = color;
+    }
+  }
+  return colors;
+}
+
 /// [productIds] without repeats or blanks, in order, in the groups of 200
 /// the store's public reads by id answer for (they skip the rest in silence).
 Iterable<List<String>> _seoSnapshotPublicReadBatches(
@@ -3722,6 +3776,7 @@ class SeoOwnerSourceSnapshot {
     this.publishedServiceOwners = const [],
     this.onOrderProductIds = const {},
     this.productModelIds = const {},
+    this.productColors = const {},
   }) {
     final editorialProjection = <String, dynamic>{
       'websiteSettings': _sortedSeoSourceRowRevisions(websiteSettings.rows),
@@ -3758,6 +3813,7 @@ class SeoOwnerSourceSnapshot {
       // Which products are one card decides whether a category has the
       // three it needs to be offered to Google.
       if (productModelIds.isNotEmpty) 'productModelIds': productModelIds,
+      if (productColors.isNotEmpty) 'productColors': productColors,
     };
     ownerSourceRevision = _canonicalSeoSourceJson(editorialProjection);
     revision = _canonicalSeoSourceJson(buildProjection);
@@ -3785,6 +3841,10 @@ class SeoOwnerSourceSnapshot {
   /// El modelo de cada producto que la tienda muestra como una talla o un
   /// color de un modelo. La tienda lista una tarjeta por modelo.
   final Map<String, String> productModelIds;
+
+  /// El color de cada producto cuyo modelo viene en varios: en una lista
+  /// corta la tienda muestra una tarjeta por color.
+  final Map<String, String> productColors;
   late final String ownerSourceRevision;
   late final String revision;
   late final String ownerSourceSha256;
@@ -3875,6 +3935,12 @@ Future<SeoOwnerSourceSnapshot> _readSeoOwnerSourceSnapshot({
     serviceRoleKey: serviceRoleKey,
     productIds: publicAvailability.keys,
   );
+  final productColors = await fetchSeoSnapshotProductColors(
+    supabaseUrl: supabaseUrl,
+    tenantId: tenantId,
+    serviceRoleKey: serviceRoleKey,
+    productModelIds: productModelIds,
+  );
   final brandRows = await _fetchProductBrandRows(
     supabaseUrl: supabaseUrl,
     tenantId: tenantId,
@@ -3918,6 +3984,7 @@ Future<SeoOwnerSourceSnapshot> _readSeoOwnerSourceSnapshot({
     publishedServiceOwners: List.unmodifiable(publishedServiceOwners),
     onOrderProductIds: Set.unmodifiable(onOrderProductIds),
     productModelIds: Map.unmodifiable(productModelIds),
+    productColors: Map.unmodifiable(productColors),
   );
 }
 
@@ -5327,8 +5394,10 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
     final descendantIds = descendantIdsFor(entry.key);
     final categoryProducts = <SeoCategoryProductProjection>[];
     // What the store's listing shows for it: one card for each product, and
-    // one for all the sizes and colors of a model.
+    // one for all the sizes and colors of a model, or one for each of its
+    // colors when the list is short.
     final listedCards = <String>{};
+    final listedColors = <String>{};
     for (final product in products) {
       final categoryId = (product['category_id'] ?? '').toString().trim();
       if (categoryId.isEmpty || !descendantIds.contains(categoryId)) continue;
@@ -5342,13 +5411,19 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
       );
       if (productName.isEmpty) continue;
       final modelId = (product['model_id'] ?? '').toString().trim();
+      final color = (product['model_color'] ?? '').toString().trim();
+      final colorCard =
+          modelId.isEmpty ? 'product:$productPath' : 'model:$modelId:$color';
       listedCards
           .add(modelId.isEmpty ? 'product:$productPath' : 'model:$modelId');
+      listedColors.add(colorCard);
       categoryProducts.add(
         SeoCategoryProductProjection(
           name: productName,
           url: _joinUrl(storeUrl, productPath),
           updatedAt: _parseDateTime(product['updated_at']),
+          brandId: (product['brand_id'] ?? '').toString().trim(),
+          colorCard: colorCard,
         ),
       );
     }
@@ -5402,9 +5477,14 @@ List<SeoCategoryProjection> buildCanonicalCategorySeoProjections({
                 : categoryImageUrl,
         // One or two cards is too thin to rank, as the HTML store's
         // category page says (2026-10-25): out of the sitemap too. Cards,
-        // not products: the store counts a model once (20261120230000).
+        // not products: the store counts a model once (20261120230000), and
+        // each of its colors when the list is short (2026-12-28).
         allowIndexing: presentation.allowIndexing &&
-            listedCards.length >= websiteCatalogLandingMinimumItems,
+            publicListCardCount(
+                  models: listedCards.length,
+                  colors: listedColors.length,
+                ) >=
+                websiteCatalogLandingMinimumItems,
         sortOrder: _toInt(row['sort_order']) ?? 0,
         updatedAt: _parseDateTime(row['updated_at']),
         products: List.unmodifiable(categoryProducts),
@@ -5657,9 +5737,13 @@ Future<List<SeoCategoryLandingPage>> _fetchListedCategoryLandings({
         timeout: const Duration(seconds: 30),
       );
       final rows = jsonDecode(response);
-      final count = rows is List && rows.isNotEmpty && rows.first is Map
-          ? ((rows.first as Map)['total_count'] as num?)?.toInt() ?? 0
-          : 0;
+      final count = seoLandingListCards(
+        landing,
+        category,
+        listed: rows is List && rows.isNotEmpty && rows.first is Map
+            ? ((rows.first as Map)['total_count'] as num?)?.toInt() ?? 0
+            : 0,
+      );
       if (count < websiteCatalogLandingMinimumItems) continue;
       pages.add(
         SeoCategoryLandingPage(
@@ -5674,6 +5758,24 @@ Future<List<SeoCategoryLandingPage>> _fetchListedCategoryLandings({
     }
   }
   return List.unmodifiable(pages);
+}
+
+/// How many cards [landing] shows of its [category] when the store's listing
+/// counts [listed] models: a brand's short list shows each of their colors
+/// ([publicListCardCount]); a measure's page keeps its models, whose other
+/// colors may not have that measure.
+int seoLandingListCards(
+  WebsiteCatalogLanding landing,
+  SeoCategoryProjection category, {
+  required int listed,
+}) {
+  if (listed == 0 || landing.specFilters.isNotEmpty) return listed;
+  final colors = {
+    for (final product in category.products)
+      if (landing.brandIds.contains(product.brandId.toLowerCase()))
+        product.colorCard,
+  }.length;
+  return publicListCardCount(models: listed, colors: max(listed, colors));
 }
 
 String _publicProductPath(Map<String, dynamic> product) {
@@ -6724,11 +6826,18 @@ class SeoCategoryProductProjection {
   final String name;
   final String url;
   final DateTime? updatedAt;
+  final String brandId;
+
+  /// The card it is on when the list is short: its own, or the one of its
+  /// color of a model.
+  final String colorCard;
 
   const SeoCategoryProductProjection({
     required this.name,
     required this.url,
     this.updatedAt,
+    this.brandId = '',
+    this.colorCard = '',
   });
 }
 

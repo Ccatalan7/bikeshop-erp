@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/models/public_category_route.d
 import 'package:vinabike_public_core/public_store/models/public_checkout_capabilities.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_payment_claims.dart';
+import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 import 'package:vinabike_public_core/public_store/services/public_category_publication.dart';
 import 'package:vinabike_public_core/public_store/services/public_page_publication.dart';
 
@@ -139,6 +140,19 @@ class StorefrontShell {
       setting('seo_business_name', setting('store_name', 'Tienda'));
 
   String get storeDescription => setting('store_description');
+
+  /// The photo of the business («Foto al compartir» in the editor's
+  /// settings): the one of the pages about it (the home, contact, the
+  /// workshop's services, «Nosotros»). Empty while that setting holds the
+  /// logo, which stands for no page.
+  String get businessPhoto {
+    final photo = setting('seo_og_image');
+    return isStorefrontLogoFile(photo) ? '' : photo;
+  }
+
+  /// What a shared link shows of a page without a photo of its own: the
+  /// business's, or its logo.
+  String get shareImage => setting('seo_og_image', setting('logo_url'));
 
   /// `site_published` = false shows a holding page to visitors, as Flutter.
   bool get sitePublished => setting('site_published', 'true') == 'true';

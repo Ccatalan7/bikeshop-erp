@@ -3457,6 +3457,16 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-28 · **R-232: Google casi no mostraba nuestras fotos.** Con las mismas seis búsquedas, 18 de 45 resultados nuestros
+  salían con foto y ninguno con varias; los de otra tienda, 34 de 45 y cuatro con tira. En los listados cada foto iba sin nombre
+  y con la dirección de su copia chica, detrás de 23 imágenes del menú; ninguna página decía cuál era la suya, y las que no son
+  de productos se representaban con el logo. Ahora la dice una sola vez (`PageMeta.imageUrl`), las listas cortas muestran cada
+  color, las fotos salen abiertas a Google y la marca 715IND tiene su página, hecha con lo que el editor ya sabía hacer
+  (`docs/wiki/sitio-web/paginas/seo-tecnico.md`, «La foto al lado del resultado»). Cuándo las muestra lo decide Google: se
+  vuelve a medir el 18 y el 28 de enero. **Lo que enseñó:** la primera explicación era la cabecera `x-robots-tag: none` del
+  almacén, y las 15 fotos nuestras que ya salían la traían igual: antes de arreglar una causa se busca un caso que la
+  desmienta. Y al guardar un archivo con los mismos bytes, la red de entrega sigue contestando lo de antes hasta que se le pide
+  que lo suelte (`DELETE /storage/v1/cdn/…`).
 - 2026-12-28 · **R-231: el ERP sabía cuánto cuesta hoy lo de siempre, y no si otra tienda lo vende por menos.** Comparar a mano
   toma años de práctica y falla por el envío: los frenos de $29.900 cobraban $20.779 por traerlos. Ahora busca por la foto lo
   que falta, Claude dice qué opción es la misma pieza, el código comprueba marca, medida y cuenta, y se muestra sólo si con el

@@ -77,7 +77,17 @@ class PublicImageThumbnail {
       variants.isNotEmpty &&
       variants.every((variant) => variant.url.endsWith('.webp'));
 
-  /// The smallest copy, for `src`; the photo itself when there is none.
+  /// Whether the photo can stand for a page in a shared link or a result:
+  /// sharp in a large preview (600 px or more on each side) and not a strip
+  /// (Google asks to avoid extreme proportions).
+  bool get standsForAPage {
+    final short = sourceWidth < sourceHeight ? sourceWidth : sourceHeight;
+    final long = sourceWidth < sourceHeight ? sourceHeight : sourceWidth;
+    return short >= 600 && long <= short * 2;
+  }
+
+  /// The smallest copy, where a photo shows as small as a stamp; the photo
+  /// itself when there is none.
   String get smallestUrl => variants.isEmpty ? sourceUrl : variants.first.url;
 
   /// Every copy and the photo at its own width, for `srcset`. A comma or a

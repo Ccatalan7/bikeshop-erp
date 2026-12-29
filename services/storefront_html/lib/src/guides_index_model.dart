@@ -73,7 +73,7 @@ class GuidesIndexModel {
         description: description,
         canonicalUrl: '${page.storeUrl}$websiteGuidesIndexPath',
         indexable: route.isIndexable,
-        imageUrl: intro?.meta.imageUrl ?? shell.setting('seo_og_image'),
+        imageUrl: intro?.meta.imageUrl ?? '',
         structuredData: [
           buildPublicGuidesIndexStructuredData(
             storeUrl: page.storeUrl,

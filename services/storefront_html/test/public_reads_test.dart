@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:vinabike_public_core/modules/website/models/website_catalog_guide.dart';
 import 'package:vinabike_storefront_html/src/block_product_picks.dart';
 import 'package:vinabike_storefront_html/storefront_html.dart';
 
@@ -1185,6 +1186,221 @@ void main() {
       expect(
         args['get_public_search_facet_counts_v1']?['p_group_models'],
         isTrue,
+      );
+    });
+  });
+
+  // «Cuadros» was one card although the frame comes in three colors: too
+  // little for a visitor, and out of Google (2026-12-28).
+  group('a short list shows each color of its models', () {
+    const frame = '7e570000-0000-4000-8000-000000000001';
+    const blue = '7e570000-0000-4000-8000-000000000002';
+    const blueSmall = '7e570000-0000-4000-8000-000000000003';
+    const green = '7e570000-0000-4000-8000-000000000004';
+    const plain = '7e570000-0000-4000-8000-000000000005';
+
+    Map<String, Object?> row(String id, {int stock = 1}) => {
+      'id': id,
+      'name': id,
+      'price': 249990,
+      'stock_quantity': stock,
+      'inventory_qty': stock,
+      'track_stock': true,
+      'product_type': 'product',
+      'image_url': 'https://example.invalid/$id.jpg',
+    };
+
+    /// What was asked of the base, and what a list of [total] cards answers.
+    Future<(CatalogReads, List<String>)> listed({
+      required int total,
+      bool eachColor = true,
+      bool failing = false,
+    }) async {
+      final asked = <String>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final name = request.uri.pathSegments.last;
+        await utf8.decodeStream(request);
+        asked.add(name);
+        final failed = failing && name == 'get_public_product_model_v1';
+        request.response
+          ..statusCode = failed ? 500 : 200
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode(switch (name) {
+              'get_public_products_faceted_v2' => [
+                {
+                  ...row(frame),
+                  'total_count': total,
+                  'model_id': 'm1',
+                  'model_name': 'Cuadro Enduro 29',
+                  'model_summary': {
+                    'variants': 4,
+                    'axes': [
+                      {'name': 'Color', 'count': 3},
+                      {'name': 'Talla', 'count': 2},
+                    ],
+                  },
+                },
+                {...row(plain), 'total_count': total},
+              ],
+              'get_public_product_model_v1' => {
+                'id': 'm1',
+                'name': 'Cuadro Enduro 29',
+                'axes': [
+                  {
+                    'name': 'Color',
+                    'values': ['Negro', 'Azul', 'Verde'],
+                  },
+                  {
+                    'name': 'Talla',
+                    'values': ['S1', 'S2'],
+                  },
+                ],
+                'variants': [
+                  {
+                    ...row(frame),
+                    'options': {'Color': 'Negro', 'Talla': 'S2'},
+                  },
+                  {
+                    ...row(blueSmall),
+                    'options': {'Color': 'Azul', 'Talla': 'S1'},
+                  },
+                  {
+                    // Without stock, but the supplier brings it.
+                    ...row(blue, stock: 0),
+                    'options': {'Color': 'Azul', 'Talla': 'S2'},
+                  },
+                  {
+                    ...row(green, stock: 0),
+                    'options': {'Color': 'Verde', 'Talla': 'S1'},
+                  },
+                ],
+              },
+              'get_public_sold_out_offers_v1' => {
+                blue: {
+                  'mode': 'on_order',
+                  'leadDaysMin': 3,
+                  'leadDaysMax': 5,
+                  'maxQuantity': 2,
+                },
+              },
+              _ => const <Object?>[],
+            }),
+          );
+        await request.response.close();
+      });
+      final reads = SupabasePublicReads(
+        StorefrontConfig(
+          supabaseUrl: 'http://127.0.0.1:${server.port}',
+          publishableKey: 'test',
+        ),
+      );
+      final catalog = await reads.catalog(
+        CatalogRequest(
+          categoryIds: const ['c1'],
+          searchQuery: '',
+          brandIds: const [],
+          specFilters: null,
+          minPrice: null,
+          maxPrice: null,
+          onlyInStock: false,
+          sortBy: 'name',
+          limit: 24,
+          offset: 0,
+          facets: false,
+          eachColor: eachColor,
+        ),
+      );
+      return (catalog, asked);
+    }
+
+    List<Object?> ids(CatalogReads catalog) => [
+      for (final row in catalog.products) (row! as Map)['id'],
+    ];
+
+    test('one card for each color that can be bought, counted, with its '
+        'photo\'s copies asked', () async {
+      final (catalog, asked) = await listed(total: 2);
+      expect(ids(catalog), [frame, blue, plain]);
+      expect(
+        {for (final row in catalog.products) (row! as Map)['total_count']},
+        {3},
+      );
+      final card = catalog.products[1]! as Map;
+      expect((card['model_summary'] as Map)['color'], 'Azul');
+      expect(card['sold_out_offer'], 'on_order');
+      expect(asked, contains('get_public_image_thumbnails_v1'));
+    });
+
+    test('a list that passes its first row, or one that was asked something, '
+        'keeps a card for each model', () async {
+      final (long, askedLong) = await listed(total: 5);
+      expect(ids(long), [frame, plain]);
+      expect(askedLong, isNot(contains('get_public_product_model_v1')));
+      final (filtered, askedFiltered) = await listed(
+        total: 2,
+        eachColor: false,
+      );
+      expect(ids(filtered), [frame, plain]);
+      expect(askedFiltered, isNot(contains('get_public_product_model_v1')));
+    });
+
+    test('a failed read of the colors leaves the list as it was', () async {
+      final (catalog, _) = await listed(total: 2, failing: true);
+      expect(ids(catalog), [frame, plain]);
+      expect((catalog.products.first! as Map)['total_count'], 2);
+    });
+
+    test('only a page as it opens asks for them: not a visitor\'s filter, a '
+        'measure\'s page nor the workshop\'s services', () {
+      CatalogRequest asked(
+        String query, {
+        WebsiteCatalogLanding? landing,
+        bool services = false,
+      }) => catalogRequestFor(
+        shell: StorefrontShell.fromJson(const {
+          'categories': [
+            {'id': 'c1', 'name': 'Cuadros', 'parent_id': null},
+          ],
+        }),
+        categoryId: 'c1',
+        query: parseCatalogQuery(Uri.parse('/productos$query')).query,
+        landing: landing,
+        services: services,
+      );
+      const brand = '8bd8a8e0-3ec0-47bf-a504-743edfe8721d';
+      expect(asked('').eachColor, isTrue);
+      expect(asked('?sort=price_asc').eachColor, isTrue);
+      expect(asked('?page_size=50').eachColor, isTrue);
+      expect(asked('?brand=$brand').eachColor, isFalse);
+      expect(asked('?q=azul').eachColor, isFalse);
+      expect(asked('?max_price=100').eachColor, isFalse);
+      expect(asked('', services: true).eachColor, isFalse);
+      expect(
+        asked(
+          '',
+          landing: WebsiteCatalogLanding(
+            slug: 'marca',
+            label: 'Marca',
+            brandIds: const [brand],
+          ),
+        ).eachColor,
+        isTrue,
+      );
+      expect(
+        asked(
+          '',
+          landing: WebsiteCatalogLanding(
+            slug: 'aro-26',
+            label: 'Aro 26',
+            specFilters: const {
+              'wheel_size': ['26'],
+            },
+          ),
+        ).eachColor,
+        isFalse,
       );
     });
   });

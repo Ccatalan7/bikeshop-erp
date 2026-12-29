@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/models/public_commerce_product
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_identity_columns.dart';
+import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 
 import 'block_product_picks.dart';
@@ -64,6 +65,7 @@ class CatalogRequest {
     this.optionLabels = true,
     this.includeOutOfStock = false,
     this.complete = true,
+    this.eachColor = false,
   });
 
   final List<String>? categoryIds;
@@ -100,6 +102,11 @@ class CatalogRequest {
   /// A read that only wants `total_count` does not: the box's count of what
   /// is out of stock read three more tables for one row (2026-10-29).
   final bool complete;
+
+  /// A category or a brand's page as it opens, with nothing the visitor
+  /// asked for: when the list is short, each color of a model gets its card
+  /// ([publicShortListCards]).
+  final bool eachColor;
 }
 
 /// The listing (`get_public_products_faceted_v2`), its rows completed like
@@ -1320,13 +1327,17 @@ class SupabasePublicReads implements PublicReads {
           'p_limit': request.limit,
           'p_offset': request.offset,
         }).then(
-          (rows) => request.complete
-              ? _completeRows(list(rows))
-              : Future.value((
+          (rows) async => request.complete
+              ? await _completeRows(
+                  request.eachColor
+                      ? await _withEachColor(list(rows))
+                      : list(rows),
+                )
+              : (
                   rows: list(rows),
                   brands: const <Object?>[],
                   thumbnails: const <Object?>[],
-                )),
+                ),
         );
     final facetsRead = request.facets
         ? optional('facets', _rpc('get_public_product_facets_v2', filters))
@@ -1367,6 +1378,64 @@ class SupabasePublicReads implements PublicReads {
       facets: identical(facets, _unavailable) ? null : list(facets),
       optionLabels: list(labels),
     );
+  }
+
+  /// [rows] with each color of a model on a card of its own, when they are
+  /// the whole of a short list ([publicModelColorRows]); the total each row
+  /// carries counts them. The colors come from the model's own read, as on
+  /// its page, and one that cannot be bought now is left out, as the listing
+  /// leaves it. A read that fails leaves the list as it was.
+  Future<List<Object?>> _withEachColor(List<Object?> rows) async {
+    final total = switch (rows.firstOrNull) {
+      final Map<Object?, Object?> row => (row['total_count'] as num?)?.toInt(),
+      _ => null,
+    };
+    if (total == null ||
+        total != rows.length ||
+        total > publicShortListCards ||
+        !rows.any((row) => row is Map && publicRowHasColors(row))) {
+      return rows;
+    }
+    try {
+      final models = await Future.wait([
+        for (final row in rows)
+          if (row is Map && publicRowHasColors(row))
+            _rpc('get_public_product_model_v1', {
+              'p_tenant_id': config.tenantId,
+              'p_product_id': row['id'],
+            }).then(PublicProductModel.fromJson)
+          else
+            Future<PublicProductModel?>.value(),
+      ]);
+      final offers = await _soldOutOffers([
+        for (final model in models) ...?model?.variants,
+      ]);
+      final cards = [
+        for (final (index, row) in rows.indexed)
+          if (models[index] case final model?)
+            ...publicModelColorRows(
+              Map<String, dynamic>.from(row! as Map),
+              model,
+              available: (variant) => PublicCommerceProductProjection.fromJson(
+                _withSoldOutOffer(variant, offers),
+              ).purchasable,
+            )
+          else
+            row,
+      ];
+      return [
+        for (final card in cards)
+          card is Map
+              ? {
+                  ...Map<String, dynamic>.from(card),
+                  'total_count': cards.length,
+                }
+              : card,
+      ];
+    } catch (error) {
+      stderr.writeln('listing colors unavailable: $error');
+      return rows;
+    }
   }
 
   /// Active brands by id: the store's own and the shared catalog's

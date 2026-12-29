@@ -26,7 +26,8 @@ Component catalogPageDocument(CatalogPageModel page) => sitePage(
     if (page.categoryId != null) ...[
       _Hero(page),
       if (page.subcategories.isNotEmpty) _Subcategories(page),
-      if (page.landingLinks.isNotEmpty) _LandingLinks(page),
+      if (page.subcategories.isEmpty && page.landingLinks.isNotEmpty)
+        _LandingLinks(page),
     ],
     div(
       classes: 'wrap catalog',
@@ -110,7 +111,7 @@ class _Hero extends StatelessComponent {
         if (page.heroImage.isNotEmpty)
           img(
             src: page.heroImage,
-            alt: '',
+            alt: page.displayTitle,
             attributes: {'fetchpriority': 'high', 'decoding': 'async'},
           ),
         div(classes: 'wrap', [
@@ -156,6 +157,9 @@ class _Hero extends StatelessComponent {
   }
 }
 
+/// What a category divides into: its subcategories and, after them, its own
+/// pages for a measure or a brand. One row for both, so that a page of its own
+/// does not push the products down (2026-12-28).
 class _Subcategories extends StatelessComponent {
   const _Subcategories(this.page);
 
@@ -172,15 +176,22 @@ class _Subcategories extends StatelessComponent {
             li([
               a(href: child.path, [.text(child.label)]),
             ]),
+          for (final own in page.landingLinks)
+            li(
+              attributes: page.pickSection(WebsiteCatalogDraftSection.landings),
+              [
+                a(href: own.path, [.text(own.label)]),
+              ],
+            ),
         ]),
       ]),
     ],
   );
 }
 
-/// The category's pages for a measure or a brand, as links any crawler
-/// follows («Por aro: Aro 26 · Aro 27.5 · Aro 29 / 700c»); on one of them,
-/// the category first and the page itself marked.
+/// The pages for a measure or a brand of a category without subcategories,
+/// as links any crawler follows («Por aro: Aro 26 · Aro 27.5 · Aro 29 /
+/// 700c»); on one of them, the category first and the page itself marked.
 class _LandingLinks extends StatelessComponent {
   const _LandingLinks(this.page);
 

@@ -151,7 +151,7 @@ Component guideRows(List<GuideCard> cards) => ul(classes: 'guide-rows', [
             span(classes: 'guide-row-f', [
               img(
                 src: card.image,
-                alt: '',
+                alt: card.title,
                 loading: MediaLoading.lazy,
                 attributes: {'decoding': 'async'},
               ),

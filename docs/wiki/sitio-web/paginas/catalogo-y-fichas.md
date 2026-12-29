@@ -4,7 +4,7 @@ resumen: qué producto sale en la tienda y por qué, cómo se arman categorías,
 fuentes: [repositorio, google-search-central]
 archivos: [packages/vinabike_public_core/lib/public_store/models/public_size_guide.dart, lib/modules/inventory/models/product_size_guide.dart, lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [products, spec_facts, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-12-26
+revisado: 2026-12-28
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -673,7 +673,9 @@ página del editor:
   un filtro fijo, en `/productos/categoria/<categoría>/<página>`. Tiene su
   nombre en el enlace, dirección, título, texto, título y descripción en
   Google, «Que Google la muestre» y su propia guía. La categoría las enlaza
-  bajo su portada («Por aro: Aro 26 · Aro 29 / 700c»); en una de ellas, «Ver
+  bajo su portada («Por aro: Aro 26 · Aro 29 / 700c»), o a continuación de sus
+  subcategorías cuando las tiene, para no sumar otra franja sobre la lista
+  (2026-12-28, con 715IND en Componentes); en una de ellas, «Ver
   todo» vuelve a la categoría y el filtro fijo no se ofrece otra vez. Se
   agregan desde los valores reales de la lista (con cuántos productos tiene
   cada uno). **No se generan combinaciones**: cada página es una decisión del
@@ -1134,6 +1136,16 @@ la tienda» `[Dueño 2026-11-20]`.
   con la forma de un producto de la tienda y la misma regla las juzga
   (`get_public_sold_out_offers_v1` incluido): stock, plazo y precio son los
   de cada una `[Repo]`.
+- **En una lista corta, una tarjeta por color** (2026-12-28). Una categoría o la
+  página de una marca con cuatro modelos o menos (`publicShortListCards`)
+  muestra cada color con su foto, su precio y sus tallas («Negro · 3 tallas»), y
+  el total cuenta lo que se ve. Hoy lo usan Cuadros (de 1 a 3), Protectores (de
+  2 a 3), Manubrios y Válvula Tubeless (de 4 a 5) y la página de 715IND (de 4 a
+  7). Con un filtro del visitante, o en una página por medida, vuelve a una
+  tarjeta por modelo: otro color puede no tener esa medida. Los números de los
+  filtros siguen contando modelos. El mapa del sitio cuenta igual
+  (`publicListCardCount`), y por eso Cuadros llega a los tres que pide para
+  indexarse `[Repo]`.
 - **Cambiar de talla o color** (2026-11-21, dueño: «es como lento… hace un
   refresh medio raro… bastante lento con respecto a la competencia»). Cada
   elección recargaba la página entera: 1,2 a 1,4 s hasta el primer byte, sin

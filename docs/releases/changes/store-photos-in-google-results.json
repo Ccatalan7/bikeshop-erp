@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "store-photos-in-google-results",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/public_store/pages/product_catalog_page.dart",
+      "sha256": "7f27f648d11b23697079b8372c4c58d0e296b49765ab17e2968094b0360c0f42"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_image_thumbnail.dart",
+      "sha256": "3bc9c678af6da9afe1d264114517c4257d230b028b3a3d35767f2da88735f54b"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_product_model.dart",
+      "sha256": "7ee932c2ed7415ceef5cea16ba18bb65c1b5a339417caa83bc94fb0a3a11a6cb"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/storefront_logo_source.dart",
+      "sha256": "77d814d7f2c1ce89ee66006840cbce7d57bb1b271c347dcaa73fe8f4db07130b"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/seo/public_page_structured_data.dart",
+      "sha256": "80643228f161783858cd12b4dacd85fbd3e541b5862aaf9049662d3a85553104"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/seo/public_product_structured_data.dart",
+      "sha256": "c94e46f1a25f624ddde208570ce81fc4cc353d98ac94afb3a044d9a8fd3570ef"
+    },
+    {
+      "path": "scripts/generate_product_seo_snapshots.dart",
+      "sha256": "57e73a0b6b349448d2a8de01527537f7ae42624ded1f2665f03197acd60137c5"
+    },
+    {
+      "path": "scripts/generate_public_image_thumbnails.dart",
+      "sha256": "a95f3c3ce2b276b6cbf82049c2131b2635e319d923670bf399213fc4c1369733"
+    },
+    {
+      "path": "services/storefront_html/lib/src/catalog_page_model.dart",
+      "sha256": "06ca97c20ace96195f7dc1cb344790f66cd8df827be8a27cd67e576763aff3be"
+    },
+    {
+      "path": "services/storefront_html/lib/src/catalog_page_view.dart",
+      "sha256": "5edd253fae0d122eb2bb274143d4c95a5573528eae13753949af6d8e6581ac25"
+    },
+    {
+      "path": "services/storefront_html/lib/src/catalog_price_list_view.dart",
+      "sha256": "2228495c06fc624c2bcd07c5a32ff5580da8da13175bb95905715539b69669b8"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "6c94a85117582f7a7e0696de05270410069044e9ec38a03b9ef001e7fc487630"
+    },
+    {
+      "path": "services/storefront_html/lib/src/guide_page.dart",
+      "sha256": "94e41e9728cd66efd930cc635d1382cbf0c68106288907d1e1834df101d928c5"
+    },
+    {
+      "path": "services/storefront_html/lib/src/guides_index_model.dart",
+      "sha256": "4ad1f5770d005414c0144952fd10e033e3b02447ae1a836d714884b6a45d6237"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "e6d4a68d31acd0db587fa1ea7caab1e5ce5d4ff02952ad22db0f589cf04e60b2"
+    },
+    {
+      "path": "services/storefront_html/lib/src/mega_menu_view.dart",
+      "sha256": "4ab679f7b8a1f07428817c3e7365e303a476d5e965e235bec96f2efe5efbfb31"
+    },
+    {
+      "path": "services/storefront_html/lib/src/photos_script.dart",
+      "sha256": "7d0ec6174fafd32d6215ac24fafd263fd73caed4bdb52e5b3981e79a0e360de9"
+    },
+    {
+      "path": "services/storefront_html/lib/src/policy_page_model.dart",
+      "sha256": "b0a366ad8fac79aed647c6093364e9661d753f027779060b655ea9c04fcbd02a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/product_card.dart",
+      "sha256": "0d958f6b3787331af3dd908c82b813adc6f129ee9e9d32127b02f2c62b02f846"
+    },
+    {
+      "path": "services/storefront_html/lib/src/product_page_model.dart",
+      "sha256": "0fe6794e2b73a376fe8e857768033b3d4e530fdcd673382d4d70f93765d86ebc"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "08c3a291078c7b87424de8f5d5ad8173e7a4f2d5e988db33d7af4305edf50682"
+    },
+    {
+      "path": "services/storefront_html/lib/src/site_layout.dart",
+      "sha256": "884a156196fec0d99cecb537b5840282b59256e364b992ffa679f3f52e1242bc"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "f0953b9953052517220efd83c99a6b9ac7b39eb6f3762f16577985b053039dc1"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_shell.dart",
+      "sha256": "6ba52eee1222ce8c06b60d4324cbac30651e58fb5139dcfa17c01c26ea15c160"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_category_grid_view.dart",
+      "sha256": "78cb94cd218fc90451e86d0cdd6d23524b3db5756d514cf7df7ece9ac38b457b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_products_view.dart",
+      "sha256": "b752848a900940d9dea33c8b17fdaf3fccbf9fb458483e7f1340e6635448f7cd"
+    }
+  ]
+}

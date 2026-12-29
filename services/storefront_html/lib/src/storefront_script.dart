@@ -1186,6 +1186,7 @@ const storefrontScript = r'''
     return levelsLoad;
   }
   function openLevel(level) {
+    if (window.vinabikeMenuPhotos) window.vinabikeMenuPhotos(level);
     level.classList.add('on');
     var first = level.querySelector('[data-pm-back]');
     if (first) first.focus({ preventScroll: true });

@@ -2407,9 +2407,25 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
     return path.where((node) => node.isPublished).toList(growable: false);
   }
 
+  /// The published subcategories with products, as the row under the portada
+  /// links them; none on a page for a measure or a brand.
+  List<_CategoryNode> _subcategoriesInRow(
+    WebsiteCatalogPresentation presentation,
+    _CategoryNode category,
+  ) =>
+      _landing != null || !presentation.showSubcategories
+          ? const []
+          : [
+              for (final child in category.children)
+                if (child.isPublished &&
+                    _countProductsInCategoryTree(child) > 0)
+                  child,
+            ];
+
   /// The category's pages for a measure or a brand, as links under its
   /// portada (on one of them, the category first and that page marked), as
-  /// the HTML catalog draws them. On the canvas the row is a section.
+  /// the HTML catalog draws them. On the canvas the row is a section. After
+  /// its subcategories when it has them: they are in that row.
   Widget _buildLandingLinks({required bool compact}) {
     final selectedId = _selectedCategoryId;
     if (selectedId == null ||
@@ -2420,6 +2436,11 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
     final presentation = _shownPresentationForCategory(selectedId);
     final saved = _savedPresentationForCategory(selectedId);
     if (presentation == null || saved == null) return const SizedBox.shrink();
+    final category = _allCategoriesById[selectedId];
+    if (category != null &&
+        _subcategoriesInRow(presentation, category).isNotEmpty) {
+      return const SizedBox.shrink();
+    }
     final landing = _landing;
     final onCanvas = _canvasEditing != null;
     final shown = [
@@ -2564,14 +2585,8 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
     final imageUrl = presentation.heroImageUrl.isNotEmpty
         ? presentation.heroImageUrl
         : category.imageUrl;
-    final visibleChildren = landing != null
-        ? const <_CategoryNode>[]
-        : category.children
-            .where(
-              (child) =>
-                  child.isPublished && _countProductsInCategoryTree(child) > 0,
-            )
-            .toList(growable: false);
+    final subcategories = _subcategoriesInRow(presentation, category);
+    final saved = _savedPresentationForCategory(category.id);
     final editing = _canvasEditing;
     return _canvasSection(
       // A measure's portada is that page's, edited among the category's
@@ -2594,18 +2609,36 @@ class _ProductCatalogPageState extends State<ProductCatalogPage>
         // it replaces the generic title instead of creating a separate white
         // row.
         breadcrumbs: const [],
-        subcategories: visibleChildren
-            .map(
-              (child) => CatalogCollectionNavigationItem(
-                id: child.id,
-                label: child.name,
-                // On the canvas a tap chooses the portada, as on any
-                // section; the subcategories open in Ver como cliente.
-                onTap: editing == null ? () => _selectCategory(child.id) : null,
-                href: _publicCategoryHref(child.id),
-              ),
-            )
-            .toList(growable: false),
+        subcategories: [
+          for (final child in subcategories)
+            CatalogCollectionNavigationItem(
+              id: child.id,
+              label: child.name,
+              // On the canvas a tap chooses the portada, as on any
+              // section; the subcategories open in Ver como cliente.
+              onTap: editing == null ? () => _selectCategory(child.id) : null,
+              href: _publicCategoryHref(child.id),
+            ),
+          if (subcategories.isNotEmpty && saved != null)
+            for (final own in presentation.landings)
+              if (_landingHasProducts(own))
+                CatalogCollectionNavigationItem(
+                  id: 'landing-${own.slug}',
+                  label: own.label,
+                  onTap: editing == null
+                      ? () => _openCatalogPath(
+                            publicCategoryLandingPath(
+                              presentation: saved,
+                              landing: own,
+                            ),
+                          )
+                      : null,
+                  href: publicCategoryLandingPath(
+                    presentation: saved,
+                    landing: own,
+                  ),
+                ),
+        ],
       ),
     );
   }

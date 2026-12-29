@@ -38,3 +38,17 @@ String storefrontFirstLogoSource({
       ? 'assets/$storefrontBundledLogoAsset'
       : '';
 }
+
+/// Si [url] es el archivo de un logo y no una foto. Los servicios del taller
+/// llevan el logo del local a falta de una foto propia (52 de 53 el
+/// 2026-12-28), y un logo no representa a una página en un resultado de
+/// Google ni en un enlace compartido.
+bool isStorefrontLogoFile(String url) {
+  final segments = Uri.tryParse(url.trim())?.pathSegments ?? const <String>[];
+  return segments.isNotEmpty && _logoFile.hasMatch(segments.last);
+}
+
+final RegExp _logoFile = RegExp(
+  r'(^|[^a-z])logo([^a-z]|$)',
+  caseSensitive: false,
+);

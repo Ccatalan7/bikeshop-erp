@@ -15,6 +15,7 @@ import 'package:vinabike_public_core/public_store/models/public_payment_claims.d
 import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 import 'package:vinabike_public_core/public_store/seo/public_business_identity.dart';
 import 'package:vinabike_public_core/public_store/seo/public_business_structured_data.dart';
+import 'package:vinabike_public_core/public_store/seo/public_page_structured_data.dart';
 import 'package:vinabike_public_core/public_store/seo/public_product_structured_data.dart';
 import 'package:vinabike_public_core/public_store/utils/social_url.dart';
 import 'package:vinabike_public_core/shared/models/public_product_visibility_policy.dart';
@@ -77,6 +78,12 @@ class PageMeta {
   final String canonicalUrl;
   final bool indexable;
   final String ogType;
+
+  /// The photo of what this page is about: the product's, a category's hero
+  /// or first product, the one the editor gave it. A shared link shows it and
+  /// Google is told it is the page's (`withPublicPagePhoto`): one owner, so
+  /// the two never differ. Empty on a page without one: a shared link then
+  /// shows the site's ([StorefrontShell.shareImage]) and Google chooses.
   final String imageUrl;
   final ({String src, String? srcset, String? sizes})? preloadImage;
 
@@ -224,6 +231,7 @@ Component sitePage({
     menus: menus,
   );
   final business = _businessNode(context);
+  final shareImage = meta.imageUrl.isNotEmpty ? meta.imageUrl : s.shareImage;
   return Document(
     lang: 'es-CL',
     // No <base>: it would turn in-page anchors into links to the home.
@@ -288,11 +296,11 @@ Component sitePage({
       _property('og:description', meta.description),
       _property('og:site_name', s.storeName),
       _property('og:locale', 'es_CL'),
-      if (meta.imageUrl.isNotEmpty) _property('og:image', meta.imageUrl),
+      if (shareImage.isNotEmpty) _property('og:image', shareImage),
       _name('twitter:card', 'summary_large_image'),
       _name('twitter:title', meta.title),
       _name('twitter:description', meta.description),
-      if (meta.imageUrl.isNotEmpty) _name('twitter:image', meta.imageUrl),
+      if (shareImage.isNotEmpty) _name('twitter:image', shareImage),
       if (meta.preloadHeadingFont)
         _preload(storefrontLatinFontUrl(_fontFile(s.headingFont)), 'font'),
       if (meta.preloadImage case final image?)
@@ -353,7 +361,15 @@ Component sitePage({
         if (meta.styles.isNotEmpty)
           Component.element(tag: 'style', children: [RawText(meta.styles)]),
       ],
-      for (final data in [business, ...meta.structuredData])
+      for (final data in [
+        business,
+        ...withPublicPagePhoto(
+          meta.structuredData,
+          pageUrl: meta.canonicalUrl,
+          pageName: meta.title,
+          photoUrl: meta.imageUrl,
+        ),
+      ])
         // Escaped by the shared encoder: no «<» can close the script.
         script(
           attributes: {'type': 'application/ld+json'},

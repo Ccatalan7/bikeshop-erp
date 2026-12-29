@@ -13,14 +13,13 @@
 /// Without JavaScript the photos are the browser's own lazy ones. The
 /// editor's page, where they are being changed, has neither
 /// (`data-editing`).
+///
+/// The menus' photos and logos are the exception (`menuPhoto`): they have no
+/// address until the visitor reaches for the header, in the editor too.
 const photosScript = r'''
 (function () {
-  if (document.body.dataset.editing) return;
-  var photos = [].filter.call(document.images, function (img) {
-    // A carousel readies its own slides.
-    return img.loading === 'lazy' && !img.complete && !img.closest('[data-car]');
-  });
-  photos.forEach(function (img) {
+  var editing = document.body.dataset.editing;
+  function softly(img) {
     function here(event) {
       img.classList.remove('ph-wait');
       if (event.type === 'load') img.classList.add('ph-in');
@@ -28,7 +27,34 @@ const photosScript = r'''
     img.classList.add('ph-wait');
     img.addEventListener('load', here, { once: true });
     img.addEventListener('error', here, { once: true });
+  }
+
+  // The menus' photos get their address when the pointer or the focus first
+  // comes to the header, a moment before a panel opens; a panel or a level
+  // that opens any other way asks for its own.
+  function menuPhotos(root) {
+    [].forEach.call(root.querySelectorAll('img[data-src]'), function (img) {
+      if (!editing) softly(img);
+      if (img.dataset.srcset) {
+        img.srcset = img.dataset.srcset;
+        img.removeAttribute('data-srcset');
+      }
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+    });
+  }
+  window.vinabikeMenuPhotos = menuPhotos;
+  var header = document.querySelector('header.top');
+  if (header) ['pointerenter', 'focusin'].forEach(function (type) {
+    header.addEventListener(type, function () { menuPhotos(header); }, { once: true });
   });
+
+  if (editing) return;
+  var photos = [].filter.call(document.images, function (img) {
+    // A carousel readies its own slides.
+    return img.loading === 'lazy' && !img.complete && !img.closest('[data-car]');
+  });
+  photos.forEach(softly);
 
   var net = navigator.connection || {};
   if (net.saveData || /2g|3g/.test(net.effectiveType || '')) return;
@@ -64,13 +90,6 @@ const photosScript = r'''
   function start() { idle(bring); }
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start);
-
-  // The menus' photos, when the pointer first comes to the header: the
-  // panel opens a moment later.
-  var header = document.querySelector('header.top');
-  if (header) header.addEventListener('pointerenter', function () {
-    [].forEach.call(header.querySelectorAll('.mega-photo'), function (img) { img.loading = 'eager'; });
-  }, { once: true });
 })();
 ''';
 

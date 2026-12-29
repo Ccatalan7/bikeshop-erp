@@ -63,6 +63,8 @@ class ProductCard extends StatelessComponent {
     // directamente que es a pedido»); its page says the dispatch time.
     final purchasable = commerce.purchasable;
     final variantsLabel = model?.label ?? '';
+    final modelName = model?.name.trim() ?? '';
+    final name = modelName.isEmpty ? commerce.title : modelName;
     return li(
       classes: [
         'card',
@@ -74,8 +76,14 @@ class ProductCard extends StatelessComponent {
           div(classes: 'shot', [
             if (image != null)
               img(
-                src: copies?.smallestUrl ?? image,
-                alt: '',
+                // The photo itself, as its product's page, a shared link and
+                // the sitemap give it, and its name: what Google reads. A
+                // browser takes one of the copies below and never asks for
+                // it. Until 2026-12-28 the card gave Google its smallest
+                // copy, another address, without a name, and a category
+                // showed one photo in the results or none.
+                src: image,
+                alt: modelName.isEmpty ? name : model!.photoName,
                 width: 400,
                 height: 400,
                 loading: eager ? null : MediaLoading.lazy,
@@ -105,13 +113,7 @@ class ProductCard extends StatelessComponent {
           div(classes: 'info', [
             // Its line is kept without a brand, so a row of cards lines up.
             span(classes: 'maker', [.text(hasBrand ? commerce.brand : '')]),
-            span(classes: 'name', [
-              .text(
-                (model?.name.trim().isNotEmpty ?? false)
-                    ? model!.name.trim()
-                    : commerce.title,
-              ),
-            ]),
+            span(classes: 'name', [.text(name)]),
             if (variantsLabel.isNotEmpty)
               span(classes: 'model-vars', [.text(variantsLabel)]),
             span(classes: 'row', [

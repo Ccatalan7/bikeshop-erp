@@ -178,7 +178,8 @@ class CategoryGridView extends StatelessComponent {
     final href = context.publicHref(categoryCardHref(card)) ?? '/productos';
     final image = card['imageUrl']?.toString().trim() ?? '';
     final contain = image.isNotEmpty && card['imageFit'] == 'contain';
-    final alt = (card['altText'] ?? '').toString().trim();
+    final altText = (card['altText'] ?? '').toString().trim();
+    final alt = altText.isEmpty ? title : altText;
     final fx = (numberValue(card['focalPointX']) ?? 0.5).clamp(0.0, 1.0);
     final fy = (numberValue(card['focalPointY']) ?? 0.5).clamp(0.0, 1.0);
     // Only a card the author drew has a photo of its own to work, and a
@@ -262,7 +263,7 @@ class CategoryGridView extends StatelessComponent {
           img(
             classes: 'cat-bg',
             src: image,
-            alt: '',
+            alt: alt,
             loading: MediaLoading.lazy,
             attributes: {
               'decoding': 'async',

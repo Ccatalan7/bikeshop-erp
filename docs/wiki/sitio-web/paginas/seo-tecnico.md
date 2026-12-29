@@ -4,7 +4,7 @@ resumen: cómo lee Google una tienda hecha en Flutter, qué hace Viñabike para 
 fuentes: [google-search-central, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/site_layout.dart, services/storefront_html/lib/src/catalog_page_model.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, lib/public_store/services/crawler_semantics.dart, lib/public_store/widgets/public_link_semantics.dart, lib/modules/website/services/website_seo_center_service.dart, lib/modules/website/pages/seo_settings_page.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart]
 tablas: [website_settings, website_pages, products, product_categories]
-revisado: 2026-12-11
+revisado: 2026-12-28
 ---
 
 # SEO técnico
@@ -160,7 +160,8 @@ No ve Search Console hasta reconectar la cuenta Google con el permiso
   `max-image-preview:large` desde el 2026-10-08 (sin esa regla el tamaño de la
   vista previa lo decide Google) y la categoría sin foto propia usa la de su
   primer producto como `og:image`, que también es la vista previa del enlace
-  en WhatsApp.
+  en WhatsApp. Por qué casi no salían y qué cambió: [la foto al lado del
+  resultado](#la-foto-al-lado-del-resultado-2026-12-28).
 - El fragmento de una categoría lo arma Google con lo visible: el de Belda son
   nombres y precios de sus productos.
 - **Fichas de comercio por marcado** (informe «Merchant listings»): la otra
@@ -183,6 +184,62 @@ No ve Search Console hasta reconectar la cuenta Google con el permiso
   y volver a leer portada, frenos y cámaras; el sitemap se reenvió (lo había
   leído el 7-oct con 1.315 URL; hoy tiene ~1.397). Cadenas, cassette y ruedas
   ya estaban indexadas. La cuota es de unas 10 por día `[Consola 2026-10-08]`.
+
+### La foto al lado del resultado (2026-12-28)
+
+El dueño vio en Google a otra tienda con tres fotos y su rango de precios donde
+la ficha nuestra salía sólo con texto: «se ve mucho mejor y más profesional»
+`[Dueño 2026-12-28]`.
+
+**Cómo estábamos** `[Consola 2026-12-28]`, con las mismas seis búsquedas
+(`site:` y «cuadro enduro 715», «horquilla», «casco», «neumatico 29», «cadena
+kmc», o sólo el dominio): 18 de nuestros 45 resultados con foto (40 %) y ninguna
+tira de varias; la otra tienda, 34 de 45 (76 %) y cuatro tiras. En Google
+Imágenes, 34 fotos de 31 categorías. Search Console, tipo «Imagen»: 20 clics y
+4.110 apariciones en 16 meses, posición 31; en 3 meses, 15 y 3.150.
+
+**Qué lo impedía:**
+
+1. En los listados la foto no decía qué era ni cuál era: `alt` vacío y la
+   dirección de la copia de 400 px, después de 23 imágenes del menú y de los
+   logos. Google pide **una sola dirección por foto en todo el sitio**, dice que
+   el `alt` es lo que más pesa para entenderla y lee el `src`, no el `srcset`
+   `[GSC]`.
+2. En las fichas, que Google no las había vuelto a leer: de las leídas antes del
+   2-dic, 0 de 17 con foto; de las leídas después, 23 de 37 `[Consola 2026-12-28]`.
+   Que dos tallas compartan la foto no lo impide.
+3. Ninguna página decía cuál era la suya, y portada, contacto, guías y servicios
+   se representaban con el logo, que Google descarta para esto `[GSC]`.
+4. Cuadros decía `noindex` (un solo modelo) y la marca 715IND no tenía página.
+
+**Lo que no era.** Supabase Storage entrega cada archivo con `x-robots-tag:
+none`, y ésa fue la primera explicación. Las 15 fotos nuestras que ya salían en
+Google traían la misma cabecera. Igual se quitó, porque contradice lo que Google
+documenta y no cuesta nada ([rendimiento](rendimiento.md#imágenes)); por sí sola
+no explica nada.
+
+**Lo que quedó** `[Repo]`:
+
+- **Una foto por página, dicha una vez** (`PageMeta.imageUrl`): sale en
+  `og:image`, en `twitter:image` y como `primaryImageOfPage` del nodo de la
+  página ([datos estructurados](datos-estructurados.md)). La de una ficha es la
+  suya; la de una categoría o una marca, la primera de su lista con 600 px o más
+  por lado, que no sea un logo ni una franja. Contacto, Nosotros, `/servicios` y
+  los servicios que sólo tienen el logo usan **la foto del negocio**: Ajustes
+  del sitio › Buscadores › «Foto al compartir» (`seo_og_image`), que desde ese
+  día es el frente del local. `/productos` y las guías sin foto no eligen: al
+  compartirlas va la del negocio, y Google escoge entre las suyas.
+- **En los listados**, `src` es la foto original y `alt` su nombre; el `srcset`
+  sigue bajando la copia justa, así que no pesa más.
+- **Las fotos del menú no tienen dirección** hasta que alguien llega al
+  encabezado: antes del contenido queda una imagen, el logo.
+- **Una lista corta muestra cada color** de sus modelos, y así Cuadros pasa de 1
+  tarjeta a 3 y se indexa ([catálogo](catalogo-y-fichas.md#modelos-con-tallas-y-colores-2026-11-20)).
+
+**Cómo se vuelve a medir:** las mismas búsquedas, sin sesión de resultados
+personalizados, contando los resultados con una imagen de 60 px o más. Google
+decide cuándo mostrarlas y cuáles; demora días o semanas desde que vuelve a leer
+cada página.
 
 ## Qué se busca de verdad (Search Console, 3 meses al 2026-10-06)
 

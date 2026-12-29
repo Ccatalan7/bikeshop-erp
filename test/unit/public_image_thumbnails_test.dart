@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
@@ -237,6 +239,88 @@ void main() {
     });
   });
 
+  group('a photo of ours that Google is asked not to show', () {
+    late _Storage storage;
+    late job.PhotoStorage api;
+    late String photo;
+
+    setUp(() async {
+      storage = await _Storage.open();
+      api = job.PhotoStorage(storage.url, 'llave');
+      photo = '${storage.url}/storage/v1/object/public/$_path';
+    });
+    tearDown(() async {
+      api.close();
+      await storage.close();
+    });
+
+    test('is told by its header', () {
+      expect(job.hidesFromGoogle('none'), isTrue);
+      expect(job.hidesFromGoogle('noindex, nofollow'), isTrue);
+      expect(job.hidesFromGoogle('googlebot-image: noindex'), isTrue);
+      expect(job.hidesFromGoogle('all'), isFalse);
+      expect(job.hidesFromGoogle(null), isFalse);
+    });
+
+    test('is stored again as it was, and open', () async {
+      final before = await api.signature(photo);
+      expect(before.hidden, isTrue);
+
+      await api.showInGoogle(photo);
+
+      expect(storage.stored, hasLength(1));
+      final (:path, :headers, :bytes) = storage.stored.single;
+      expect(path, '/storage/v1/object/$_path');
+      expect(bytes, storage.bytes);
+      expect(headers['x-upsert'], 'true');
+      expect(headers['x-robots-tag'], 'all');
+      expect(headers['content-type'], 'image/jpeg');
+      expect(headers['cache-control'], 'max-age=3600');
+      expect(
+        jsonDecode(utf8.decode(base64Decode(headers['x-metadata']!))),
+        {'original_file_name': 'Año nuevo.jpg'},
+      );
+
+      final after = await api.signature(photo);
+      expect(after.hidden, isFalse);
+      // Its copies are still those of this photo.
+      expect(after.value, before.value);
+    });
+
+    test('is left alone when only the network in front says so', () async {
+      storage.robots = 'all';
+      expect((await api.signature(photo)).hidden, isTrue);
+      await api.showInGoogle(photo);
+      expect(storage.stored, isEmpty);
+      expect((await api.signature(photo)).hidden, isFalse);
+    });
+
+    test('is never written with bytes that are not the stored ones', () async {
+      storage.served = Uint8List.fromList([9, 9, 9]);
+      await expectLater(api.showInGoogle(photo), throwsStateError);
+      expect(storage.stored, isEmpty);
+    });
+
+    test('a new copy is stored open', () async {
+      await api.upload('public/thumbs/a-400.webp', Uint8List.fromList([1]));
+      final (:path, :headers, bytes: _) = storage.stored.single;
+      expect(
+          path, '/storage/v1/object/vinabike-assets/public/thumbs/a-400.webp');
+      expect(headers['x-robots-tag'], 'all');
+      expect(headers['content-type'], 'image/webp');
+      expect(headers['cache-control'], 'max-age=31536000');
+    });
+
+    test('one kept elsewhere is only asked what it is', () async {
+      final other = await _Storage.open();
+      addTearDown(other.close);
+      final signature =
+          await api.signature('${other.url}/storage/v1/object/public/$_path');
+      expect(signature.hidden, isFalse);
+      expect(other.asked, ['HEAD']);
+    });
+  });
+
   group('the record the storefront reads', () {
     test('offers the copies, then the photo at its own width', () {
       final thumbnail = PublicImageThumbnail.fromRow({
@@ -328,4 +412,90 @@ void main() {
       );
     });
   });
+}
+
+/// As a photo's address names it.
+const _path = 'vinabike-assets/website-images/Foto%20del%20local.jpeg';
+
+/// Our storage with one photo in it, answering as the real one does.
+class _Storage {
+  _Storage._(this._server) {
+    _server.listen(_answer);
+  }
+
+  static Future<_Storage> open() async =>
+      _Storage._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+
+  final HttpServer _server;
+  final Uint8List bytes =
+      Uint8List.fromList(List.generate(900, (i) => i % 251));
+
+  /// What the storage says of the photo, what the network in front repeats
+  /// until it is told to ask again, and the bytes it gives.
+  String robots = 'none';
+  String repeated = 'none';
+  Uint8List? served;
+
+  final List<String> asked = [];
+  final List<({String path, Map<String, String> headers, Uint8List bytes})>
+      stored = [];
+
+  String get url => 'http://${_server.address.host}:${_server.port}';
+
+  Future<void> close() => _server.close(force: true);
+
+  Future<void> _answer(HttpRequest request) async {
+    const objects = '/storage/v1/object/';
+    final path = request.uri.path;
+    final response = request.response;
+    asked.add(request.method);
+    if (request.method == 'POST') {
+      final body = BytesBuilder();
+      await request.forEach(body.add);
+      final headers = <String, String>{};
+      request.headers.forEach((name, all) => headers[name] = all.join(','));
+      stored.add((path: path, headers: headers, bytes: body.takeBytes()));
+      robots = headers['x-robots-tag'] ?? 'none';
+      response.write('{}');
+    } else if (request.method == 'DELETE') {
+      expect(path, '/storage/v1/cdn/$_path');
+      repeated = robots;
+      response.write('{"message":"success"}');
+    } else if (path == '${objects}info/$_path') {
+      response.write(
+        jsonEncode({
+          'version': 'v1',
+          'content_type': 'image/jpeg',
+          'cache_control': 'max-age=3600',
+          'etag': '"${md5.convert(bytes)}"',
+          'metadata': {'original_file_name': 'Año nuevo.jpg'},
+        }),
+      );
+    } else {
+      final open = path == '${objects}public/$_path';
+      expect(open || path == '${objects}authenticated/$_path', isTrue);
+      final body = open ? bytes : served ?? bytes;
+      final first = request.headers.value('range') == 'bytes=0-0';
+      response.headers
+        ..set('content-type', 'image/jpeg')
+        ..set('etag', '"${md5.convert(bytes)}"')
+        ..set(
+          'x-robots-tag',
+          request.method == 'HEAD'
+              ? 'none'
+              : open
+                  ? repeated
+                  : robots,
+        );
+      if (first) {
+        response
+          ..statusCode = 206
+          ..headers.set('content-range', 'bytes 0-0/${body.length}');
+      }
+      if (request.method != 'HEAD') {
+        response.add(first ? body.sublist(0, 1) : body);
+      }
+    }
+    await response.close();
+  }
 }

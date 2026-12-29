@@ -8,6 +8,7 @@ import 'package:vinabike_public_core/public_store/models/public_commerce_product
 import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_brand_names.dart';
+import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 import 'package:vinabike_public_core/public_store/seo/public_catalog_seo.dart';
 import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
@@ -534,7 +535,17 @@ class CatalogPageModel {
     id: id,
     label: shell.categoryName(id),
     path: shell.categoryPath(id, services: services),
-    count: countOf(id),
+    // The filters count models; a short list shows each of their colors
+    // ([CatalogRequest.eachColor]), and its own number is what it shows. Not
+    // beside numbers it has to add up with: its subcategories', or those of
+    // one brand.
+    count:
+        id == categoryId &&
+            landing == null &&
+            total > countOf(id) &&
+            visibleChildren(id).isEmpty
+        ? total
+        : countOf(id),
   );
 
   /// Each published category from the top to the current one.
@@ -782,12 +793,24 @@ class CatalogPageModel {
           );
     // The editor's social image, else the hero's; a category without either
     // shows its first photographed product, so a shared link and Google's
-    // result carry a picture of what is sold there (2026-10-08).
+    // result carry a picture of what is sold there (2026-10-08): the first
+    // one sharp enough to stand for a page, else the first. The workshop's
+    // services are represented by the shop; `/productos`, which is
+    // everything, by none: Google chooses among its photos.
+    final photographed = [
+      if (categoryId != null)
+        for (final product in products)
+          if (product.commerce.imageUrls.firstOrNull case final url?
+              when !isStorefrontLogoFile(url))
+            (url: url, sharp: product.thumbnail?.standsForAPage ?? false),
+    ];
     final image = [
       presentation.socialImageUrl.trim(),
       heroImage,
-      if (categoryId != null)
-        for (final product in products) ...product.commerce.imageUrls.take(1),
+      for (final photo in photographed)
+        if (photo.sharp) photo.url,
+      for (final photo in photographed) photo.url,
+      if (services) shell.businessPhoto,
     ].firstWhere((url) => url.isNotEmpty, orElse: () => '');
     // A price list is one page with every service: Google gets them all.
     final listed = priceList != null
@@ -965,4 +988,14 @@ CatalogRequest catalogRequestFor({
   sortBy: query.sort.storageValue,
   limit: query.pageSize,
   offset: (query.page - 1) * query.pageSize,
+  // A short list shows each color of its models, unless something was asked
+  // of it: a visitor's filter, or a page for a measure, which a model's other
+  // colors may not have. How it is ordered and paged asks for nothing.
+  eachColor:
+      categoryId != null &&
+      !services &&
+      (landing?.specFilters.isEmpty ?? true) &&
+      query.toQueryParameters().keys.every(
+        const {'sort', 'page', 'page_size'}.contains,
+      ),
 );

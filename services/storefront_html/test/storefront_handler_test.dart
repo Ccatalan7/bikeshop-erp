@@ -4853,7 +4853,11 @@ void main() {
         );
         // Its neighbor's card and the small one of the question.
         final card = image(html, 'h912');
-        expect(card, contains('src="https://example.invalid/h912-400.webp"'));
+        expect(card, contains(' src="$other"'));
+        expect(
+          card,
+          contains('srcset="https://example.invalid/h912-400.webp 400w, '),
+        );
         expect(card, contains('sizes="(max-width: 867px) calc(40vw - 15px), '));
         expect(
           html,
@@ -4919,7 +4923,10 @@ void main() {
       const srcset =
           'https://example.invalid/t-400.jpg 400w, '
           'https://example.invalid/t-800.jpg 800w, $photo 1200w';
-      expect(card, contains('src="https://example.invalid/t-400.jpg"'));
+      // The photo itself and its name are for Google; the browser takes the
+      // copies.
+      expect(card, contains(' src="$photo"'));
+      expect(card, contains('alt="Horquilla Suntour 29 Auron 35"'));
       expect(card, contains('srcset="$srcset"'));
       expect(
         card,
@@ -4946,6 +4953,317 @@ void main() {
       ).firstMatch(html)!.group(0)!;
       expect(card, contains('src="$photo"'));
       expect(card, isNot(contains('srcset')));
+    });
+  });
+
+  // 2026-12-28, the owner, on a search where another store's collection came
+  // up with three photos and ours with none: «se puede hacer que nuestras
+  // busquedas igual muestren el preview de las fotos?». Google had one photo
+  // of each of our categories: the cards gave it a copy without a name, after
+  // 23 photos of the menu.
+  group('the photos a page gives Google', () {
+    const shopPhoto = 'https://example.invalid/local.jpg';
+    const logo = 'https://example.invalid/shared/tienda_logo.png';
+
+    Map<String, dynamic> shell() => _shell()
+      ..['settings'] = {
+        ...(_shell()['settings'] as Map),
+        'seo_og_image': shopPhoto,
+      };
+
+    /// A listed product: its photo and how large it is.
+    ({Map<String, dynamic> row, Map<String, dynamic> copies}) listed(
+      int number, {
+      required String name,
+      int width = 1200,
+      int height = 1200,
+      Map<String, dynamic> more = const {},
+    }) => (
+      row: {
+        ..._product(name: name, sku: 'P$number'),
+        'id': '6f1d2a3e-0000-4000-8000-00000000000$number',
+        'image_urls': ['https://example.invalid/p$number.jpg'],
+        'total_count': 3,
+        ...more,
+      },
+      copies: {
+        'source_url': 'https://example.invalid/p$number.jpg',
+        'source_width': width,
+        'source_height': height,
+        'variants': [
+          {
+            'width': 100,
+            'height': 100,
+            'url': 'https://example.invalid/copia-$number.webp',
+          },
+        ],
+      },
+    );
+
+    List<Map<String, dynamic>> nodes(String html) => [
+      for (final match in RegExp(
+        r'<script type="application/ld\+json">(.*?)</script>',
+        dotAll: true,
+      ).allMatches(html))
+        ...((jsonDecode(match.group(1)!) as Map<String, dynamic>)['@graph']
+                    as List? ??
+                [jsonDecode(match.group(1)!)])
+            .cast<Map<String, dynamic>>(),
+    ];
+
+    /// What a shared link shows, and what Google is told is the page's photo.
+    ({String? shared, List<Object?> told}) photoOf(String html) => (
+      shared: RegExp(
+        r'<meta property="og:image" content="([^"]*)"',
+      ).firstMatch(html)?.group(1),
+      told: [
+        for (final node in nodes(html))
+          if (node.containsKey('primaryImageOfPage'))
+            node['primaryImageOfPage'],
+      ],
+    );
+
+    test('a listing gives each photo by its own address and its name, and '
+        'none of the menus\'', () async {
+      final group = listed(
+        3,
+        name: 'Cuadro Azul Talla S2',
+        more: {
+          'model_id': 'model-3',
+          'model_name': 'Cuadro Enduro 29',
+          'model_summary': {
+            'variants': 4,
+            'axes': [
+              {'name': 'Color', 'count': 2},
+            ],
+          },
+        },
+      );
+      // One color of a model, on a short list: its photo is of that color.
+      final color = listed(
+        4,
+        name: 'Rodillera Negra Talla M',
+        more: {
+          'model_id': 'model-4',
+          'model_name': 'Rodillera 5.0',
+          'model_summary': {
+            'variants': 2,
+            'color': 'Negra',
+            'axes': [
+              {'name': 'Talla', 'count': 2},
+            ],
+          },
+        },
+      );
+      final cards = [
+        listed(1, name: 'Horquilla Aire 29'),
+        listed(2, name: 'Horquilla Resorte 26'),
+        group,
+        color,
+      ];
+      const brand = '0b5f2a54-6f43-4b8e-9d55-2f1f0c1d2e3a';
+      final withMenu = shell()
+        ..['navigation'] = [
+          for (final (id, parent, type, value) in [
+            ('n1', null, 'page', ''),
+            ('n2', 'n1', 'brand', brand),
+          ])
+            {
+              'id': id,
+              'menu_location': 'header',
+              'parent_id': ?parent,
+              'label': 'Marcas',
+              'link_type': type,
+              'link_value': value,
+              'order_index': 1,
+              if (parent == null) 'css_class': 'megamenu',
+            },
+        ]
+        ..['brands'] = [
+          {
+            'id': brand,
+            'name': 'Shimano',
+            'logo_url': 'https://example.invalid/marca.png',
+          },
+        ];
+      final html = await (await _get(
+        _FakeReads(
+          shell: withMenu,
+          products: [for (final card in cards) card.row],
+          thumbnails: [for (final card in cards) card.copies],
+        ),
+        '/productos/categoria/horquillas',
+      )).readAsString();
+      final content = html.indexOf('<main');
+      expect(html.indexOf('https://example.invalid/marca.png'), isPositive);
+      expect(
+        html.substring(0, content),
+        isNot(matches(RegExp(r'<img[^>]*\ssrc="https'))),
+        reason: 'only the store\'s logo comes before the content',
+      );
+      final photos = [
+        for (final match in RegExp(
+          '<img[^>]*>',
+        ).allMatches(html.substring(content, html.indexOf('</main>'))))
+          (
+            src: RegExp(r'\ssrc="([^"]*)"').firstMatch(match[0]!)?.group(1),
+            alt: RegExp(r'\salt="([^"]*)"').firstMatch(match[0]!)?.group(1),
+          ),
+      ];
+      expect(photos, [
+        (src: 'https://example.invalid/p1.jpg', alt: 'Horquilla Aire 29'),
+        (src: 'https://example.invalid/p2.jpg', alt: 'Horquilla Resorte 26'),
+        (src: 'https://example.invalid/p3.jpg', alt: 'Cuadro Enduro 29'),
+        (src: 'https://example.invalid/p4.jpg', alt: 'Rodillera 5.0 Negra'),
+      ]);
+      expect(html, contains('<span class="name">Rodillera 5.0</span>'));
+      expect(
+        html,
+        contains('<span class="model-vars">Negra · 2 tallas</span>'),
+      );
+    });
+
+    test('the page\'s photo is one: a shared link shows the one Google is '
+        'told', () async {
+      final product = photoOf(
+        await (await _get(
+          _FakeReads(shell: shell(), page: _page()),
+          _canonical(),
+        )).readAsString(),
+      );
+      expect(product.shared, 'https://example.invalid/h911.jpg');
+      expect(product.told, ['https://example.invalid/h911.jpg']);
+
+      // The pages about the business show the shop.
+      for (final (path, reads) in [
+        ('/_html/', _FakeReads(shell: shell(), homeRow: {'id': 'home'})),
+        (
+          '/contacto',
+          _FakeReads(
+            shell: shell(),
+            editorPages: const {
+              'contacto': {
+                'id': 'c',
+                'slug': 'contacto',
+                'title': 'Contacto',
+                'is_published': true,
+                'website_blocks': [
+                  {
+                    'id': 'b',
+                    'block_type': 'contact',
+                    'order_index': 0,
+                    'is_visible': true,
+                    'block_data': <String, dynamic>{},
+                  },
+                ],
+              },
+            },
+          ),
+        ),
+      ]) {
+        final photo = photoOf(await (await _get(reads, path)).readAsString());
+        expect(photo.shared, shopPhoto, reason: path);
+        expect(photo.told, [shopPhoto], reason: path);
+      }
+    });
+
+    test('a page without a photo of its own shares the site\'s and lets '
+        'Google choose', () async {
+      final photo = photoOf(
+        await (await _get(
+          _FakeReads(
+            shell: shell(),
+            products: [listed(1, name: 'Horquilla Aire 29').row],
+          ),
+          '/productos',
+        )).readAsString(),
+      );
+      expect(photo.shared, shopPhoto);
+      expect(photo.told, isEmpty);
+    });
+
+    test(
+      'the logo in the place of the shop\'s photo stands for no page',
+      () async {
+        const logo = 'https://example.invalid/123_Logo-tienda.png';
+        final site = shell();
+        final photo = photoOf(
+          await (await _get(
+            _FakeReads(
+              shell: {
+                ...site,
+                'settings': {
+                  ...(site['settings'] as Map).cast<String, dynamic>(),
+                  'seo_og_image': logo,
+                },
+              },
+            ),
+            '/',
+          )).readAsString(),
+        );
+        expect(photo.shared, logo);
+        expect(photo.told, isEmpty);
+      },
+    );
+
+    test('a category is represented by the first photo that stands a large '
+        'preview, not by a stamp nor a strip', () async {
+      final cards = [
+        listed(1, name: 'Llavero', width: 185, height: 185),
+        listed(2, name: 'Rayo', width: 2400, height: 640),
+        listed(3, name: 'Horquilla Aire 29', width: 1200, height: 900),
+      ];
+      final html = await (await _get(
+        _FakeReads(
+          shell: shell(),
+          products: [for (final card in cards) card.row],
+          thumbnails: [for (final card in cards) card.copies],
+        ),
+        '/productos/categoria/horquillas',
+      )).readAsString();
+      final photo = photoOf(html);
+      expect(photo.shared, 'https://example.invalid/p3.jpg');
+      expect(photo.told, ['https://example.invalid/p3.jpg']);
+      expect(
+        nodes(html).singleWhere(
+          (node) => node['@type'] == 'CollectionPage',
+        )['primaryImageOfPage'],
+        'https://example.invalid/p3.jpg',
+      );
+    });
+
+    test('a service that only has the store\'s logo is represented by the '
+        'shop', () async {
+      Future<String> service(String photo) async {
+        final row = {
+          ..._product(name: 'Ajuste de dirección', sku: 'S001'),
+          'product_type': 'service',
+          'track_stock': false,
+          'image_urls': [photo],
+        };
+        return (await _get(
+          _FakeReads(
+            shell: shell(),
+            page: _page(product: row),
+          ),
+          _canonical(row),
+        )).readAsString();
+      }
+
+      Object? imageOf(String html) => nodes(
+        html,
+      ).singleWhere((node) => node['@type'] == 'Service')['image'];
+
+      final html = await service(logo);
+      expect(photoOf(html).shared, shopPhoto);
+      expect(photoOf(html).told, [shopPhoto]);
+      expect(imageOf(html), [shopPhoto]);
+
+      // One with a photo of its own keeps it.
+      const own = 'https://example.invalid/direccion.jpg';
+      final withPhoto = await service(own);
+      expect(photoOf(withPhoto).shared, own);
+      expect(imageOf(withPhoto), [own]);
     });
   });
 
@@ -5289,7 +5607,8 @@ void main() {
         );
         final html = await response.readAsString();
 
-        expect(html, contains('src="https://example.invalid/c8-400.jpg"'));
+        expect(html, contains(' src="$optimized"'));
+        expect(html, contains('srcset="https://example.invalid/c8-400.jpg'));
         expect(html, contains('$optimized 1200w'));
         expect(html, isNot(contains(original)));
       },
@@ -5761,8 +6080,9 @@ void main() {
       expect(
         html,
         contains(
-          '<span class="guide-row-f"><img decoding="async" alt '
-          'loading="lazy" src="https://cdn.example/caliper.png"/></span>',
+          '<span class="guide-row-f"><img decoding="async" '
+          'alt="Frenos que no frenan" loading="lazy" '
+          'src="https://cdn.example/caliper.png"/></span>',
         ),
       );
       expect('guide-row-f">'.allMatches(html).length, 1);
@@ -9233,17 +9553,18 @@ void main() {
       // A leaf section opens its name and page, with nothing under them.
       expect(menu, contains('<p class="mega-title">Frenos</p>'));
       // The section's photo («Catálogo web»), shown with its section only.
+      // Its address waits for the visitor to reach for the menu: Google took
+      // the menu's photos for the page's (2026-12-28).
       expect(
         menu,
         contains(
-          '<img class="mega-photo" decoding="async" data-branch="n5" alt '
-          'loading="lazy" src="https://img.example/suspension.webp"/>',
+          '<img class="mega-photo" '
+          'data-src="https://img.example/suspension.webp" alt '
+          'decoding="async" data-branch="n5"/>',
         ),
       );
-      expect(
-        menu,
-        contains('class="mega-photo" decoding="async" data-branch="n7" hidden'),
-      );
+      expect(menu, contains('alt decoding="async" data-branch="n7" hidden/>'));
+      expect(menu, isNot(matches(RegExp(r'<img[^>]*\ssrc='))));
       // The help card answers by WhatsApp when the store has a number.
       expect(menu, contains('<p class="mega-help-t">'));
       expect(menu, contains('¿No sabes cuál calza?'));
@@ -9596,8 +9917,8 @@ void main() {
           RegExp(
             '<a class="mega-brand" href="/productos\\?brand=$shimano">'
             '\\s*<span class="mega-brand-logo" ${RegExp.escape(ground)}>'
-            r'\s*<img[^>]*'
-            r'src="https://img.example/shimano.webp"[^>]*>\s*</span>\s*'
+            r'\s*<img '
+            r'data-src="https://img.example/shimano.webp"[^>]*>\s*</span>\s*'
             r'<span class="mega-brand-name">Shimano</span>',
           ),
         ),
@@ -9640,7 +9961,7 @@ void main() {
             r'<div class="pm-brands">\s*'
             '<a class="pm-brand" href="/productos\\?brand=$shimano">'
             '\\s*<span class="pm-brand-logo" ${RegExp.escape(ground)}>'
-            r'\s*<img[^>]*src="https://img.example/shimano.webp"',
+            r'\s*<img data-src="https://img.example/shimano.webp"',
           ),
         ),
       );
@@ -9718,8 +10039,8 @@ void main() {
         html,
         matches(
           RegExp(
-            r'<span class="mega-brand-logo">\s*<img[^>]*'
-            r'src="javascript:alert\(1\)"',
+            r'<span class="mega-brand-logo">\s*<img '
+            r'data-src="javascript:alert\(1\)"',
           ),
         ),
       );
@@ -15483,6 +15804,7 @@ void main() {
           'range_min': 5,
           'range_max': 5,
         },
+        {'facet_key': 'category', 'value_id': _child, 'item_count': 3},
         {'facet_key': 'summary', 'item_count': 5},
       ],
     );
@@ -15630,6 +15952,39 @@ void main() {
       )).readAsString();
       expect(titled, contains('<span class="landings-label">Por rueda</span>'));
       expect(html, contains('"name":"¿Qué recorrido necesito?"'));
+    });
+
+    test('a category with subcategories links its pages after them, in one '
+        'row', () async {
+      final parent = WebsiteCatalogPresentation(
+        categoryId: _parent,
+        slug: 'componentes',
+        landings: forks().landings,
+      );
+      const own = '/productos/categoria/componentes/aro-29';
+      final html = await (await _get(
+        reads(parent),
+        '/productos/categoria/componentes',
+      )).readAsString();
+      final row = html.substring(html.indexOf('<nav class="subcats"'));
+      expect(
+        row.substring(0, row.indexOf('</nav>')),
+        allOf(contains('>Horquillas</a>'), contains('<a href="$own">Aro 29')),
+      );
+      expect(html, isNot(contains('class="landings"')));
+
+      // On the page itself the row leads back to its category.
+      final page = await (await _get(reads(parent), own)).readAsString();
+      expect(page, contains('class="landings"'));
+      expect(page, contains('>Ver todo</a>'));
+
+      // Without the subcategories in sight, its pages keep their row.
+      final alone = await (await _get(
+        reads(parent.copyWith(showSubcategories: false, ownLook: true)),
+        '/productos/categoria/componentes',
+      )).readAsString();
+      expect(alone, isNot(contains('<nav class="subcats"')));
+      expect(alone, contains('class="landings"'));
     });
 
     test(

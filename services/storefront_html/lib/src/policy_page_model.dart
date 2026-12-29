@@ -120,9 +120,9 @@ class PolicyPageModel {
                   'momento.',
         canonicalUrl: canonicalUrl,
         indexable: available,
-        imageUrl: configuredImage.isNotEmpty
-            ? configuredImage
-            : shell.setting('seo_og_image', shell.setting('logo_url')),
+        imageUrl: configuredImage.isEmpty && slug == 'nosotros'
+            ? shell.businessPhoto
+            : configuredImage,
         structuredData: [
           if (available)
             buildPublicPageStructuredData(

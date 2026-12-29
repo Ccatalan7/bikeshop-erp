@@ -487,8 +487,10 @@ Component productCard(
       if (image.isNotEmpty)
         img(
           classes: 'pcard-img',
-          src: copies?.smallestUrl ?? image,
-          alt: '',
+          // The photo itself and its name, as every card gives them to
+          // Google (`ProductCard`); the browser takes a copy.
+          src: image,
+          alt: name,
           loading: MediaLoading.lazy,
           attributes: {
             if (copies != null && copies.variants.isNotEmpty) ...{

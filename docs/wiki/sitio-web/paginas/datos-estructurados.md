@@ -4,7 +4,7 @@ resumen: qué declara cada tipo de página de vinabike.cl, de qué dueño sale c
 fuentes: [google-search-central, schema-org, repositorio]
 archivos: [packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, packages/vinabike_public_core/lib/public_store/seo/public_product_structured_data.dart, packages/vinabike_public_core/lib/public_store/seo/public_business_structured_data.dart, packages/vinabike_public_core/lib/public_store/models/public_business_hours.dart, lib/public_store/utils/structured_data.dart]
 tablas: [products, website_settings, spec_facts]
-revisado: 2026-10-09
+revisado: 2026-12-28
 ---
 
 # Datos estructurados (JSON-LD)
@@ -73,6 +73,15 @@ Lectura de la ficha técnica en el build: una llamada por producto, 8 a la vez,
 snapshot que dice menos que la página. Ese paso y todo el generador tardan
 ~120 s con 1.295 fichas `[Repo 2026-10-04]`.
 
+**Las fotos** (2026-12-28): el `ProductGroup` de un modelo lleva `image` con la
+de cada color, además de la de cada variante, que es la que Google lee `[GSC]`
+(la del grupo la admite schema.org `[SO]`), y toda página dice cuál la
+representa con `primaryImageOfPage` en su propio nodo (`WebPage`,
+`CollectionPage`…), que es donde Google lo pide `[GSC]`. La pone
+`withPublicPagePhoto` desde la misma foto que `og:image`: no hay una segunda
+fuente. Una página sin foto propia no declara ninguna
+([por qué](seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28)) `[Repo]`.
+
 ## El negocio
 
 El nodo tiene **dos escritores, cada propiedad uno** `[Repo]`:
@@ -86,7 +95,7 @@ El nodo tiene **dos escritores, cada propiedad uno** `[Repo]`:
 | Propiedad | Dueño |
 |---|---|
 | `logo` | el logo que pinta la tienda (`storefrontFirstLogoSource`: `logo_url` del sitio → logo del tenant → el empaquetado de Viñabike) |
-| `image` | `seo_og_image` |
+| `image` | `seo_og_image` («Foto al compartir»: desde el 2026-12-28, el frente del local y no el logo) |
 | `hasMap` | `seo_google_maps_url` (o sus alias) |
 | `openingHoursSpecification` | `business_hours_json` (ERP › «Horario del local»), leído por `parsePublicBusinessHours`, el mismo que usa `/contacto`; días con igual horario van juntos. Todavía sin los días cerrados del calendario del taller (`workshop_calendar_days`, R-48): agregarlos con `validFrom`/`validThrough` publica la tienda ([estado](estado-y-pendientes.md#depende-del-dueño)) |
 | `hasMerchantReturnPolicy` | **sólo** `merchantReturnLink` a `/devoluciones`, y sólo si esa página está publicada con contenido |

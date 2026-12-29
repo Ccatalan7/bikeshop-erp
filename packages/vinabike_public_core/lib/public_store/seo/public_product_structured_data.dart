@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import '../models/public_commerce_product_projection.dart';
+import '../models/public_product_model.dart';
 import '../models/public_product_spec_sheet.dart';
 import '../models/public_size_guide.dart';
+import '../models/storefront_logo_source.dart';
 
 /// One step of the trail a product page shows above its title.
 class PublicStructuredDataCrumb {
@@ -112,13 +114,22 @@ Map<String, dynamic>? buildPublicProductStructuredData({
 /// item to send. The node names the store's business (`#negocio`, which
 /// every page declares) as the provider, and the trail goes through
 /// `/servicios`, where the service is listed.
+///
+/// Its image is a photo: its own, or [businessPhoto] when all it has is the
+/// store's logo ([isStorefrontLogoFile]).
 Map<String, dynamic> buildPublicServiceStructuredData({
   required PublicCommerceProductProjection commerce,
   required String serviceUrl,
   required String storeUrl,
   String serviceType = '',
   String priceMode = 'exact',
+  String businessPhoto = '',
 }) {
+  final photos = [
+    for (final url in commerce.imageUrls)
+      if (!isStorefrontLogoFile(url)) url,
+  ];
+  if (photos.isEmpty && businessPhoto.isNotEmpty) photos.add(businessPhoto);
   final title = _clean(commerce.title);
   final description = _clean(commerce.description);
   final type = _clean(serviceType);
@@ -135,7 +146,7 @@ Map<String, dynamic> buildPublicServiceStructuredData({
         'name': title,
         if (description.isNotEmpty) 'description': description,
         'url': serviceUrl,
-        if (commerce.imageUrls.isNotEmpty) 'image': commerce.imageUrls,
+        if (photos.isNotEmpty) 'image': photos,
         if (type.isNotEmpty) 'serviceType': type,
         'provider': {'@id': '$storeUrl/#negocio'},
         // «A cotizar» has no price to offer; «Desde $X» is the lowest one
@@ -230,11 +241,10 @@ Map<String, dynamic>? withPublicProductGroup(
   // What each axis is to Google: color and size are the ones it reads; an
   // axis it does not know stays out of `variesBy`.
   String? propertyOf(String axis) {
-    final name = axis.trim().toLowerCase();
-    if (name.contains('color')) return 'color';
+    if (isPublicColorAxis(axis)) return 'color';
     if (RegExp(
       r'talla|size|medida|largo|tamaño|diámetro|diametro',
-    ).hasMatch(name)) {
+    ).hasMatch(axis.toLowerCase())) {
       return 'size';
     }
     return null;
@@ -291,6 +301,8 @@ Map<String, dynamic>? withPublicProductGroup(
     'productGroupID': groupId,
     'url': currentUrl,
     'description': ?description,
+    // The photos of the variant the page shows: the group's own ones on it.
+    'image': ?own['image'],
     'brand': ?brand,
     if (own['category'] != null) 'category': own['category'],
     if (properties.isNotEmpty)

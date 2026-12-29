@@ -4,7 +4,7 @@ resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra con
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-19
+revisado: 2026-12-28
 ---
 
 # Rendimiento y carga
@@ -538,6 +538,28 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   19, 29 de 29, 11 de 11). La primera pasada hizo 1.614 fotos en 18 minutos,
   ninguna fallida; al primer intento cayó por un permiso (R-71). Las copias
   JPEG de antes quedan sueltas en el almacenamiento (~130 MB).
+- **El `src` es la foto original (2026-12-28).** Antes las tarjetas ponían ahí la
+  copia de 400 px, y Google la tomaba por otra foto. Con `srcset` de anchos el
+  navegador nunca pide el `src`: baja las mismas copias que antes, comprobado en
+  vivo contra local `[Repo]`.
+- **Las fotos y los logos de los menús esperan sin dirección** (`menuPhoto`,
+  `data-src`) hasta que el puntero o el foco llegan al encabezado, o se abre un
+  nivel en el teléfono. Los 20 logos de «Marcas» tardan lo mismo en verse
+  (296–314 ms contra 277–326) `[Repo 2026-12-28]`.
+- **Toda foto pública sale abierta a Google (2026-12-28).** Supabase Storage
+  entrega con `x-robots-tag: none` lo que se guardó sin esa cabecera, y sólo la
+  acepta al guardar. La misma tarea de las copias guarda de nuevo, byte por byte
+  y con el mismo nombre, cada foto que la tienda muestra y que siga cerrada
+  (`PhotoStorage.showInGoogle`), y las copias nacen abiertas. Costo cero. Con
+  los mismos bytes, la red de entrega cree que es la foto que ya tiene y repite
+  la respuesta vieja: por eso después de guardar se le pide que la suelte
+  (`DELETE /storage/v1/cdn/<balde>/<ruta>`), y en segundos sale abierta. A una
+  con espacios en el nombre contesta «listo» y no la suelta: sale abierta cuando
+  vence esa copia. El 2026-12-28 se abrieron las 1.651 que había, sin otro
+  cambio en el almacén, y quedaron 12 así `[Prod 2026-12-28]`. Una
+  foto subida hoy queda abierta en la publicación siguiente. Para comprobarlo se
+  pide con `GET` y `Range: bytes=0-0`: a un `HEAD` el almacén le contesta `none`
+  aunque esté abierta `[Prod 2026-12-28]`.
 - **De dónde venía: fotos de tarjeta (2026-10-05).** Las copias de 400 y
   800 px nacieron para las tarjetas: en 40 fotos al azar, 120 KB la original,
   19,6 KB la de 400 px, 64 KB la de 800 px `[Prod 2026-10-05]`.

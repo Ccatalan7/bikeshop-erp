@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/models/public_product_seo_copy
 import 'package:vinabike_public_core/public_store/models/public_product_spec_sheet.dart';
 import 'package:vinabike_public_core/public_store/models/public_shipping_promise.dart';
 import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
+import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 import 'package:vinabike_public_core/public_store/seo/public_product_structured_data.dart';
 import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
@@ -172,6 +173,7 @@ class ProductPageModel {
             storeUrl: storeUrl,
             serviceType: trail.isEmpty ? '' : trail.last.name,
             priceMode: (row['website_price_mode'] ?? 'exact').toString(),
+            businessPhoto: shell.businessPhoto,
           )
         : buildPublicProductStructuredData(
             commerce: commerce,
@@ -399,7 +401,7 @@ class ProductPageModel {
     );
     return [
       for (final entry in options.entries)
-        if (entry.key.toLowerCase().contains('color')) entry.value,
+        if (isPublicColorAxis(entry.key)) entry.value,
     ].join('|');
   }
 
@@ -523,6 +525,17 @@ class ProductPageModel {
         .toList();
   }
 
+  /// The photo that stands for the page: its first one. A service without a
+  /// photo of its own, which shows the store's logo, is represented by the
+  /// shop's.
+  String get _standingPhoto {
+    final first = commerce.imageUrls.isEmpty ? '' : commerce.imageUrls.first;
+    if (!isService) return first;
+    return first.isEmpty || isStorefrontLogoFile(first)
+        ? page.shell.businessPhoto
+        : first;
+  }
+
   PageMeta get meta => PageMeta(
     title: seo.title.isNotEmpty ? seo.title : commerce.title,
     description: seo.description,
@@ -538,7 +551,7 @@ class ProductPageModel {
     ).isIndexable,
     ogType: isService ? 'website' : 'product',
     preloadHeadingFont: true,
-    imageUrl: commerce.imageUrls.isEmpty ? '' : commerce.imageUrls.first,
+    imageUrl: _standingPhoto,
     preloadImage: photos.isEmpty
         ? null
         : (
@@ -636,7 +649,7 @@ List<VariantAxis> _variantAxes(
   final result = <VariantAxis>[];
   for (var index = 0; index < axes.length; index++) {
     final axis = axes[index];
-    final swatches = index == 0 && axis.name.toLowerCase().contains('color');
+    final swatches = index == 0 && isPublicColorAxis(axis.name);
     final guided = guide != null && guide.axis == axis.name;
     final choices = <VariantChoice>[];
     for (final value in axis.values) {

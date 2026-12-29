@@ -2,7 +2,7 @@
 titulo: Google Search Central
 resumen: la documentación de Google para que un sitio se rastree, se indexe y se muestre bien; manda sobre cualquier blog de SEO
 tipo: externa
-revisado: 2026-10-03
+revisado: 2026-12-28
 ---
 
 # Google Search Central `[GSC]`
@@ -32,6 +32,14 @@ hace de verdad. Un blog de SEO que la contradice está equivocado o desactualiza
 |---|---|---|
 | Datos estructurados de variantes de producto | `/search/docs/appearance/structured-data/product-variants` | `variesBy` acepta seis cosas (color, talla, material, patrón, edad y género sugeridos); en los ejemplos la talla de cada variante es un texto simple; no nombra medidas del cuerpo |
 | Ficha de comercio, propiedad `size` (lectura sin los últimos 3 mil caracteres) | `/search/docs/appearance/structured-data/merchant-listing` | un solo valor, texto o `SizeSpecification`, del que recomienda nombre, grupo y sistema; no nombra `suggestedMeasurement`, `hasMeasurement` ni `additionalProperty` |
+
+## Consultado el 2026-12-28 (para las fotos en los resultados)
+
+| Página | URL | Qué se tomó |
+|---|---|---|
+| Buenas prácticas de imágenes | `/search/docs/appearance/google-images` | lee el `src` de `<img>`, no el `srcset` ni el CSS; la misma dirección para la misma foto en todo el sitio; el `alt` es el atributo que más pesa; la página que la aloja y lo que la rodea cuentan; se puede decir cuál representa a la página con `primaryImageOfPage` o `og:image`, evitando logos, texto y proporciones extremas |
+| Datos estructurados de variantes de producto | `/search/docs/appearance/structured-data/product-variants` | pide `image` en cada variante y **no la nombra en el `ProductGroup`** (schema.org sí la admite, porque es un producto): ponerla ahí no molesta, y no se cuenta con que sirva |
+| Estructura de una tienda (actualizada 2025-12-10) | `/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites` | si cada variante tiene su dirección, todas pueden señalar como canónica la del producto; hoy cada talla se señala a sí misma, y queda como evaluación aparte |
 
 ## Cómo leerla
 

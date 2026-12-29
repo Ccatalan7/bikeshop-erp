@@ -78,17 +78,31 @@ Component menuBrandBadge(String prefix, String label, String? logo) {
     attributes: {if (ground != null) 'style': '--logo:$ground'},
     [
       if (hasLogo)
-        img(
-          src: logo,
-          alt: '',
-          loading: MediaLoading.lazy,
-          attributes: {'decoding': 'async'},
-        )
+        menuPhoto(logo, attributes: const {'loading': 'lazy'})
       else
         span(classes: '$prefix-word', [.text(websiteMenuBrandInitials(label))]),
     ],
   );
 }
+
+/// A photo or a logo of the menus: the page names it in `data-src`, and the
+/// script gives it its address when the visitor reaches for the header or
+/// opens a level of the phone's menu (`menuPhotos` in `photosScript`), before
+/// it is on screen.
+///
+/// The menus are on every page and come before its content. Until 2026-12-28
+/// their 22 photos were the first ones of each page for Google, which took
+/// them for what the page is about: a category came up in Google Images with
+/// the menu's photo of another one.
+Component menuPhoto(
+  String url, {
+  String? classes,
+  Map<String, String> attributes = const {},
+}) => Component.element(
+  tag: 'img',
+  classes: classes,
+  attributes: {'data-src': url, 'alt': '', 'decoding': 'async', ...attributes},
+);
 
 List<WebsiteNavigation> _desktop(Iterable<WebsiteNavigation> nodes) =>
     nodes.where((node) => node.isVisible && node.showOnDesktop).toList()
@@ -206,17 +220,14 @@ class _MegaMenu {
                 classes: 'mega-aside',
                 children: [
                   for (final (branch, url) in photos)
-                    img(
+                    menuPhoto(
+                      url,
                       classes: 'mega-photo',
-                      src: url,
-                      alt: '',
-                      loading: MediaLoading.lazy,
                       attributes: {
                         // A column of at most 280 px, less its side.
                         ...photoSources(shell.photoCopies, url, const [
                           PhotoPlace.pixels(240, height: 180),
-                        ]),
-                        'decoding': 'async',
+                        ], deferred: true),
                         'data-branch': _key(branch),
                         if (branch != sections.first) 'hidden': '',
                       },
@@ -710,6 +721,7 @@ const headerMenuScript = r'''
 
     function openPanel() {
       if (open) return;
+      if (window.vinabikeMenuPhotos) window.vinabikeMenuPhotos(panel);
       clearTimeout(openTimer); clearTimeout(closeTimer); clearTimeout(endTimer);
       open = true; closing = false;
       shown = null; moves = []; lastDelay = null;

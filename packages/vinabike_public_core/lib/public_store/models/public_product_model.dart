@@ -44,6 +44,7 @@ class PublicProductModelSummary {
     required this.name,
     required this.variants,
     required this.axes,
+    this.color,
     this.priceMin,
     this.priceMax,
   });
@@ -65,6 +66,7 @@ class PublicProductModelSummary {
             if (axis is Map && _text(axis['name']) != null)
               (name: _text(axis['name'])!, count: _int(axis['count']) ?? 0),
       ],
+      color: _text(summary['color']),
       priceMin: _double(summary['priceMin']),
       priceMax: _double(summary['priceMax']),
     );
@@ -74,11 +76,23 @@ class PublicProductModelSummary {
   final String name;
   final int variants;
   final List<PublicModelAxisCount> axes;
+
+  /// The one color this card is for, on a short list
+  /// ([publicModelColorRows]); null on a card for the whole model.
+  final String? color;
   final double? priceMin;
   final double? priceMax;
 
-  /// «2 colores · 3 tallas»; empty when no axis varies.
-  String get label => productModelAxesLabel(axes);
+  /// «2 colores · 3 tallas», or «Azul · 3 tallas» on a card for one color;
+  /// empty when no axis varies.
+  String get label => [
+    ?color,
+    productModelAxesLabel(axes),
+  ].where((e) => e.isNotEmpty).join(' · ');
+
+  /// What the card's photo shows: the model, and its color when the card is
+  /// for one.
+  String get photoName => [name.trim(), ?color].join(' ').trim();
 
   /// Whether the variants cost different amounts: the card says «Desde».
   bool get pricesVary =>
@@ -200,6 +214,105 @@ class PublicProductModel {
     for (final axis in axes)
       if (variants.map((v) => optionsOf(v)[axis.name]).toSet().length > 1) axis,
   ];
+}
+
+/// Whether an axis is the model's color: the one whose values are seen in the
+/// photo.
+bool isPublicColorAxis(String axis) =>
+    axis.trim().toLowerCase().contains('color');
+
+/// The most cards a list may have and still give each color of its models a
+/// card of its own: the first row of the desktop's grid.
+///
+/// One card for each model is right where there is much to go through; a list
+/// that does not fill its first row hides what it has. «Cuadros» was one
+/// card although the frame comes in three colors, too little for a visitor
+/// and for Google, which got no page of frames from the store (2026-12-28).
+const int publicShortListCards = 4;
+
+/// How many cards a list of [models] shows (a product that is not a size or a
+/// color of another counts as one) when they come in [colors] in all.
+int publicListCardCount({required int models, required int colors}) =>
+    models <= publicShortListCards ? colors : models;
+
+/// Whether the model of a listed [row] comes in several colors
+/// (`model_summary`).
+bool publicRowHasColors(Map<Object?, Object?> row) =>
+    PublicProductModelSummary.fromRow(
+      row,
+    )?.axes.any((axis) => isPublicColorAxis(axis.name) && axis.count > 1) ??
+    false;
+
+/// The cards a listed [row] of [model] becomes on a short list
+/// ([publicShortListCards]): one for each color that can be bought
+/// ([available]), in the model's order, saying which one it is and what else
+/// it comes in («Azul · 3 tallas»).
+///
+/// The color of [row] keeps the product the list chose; another one is
+/// represented by the variant most like it. With a single color to show the
+/// row stays as it is.
+List<Map<String, dynamic>> publicModelColorRows(
+  Map<String, dynamic> row,
+  PublicProductModel model, {
+  required bool Function(Map<String, dynamic> variant) available,
+}) {
+  final axis = model.axes
+      .where((axis) => isPublicColorAxis(axis.name))
+      .firstOrNull;
+  final listed = model.variantById((row['id'] ?? '').toString());
+  if (axis == null || listed == null) return [row];
+
+  final own = PublicProductModel.optionsOf(listed);
+  final byColor = <String, List<Map<String, dynamic>>>{};
+  for (final variant in model.variants) {
+    final color = PublicProductModel.optionsOf(variant)[axis.name];
+    if (color != null) (byColor[color] ??= []).add(variant);
+  }
+  bool shown(Map<String, dynamic> variant) =>
+      identical(variant, listed) || available(variant);
+  int likeness(Map<String, dynamic> variant) {
+    final options = PublicProductModel.optionsOf(variant);
+    return own.entries
+        .where((entry) => options[entry.key] == entry.value)
+        .length;
+  }
+
+  final rows = <Map<String, dynamic>>[];
+  for (final color in {...axis.values, ...byColor.keys}) {
+    final variants = byColor[color] ?? const <Map<String, dynamic>>[];
+    Map<String, dynamic>? best;
+    for (final variant in variants.where(shown)) {
+      if (best == null || likeness(variant) > likeness(best)) best = variant;
+    }
+    if (best == null) continue;
+    final prices = [
+      for (final variant in variants)
+        ?_double(variant['website_price']) ?? _double(variant['price']),
+    ]..sort();
+    rows.add({
+      ...identical(best, listed) ? row : best,
+      'model_id': model.id,
+      'model_name': model.name,
+      'model_summary': {
+        'variants': variants.length,
+        'color': color,
+        'axes': [
+          for (final other in model.axes)
+            if (other.name != axis.name)
+              {
+                'name': other.name,
+                'count': {
+                  for (final variant in variants)
+                    ?PublicProductModel.optionsOf(variant)[other.name],
+                }.length,
+              },
+        ],
+        'priceMin': prices.firstOrNull,
+        'priceMax': prices.lastOrNull,
+      },
+    });
+  }
+  return rows.length < 2 ? [row] : rows;
 }
 
 /// The word for [count] values of an axis: «colores», «talla», «medidas».

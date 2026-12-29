@@ -139,9 +139,9 @@ class EditorPageModel {
     );
 
     final canonicalUrl = '${page.storeUrl}${route.canonicalPath}';
-    final imageUrl = configuredImage.isNotEmpty
-        ? configuredImage
-        : shell.setting('seo_og_image', shell.setting('logo_url'));
+    final imageUrl = configuredImage.isEmpty && isContact
+        ? shell.businessPhoto
+        : configuredImage;
     final indexTitle = guidesIndexTitle(guidesIndexPage);
     final guide = !isGuide
         ? null
@@ -210,7 +210,7 @@ class EditorPageModel {
               indexTitle: indexTitle,
               publishedAt: guide.published,
               updatedAt: guide.updated,
-              imageUrl: imageUrl,
+              imageUrl: imageUrl.isEmpty ? shell.shareImage : imageUrl,
             )
           else if (isContact)
             buildPublicPageStructuredData(

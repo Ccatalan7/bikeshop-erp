@@ -152,7 +152,7 @@ Component _hero(CatalogPageModel page) {
       if (page.heroImage.isNotEmpty)
         img(
           src: page.heroImage,
-          alt: '',
+          alt: page.displayTitle,
           attributes: {'fetchpriority': 'high', 'decoding': 'async'},
         ),
       div(classes: 'pl-in pl-hero-in', [

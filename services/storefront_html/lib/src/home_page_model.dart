@@ -148,7 +148,7 @@ class HomePageModel {
         description: description,
         canonicalUrl: page.storeUrl,
         indexable: true,
-        imageUrl: shell.setting('seo_og_image', shell.setting('logo_url')),
+        imageUrl: shell.businessPhoto,
         siteStyles: [siteStylesheet('blocks', theme)],
         overlayHeader: true,
         preloadImage: switch (_firstSlideImage(rows, page.now)) {

@@ -216,6 +216,159 @@ void main() {
       );
     });
 
+    // A list that does not pass its first row shows each color of a model on
+    // a card of its own (2026-12-28): «Cuadros», one frame in three colors,
+    // is a page of three cards the store answers with `index,follow`.
+    test('a short list is counted in colors, a long one in models', () {
+      const brand = '8bd8a8e0-3ec0-47bf-a504-743edfe8721d';
+      Map<String, dynamic> frame(
+        int i, {
+        String model = 'model-a',
+        String? color,
+      }) =>
+          {
+            ..._product(
+              id: 'frame-$i',
+              categoryId: 'frames',
+              name: 'Cuadro $i',
+              sku: 'CUA-$i',
+            ),
+            'brand_id': brand,
+            'model_id': model,
+            if (color != null) 'model_color': color,
+          };
+      snapshots.SeoCategoryProjection frames(
+        List<Map<String, dynamic>> rows,
+      ) =>
+          snapshots
+              .buildCanonicalCategorySeoProjections(
+                products: rows,
+                activeCategories: [
+                  _category(
+                    id: 'frames',
+                    name: 'Cuadros',
+                    fullPath: 'Cuadros',
+                  ),
+                ],
+                presentationRegistry:
+                    const WebsiteCatalogPresentationRegistry({}),
+                storeUrl: 'https://vinabike.cl',
+              )
+              .single;
+
+      const colors = ['Negro', 'Negro', 'Blanco', 'Azul'];
+      final three = frames([
+        for (final (i, color) in colors.indexed) frame(i, color: color),
+      ]);
+      expect(three.allowIndexing, isTrue);
+      expect(
+        frames([
+          for (final i in [0, 1, 2]) frame(i, color: colors[i])
+        ]).allowIndexing,
+        isFalse,
+        reason: 'two colors are two cards',
+      );
+      expect(
+        frames([for (var i = 0; i < 4; i++) frame(i)]).allowIndexing,
+        isFalse,
+        reason: 'only sizes: one card',
+      );
+
+      // A brand's page counts the same; a measure's keeps its models.
+      expect(
+        snapshots.seoLandingListCards(
+          WebsiteCatalogLanding(
+            slug: 'marca',
+            label: 'Marca',
+            brandIds: const [brand],
+          ),
+          three,
+          listed: 1,
+        ),
+        3,
+      );
+      expect(
+        snapshots.seoLandingListCards(
+          WebsiteCatalogLanding(
+            slug: 'aro-29',
+            label: 'Aro 29',
+            specFilters: const {
+              'wheel_size': ['29'],
+            },
+          ),
+          three,
+          listed: 1,
+        ),
+        1,
+      );
+      expect(
+        snapshots.seoLandingListCards(
+          WebsiteCatalogLanding(
+            slug: 'marca',
+            label: 'Marca',
+            brandIds: const [brand],
+          ),
+          three,
+          listed: 5,
+        ),
+        5,
+        reason: 'more than a row: one card for each model',
+      );
+    });
+
+    test('the color of each product is asked once for each model', () async {
+      final asked = <String>[];
+      Map<String, dynamic> variant(String id, Map<String, String> options) =>
+          {'id': id, 'options': options};
+      final colors = await snapshots.fetchSeoSnapshotProductColors(
+        supabaseUrl: 'https://project.example',
+        tenantId: 'tenant-1',
+        serviceRoleKey: 'not-used-by-loader',
+        productModelIds: const {
+          'p-2': 'frame',
+          'p-1': 'frame',
+          'p-3': 'helmet',
+          'p-4': 'helmet',
+        },
+        loader: (id) async {
+          asked.add(id);
+          return id == 'p-1'
+              ? {
+                  'id': 'frame',
+                  'name': 'Cuadro',
+                  'axes': [
+                    {
+                      'name': 'Color',
+                      'values': ['Negro', 'Azul'],
+                    },
+                  ],
+                  'variants': [
+                    variant('p-1', {'Color': 'Negro'}),
+                    variant('p-2', {'Color': 'Azul'}),
+                    // A variant the build does not list says nothing.
+                    variant('p-9', {'Color': 'Azul'}),
+                  ],
+                }
+              : {
+                  'id': 'helmet',
+                  'name': 'Casco',
+                  'axes': [
+                    {
+                      'name': 'Talla',
+                      'values': ['S', 'M'],
+                    },
+                  ],
+                  'variants': [
+                    variant('p-3', {'Talla': 'S'}),
+                    variant('p-4', {'Talla': 'M'}),
+                  ],
+                };
+        },
+      );
+      expect(asked, ['p-1', 'p-3']);
+      expect(colors, {'p-1': 'Negro', 'p-2': 'Azul'});
+    });
+
     // 2026-10-25: the menu shows every category with something for sale;
     // one with fewer than three products is a page, not a sitemap entry.
     test('a category with one or two products is not offered to Google', () {
@@ -976,6 +1129,7 @@ void main() {
       'availability': _seoOwnerSourceSnapshot(stock: 4),
       'sold on order': _seoOwnerSourceSnapshot(onOrder: {'product-1'}),
       'model': _seoOwnerSourceSnapshot(models: {'product-1': 'model-1'}),
+      'color': _seoOwnerSourceSnapshot(colors: {'product-1': 'Azul'}),
       'brand': _seoOwnerSourceSnapshot(brandName: 'Marca actualizada'),
       'category':
           _seoOwnerSourceSnapshot(categoryName: 'Categoría actualizada'),
@@ -1510,6 +1664,7 @@ snapshots.SeoOwnerSourceSnapshot _seoOwnerSourceSnapshot({
   bool reverseRows = false,
   Set<String> onOrder = const {},
   Map<String, String> models = const {},
+  Map<String, String> colors = const {},
 }) {
   List<Map<String, dynamic>> ordered(
     List<Map<String, dynamic>> rows,
@@ -1651,5 +1806,6 @@ snapshots.SeoOwnerSourceSnapshot _seoOwnerSourceSnapshot({
     ),
     onOrderProductIds: onOrder,
     productModelIds: models,
+    productColors: colors,
   );
 }
