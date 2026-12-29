@@ -185,6 +185,13 @@ export function cardsForToolResult(
       return expenseCards(items);
     case "search_conversations":
       return conversationCards(items);
+    case "read_chats":
+      // El chat se abre por con quién se habló.
+      return conversationCards(items.map((item) => ({
+        ...item,
+        contextLabel: optionalText(item, "supplierName") ?? optionalText(item, "contact") ??
+          optionalText(item, "contextLabel") ?? null,
+      })));
     default:
       return [];
   }

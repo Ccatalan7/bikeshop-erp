@@ -88,6 +88,8 @@ const coverage = {
     "Por nombre o correo, entre los clientes actualizados más recientemente. Una conversación vinculada por cliente y hasta tres tarjetas para elegir.",
   search_conversations:
     "Hilos visibles con actividad en los días indicados incluido hoy. Busca en metadatos y último mensaje no automático, no en todo el historial. needsReply en clientes de WhatsApp, Instagram y Messenger es la misma regla de Hoy (preguntas de los últimos 6 días sin contestar). En el resto estima por última dirección. Sólo active/pending.",
+  read_chats:
+    "Mensajes de los chats que puede abrir quien pregunta, en los días indicados. Sin palabras, los últimos 30. Con palabras, los tres que más calzan, con dos antes y seis después. Se busca la palabra, no la idea: prueba otras antes de decir que no se habló. Las fotos y los archivos sólo se nombran. Una nota de voz viene transcrita y puede traer errores.",
   check_supplier_stock:
     "Fuentes habilitadas de proveedores activos seleccionados por historial, tienda o filtro de nombres, hasta cinco archivos y diez fuentes en total. Hasta ocho ofertas por fuente. Una fuente sin respuesta no implica falta de stock.",
   research_public_web:

@@ -700,6 +700,29 @@ const toolContracts = {
       "needsReply",
     ],
   },
+  read_chats: {
+    rpc: "assistant_read_chats_v1",
+    parameters: (args: JsonObject) => ({
+      p_person: normalizedOptionalQuery(args.person),
+      p_words: args.words,
+      p_days: args.days,
+      p_limit: args.limit,
+    }),
+    fields: [
+      "entityId",
+      "channel",
+      "counterpartyType",
+      "status",
+      "contact",
+      "supplierName",
+      "contextType",
+      "contextEntityId",
+      "contextLabel",
+      "lastMessageAt",
+      "messages",
+    ],
+    maxItems: 5,
+  },
   prepare_task: {
     rpc: "assistant_prepare_task_v1",
     parameters: (args: JsonObject, context?: AgentToolExecutionContext) => {
@@ -3234,6 +3257,20 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     ) throw new InvalidToolArguments();
     return;
   }
+  if (toolName === "read_chats") {
+    const words = parameters.p_words;
+    if (
+      !(parameters.p_person === null ||
+        (typeof parameters.p_person === "string" && utf8Bytes(parameters.p_person) <= 240)) ||
+      !Array.isArray(words) || words.length > 8 ||
+      !words.every((word) => typeof word === "string" && utf8Bytes(word) <= 80) ||
+      !boundedInteger(parameters.p_days, 1, 400) || !boundedInteger(parameters.p_limit, 1, 5)
+    ) throw new InvalidToolArguments();
+    if (parameters.p_person === null && !words.some((word) => String(word).trim())) {
+      throw new InvalidToolArguments("di de quién es el chat o qué palabras se dijeron");
+    }
+    return;
+  }
   const query = parameters.p_query;
   if (
     query !== null &&
@@ -3388,6 +3425,7 @@ const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>
   prepare_problem_report: { evidence: 8 },
   list_incoming_orders: { lines: 40 },
   search_shop_manual: { body: 8 },
+  read_chats: { messages: 30 },
   analyze_sales_period: { chartPoints: 60 },
   check_available_funds: { season: 4, coming: 40, notSeenPaid: 40 },
 };
@@ -3921,6 +3959,7 @@ function validateSpecializedResult(
   if (toolName === "list_incoming_orders") validateIncomingOrders(result);
   if (toolName === "list_recent_expenses") validateRecentExpenses(result, args);
   if (toolName === "search_conversations") validateConversations(result, args);
+  if (toolName === "read_chats") validateReadChats(result);
   if (toolName === "prepare_task") validatePreparedTask(result, args);
   if (toolName === "get_workshop_job_context") validateWorkshopJobContext(result, args);
   if (toolName === "inspect_diagnosis_schema") validateDiagnosisSchema(result, args);
@@ -4584,6 +4623,21 @@ function validateReceivable(item: JsonObject): void {
       ? !Number.isSafeInteger(item.daysOverdue) || (item.daysOverdue as number) < 1
       : item.daysOverdue !== null)
   ) throw new Error("invalid receivable");
+}
+
+function validateReadChats(result: AgentToolResultEnvelope): void {
+  for (const item of result.items) {
+    if (
+      !["internal", "website_portal", "whatsapp", "instagram", "facebook_messenger"].includes(
+        String(item.channel),
+      ) || !["internal", "customer", "supplier"].includes(String(item.counterpartyType)) ||
+      !nullableString(item.contact) || !nullableString(item.supplierName) ||
+      !nullableString(item.contextLabel) || !nullableTimestamp(item.lastMessageAt) ||
+      !(item.contextEntityId === null ||
+        (typeof item.contextEntityId === "string" && validUuid(item.contextEntityId))) ||
+      !Array.isArray(item.messages) || item.messages.length === 0
+    ) throw new Error("invalid chat");
+  }
 }
 
 function validateConversations(result: AgentToolResultEnvelope, args: JsonObject): void {

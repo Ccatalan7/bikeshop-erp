@@ -3445,6 +3445,12 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-242: el asistente no podía leer los chats.** Veía la lista y el último mensaje, sin nombres: quedó así en agosto,
+  cuando la herramienta se hizo «sin leer contenido». A «¿quién preguntó cuánto cuesta cambiar su piñón?» ofrecía cinco candidatos y
+  pedía que los abriera una persona, aunque lo que se acuerda con un cliente está ahí y en ninguna otra parte. → `read_chats`
+  (`20261230030000`): los mensajes de una persona, por su nombre, teléfono, trabajo o bici, o los que nombran algo con lo de
+  alrededor, con el permiso de quien pregunta y sin marcar nada como leído. Con la misma pregunta contestó quién, cuándo, qué le
+  respondieron y que su garantía vencía ese día. De paso, citar un chat ya no agrega «El total sigue sin confirmar».
 - 2026-12-29 · **R-241: los audios de los clientes se transcribían y no los leía nadie.** El texto estaba a los cinco segundos, y
   en el chat, la lista y «Hoy» seguía diciendo «Audio recibido». El contestador tampoco: el documento decía que sí, su instrucción
   lo nombraba y el contexto no lo traía. → Lo que dijo queda en `metadata.transcript` del mensaje (`20261230020000`) y todos los

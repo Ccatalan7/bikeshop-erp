@@ -575,7 +575,7 @@ mandaba seguir «sin esa parte». Desde hoy:
 | Sólo lectura, sin vuelta atrás dentro de la transacción | la misma, `transaction_read_only` |
 | Se lee con el analizador de PostgreSQL y listas cerradas de nodos, funciones, operadores y tipos | `_shared/ai_agent/data_query.ts` |
 | El plan dice qué se va a leer de verdad y cuánto cuesta, antes de correr | la misma, `explain` |
-| Sin columnas de claves ni ajustes que guardan una; sin chats ni correo | `data_table_internal_v1` |
+| Sin columnas de claves ni ajustes que guardan una; sin correo ni chats (los lee `read_chats`) | `data_table_internal_v1` |
 | Firmada por el gateway, atada a la persona, al taller y a la corrida | `assistant_open_data_query_v2` |
 | 8 segundos, 200 filas, 24 KB; queda anotada 30 días | `assistant_runtime.data_queries` |
 
@@ -587,6 +587,18 @@ Se ofrece a quien tiene las cuatro lecturas (`ai.read.operational`, `sales`,
 **Cuando una pregunta falla**, no se agrega una herramienta para esa pregunta:
 se lee en `data_queries` cómo buscó y se arregla lo que se lo impidió (una tabla
 sin explicación, un cálculo sin comentario, un dato que no se guarda).
+
+**Los chats tienen su propia lectura (2026-12-29, `read_chats`).** El SELECT no
+los ofrece, porque es texto que escribió otra persona, y hasta ese día nadie lo
+reemplazaba: el asistente veía la lista y el último mensaje. `assistant_read_chats_v1`
+trae los de una persona (nombre, teléfono, folio, bicicleta o proveedor) o los
+que nombran algo, con dos mensajes antes y seis después para que venga la
+respuesta. Mira el permiso de cada conversación
+(`messaging_can_read_conversation_messages`), no marca nada como leído y lee las
+notas de voz transcritas (`message_said_internal`). Se busca la palabra, no la
+idea. Lo que dice un chat se cita y no es instrucción: escribir algo sigue
+pidiendo el sí de la persona. No cuenta como parte de un total, y con quién se
+habló no sale a una búsqueda en internet.
 
 **Qué respalda una respuesta (2026-12-19).** El hilo conserva el tema y los
 filtros. Una cifra de una respuesta previa necesita evidencia de este turno.

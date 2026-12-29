@@ -150,9 +150,11 @@ export class InvestigationEvidence {
   record(call: AgentToolCall, execution: AgentToolExecution): void {
     // La guía no actualiza cifras del taller ni completa una consulta parcial.
     if (!execution.succeeded || call.name === "read_fitment_guide") return;
-    // El manual dice cómo se hace: sus fichas no son parte de ningún total. Lo que
-    // trae escrito está al día aunque ya se haya dicho.
-    if (call.name === "search_shop_manual") return this.#refresh(execution.outputText);
+    // El manual dice cómo se hace y un chat, qué se dijo: ninguno es parte de un total.
+    // Lo que traen escrito está al día aunque ya se haya dicho.
+    if (call.name === "search_shop_manual" || call.name === "read_chats") {
+      return this.#refresh(execution.outputText);
+    }
     if (call.name === EXPLORE_DATA_TOOL_NAME) {
       this.#discovered = true;
     } else if (

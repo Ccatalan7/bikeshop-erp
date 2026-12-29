@@ -56,6 +56,7 @@ const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   inspect_diagnosis_schema: "Revisando el taller…",
   search_tasks: "Revisando las tareas…",
   search_conversations: "Revisando las conversaciones…",
+  read_chats: "Leyendo los chats…",
   get_business_snapshot: "Revisando el negocio…",
   list_today: "Revisando lo de hoy…",
   search_shop_manual: "Revisando el manual del taller…",

@@ -17,7 +17,7 @@
   "items": [
     "La lista de chats, la campana y «Hoy» muestran lo que dijo. «Copiar mensaje» copia esas palabras.",
     "Con el taller cerrado, Claude responde lo que preguntaron hablando; antes decía que lo revisaba el equipo.",
-    "El asistente también encuentra lo que se dijo en un audio."
+    "El asistente lee los chats: «¿qué quedamos con…?» trae lo que se dijo, también hablando, y deja abrir la conversación."
   ],
   "evidence": [
     {
