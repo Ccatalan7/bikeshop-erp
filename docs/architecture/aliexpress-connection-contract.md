@@ -158,9 +158,18 @@ si estuviera siempre.
 - `aliexpress_sales` guarda las campañas del país (`20261229200000`). Las de 2027 son las fechas
   esperadas (`expected`) y pasan a `seen` cuando se ven sus cupones. `off` es cuánto baja una
   compra mediana, algo menos que sobre el mínimo.
-- **El precio por cupón no lo da la vía oficial.** `aliexpress.affiliate.promotion.info.get` dice
-  los códigos vigentes para Chile, con su mínimo y sus fechas, pero es de los afiliados y esta
-  aplicación no tiene permiso.
+- **Los códigos se leen solos** (`20261229210000`, función `aliexpress-coupons`). La vía oficial
+  no los da: `aliexpress.affiliate.promotion.info.get` es de los afiliados y esta aplicación no
+  tiene permiso. Se lee la [página de Chile de codigodescuentos.com](https://codigodescuentos.com/aliexpress/chile/),
+  que transcribe la portada de AliExpress con su fecha y cuyo robots.txt permite que la lea una IA.
+  - Claude (`task_text`) dice qué códigos siguen vigentes y la base decide si son creíbles:
+    dos o más, entre 4 y 35 % de su mínimo, con término en los próximos cuarenta días.
+  - Cada tres horas desde el día antes de una campaña hasta ver sus códigos; después, una vez al
+    día. Si la página no cambió, no se le pregunta a nadie. Una lectura cuesta US$0,0006.
+  - Si la página deja de servir, la campaña queda como esperada y nada se detiene.
+- **El precio que muestra el ERP** (`aliexpress_discount_internal`) es el oficial, menos lo que
+  descuentan las tiendas (medido en las compras hechas con cupón), menos el cupón de la campaña
+  de hoy o de la que viene en menos de tres semanas.
 
 ### Lo que no hay
 
@@ -247,7 +256,7 @@ una.
 - `shipping_fee_cent` viene en la moneda y no en centavos. El peso chileno no tiene
   decimales: ahí todo punto o coma es de miles.
 - Los descuentos y combos de la página no aparecen en el precio oficial. El que hace al
-  pagar se mide con lo ya comprado (`20261228210000`).
+  pagar se mide con lo ya comprado («Los cupones»).
 - Más de unas cinco llamadas por segundo contestan `AppApiCallLimit`: van cada 200 ms y
   se reintentan. Un envío que no se lee (`508`) se vuelve a pedir; mientras, vale el
   último que se supo.

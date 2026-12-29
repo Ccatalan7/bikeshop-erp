@@ -10,6 +10,8 @@ begin
   perform set_config('request.jwt.claim.sub', pg_temp.i(n)::text, true);
 end
 $$;
+-- Las campañas de verdad dependen del día en que corre la prueba.
+delete from public.aliexpress_sales;
 set local session_replication_role = replica;
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
   (pg_temp.i(1), 'Precio de hoy A', 'a@example.invalid', 'America/Santiago', true), (pg_temp.i(2), 'Precio de hoy B', 'b@example.invalid', 'America/Santiago', true);
@@ -193,24 +195,39 @@ select is((select p ->> 'cost' from jsonb_array_elements(public.stock_needs_v1()
 select public.stock_cart_save_v1(jsonb_build_object('kind', 'need', 'supplier_id', pg_temp.i(21), 'product_id', pg_temp.i(31), 'need_key', 'pastillas:b01', 'quantity', 7));
 select is(public.stock_needs_v1() #> '{cart,0,buy,ali,pack_cost}', '5000'::jsonb, 'y la línea que dejó el equipo en el carro');
 
--- Lo que cobra de verdad (20261228210000): el precio oficial con IVA, menos lo que
--- esa cuenta suele obtener al pagar.
+-- Lo que cobra de verdad (20261228210000 y 20261229210000): el precio oficial con IVA, menos
+-- lo que descuentan las tiendas y menos el cupón de la campaña en que se compra.
 savepoint de_verdad;
 create function pg_temp.pedido(n integer, p_day date, p_sale numeric, p_discount numeric, p_paid numeric, p_shop integer default 1) returns void language sql as $$
   insert into public.aliexpress_orders (tenant_id, order_id, status, created_text, currency, lines)
   values (pg_temp.i(p_shop), '82' || lpad(n::text, 14, '0'), 'FINISH', p_day::text || ' 08:00:21', 'CLP',
           jsonb_build_array(jsonb_build_object('sale', p_sale, 'discount', p_discount, 'paid', p_paid)))
 $$;
-select pg_temp.pedido(1, current_date - 30, 10000, 3000, 8330), pg_temp.pedido(2, current_date - 60, 20000, 2000, 21420);
-select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0::numeric, 'con dos pedidos no se sabe cuánto suele descontar');
-select pg_temp.pedido(3, current_date - 90, 10000, 5000, 5950);
-select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.25, 'con tres, lo descontado sobre lo que valían: pesa más el más grande');
-select pg_temp.pedido(4, current_date - 400, 90000, 0, 107100), pg_temp.pedido(5, current_date - 20, 50000, null, 59500), pg_temp.pedido(6, current_date - 20, 50000, 0, 0);
-select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.25, 'no cuentan el de hace más de un año, el que no lo dice ni el que no se pagó');
-select is(public.aliexpress_discount_internal(pg_temp.i(2)), 0::numeric, 'ni los de otro taller');
+create function pg_temp.descuento(p_shop integer default 1) returns numeric language sql as $$ select public.aliexpress_discount_internal(pg_temp.i(p_shop)) $$;
+create function pg_temp.campana(p_from integer, p_off numeric) returns void language sql as $$
+  insert into public.aliexpress_sales (starts_on, ends_on, name, state, off) values (current_date + p_from, current_date + p_from + 6, 'Inventada', 'seen', p_off) $$;
+select pg_temp.pedido(1, current_date - 30, 10000, 1000, 10710), pg_temp.pedido(2, current_date - 30, 10000, 3250, 8033);
+select is(pg_temp.descuento(), 0::numeric, 'con dos pedidos no se sabe qué fue cupón y qué de cada tienda');
+select pg_temp.pedido(3, current_date - 30, 10000, 3250, 8033);
+select is(pg_temp.descuento(), 0.17, 'con tres, el cupón es el 10 % que bajó todo parejo: lo demás es de las tiendas');
+select pg_temp.campana(5, 0.10);
+select is(pg_temp.descuento(), 0.25, 'y encima va el cupón de la campaña que viene');
+savepoint campana;
+update public.aliexpress_sales set starts_on = current_date + 30, ends_on = current_date + 36;
+select is(pg_temp.descuento(), 0.17, 'una que está lejos no cuenta');
+rollback to savepoint campana;
+select pg_temp.pedido(4, current_date - 60, 10000, 0, 11900), pg_temp.pedido(5, current_date - 60, 10000, 5000, 5950), pg_temp.pedido(6, current_date - 60, 10000, 5000, 5950);
+select is(pg_temp.descuento(), 0.25, 'las tiendas bajan más en campaña: una compra sin cupón no se mezcla');
+savepoint sin_cupon;
+delete from public.aliexpress_orders where tenant_id = pg_temp.i(1) and created_text like (current_date - 30)::text || '%';
+select is(pg_temp.descuento(), 0.40, 'si es lo único que hay, vale');
+rollback to savepoint sin_cupon;
+select pg_temp.pedido(7, current_date - 400, 90000, 0, 107100), pg_temp.pedido(8, current_date - 30, 50000, null, 59500), pg_temp.pedido(9, current_date - 30, 50000, 0, 0);
+select is(pg_temp.descuento(), 0.25, 'no cuentan el de hace más de un año, el que no lo dice ni el que no se pagó');
+select is(pg_temp.descuento(2), 0.10, 'ni los de otro taller: a ése le queda sólo el cupón, que es para todos');
 savepoint exagerado;
-select pg_temp.pedido(7, current_date - 10, 900000, 800000, 119000);
-select is(public.aliexpress_discount_internal(pg_temp.i(1)), 0.5, 'y nunca más de la mitad');
+update public.aliexpress_sales set off = 0.49;
+select is(pg_temp.descuento(), 0.5, 'y nunca más de la mitad');
 rollback to savepoint exagerado;
 -- El envío es gratis desde un monto por compra completa; el IVA se suma antes de descontar.
 update public.aliexpress_quotes set price_has_tax = false, shipping = 2700, shipping_has_tax = null, free_over = 9000 where tenant_id = pg_temp.i(1) and sku_id = '222';

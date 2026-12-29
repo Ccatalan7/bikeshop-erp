@@ -31,6 +31,8 @@ insert into public.stock_need_products (tenant_id, product_id, need_key, sold_ye
 
 -- Las variantes ya identificadas. Se escriben sin sus guardias: aquí se prueba
 -- la lectura, no cómo se identifican.
+-- Las campañas de verdad dependen del día en que corre la prueba.
+delete from public.aliexpress_sales;
 set local session_replication_role = replica;
 insert into public.supplier_variant_resolution_revisions (
   id, tenant_id, supplier_id, listing_id, variant_key, revision_number, state, resolution_kind, option_evidence_hash, option_pack_count,

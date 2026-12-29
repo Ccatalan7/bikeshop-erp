@@ -31,6 +31,8 @@ insert into public.stock_need_products (tenant_id, product_id, need_key, sold_ye
   ('9f229100-0000-4000-8000-000000000001', '9f229100-0003-4000-8000-000000000004', 'pastillas:z02', 20, '2026-09-28', 1400, '9f229100-0002-4000-8000-000000000001');
 
 -- La de siempre de las pastillas, ya identificada: paquetes de cuatro pares.
+-- Las campañas de verdad dependen del día en que corre la prueba.
+delete from public.aliexpress_sales;
 set local session_replication_role = replica;
 insert into public.supplier_variant_resolution_revisions (
   id, tenant_id, supplier_id, listing_id, variant_key, revision_number, state, resolution_kind, option_evidence_hash, option_pack_count,
