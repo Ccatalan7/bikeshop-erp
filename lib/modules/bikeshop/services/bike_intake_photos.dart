@@ -68,6 +68,29 @@ class BikeCapture {
   Uint8List get full => photos[BikeShot.full]!;
 }
 
+/// Las fotos originales de una bici, de una vez que se fotografió.
+@immutable
+class BikePhotoSet {
+  const BikePhotoSet({required this.id, required this.at, required this.shots});
+
+  final String id;
+  final DateTime at;
+
+  /// Las que sacó la persona. Los recortes son de la completa.
+  final List<BikeShot> shots;
+
+  static List<BikePhotoSet> listFrom(Object? raw) => [
+        if (raw is List)
+          for (final row in raw)
+            if (row is Map && row['id'] is String && row['files'] is List)
+              if (DateTime.tryParse('${row['created_at']}') case final at?)
+                BikePhotoSet(id: row['id'] as String, at: at, shots: [
+                  for (final shot in BikeShot.values)
+                    if ((row['files'] as List).contains(shot.file)) shot,
+                ]),
+      ];
+}
+
 /// Las fotos listas para mandar, por nombre, y dónde quedó la bici.
 typedef BikePhotoFiles = ({Map<String, Uint8List> jpegs, WheelPair? wheels});
 
@@ -90,8 +113,11 @@ abstract class BikeIntakeGateway {
   Future<({String setId, BikePhotoReading reading})?> unread(
       String bikeId, DateTime savedAt);
 
-  /// La foto completa de un juego que subió otro equipo.
-  Future<Uint8List> photo(String setId);
+  /// Las fotos originales de una bici, la última vez primero.
+  Future<List<BikePhotoSet>> photoSets(String bikeId);
+
+  /// Una foto original, tal como se subió.
+  Future<Uint8List> photo(String setId, [BikeShot shot = BikeShot.full]);
   ImageProvider portrait(String path);
 }
 
@@ -123,12 +149,25 @@ class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
           {'p_set_id': setId, 'p_files': names, 'p_bike_id': bikeId});
 
   @override
-  Future<Uint8List> photo(String setId) async {
+  Future<List<BikePhotoSet>> photoSets(String bikeId) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) return const [];
+    return BikePhotoSet.listFrom(await _client
+        .from('bike_photo_sets')
+        .select('id, created_at, files')
+        .eq('tenant_id', tenant)
+        .eq('bike_id', bikeId)
+        .order('created_at', ascending: false)
+        .limit(5));
+  }
+
+  @override
+  Future<Uint8List> photo(String setId, [BikeShot shot = BikeShot.full]) async {
     final tenant = await TenantService().getTenantId();
     if (tenant == null) throw StateError('Sin taller');
     return _client.storage
         .from(_bucket)
-        .download('$tenant/bike-intake/$setId/full.jpg');
+        .download('$tenant/bike-intake/$setId/${shot.file}.jpg');
   }
 
   @override
@@ -210,12 +249,14 @@ class BikeIntakeSession extends ChangeNotifier {
       {BikeIntakeGateway? gateway,
       Future<BikePhotoFiles> Function(BikeCapture capture)? prepare,
       this.patience = const Duration(seconds: 4)})
-      : gateway = gateway ?? debugGateway ?? const SupabaseBikeIntakeGateway(),
+      : gateway = gateway ?? defaultGateway,
         prepare = prepare ?? debugPrepare ?? bikePhotoFiles;
 
   /// Lo que pone una prueba en las sesiones que abre una pantalla.
   @visibleForTesting
   static BikeIntakeGateway? debugGateway;
+  static BikeIntakeGateway get defaultGateway =>
+      debugGateway ?? const SupabaseBikeIntakeGateway();
   @visibleForTesting
   static Future<BikePhotoFiles> Function(BikeCapture capture)? debugPrepare;
   @visibleForTesting

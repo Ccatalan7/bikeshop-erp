@@ -11,21 +11,29 @@
     "web"
   ],
   "module": "purchases",
-  "title": "Lo que nos debe un proveedor se anota solo y se cobra en el pedido siguiente",
-  "summary": "Antes quedaba dicho en el chat y la compra siguiente se pagaba entera. Ahora la plata a favor y las piezas que faltaron se leen del chat, del pago y de la caja, con su nota de crédito y su asiento.",
+  "title": "Lo que cotiza y lo que debe un proveedor se lee solo de su chat",
+  "summary": "Un pedido por chat quedaba como comprado entero aunque el proveedor contestara que tenía menos, y su «te queda a favor» se perdía. Ahora los dos se leen de sus mensajes, se comprueban y salen arriba de su chat.",
   "items": [
-    "«Nos debe» sale arriba del chat del proveedor, con «Recordárselo», en el pedido siguiente y al ingresar su caja.",
-    "La compra que se pagó por menos justo en lo que debían queda pagada, y se ve cuánto fue saldo a favor.",
+    "Su cotización se compara con lo pedido: cuánto transferir, qué no aparece y qué viene en menor cantidad. Eso vuelve a la lista de lo que falta.",
+    "«Nos debe» sale además en el pedido siguiente y al ingresar su caja. La compra que se pagó por menos justo en eso queda pagada.",
     "En el carro se ve si lo mismo sale más barato en otra tienda de AliExpress, con el envío. La cantidad se escribe y lo que viene en caja se pide por caja."
   ],
   "evidence": [
     {
       "path": "lib/modules/messaging/widgets/chat_window.dart",
-      "sha256": "178e21d0baf1b222df46c42f5b8d01ce60188d334d67577d948dd635514b2747"
+      "sha256": "0f636eedb4f8c89901f8bce7584f071348f9749072a25be8a44516d274d1dbed"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/supplier_chat_strip.dart",
+      "sha256": "3845fc389c99e41ae6db843893fcf05100a6c80a81ef4cab16b1ac6d1dcd1897"
     },
     {
       "path": "lib/modules/messaging/widgets/supplier_dues_strip.dart",
-      "sha256": "19accc2c5bd55a30a5b01e7575f2eb0ce09c5fe6908f9bb3337eaca302a7b415"
+      "sha256": "10c306bb9428a6ed9d97ae31abacab14e4d44c0a7eaa8d7d1c60311b525f8071"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/supplier_quote_strip.dart",
+      "sha256": "e7e8ce1c7d96f06daecdfe1dd33cf0ed641d784b500b9f2d84f899fb523fd94e"
     },
     {
       "path": "lib/modules/purchases/models/ali_offer.dart",
@@ -64,6 +72,14 @@
       "sha256": "4a299e3a450c00bfcf048d31179d8d9974fbd33cc41020b8495b5cef17e3d8d7"
     },
     {
+      "path": "lib/modules/purchases/models/supplier_quote.dart",
+      "sha256": "5ade1525f8b9ee6750e1c65ab4d00d697de189df9d9db31c028aac2c650936b8"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_quote_copy.dart",
+      "sha256": "0685efc26e318bf5bdde5914c4ff070c06b7c4dadfe48c93b68b0750d716d12c"
+    },
+    {
       "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
       "sha256": "c5852a1cbd5d82b16960c8ba2a1748ea26dbb13c5757dd103a1a7f7753ca88a9"
     },
@@ -81,7 +97,7 @@
     },
     {
       "path": "lib/modules/purchases/services/supplier_dues_service.dart",
-      "sha256": "f3e3236155d50519fa5912209a77c47adfd0b87a332ef4810b918accb3893bdb"
+      "sha256": "b5f31a08bdfc91502ad4af9fc2df7ee39751da12fe4d64aef64b5b7b4575dd6d"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
@@ -125,7 +141,7 @@
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "38d48d07dce43fb7434bd9f83366a0b0db6fcd53c2cb0c612ee794babbe0ef15"
+      "sha256": "c4a2a261ca2784f0be4896d7cfdca2f9e6f8805dc38780fa4deeb858f8b96f7e"
     },
     {
       "path": "lib/shared/utils/purchase_document_pdf_generator.dart",

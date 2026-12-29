@@ -349,6 +349,11 @@ Línea base medida a mano el 18-dic, con 32 presupuestos enviados desde el
 La cifra que importa sigue siendo cuántos presupuestos salen sin la persona
 que los arma. Ésta dice dónde se pierde lo que haría falta para eso.
 
+Primera lectura, el 2026-12-28, con los cinco presupuestos enviados desde el 18:
+las propuestas anticiparon 7 de 12 líneas (58 %, contra 39 % de la línea base) y las
+diez que hizo se presupuestaron. Lo que no vio suma $38.000 de $104.000. Son cinco
+presupuestos: sirve para saber que anda, no para comparar. Se repite a fines de enero.
+
 ## 3. Conceptos de gestión de operaciones que se usan aquí
 
 - **Tiempo de entrega al cliente** (*lead time*): de la recepción a «lista

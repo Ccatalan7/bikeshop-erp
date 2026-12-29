@@ -44,6 +44,7 @@ import 'bike_intake_card.dart';
 import 'bike_model_versions.dart';
 import 'bike_part_rows.dart';
 import 'bike_photo_capture.dart';
+import 'bike_photos_viewer.dart';
 import '../services/bike_parts_today.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
@@ -242,6 +243,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     unawaited(BikeCameraSwitch.instance.load());
     _reloadHistory();
     unawaited(_lookForUnread());
+    unawaited(_lookForPhotos());
     _modelLink.addListener(_refresh);
     _openModel();
   }
@@ -255,6 +257,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     if (!identical(oldWidget.snapshot, widget.snapshot)) {
       _reloadHistory();
       unawaited(_lookForUnread());
+      unawaited(_lookForPhotos());
       if (_bikeDraft == null) _openModel();
     }
     if (oldWidget.snapshot.bike.id != widget.snapshot.bike.id) {
@@ -1244,6 +1247,22 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
   }
 
+  /// Las fotos con que se ingresó: la imagen no muestra en qué estado llegó.
+  List<BikePhotoSet> _photoSets = const [];
+
+  Future<void> _lookForPhotos() async {
+    final id = widget.snapshot.bike.id;
+    _photoSets = const [];
+    if (id == null || id.isEmpty) return;
+    try {
+      final sets = await _intake.gateway.photoSets(id);
+      if (!mounted || widget.snapshot.bike.id != id || sets.isEmpty) return;
+      setState(() => _photoSets = sets);
+    } on Object catch (error) {
+      debugPrint('No se supo si la bici tiene fotos originales: $error');
+    }
+  }
+
   Widget _buildUnread() {
     final late = _unread;
     if (late == null) return const SizedBox.shrink();
@@ -2207,13 +2226,39 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     required double width,
     required double height,
     List<BikeSilhouetteMarker> markers = const [],
-  }) =>
-      SizedBox(
-        width: width,
-        height: height,
-        child: BikePortrait(
-            bike: widget.snapshot.bike, draft: _bikeDraft, markers: markers),
-      );
+  }) {
+    final portrait = BikePortrait(
+        bike: widget.snapshot.bike, draft: _bikeDraft, markers: markers);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: _photoSets.isEmpty || _bikeDraft != null || markers.isNotEmpty
+          ? portrait
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                portrait,
+                // Arriba a la izquierda la bici no tiene nada.
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: VbButton(
+                    key: const ValueKey('bike-original-photo'),
+                    label: 'Foto original',
+                    icon: Icons.photo_camera_outlined,
+                    variant: VbButtonVariant.text,
+                    density: VbDensity.touch,
+                    onPressed: () => unawaited(BikePhotosViewer.show(
+                      context,
+                      bike: widget.snapshot.bike,
+                      sets: _photoSets,
+                      gateway: _intake.gateway,
+                    )),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
 
   Widget _buildTitle(BuildContext context, {required bool narrow}) {
     return Column(

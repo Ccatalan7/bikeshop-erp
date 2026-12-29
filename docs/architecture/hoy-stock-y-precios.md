@@ -388,6 +388,13 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   (`stock_need_asks`). Lo pedido por chat cuenta cuando sale el mensaje con su
   texto, no con el saludo que WhatsApp manda primero; a los 21 días se olvida
   (60 si no se pidió por chat) y lo cierra la factura o un pedido leído después.
+  Si por ese chat no salió después ninguna imagen ni archivo, no se pagó, y se
+  olvida a los 7 (`20261229150000`).
+- **El proveedor contesta y el pedido se ajusta** (`offered`). Si su cotización
+  trae menos, viene eso y la diferencia vuelve a faltar, primero para el trabajo
+  que espera. Lo que no aparece se sigue esperando, porque puede ser un descuido;
+  un «no me queda» lo suelta y, por 21 días, se propone primero a otro. Las reglas
+  están en `lo-que-debe-un-proveedor.md` («Lo que cotiza»).
 
 | Tabla | Guarda |
 |---|---|

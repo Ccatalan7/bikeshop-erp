@@ -6,11 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/supplier_due.dart';
+import '../models/supplier_quote.dart';
 import 'supplier_box_service.dart';
 
-/// Lo que deben los proveedores, leído de la base (`supplier_dues_v1`). Uno para
-/// toda la app: el chat, el pedido y la caja muestran lo mismo, y lo que se dice
-/// en una pantalla se ve en las otras.
+/// Lo que deben los proveedores y lo último que cotizó cada uno, leído de la base
+/// (`supplier_dues_v1`). Uno para toda la app: el chat, el pedido y la caja
+/// muestran lo mismo, y lo que se dice en una pantalla se ve en las otras.
 class SupplierDuesService extends ChangeNotifier {
   SupplierDuesService({SupplierDuesGateway? gateway, bool followsBoxes = false})
       : _gateway = gateway ?? const SupplierDuesGateway() {
@@ -22,6 +23,7 @@ class SupplierDuesService extends ChangeNotifier {
   final SupplierDuesGateway _gateway;
 
   List<SupplierDue> _dues = const [];
+  List<SupplierQuote> _quotes = const [];
   bool _money = false;
   DateTime? _readAt;
   Future<void>? _loading;
@@ -40,6 +42,14 @@ class SupplierDuesService extends ChangeNotifier {
             if (due.supplierId == supplierId) due,
         ];
 
+  /// Lo que cotizó y todavía hay que mirar.
+  SupplierQuote? quoteOf(String? supplierId) {
+    for (final quote in _quotes) {
+      if (quote.supplierId == supplierId) return quote;
+    }
+    return null;
+  }
+
   /// Lee todo. Nunca lanza: un chat o un pedido sirven igual sin esto.
   Future<void> load() =>
       _loading ??= _read().whenComplete(() => _loading = null);
@@ -51,6 +61,7 @@ class SupplierDuesService extends ChangeNotifier {
     if (tenant != null && tenant != _tenant) {
       if (_tenant != null) {
         _dues = const [];
+        _quotes = const [];
         _money = false;
         _readAt = null;
       }
@@ -92,6 +103,7 @@ class SupplierDuesService extends ChangeNotifier {
       final read = await _gateway.load();
       if (read == null) return;
       _dues = read.dues;
+      _quotes = read.quotes;
       _money = read.money;
       _readAt = DateTime.now();
       notifyListeners();
@@ -123,6 +135,27 @@ class SupplierDuesService extends ChangeNotifier {
     }
   }
 
+  /// La cotización se leyó mal o era de otra cosa: lo pedido queda como antes.
+  Future<bool> dropQuote(SupplierQuote quote, {bool back = false}) async {
+    if (!_busy.add(quote.id)) return false;
+    notifyListeners();
+    try {
+      final left = await _gateway.dropQuote(quote.id, back: back);
+      _quotes = [
+        for (final other in _quotes)
+          if (other.supplierId != quote.supplierId) other,
+        ...left,
+      ];
+      return true;
+    } catch (error) {
+      debugPrint('[SupplierDues] dropQuote: $error');
+      return false;
+    } finally {
+      _busy.remove(quote.id);
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     SupplierBoxService.changes.removeListener(_reload);
@@ -131,7 +164,11 @@ class SupplierDuesService extends ChangeNotifier {
   }
 }
 
-typedef SupplierDuesRead = ({List<SupplierDue> dues, bool money});
+typedef SupplierDuesRead = ({
+  List<SupplierDue> dues,
+  List<SupplierQuote> quotes,
+  bool money,
+});
 
 /// El viaje a la base.
 class SupplierDuesGateway {
@@ -147,6 +184,7 @@ class SupplierDuesGateway {
       if (raw is! Map) return null;
       return (
         dues: SupplierDue.listFrom(raw['dues']),
+        quotes: SupplierQuote.listFrom(raw['quotes']),
         money: raw['money'] == true,
       );
     } on PostgrestException catch (error) {
@@ -165,8 +203,18 @@ class SupplierDuesGateway {
     return SupplierDue.listFrom(raw is Map ? raw['dues'] : null);
   }
 
+  /// Lo que ese proveedor sigue teniendo cotizado después.
+  Future<List<SupplierQuote>> dropQuote(String quoteId,
+      {bool back = false}) async {
+    final raw = await _supabase.rpc<Object?>('supplier_quote_drop_v1', params: {
+      'p_quote_id': quoteId,
+      'p_back': back,
+    });
+    return SupplierQuote.listFrom(raw is Map ? raw['quotes'] : null);
+  }
+
   Future<AsyncCallback> watch(String tenantId, VoidCallback refresh) async {
-    final listener = await TenantTableChanges.instance.listen(
+    final dues = await TenantTableChanges.instance.listen(
       client: _supabase,
       tenantId: tenantId,
       table: 'supplier_dues',
@@ -174,6 +222,17 @@ class SupplierDuesGateway {
       onChange: (_) => refresh(),
       onReload: refresh,
     );
-    return () async => listener.unsubscribe();
+    final quotes = await TenantTableChanges.instance.listen(
+      client: _supabase,
+      tenantId: tenantId,
+      table: 'supplier_quotes',
+      readRows: false,
+      onChange: (_) => refresh(),
+      onReload: refresh,
+    );
+    return () async {
+      dues.unsubscribe();
+      quotes.unsubscribe();
+    };
   }
 }

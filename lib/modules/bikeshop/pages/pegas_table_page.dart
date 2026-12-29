@@ -48,6 +48,7 @@ import '../services/job_parts_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../services/job_intake_service.dart';
 import '../widgets/bike_photo_thumbnail.dart';
+import '../widgets/bike_photos_viewer.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_next_step_runner.dart';
 import '../widgets/job_move_questions.dart';
@@ -7281,9 +7282,9 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  Widget _buildBikePhotoButton(String imageUrl) {
+  Widget _buildBikePhotoButton(Bike bike, String imageUrl) {
     return _buildInteractiveTableField(
-      onTap: () => _showBikeImageModal(imageUrl),
+      onTap: () => unawaited(BikePhotosViewer.show(context, bike: bike)),
       padding: const EdgeInsets.all(2),
       borderRadius: BorderRadius.circular(6),
       child: Container(
@@ -7513,7 +7514,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               return Row(
                 children: [
                   if (bikeImageUrl != null) ...[
-                    _buildBikePhotoButton(bikeImageUrl),
+                    _buildBikePhotoButton(bike!, bikeImageUrl),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -7689,7 +7690,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             return Row(
               children: [
                 if (bikeImageUrl != null) ...[
-                  _buildBikePhotoButton(bikeImageUrl),
+                  _buildBikePhotoButton(bike!, bikeImageUrl),
                   const SizedBox(width: 6),
                 ],
                 Flexible(
@@ -12431,68 +12432,6 @@ class _PegasTablePageState extends State<PegasTablePage>
     } finally {
       _endLocalOperation();
     }
-  }
-
-  void _showBikeImageModal(String imageUrl) {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                constraints:
-                    const BoxConstraints(maxWidth: 600, maxHeight: 600),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      blurRadius: 20,
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    imageUrl,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      padding: const EdgeInsets.all(32),
-                      color: Colors.grey.shade800,
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.broken_image,
-                              size: 64, color: Colors.white54),
-                          SizedBox(height: 16),
-                          Text(
-                            'Error al cargar imagen',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.black87,
-                ),
-                child: const Text('Cerrar'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   /// Shows dialog to edit both diagnostic and delivery deadlines

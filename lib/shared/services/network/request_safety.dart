@@ -437,6 +437,7 @@ const Map<String, String> _rpcLabels = {
   'stock_count_save_v1': 'Conteo de la bodega',
   'supplier_order_receive_v1': 'Caja de un proveedor',
   'supplier_due_close_v1': 'Lo que debe un proveedor',
+  'supplier_quote_drop_v1': 'Cotización de un proveedor',
   'supplier_order_pack_v1': 'Paquete de un proveedor',
   'follow_aliexpress_order_v1': 'Compra de AliExpress',
   'job_part_decide_v1': 'Repuesto del trabajo',

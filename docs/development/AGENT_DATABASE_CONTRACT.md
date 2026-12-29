@@ -4460,6 +4460,11 @@ tienen caso de falla, y un argumento nulo responde «no es repetido».
 para los tres de hoy y lo comprueba el read-back
 (`supabase/manual_checks/verification/20261204130000_…`).
 
+**Una tabla que avisa y la pantalla que la escucha se suben juntas.** La misma prueba falla si la
+base avisa de una tabla que nadie escucha. El 2026-12-29 se subió la base sola y frenó una
+publicación. En la app la tabla va con su nombre escrito en `TenantTableChanges.instance.listen`:
+dentro de un `for` la prueba no la ve.
+
 **Cómo se mira.**
 
 ```bash

@@ -3,7 +3,7 @@
   "id": "the-phone-shows-the-bike-photo",
   "source": "ai",
   "scope": "release",
-  "kind": "fix",
+  "kind": "feature",
   "platforms": [
     "macos",
     "windows",
@@ -11,11 +11,11 @@
     "web"
   ],
   "module": "workshop",
-  "title": "La foto de la bici se ve en los trabajos del teléfono",
-  "summary": "La tarjeta de cada trabajo mostraba siempre el mismo ícono, aunque la bici se hubiera ingresado con foto. La imagen sólo salía en la tabla del computador.",
+  "title": "La foto de la bici se ve en el teléfono, y la original, al lado de su imagen",
+  "summary": "En el teléfono, cada trabajo mostraba el mismo ícono. Y la imagen de una bici sale limpia y como nueva: el estado en que llegó está en la foto que se sacó al ingresarla, que no se podía abrir.",
   "items": [
-    "En Trabajos, cada tarjeta lleva la foto de su bici. Si se ingresó sin foto, queda el ícono.",
-    "En un trabajo con varias bicis, cada una muestra la suya al elegir cuál abrir.",
+    "En el teléfono, cada trabajo lleva la foto de su bici. Si se ingresó sin foto, queda el ícono.",
+    "«Foto original», en la ficha de la bici, la abre al lado de la imagen. En el computador, también al tocar la foto en Trabajos.",
     "Al fotografiar el mando, la cámara pide sus números: con ellos se sabe cuántas velocidades tiene."
   ],
   "evidence": [
@@ -25,11 +25,27 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "4c6afc90837e14abb867875c8da561f8ff832892474d98c4c23106c9d30403ae"
+      "sha256": "e009c0823ada35925135eb70ef0d040e625fdf93c9b1ba4072005d6cfbcd8191"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_framing.dart",
+      "sha256": "dab5c4f17b7ed6cf27c90e2d2c9388a7d823d2b4d8f34ea651a9682091b5488c"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "aeafa22182af148945a2ab48e6092c6b547316a8a41f6fbc905c819b20306aa0"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_photo_thumbnail.dart",
       "sha256": "2ac8fe7ea7348c2866c4d89ea726ad102a9af29d5c1a77b0cb14fe5c0ca98fb5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_photos_viewer.dart",
+      "sha256": "bcb63330d5c4daeec615f133ebd452f43900facca685323e58d3ca3979521c72"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "30d964646b5104014c24cb18cd5b4c421b0afd08ae57b7ba47d33ce4ea2f6650"
     },
     {
       "path": "lib/modules/bikeshop/widgets/workshop_mobile_bike_chooser.dart",

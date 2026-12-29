@@ -6,16 +6,19 @@ import 'bike_wheels.dart';
 /// Las tres fotos del ingreso. Sólo la primera hace falta: con ella basta para
 /// llenar la ficha y hacer la imagen de la bici.
 enum BikeShot {
-  full('Bici completa', 'full'),
-  drivetrain('Cambio trasero', 'drivetrain'),
+  full('Bici completa', 'full', 'Completa'),
+  drivetrain('Cambio trasero', 'drivetrain', 'Cambio'),
 
   /// La manilla y el mando de ese lado, de cerca. El manubrio entero, que fue lo
   /// primero, dejaba las letras en seis pixeles (el dueño, 2026-12-22: «¿de qué
   /// sirve esa foto?»). El derecho lleva el mando del cambio trasero.
-  cockpit('Manilla derecha', 'cockpit');
+  cockpit('Manilla derecha', 'cockpit', 'Manilla');
 
-  const BikeShot(this.label, this.file);
+  const BikeShot(this.label, this.file, this.short);
   final String label;
+
+  /// Una palabra, para elegir entre ellas.
+  final String short;
 
   /// Cómo se llama su archivo en el servidor.
   final String file;

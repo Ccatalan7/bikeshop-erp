@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/painting.dart' show ImageProvider, MemoryImage;
+import 'package:vinabike_erp/modules/bikeshop/services/bike_framing.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 
@@ -69,8 +70,20 @@ class FakeBikeIntake implements BikeIntakeGateway {
   /// La foto que subió otro equipo.
   Uint8List remotePhoto = Uint8List.fromList([1, 2, 3]);
 
+  /// Las fotos originales de la bici, y las que se pidieron.
+  List<BikePhotoSet> sets = const [];
+  final opened = <String>[];
+  Object? photoFailure;
+
   @override
-  Future<Uint8List> photo(String setId) async => remotePhoto;
+  Future<List<BikePhotoSet>> photoSets(String bikeId) async => sets;
+
+  @override
+  Future<Uint8List> photo(String setId, [BikeShot shot = BikeShot.full]) async {
+    opened.add('$setId/${shot.file}');
+    if (photoFailure case final failure?) throw failure;
+    return remotePhoto;
+  }
 
   @override
   ImageProvider portrait(String path) => MemoryImage(portraitBytes);

@@ -403,6 +403,14 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-29 · El proveedor contesta y el pedido se ajusta (`20261229150000`,
+  `lo-que-debe-un-proveedor.md` «Lo que cotiza»). Claude lee la captura con que contesta, la
+  base la comprueba y la compara. Lo que viene en menor cantidad vuelve a faltar, y quien paga
+  ve en «Hoy» cuánto transferir.
+- 2026-12-28 · **Lo que sigue en AliExpress, pedido por el dueño:** «¿al final tú podrás generar los
+  carros y presentárselos a Vicente o a mí para la aprobación?». Hoy el carro se arma con lo
+  que falta, la publicación y su precio, y la persona compra una por una. Falta avisar que
+  está listo y, con el sí, dejar el pedido creado sin pagar. Pagar es siempre de una persona.
 - 2026-12-28 · AliExpress aprobó la solicitud y el dueño autorizó la cuenta. El ERP la
   renueva y lee cuánto cuesta hoy lo que se compró antes (`20261228070000`,
   `20261228080000`); el carro con ese precio (`20261228100000`) quedó encendido el mismo

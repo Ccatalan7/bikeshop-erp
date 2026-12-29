@@ -2297,18 +2297,6 @@ el ingreso; estaba inflada por compras de cuatro meses anotadas juntas en un sol
 corregido el mismo día. Arreglo, sin apuro: que un pedido cuente hasta que llega, se
 anula o se da por perdido, y no hasta una fecha fija.
 
-**R-117 · Un pedido por chat cuenta entero aunque el proveedor confirme menos
-(2026-12-18).** `stock_need_ask_sent_internal` da por pedido lo que dice el texto
-(«8 × …») apenas sale el mensaje, y «Lo que no puede faltar» lo suma a lo que viene
-hasta que aparece el pedido del correo o pasan 21 días. Si el proveedor contesta en el
-chat que tiene tres, el ERP sigue esperando ocho y no vuelve a sugerir los cinco que
-faltan. El dato ya está en el chat que lee «Claude en los chats»: falta que la
-respuesta del proveedor ajuste lo pedido (con un toque para confirmarlo), y una prueba
-con ocho pedidos, tres confirmados y dos que llegan. Lo encontró GPT al revisar el plan
-del traspaso; leído en el código el mismo día.
-Medido el 18-dic: el pedido por chat se usó una sola vez y nunca salió; la falla espera
-a que alguien lo use, que es justo lo que hará la persona nueva.
-
 **R-118 · La demora de un proveedor toma el ingreso como llegada (2026-12-18).**
 `supplier_days_internal` usa la fecha de ingreso al ERP cuando el transporte no avisó la
 entrega. Una caja ingresada días después infla la demora típica y, con ella, la fecha que
@@ -3457,6 +3445,17 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-117: un pedido por chat contaba entero aunque el proveedor contestara que tenía menos.** Lo encontró GPT el
+  18-dic; el primer pedido de verdad por chat salió el 28, con 7 cosas y 95 unidades. El proveedor contesta con una captura de su
+  sistema: Claude la lee, la base comprueba que sume y la compara con lo pedido (`20261229150000`, `20261229160000`,
+  `lo-que-debe-un-proveedor.md` «Lo que cotiza»). La primera versión creaba un pedido con la cotización, y GPT mostró que daba por
+  comprado algo sólo cotizado: quedó en su propia tabla. Medido con diez conversaciones reales sin escribir nada: las seis
+  cotizaciones leídas al peso y las otras siete imágenes descartadas.
+- 2026-12-29 · **R-233: la foto original de una bici no se podía abrir.** Quedaba guardada, y la imagen sale limpia y como nueva:
+  con un asiento roto en la foto, en la imagen está entero. Ahora «Foto original» las abre juntas, en la ficha y en la tabla.
+- 2026-12-29 · **R-234: una prueba fallaba sola desde el día 29 de cada mes** y frenó una publicación. Abría el calendario del
+  sitio en «hoy más tres días», que ya era el mes siguiente, y buscaba el botón de hoy. Una prueba con `DateTime.now()` que suma
+  días cruza de mes: la fecha se fija, o se queda en el mismo día.
 - 2026-12-28 · **R-232: Google casi no mostraba nuestras fotos.** Con las mismas seis búsquedas, 18 de 45 resultados nuestros
   salían con foto y ninguno con varias; los de otra tienda, 34 de 45 y cuatro con tira. En los listados cada foto iba sin nombre
   y con la dirección de su copia chica, detrás de 23 imágenes del menú; ninguna página decía cuál era la suya, y las que no son

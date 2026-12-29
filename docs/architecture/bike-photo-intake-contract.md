@@ -3,7 +3,8 @@
 El dueño (2026-12-21): «al apuntar la bicicleta con la distancia correcta y el
 ángulo correcto la cámara saque sola la foto». Con esa foto se llenan los datos de
 la bici y se hace su imagen de catálogo. La foto misma **no** queda como imagen de
-la bici: «se va a ver muy desordenado».
+la bici: «se va a ver muy desordenado». Se guarda y se abre al lado de su imagen
+(«La foto original»).
 
 Nadie espera al servidor para guardar ni para seguir. Ningún error de aquí detiene
 un ingreso.
@@ -287,6 +288,18 @@ había. No tiene botón: cada una cuesta plata.
 
 **Google rechaza la foto de una pantalla** con la página de una tienda (dos de tres, el 22 y el
 28 de diciembre). No ha rechazado la de una bici de verdad.
+
+## La foto original
+
+El dueño (2026-12-28): «¿en la base quedan las fotos originales? de esa forma puedo comparar».
+Quedaban las 6 u 8 de cada bici, y no se podían abrir. «Foto original», sobre la imagen en la
+ficha, las pone al lado (`BikePhotosViewer`); en la tabla de trabajos, al tocar la foto.
+
+**La imagen no dice en qué estado llegó la bici.** Comparadas las cuatro primeras del taller:
+cuadro, colores, letras grandes y piezas calzan, hasta un portacaramañola y una pata de apoyo.
+Salen limpias y como nuevas: un asiento roto quedó entero, y unas barras oscuras de la horquilla,
+plateadas. Faltaron los reflectantes de dos ruedas, una abrazadera y un adhesivo. Para un reclamo
+vale la original.
 
 ## Seguir en el celular
 

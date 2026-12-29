@@ -39,6 +39,30 @@ se comprueban contra el banco y la factura. Lo que no pasa se descarta.
 - «Te queda como saldo» no siempre es una deuda: en un caso se había pagado justo lo
   facturado, y no había nada a favor.
 
+## Lo que cotiza
+
+Un pedido por chat se contesta con una captura del sistema del proveedor: su cotización o nota
+de venta. La misma lectura del chat la mira (`20261229150000`, `20261229160000`) y queda en
+`supplier_quotes`, comparada con lo que se le pidió.
+
+- **Cotizar no es comprar.** No crea un pedido ni cierra nada: el pedido nace con el correo, el
+  portal o la factura. La primera versión lo creaba, y daba por comprado algo sólo cotizado.
+- **Vale si se comprueba**: es una imagen o un archivo que mandó él, sus líneas suman y el total es
+  el neto más el IVA. Si no, se descarta. Una lista de precios no es una cotización.
+- **El código manda.** Si el del proveedor ya dice qué producto es, no importa con cuál lo
+  emparejó el modelo por el nombre.
+- **Menos unidades**: viene eso y el resto vuelve a faltar. **No aparece**: se muestra y se sigue
+  esperando. **«No me queda»**, con sus palabras: se suelta y se propone primero a otro proveedor
+  por 21 días.
+- **La última manda**: una corregida reemplaza a la anterior, y «No corresponde» la saca y deja lo
+  pedido como estaba (`supplier_quote_drop_v1`, con «Deshacer»).
+- **Quien paga lo ve en «Hoy»**: «Transferir a …», con el monto que pidieron. Si sólo dijo el total,
+  se compara con lo que sumaba el pedido del portal o del correo.
+- Se ve arriba del chat hasta que llega la factura, o siete días si nadie la pagó.
+
+Medido el 2026-12-28 con diez conversaciones reales y sin escribir nada: las seis cotizaciones,
+leídas al peso; las otras siete imágenes, descartadas. Cada lectura cuesta entre US$0,04 y 0,08.
+
 ## La nota de crédito
 
 Hay dos, y no son lo mismo:
@@ -79,8 +103,8 @@ recibe la caja.
 
 ## Dónde se ve
 
-- **Arriba del chat del proveedor**: «Nos debe», con «Recordárselo», que deja escrito el mensaje y
-  no lo envía. Si cobró algo que no llegó, el mensaje pide también su nota de crédito.
+- **Arriba del chat del proveedor**: su cotización, con «Preguntar» por lo que no viene, y «Nos
+  debe», con «Recordárselo». Los dos dejan escrito el mensaje y no lo envían. Si cobró algo que no llegó, el mensaje pide también su nota de crédito.
 - **En el pedido** a ese proveedor, y en el mensaje con que se le pide: es cuando se puede
   descontar.
 - **Al ingresar su caja**: «Pendiente de antes» y el pago.
@@ -92,5 +116,6 @@ recibe la caja.
 ## Trampas
 
 - `clp_round(null)` es 0: un monto que nadie dijo se guardaba como «$0 a favor».
-- Una línea pedida se reconoce en el chat por «8 × …». Lo que se debe se escribe sin «×».
+- Una línea pedida se reconoce en el chat por «8 × …». Lo que se debe y lo que se pregunta se
+  escriben sin «×».
 - Una función pública nueva nace con permiso para cualquiera: se le quita antes de darlo.

@@ -1,13 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
+import 'package:vinabike_erp/modules/purchases/models/supplier_quote.dart';
 import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.dart';
 
 /// La base de «Lo que nos debe un proveedor» en una prueba: contesta como
-/// `supplier_dues_v1` y `supplier_due_close_v1` (20261229020000).
+/// `supplier_dues_v1`, `supplier_due_close_v1` (20261229020000) y
+/// `supplier_quote_drop_v1` (20261229150000).
 class FakeSupplierDuesGateway extends SupplierDuesGateway {
-  FakeSupplierDuesGateway(this.rows, {this.money = true});
+  FakeSupplierDuesGateway(this.rows,
+      {this.money = true, this.quotes = const []});
 
   List<Map<String, Object?>> rows;
+  List<Map<String, Object?>> quotes;
+  final List<String> dropped = [];
+  final Map<String, Map<String, Object?>> _droppedRows = {};
   bool money;
   String? tenant = 'taller';
   Object? failure;
@@ -27,7 +33,29 @@ class FakeSupplierDuesGateway extends SupplierDuesGateway {
   Future<SupplierDuesRead?> load() async {
     loads++;
     if (failure case final failure?) throw failure;
-    return (dues: SupplierDue.listFrom(rows), money: money);
+    return (
+      dues: SupplierDue.listFrom(rows),
+      quotes: SupplierQuote.listFrom(quotes),
+      money: money,
+    );
+  }
+
+  @override
+  Future<List<SupplierQuote>> dropQuote(String quoteId,
+      {bool back = false}) async {
+    if (failure case final failure?) throw failure;
+    dropped.add('$quoteId ${back ? 'back' : 'drop'}');
+    if (back) {
+      if (_droppedRows.remove(quoteId) case final row?)
+        quotes = [...quotes, row];
+    } else {
+      _droppedRows[quoteId] = quotes.firstWhere((row) => row['id'] == quoteId);
+      quotes = [
+        for (final row in quotes)
+          if (row['id'] != quoteId) row,
+      ];
+    }
+    return SupplierQuote.listFrom(quotes);
   }
 
   @override
@@ -113,4 +141,36 @@ Map<String, Object?> duePiece(
       'reason': reason,
       'since': '2026-12-05T15:00:00Z',
       if (invoice != null) 'invoice': {'id': 'compra-$id', 'number': invoice},
+    };
+
+/// Una cotización que mandó por el chat.
+Map<String, Object?> supplierQuote(
+  String id, {
+  String supplier = 'norte',
+  String? ref = '400123',
+  int total = 63760,
+  bool detailed = true,
+  bool paid = false,
+  int asked = 7,
+  int? orderTotal,
+  List<Map<String, Object?>> missing = const [],
+  List<Map<String, Object?>> less = const [],
+  List<Map<String, Object?>> extra = const [],
+  List<Map<String, Object?>> raised = const [],
+}) =>
+    {
+      'id': id,
+      'supplier_id': supplier,
+      'supplier': 'Distribuidora Norte',
+      'ref': ref,
+      'at': '2026-12-29T14:10:00Z',
+      'total': total,
+      'detailed': detailed,
+      if (paid) 'paid': true,
+      'asked': asked,
+      if (orderTotal != null) 'order_total': orderTotal,
+      if (missing.isNotEmpty) 'missing': missing,
+      if (less.isNotEmpty) 'less': less,
+      if (extra.isNotEmpty) 'extra': extra,
+      if (raised.isNotEmpty) 'raised': raised,
     };

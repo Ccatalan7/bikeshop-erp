@@ -7,6 +7,7 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../purchases/models/supplier_due.dart';
 import '../../purchases/models/supplier_due_copy.dart';
 import '../../purchases/services/supplier_dues_service.dart';
+import 'supplier_chat_strip.dart';
 
 /// Lo que nos debe un proveedor, arriba de su chat (lienzo «Lo que nos debe un
 /// proveedor»): la plata a favor y las piezas por mandar, con el mensaje para
@@ -94,109 +95,33 @@ class _SupplierDuesStripState extends State<SupplierDuesStrip> {
       );
 
   Widget _strip(BuildContext context, List<SupplierDue> dues) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final side = widget.compact ? 12.0 : 18.0;
-    final density = widget.compact ? VbDensity.touch : VbDensity.comfortable;
     final line = supplierDuesLine(dues);
     final toAsk = supplierDuesToAsk(dues);
-    return Semantics(
-      container: true,
+    return SupplierChatStrip(
+      name: 'supplier-dues',
       label: 'Lo que nos debe el proveedor',
-      child: Container(
-        key: const ValueKey('supplier-dues-strip'),
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-        ),
-        // Con el detalle abierto, los mensajes siguen a la vista.
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(side, 8, 4, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          supplierDuesHeading(dues),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          line.isEmpty ? supplierDueState(dues.first)! : line,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            height: 1.25,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (toAsk.isNotEmpty) ...[
-                    const SizedBox(width: 10),
-                    VbButton(
-                      key: const ValueKey('supplier-dues-remind'),
-                      label: 'Recordárselo',
-                      variant: VbButtonVariant.secondary,
-                      density: density,
-                      onPressed: () => widget.onRemind(toAsk),
-                    ),
-                  ],
-                  IconButton(
-                    key: const ValueKey('supplier-dues-toggle'),
-                    tooltip: _open ? 'Cerrar el detalle' : 'Ver el detalle',
-                    onPressed: () => setState(() => _open = !_open),
-                    icon: Icon(
-                      _open ? Icons.expand_less : Icons.expand_more,
-                      size: 22,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_open)
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.fromLTRB(side, 0, side, 6),
-                  children: [
-                    for (final due in dues)
-                      _DueRow(
-                        key: ValueKey('supplier-due-${due.id}'),
-                        due: due,
-                        now: widget.now ?? DateTime.now().toUtc(),
-                        density: density,
-                        busy: _service.isBusy(due.id),
-                        canClose: !due.isMoney || _service.canCloseMoney,
-                        onEnd: (how) => unawaited(_end(due, how)),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+      heading: supplierDuesHeading(dues),
+      line: TextSpan(
+        text: line.isEmpty ? supplierDueState(dues.first)! : line,
       ),
+      open: _open,
+      compact: widget.compact,
+      onToggle: () => setState(() => _open = !_open),
+      action: toAsk.isEmpty ? null : 'Recordárselo',
+      actionName: 'remind',
+      onAction: () => widget.onRemind(toAsk),
+      children: [
+        for (final due in dues)
+          _DueRow(
+            key: ValueKey('supplier-due-${due.id}'),
+            due: due,
+            now: widget.now ?? DateTime.now().toUtc(),
+            density: SupplierChatStrip.densityOf(compact: widget.compact),
+            busy: _service.isBusy(due.id),
+            canClose: !due.isMoney || _service.canCloseMoney,
+            onEnd: (how) => unawaited(_end(due, how)),
+          ),
+      ],
     );
   }
 }

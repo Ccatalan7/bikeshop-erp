@@ -113,6 +113,23 @@ En la consola, *Webhooks*: tipos 51 y 53 a `…/functions/v1/aliexpress-notices`
   por la vía oficial. Mientras no se compruebe, el navegador y «Traer una compra» son el
   segundo camino.
 
+### Dejar el pedido hecho, sin pagar (por construir)
+
+El dueño (2026-12-28): «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí
+para la aprobación?». Se puede. La función es
+[`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create),
+del mismo grupo (*AE-Dropshipper*) que las que ya se usan. Consultada ese día con el pedido vacío,
+contesta que falta la dirección; las de vendedor contestan que no hay permiso.
+
+- `payment.try_to_pay` en `false` lo deja por pagar. Nunca va en `true`.
+- `out_order_id` es la llave propia: repetirla contesta `REPEATED_ORDER_ERROR`, así que un reintento
+  no pide dos veces.
+- Pide la dirección con su `rut_no`, y por cada línea la publicación, la variante, la cantidad y el
+  envío. Contesta un pedido por vendedor, y de ahí sigue «Lo comprado entra solo».
+- `promotion` y el error `A004_CANNOT_USER_COUPON` dicen que las ofertas no son las de la página:
+  por eso falta comparar dos carros del mismo día antes de prenderlo.
+- Lo crea el sí de una persona, viendo cada línea y el total. No hay pedido sin ese sí.
+
 ### Lo que no hay
 
 La vía oficial no lista pedidos. `aliexpress.ds.commissionorder.listbyindex` existe, pero

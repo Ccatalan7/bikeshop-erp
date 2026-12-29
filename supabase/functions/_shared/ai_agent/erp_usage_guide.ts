@@ -98,6 +98,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "si la compra siguiente se pagó por menos justo en eso. La nota de crédito del ERP se " +
   "hace sola, con su asiento; la formal la emite el proveedor, y cuando llega por correo " +
   "la reemplaza y recién ahí baja el IVA. En pantalla desde la versión 1.22.0.\n" +
+  "- La cotización que manda un proveedor por su chat (la captura de su sistema) se lee " +
+  "sola y se compara con lo que se le pidió. Arriba de su chat salen el total por " +
+  "transferir y qué no aparece, qué viene en menor cantidad y qué subió; «Preguntar» deja " +
+  "escrito el mensaje, sin enviarlo, y «No corresponde» la saca. Lo que viene en menor " +
+  "cantidad vuelve solo a la lista de lo que falta. A quien paga le sale en Hoy " +
+  "«Transferir a …», con el monto. La franja del chat, desde la versión 1.22.0.\n" +
+  "- La foto original de una bici ingresada con la cámara: en su ficha, «Foto original» " +
+  "la abre al lado de la imagen; en Trabajos, tocando la foto. La imagen sale limpia y " +
+  "como nueva: para ver en qué estado llegó vale la original. Desde la versión 1.22.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +
