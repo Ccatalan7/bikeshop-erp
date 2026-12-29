@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "quality-goes-next-to-the-cost",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "La calidad de cada marca, al lado de su costo",
+  "summary": "En «Lo que no puede faltar», las que sirven para lo mismo muestran una nota de 1 a 5 junto a lo que cuestan. Antes se comparaba sólo el precio y se podía pagar más por una marca peor.",
+  "items": [
+    "Bajo lo que se va a pedir sale en verde otra igual o mejor por menos, con el proveedor y cuánto baja cada una. «Pedir éste» la cambia.",
+    "La nota se corrige tocándola: vale para toda la marca en ese tipo de pieza o para un producto solo, y se puede anotar por qué.",
+    "El asistente recomienda con la nota y el costo juntos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/part_grade.dart",
+      "sha256": "5f55fc3fc5f1e8fc279a916308b5bd477aa7f9beeed60b8e75440d0c23a212b2"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "64267cd89e82a51b7215411d2b952a5d91c1853a6edbb4ca57c80d1c5f94549f"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "5cad23476594c8461f84ecff7d55badcb1a796f61b991fe99bebb3e8d2db92df"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "9b841e9c4cd7870ad413564f375e5fb7800fa15cb294f379a60ace75938a9729"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/part_grade_view.dart",
+      "sha256": "57a020ab1320b51b134f1199887aa5e6e8fac1a9b39c3ce432ece9ebdd934dcf"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "6c0a0ae9f84a1f8d189a8b0624e67eb866f60081b8f279ccd14483842c02628c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "d8f4402415b42b299d89756394469342818bdcd7f0faf30bea54ebd0322e9c7a"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "a163cb10c25ec624f24f0ec80b36f8a09ed2bd8ea5576b22ead2781a008f597a"
+    }
+  ]
+}

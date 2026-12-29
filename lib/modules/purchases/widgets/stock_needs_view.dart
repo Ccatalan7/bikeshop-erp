@@ -163,6 +163,25 @@ class _StockNeedsViewState extends State<StockNeedsView>
       _tellIfFailed(await _controller.cancelAsks(need.key, [ask.id]));
 
   @override
+  Future<bool> grade(
+    StockNeed need,
+    StockNeedProduct product, {
+    required bool own,
+    double? value,
+    String? reason,
+  }) async {
+    final error = await _controller.grade(
+      need,
+      brandId: product.brandId,
+      productId: own ? product.id : null,
+      value: value,
+      reason: reason,
+    );
+    _tellIfFailed(error);
+    return error == null;
+  }
+
+  @override
   void openProduct(String productId) =>
       unawaited(_push('/inventory/products/$productId/edit'));
 

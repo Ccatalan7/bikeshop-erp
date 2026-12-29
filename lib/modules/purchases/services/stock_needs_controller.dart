@@ -750,6 +750,26 @@ class StockNeedsController extends ChangeNotifier {
         await _read();
       });
 
+  /// La nota de una marca en este tipo de pieza o, con [productId], la de esa
+  /// ficha sola. Sin [value] vuelve a la propuesta.
+  Future<Object?> grade(
+    StockNeed need, {
+    String? brandId,
+    String? productId,
+    double? value,
+    String? reason,
+  }) =>
+      _run('grade:${productId ?? brandId}', () async {
+        await _service.saveGrade(
+          need.kind,
+          brandId: productId == null ? brandId : null,
+          productId: productId,
+          value: value,
+          reason: reason,
+        );
+        await _read();
+      });
+
   /// Lo que se vio en el estante. Se marca al tiro; si no se guardó, vuelve.
   Future<Object?> check(StockNeed need, StockSeen seen) async {
     final before = _needs;

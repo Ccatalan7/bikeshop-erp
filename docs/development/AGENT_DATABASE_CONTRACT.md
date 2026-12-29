@@ -2100,8 +2100,9 @@ hay que saber para repetirlo:
   búsqueda arma `brand_n` con el texto. Si sólo se cambia el vínculo, el
   buscador sigue encontrando la marca vieja.
 - **Qué apunta a `product_brands`:** `products.brand_id` (al borrar, queda en
-  null), `supplier_brands` y `customer_quote_sold_out_brands` (se borran en
-  cascada) y `supply_need_commercial_revisions.preferred_brand_id`, que impide
+  null), `supplier_brands`, `customer_quote_sold_out_brands` y `part_grades`, su
+  nota de calidad (se borran en cascada: la nota del equipo se pasa antes a la
+  marca que queda) y `supply_need_commercial_revisions.preferred_brand_id`, que impide
   el borrado. Fuera de esas claves foráneas, también nombran marcas
   `bikes.brand_id`, `bike_models.brand_id` y el texto de `bike_catalog`,
   `product_gama_overrides` y `product_spec_references`. Todo eso se cuenta en

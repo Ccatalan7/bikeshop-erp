@@ -54,8 +54,8 @@ async function read(items: JsonObject[]) {
 }
 
 Deno.test("una necesidad con todas sus medidas y fichas se lee completa", async () => {
-  const detail = "Medida que manda: forma A. ".repeat(33).trim();
-  assert(bytes(detail) > 850 && bytes(detail) < 1536);
+  const detail = "Medida que manda: forma A. ".repeat(66).trim();
+  assert(bytes(detail) > 1536 && bytes(detail) < 2048);
   const execution = await read([need(0, { detail }), need(1)]);
   assert(execution.succeeded);
   assertEquals(execution.result.items.map((item) => item.detail), [
@@ -70,7 +70,7 @@ Deno.test("un detalle desmedido se corta en una frase y no bota a las demás", a
   const execution = await read([need(0, { detail: (sentence + " ").repeat(90) }), need(1)]);
   assert(execution.succeeded);
   const [long, other] = execution.result.items;
-  assert(bytes(long.detail) <= 1536);
+  assert(bytes(long.detail) <= 2048);
   assert(String(long.detail).endsWith(sentence + " …"));
   assertEquals(other.detail, "Se van 5 al mes. Hay 2.");
 });

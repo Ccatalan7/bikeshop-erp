@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../models/part_grade.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
+import 'brand_mark.dart';
+import 'part_grade_view.dart';
 import 'stock_controls.dart';
 
 /// Lo que se puede hacer desde una fila. Lo cumple la página.
@@ -25,6 +28,31 @@ abstract interface class StockNeedActions {
   void count(StockNeedProduct product, BuildContext anchor);
   void openProduct(String productId);
   void cancelAsk(StockNeed need, StockAsk ask);
+
+  /// La nota de calidad de esa marca en este tipo de pieza o, con [own], de
+  /// esa ficha sola. Sin [value] vuelve a la que propuso Claude. Dice si quedó.
+  Future<bool> grade(
+    StockNeed need,
+    StockNeedProduct product, {
+    required bool own,
+    double? value,
+    String? reason,
+  });
+}
+
+/// Otra igual o mejor por menos, para lo que se va a pedir. Con la misma nota
+/// tiene que bajar el pedido en algo que se note: por quinientos pesos no se
+/// cambia de proveedor.
+StockBetter? _betterOf(StockNeed need, StockNeedActions actions) {
+  final units = [actions.quantityOf(need), need.suggest, need.topup]
+      .firstWhere((units) => units > 0, orElse: () => 0);
+  if (units == 0) return null;
+  final buy = actions.buyOf(need);
+  final better = stockBetter(need, buy, now: actions.now);
+  if (better == null || better.saves * units >= 1000) return better;
+  final picked =
+      need.products.firstWhere((product) => product.id == buy!.productId);
+  return better.product.grade!.value > picked.grade!.value ? better : null;
 }
 
 /// Los anchos de la tabla, para que el encabezado y las filas calcen.
@@ -69,6 +97,8 @@ class StockNeedRow extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final scheme = Theme.of(context).colorScheme;
     final lasts = stockLasts(need.months);
+    // Abierta, lo dice la tabla.
+    final better = open ? null : _betterOf(need, actions);
     final spoken = [
       need.label,
       '${stockNumber(need.perMonth)} al mes',
@@ -77,6 +107,10 @@ class StockNeedRow extends StatelessWidget {
       if (!need.byEye && lasts != null && need.have + need.incoming > 0)
         'alcanza $lasts',
       if (need.byEye) need.seen?.label ?? 'sin mirar',
+      if (better != null)
+        '${better.product.brand ?? better.product.name}, nota '
+            '${partGradeText(better.product.grade!.value)}, '
+            '${jobStepMoney(better.saves)} menos',
     ].join(', ');
     return ColoredBox(
       color: open ? scheme.surfaceContainerLow : Colors.transparent,
@@ -95,7 +129,9 @@ class StockNeedRow extends StatelessWidget {
                   child: InkWell(onTap: onToggle),
                 ),
               ),
-              wide ? _buildWide(context) : _buildNarrow(context),
+              wide
+                  ? _buildWide(context, better)
+                  : _buildNarrow(context, better),
             ],
           ),
           if (open)
@@ -114,7 +150,7 @@ class StockNeedRow extends StatelessWidget {
     );
   }
 
-  Widget _buildWide(BuildContext context) {
+  Widget _buildWide(BuildContext context, StockBetter? better) {
     final scheme = Theme.of(context).colorScheme;
     final quiet = stockCell(context, color: scheme.onSurfaceVariant);
     return SizedBox(
@@ -124,7 +160,20 @@ class StockNeedRow extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: StockNeedColumns.gutter),
         child: Row(
           children: [
-            Expanded(child: IgnorePointer(child: _name(context, 14))),
+            Expanded(
+              child: IgnorePointer(
+                child: better == null
+                    ? _name(context, 14)
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _name(context, 14),
+                          _BetterLine(better: better),
+                        ],
+                      ),
+              ),
+            ),
             IgnorePointer(
               child: SizedBox(
                 width: StockNeedColumns.perMonth,
@@ -223,7 +272,7 @@ class StockNeedRow extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrow(BuildContext context) {
+  Widget _buildNarrow(BuildContext context, StockBetter? better) {
     final scheme = Theme.of(context).colorScheme;
     final lasts = stockLasts(need.months);
     final facts = [
@@ -268,6 +317,11 @@ class StockNeedRow extends StatelessWidget {
                               : null,
                         ),
                       ),
+                      if (better != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: _BetterLine(better: better, fontSize: 13),
+                        ),
                     ],
                   ),
                 ),
@@ -324,6 +378,49 @@ class StockNeedRow extends StatelessWidget {
   }
 }
 
+/// «Vittoria ★ 4,5 · Andes Industrial · −$547»: con qué se cambia, a quién se
+/// le compra y cuánto baja cada una.
+class _BetterLine extends StatelessWidget {
+  const _BetterLine({required this.better, this.fontSize = 12});
+
+  final StockBetter better;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = stockGoodInk(context);
+    final StockNeedProduct(:brand, :name, :supplier, :grade) = better.product;
+    final style = TextStyle(
+      fontSize: fontSize,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '${brand ?? stockProductName(name)} '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(Icons.star_rounded, size: fontSize + 1.5, color: color),
+          ),
+          TextSpan(
+            text: [
+              ' ${partGradeText(grade!.value)}',
+              if (supplier != null) supplier,
+              '−${jobStepMoney(better.saves)}',
+            ].join(' · '),
+          ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+}
+
 String _capital(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
@@ -349,11 +446,6 @@ class StockNeedDetail extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final gutter = StockNeedColumns.gutterOf(wide: wide);
     final buy = actions.buyOf(need);
-    final small = TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: scheme.onSurfaceVariant,
-    );
     return Container(
       padding: EdgeInsets.fromLTRB(gutter, 2, gutter, 18),
       decoration: BoxDecoration(
@@ -385,40 +477,7 @@ class StockNeedDetail extends StatelessWidget {
             const SizedBox(height: 6),
           ],
           if (need.products.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                children: [
-                  Expanded(child: Text('Sirven para lo mismo', style: small)),
-                  if (wide) ...[
-                    SizedBox(
-                      width: 76,
-                      child: Text('En un año',
-                          textAlign: TextAlign.right, style: small),
-                    ),
-                    SizedBox(
-                      width: 56,
-                      child:
-                          Text('Hay', textAlign: TextAlign.right, style: small),
-                    ),
-                    const SizedBox(width: 214),
-                  ],
-                ],
-              ),
-            ),
-          for (final (index, product) in need.products.indexed) ...[
-            if (index > 0) Container(height: 1, color: roles.hairline),
-            _ProductLine(
-              product: product,
-              byEye: need.byEye,
-              picked: buy?.productId == product.id,
-              wide: wide,
-              actions: actions,
-              onPick: product.supplierId == null
-                  ? null
-                  : () => actions.pick(need, product),
-            ),
-          ],
+            _ProductTable(need: need, actions: actions, wide: wide),
           const SizedBox(height: 14),
           Wrap(
             spacing: 26,
@@ -568,34 +627,162 @@ class _Fact extends StatelessWidget {
   }
 }
 
+/// Las que sirven para lo mismo, con su nota y lo que cuestan una al lado de
+/// la otra. Tocar una nota la abre ahí mismo para corregirla.
+class _ProductTable extends StatefulWidget {
+  const _ProductTable({
+    required this.need,
+    required this.actions,
+    required this.wide,
+  });
+
+  final StockNeed need;
+  final StockNeedActions actions;
+  final bool wide;
+
+  /// Con menos, el costo sigue bajo el nombre y no hay logo.
+  static const double _roomy = 760;
+
+  static const double grade = 66;
+  static const double cost = 88;
+  static const double sold = 76;
+  static const double have = 50;
+  static const double links = 206;
+
+  @override
+  State<_ProductTable> createState() => _ProductTableState();
+}
+
+class _ProductTableState extends State<_ProductTable> {
+  String? _grading;
+
+  @override
+  Widget build(BuildContext context) {
+    final _ProductTable(:need, :actions, :wide) = widget;
+    final scheme = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
+    final buy = actions.buyOf(need);
+    final savings = stockSavings(need, buy, now: actions.now);
+    final small = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurfaceVariant,
+    );
+    Widget head(String text, double width) => SizedBox(
+          width: width,
+          child: Text(text, textAlign: TextAlign.right, style: small),
+        );
+    return LayoutBuilder(builder: (context, constraints) {
+      final roomy = wide && constraints.maxWidth >= _ProductTable._roomy;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              children: [
+                Expanded(child: Text('Sirven para lo mismo', style: small)),
+                if (wide) ...[
+                  head('Calidad', _ProductTable.grade),
+                  if (roomy) head('Costo neto', _ProductTable.cost),
+                  head('En un año', _ProductTable.sold),
+                  head('Hay', _ProductTable.have),
+                  const SizedBox(width: _ProductTable.links),
+                ],
+              ],
+            ),
+          ),
+          for (final (index, product) in need.products.indexed) ...[
+            if (index > 0) Container(height: 1, color: roles.hairline),
+            _ProductLine(
+              key: ValueKey('stock-product-${product.id}'),
+              product: product,
+              byEye: need.byEye,
+              picked: buy?.productId == product.id,
+              saves: savings[product.id],
+              wide: wide,
+              roomy: roomy,
+              actions: actions,
+              grading: _grading == product.id,
+              onGrade: () => setState(
+                  () => _grading = _grading == product.id ? null : product.id),
+              onPick: product.supplierId == null
+                  ? null
+                  : () => actions.pick(need, product),
+            ),
+            if (_grading == product.id)
+              Padding(
+                padding: EdgeInsets.only(left: wide && !roomy ? 0 : 48),
+                child: PartGradeEditor(
+                  key: ValueKey('part-grade-${product.id}'),
+                  need: need,
+                  product: product,
+                  now: actions.now,
+                  touch: !wide,
+                  onSave: ({required own, value, reason}) => actions.grade(
+                    need,
+                    product,
+                    own: own,
+                    value: value,
+                    reason: reason,
+                  ),
+                ),
+              ),
+          ],
+        ],
+      );
+    });
+  }
+}
+
 class _ProductLine extends StatelessWidget {
   const _ProductLine({
+    super.key,
     required this.product,
     required this.byEye,
     required this.picked,
+    required this.saves,
     required this.wide,
+    required this.roomy,
     required this.actions,
+    required this.grading,
+    required this.onGrade,
     required this.onPick,
   });
 
   final StockNeedProduct product;
   final bool byEye;
   final bool picked;
+
+  /// Lo que baja cada una si se pide ésta, siendo igual o mejor.
+  final double? saves;
   final bool wide;
+  final bool roomy;
   final StockNeedActions actions;
+  final bool grading;
+  final VoidCallback onGrade;
   final VoidCallback? onPick;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final money = product.cost > 0
+        ? '${jobStepMoney(product.cost)}'
+            '${actions.hasNoTax(product.supplierId) ? '' : ' neto'}'
+        : null;
     final bought = [
       if (product.supplier != null) product.supplier!,
       if (product.boughtOn != null)
         stockDay(product.boughtOn!, now: actions.now),
-      if (product.cost > 0)
-        '${jobStepMoney(product.cost)}'
-            '${actions.hasNoTax(product.supplierId) ? '' : ' neto'}',
+      if (!roomy && money != null) money,
     ].join(' · ');
+    final less = saves == null ? null : '−${jobStepMoney(saves!)}';
+    final good = TextStyle(
+      fontSize: 12.4,
+      fontWeight: FontWeight.w700,
+      color: stockGoodInk(context),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final quiet = stockCell(context, color: scheme.onSurfaceVariant);
     final name = InkWell(
       onTap: () => actions.openProduct(product.id),
@@ -618,13 +805,45 @@ class _ProductLine extends StatelessWidget {
             if (bought.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Text(
-                  bought,
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: bought),
+                    if (!roomy && less != null)
+                      TextSpan(text: '  $less', style: good),
+                  ]),
                   style:
                       TextStyle(fontSize: 12.4, color: scheme.onSurfaceVariant),
                 ),
               ),
           ],
+        ),
+      ),
+    );
+    final mark = ExcludeSemantics(
+      child: product.brand == null
+          ? const SizedBox(width: 36)
+          : BrandMark(
+              name: product.brand!, logoUrl: product.brandLogo, size: 36),
+    );
+    final value = product.grade?.value;
+    final whose = product.brand ?? product.name;
+    final grade = Semantics(
+      button: true,
+      expanded: grading,
+      label: value == null
+          ? 'Poner la calidad de $whose'
+          : 'Calidad de $whose, ${partGradeText(value)} de 5',
+      excludeSemantics: true,
+      onTap: onGrade,
+      child: InkWell(
+        onTap: onGrade,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          constraints: BoxConstraints(
+              minHeight: wide ? 34 : 48, minWidth: wide ? 0 : 48),
+          alignment: Alignment.centerRight,
+          padding: EdgeInsets.only(left: wide ? 4 : 8),
+          child: PartGradeMark(value: value),
         ),
       ),
     );
@@ -673,9 +892,26 @@ class _ProductLine extends StatelessWidget {
     if (wide) {
       return Row(
         children: [
+          if (roomy) ...[mark, const SizedBox(width: 12)],
           Expanded(child: name),
+          SizedBox(width: _ProductTable.grade, child: grade),
+          if (roomy)
+            SizedBox(
+              width: _ProductTable.cost,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (money != null)
+                    Text(jobStepMoney(product.cost),
+                        semanticsLabel: money,
+                        style: stockCell(context, color: scheme.onSurface)),
+                  if (less != null) Text(less, style: good),
+                ],
+              ),
+            ),
           SizedBox(
-            width: 76,
+            width: _ProductTable.sold,
             child: Text(
               product.sold > 0 ? stockNumber(product.sold) : '',
               textAlign: TextAlign.right,
@@ -683,12 +919,12 @@ class _ProductLine extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 56,
+            width: _ProductTable.have,
             child: Text('${product.stock}',
                 textAlign: TextAlign.right, style: stockStyle),
           ),
           SizedBox(
-            width: 214,
+            width: _ProductTable.links,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [choose, const SizedBox(width: 6), count],
@@ -699,26 +935,40 @@ class _ProductLine extends StatelessWidget {
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          name,
-          Row(
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: 'Hay ${product.stock}', style: stockStyle),
-                    if (product.sold > 0)
-                      TextSpan(
-                          text: ' · ${stockNumber(product.sold)} en un año'),
-                  ]),
-                  style: quiet,
+          Padding(padding: const EdgeInsets.only(top: 10), child: mark),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [Expanded(child: name), grade],
                 ),
-              ),
-              choose,
-              count,
-            ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                              text: 'Hay ${product.stock}', style: stockStyle),
+                          if (product.sold > 0)
+                            TextSpan(
+                                text:
+                                    ' · ${stockNumber(product.sold)} en un año'),
+                        ]),
+                        style: quiet,
+                      ),
+                    ),
+                    choose,
+                    count,
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

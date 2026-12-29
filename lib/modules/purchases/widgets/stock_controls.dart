@@ -30,6 +30,14 @@ Color stockUrgentInk(BuildContext context) {
       : warning.onContainer;
 }
 
+/// La tinta de lo que conviene: verde y legible en los dos temas.
+Color stockGoodInk(BuildContext context) {
+  final success = VinabikeThemeRoles.of(context).success;
+  return Theme.of(context).brightness == Brightness.dark
+      ? success.accent
+      : success.onContainer;
+}
+
 /// Para cuánto alcanza: lo que hay y, más claro, lo que viene. La raya marca
 /// cuándo hay que pedir.
 class StockGauge extends StatelessWidget {
@@ -216,8 +224,11 @@ class StockStepper extends StatefulWidget {
     required this.onChanged,
     this.empty,
     this.stepSize = 1,
+    this.least = 0,
     this.limit,
     this.touch = false,
+    this.face,
+    this.spoken,
   });
 
   final int value;
@@ -225,7 +236,15 @@ class StockStepper extends StatefulWidget {
   /// De a cuántas: las de un paquete. Con 7 y paquetes de 4, más son 8 y
   /// menos son 4.
   final int stepSize;
+
+  /// Hasta dónde baja.
+  final int least;
   final int? limit;
+
+  /// Lo que se ve en vez de la cifra, y cómo se lee: una nota va de a media y
+  /// con su estrella. No se escribe, se elige.
+  final Widget? face;
+  final String? spoken;
 
   /// De qué, para quien no ve la pantalla.
   final String label;
@@ -298,7 +317,8 @@ class _StockStepperState extends State<StockStepper> {
     final label = widget.label;
     final height = touch ? 48.0 : 32.0;
     final more = (value ~/ stepSize + 1) * stepSize;
-    final less = value <= 0 ? -1 : (value - 1) ~/ stepSize * stepSize;
+    final less =
+        value <= widget.least ? -1 : (value - 1) ~/ stepSize * stepSize;
     Widget step(IconData icon, String name, int next) => Semantics(
           button: true,
           enabled: onChanged != null && next >= 0,
@@ -325,7 +345,8 @@ class _StockStepperState extends State<StockStepper> {
       color: scheme.onSurface,
       weight: FontWeight.w700,
     );
-    final typed = onChanged == null ? null : _type;
+    final face = widget.face;
+    final typed = onChanged == null || face != null ? null : _type;
     return Material(
       color: scheme.surface,
       shape: RoundedRectangleBorder(
@@ -374,7 +395,7 @@ class _StockStepperState extends State<StockStepper> {
           else
             Semantics(
               button: typed != null,
-              label: '$label: $value',
+              label: '$label: ${widget.spoken ?? value}',
               hint: typed == null ? null : 'Escribir la cantidad',
               excludeSemantics: true,
               onTap: typed,
@@ -390,11 +411,12 @@ class _StockStepperState extends State<StockStepper> {
                   child: Center(
                     widthFactor: 1,
                     heightFactor: 1,
-                    child: Text(
-                      value == 0 ? widget.empty ?? '0' : '$value',
-                      textAlign: TextAlign.center,
-                      style: style,
-                    ),
+                    child: face ??
+                        Text(
+                          value == 0 ? widget.empty ?? '0' : '$value',
+                          textAlign: TextAlign.center,
+                          style: style,
+                        ),
                   ),
                 ),
               ),

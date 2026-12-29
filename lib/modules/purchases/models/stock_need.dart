@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import 'ali_offer.dart';
+import 'part_grade.dart';
 import 'stock_cart.dart';
 
 /// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
@@ -210,11 +211,19 @@ class StockNeed {
 
   double get incoming => onSite + coming;
 
+  /// Qué tipo de pieza es: `camara`, `neumatico`. A él vale la nota de una
+  /// marca.
+  String get kind => key.split(':').first;
+
   bool matches(RowSearch search) =>
       search.isEmpty ||
       search.matches([
         label,
-        for (final product in products) ...[product.name, product.sku],
+        for (final product in products) ...[
+          product.name,
+          product.sku,
+          product.brand,
+        ],
       ]);
 
   StockNeed copyWith(
@@ -438,12 +447,22 @@ class StockNeedProduct {
     this.ali,
     this.other,
     this.contents = 1,
+    this.brandId,
+    this.brand,
+    this.brandLogo,
+    this.grade,
   });
 
   final String id;
   final String name;
   final String? sku;
   final int stock;
+  final String? brandId;
+  final String? brand;
+  final String? brandLogo;
+
+  /// La calidad de su marca en este tipo de pieza, o la suya propia.
+  final PartGrade? grade;
 
   /// Cuántas trae la caja, el set o el rollo.
   final int contents;
@@ -491,8 +510,75 @@ class StockNeedProduct {
       ali: AliOffer.fromMap(raw['ali']),
       other: _other(raw['ali']),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
+      brandId: raw['brand_id']?.toString(),
+      brand: raw['brand'] == null ? null : _oneLine(raw['brand']),
+      brandLogo: raw['brand_logo']?.toString(),
+      grade: PartGrade.fromMap(raw['grade']),
     );
   }
+}
+
+/// Otra que sirve para lo mismo, con igual nota o mejor, por menos.
+@immutable
+class StockBetter {
+  const StockBetter({required this.product, required this.saves});
+
+  final StockNeedProduct product;
+
+  /// Lo que se deja de pagar por cada una.
+  final double saves;
+}
+
+/// Las que son iguales o mejores que [buy] y cuestan menos, por ficha. Las dos
+/// tienen que tener nota y precio conocido de este año: un costo de hace dos
+/// años no compara nada. De un insumo no se sabe cuánto trae cada caja.
+Map<String, double> stockSavings(
+  StockNeed need,
+  StockNeedBuy? buy, {
+  required DateTime now,
+}) {
+  if (buy == null || buy.cost <= 0 || need.byEye) return const {};
+  final grade = need.products
+      .where((product) => product.id == buy.productId)
+      .firstOrNull
+      ?.grade
+      ?.value;
+  if (grade == null) return const {};
+  final least = math.max(50, buy.cost * 0.03);
+  return {
+    for (final product in need.products)
+      if (product.id != buy.productId &&
+          product.supplierId != null &&
+          product.cost > 0 &&
+          product.contents == buy.contents &&
+          (product.grade?.value ?? 0) >= grade &&
+          buy.cost - product.cost >= least &&
+          (product.ali?.buyable ??
+              (product.boughtOn != null &&
+                  now.difference(product.boughtOn!).inDays <= 365)))
+        product.id: buy.cost - product.cost,
+  };
+}
+
+/// La que más conviene de [stockSavings]: la más barata y, a igual precio, la
+/// de mejor nota.
+StockBetter? stockBetter(
+  StockNeed need,
+  StockNeedBuy? buy, {
+  required DateTime now,
+}) {
+  final savings = stockSavings(need, buy, now: now);
+  StockBetter? best;
+  for (final product in need.products) {
+    final saves = savings[product.id];
+    if (saves == null) continue;
+    final order = best == null ? 1 : saves.compareTo(best.saves);
+    if (order > 0 ||
+        (order == 0 && product.grade!.value > best!.product.grade!.value)) {
+      best = StockBetter(product: product, saves: saves);
+    }
+  }
+  return best;
 }
 
 /// Varios nombres del catálogo traen un salto de línea adentro.

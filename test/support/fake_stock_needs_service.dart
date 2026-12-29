@@ -340,6 +340,51 @@ class FakeStockNeedsService implements StockNeedsService {
       ..['chosen'] = rhythm != null || minUnits != null;
   }
 
+  /// Como la base: la nota de la marca vale para todas sus fichas de ese tipo;
+  /// la de una ficha sola, para ella; sin nota vuelve a la propuesta.
+  @override
+  Future<void> saveGrade(
+    String kind, {
+    String? brandId,
+    String? productId,
+    double? value,
+    String? reason,
+  }) async {
+    if (gradeWait case final wait?) await wait;
+    _write('grade $kind ${productId ?? brandId} $value'
+        '${reason == null ? '' : ' «$reason»'}');
+    for (final need in needs) {
+      if ((need['key']! as String).split(':').first != kind) continue;
+      for (final product in need['products']! as List) {
+        final map = product as Map<String, Object?>;
+        final before = map['grade'] as Map<String, Object?>?;
+        final own = before?['own'] == true;
+        if (productId != null ? map['id'] != productId : own) continue;
+        if (productId == null && map['brand_id'] != brandId) continue;
+        map['grade'] = value == null
+            ? {
+                'value': before!['proposed'],
+                'proposed': before['proposed'],
+                'reason': 'Propuesta de siempre.',
+              }
+            : {
+                'value': value,
+                'team': true,
+                'at': '2026-12-16T13:32:00Z',
+                'proposed': before?['proposed'],
+                if (productId != null) 'own': true,
+                if (reason != null && reason.isNotEmpty)
+                  'reason': reason
+                else if (before?['team'] == true)
+                  'reason': before!['reason'],
+              };
+      }
+    }
+  }
+
+  /// Para dejar un guardado a medias.
+  Future<void>? gradeWait;
+
   @override
   Future<void> check(String key, StockSeen seen) async {
     _write('check $key ${seen.code}');

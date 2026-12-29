@@ -71,6 +71,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "últimas facturas, entre 14 y 45 días. Para fijar otro se toca la cosa y, junto a " +
   "«Cada … · demora …», el lápiz «Plazos del proveedor»: vale para todo lo que se le " +
   "compra a él.\n" +
+  "- Calidad y costo de una marca: en Compras → Lo que no puede faltar, al tocar una cosa " +
+  "se ven las que sirven para lo mismo con su nota al lado del costo. Va de 1 a 5 (5 la " +
+  "mejor, 3 cumple, 1 no conviene) y es de esa marca en ese tipo de pieza: la propone Claude " +
+  "y la del equipo manda. Para corregirla se toca la nota ahí mismo: vale para toda la marca " +
+  "o «Sólo éste», y se puede anotar por qué. Si otra es igual o mejor por menos que la que " +
+  "se va a pedir, la fila lo dice en verde, con cuánto baja cada una; «Pedir éste» la " +
+  "cambia. El ERP no la cambia solo. Desde la versión 1.24.0.\n" +
   "- A quién le toca pedido: cuando pasó lo que suele pasar entre una compra y la otra, o " +
   "ya se juntó lo que siempre se le compra, el carro de ese proveedor sale armado en Hoy " +
   "(«Pedir a …», con el total) y suena una vez en el teléfono de quien compra, dos horas " +

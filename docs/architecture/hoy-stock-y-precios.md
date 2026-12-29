@@ -398,6 +398,38 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   un «no me queda» lo suelta y, por 21 días, se propone primero a otro. Las reglas
   están en `lo-que-debe-un-proveedor.md` («Lo que cotiza»).
 
+### La calidad al lado del costo (2026-12-29)
+
+El dueño, 2026-12-18: «no es simplemente comparar precios, también se debe comparar calidad o
+ratings de marcas… un sistema de ratings por tipo de producto». Y el caso: «no me alcanza para
+comprar Maxxis, pero sí me alcanza para comprar CST». «Sirven para lo mismo» mostraba sólo lo
+que costó cada una: dos semanas antes se había comprado una cámara más cara que otras tres
+mejores, y nada en la pantalla lo decía. Migración `20261230010000`, pgTAP
+`supabase/tests/part_grades.sql`.
+
+- **La nota** (`part_grades`) va de 1 a 5, de a media: 5 la mejor de su tipo, 3 cumple, 1 no
+  conviene. Es **de una marca en un tipo de pieza** (lo que va antes de los dos puntos en la
+  clave de la necesidad: `camara`, `cadena`…), porque la misma marca puede ser muy buena en
+  cadenas y justa en pedales. Una ficha puede tener la suya, que manda sobre la de su marca:
+  en [una prueba de desgaste de 13 cadenas](https://www.bike-magazin.de/en/components/chains-or-straps/endurance-test-13-bicycle-chains-in-the-wear-test/)
+  dos de la misma marca sacaron 10 y 4 de 10.
+- **Quién la pone.** Claude propone la primera, con su motivo; la del equipo manda y no borra
+  la propuesta («Volver a 4»). El motivo es de quien puso la nota: al corregir la cifra, el de
+  Claude no queda firmado como del equipo. Las notas de un taller son datos y **no van en el
+  repositorio**, que es público: se cargan con `part_grade_propose_internal`.
+- **Es criterio, no medición.** Se midió si el propio taller podía decir qué marca dura más:
+  de las piezas puestas en un trabajo, casi ninguna vuelve antes de cuatro meses y ninguna
+  marca se separa de otra. Con tan pocos casos, una nota calculada sería inventada. Por eso
+  dice de quién es.
+- **Igual o mejor por menos** (`stockSavings`, en la app): otra con la misma nota o más, que
+  cueste al menos un 3 % y $50 menos por unidad, con un costo de este año y a la venta. En la
+  fila cerrada sale bajo el nombre sólo si el pedido baja en $1.000 o la otra es mejor: por
+  quinientos pesos no se cambia de proveedor. De un insumo no se compara, porque no se sabe
+  cuánto trae cada caja. **Nada se cambia solo**: «Pedir éste» lo hace la persona.
+- **El asistente** la lee en «Fichas del grupo», con lo que hay y el último costo, primero lo
+  que se puede comprar. La gama de `product_gama_bands_v1` es otra cosa: dice en qué rango de
+  precio cae una marca, no qué tan buena es.
+
 ### A quién le toca pedido (2026-12-29)
 
 El dueño: «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí para la

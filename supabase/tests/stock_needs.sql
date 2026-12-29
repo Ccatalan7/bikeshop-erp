@@ -370,7 +370,7 @@ Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para
 Cámara 26, válvula auto | justo, para sumar de paso | quedan 5, se van 3 al mes, alcanza para 7 semanas | 1 | 1900 | Cámara 26 X 1.50/2.20 V/AUTO | Distribuidora Sur$pedir$,
   'lo que falta pedir, con el total en la primera');
 select is(pg_temp.dice('cámaras 29', 'all'),
-  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir. Fichas del grupo: Cámara Uno 29x1.75/2.40 A/V (1); Cámara Dos 29x1.90/2.35 V/Auto (-2) | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
+  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir. Fichas del grupo (cuántas hay, nota de calidad y último costo): Cámara Uno 29x1.75/2.40 A/V (1, 2700 en Distribuidora Norte); Cámara Dos 29x1.90/2.35 V/Auto (-2, 2900 en Distribuidora Sur) | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
   'se busca como se pregunta');
 select is(pg_temp.dice('piolas de freno', 'all'), 'Piola de freno | bien | visto: harto, se van 0,5 al mes | 0 | 0 | 0 | 0',
   'una piola se mira, no se cuenta');
@@ -773,7 +773,7 @@ select is((select string_agg(i->>'need', ', ') from jsonb_array_elements(public.
 select ok((select bool_or(i->>'detail' like '%y lo demás es reserva%') from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'to_order',20)->'items') i), 'en algo que se pide');
 select is((select count(*) from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'all',20)->'items') i
             where i->>'detail' like '%Fichas del grupo%'), 0::bigint, 'la lista entera no repite cada ficha');
-select ok((select i->>'detail' ~ 'Fichas del grupo: [^;]+ \(-?[0-9]+\); [^;]+ \(-?[0-9]+\)$'
+select ok((select i->>'detail' ~ 'Fichas del grupo \(cuántas hay, nota de calidad y último costo\): [^;]+ \(-?[0-9]+(, [^;()]+)?\); [^;]+ \(-?[0-9]+(, [^;()]+)?\)$'
              from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
             where i->>'need' = 'Cámara 29, válvula auto'), 'al buscar algo nombra las fichas que lo cubren, con lo que queda de cada una');
 select ok((select i->>'detail' like '%. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir.%'

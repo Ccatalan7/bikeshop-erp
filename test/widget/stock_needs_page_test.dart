@@ -140,6 +140,10 @@ void main() {
 
   Finder row(String key) => find.byKey(ValueKey('stock-need-$key'));
 
+  /// La cifra de la columna no dice «neto»; quien la oye sí lo escucha.
+  Finder read(String money) => find.byWidgetPredicate(
+      (widget) => widget is Text && widget.semanticsLabel == money);
+
   Future<void> open(WidgetTester tester, String key) async {
     await tester.ensureVisible(row(key));
     await tester.tapAt(tester.getTopLeft(row(key)) + const Offset(30, 20));
@@ -200,7 +204,8 @@ void main() {
     // 20.000 de AliExpress y 9.000 netos de los demás.
     expect(find.text('\$30.710'), findsOneWidget);
     await open(tester, 'camara:27.5:auto');
-    expect(find.text('AliExpress · 27 oct · \$2.500'), findsOneWidget);
+    expect(find.text('AliExpress · 27 oct'), findsOneWidget);
+    expect(read('\$2.500'), findsOneWidget);
     await tester.tap(find.text('Ver el pedido'));
     await tester.pumpAndSettle();
     expect(find.text('\$20.000', findRichText: true), findsWidgets);
@@ -214,8 +219,8 @@ void main() {
     await open(tester, 'camara:27.5:auto');
     expect(find.text('Sirven para lo mismo'), findsOneWidget);
     expect(find.text('Cámara Dos 27.5 × 1.95/2.25'), findsOneWidget);
-    expect(find.text('Tienda de afuera · 3 jun 2025 · \$2.100 neto'),
-        findsOneWidget);
+    expect(find.text('Tienda de afuera · 3 jun 2025'), findsOneWidget);
+    expect(read('\$2.100 neto'), findsOneWidget);
     expect(find.text('Se pide'), findsOneWidget);
     // La que nunca se compró no tiene a quién pedírsela.
     expect(find.text('Pedir éste'), findsOneWidget);

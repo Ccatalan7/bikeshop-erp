@@ -3366,9 +3366,10 @@ function boundedInteger(value: JsonValue, minimum: number, maximum: number): boo
 /// de un gráfico.
 // El detalle de una necesidad junta el ritmo, lo que viene, la demora, la medida
 // que manda y las fichas. El 2026-12-20 pasó de 512 bytes al sumar las medidas
-// y toda pregunta por una pieza se quedó sin respuesta.
+// y toda pregunta por una pieza se quedó sin respuesta. El 2026-12-29 las fichas
+// traen además su nota de calidad y su costo.
 const longTextFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  list_stock_needs: { detail: 1536 },
+  list_stock_needs: { detail: 2048 },
 };
 
 /// Hasta donde quepa en frases completas. Media medida confunde más que ninguna.

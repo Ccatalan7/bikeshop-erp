@@ -72,6 +72,23 @@ class StockNeedsService {
         'p_seen': seen.code,
       });
 
+  /// La nota de calidad de una marca en un tipo de pieza, o de una ficha sola
+  /// (20261230010000). Sin [value] vuelve a la que propuso Claude.
+  Future<void> saveGrade(
+    String kind, {
+    String? brandId,
+    String? productId,
+    double? value,
+    String? reason,
+  }) =>
+      _supabase.rpc('part_grade_save_v1', params: {
+        'p_kind': kind,
+        'p_brand_id': brandId,
+        'p_product_id': productId,
+        'p_grade': value,
+        'p_reason': reason,
+      });
+
   /// El aviso del taller invalida los datos, no transporta la línea.
   Future<AsyncCallback> watchCart(String tenantId, VoidCallback refresh) async {
     final listener = await TenantTableChanges.instance.listen(
