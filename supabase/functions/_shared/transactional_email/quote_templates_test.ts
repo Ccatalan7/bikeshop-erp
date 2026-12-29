@@ -16,8 +16,25 @@ const offerPayload = {
     taxAmount: 23630,
     validUntil: "2026-11-05T15:00:00Z",
     lines: [
-      { name: "Neumático 29 x 2.25", availability: "in_stock", quantity: 3, quantityRequested: 3, unitPrice: 30000, lineTotal: 90000 },
-      { name: "Cámara 29 <b>", availability: "on_order", quantity: 2, quantityRequested: 4, unitPrice: 6500, lineTotal: 13000, leadDaysMin: 2, leadDaysMax: 4, note: "El proveedor tiene 2" },
+      {
+        name: "Neumático 29 x 2.25",
+        availability: "in_stock",
+        quantity: 3,
+        quantityRequested: 3,
+        unitPrice: 30000,
+        lineTotal: 90000,
+      },
+      {
+        name: "Cámara 29 <b>",
+        availability: "on_order",
+        quantity: 2,
+        quantityRequested: 4,
+        unitPrice: 6500,
+        lineTotal: 13000,
+        leadDaysMin: 2,
+        leadDaysMax: 4,
+        note: "El proveedor tiene 2",
+      },
       { name: "Válvula", availability: "unavailable", quantity: 0, quantityRequested: 1 },
     ],
   },
@@ -27,14 +44,20 @@ Deno.test("the offer email lists each line with its availability, total and the 
   const email = renderQuoteEmail(offerPayload);
   assert(email.subject === "Tu cotización COT-26-00001 está lista", email.subject);
   assert(email.html.includes("Hola Ana,"), "greets by first name");
-  assert(email.html.includes("A pedido · 2 de 4 · llega en 2 a 4 días hábiles"), "partial on-order line");
+  assert(
+    email.html.includes("A pedido · 2 de 4 · llega en 2 a 4 días hábiles"),
+    "partial on-order line",
+  );
   assert(email.html.includes("No disponible"), "unavailable line");
   assert(email.html.includes("$148.000"), "total");
   assert(email.html.includes("Cámara 29 &lt;b&gt;"), "names are escaped");
   assert(email.html.includes("se paga por adelantado"), "on-order prepayment note");
   assert(email.html.includes('href="https://vinabike.cl/cotizacion#t='), "link button");
   assert(email.html.includes("aceptarla, pedir cambios o rechazarla"), "says what the link allows");
-  assert(email.text.includes("Ver y responder la oferta: https://vinabike.cl/cotizacion#t="), "text part");
+  assert(
+    email.text.includes("Ver y responder la oferta: https://vinabike.cl/cotizacion#t="),
+    "text part",
+  );
 });
 
 Deno.test("the acknowledgement lists what was asked and needs no offer", () => {
@@ -71,4 +94,56 @@ Deno.test("a quote email greets with the name the customer chose", () => {
     quote: { ...offerPayload.quote, customerGreeting: "Anita" },
   });
   assert(email.html.includes("Hola Anita,"), "the chosen greeting");
+});
+
+Deno.test("when there is none, the email says so with each note and no amounts", () => {
+  const gone = {
+    name: "Maza trasera <b>",
+    availability: "unavailable",
+    quantity: 0,
+    quantityRequested: 1,
+    note: "Ese modelo no volvió a llegar",
+  };
+  const payload = {
+    ...offerPayload,
+    kind: "unavailable",
+    offer: {
+      total: 0,
+      subtotal: 0,
+      taxAmount: 0,
+      validUntil: "2026-11-05T15:00:00Z",
+      notes: "Tenemos otra con 36 rayos & el mismo eje.",
+      lines: [gone],
+    },
+  };
+  const email = renderQuoteEmail(payload);
+  assert(email.subject === "Sobre tu cotización COT-26-00001", email.subject);
+  assert(email.html.includes("Por ahora no lo tenemos"), "one product, in singular");
+  assert(email.html.includes("Maza trasera &lt;b&gt;"), "names are escaped");
+  assert(email.html.includes("Ese modelo no volvió a llegar"), "the line's note");
+  assert(email.html.includes("Tenemos otra con 36 rayos &amp; el mismo eje."), "the general note");
+  assert(!email.html.includes("$0") && !email.html.includes("Total"), "no empty amounts");
+  assert(!email.html.includes("aceptarla"), "nothing to accept");
+  assert(
+    email.text.includes("- Maza trasera <b>: no disponible. Ese modelo no volvió a llegar"),
+    email.text,
+  );
+  assert(
+    email.text.includes("Tenemos otra con 36 rayos & el mismo eje."),
+    "the note, in the text part",
+  );
+
+  const two = renderQuoteEmail({
+    ...payload,
+    offer: { ...payload.offer, lines: [gone, { ...gone, note: null }] },
+  });
+  assert(two.html.includes("Por ahora no los tenemos"), "several, in plural");
+
+  let refused = false;
+  try {
+    renderQuoteEmail({ ...payload, offer: null });
+  } catch (error) {
+    refused = error instanceof QuoteEmailRenderError;
+  }
+  assert(refused, "without its lines it is refused");
 });

@@ -222,7 +222,11 @@ modificar o rechazar». Plan: [Cotizaciones y pedidos a pedido](https://claude.a
    apartado para pedidos web) al precio publicado y lo que una revisión
    «available» del portal del proveedor de menos de 48 h respalda; lo demás va
    a una tarea por proveedor con el mensaje para su vendedor, y avisa al ERP
-   (`customer_quote_requested`) `[Prod 2026-11-02]`.
+   (`customer_quote_requested`) `[Prod 2026-11-02]`. El plazo que propone es lo
+   que ese proveedor ha demorado, y lo que viene de AliExpress se busca solo en
+   vez de abrir una tarea
+   ([contrato](../../../architecture/aliexpress-connection-contract.md#lo-que-un-cliente-pide-cotizar-en-la-web))
+   `[Prod 2026-12-29]`.
 4. **El enlace del cliente** va en el fragmento (`/cotizacion#t=…`): nunca llega
    al servidor ni a un `Referer`, y el script lo saca de la barra apenas lo lee.
    La base guarda sólo su SHA-256. Abrir el enlace sólo lee; aceptar, pedir
@@ -255,8 +259,17 @@ modificar o rechazar». Plan: [Cotizaciones y pedidos a pedido](https://claude.a
    con «Abrir WhatsApp» y lo marca, porque no hay plantilla aprobada con enlace.
    Una oferta que deja de valer (aceptada, rechazada, con cambios, vencida o
    anulada) ya no se manda: su mensaje queda omitido y el aviso al equipo se
-   apaga `[Prod 2026-11-02]`. La función del correo está en el repo y espera el
-   «publica» `[Repo]`.
+   apaga `[Prod 2026-11-02]`.
+   **Que no hay también se contesta** (`20261230050000`): con todas las líneas en
+   «No hay», **Avisar que no hay** manda el mensaje `unavailable` por donde
+   eligió el cliente, con la nota de cada producto y una general, y cierra la
+   cotización. En la base queda `cancelled` con `answer = none`, para que la lean
+   las versiones anteriores de la app; la página y Mi cuenta reciben
+   `closedAs = unavailable` y dicen «Por ahora no lo tenemos», sin montos. Hasta
+   ese día una oferta sin productos no se podía mandar y «Anular» no le avisa a
+   nadie: con 240 agotados que se pueden cotizar, el cliente podía quedarse
+   esperando para siempre. Se vio con la primera cotización de un cliente
+   `[Prod 2026-12-29]`; la página y el botón salen en la próxima versión.
 7. **En el ERP**, Ventas › Cotizaciones junta las del sitio y las del taller:
    una «Cotización» de Trabajos sin bicicleta recibida se lista con su estado y
    se abre en Trabajos, su dueño; «Nueva cotización» crea una ahí

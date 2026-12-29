@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/services/aliexpress_listing.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -141,6 +142,42 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
       done: 'Oferta enviada',
     );
     _sendKey = null;
+  }
+
+  /// «Avisar que no hay»: nada de lo que pidió se puede ofrecer.
+  Future<void> _answerNone(CustomerQuoteDetail quote) async {
+    final notes = await _askText(
+      title: 'Avisar a ${quote.customerName}',
+      body: quote.notifiesByWhatsapp
+          ? 'Por WhatsApp se manda con «Abrir WhatsApp».'
+          : 'Sale por correo y cierra la cotización.',
+      label: 'Nota para el cliente (opcional)',
+      confirm: 'Avisar',
+      optional: true,
+    );
+    if (notes == null) return;
+    _sendKey ??= CustomerQuoteService.newOperationKey();
+    final key = _sendKey!;
+    await _run(
+      () => _service.answerNone(quote.id,
+          operationKey: key, notesToCustomer: notes),
+      done: 'Avisado',
+    );
+    _sendKey = null;
+  }
+
+  /// La publicación de AliExpress de una línea; si la misma no apareció, su
+  /// búsqueda.
+  Future<void> _openOnAli(CustomerQuoteOfferLine line) async {
+    final offer = line.aliOffer;
+    final opened = await openAliExpressListing(
+        context,
+        offer?.url ??
+            Uri.https(
+                'www.aliexpress.com', '/wholesale', {'SearchText': line.name}),
+        variant: offer?.variant,
+        skuId: offer?.skuId);
+    if (!opened) _snack('No se pudo abrir AliExpress');
   }
 
   Future<void> _revise(CustomerQuoteDetail quote) async {
@@ -294,6 +331,11 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
         'order_shipped' => 'Hola $first, despachamos tu pedido $orderName'
             '${tracking.isEmpty ? '' : ' (seguimiento $tracking)'}. '
             'Lo puedes seguir aquí: $url',
+        'unavailable' =>
+          'Hola $first, revisamos tu cotización ${quote.number} y por ahora no '
+              'tenemos lo que pediste.'
+              '${quote.currentOffer?.notesToCustomer == null ? '' : ' ${quote.currentOffer!.notesToCustomer}'} '
+              'Si te sirve una alternativa, la buscamos. El detalle está aquí: $url',
         _ => 'Hola $first, tu cotización ${quote.number} está lista. '
             'La puedes ver y responder aquí: $url',
       };
@@ -440,8 +482,10 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
       sections.add(VbNotice(
         title: quote.status == CustomerQuoteStatus.rejected
             ? 'El cliente la rechazó'
-            : 'Anulada',
-        body: reason,
+            : quote.answeredNone
+                ? 'No disponible · avisado al cliente'
+                : 'Anulada',
+        body: quote.answeredNone ? null : reason,
         tone: VbNoticeTone.neutral,
       ));
       sections.add(const SizedBox(height: 16));
@@ -453,10 +497,12 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
         title: 'Borrador · oferta ${draft.number}',
         compact: compact,
         onEditLine: _busy ? null : _editLine,
+        onOpenAli: _openOnAli,
         footer: _DraftFooter(
           offer: draft,
           busy: _busy,
           onSend: () => _sendOffer(quote),
+          onAnswerNone: () => _answerNone(quote),
         ),
       ));
       final openTasks = quote.openTasks;
@@ -467,10 +513,11 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
     } else if (current != null) {
       sections.add(_OfferSection(
         offer: current,
-        title:
-            'Oferta ${current.number} · ${current.statusLabel.toLowerCase()}',
+        title: quote.answeredNone
+            ? 'Lo que se le contestó'
+            : 'Oferta ${current.number} · ${current.statusLabel.toLowerCase()}',
         compact: compact,
-        footer: _SentFooter(offer: current),
+        footer: _SentFooter(offer: current, none: quote.answeredNone),
       ));
     }
 
@@ -645,7 +692,7 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        VbStatusBadge(label: quote.status.label, tone: quote.status.tone),
+        VbStatusBadge(label: quote.statusLabel, tone: quote.status.tone),
       ],
     );
     final meta = Text(
@@ -817,6 +864,7 @@ class _OfferSection extends StatelessWidget {
     required this.compact,
     required this.footer,
     this.onEditLine,
+    this.onOpenAli,
   });
 
   final CustomerQuoteOffer offer;
@@ -824,6 +872,7 @@ class _OfferSection extends StatelessWidget {
   final bool compact;
   final Widget footer;
   final ValueChanged<CustomerQuoteOfferLine>? onEditLine;
+  final ValueChanged<CustomerQuoteOfferLine>? onOpenAli;
 
   @override
   Widget build(BuildContext context) {
@@ -840,6 +889,8 @@ class _OfferSection extends StatelessWidget {
             border: Border.all(color: roles.hairline),
           ),
           child: Column(
+            // El pie ocupa todo el ancho: el total a un lado y la acción al otro.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < offer.lines.length; i++) ...[
                 if (i > 0) Divider(height: 1, color: roles.hairline),
@@ -848,6 +899,11 @@ class _OfferSection extends StatelessWidget {
                   compact: compact,
                   onEdit: offer.isDraft && onEditLine != null
                       ? () => onEditLine!(offer.lines[i])
+                      : null,
+                  onOpenAli: offer.isDraft &&
+                          onOpenAli != null &&
+                          offer.lines[i].boughtOnAli
+                      ? () => onOpenAli!(offer.lines[i])
                       : null,
                 ),
               ],
@@ -862,11 +918,13 @@ class _OfferSection extends StatelessWidget {
 }
 
 class _OfferLineRow extends StatelessWidget {
-  const _OfferLineRow({required this.line, required this.compact, this.onEdit});
+  const _OfferLineRow(
+      {required this.line, required this.compact, this.onEdit, this.onOpenAli});
 
   final CustomerQuoteOfferLine line;
   final bool compact;
   final VoidCallback? onEdit;
+  final VoidCallback? onOpenAli;
 
   @override
   Widget build(BuildContext context) {
@@ -906,6 +964,23 @@ class _OfferLineRow extends StatelessWidget {
           const SizedBox(height: 2),
           Text('Interna: ${line.staffNote}', style: faint),
         ],
+        if (onOpenAli != null)
+          // Alineado con el texto de arriba, no con el borde del botón.
+          Transform.translate(
+            offset: Offset(
+                -VbButton.horizontalPadding(
+                    compact ? VbDensity.touch : VbDensity.compact),
+                0),
+            child: VbButton(
+              label: line.aliOffer == null
+                  ? 'Buscar en AliExpress'
+                  : 'Ver en AliExpress',
+              icon: Icons.open_in_new,
+              variant: VbButtonVariant.text,
+              density: compact ? VbDensity.touch : VbDensity.compact,
+              onPressed: onOpenAli,
+            ),
+          ),
       ],
     );
 
@@ -995,8 +1070,13 @@ class _OfferLineRow extends StatelessWidget {
 
 class _DraftFooter extends StatelessWidget {
   const _DraftFooter(
-      {required this.offer, required this.busy, required this.onSend});
+      {required this.offer,
+      required this.busy,
+      required this.onSend,
+      required this.onAnswerNone});
 
+  /// Sin nada que ofrecer también hay algo que contestar (20261230050000).
+  final VoidCallback onAnswerNone;
   final CustomerQuoteOffer offer;
   final bool busy;
   final VoidCallback onSend;
@@ -1007,37 +1087,47 @@ class _DraftFooter extends StatelessWidget {
     final pending = offer.pendingLines;
     final reason = pending > 0
         ? 'Se habilita con todas las líneas confirmadas: ${pending == 1 ? 'queda 1' : 'quedan $pending'}.'
-        : !offer.hasOfferedLine
+        : !offer.hasOfferedLine && !offer.answersNone
             ? 'Ninguna línea tiene un producto disponible.'
             : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
+        alignment:
+            offer.answersNone ? WrapAlignment.end : WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         runSpacing: 10,
         spacing: 16,
         children: [
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                  text: 'Total con IVA  ', style: theme.textTheme.bodyMedium),
-              TextSpan(
-                text: VbMoneyText.formatClp(offer.draftTotal),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          if (!offer.answersNone)
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: 'Total con IVA  ', style: theme.textTheme.bodyMedium),
+                TextSpan(
+                  text: VbMoneyText.formatClp(offer.draftTotal),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ]),
-          ),
-          VbButton(
-            label: 'Enviar oferta',
-            icon: Icons.send_outlined,
-            busy: busy,
-            disabledReason: reason,
-            onPressed: reason == null && !busy ? onSend : null,
-          ),
+              ]),
+            ),
+          if (offer.answersNone)
+            VbButton(
+              label: 'Avisar que no hay',
+              icon: Icons.send_outlined,
+              busy: busy,
+              onPressed: busy ? null : onAnswerNone,
+            )
+          else
+            VbButton(
+              label: 'Enviar oferta',
+              icon: Icons.send_outlined,
+              busy: busy,
+              disabledReason: reason,
+              onPressed: reason == null && !busy ? onSend : null,
+            ),
         ],
       ),
     );
@@ -1045,9 +1135,12 @@ class _DraftFooter extends StatelessWidget {
 }
 
 class _SentFooter extends StatelessWidget {
-  const _SentFooter({required this.offer});
+  const _SentFooter({required this.offer, this.none = false});
 
   final CustomerQuoteOffer offer;
+
+  /// Se contestó que no hay: sin montos ni plazo que cumplir.
+  final bool none;
 
   @override
   Widget build(BuildContext context) {
@@ -1077,14 +1170,18 @@ class _SentFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          row('Neto', offer.subtotal),
-          const SizedBox(height: 4),
-          row('IVA', offer.taxAmount),
-          const SizedBox(height: 6),
-          row('Total', offer.total, strong: true),
-          const SizedBox(height: 8),
+          if (!none) ...[
+            row('Neto', offer.subtotal),
+            const SizedBox(height: 4),
+            row('IVA', offer.taxAmount),
+            const SizedBox(height: 6),
+            row('Total', offer.total, strong: true),
+            const SizedBox(height: 8),
+          ],
           Text(
-            'Enviada ${_when(offer.sentAt)} · válida hasta ${_when(offer.validUntil)}',
+            none
+                ? _when(offer.sentAt)
+                : 'Enviada ${_when(offer.sentAt)} · válida hasta ${_when(offer.validUntil)}',
             style: faint,
           ),
           if (offer.notesToCustomer != null) ...[

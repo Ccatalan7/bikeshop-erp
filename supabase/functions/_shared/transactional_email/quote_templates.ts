@@ -1,5 +1,5 @@
 // Correos de una cotización de cliente (20261102063700): recibida, oferta
-// lista, recordatorio y aceptada. Mismo remitente y misma marca del tema del
+// lista, recordatorio, aceptada y «no hay» (20261230050000). Mismo remitente y misma marca del tema del
 // sitio que los correos del pedido (`templates.ts`). El botón lleva al
 // enlace de la cotización, que sólo lee: aceptar, pedir cambios o rechazar
 // es siempre un clic en la página, así un escáner de correo no responde nada.
@@ -8,13 +8,14 @@ import { brandFrom, escapeHtml, safeHttpsUrl } from "./templates.ts";
 
 type JsonRecord = Record<string, unknown>;
 
-export type QuoteEmailKind = "received" | "offer" | "reminder" | "accepted";
+export type QuoteEmailKind = "received" | "offer" | "reminder" | "accepted" | "unavailable";
 
 export const quoteEmailKinds: readonly QuoteEmailKind[] = [
   "received",
   "offer",
   "reminder",
   "accepted",
+  "unavailable",
 ];
 
 export type RenderedQuoteEmail = { subject: string; html: string; text: string };
@@ -125,6 +126,9 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
   if (!number) throw new QuoteEmailRenderError("The quote has no number");
 
   const lines = Array.isArray(offer.lines) ? offer.lines.map(record) : [];
+  if (kind === "unavailable" && !lines.length) {
+    throw new QuoteEmailRenderError("unavailable needs its lines");
+  }
   const requested = Array.isArray(payload.requested) ? payload.requested.map(record) : [];
   const validUntil = when(offer.validUntil, timezone);
   const prepay = num(payload.prepayPercent) ?? 100;
@@ -132,6 +136,7 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
     text(line.availability) === "on_order" && (num(line.quantity) ?? 0) > 0
   );
 
+  const several = lines.length > 1;
   const copy = {
     received: {
       subject: `Recibimos tu cotización ${number}`,
@@ -164,6 +169,14 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
       }. Te escribimos para coordinar el pago y la entrega.`,
       button: "Ver tu cotización",
     },
+    unavailable: {
+      subject: `Sobre tu cotización ${number}`,
+      title: several ? "Por ahora no los tenemos" : "Por ahora no lo tenemos",
+      lead: several
+        ? "Revisamos los productos que pediste y hoy no están disponibles. Si te sirve una alternativa, responde este correo y la buscamos."
+        : "Revisamos el producto que pediste y hoy no está disponible. Si te sirve una alternativa, responde este correo y la buscamos.",
+      button: "Ver tu cotización",
+    },
   }[kind];
 
   const greeting = firstName ? `Hola ${firstName},` : "Hola,";
@@ -176,7 +189,9 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
     return `<tr>
 <td style="padding:14px 0;border-top:1px solid ${LINE};font-family:${font};font-size:14px;line-height:20px;color:${INK};">
 <strong>${escapeHtml(text(line.name))}</strong><br>
-<span style="font-size:12px;line-height:18px;color:${MUTED};">${escapeHtml(lineLabel(line))}</span>${
+<span style="font-size:12px;line-height:18px;color:${MUTED};">${
+      escapeHtml(lineLabel(line))
+    }</span>${
       note
         ? `<br><span style="font-size:12px;line-height:18px;color:${MUTED};font-style:italic;">${
           escapeHtml(note)
@@ -184,7 +199,11 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
         : ""
     }</td>
 <td align="right" style="padding:14px 0 14px 12px;border-top:1px solid ${LINE};font-family:${font};font-size:14px;line-height:20px;color:${INK};white-space:nowrap;">${
-      (num(line.quantity) ?? 0) > 0 ? `${num(line.quantity)} × ${clp(line.unitPrice)}` : "—"
+      (num(line.quantity) ?? 0) > 0
+        ? `${num(line.quantity)} × ${clp(line.unitPrice)}`
+        : kind === "unavailable"
+        ? ""
+        : "—"
     }<br><strong>${total === null ? "" : clp(total)}</strong></td>
 </tr>`;
   }).join("");
@@ -214,7 +233,7 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${requestedRows}</table>`
     : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${offerRows}</table>${totals}`;
 
-  const notes = text(offer.notes) && kind === "offer"
+  const notes = text(offer.notes) && (kind === "offer" || kind === "unavailable")
     ? `<p style="margin:16px 0 0;font-family:${font};font-size:14px;line-height:21px;color:${INK};">${
       escapeHtml(text(offer.notes))
     }</p>`
@@ -238,13 +257,17 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
   const html = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${
     escapeHtml(copy.subject)
-  }</title>${brand.fontsHref ? `<link href="${escapeHtml(brand.fontsHref)}" rel="stylesheet">` : ""}</head>
+  }</title>${
+    brand.fontsHref ? `<link href="${escapeHtml(brand.fontsHref)}" rel="stylesheet">` : ""
+  }</head>
 <body style="margin:0;padding:0;background:#EDF1F5;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDF1F5;"><tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#FFFFFF;border-radius:12px;overflow:hidden;">
 <tr><td style="padding:22px 28px;background:${brand.color};">${
     logo
-      ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(storeName)}" height="36" style="display:block;height:36px;width:auto;">`
+      ? `<img src="${escapeHtml(logo)}" alt="${
+        escapeHtml(storeName)
+      }" height="36" style="display:block;height:36px;width:auto;">`
       : `<span style="font-family:${headingFont};font-size:20px;font-weight:700;color:${brand.onColor};">${
         escapeHtml(storeName)
       }</span>`
@@ -276,11 +299,16 @@ ${table}${notes}${prepayNote}${button}
     "",
     ...(kind === "received"
       ? requested.map((line) => `- ${num(line.quantity) ?? ""} × ${text(line.name)}`)
+      : kind === "unavailable"
+      ? lines.map((line) =>
+        `- ${text(line.name)}: no disponible${text(line.note) ? `. ${text(line.note)}` : ""}`
+      )
       : lines.map((line) =>
         `- ${text(line.name)} (${lineLabel(line)}): ${
           (num(line.quantity) ?? 0) > 0 ? `${num(line.quantity)} × ${clp(line.unitPrice)}` : "—"
         }`
       )),
+    ...(kind === "unavailable" && text(offer.notes) ? ["", text(offer.notes)] : []),
     ...(offer.total ? ["", `Total: ${clp(offer.total)}`] : []),
     ...(link ? ["", `${copy.button}: ${link}`] : []),
     "",

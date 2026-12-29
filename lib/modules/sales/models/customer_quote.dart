@@ -7,6 +7,7 @@
 
 import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
+import '../../purchases/models/ali_offer.dart';
 
 enum CustomerQuoteStatus {
   confirming('confirming', 'Por confirmar', VbStatusTone.warning),
@@ -248,6 +249,7 @@ class CustomerQuoteOfferLine {
     this.customerNote,
     this.confirmedAt,
     this.stockNow,
+    this.aliOffer,
   });
 
   final String id;
@@ -270,6 +272,16 @@ class CustomerQuoteOfferLine {
   final DateTime? confirmedAt;
   final bool confirmedBySystem;
   final num? stockNow;
+
+  /// La publicación de AliExpress con que la base calculó el costo
+  /// (`supplier_offer`, 20261230040000). Se busca sola al llegar la cotización.
+  final AliOffer? aliOffer;
+
+  /// Se compra en AliExpress: nadie contesta un mensaje, se mira la
+  /// publicación.
+  bool get boughtOnAli =>
+      aliOffer != null ||
+      (supplierName ?? '').toLowerCase().contains('aliexpress');
 
   bool get isPending => availability == QuoteLineAvailability.pending;
   bool get isPartial =>
@@ -321,6 +333,7 @@ class CustomerQuoteOfferLine {
       confirmedAt: _date(json['confirmed_at']),
       confirmedBySystem: json['confirmed_by_system'] == true,
       stockNow: json['stock_now'] as num?,
+      aliOffer: AliOffer.fromMap(json['supplier_offer']),
     );
   }
 }
@@ -355,6 +368,10 @@ class CustomerQuoteOffer {
   bool get isDraft => status == 'draft';
   int get pendingLines => lines.where((line) => line.isPending).length;
   bool get hasOfferedLine => lines.any((line) => line.quantityOffered > 0);
+
+  /// Todo revisado y nada que ofrecer: la respuesta es que no hay.
+  bool get answersNone =>
+      lines.isNotEmpty && pendingLines == 0 && !hasOfferedLine;
 
   /// El total que tendría la oferta si se enviara ahora (IVA incluido).
   num get draftTotal =>
@@ -460,6 +477,7 @@ class CustomerQuoteMessage {
         'order_paid' => 'Recibimos tu pago',
         'order_ready' => 'Listo para retiro',
         'order_shipped' => 'Va en camino',
+        'unavailable' => 'No disponible',
         _ => 'Aceptación recibida',
       };
 
@@ -529,7 +547,9 @@ class CustomerQuoteEvent {
         'changes_requested' => 'El cliente pidió cambios',
         'rejected' => 'El cliente rechazó',
         'expired' => 'La oferta venció',
-        'cancelled' => 'Cotización anulada',
+        'cancelled' => detail['answer'] == 'none'
+            ? 'Se le contestó que no hay'
+            : 'Cotización anulada',
         'reminder_sent' => 'Recordatorio programado',
         'message_queued' => 'Mensaje al cliente en cola',
         'notify_changed' => 'El cliente cambió sus avisos: ${_notices(detail)}',
@@ -681,6 +701,16 @@ class CustomerQuoteDetail {
 
   List<CustomerQuoteSupplierTask> get openTasks =>
       tasks.where((task) => task.isOpen).toList(growable: false);
+
+  /// Se cerró contestando que no hay (20261230050000). En la base queda
+  /// anulada, como la leen las versiones anteriores de la app.
+  bool get answeredNone =>
+      status == CustomerQuoteStatus.cancelled &&
+      events.any((event) =>
+          event.type == 'cancelled' && event.detail['answer'] == 'none');
+
+  String get statusLabel =>
+      answeredNone ? QuoteLineAvailability.unavailable.label : status.label;
 
   bool get notifiesByEmail => notices.contains(QuoteChannel.email);
   bool get notifiesByWhatsapp => notices.contains(QuoteChannel.whatsapp);

@@ -384,15 +384,22 @@ const quotePageScript = r'''
   function drawQuote() {
     var data = current.data, q = data.quote || {}, o = data.offer, acts = data.actions || {};
     var mode = current.mode;
+    // Closed because there is none (20261230050000), not because someone voided it.
+    var gone = q.closedAs === 'unavailable' && !!(o && o.lines);
     var view = $('[data-qt-view]');
     var html = '<p class="qt-kick">Cotización ' + esc(q.number) + '</p>' +
-      '<h1 class="qt-title">' + (q.status === 'offered' ? 'Tu oferta está lista' : q.status === 'accepted' ? 'Oferta aceptada' : q.status === 'confirming' ? 'Estamos confirmando tu cotización' : esc(STATUS[q.status] || 'Tu cotización')) + '</h1>' +
-      '<div class="qt-status"><span class="qt-pill" data-s="' + esc(q.status) + '">' + esc(STATUS[q.status] || q.status) + '</span>' +
+      '<h1 class="qt-title">' + (q.status === 'offered' ? 'Tu oferta está lista' : q.status === 'accepted' ? 'Oferta aceptada' : q.status === 'confirming' ? 'Estamos confirmando tu cotización' : gone ? (o.lines.length > 1 ? 'Por ahora no los tenemos' : 'Por ahora no lo tenemos') : esc(STATUS[q.status] || 'Tu cotización')) + '</h1>' +
+      (gone ? '' : '<div class="qt-status"><span class="qt-pill" data-s="' + esc(q.status) + '">' + esc(STATUS[q.status] || q.status) + '</span>' +
       (q.status === 'offered' && q.expiresAt ? '<span class="qt-when">Vale hasta el ' + esc(when(q.expiresAt)) + '</span>' : '') +
-      (q.status === 'confirming' ? '<span class="qt-when">Te avisamos por ' + esc(notices(q)) + ' cuando esté lista.</span>' : '') + '</div>' +
+      (q.status === 'confirming' ? '<span class="qt-when">Te avisamos por ' + esc(notices(q)) + ' cuando esté lista.</span>' : '') + '</div>') +
       (q.status === 'confirming' || q.status === 'offered' || q.status === 'accepted' ? noticeBlock(q, acts) : '');
 
-    if (o && o.lines) {
+    if (gone) {
+      html += '<div class="qt-card"><table class="qt-offer"><thead><tr><th>Lo que pediste</th><th></th><th class="num">Cant.</th></tr></thead><tbody>' +
+        o.lines.map(function (l) {
+          return '<tr><td>' + lineCell(l) + '</td><td></td><td class="num">' + l.quantityRequested + '</td></tr>';
+        }).join('') + '</tbody></table>' + (o.notes ? '<p class="qt-note">' + esc(o.notes) + '</p>' : '') + '</div>';
+    } else if (o && o.lines) {
       var changing = mode === 'change';
       // While a new offer is prepared, the replaced one is shown as such.
       var stale = o.status === 'superseded' && q.status === 'confirming';
@@ -441,7 +448,7 @@ const quotePageScript = r'''
     var history = data.history || [];
     if (history.length) {
       html += '<div class="qt-card"><h2 class="qt-h2">Historia</h2><ul class="qt-history">' +
-        history.slice().reverse().map(function (h) { return '<li><span>' + esc(HISTORY[h.type] || h.type) + '</span><time>' + esc(when(h.at)) + '</time></li>'; }).join('') + '</ul></div>';
+        history.slice().reverse().map(function (h) { return '<li><span>' + esc(gone && h.type === 'cancelled' ? 'Te avisamos que no está disponible' : HISTORY[h.type] || h.type) + '</span><time>' + esc(when(h.at)) + '</time></li>'; }).join('') + '</ul></div>';
     }
     // The offer as a PDF, the one the shop sends from the ERP: only an offer
     // that stands (valid, accepted or expired), never the one being replaced.

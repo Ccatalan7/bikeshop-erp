@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "a-web-quote-comes-with-its-cost",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Las cotizaciones de la web llegan con su costo y su plazo",
+  "summary": "Lo que un cliente pide cotizar y viene de AliExpress se busca solo. Antes quedaba un mensaje para un vendedor que no existe, y el plazo era de 3 a 5 días para todo.",
+  "items": [
+    "La línea trae lo que cuesta hoy con envío, lo que deja y el enlace a la publicación. Si la misma no aparece, lo dice.",
+    "El plazo sale de lo que ha demorado cada proveedor, en días hábiles.",
+    "Si no hay, «Avisar que no hay» le escribe al cliente, con una nota si se quiere. Antes sólo se podía anular y no se enteraba."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/sales/models/customer_quote.dart",
+      "sha256": "35f6c13e1eb00b54e6af63ce392ba789bf4a92f4f4b3cdd1f2047c088f545328"
+    },
+    {
+      "path": "lib/modules/sales/services/customer_quote_service.dart",
+      "sha256": "5f85fc670f4a2274d13dcb542157a1d9001bf8071f25f6e43f9ac2cafa95f9a5"
+    },
+    {
+      "path": "lib/modules/sales/widgets/customer_quote_detail_view.dart",
+      "sha256": "476a3c2adda6b345d9372e6995ce9cb02361899e4d522bbcae2f5d1acc6dbb43"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_quotes_view.dart",
+      "sha256": "1465a8e976e31e8c4ee359e2d64a41072dd38838f1739ae1ec498ab7b78ede6f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/quote_page_script.dart",
+      "sha256": "2564c9be55c8fa4fb837aff04d20a967a3c42a4cc9fbeecb6bf5bc7a46491db2"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "969fbb900636778066606689094f4ee89dc878588fce89198a69917999ca0cbd"
+    }
+  ]
+}

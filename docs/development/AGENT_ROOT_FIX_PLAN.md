@@ -3445,6 +3445,13 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-243: a una cotización de la web no se le podía contestar que no hay.** «Enviar oferta» pide algo disponible y
+  «Anular» no le escribe a nadie, así que el cliente quedaba esperando; la tienda deja cotizar 240 agotados. Nadie lo había visto
+  porque en dos meses no hubo una de un cliente: las anteriores eran pruebas. La primera, el 28 de diciembre, mostró además un
+  mensaje listo para el vendedor de AliExpress, que no existe, y un plazo de «3 a 5 días» igual para todos los proveedores. →
+  «Avisar que no hay» (`20261230050000`), el plazo que cada uno ha demorado y la búsqueda sola en AliExpress (`20261230040000`).
+  Al probarla se vio que un cliente de la tienda no puede correr las lecturas que son del equipo (`tenant_business_date` se niega):
+  lo que dispare una solicitud suya va en el reloj, no en la solicitud.
 - 2026-12-29 · **R-242: el asistente no podía leer los chats.** Veía la lista y el último mensaje, sin nombres: quedó así en agosto,
   cuando la herramienta se hizo «sin leer contenido». A «¿quién preguntó cuánto cuesta cambiar su piñón?» ofrecía cinco candidatos y
   pedía que los abriera una persona, aunque lo que se acuerda con un cliente está ahí y en ninguna otra parte. → `read_chats`

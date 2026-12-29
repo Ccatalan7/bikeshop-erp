@@ -272,6 +272,27 @@ sabe si la opción abierta es la que se revisó, muestra su precio oficial y, si
 dice cuál elegir. AliExpress abre la publicación en otra opción aunque la dirección pida
 una.
 
+## Lo que un cliente pide cotizar en la web
+
+Una cotización de la tienda por algo que se compra en AliExpress abría una tarea con un
+mensaje para un vendedor que no existe. Desde el 2026-12-29 (`20261230040000`) la busca
+la misma vía de arriba:
+
+- La pasada de las cotizaciones (`read_web_quotes_on_ali_v1`, cada 15 minutos) pone lo
+  pedido primero en la lista. No va en la solicitud: al cliente no se le hace esperar una
+  lectura ajena, y su cuenta no puede pedir las lecturas que son del equipo.
+- La línea queda con el costo puesto en el taller, el plazo y lo que deja al precio
+  publicado (`customer_quote_price_ali_lines_internal`), con la publicación en
+  `supplier_offer`. **Sigue «por confirmar»:** la confirma y la manda una persona. Una
+  nota escrita a mano no se pisa.
+- Mientras espera, su precio se lee cada madrugada con los demás.
+- Si la misma no aparece, la línea lo dice. Pasó con la primera: ocho publicaciones
+  buenas y ninguna con ese núcleo. Lo que el taller compró una vez puede no volver.
+
+El plazo que se propone sale de lo que ese proveedor ha demorado
+(`supplier_promise_days_internal`, desde tres llegadas), en días hábiles y con dos días de
+holgura. Antes eran «3 a 5» para todos: de los seis con historia, sólo dos caben ahí.
+
 ## Cómo responde AliExpress
 
 - Dos puertas: las llamadas del sistema (llaves) van a `/rest` y firman también la ruta;
@@ -309,7 +330,8 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 
 `supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`,
 `todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
-`what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`;
+`what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`,
+`what_the_web_asks_comes_with_its_cost.sql`;
 `_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`,
 `aliexpress_search_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
 `test/widget/ali_account_strip_test.dart`, `ali_purchase_dialog_test.dart`,

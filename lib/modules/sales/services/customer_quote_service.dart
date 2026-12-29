@@ -115,6 +115,22 @@ class CustomerQuoteService {
     return CustomerQuoteDetail.fromJson(_map(result));
   }
 
+  /// Contesta que no hay nada de lo que pidieron: cierra la cotización y
+  /// avisa por donde eligió el cliente (20261230050000).
+  Future<CustomerQuoteDetail> answerNone(
+    String quoteId, {
+    required String operationKey,
+    String? notesToCustomer,
+  }) async {
+    final result = await _client.rpc('customer_quote_answer_none_v1', params: {
+      'p_tenant_id': await _tenantId(),
+      'p_quote_id': quoteId,
+      'p_operation_key': operationKey,
+      'p_notes_to_customer': notesToCustomer,
+    });
+    return CustomerQuoteDetail.fromJson(_map(result));
+  }
+
   /// Un enlace nuevo de la cotización para mandarlo a mano (60 días).
   Future<String> issueLink(String quoteId) async {
     final result = await _client.rpc('customer_quote_issue_link_v1', params: {
@@ -291,6 +307,9 @@ class CustomerQuoteService {
         : error.toString();
     if (text.contains('quote_lines_pending')) {
       return 'Quedan líneas por confirmar.';
+    }
+    if (text.contains('quote_offer_has_lines')) {
+      return 'Hay algo que ofrecer: la respuesta es la oferta.';
     }
     if (text.contains('quote_offer_empty')) {
       return 'La oferta no tiene ningún producto disponible.';

@@ -63,6 +63,107 @@ class _FakeQuotes implements CustomerQuoteService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A quote for something bought on AliExpress (20261230040000), and the answer
+/// when there is none (20261230050000).
+class _FakeSupplierQuote implements CustomerQuoteService {
+  String availability = 'pending';
+  Map<String, dynamic>? supplierOffer;
+  String? staffNote;
+  bool answered = false;
+  String? answerNote;
+  final keys = <String>[];
+
+  Map<String, dynamic> get _payload => {
+        'quote': {
+          'id': 'q-3',
+          'quote_number': 'COT-26-00003',
+          'status': answered ? 'cancelled' : 'confirming',
+          'closed_reason':
+              answered ? 'Sin disponibilidad · avisado al cliente' : null,
+          'source': 'web',
+          'customer_name': 'Rosa Prueba',
+          'customer_email': 'rosa@example.invalid',
+          'customer_notes': '¿Es el modelo con seis pernos?',
+          'notify_email': true,
+          'notify_whatsapp': false,
+          'requested_at': '2026-12-29T02:00:00Z',
+          'current_offer_id': answered ? 'of-1' : null,
+          'version': 2,
+        },
+        'settings': {'offer_validity_hours': 72},
+        'draftOfferId': answered ? null : 'of-1',
+        'requested': const [],
+        'offers': [
+          {
+            'id': 'of-1',
+            'offer_no': 1,
+            'status': answered ? 'sent' : 'draft',
+            'sent_at': answered ? '2026-12-29T13:00:00Z' : null,
+            'valid_until': answered ? '2026-12-29T13:00:00Z' : null,
+            'total': answered ? 0 : null,
+            'subtotal': answered ? 0 : null,
+            'tax_amount': answered ? 0 : null,
+            'notes_to_customer': answerNote,
+            'lines': [
+              {
+                'id': 'l-1',
+                'line_no': 1,
+                'product_name': 'Maza trasera Epsilon 32H',
+                'product_sku': 'M-1',
+                'quantity_requested': 1,
+                'quantity_offered': 0,
+                'availability': availability,
+                'lead_days_min': 7,
+                'lead_days_max': 9,
+                'unit_cost_net': supplierOffer == null ? null : 39000,
+                'supplier_id': 's-1',
+                'supplier_name': 'AliExpress',
+                'staff_note': staffNote,
+                'supplier_offer': supplierOffer,
+              },
+            ],
+          },
+        ],
+        'tasks': const [],
+        'messages': const [],
+        'events': [
+          if (answered)
+            {
+              'event_type': 'cancelled',
+              'actor_kind': 'staff',
+              'occurred_at': '2026-12-29T13:00:00Z',
+              'detail': {'answer': 'none', 'offer_no': 1},
+            },
+        ],
+      };
+
+  @override
+  Future<CustomerQuoteDetail> fetchDetail(String quoteId) async =>
+      CustomerQuoteDetail.fromJson(_payload);
+
+  @override
+  Future<CustomerQuoteDetail> confirmLine(
+      String offerLineId, QuoteLineConfirmation confirmation) async {
+    availability = confirmation.availability.code;
+    return CustomerQuoteDetail.fromJson(_payload);
+  }
+
+  @override
+  Future<CustomerQuoteDetail> answerNone(
+    String quoteId, {
+    required String operationKey,
+    String? notesToCustomer,
+  }) async {
+    keys.add(operationKey);
+    answered = true;
+    answerNote = notesToCustomer;
+    return CustomerQuoteDetail.fromJson(_payload);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// An accepted quote whose order is paid and waits for one tyre that comes
 /// from the supplier (20261103010000), like `customer_quote_detail_v1`.
 class _FakeOrderQuote implements CustomerQuoteService {
@@ -293,6 +394,126 @@ void main() {
     expect(field, findsNothing);
     expect(find.text('Anular'), findsNothing,
         reason: 'a cancelled quote has nothing left to cancel');
+  });
+
+  // The first quote of a customer (2026-12-28) was for a hub that comes from
+  // AliExpress and nobody sells any more: the offer could not be sent empty and
+  // cancelling told the customer nothing.
+  testWidgets(
+      'when nothing can be offered the customer is told, once, and the quote '
+      'closes', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final quotes = _FakeSupplierQuote()
+      ..staffNote = 'AliExpress 29-12: la misma no aparece';
+    Widget app(Brightness brightness) => MaterialApp(
+          theme: AppTheme.resolve(
+              preset: AppearancePresets.vinabike, brightness: brightness),
+          home: Scaffold(
+            body: CustomerQuoteDetailView(
+                key: ValueKey(brightness), quoteId: 'q-3', service: quotes),
+          ),
+        );
+    Future<void> shot(String name) async {
+      if (shotsDir == null) return;
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/$name.png')));
+    }
+
+    await tester.pumpWidget(app(Brightness.light));
+    await tester.pumpAndSettle();
+    expect(find.text('Buscar en AliExpress'), findsOneWidget,
+        reason: 'the same one did not turn up: look for it');
+    expect(find.text('Consultar al proveedor'), findsNothing,
+        reason: 'nobody answers a message there');
+    expect(find.text('Avisar que no hay'), findsNothing,
+        reason: 'a line still waits');
+    await shot('cotizacion-buscando');
+
+    await tester.tap(find.widgetWithText(VbButton, 'Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Llega desde'), findsOneWidget);
+    expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Llega desde'))
+            .controller!
+            .text,
+        '7',
+        reason: 'what that supplier really takes, not a fixed 3 to 5');
+    await tester.tap(find.text('No hay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar línea'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enviar oferta'), findsNothing);
+    expect(find.textContaining('Total con IVA'), findsNothing);
+    await shot('cotizacion-no-hay');
+    await tester.tap(find.text('Avisar que no hay'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('customer-quote-dialog-text')),
+        'Tenemos una con 36 rayos');
+    await tester.pump();
+    await tester.tap(find.text('Avisar'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(quotes.keys, hasLength(1));
+    expect(quotes.answerNote, 'Tenemos una con 36 rayos');
+    expect(find.text('No disponible · avisado al cliente'), findsOneWidget);
+    expect(find.text('Lo que se le contestó'), findsOneWidget);
+    expect(find.text('Se le contestó que no hay'), findsOneWidget);
+    expect(find.text('Anulada'), findsNothing);
+    expect(find.text('Neto'), findsNothing, reason: 'no empty amounts');
+    expect(find.text('Buscar en AliExpress'), findsNothing);
+    await shot('cotizacion-contestada');
+    await tester.pumpWidget(app(Brightness.dark));
+    await tester.pumpAndSettle();
+    await shot('cotizacion-contestada-oscuro');
+  });
+
+  testWidgets(
+      'what was found on AliExpress opens from its line, on a phone too',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final quotes = _FakeSupplierQuote()
+      ..supplierOffer = {
+        'state': 'ok',
+        'item_id': '1005000000000021',
+        'sku_id': '12000000000000001',
+        'units': 1,
+        'pack_cost': 39000,
+        'shipping_cost': 0,
+        'variant': 'Trasera 32H',
+        'store': 'Tienda Uno',
+        'rating': 4.9,
+      }
+      ..staffNote = 'AliExpress 29-12: \$39.000 con envío · Trasera 32H · '
+          'Tienda Uno 4,9 · quedan 9 · a \$59.500 deja \$11.000';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+          preset: AppearancePresets.vinabike, brightness: Brightness.light),
+      home: Scaffold(
+        body: CustomerQuoteDetailView(quoteId: 'q-3', service: quotes),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final line = CustomerQuoteDetail.fromJson(quotes._payload).draft!.lines[0];
+    expect(line.aliOffer!.url.toString(),
+        contains('/item/1005000000000021.html?skuId=12000000000000001'));
+    expect(find.text('Ver en AliExpress'), findsOneWidget);
+    expect(find.text('Buscar en AliExpress'), findsNothing);
+    expect(tester.takeException(), isNull);
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/cotizacion-telefono.png')));
+    }
   });
 
   // «PDF de la oferta» (20261103050000): the document the customer

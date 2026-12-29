@@ -8583,6 +8583,9 @@ void main() {
         expect(html, contains('data-lines-url="/cotizacion/lineas"'));
         expect(html, contains('request_public_customer_quote_v1'));
         expect(html, contains('Tu cotización está vacía'));
+        // The shop can answer that there is none (20261230050000).
+        expect(html, contains("q.closedAs === 'unavailable'"));
+        expect(html, contains('Por ahora no lo tenemos'));
         // The link to a sent quote travels in the fragment, never to the server.
         expect(html, contains("location.hash.replace(/^#/, '')"));
       },
@@ -12744,6 +12747,16 @@ void main() {
                           'requestedAt': '2026-11-01T15:00:00Z',
                           'lines': 1,
                         },
+                        // Answered with «there is none» (20261230050000).
+                        {
+                          'id': '9a1c2a3b-4d5e-4f60-8a71-000000000003',
+                          'number': 'COT-26-00002',
+                          'status': 'cancelled',
+                          'closedAs': 'unavailable',
+                          'requestedAt': '2026-10-31T15:00:00Z',
+                          'lines': 1,
+                          'total': 0,
+                        },
                       ],
                     ),
                   ),
@@ -12762,6 +12775,9 @@ void main() {
         expect(html, contains('Confirmando'));
         expect(html, contains('Estamos confirmando precio y plazo'));
         expect(html, contains('1 producto'));
+        expect(html, contains('No disponible'));
+        expect(html, isNot(contains('Anulada')));
+        expect(html, isNot(contains(r'$0')));
       },
     );
 

@@ -36,11 +36,13 @@ class PortalQuote {
     final requestedAt = DateTime.tryParse(row['requestedAt']?.toString() ?? '');
     if (id.isEmpty || requestedAt == null) return null;
     final lines = row['lines'];
-    final total = row['total'];
+    // Answered with «there is none» (20261230050000): closed, with no amount.
+    final gone = row['closedAs'] == 'unavailable';
+    final total = gone ? null : row['total'];
     return PortalQuote(
       id: id,
       number: row['number']?.toString() ?? '',
-      status: row['status']?.toString() ?? 'confirming',
+      status: gone ? 'unavailable' : row['status']?.toString() ?? 'confirming',
       requestedAt: requestedAt,
       lines: lines is num ? lines.toInt() : int.tryParse('$lines') ?? 0,
       expiresAt: DateTime.tryParse(row['expiresAt']?.toString() ?? ''),
@@ -59,6 +61,7 @@ class PortalQuote {
     'accepted' => 'Aceptada',
     'rejected' => 'Rechazada',
     'expired' => 'Vencida',
+    'unavailable' => 'No disponible',
     _ => 'Anulada',
   };
 
