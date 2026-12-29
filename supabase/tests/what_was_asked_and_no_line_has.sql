@@ -23,6 +23,12 @@ select is(pg_temp.lee('LIMPIEZA COMPLETA DE LA BICICLETA. [SISTEMA DE TRANSMISI�
 select is(pg_temp.lee('Limpieza de transmisión +Cambio de cámara'), 'service dirt:cleaning | change tube:tubes',
   'un verbo nuevo es otro pedido');
 select is(pg_temp.lee('CAMBIO DE CAMARA TRASERA'), 'change tube:tubes@rear', 'lo anterior sigue igual');
+select is(pg_temp.lee('CAMBIAR PIOLA DEL FRENO TRASERO+INSTALACION DE FUNDA'), 'change brake_cables:brakes@rear',
+  'la funda es de la piola que se acaba de nombrar');
+select is(pg_temp.lee('CAMBIO DE PIOLA DE FRENO + FUNDA DE CAMBIO'), 'change brake_cables:brakes | change cables:shifting',
+  'la que dice de qué es, es de eso');
+select is(pg_temp.lee('MANTENCIÓN DE FRENOS + CAMBIO DE FUNDA'), 'service brake:brakes@both | change cables:shifting',
+  'sin una piola antes, sigue como estaba');
 
 -- 2. Qué líneas lo resuelven.
 create function pg_temp.faltan(p_text text, p_lines jsonb, p_sheet jsonb default null) returns text language sql as $$
@@ -71,6 +77,21 @@ select is(pg_temp.faltan('REVISIÓN DE DIRECCIÓN + CAMBIO DE PUÑOS',
 select is(pg_temp.faltan('CAMBIO DE PUÑOS', '[{"path": null, "part": null, "service": false, "side": "none", "name": "punos del cliente"}]'),
   null, 'una línea escrita a mano dice lo que es');
 select is(pg_temp.faltan('guardar bici para retirar mañana', '[]'), null, 'lo que no es una pieza no falta');
+select is(pg_temp.faltan('CAMBIO DE PASTILLAS',
+    '[{"path": null, "part": "brakes", "service": true, "side": "none", "name": "pastillas para freno deore"}]'),
+  null, 'anotada como servicio, pero con el nombre de la pieza: es la pieza');
+select is(pg_temp.faltan('CAMBIO DE PASTILLAS',
+    '[{"path": null, "part": "brakes", "service": true, "side": "none", "name": "ajuste de pastillas"}]'),
+  'Pastillas · Cambio pedido · 1', 'ajustarlas a mano no es cambiarlas');
+select is(pg_temp.faltan('INFLAR RUEDAS',
+    '[{"path": "servicio / ruedas", "part": null, "service": true, "side": "none", "name": "inflado de rueda"}]'),
+  null, 'inflar es inflar');
+select is(pg_temp.faltan('CAMBIO DE NEUMÁTICO',
+    '[{"path": "accesorios / bombines", "part": null, "service": false, "side": "none", "name": "inflador de mano"}]'),
+  'Neumático · Cambio pedido · 1', 'un inflador no es un neumático');
+select is(pg_temp.faltan('COTIZACIÓN POR ARMADO DE BICICLETA',
+    '[{"path": "servicio / armado", "part": null, "service": true, "side": "none", "name": "armado de bicicleta"}]'),
+  null, 'el armado pedido es el armado');
 
 -- 3. Un taller de verdad.
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
@@ -132,6 +153,16 @@ select is(pg_temp.missing(42), null, '«No hace falta» lo apaga');
 select is((select count(*)::integer from public.job_request_gaps_saved_internal(pg_temp.id(2), array[pg_temp.id(41), pg_temp.id(42)])),
   0, 'otro taller no ve nada');
 
+-- La instalación de lo que trajo el cliente se cobra como mano de obra general.
+select pg_temp.job(43, 33, 'INSTALACIÓN NUEVA DE TRANSMISIÓN + REVISIÓN DE FRENO DELANTERO');
+insert into public.mechanic_job_items (id, tenant_id, job_id, product_name, item_type, quantity, unit_price, total_price, location_key)
+values (pg_temp.id(503), pg_temp.id(1), pg_temp.id(43), 'Mecánica media', 'service', 3, 5000, 15000, 'none');
+select is(pg_temp.missing(43), 'Transmisión · Cambio pedido, Freno · Adelante · Revisión pedida',
+  'armando el presupuesto, lo pedido se sigue viendo');
+update public.mechanic_jobs j set status = 'COMENZAR', status_id = (select s.id from public.job_statuses s where s.tenant_id = pg_temp.id(1) and s.code = 'COMENZAR')
+ where j.id = pg_temp.id(43);
+select is(pg_temp.missing(43), 'Freno · Adelante · Revisión pedida', 'en el taller, esa mano de obra es el cambio; lo que había que mirar sigue');
+
 -- 4. Con qué se resuelve: la cámara que calza con el aro de la bici.
 select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', pg_temp.id(11))::text, true);
 select set_config('request.jwt.claim.sub', pg_temp.id(11)::text, true);
@@ -143,7 +174,7 @@ select set_config('request.jwt.claims', '{}', true);
 -- 5. Es interna.
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
      from unnest(array['job_request_rules_internal()', 'job_request_gaps_internal(text,jsonb,boolean,jsonb)',
-       'job_request_gaps_saved_internal(uuid,uuid[],boolean)', 'job_request_asks_internal(text)']) f
+       'job_request_gaps_saved_internal(uuid,uuid[],boolean)', 'job_request_asks_internal(text)', 'is_general_labour_internal(text)']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
   null, 'ninguna sesión la llama');

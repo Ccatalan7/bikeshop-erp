@@ -3444,9 +3444,21 @@ presupuesto» abre las líneas en blanco: a la revisión, que propone los servic
 recibir, y en su primera semana se hizo una. → Esos dos botones abren la revisión si a la bici le falta; sin una pendiente, o si no
 se pudo leer, lo de siempre. Sólo la app: `job_next_step_runner.dart` y sus pruebas, commit `5d95d1ef5` de la rama local `espejo`.
 Con su sí pasa a `main`; medir a las dos semanas cuántas bicis siguen un día sin precio.
+**Falta la otra mitad: los pedidos puntuales.** De las 28 que pedían algo concreto («cambio de cámara trasera»), 13 entraron sin
+precio, y a ésas la revisión no les sirve: no hay nada que mirar. «Lo que pidió» ya muestra el servicio con su precio mientras se
+escribe (desde el 23 de diciembre) y acierta casi siempre, pero hay que agregarlo línea por línea y nada dice que la bici entra en
+$0: con el bloque puesto entran con precio 4 de 7; antes, 11 de 21. → Que el botón «Recibir» lo diga y lo resuelva en el mismo
+toque, con lienzo primero. Un cuadro después de recibir no sirve: el mesón ya terminó.
 
 ### Cerrado
 
+- 2026-12-29 · **R-252: «Hoy» decía «Quedó sin hacer» de un trabajo hecho.** Un cliente trajo su transmisión, el taller cobró la
+  instalación como «Mecánica media» y la tarjeta de su retiro avisaba que el cambio pedido no se hizo y no se le había ofrecido. Esa
+  línea no nombra ninguna pieza, y la regla exigía la pieza o un servicio que la nombre. Desde junio, 12 de los 27 avisos así eran de
+  trabajos con mano de obra general, y otros cinco, de líneas escritas de otra forma («Armado de bicicleta» no contaba como el armado
+  pedido). → Desde que el trabajo está en el taller, esa mano de obra cuenta por lo pedido (`20261230140000`): quedan 10. Se vio
+  mirando la pantalla con el cliente en camino, no en las pruebas. **Un aviso que acusa se mide contra los casos ya terminados antes
+  de encenderlo.**
 - 2026-12-29 · **R-251: una sola ficha larga dejaba al asistente sin ver ninguna rueda ni maza.** La base corta la ficha técnica en 600
   bytes y el lector del asistente rechazaba la respuesta entera si un campo pasaba de 512: con una rueda y tres mazas así, toda
   búsqueda que las trajera contestaba que los datos no estaban. Era la segunda vez (el 20 de diciembre pasó con lo que falta pedir) y

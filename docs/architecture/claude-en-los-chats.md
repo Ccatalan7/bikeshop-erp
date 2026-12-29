@@ -740,6 +740,10 @@ devuelve a `pending`.
     hace falta»; en «Hoy» y el asistente; y en lo que la bici se llevó sin hacer, contado
     desde el 18-dic para no cargarle a nadie lo de antes. Si la hoja dice algo de la misma
     pieza, el aviso es el de la hoja.
+  - **La mano de obra general es el trabajo hecho (20261230140000).** «Mecánica media» no dice de
+    qué pieza es, y con ella se cobra instalar lo que trae el cliente. Desde que el trabajo está
+    en el taller, cuenta por lo que se pidió cambiar o arreglar; armando el presupuesto, no. Sin
+    eso, 12 de 27 avisos de «sin hacer» desde junio eran de cosas hechas.
   - Avisa y no frena nada. Interruptor sin publicar la app: `company_settings`
     `request_gaps` = `off` (`job_request_gaps_on_internal`).
   - Pruebas: `supabase/tests/what_was_asked_and_no_line_has.sql` y
