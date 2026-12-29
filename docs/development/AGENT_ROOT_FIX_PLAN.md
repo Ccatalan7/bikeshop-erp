@@ -3437,6 +3437,14 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
+**R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, espera el sí del dueño).**
+De 79 bicis recibidas entre el 21 de noviembre y el 27 de diciembre, 41 quedaron sin ninguna línea al recibirlas y 22 pasaron más
+de un día así. «Sigue», en la tabla, se usa (30 veces en dos semanas), pero «Diagnóstico» sólo cambia el estado y «Armar
+presupuesto» abre las líneas en blanco: a la revisión, que propone los servicios con su precio, se llegaba sólo desde «Hoy» y al
+recibir, y en su primera semana se hizo una. → Esos dos botones abren la revisión si a la bici le falta; sin una pendiente, o si no
+se pudo leer, lo de siempre. Sólo la app: `job_next_step_runner.dart` y sus pruebas, commit `5d95d1ef5` de la rama local `espejo`.
+Con su sí pasa a `main`; medir a las dos semanas cuántas bicis siguen un día sin precio.
+
 ### Cerrado
 
 - 2026-12-29 · **R-249: la caja se pedía todos los días y nadie la contaba.** Desde que se puede contar en el ERP, el 17 de diciembre,
