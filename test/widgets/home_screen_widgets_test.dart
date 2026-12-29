@@ -160,6 +160,49 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a ningún ancho se corta, diga lo que diga el monto',
+        (tester) async {
+      // Con un panel abierto la franja queda de cualquier ancho. Un corte fijo
+      // en 670 dejaba «Esperando repue…» a 677 con $170.000 por cobrar.
+      final rows = <int, List<double>>{};
+      for (final amount in [0, 61000, 170000, 1250000]) {
+        for (var width = 440.0; width <= 1400; width += 24) {
+          await pumpAt(
+            tester,
+            width,
+            HomeAttentionBand(
+              queues: sampleQueues(toCollect: amount),
+              compact: false,
+              onOpenJob: (_) {},
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$amount a $width');
+          expectWhole(tester, [
+            'Por retirar',
+            'Detenidos',
+            'Por aprobar',
+            'Esperando repuesto',
+          ]);
+          final money = homeMoney(amount.toDouble());
+          final due = tester.getRect(find.text(money));
+          final count = tester.getRect(find.text('2'));
+          expect(due.left - count.right, greaterThanOrEqualTo(12),
+              reason: '«2» pegado a $money a $width');
+          final drawn = tester.renderObject<RenderBox>(find.text(money));
+          expect(due.width, closeTo(drawn.size.width, 0.5),
+              reason: '$money achicado a $width');
+          final oneRow = (tester.getCenter(find.text('Detenidos')).dy -
+                      tester.getCenter(find.text('Por retirar')).dy)
+                  .abs() <
+              4;
+          if (oneRow) rows.putIfAbsent(amount, () => []).add(width);
+        }
+        // En una pantalla normal siguen las cuatro en una fila.
+        expect(rows[amount], contains(1064.0), reason: '$amount');
+        expect(rows[amount], isNot(contains(440.0)), reason: '$amount');
+      }
+    });
+
     testWidgets('cada fila abre su lista y cada trabajo se abre',
         (tester) async {
       String? opened;

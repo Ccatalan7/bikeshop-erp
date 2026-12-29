@@ -127,11 +127,12 @@ class FakeReports extends FinancialReportsService {
 }
 
 /// La franja con un trabajo en cada fila (los números son de prueba).
-HomeQueues sampleQueues({bool empty = false}) => HomeQueues.fromJson({
+HomeQueues sampleQueues({bool empty = false, int toCollect = 61000}) =>
+    HomeQueues.fromJson({
       'today': '2026-12-18',
       'pickup': {
         'count': empty ? 0 : 2,
-        'to_collect': empty ? 0 : 61000,
+        'to_collect': empty ? 0 : toCollect,
         'jobs': empty
             ? []
             : [

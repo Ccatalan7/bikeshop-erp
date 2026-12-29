@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "home-attention-band-measures-what-it-says",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "general",
+  "title": "Inicio: «Esperando repuesto» ya no se corta con un panel abierto",
+  "summary": "Con el asistente abierto al lado y seis cifras por cobrar, la franja de arriba todavía cortaba ese nombre. Ahora mide lo que dice antes de acomodarse.",
+  "items": [
+    "Si no cabe entera en una fila, «Por retirar» va arriba con su monto y las otras tres debajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "b45db2ac46a909446d3e3c770c4de3b8cec807e6ce37c1fe2ad3c0cd1f56827d"
+    }
+  ]
+}

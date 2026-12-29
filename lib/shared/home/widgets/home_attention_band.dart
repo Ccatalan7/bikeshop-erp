@@ -43,22 +43,21 @@ class _HomeAttentionBandState extends State<HomeAttentionBand> {
     setState(() => _open = _open == kind ? null : kind);
   }
 
-  /// Bajo este ancho los cuatro nombres no caben en una fila: pasa en el
-  /// teléfono, y en el escritorio con un panel abierto al lado.
-  static const double _oneRowWidth = 670;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) => _build(
-          context,
-          compact: widget.compact || constraints.maxWidth < _oneRowWidth,
-        ),
+        builder: (context, constraints) =>
+            _build(context, width: constraints.maxWidth),
       );
 
-  Widget _build(BuildContext context, {required bool compact}) {
+  Widget _build(BuildContext context, {required double width}) {
     final queues = widget.queues;
     final specs = queues == null ? null : _QueueSpec.all(queues);
     final open = _open;
+    // Van en una fila sólo si los cuatro caben enteros, con sus cifras de hoy.
+    // En el teléfono no, y en el escritorio con un panel abierto al lado
+    // depende de cuánto diga el monto.
+    final row = widget.compact ? null : _BandRow.fitting(context, specs, width);
+    final compact = row == null;
     final band = compact
         ? _CompactBand(
             specs: specs,
@@ -69,6 +68,7 @@ class _HomeAttentionBandState extends State<HomeAttentionBand> {
           )
         : _WideBand(
             specs: specs,
+            row: row,
             open: open,
             failed: widget.failed,
             onRetry: widget.onRetry,
@@ -274,6 +274,7 @@ BoxDecoration _bandDecoration(VinabikeThemeRoles roles,
 class _WideBand extends StatelessWidget {
   const _WideBand({
     required this.specs,
+    required this.row,
     required this.open,
     required this.failed,
     required this.onRetry,
@@ -281,6 +282,7 @@ class _WideBand extends StatelessWidget {
   });
 
   final List<_QueueSpec>? specs;
+  final _BandRow row;
   final HomeQueueKind? open;
   final bool failed;
   final VoidCallback? onRetry;
@@ -290,33 +292,74 @@ class _WideBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final roles = VinabikeThemeRoles.of(context);
     final specs = this.specs;
-    return LayoutBuilder(builder: (context, constraints) {
-      final scale = _BandScale.of(constraints.maxWidth);
-      return DecoratedBox(
-        decoration: _bandDecoration(roles, joined: open != null),
-        child: SizedBox(
-          height: scale.height,
-          child: specs == null
-              ? _BandPlaceholder(failed: failed, onRetry: onRetry)
-              : Row(
-                  children: [
-                    for (var i = 0; i < specs.length; i++)
-                      Expanded(
-                        flex: scale.flex[i],
-                        child: _WideSegment(
-                          spec: specs[i],
-                          first: i == 0,
-                          last: i == specs.length - 1,
-                          expanded: open == specs[i].kind,
-                          scale: scale,
-                          onTap: () => onToggle(specs[i].kind),
-                        ),
+    return DecoratedBox(
+      decoration: _bandDecoration(roles, joined: open != null),
+      child: SizedBox(
+        height: row.scale.height,
+        child: specs == null
+            ? _BandPlaceholder(failed: failed, onRetry: onRetry)
+            : Row(
+                children: [
+                  for (var i = 0; i < specs.length; i++)
+                    Expanded(
+                      flex: row.flex[i],
+                      child: _WideSegment(
+                        spec: specs[i],
+                        first: i == 0,
+                        last: i == specs.length - 1,
+                        expanded: open == specs[i].kind,
+                        scale: row.scale,
+                        onTap: () => onToggle(specs[i].kind),
                       ),
-                  ],
-                ),
-        ),
-      );
-    });
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// Las cuatro en una fila: con qué medidas y cuánto le toca a cada una.
+class _BandRow {
+  const _BandRow({required this.scale, required this.flex});
+
+  final _BandScale scale;
+  final List<int> flex;
+
+  /// La primera escala en que todo se lee entero en [width], o null si en
+  /// ninguna. Se mide lo que dice cada tramo: con un ancho fijo de corte, un
+  /// monto de seis cifras dejaba «Esperando repue…» (2026-12-29).
+  static _BandRow? fitting(
+    BuildContext context,
+    List<_QueueSpec>? specs,
+    double width,
+  ) {
+    for (final scale in _BandScale.all) {
+      if (width < scale.from) continue;
+      if (specs == null) return _BandRow(scale: scale, flex: scale.flex);
+      final needs = [
+        for (final spec in specs) scale.widthOf(context, spec),
+      ];
+      final total = scale.flex.reduce((a, b) => a + b);
+      var asDrawn = true;
+      for (var i = 0; i < needs.length; i++) {
+        if (needs[i] > width * scale.flex[i] / total) asDrawn = false;
+      }
+      if (asDrawn) return _BandRow(scale: scale, flex: scale.flex);
+      final spare = width - needs.reduce((a, b) => a + b);
+      if (spare >= 0) {
+        // Cabe, pero no con el reparto del lienzo: a cada una lo suyo, y lo
+        // que sobra en partes iguales.
+        return _BandRow(
+          scale: scale,
+          flex: [
+            for (final need in needs)
+              ((need + spare / needs.length) * 100).round(),
+          ],
+        );
+      }
+    }
+    return null;
   }
 }
 
@@ -324,6 +367,7 @@ class _WideBand extends StatelessWidget {
 /// antes de que un nombre se corte.
 class _BandScale {
   const _BandScale({
+    required this.from,
     required this.height,
     required this.pad,
     required this.name,
@@ -334,6 +378,8 @@ class _BandScale {
     required this.flex,
   });
 
+  /// Desde qué ancho de franja se prueba.
+  final double from;
   final double height;
   final double pad;
   final double name;
@@ -345,45 +391,43 @@ class _BandScale {
   final double dueNote;
   final List<int> flex;
 
-  static _BandScale of(double width) {
-    if (width >= 1160) {
-      // La escala del lienzo de Claude: una franja de 64, no un letrero.
-      return const _BandScale(
-        height: 64,
-        pad: 22,
-        name: 14.5,
-        count: 20,
-        icon: 20,
-        due: 18,
-        dueNote: 12,
-        flex: [134, 90, 94, 112],
-      );
-    }
-    if (width >= 990) {
-      return const _BandScale(
-        height: 62,
-        pad: 18,
-        name: 14,
-        count: 19,
-        icon: 19,
-        due: 17,
-        dueNote: 12,
-        flex: [139, 92, 96, 111],
-      );
-    }
-    if (width >= 830) {
-      return const _BandScale(
-        height: 60,
-        pad: 14,
-        name: 13.5,
-        count: 18,
-        icon: 18,
-        due: 16,
-        dueNote: 11.5,
-        flex: [139, 91, 97, 127],
-      );
-    }
-    return const _BandScale(
+  static const all = [
+    // La escala del lienzo de Claude: una franja de 64, no un letrero.
+    _BandScale(
+      from: 1160,
+      height: 64,
+      pad: 22,
+      name: 14.5,
+      count: 20,
+      icon: 20,
+      due: 18,
+      dueNote: 12,
+      flex: [134, 90, 94, 112],
+    ),
+    _BandScale(
+      from: 990,
+      height: 62,
+      pad: 18,
+      name: 14,
+      count: 19,
+      icon: 19,
+      due: 17,
+      dueNote: 12,
+      flex: [139, 92, 96, 111],
+    ),
+    _BandScale(
+      from: 830,
+      height: 60,
+      pad: 14,
+      name: 13.5,
+      count: 18,
+      icon: 18,
+      due: 16,
+      dueNote: 11.5,
+      flex: [139, 91, 97, 127],
+    ),
+    _BandScale(
+      from: 600,
       height: 58,
       pad: 12,
       name: 13.5,
@@ -392,7 +436,75 @@ class _BandScale {
       due: 15.5,
       dueNote: 11.5,
       flex: [139, 91, 97, 127],
-    );
+    ),
+  ];
+
+  double get iconGap => icon > 21 ? 12 : 8;
+  double get arrow => pad > 20 ? 20 : 17;
+  double get arrowGap => pad > 20 ? 10 : 6;
+
+  TextStyle? nameStyle(ThemeData theme, Color ink) =>
+      theme.textTheme.titleSmall?.copyWith(
+        color: ink,
+        fontSize: name,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.35,
+      );
+
+  TextStyle? countStyle(ThemeData theme, Color ink) =>
+      theme.textTheme.titleLarge?.copyWith(
+        color: ink,
+        fontSize: count,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.8,
+        height: 1,
+        fontFeatures: homeTabular,
+      );
+
+  TextStyle? dueStyle(ThemeData theme, Color ink) =>
+      theme.textTheme.titleMedium?.copyWith(
+        color: ink,
+        fontSize: due,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.6,
+        height: 1.1,
+        fontFeatures: homeTabular,
+      );
+
+  TextStyle? dueNoteStyle(ThemeData theme, Color ink) =>
+      theme.textTheme.bodySmall?.copyWith(
+        color: ink.withValues(alpha: 0.8),
+        fontSize: dueNote,
+      );
+
+  /// Lo que ocupa un tramo con todo lo que dice, sin cortar ni achicar nada.
+  double widthOf(BuildContext context, _QueueSpec spec) {
+    final theme = Theme.of(context);
+    final ink = VinabikeThemeRoles.of(context).shell.foreground;
+    double text(String value, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: value,
+          style: (theme.textTheme.bodyMedium ?? const TextStyle()).merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width.ceilToDouble();
+    }
+
+    var width = pad * 2 + arrowGap + arrow;
+    if (icon > 0) width += icon + iconGap;
+    width += text(spec.label, nameStyle(theme, ink));
+    width += text('${spec.count}', countStyle(theme, ink));
+    if (spec.kind != HomeQueueKind.pickup) return width + 8;
+    final money = text(homeMoney(spec.amount ?? 0), dueStyle(theme, ink));
+    final note = text('por cobrar', dueNoteStyle(theme, ink));
+    // El monto no se pega al número: son dos cifras seguidas.
+    return width + 9 + 18 + (money > note ? money : note);
   }
 }
 
@@ -419,20 +531,8 @@ class _WideSegment extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final ink = roles.shell.foreground;
     final pickup = spec.kind == HomeQueueKind.pickup;
-    final nameStyle = theme.textTheme.titleSmall?.copyWith(
-      color: ink,
-      fontSize: scale.name,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.35,
-    );
-    final countStyle = theme.textTheme.titleLarge?.copyWith(
-      color: ink,
-      fontSize: scale.count,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.8,
-      height: 1,
-      fontFeatures: homeTabular,
-    );
+    final nameStyle = scale.nameStyle(theme, ink);
+    final countStyle = scale.countStyle(theme, ink);
     final radius = BorderRadius.horizontal(
       left: first ? const Radius.circular(16) : Radius.zero,
       right: last && !expanded ? const Radius.circular(16) : Radius.zero,
@@ -496,7 +596,7 @@ class _WideSegment extends StatelessWidget {
                     if (scale.icon > 0) ...[
                       Icon(spec.icon,
                           size: scale.icon, color: roles.shell.glyph),
-                      SizedBox(width: scale.icon > 21 ? 12 : 8),
+                      SizedBox(width: scale.iconGap),
                     ],
                     if (pickup) ...[
                       // Corto y sin flexibilidad: el espacio que sobra es del
@@ -525,13 +625,13 @@ class _WideSegment extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text('${spec.count}', style: countStyle),
                     ],
-                    SizedBox(width: scale.pad > 20 ? 10 : 6),
+                    SizedBox(width: scale.arrowGap),
                     AnimatedRotation(
                       turns: expanded ? 0.5 : 0,
                       duration: const Duration(milliseconds: 160),
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
-                        size: scale.pad > 20 ? 20 : 17,
+                        size: scale.arrow,
                         color: ink.withValues(alpha: 0.74),
                       ),
                     ),
@@ -560,25 +660,9 @@ class _Due extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Text(
-          homeMoney(amount),
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: ink,
-            fontSize: scale.due,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.6,
-            height: 1.1,
-            fontFeatures: homeTabular,
-          ),
-        ),
+        Text(homeMoney(amount), style: scale.dueStyle(theme, ink)),
         const SizedBox(height: 3),
-        Text(
-          'por cobrar',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: ink.withValues(alpha: 0.8),
-            fontSize: scale.dueNote,
-          ),
-        ),
+        Text('por cobrar', style: scale.dueNoteStyle(theme, ink)),
       ],
     );
   }
