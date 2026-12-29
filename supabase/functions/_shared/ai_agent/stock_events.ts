@@ -41,19 +41,43 @@ function page(items: JsonValue, total: number, valid: (row: JsonValue) => boolea
   return Array.isArray(items) && items.length === Math.min(10, total) && items.every(valid);
 }
 
+// El carro de un proveedor, como sale en Compras. Sin el costo de algo, `total` va nulo.
+function cartValid(row: JsonValue): boolean {
+  return fields(row, [
+    "supplier",
+    "things",
+    "units",
+    "total",
+    "soldOut",
+    "forJobs",
+    "due",
+    "waitsForSale",
+    "lines",
+  ]) && text(row.supplier, 80) && count(row.things) && row.things > 0 && count(row.units) &&
+    (row.total === null ||
+      (typeof row.total === "number" && Number.isFinite(row.total) && row.total > 0)) &&
+    count(row.soldOut) && count(row.forJobs) && typeof row.due === "boolean" &&
+    typeof row.waitsForSale === "boolean" && text(row.lines, 2000);
+}
+
 // Una proyección separada de las filas: ni identificadores ni fuentes libres
 // del calendario entran en el contexto que el modelo puede reutilizar.
 export function stockCalendarForModel(raw: unknown) {
+  const names = [
+    "priority",
+    "upcoming",
+    "upcomingCount",
+    "orders",
+    "orderCount",
+    "unexplained",
+    "unexplainedCount",
+  ];
+  // La base sin la migración de los carros todavía manda el calendario solo.
+  const carts = raw !== null && typeof raw === "object" && "carts" in raw;
   if (
-    !fields(raw, [
-      "priority",
-      "upcoming",
-      "upcomingCount",
-      "orders",
-      "orderCount",
-      "unexplained",
-      "unexplainedCount",
-    ]) || !(raw.priority === "legacy" || raw.priority === "worth_desc") ||
+    !fields(raw, carts ? [...names, "carts", "cartCount"] : names) || (carts && !(
+      count(raw.cartCount) && page(raw.carts, raw.cartCount, cartValid)
+    )) || !(raw.priority === "legacy" || raw.priority === "worth_desc") ||
     !count(raw.upcomingCount) || !count(raw.orderCount) || !count(raw.unexplainedCount) ||
     !page(
       raw.upcoming,

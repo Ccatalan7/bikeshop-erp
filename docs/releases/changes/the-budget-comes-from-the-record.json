@@ -52,7 +52,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
-      "sha256": "2b5e5c8c10bb645d4134a19d6b211d8436796ba7626511c01c1294402cda3340"
+      "sha256": "e33c5e1e01c5dd398df8bda8ca7a9b2d9937b8dc5597bd80c369ec51c0693bb2"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",

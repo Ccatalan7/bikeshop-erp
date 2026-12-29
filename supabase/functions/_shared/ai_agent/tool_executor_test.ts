@@ -3913,6 +3913,41 @@ Deno.test("la lista lleva la prioridad y el calendario aunque no haya nada que p
     false,
     "contrato cerrado",
   );
+  const cart = {
+    supplier: "Distribuidora Sur",
+    things: 2,
+    units: 9,
+    total: 34500,
+    soldOut: 1,
+    forJobs: 0,
+    due: true,
+    waitsForSale: false,
+    lines: "Piolas × 7; Fundas × 2",
+  };
+  const withCarts = await run([row], { ...stockCalendar, cartCount: 1, carts: [cart] });
+  assertEquals(
+    JSON.parse(withCarts.outputText).stockCalendar.carts,
+    [cart],
+    "el carro llega como sale en Compras",
+  );
+  assertEquals(
+    (await run([row], {
+      ...stockCalendar,
+      cartCount: 1,
+      carts: [{ ...cart, total: null }],
+    })).succeeded,
+    true,
+    "sin el costo de algo, el total no se dice",
+  );
+  assertEquals(
+    (await run([row], {
+      ...stockCalendar,
+      cartCount: 1,
+      carts: [{ ...cart, supplierId: tenantId }],
+    })).succeeded,
+    false,
+    "ningún identificador entra al contexto",
+  );
   assertEquals((await run([{ ...row, worth: -1 }])).succeeded, false, "valor inválido");
 });
 

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "the-cards-are-the-ones-it-names",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "El asistente muestra lo que nombra",
+  "summary": "Al preguntar qué hacer primero, debajo de la respuesta salían las cinco primeras de «Hoy», aunque la respuesta hablara de otras.",
+  "items": [
+    "Debajo de la respuesta van las cosas que nombra, en ese orden y con su botón."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "458a33de1427bc82f2cd67abee7bbdad0208882d3ccdb67b42a5f6ef16be153f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "632c5da7740e3911f429528f416fb9f68e4604dbd81d35434184325a684c9bc5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "a7cb1d2f82a177f63fd7bd592eb0476122adec3d04a7581a470214136ef0f61b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "e33c5e1e01c5dd398df8bda8ca7a9b2d9937b8dc5597bd80c369ec51c0693bb2"
+    }
+  ]
+}

@@ -303,7 +303,8 @@ export function createSupabaseUserDataClient(config: SupabaseUserDataConfig): Ag
         // La migración con los recibos va primero. Un gateway sin esta
         // cabecera todavía valida el sobre anterior de la lista.
         if (name === "assistant_list_stock_needs_v1") {
-          headers.set("x-vinabike-stock-calendar", "1");
+          // «2» pide también el carro de cada proveedor.
+          headers.set("x-vinabike-stock-calendar", "2");
         }
         if (config.profile) {
           headers.set("Accept-Profile", config.profile);

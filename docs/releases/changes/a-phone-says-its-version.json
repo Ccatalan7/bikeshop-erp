@@ -13,7 +13,7 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "828271ddd69eba3d155eca81e9dd84ca7be712689ff616716f4fea7953243177"
+      "sha256": "458a33de1427bc82f2cd67abee7bbdad0208882d3ccdb67b42a5f6ef16be153f"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",

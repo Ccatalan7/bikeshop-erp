@@ -340,17 +340,23 @@ class _AgentTodayViewState extends State<AgentTodayView>
 }
 
 /// Lo primero de «Hoy» dentro del chat del asistente (2026-12-16): las mismas
-/// filas, con sus botones, y el camino a la lista entera.
+/// filas, con sus botones, y el camino a la lista entera. Si la respuesta nombra
+/// algo de la lista ([answer]), van ésas, en el orden en que las dice:
+/// «primero el presupuesto de…» no puede traer debajo cinco cosas distintas.
 class AgentTodayPeek extends StatefulWidget {
   const AgentTodayPeek({
     super.key,
     required this.onSeeAll,
+    this.answer = '',
     this.bankClient,
     this.count = 5,
     this.clock = DateTime.now,
   });
 
   final VoidCallback onSeeAll;
+
+  /// La respuesta que va encima.
+  final String answer;
   final BankReviewClient? bankClient;
   final int count;
   final DateTime Function() clock;
@@ -419,10 +425,17 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
                 card.group != AgentTodayGroup.calm &&
                 card.group != AgentTodayGroup.bank)
             .length;
+    final named = [
+      for (final card in cards)
+        if (card.citedAt(widget.answer) case final at?) (at, card),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final shown = named.isEmpty
+        ? cards.take(widget.count).toList()
+        : [for (final (_, card) in named.take(widget.count)) card];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (index, card) in cards.take(widget.count).indexed) ...[
+        for (final (index, card) in shown.indexed) ...[
           if (index > 0) const AISurfaceRule(),
           if (card.item.kind.isBank)
             _bankRow(
@@ -431,14 +444,16 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
           else
             AgentTodayCardRows(card: card, handlers: handlers),
         ],
-        if (cards.length < widget.count)
+        if (named.isEmpty && cards.length < widget.count)
           ..._reviewGroup(context, controller, handlers,
               peek: widget.count - cards.length),
-        if (cards.length + reviews > widget.count) ...[
+        if (named.isEmpty
+            ? cards.length + reviews > widget.count
+            : cards.length + reviews > shown.length) ...[
           const AISurfaceRule(),
           _More(
             // Lo «Con calma» no cuenta en el día, pero también está allá.
-            label: total > widget.count ? 'Ver las $total de hoy' : 'Ver todo',
+            label: total > shown.length ? 'Ver las $total de hoy' : 'Ver todo',
             touch: touch,
             onTap: widget.onSeeAll,
           ),

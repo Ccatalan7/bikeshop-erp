@@ -811,6 +811,22 @@ select set_config('request.headers','{"x-vinabike-stock-calendar":"1"}',true);
 with new_gateway as (select public.assistant_list_stock_needs_v1(null,'all',20) result)
 select ok(result ? 'stockCalendar' and (result #> '{items,0}') ? 'worth', 'el gateway nuevo recibe calendario y prioridad')
   from new_gateway;
+-- «¿Qué le pido a X?» se contesta con el carro del equipo, no sumando lo que falta.
+select set_config('request.headers','{"x-vinabike-stock-calendar":"1"}',true);
+select ok(not ((public.assistant_list_stock_needs_v1(null,'all',20)->'stockCalendar') ? 'carts'),
+          'el gateway que no conoce los carros no los recibe');
+select set_config('request.headers','{"x-vinabike-stock-calendar":"2"}',true);
+with r as (select public.assistant_list_stock_needs_v1(null,'to_order',1)->'stockCalendar' c),
+     o as (select * from public.stock_orders_internal('5e7e0000-0000-4000-8000-000000000001'))
+select ok((select count(*) from o) > 0 and (select (c->>'cartCount')::int from r) = (select count(*) from o)
+          and not exists (select from o where not exists (
+                select from r, jsonb_array_elements(c->'carts') x
+                 where x->>'supplier' = o.supplier and (x->>'things')::int = o.things and (x->>'units')::int = o.units
+                   and (x->>'total')::numeric is not distinct from o.payable and (x->>'soldOut')::int = o.gone)),
+          'cada carro trae las cosas, las unidades y el total que se ven en Compras');
+select ok(not has_function_privilege('authenticated','public.assistant_supplier_carts_internal(uuid)','execute')
+          and not has_function_privilege('anon','public.assistant_supplier_carts_internal(uuid)','execute'),
+          'los carros se leen por la lectura del propio taller');
 select set_config('request.headers','',true);
 
 -- Qué comparten ocho fichas, aunque algunas apenas tengan datos. La novena

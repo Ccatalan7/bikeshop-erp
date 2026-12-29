@@ -160,10 +160,14 @@ class AIAssistantLivePieceView extends StatefulWidget {
     super.key,
     required this.piece,
     required this.latest,
+    this.answer = '',
   });
 
   final AIAssistantAnswerLivePiece piece;
   final bool latest;
+
+  /// La respuesta entera: la lista de «Hoy» muestra lo que nombra.
+  final String answer;
 
   @override
   State<AIAssistantLivePieceView> createState() =>
@@ -179,6 +183,7 @@ class _AIAssistantLivePieceViewState extends State<AIAssistantLivePieceView> {
       return AISurface(
         child: switch (widget.piece.piece) {
           AIAssistantLivePiece.today => AgentTodayPeek(
+              answer: widget.answer,
               onSeeAll: () => context
                   .read<RightToolbarService>()
                   .selectAssistantTab(AssistantTab.today),

@@ -208,7 +208,11 @@ class _AIAssistantAnswerBodyState extends State<AIAssistantAnswerBody> {
             ),
           ));
         case AIAssistantAnswerLivePiece():
-          add(AIAssistantLivePieceView(piece: block, latest: widget.latest));
+          add(AIAssistantLivePieceView(
+            piece: block,
+            latest: widget.latest,
+            answer: widget.text,
+          ));
         case AIAssistantAnswerMessage():
           add(AIAssistantMessagePiece(message: block));
         case AIAssistantAnswerOptions():

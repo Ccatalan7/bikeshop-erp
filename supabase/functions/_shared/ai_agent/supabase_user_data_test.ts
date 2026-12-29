@@ -287,5 +287,5 @@ Deno.test("sólo la lista de reposición pide el calendario en PostgREST", async
   const { signal } = new AbortController();
   await client.rpc("assistant_list_stock_needs_v1", {}, signal);
   await client.rpc("assistant_list_today_v2", {}, signal);
-  assertEquals(sent, ["1", null], "la capacidad no afecta otras lecturas");
+  assertEquals(sent, ["2", null], "la capacidad no afecta otras lecturas");
 });

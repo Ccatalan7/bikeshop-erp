@@ -1254,6 +1254,29 @@ class AgentTodayCard {
 
   /// Todo lo de la tarjeta, en el orden en que se hace.
   List<AgentTodayItem> get items => [...before, item, ...after];
+
+  /// Dónde nombra [text] algo de la tarjeta: su folio, el proveedor o la
+  /// persona. Nulo si no la nombra.
+  int? citedAt(String text) {
+    int? first;
+    for (final item in items) {
+      for (final name in [
+        item.job?.number,
+        item.web?.number,
+        item.order?.ref,
+        item.order?.supplier ?? item.turn?.supplier,
+        item.customerFirstName,
+      ]) {
+        if (name == null || name.length < 3) continue;
+        final at = text.indexOf(RegExp(
+          '(?<![\\p{L}\\d])${RegExp.escape(name)}(?![\\p{L}\\d])',
+          unicode: true,
+        ));
+        if (at >= 0 && (first == null || at < first)) first = at;
+      }
+    }
+    return first;
+  }
 }
 
 /// Algo que estaba hoy en la lista y ya se hizo.

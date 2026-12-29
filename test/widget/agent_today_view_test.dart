@@ -58,6 +58,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     bool peek = false,
+    String answer = '',
     FakeShopManualService? manual,
   }) async {
     // Alta: la lista sólo arma lo que se ve.
@@ -98,7 +99,8 @@ void main() {
                   child: RepaintBoundary(
                     key: const ValueKey('today-test-panel'),
                     child: peek
-                        ? AgentTodayPeek(onSeeAll: () {}, clock: () => now)
+                        ? AgentTodayPeek(
+                            onSeeAll: () {}, answer: answer, clock: () => now)
                         : AgentTodayView(clock: () => now),
                   ),
                 ),
@@ -833,6 +835,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(workspaces.opened, ['/taller/pegas/revision/pendiente']);
     expect(find.text('Revisar'), findsOneWidget);
+  });
+
+  List<Map<String, Object?>> sevenQuotes() => [
+        for (var i = 1; i <= 7; i++)
+          {
+            'kind': 'job_quote',
+            'key': 'job:$i:job_quote',
+            'group': 'first',
+            'customer': {'name': i == 2 ? 'Inés Soto' : 'Persona $i'},
+            'job': {'id': '$i', 'number': 'PG-0090$i', 'bike': 'Bici $i'},
+          },
+      ];
+
+  testWidgets('debajo de una respuesta van las que nombra, en su orden',
+      (tester) async {
+    service.items = sevenQuotes();
+    // La sexta por su folio y la segunda por la persona; el otro folio no está
+    // en la lista y «Personal» no es nadie.
+    await pump(tester,
+        peek: true,
+        answer: 'Envía el presupuesto PG-00906 y contesta a Inés. Después '
+            'PG-00999. Personal no hace falta.');
+    expect(run('job:6:job_quote'), findsOneWidget);
+    expect(run('job:2:job_quote'), findsOneWidget);
+    expect(run('job:1:job_quote'), findsNothing);
+    expect(tester.getTopLeft(run('job:6:job_quote')).dy,
+        lessThan(tester.getTopLeft(run('job:2:job_quote')).dy));
+    expect(find.text('Ver las 7 de hoy'), findsOneWidget);
+  });
+
+  testWidgets('si la respuesta no nombra ninguna, van las primeras del día',
+      (tester) async {
+    service.items = sevenQuotes();
+    await pump(tester, peek: true, answer: 'Nada de eso, PG-00999.');
+    expect(run('job:1:job_quote'), findsOneWidget);
+    expect(run('job:5:job_quote'), findsOneWidget);
+    expect(run('job:6:job_quote'), findsNothing);
   });
 
   testWidgets('si las revisiones fallan, Hoy sigue y se puede reintentar',
