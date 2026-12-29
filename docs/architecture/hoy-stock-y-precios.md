@@ -416,6 +416,15 @@ le había comprado en 46 días.
   Un pedido chico espera, porque el flete cuesta lo mismo. A quien no se le compra hace
   quince meses no le toca solo. Cuenta como última compra también lo pedido que todavía no
   trae factura.
+- **AliExpress espera su campaña con cupones** (`20261229200000`; fechas y descuentos en
+  `aliexpress-connection-contract.md` «Los cupones»). El costo que se muestra ya trae el
+  cupón, así que presentarlo un día sin campaña era proponer pagar más de lo que decía.
+  - Si ya le tocaba y la siguiente empieza antes de tres semanas, espera (`waits`), salvo que
+    en esos días se pierda más de lo que baja el cupón. Si un trabajo espera algo de ahí,
+    espera a lo más tres días.
+  - Con la campaña abierta le toca también si iba a tocarle antes de la siguiente.
+  - `sale` trae el nombre, las fechas, si está abierta y `saves`: cuánto más se pagaría sin
+    el cupón. El asistente dice que conviene esperar, hasta cuándo y por qué.
 - Primero va el que más pierde si se espera (`loses`): la ganancia que se arriesga en las
   dos semanas siguientes.
 - **Suena una vez** en el teléfono de quien puede abrir las compras

@@ -1,6 +1,7 @@
--- El pedido se presenta solo cuando le toca a su proveedor (20261229170000 y 20261229175000).
+-- El pedido se presenta solo cuando le toca a su proveedor (20261229170000, 175000 y 200000).
 --   * La base suma cada pedido como su carro: decisiones, publicaciones y repuestos de trabajos.
 --   * Le toca por tiempo, si ya hay bastante; o antes, si en dos semanas se juntó lo de siempre.
+--   * AliExpress espera su campaña con cupones, salvo que esperar cueste más.
 --   * «Hoy» trae uno por proveedor y no da por hecho lo que nadie pidió.
 --   * Suena una vez al día, con el taller abierto, y el mismo pedido no se repite esa semana.
 -- Todo inventado, con rollback.
@@ -24,8 +25,12 @@ returns void language sql as $$ insert into pg_temp.suena values (p_tenant_id, p
 select ok(not exists (
   select from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
    where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'execute')
-     and p.proname in ('stock_orders_internal', 'stock_supplier_turns_internal', 'stock_order_placed_internal', 'stock_order_notice_internal', 'present_stock_orders_internal')),
+     and p.proname in ('stock_orders_internal', 'stock_supplier_turns_internal', 'stock_order_placed_internal', 'stock_order_notice_internal', 'present_stock_orders_internal',
+                       'aliexpress_sale_internal', 'aliexpress_sale_words_internal')),
   'nada de esto se llama desde afuera');
+select ok((select relrowsecurity from pg_class where oid = 'public.aliexpress_sales'::regclass)
+  and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r where has_table_privilege(r, 'public.aliexpress_sales', 'select,insert,update,delete')),
+  'las campañas tampoco');
 select ok((select relrowsecurity from pg_class where oid = 'public.stock_order_presentations'::regclass)
   and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r where has_table_privilege(r, 'public.stock_order_presentations', 'select,insert,update,delete')),
   'lo presentado no se lee ni se escribe desde afuera');
@@ -33,6 +38,8 @@ select is((select disposition from public.workshop_backup_policy_internal() wher
 
 -- 2. El taller ---------------------------------------------------------------------
 
+-- Las campañas de verdad dependen del día en que corre la prueba.
+delete from public.aliexpress_sales;
 set local session_replication_role = replica;
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active)
 select pg_temp.k(n), 'Taller inventado ' || n, 'pedido' || n || '@example.invalid', 'America/Santiago', true from generate_series(1, 2) n;
@@ -126,6 +133,15 @@ select is((select string_agg(o.supplier || ' ' || o.payable, ', ' order by o.sup
 
 create function pg_temp.toca(p_now timestamptz default pg_temp.dia()) returns text language sql as $$
   select coalesce(string_agg(t.supplier, ', ' order by t.loses desc, t.supplier), 'a nadie') from public.stock_supplier_turns_internal(pg_temp.k(1), p_now) t where t.due $$;
+create function pg_temp.dia_local(p_days integer) returns date language sql stable as $$ select (pg_temp.dia(p_days) at time zone 'America/Santiago')::date $$;
+create function pg_temp.campana(p_from integer, p_to integer, p_off numeric default 0.2, p_state text default 'seen') returns void language sql as $$
+  insert into public.aliexpress_sales (starts_on, ends_on, name, state, off) values (pg_temp.dia_local(p_from), pg_temp.dia_local(p_to), 'Inventada', p_state, p_off) $$;
+create function pg_temp.espera(p_now timestamptz default pg_temp.dia()) returns text language sql as $$
+  select coalesce(string_agg(t.supplier, ', ' order by t.supplier), 'nadie') from public.stock_supplier_turns_internal(pg_temp.k(1), p_now) t where t.waits $$;
+create function pg_temp.asistente() returns text language sql as $$
+  select string_agg(distinct rtrim(said, '.'), ' | ')
+    from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') r
+   cross join lateral regexp_split_to_table(r.value ->> 'detail', '\. ') said where said ~ '^(Conviene esperar|Le toca pedido a AliExpress)' $$;
 select is((select concat_ws(' ', t.last_on = (pg_temp.dia(-46) at time zone 'America/Santiago')::date, t.every_days, t.usual::integer) from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia()) t where t.supplier_id = pg_temp.k(21)),
   't 45 8000', 'cuándo fue la última, cada cuánto y cuánto se le suele comprar; un borrador no cuenta');
 select is(pg_temp.toca(), 'AliExpress, Repuestos Uno', 'a uno por tiempo, al otro porque ya juntó lo de siempre; un pedido chico espera');
@@ -146,6 +162,70 @@ select is(pg_temp.toca(), 'AliExpress, Repuestos Uno', 'si no se pidió, vuelve'
 rollback to savepoint turno;
 insert into public.supplier_orders (tenant_id, supplier_id, origin, order_ref, ordered_at) values (pg_temp.k(1), pg_temp.k(22), 'mail', 'INV-1', pg_temp.dia(-1));
 select is(pg_temp.toca(), 'AliExpress', 'un pedido leído de su correo también cuenta');
+rollback to savepoint turno;
+
+-- La campaña con cupones. AliExpress lleva 46 días, se le compra cada 45 y su carro suma $5.000.
+select is((select count(*)::integer from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia()) t where t.sale is not null or t.waits), 0, 'sin campañas conocidas todo sigue igual');
+select pg_temp.campana(3, 9);
+select is(pg_temp.toca() || ' / ' || pg_temp.espera(), 'Repuestos Uno / AliExpress', 'falta poco para su campaña: espera, y sólo AliExpress');
+select is(pg_temp.toca(pg_temp.dia(3)) || ' / ' || pg_temp.espera(pg_temp.dia(3)), 'AliExpress, Repuestos Uno / nadie', 'el día en que abre, le toca');
+select is(pg_temp.toca(pg_temp.dia(9)) || ' / ' || pg_temp.espera(pg_temp.dia(9)), 'AliExpress, Repuestos Uno / nadie', 'y hasta el último');
+select is(pg_temp.toca(pg_temp.dia(10)), 'AliExpress, Repuestos Uno', 'pasada la última que se conoce, no espera nada');
+select is((select t.sale - 'starts_on' - 'ends_on' from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia()) t where t.supplier_id = pg_temp.k(21)),
+  '{"name":"Inventada","open":false,"off":0.2,"saves":1250}'::jsonb, 'cuánto más se pagaría sin cupón: con él, $5.000; sin él, $6.250');
+rollback to savepoint turno;
+-- Con lo que falta, en dos semanas se pierden $3.000: en tres días, $643.
+create function pg_temp.pierde(p_off numeric) returns text language sql as $$
+  update public.aliexpress_sales set off = p_off;
+  select concat_ws(' ', t.loses::integer, (t.sale ->> 'saves'), case when t.waits then 'espera' when t.due then 'le toca' end)
+    from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia(), (select jsonb_agg(to_jsonb(n) || '{"worth":2}') from public.stock_needs_now_internal(pg_temp.k(1)) n)) t
+   where t.supplier_id = pg_temp.k(21) $$;
+select pg_temp.campana(3, 9);
+select is(pg_temp.pierde(0.2) || ' / ' || pg_temp.pierde(0.1), '3000 1250 espera / 3000 556 le toca', 'si esperar cuesta más de lo que baja el cupón, no espera');
+rollback to savepoint turno;
+select pg_temp.campana(22, 28);
+select is(pg_temp.toca(), 'AliExpress, Repuestos Uno', 'ni espera más de tres semanas');
+rollback to savepoint turno;
+-- Un trabajo que espera su repuesto de AliExpress.
+set local session_replication_role = replica;
+insert into public.customers (id, tenant_id, name, is_active) values (pg_temp.k(51), pg_temp.k(1), 'Ana Ejemplo', true);
+insert into public.mechanic_jobs (id, tenant_id, customer_id, job_number, job_type, workflow_kind, intake_kind, client_request, arrival_date) values
+  (pg_temp.k(52), pg_temp.k(1), pg_temp.k(51), 'PG-INV1', 'service', 'service', 'bike', 'Cambiar', now());
+insert into public.supply_needs (id, tenant_id, origin_kind, original_description, quantity, mechanic_job_id, product_id, identity_state, usage_state, supply_state)
+values (pg_temp.k(53), pg_temp.k(1), 'mechanic_job', 'Maza', 1, pg_temp.k(52), pg_temp.k(37), 'confirmed', 'pending', 'open');
+insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, product_id, description, quantity, unit_cost, net_amount)
+values (pg_temp.k(1), pg_temp.k(41), 1, pg_temp.k(37), 'Maza', 1, 7000, 7000);
+set local session_replication_role = origin;
+select is((select t.jobs from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia()) t where t.supplier_id = pg_temp.k(21)), 1, 'un trabajo espera algo de AliExpress');
+savepoint trabajo;
+select pg_temp.campana(4, 9);
+select is(pg_temp.espera(), 'nadie', 'el cliente no espera un cupón cuatro días');
+rollback to savepoint trabajo;
+select pg_temp.campana(3, 9);
+select is(pg_temp.espera(), 'AliExpress', 'tres sí');
+rollback to savepoint turno;
+-- Con la campaña abierta se mira hasta la siguiente.
+update public.stock_supplier_cycles set every_days = 60 where tenant_id = pg_temp.k(1) and supplier_id = pg_temp.k(21);
+select is(pg_temp.toca(), 'Repuestos Uno', 'a los 60 días todavía no le toca');
+select pg_temp.campana(-1, 5);
+select is(pg_temp.toca(), 'Repuestos Uno', 'ni con campaña, si no iba a tocarle pronto');
+select pg_temp.campana(14, 20);
+select is(pg_temp.toca(), 'AliExpress, Repuestos Uno', 'si le iba a tocar antes de la siguiente, se aprovecha ésta');
+rollback to savepoint turno;
+select is(public.aliexpress_sale_words_internal('{"starts_on":"2027-01-01","ends_on":"2027-01-07","open":false}') || ' / ' || public.aliexpress_sale_words_internal('{"starts_on":"2027-09-28","ends_on":"2027-10-07","open":false}')
+  || ' / ' || public.aliexpress_sale_words_internal('{"starts_on":"2027-01-01","ends_on":"2027-01-07","open":true}'),
+  'del 1 al 7 de enero / del 28 de septiembre al 7 de octubre / hasta el 7 de enero', 'las fechas, como se dicen');
+-- Lo que lee el asistente cabe en lo que acepta (512 bytes por dato) y dice las dos cosas.
+create temp table ahora on commit drop as select (now() at time zone 'America/Santiago')::date as hoy;
+insert into public.aliexpress_sales (starts_on, ends_on, name, state, off) select hoy + 3, hoy + 9, 'Inventada', 'expected', 0.2 from ahora;
+set local session_replication_role = replica;
+update public.purchase_invoices set date = now() - interval '50 days' where tenant_id = pg_temp.k(1) and status <> 'draft';
+set local session_replication_role = origin;
+select is(pg_temp.asistente(), 'Conviene esperar para pedirle a AliExpress: su próxima campaña con cupones sería '
+  || (select public.aliexpress_sale_words_internal(jsonb_build_object('starts_on', hoy + 3, 'ends_on', hoy + 9, 'open', false)) from ahora) || ', y sin cupón su carro saldría cerca de $1.000 más', 'el asistente dice que conviene esperar, hasta cuándo y por qué');
+update public.aliexpress_sales set starts_on = (select hoy - 1 from ahora), ends_on = (select hoy + 2 from ahora);
+select is(pg_temp.asistente(), 'Le toca pedido a AliExpress: la última compra fue hace 50 días y se le compra cada 45; su carro ya está armado y hay campaña con cupones '
+  || (select public.aliexpress_sale_words_internal(jsonb_build_object('starts_on', hoy - 1, 'ends_on', hoy + 2, 'open', true)) from ahora), 'y con campaña, que es el momento');
 rollback to savepoint turno;
 
 -- 5. «Hoy» ----------------------------------------------------------------------------
@@ -196,6 +276,19 @@ select is(pg_temp.presenta(pg_temp.dia(2)) + pg_temp.presenta(pg_temp.dia(6)), 0
 select is(pg_temp.presenta(pg_temp.dia(7)), 1, 'si nadie lo pidió, a la semana sí');
 select is(pg_temp.presentados(), 'AliExpress con aviso, Repuestos Uno con aviso, AliExpress con aviso', 'el que más pierde');
 rollback to savepoint sombra;
+-- Con campaña, el aviso dice hasta cuándo y queda anotado con cuál se presentó.
+update public.company_settings set value = 'on' where tenant_id = pg_temp.k(1) and key = 'stock_order_notice_mode';
+select pg_temp.campana(-1, 3);
+select is(pg_temp.presenta(), 1, 'con cupón se presenta');
+select is((select n.body like '%hace 46 días. Con cupón hasta el %.' from public.erp_notifications n where n.tenant_id = pg_temp.k(1) and n.type = 'stock_order_ready'), true, 'y el aviso lo dice');
+select is((select x.sale ->> 'name' from public.stock_order_presentations x where x.tenant_id = pg_temp.k(1)), 'Inventada', 'queda con qué campaña fue');
+select is((select data #>> '{turn,sale,ends_on}' from public.agent_today_stock_internal(pg_temp.k(1), null, pg_temp.dia()) where data #>> '{turn,supplier}' = 'AliExpress'), pg_temp.dia_local(3)::text, '«Hoy» también lo sabe');
+rollback to savepoint sombra;
+update public.company_settings set value = 'on' where tenant_id = pg_temp.k(1) and key = 'stock_order_notice_mode';
+select pg_temp.campana(3, 9);
+select is(pg_temp.presenta(), 1, 'si AliExpress espera, se presenta el que sigue');
+select is(pg_temp.presentados(), 'Repuestos Uno con aviso', 'y no se pierde el día');
+rollback to savepoint sombra;
 -- A quien se le escribe, en día de semana; una compra por internet, también el sábado.
 insert into public.stock_need_asks (tenant_id, supplier_id, product_id, need_key, quantity, actor) values (pg_temp.k(1), pg_temp.k(21), pg_temp.k(31), 'a', 1, pg_temp.k(11));
 select is(pg_temp.presenta(pg_temp.dia(4)), 0, 'el sábado no se le escribe a un proveedor');
@@ -203,6 +296,8 @@ update public.stock_need_asks set cancelled_at = now() where tenant_id = pg_temp
 select is(pg_temp.presenta(pg_temp.dia(4)), 1, 'AliExpress sí');
 select is((select w.title || ' | ' || w.body from public.stock_order_notice_internal('Repuestos Uno', 5, null, '[{"label":"Cadena","suggest":5},{"label":"Maza","suggest":1},{"label":"Tee","suggest":2},{"label":"Asiento","suggest":1},{"label":"Pedal","suggest":2}]', null) w),
   'Toca pedir a Repuestos Uno | 5 cosas en el carro: Cadena ×5, Maza ×1, Tee ×2 y 2 más.', 'sin total o sin fecha no se inventa');
+select is((select w.body from public.stock_order_notice_internal('AliExpress', 1, 1000, '[{"label":"Maza","suggest":1}]', 1, '{"open":true,"expected":true,"starts_on":"2027-01-01","ends_on":"2027-01-07"}') w),
+  '1 cosa en el carro: Maza ×1. Última compra hace 1 día. Campaña esperada hasta el 7 de enero.', 'una fecha del año pasado no se da por segura');
 
 -- 7. Lo que AliExpress cerró sin pagar ---------------------------------------------------
 

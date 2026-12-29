@@ -113,27 +113,54 @@ En la consola, *Webhooks*: tipos 51 y 53 a `…/functions/v1/aliexpress-notices`
   por la vía oficial. Mientras no se compruebe, el navegador y «Traer una compra» son el
   segundo camino.
 
-### Dejar el pedido hecho, sin pagar (por construir)
+### Dejar el pedido hecho: no conviene
 
 El dueño (2026-12-28): «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí
 para la aprobación?». Presentarlos ya se hace (`hoy-stock-y-precios.md` «A quién le toca pedido»).
-Dejar el pedido creado también se puede. La función es
-[`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create),
-del mismo grupo (*AE-Dropshipper*) que las que ya se usan. Consultada ese día con el pedido vacío,
-contesta que falta la dirección; las de vendedor contestan que no hay permiso.
+Dejar el pedido creado por la vía oficial se puede
+([`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create),
+`payment.try_to_pay` siempre en `false`), pero **no usa los cupones**, y ahí está la mitad del
+descuento (ver «Los cupones»):
 
-- `payment.try_to_pay` en `false` lo deja por pagar. Nunca va en `true`.
-- `out_order_id` es la llave propia: repetirla contesta `REPEATED_ORDER_ERROR`, así que un reintento
-  no pide dos veces.
-- Pide la dirección con su `rut_no`, y por cada línea la publicación, la variante, la cantidad y el
-  envío. Contesta un pedido por vendedor, y de ahí sigue «Lo comprado entra solo».
-- **Lo que decide si vale la pena es el descuento.** Lo que se paga en la página sale un cuarto
-  menos que el precio oficial (`aliexpress_discount_internal`), y `promotion` y el error
-  `A004_CANNOT_USER_COUPON` dicen que las ofertas de un pedido hecho así no son las mismas. Un
-  pedido creado tiene su total fijo. Por eso, antes de construir la pantalla, se deja uno de
-  verdad sin pagar, con el sí del dueño, y se mira cuánto pide: si es el precio lleno, esta vía no
-  sirve y lo que hay que acortar es agregar las cosas al carro de la página.
-- Lo crea el sí de una persona, viendo cada línea y el total. No hay pedido sin ese sí.
+- DSers, que hace pedidos a AliExpress por las dos vías, lo dice en su ayuda: por la API
+  [no se pueden usar cupones](https://help.dsers.com/how-to-place-orders-using-dsers-chrome-extension-2/),
+  y por eso ofrece hacerlos desde la página.
+- `ds_extend_request.promotion.promotion_activity_id` pide un `dsCouponId` de una «coupon query
+  API» que no está entre las funciones publicadas. `aliexpress.ds.member.benefit.get`,
+  consultada el 2026-12-29, contesta dos beneficios (pago automático y precio por mayor) y
+  ningún cupón.
+
+Lo que queda por acortar es agregar las cosas al carro de la página, y pagar ahí con el cupón.
+La cuenta y el pago son siempre de una persona.
+
+### Los cupones
+
+El dueño (2026-12-29): «eso es cuando hay cupones de descuento por tramos de pagos. En este
+momento no hay». Hasta ese día el ERP tomaba el descuento de las compras anteriores (26 %) como
+si estuviera siempre.
+
+- **Cómo son.** AliExpress saca códigos por campaña y por país, cada uno con una compra mínima.
+  Se usa uno por pedido y se suma a los descuentos de cada tienda. El mínimo se mira sin IVA y
+  después de lo que descuentan las tiendas.
+- **Cómo se reconocen en un pedido leído.** El cupón se reparte parejo: es el menor descuento de
+  todas las líneas. Lo que pase de ahí es de cada tienda. En tres compras: 0, 11,8 y 17 %.
+- **Cuánto bajan en Chile**, sobre su mínimo: 17 a 20 % en
+  [Black Friday](https://duplos.cl/dato-util/aliexpress-black-friday-chile-2026-cupones-descuentos/286767/2026/11/26/)
+  y 11.11; 12 a 14 % en [Choice Day](https://ndescuento.cl/cupones/78-aliexpress-choice-day) y las
+  [rebajas de enero](https://www.aliexchile.cl/promo-verano); 10 a 11 % en la
+  [Big Sale](https://codigodescuentos.com/aliexpress/chile/) de diciembre. Subir de tramo casi no
+  cambia el porcentaje: sirve para sumar algo que ya hacía falta, no para inflar el pedido.
+- **Cuándo.** Choice Day, los primeros siete días del mes, y una campaña más a mitad de casi
+  todos los meses. Las fechas se repiten cada año y se anuncian una o dos semanas antes.
+- **Fuera de campaña** la portada no muestra cupones, pero hay
+  [códigos mensuales](https://budgetlightforum.com/t/aliexpress-promo-codes-coupons-december-2026-by-country-updated-daily/228872)
+  que AliExpress entrega a sitios afiliados, cerca de 10 % y con cupo. No están probados aquí.
+- `aliexpress_sales` guarda las campañas del país (`20261229200000`). Las de 2027 son las fechas
+  esperadas (`expected`) y pasan a `seen` cuando se ven sus cupones. `off` es cuánto baja una
+  compra mediana, algo menos que sobre el mínimo.
+- **El precio por cupón no lo da la vía oficial.** `aliexpress.affiliate.promotion.info.get` dice
+  los códigos vigentes para Chile, con su mínimo y sus fechas, pero es de los afiliados y esta
+  aplicación no tiene permiso.
 
 ### Lo que no hay
 
@@ -192,7 +219,7 @@ misma publicación. En AliExpress la misma pieza está en cien.
   otra.
 - **El envío es la trampa.** Los frenos de $29.900 cobraban $20.779 por traerlos y
   salían más caros que los de siempre, a $47.700 con envío gratis.
-- **Lo que esta vía no ve:** Combo Ahorro, SuperOfertas, monedas ni cupones. Medido ese
+- **Lo que esta vía no ve:** Combo Ahorro, SuperOfertas, monedas ni cupones («Los cupones»). Medido ese
   día con todo lo que faltaba, lo de siempre estaba cerca del mejor precio: entre 1 % y
   11 % sobre la mejor alternativa seria.
 - `aliexpress_finds_mode` en `company_settings`: `shadow` busca y guarda sin mostrar,

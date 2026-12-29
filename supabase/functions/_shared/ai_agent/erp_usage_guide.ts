@@ -67,6 +67,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "(«Pedir a …», con el total) y suena una vez en el teléfono de quien compra, dos horas " +
   "después de abrir. «Ver pedido» lo abre: se cambia lo que haga falta y se pide. El mismo " +
   "no vuelve a sonar en una semana. El ERP no pide ni paga solo.\n" +
+  "- AliExpress se pide cuando hay cupón: sus códigos bajan todo el pedido y salen por " +
+  "campaña, los primeros siete días de cada mes y casi siempre otra a mitad de mes. Su carro " +
+  "espera la que viene si esperar cuesta menos que el cupón, y el total que muestra ya lo " +
+  "cuenta: comprado un día sin campaña sale cerca de 10 % más.\n" +
   "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
   "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
   "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +

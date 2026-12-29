@@ -218,7 +218,7 @@ select is((pg_temp.compra('pastillas:b01') -> 'ali') - 'read_at' - 'arrives_from
   '{"state":"ok","item_id":"1005000000000222","sku_id":"222","units":4,"pack_cost":4463,"list_cost":5950,"shipping_cost":0,"free_over":9000,"stock":50,"unit_cost":1115.75,"paid":1400}'::jsonb,
   'lo que se pagaría, lo que sería sin descuento y desde cuánto no hay envío');
 select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 7), 8926::numeric, 'el pedido suma lo que se pagaría');
-select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío, menos el 25 % que suele descontar al pagar: % de 4, antes 1400 cada una y hoy 1116 (sin ese descuento, 1488), llegaría%'
+select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío, menos el 25 % que suele bajar al pagar en una campaña con cupones: % de 4, antes 1400 cada una y hoy 1116 (sin ese descuento, 1488), llegaría%'
              from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') i where i ->> 'need' = 'Pastillas de disco B01'),
   'y el asistente dice las dos cifras');
 rollback to savepoint de_verdad;

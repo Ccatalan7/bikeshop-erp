@@ -407,12 +407,15 @@ resolver un reclamo o una garantía, borrar.
   `lo-que-debe-un-proveedor.md` «Lo que cotiza»). Claude lee la captura con que contesta, la
   base la comprueba y la compara. Lo que viene en menor cantidad vuelve a faltar, y quien paga
   ve en «Hoy» cuánto transferir.
+- 2026-12-29 · **AliExpress se compra cuando hay cupón** (`20261229200000`,
+  `aliexpress-connection-contract.md` «Los cupones»). Lo dijo el dueño y los pedidos leídos lo
+  confirman: el ERP daba por fijo un descuento que sólo hay en campaña. Su carro espera la
+  siguiente si conviene. Crear el pedido por la vía oficial quedó descartado: no usa cupones.
+  Sigue: que el carro muestre el cupón, y llevar cada cosa al carro de la página.
 - 2026-12-29 · **El carro se presenta solo** (`20261229170000`, `hoy-stock-y-precios.md` «A quién
   le toca pedido»). El dueño: «¿al final tú podrás generar los carros y presentárselos a Vicente o
   a mí para la aprobación?». Cuando le toca a un proveedor, su carro sale en «Hoy» con el total y
-  suena una vez en el teléfono de quien compra. Falta la segunda parte, sólo de AliExpress: con el
-  sí, dejar el pedido creado sin pagar. Antes hay que ver si sale al mismo precio que en la página
-  (`aliexpress-connection-contract.md`). Pagar es siempre de una persona.
+  suena una vez en el teléfono de quien compra. Pagar es siempre de una persona.
 - 2026-12-28 · AliExpress aprobó la solicitud y el dueño autorizó la cuenta. El ERP la
   renueva y lee cuánto cuesta hoy lo que se compró antes (`20261228070000`,
   `20261228080000`); el carro con ese precio (`20261228100000`) quedó encendido el mismo
