@@ -1,5 +1,6 @@
 -- La nota de calidad de una marca en un tipo de pieza (20261230010000): la
--- propone Claude, manda la del equipo, y se lee al lado del costo. Necesita la
+-- propone Claude, manda la del equipo, y se lee al lado del costo, con lo que el
+-- taller ya sabe de ella (20261230011000). Necesita la
 -- forma de producción: scripts/db/test_production_shape.sh. Todo inventado.
 begin;
 select no_plan();
@@ -109,6 +110,32 @@ select is((select substr(i->>'detail', position('Fichas del grupo' in i->>'detai
              from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29', 'all', 20)->'items') i),
   'Fichas del grupo (cuántas hay, nota de calidad y último costo): Cámara Simple 29 (1, nota 3,5, 2990 en Distribuidora Norte); Cámara sin marca 29 (2, nota 2); '
   'Cámara Buena 29 (0, nota 4,5, 2770 en Distribuidora Norte); Cámara Compartida 29 (0, nota 4)', 'primero lo que hay y lo que se puede comprar; un costo de hace años no se dice');
+
+-- 7. Cómo le ha ido: en cuántos trabajos entregados se puso y en cuántos hubo que
+-- poner otra del mismo tipo antes de cuatro meses.
+set local session_replication_role = replica;
+create temp table bicis as select gen_random_uuid() as una, gen_random_uuid() as otra, gen_random_uuid() as tercera;
+create temp table hechos (job uuid default gen_random_uuid(), bike uuid, product uuid, arrived date, delivered date);
+insert into hechos (bike, product, arrived, delivered)
+select una, uno, date '2026-03-01', date '2026-03-03' from bicis, ids          -- se puso…
+union all select una, dos, date '2026-05-01', date '2026-05-02' from bicis, ids -- …y a los dos meses hubo que poner otra
+union all select otra, uno, date '2026-03-01', date '2026-03-02' from bicis, ids
+union all select otra, dos, date '2026-09-01', date '2026-09-02' from bicis, ids -- seis meses después ya no cuenta
+union all select tercera, uno, date '2026-06-01', null from bicis, ids;          -- sin entregar todavía
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, bike_id, arrival_date, delivered_at, status)
+select job, tenant, 'T-' || substr(job::text, 1, 8), clienta, bike, arrived, delivered, 'x' from hechos, ids;
+insert into public.mechanic_job_items (tenant_id, job_id, product_id, product_name, quantity, unit_price, total_price)
+select tenant, job, product, 'Cámara', 1, 1, 1 from hechos, ids;
+set local session_replication_role = origin;
+select pg_temp.soy(jefa) from ids;
+select is((select public.part_grade_record_v1('camara', simple) from ids), '{"put": 2, "again": 1}'::jsonb, 'dos puestas y entregadas; una se volvió a cambiar antes de cuatro meses');
+select is((select public.part_grade_record_v1('camara', buena) from ids), '{"put": 2, "again": 0}'::jsonb, 'lo que vino después no se le cuenta a la que se puso al final');
+select is((select public.part_grade_record_v1('camara', null, uno) from ids), '{"put": 2, "again": 1}'::jsonb, 'o de una ficha sola');
+select is((select public.part_grade_record_v1('neumatico', simple) from ids), '{"put": 0, "again": 0}'::jsonb, 'en otro tipo de pieza, nada');
+select pg_temp.soy(vecina) from ids;
+select is((select public.part_grade_record_v1('camara', simple) from ids), '{"put": 0, "again": 0}'::jsonb, 'otro taller no ve los trabajos de éste');
+select pg_temp.soy(clienta) from ids;
+select throws_ok(format('select public.part_grade_record_v1(''camara'', %L)', simple), '42501', 'part_grade_forbidden', 'ni quien no es del equipo') from ids;
 
 select * from finish();
 rollback;

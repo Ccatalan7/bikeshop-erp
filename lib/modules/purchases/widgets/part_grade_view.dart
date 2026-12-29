@@ -62,7 +62,10 @@ typedef PartGradeSave = Future<bool> Function({
   String? reason,
 });
 
-/// Corregir la nota donde se lee: a qué vale, cuánto y por qué.
+typedef PartGradeRead = Future<PartGradeRecord?> Function({required bool own});
+
+/// Corregir la nota donde se lee: a qué vale, cuánto y por qué. Debajo, de
+/// quién es y cómo le ha ido en el taller.
 class PartGradeEditor extends StatefulWidget {
   const PartGradeEditor({
     super.key,
@@ -71,6 +74,7 @@ class PartGradeEditor extends StatefulWidget {
     required this.now,
     required this.touch,
     required this.onSave,
+    required this.onRecord,
   });
 
   final StockNeed need;
@@ -78,6 +82,7 @@ class PartGradeEditor extends StatefulWidget {
   final DateTime now;
   final bool touch;
   final PartGradeSave onSave;
+  final PartGradeRead onRecord;
 
   @override
   State<PartGradeEditor> createState() => _PartGradeEditorState();
@@ -95,8 +100,21 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
   Timer? _timer;
   bool _saving = false;
   bool _again = false;
+  PartGradeRecord? _record;
 
   PartGrade? get _grade => widget.product.grade;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_readRecord());
+  }
+
+  Future<void> _readRecord() async {
+    final own = _own;
+    final record = await widget.onRecord(own: own);
+    if (mounted && own == _own) setState(() => _record = record);
+  }
 
   @override
   void didUpdateWidget(PartGradeEditor old) {
@@ -203,7 +221,14 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
                 ),
                 const VbSegmentedOption(value: true, label: 'Sólo éste'),
               ],
-              onChanged: (own) => setState(() => _own = own),
+              onChanged: (own) {
+                if (own == _own) return;
+                setState(() {
+                  _own = own;
+                  _record = null;
+                });
+                unawaited(_readRecord());
+              },
             ),
           );
     final stepper = Row(
@@ -242,6 +267,8 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
       controller: _reason,
       focusNode: _focus,
       maxLength: 200,
+      minLines: 1,
+      maxLines: 3,
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.done,
       style: TextStyle(fontSize: 13.4, color: scheme.onSurface),
@@ -265,8 +292,9 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
                   stockDay(day, now: widget.now),
               ].join(' · ')
             : 'Propuesta de Claude';
-    final foot = Row(
-      mainAxisSize: MainAxisSize.min,
+    final done = _record?.text;
+    final foot = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (by != null) Text(by, style: quiet),
         if (grade != null && grade.team && grade.proposed != null)
@@ -290,6 +318,10 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
                 const SizedBox(height: 12),
                 reason,
                 if (by != null) ...[const SizedBox(height: 6), foot],
+                if (done != null) ...[
+                  const SizedBox(height: 4),
+                  Text(done, style: quiet),
+                ],
               ],
             )
           : Column(
@@ -314,6 +346,10 @@ class _PartGradeEditorState extends State<PartGradeEditor> {
                     foot,
                   ],
                 ),
+                if (done != null) ...[
+                  const SizedBox(height: 8),
+                  Text(done, style: quiet),
+                ],
               ],
             ),
     );

@@ -52,6 +52,36 @@ class PartGrade {
       };
 }
 
+/// Cómo le ha ido en el taller: en cuántos trabajos entregados se puso y en
+/// cuántos hubo que poner otra del mismo tipo antes de cuatro meses
+/// (20261230011000). Es una cuenta: con pocos casos no prueba nada.
+@immutable
+class PartGradeRecord {
+  const PartGradeRecord({required this.put, required this.again});
+
+  final int put;
+  final int again;
+
+  static PartGradeRecord? fromMap(Object? raw) {
+    if (raw is! Map || raw['put'] is! num || raw['again'] is! num) return null;
+    return PartGradeRecord(
+      put: (raw['put'] as num).toInt(),
+      again: (raw['again'] as num).toInt(),
+    );
+  }
+
+  /// `41 puestas aquí · 1 vuelta a cambiar antes de 4 meses`. Sin ninguna
+  /// puesta no hay qué contar.
+  String? get text => put == 0
+      ? null
+      : '$put ${put == 1 ? 'puesta' : 'puestas'} aquí · '
+          '${switch (again) {
+          0 => 'ninguna vuelta',
+          1 => '1 vuelta',
+          _ => '$again vueltas',
+        }} a cambiar antes de 4 meses';
+}
+
 /// `4,5`, `3`.
 String partGradeText(double value) => value == value.roundToDouble()
     ? '${value.round()}'

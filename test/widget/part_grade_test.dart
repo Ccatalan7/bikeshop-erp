@@ -185,6 +185,28 @@ void main() {
     expect(marked, findsOneWidget);
   });
 
+  testWidgets('de una misma marca se compara sólo si cada una tiene su nota',
+      (tester) async {
+    await pump(tester);
+    final products = service.needs.first['products']! as List;
+    final gama = products[2] as Map<String, Object?>;
+    // La línea simple de la misma marca, con la nota de toda la marca.
+    gama
+      ..['brand'] = 'Alfa'
+      ..['brand_id'] = 'marca-alfa';
+    await controller.load();
+    await tester.pumpAndSettle();
+    final marked =
+        find.textContaining('Tienda de afuera · −\$547', findRichText: true);
+    expect(marked, findsNothing);
+    for (final product in [products.first, gama]) {
+      (product as Map<String, Object?>)['grade'] = {'value': 4, 'own': true};
+    }
+    await controller.load();
+    await tester.pumpAndSettle();
+    expect(marked, findsOneWidget);
+  });
+
   testWidgets('la calidad y el costo van en su columna', (tester) async {
     await pump(tester, size: const Size(1500, 1000));
     await open(tester);
@@ -258,6 +280,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
     expect(service.commands.last, 'grade camara sola 3.5');
+  });
+
+  testWidgets('dice cómo le ha ido en el taller, a la marca o a esa ficha',
+      (tester) async {
+    await pump(tester, size: const Size(1500, 1000));
+    service.records = const {'marca-beta': (41, 1), 'beta': (12, 0)};
+    await open(tester);
+    await openGrade(tester, 'beta');
+    expect(find.text('41 puestas aquí · 1 vuelta a cambiar antes de 4 meses'),
+        findsOneWidget);
+    await captureFrame('nota-historia');
+    await tester.tap(find.text('Sólo éste'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            '12 puestas aquí · ninguna vuelta a cambiar antes de 4 meses'),
+        findsOneWidget);
+    expect(service.recordsRead, ['camara marca-beta', 'camara beta']);
+    // De una que nunca se puso no se dice nada.
+    await openGrade(tester, 'delta');
+    expect(find.textContaining('aquí'), findsNothing);
   });
 
   testWidgets('lo elegido mientras guarda también se guarda', (tester) async {

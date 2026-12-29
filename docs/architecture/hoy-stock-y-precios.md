@@ -420,12 +420,15 @@ mejores, y nada en la pantalla lo decía. Migración `20261230010000`, pgTAP
 - **Es criterio, no medición.** Se midió si el propio taller podía decir qué marca dura más:
   de las piezas puestas en un trabajo, casi ninguna vuelve antes de cuatro meses y ninguna
   marca se separa de otra. Con tan pocos casos, una nota calculada sería inventada. Por eso
-  dice de quién es.
+  dice de quién es, y debajo va la cuenta cruda: «41 puestas aquí · 1 vuelta a cambiar antes de
+  4 meses» (`part_grade_record_v1`, `20261230011000`), sin porcentaje. Sale de los trabajos
+  entregados: nadie anota nada.
 - **Igual o mejor por menos** (`stockSavings`, en la app): otra con la misma nota o más, que
   cueste al menos un 3 % y $50 menos por unidad, con un costo de este año y a la venta. En la
   fila cerrada sale bajo el nombre sólo si el pedido baja en $1.000 o la otra es mejor: por
   quinientos pesos no se cambia de proveedor. De un insumo no se compara, porque no se sabe
-  cuánto trae cada caja. **Nada se cambia solo**: «Pedir éste» lo hace la persona.
+  cuánto trae cada caja. Entre dos de la misma marca, sólo si cada ficha tiene su nota: la
+  cadena de $2.460 y la de $12.516 son de la misma, y no son lo mismo. **Nada se cambia solo**: «Pedir éste» lo hace la persona.
 - **El asistente** la lee en «Fichas del grupo», con lo que hay y el último costo, primero lo
   que se puede comprar. La gama de `product_gama_bands_v1` es otra cosa: dice en qué rango de
   precio cae una marca, no qué tan buena es.

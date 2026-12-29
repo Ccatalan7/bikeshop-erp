@@ -299,6 +299,8 @@ const Set<String> _readsWithoutReadName = {
   'aliexpress_purchase_v1',
   // Lo que un gasto dice mientras se anota (20261230001000).
   'expense_entry_check_v1',
+  // Cómo le ha ido a una marca en el taller (20261230011000).
+  'part_grade_record_v1',
   'stock_events_v1',
   'supplier_availability_targets_v1',
   'supplier_box_jobs_v1',

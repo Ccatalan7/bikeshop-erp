@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
+import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
@@ -88,6 +89,20 @@ class StockNeedsService {
         'p_grade': value,
         'p_reason': reason,
       });
+
+  /// Cómo le ha ido a esa marca, o a esa ficha, en los trabajos.
+  Future<PartGradeRecord?> gradeRecord(
+    String kind, {
+    String? brandId,
+    String? productId,
+  }) async =>
+      PartGradeRecord.fromMap(
+        await _supabase.rpc('part_grade_record_v1', params: {
+          'p_kind': kind,
+          'p_brand_id': brandId,
+          'p_product_id': productId,
+        }),
+      );
 
   /// El aviso del taller invalida los datos, no transporta la línea.
   Future<AsyncCallback> watchCart(String tenantId, VoidCallback refresh) async {

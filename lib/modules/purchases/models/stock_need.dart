@@ -531,19 +531,19 @@ class StockBetter {
 
 /// Las que son iguales o mejores que [buy] y cuestan menos, por ficha. Las dos
 /// tienen que tener nota y precio conocido de este año: un costo de hace dos
-/// años no compara nada. De un insumo no se sabe cuánto trae cada caja.
+/// años no compara nada. De un insumo no se sabe cuánto trae cada caja. Dentro
+/// de una marca hay líneas distintas: ahí la nota de la marca no dice cuál es
+/// mejor, y cada ficha necesita la suya.
 Map<String, double> stockSavings(
   StockNeed need,
   StockNeedBuy? buy, {
   required DateTime now,
 }) {
   if (buy == null || buy.cost <= 0 || need.byEye) return const {};
-  final grade = need.products
-      .where((product) => product.id == buy.productId)
-      .firstOrNull
-      ?.grade
-      ?.value;
-  if (grade == null) return const {};
+  final picked =
+      need.products.where((product) => product.id == buy.productId).firstOrNull;
+  final grade = picked?.grade;
+  if (picked == null || grade == null) return const {};
   final least = math.max(50, buy.cost * 0.03);
   return {
     for (final product in need.products)
@@ -551,7 +551,9 @@ Map<String, double> stockSavings(
           product.supplierId != null &&
           product.cost > 0 &&
           product.contents == buy.contents &&
-          (product.grade?.value ?? 0) >= grade &&
+          (product.grade?.value ?? 0) >= grade.value &&
+          (product.brandId != picked.brandId ||
+              (product.grade!.own && grade.own)) &&
           buy.cost - product.cost >= least &&
           (product.ali?.buyable ??
               (product.boughtOn != null &&

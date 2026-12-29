@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:vinabike_erp/modules/purchases/models/part_grade.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
@@ -380,6 +381,22 @@ class FakeStockNeedsService implements StockNeedsService {
               };
       }
     }
+  }
+
+  /// Lo puesto en trabajos y lo que hubo que cambiar de nuevo, por marca o
+  /// ficha. Sin nada, no se puso ninguna.
+  Map<String, (int, int)> records = const {};
+  final recordsRead = <String>[];
+
+  @override
+  Future<PartGradeRecord?> gradeRecord(
+    String kind, {
+    String? brandId,
+    String? productId,
+  }) async {
+    recordsRead.add('$kind ${productId ?? brandId}');
+    final (put, again) = records[productId ?? brandId] ?? (0, 0);
+    return PartGradeRecord(put: put, again: again);
   }
 
   /// Para dejar un guardado a medias.

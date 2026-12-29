@@ -16,29 +16,29 @@
   "summary": "En «Lo que no puede faltar», las que sirven para lo mismo muestran una nota de 1 a 5 junto a lo que cuestan. Antes se comparaba sólo el precio y se podía pagar más por una marca peor.",
   "items": [
     "Bajo lo que se va a pedir sale en verde otra igual o mejor por menos, con el proveedor y cuánto baja cada una. «Pedir éste» la cambia.",
-    "La nota se corrige tocándola: vale para toda la marca en ese tipo de pieza o para un producto solo, y se puede anotar por qué.",
+    "La nota se corrige tocándola, para toda la marca o un producto solo. Debajo dice cuántas se han puesto en el taller y cuántas se volvieron a cambiar.",
     "El asistente recomienda con la nota y el costo juntos."
   ],
   "evidence": [
     {
       "path": "lib/modules/purchases/models/part_grade.dart",
-      "sha256": "5f55fc3fc5f1e8fc279a916308b5bd477aa7f9beeed60b8e75440d0c23a212b2"
+      "sha256": "c00e7bbaef1294a37a3c1b5dcd5fbd3cdb319c1f9f9f80f3ebecd3ced610058e"
     },
     {
       "path": "lib/modules/purchases/models/stock_need.dart",
-      "sha256": "64267cd89e82a51b7215411d2b952a5d91c1853a6edbb4ca57c80d1c5f94549f"
+      "sha256": "0ede07f57ed4b01c278cdfa49efecec96eceea93794add409e4681909b113177"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",
-      "sha256": "5cad23476594c8461f84ecff7d55badcb1a796f61b991fe99bebb3e8d2db92df"
+      "sha256": "6813a606c1931a8c34d84a75f63d0ac6e0c31ed2449093ab2992e82b7f42dcab"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_service.dart",
-      "sha256": "9b841e9c4cd7870ad413564f375e5fb7800fa15cb294f379a60ace75938a9729"
+      "sha256": "73b08d5efdd0bcc0f3134537da03933e507c2a6948c4ed0aff13abbc1770bd53"
     },
     {
       "path": "lib/modules/purchases/widgets/part_grade_view.dart",
-      "sha256": "57a020ab1320b51b134f1199887aa5e6e8fac1a9b39c3ce432ece9ebdd934dcf"
+      "sha256": "2c2faab5b20ba321da58d62b342acc5efb694e0519fc32018afb7e88cafec356"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_controls.dart",
@@ -46,11 +46,15 @@
     },
     {
       "path": "lib/modules/purchases/widgets/stock_need_row.dart",
-      "sha256": "d8f4402415b42b299d89756394469342818bdcd7f0faf30bea54ebd0322e9c7a"
+      "sha256": "62d9d84afea8222bd2e16a74f1a533ae0b6abdc2e8c007edae3f5ee326f57b8c"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
-      "sha256": "a163cb10c25ec624f24f0ec80b36f8a09ed2bd8ea5576b22ead2781a008f597a"
+      "sha256": "797b5229ded851bb9bc9ffab9cc49e75f180592f6a9f04044ac27941eabb2e05"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "ee240e85ede68ba178fad86b3fb40d2a8f6e356ab6a0900cb300c6a2d38aaa4e"
     }
   ]
 }

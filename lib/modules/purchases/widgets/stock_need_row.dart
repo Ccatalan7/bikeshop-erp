@@ -38,6 +38,13 @@ abstract interface class StockNeedActions {
     double? value,
     String? reason,
   });
+
+  /// Cómo le ha ido en los trabajos, a la marca o a esa ficha sola.
+  Future<PartGradeRecord?> gradeRecord(
+    StockNeed need,
+    StockNeedProduct product, {
+    required bool own,
+  });
 }
 
 /// Otra igual o mejor por menos, para lo que se va a pedir. Con la misma nota
@@ -726,6 +733,8 @@ class _ProductTableState extends State<_ProductTable> {
                     value: value,
                     reason: reason,
                   ),
+                  onRecord: ({required own}) =>
+                      actions.gradeRecord(need, product, own: own),
                 ),
               ),
           ],

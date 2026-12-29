@@ -16,6 +16,7 @@ import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../inventory/services/inventory_service.dart';
+import '../models/part_grade.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
@@ -180,6 +181,18 @@ class _StockNeedsViewState extends State<StockNeedsView>
     _tellIfFailed(error);
     return error == null;
   }
+
+  @override
+  Future<PartGradeRecord?> gradeRecord(
+    StockNeed need,
+    StockNeedProduct product, {
+    required bool own,
+  }) =>
+      _controller.gradeRecord(
+        need,
+        brandId: own ? null : product.brandId,
+        productId: own ? product.id : null,
+      );
 
   @override
   void openProduct(String productId) =>

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
@@ -769,6 +770,22 @@ class StockNeedsController extends ChangeNotifier {
         );
         await _read();
       });
+
+  /// Cómo le ha ido en el taller. Si no se pudo leer, no se dice nada: la nota
+  /// se corrige igual.
+  Future<PartGradeRecord?> gradeRecord(
+    StockNeed need, {
+    String? brandId,
+    String? productId,
+  }) async {
+    try {
+      return await _service.gradeRecord(need.kind,
+          brandId: brandId, productId: productId);
+    } catch (error) {
+      debugPrint('[StockNeeds] grade record failed: $error');
+      return null;
+    }
+  }
 
   /// Lo que se vio en el estante. Se marca al tiro; si no se guardó, vuelve.
   Future<Object?> check(StockNeed need, StockSeen seen) async {
