@@ -13,11 +13,11 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "24271eb63b1d7292b75e0646c10a45644e53ca8abcf85657d343f68d70b57d55"
+      "sha256": "828271ddd69eba3d155eca81e9dd84ca7be712689ff616716f4fea7953243177"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
-      "sha256": "429ce4e288497954bcbb02a40a830c3df2e3c9bbc05a9db4b308227758b4ac84"
+      "sha256": "e0be887cdd027358b22b174bfbae525ed624dbfd210d63503f330d15cd0d80a0"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",

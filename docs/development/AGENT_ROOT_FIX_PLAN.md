@@ -3439,6 +3439,11 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 
 ### Cerrado
 
+- 2026-12-29 · **R-249: la caja se pedía todos los días y nadie la contaba.** Desde que se puede contar en el ERP, el 17 de diciembre,
+  cero conteos, y el aviso de cierre repitió «la caja sin contar» siete noches de siete. Antes, por chat, se contaba cada ocho días, a
+  media tarde y no al cerrar. El ritmo diario lo había puesto yo, sin mirar cómo se hacía. → Una vez por semana, desde la mañana del
+  día en que toca, y el aviso la nombra sólo si ya tocaba, con los días que lleva (`20261230130000`). Volver a medir el 15 de enero:
+  si tampoco así, el problema no es el ritmo.
 - 2026-12-29 · **R-248: agregar algo a una cotización abría otra.** El primer cliente que cotizó en la web la mandó dos veces en 92
   segundos, la segunda con un comentario más largo: la página no tiene dónde agregar nada y la llave que evita repeticiones es una por
   envío. Salía dos veces en «Hoy» y había que contestar las dos. → Lo mismo pedido otra vez, sin respuesta todavía, se junta con la

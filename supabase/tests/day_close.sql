@@ -149,6 +149,12 @@ set local session_replication_role = origin;
 select is(public.day_close_run_internal(pg_temp.at_local('15:30',14)), '{"closed":1}'::jsonb,'el cierre llega a la hora prevista');
 select ok((select summary->'cash' @> '{"used":true,"counted":true,"difference":0}'
   from public.day_closes where tenant_id=pg_temp.k(1) and day='2027-01-02'),'conteo desde noventa minutos antes, como en Hoy');
+-- Una vez por semana: el cierre sólo la pide si ya tocaba (20261230130000).
+create function pg_temp.caja(p_dias integer) returns jsonb language sql as $$
+  select public.day_close_cash_internal(pg_temp.k(1), pg_temp.at_local('19:00',14 + p_dias), pg_temp.at_local('19:00',14 + p_dias)) - 'last_at' - 'last_day'
+$$;
+select is(pg_temp.caja(3), '{"used":true,"counted":false,"difference":null,"due":false,"days":3}'::jsonb, 'contada hace tres días: no se pide');
+select is(pg_temp.caja(7), '{"used":true,"counted":false,"difference":null,"due":true,"days":7}'::jsonb, 'a los siete, sí');
 select is((select count(*) from heard),2::bigint,'un timbre por cada jornada en on');
 delete from public.work_wakeups where worker='day_close';
 update public.website_settings set value=value where key='business_hours_json' and tenant_id=pg_temp.k(1);
@@ -190,6 +196,14 @@ select is(pg_temp.words('{"other":[{"kind":"not_delivered"}]}'),
 select is(pg_temp.words('{"later":[{}],"cash":{"used":true,"counted":false}}'),
  'Cerró el sábado · sin cobros / 1 quedó para el lunes y falta contar la caja.', 'una decisión y un conteo pendiente');
 select ok(pg_temp.words('{"incomplete":true}') not like '%Todo contestado%', 'sin fuente no asegura que esté todo contestado');
+select is(pg_temp.words('{"delivered":3,"cash":{"used":true,"counted":false,"due":false,"days":3}}'),
+ 'Cerró el sábado · sin cobros / 3 entregas. Todo contestado.','contada hace poco: el aviso no la nombra');
+select is(pg_temp.words('{"delivered":3,"cash":{"used":true,"counted":false,"due":true,"days":20}}'),
+ 'Cerró el sábado · sin cobros / 3 entregas. Todo contestado y la caja lleva 20 días sin contar.','si ya tocaba, dice cuánto lleva');
+select is(pg_temp.words('{"waiting":[{},{}],"cash":{"used":true,"counted":false,"due":true,"days":8}}'),
+ 'Cerró el sábado · sin cobros / Quedaron 2 clientes sin respuesta y la caja lleva 8 días sin contar.','también con clientes esperando');
+select is(pg_temp.words('{"cash":{"used":true,"counted":false,"due":true,"days":null}}'),
+ 'Cerró el sábado · sin cobros / Todo contestado y falta contar la caja.','a quien nunca contó no le inventa días');
 
 -- Ejercicio de extremo a extremo del reloj real, sin cambiar su hora y
 -- sin ejecutar otras colas. Es mediodía en la zona fija del segundo taller.

@@ -925,12 +925,25 @@ void main() {
       expect(_facts(morning), 'la última, el 9 dic · \$52.000');
       expect(morning.primary!.action, AgentTodayAction.countCash);
       expect(_line(count(group: 'first')).label, 'Al cerrar');
+      // Una vez por semana: si ya tocaba, dice cuánto lleva.
+      const due = {
+        'last_at': '2026-12-09T22:05:00Z',
+        'last': 52000,
+        'days': 7,
+      };
+      expect(_line(count(last: due)).label, 'Van 7 días');
+      expect(_facts(_line(count(last: due))),
+          '!sin contar desde el 9 dic · había \$52.000');
+      expect(_line(count(group: 'first', last: due)).label, 'Van 7 días');
+      expect(AgentTodayItem.fromMap(count(last: due))!.group,
+          AgentTodayGroup.first,
+          reason: 'desde la mañana, entre lo que no espera');
       expect(_facts(_line(count(last: null))), isEmpty,
           reason: 'la primera vez no hay una anterior');
     });
 
     test('cerca del cierre va antes que lo que sigue esperando', () {
-      AgentToday day(String group) => AgentToday.fromMap({
+      AgentToday day(String group, {int? days}) => AgentToday.fromMap({
             'day': '2026-12-16',
             'now': _now.toIso8601String(),
             'items': [
@@ -942,11 +955,22 @@ void main() {
                 'conversation_id': 'conv-1',
                 'job': {'id': 'j1', 'number': 'PG-00101'},
               },
-              count(group: group),
+              count(group: group, last: {
+                'last_at': '2026-12-09T22:05:00Z',
+                'last': 52000,
+                if (days != null) 'days': days,
+              }),
             ],
           })!;
       expect(agentTodayLead(day('first'), now: _now)!.key, 'cash:2026-12-16');
       expect(agentTodayLead(day('calm'), now: _now)!.key, 'job:j1:reply:0');
+      // El día que toca se ve desde la mañana, sin tapar a quien espera.
+      final due = day('calm', days: 20);
+      expect(agentTodayLead(due, now: _now)!.key, 'job:j1:reply:0');
+      expect(due.cardsOf(AgentTodayGroup.first).map((card) => card.key),
+          ['job:j1:reply:0', 'cash:2026-12-16']);
+      expect(agentTodayLead(day('first', days: 20), now: _now)!.key,
+          'cash:2026-12-16');
     });
 
     test('un flete sin anotar: de quién, cuánto y quién lo recibió', () {

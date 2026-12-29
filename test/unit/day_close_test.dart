@@ -63,6 +63,25 @@ void main() {
     expect(counted(-2000).cashPending, isTrue);
   });
 
+  test('la caja se pide una vez por semana', () {
+    DayClose uncounted(bool? due, String last) =>
+        DayClose.fromMap(closeFixture()
+          ..['cash'] = {
+            'used': true,
+            'counted': false,
+            if (due != null) 'due': due,
+            'last_day': last,
+          });
+    final recent = uncounted(false, '2026-12-16');
+    expect(recent.cashPending, isFalse);
+    expect(recent.cashLabel, 'Caja contada el miércoles');
+    final due = uncounted(true, '2026-12-07');
+    expect(due.cashPending, isTrue);
+    expect(due.cashLabel, 'Caja sin contar');
+    // Un cierre guardado antes de esta regla no trae el dato.
+    expect(uncounted(null, '2026-12-16').cashPending, isTrue);
+  });
+
   test('el aviso conserva el día de cierre aunque se abra más tarde', () {
     const route = '/accounting/cash/day-close?day=2026-12-19';
     expect(

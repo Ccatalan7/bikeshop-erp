@@ -1,4 +1,5 @@
--- La caja se cuenta al cerrar y lo que falta se explica (20261218008000).
+-- La caja se cuenta y lo que falta se explica (20261218008000), una vez por
+-- semana (20261230130000).
 -- Necesita la forma de producción: scripts/db/test_production_shape.sh.
 -- Todo inventado.
 begin;
@@ -282,27 +283,33 @@ update public.workshop_calendar_days
                and (now() at time zone 'America/Santiago')::date + 2;
 
 create function pg_temp.hoy(p_hora text) returns jsonb language sql as $$
-  select (select jsonb_build_object('g', row.grp, 'desde', row.fresh_at is not null)
+  select (select jsonb_build_object('g', row.grp, 'desde', row.fresh_at is not null, 'dias', row.data#>>'{cash,days}')
             from public.agent_today_cash_internal('ca5a0000-0000-4000-8000-000000000001', 'ca5a0000-0000-4000-8000-000000000091',
               (((now() at time zone 'America/Santiago')::date + 2)::text || ' ' || p_hora)::timestamp at time zone 'America/Santiago') row
            where row.kind = 'cash_count')
 $$;
-select is(pg_temp.hoy('12:00'), '{"g":"calm","desde":false}'::jsonb, 'el último cierre quedó sin contar: con calma');
-select is(pg_temp.hoy('18:20'), '{"g":"first","desde":true}'::jsonb, 'cerca del cierre, primero; y un «Después» de la mañana ya no vale');
-update public.cash_counts
-   set counted_at = (((now() at time zone 'America/Santiago')::date + 1)::text || ' 18:50')::timestamp at time zone 'America/Santiago'
- where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and replaced_by is null;
-select is(pg_temp.hoy('12:00'), null, 'contada ayer al cerrar: nada que hacer en la mañana');
+-- Una vez por semana (20261230130000): pg_temp.hoy mira pasado mañana.
+create function pg_temp.contada_hace(p_dias integer, p_hora text) returns void language sql as $$
+  update public.cash_counts
+     set counted_at = (((now() at time zone 'America/Santiago')::date + 2 - p_dias)::text || ' ' || p_hora)::timestamp at time zone 'America/Santiago'
+   where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and replaced_by is null
+$$;
+select pg_temp.contada_hace(6, '11:00');
+select is(pg_temp.hoy('12:00'), null, 'a los seis días todavía no toca');
+select is(pg_temp.hoy('18:20'), null, 'tampoco al cerrar');
+select pg_temp.contada_hace(7, '18:50');
+select is(pg_temp.hoy('12:00'), '{"g":"calm","desde":false,"dias":"7"}'::jsonb, 'a la semana sale desde la mañana, sin esperar la hora en que se contó');
+select is(pg_temp.hoy('18:20'), '{"g":"first","desde":true,"dias":"7"}'::jsonb, 'cerca del cierre, primero; y un «Después» de la mañana ya no vale');
+select pg_temp.contada_hace(20, '17:30');
+select is(pg_temp.hoy('12:00'), '{"g":"calm","desde":false,"dias":"20"}'::jsonb, 'y sigue ahí hasta que se cuenta');
 
--- Si el día intermedio no hubo turno, tampoco hubo un cierre que contar.
+-- Un día sin turno no cambia cuándo toca.
 insert into public.workshop_calendar_days (tenant_id, day, closed, name, origin)
 values ('ca5a0000-0000-4000-8000-000000000001', (now() at time zone 'America/Santiago')::date + 1,
         true, 'Sin turno', 'workshop')
 on conflict (tenant_id, day) do update set closed = true;
-update public.cash_counts
-   set counted_at = ((now() at time zone 'America/Santiago')::date + time '18:50') at time zone 'America/Santiago'
- where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and replaced_by is null;
-select is(pg_temp.hoy('12:00'), null, 'contada antes de un día cerrado: el último cierre sigue contado');
+select pg_temp.contada_hace(2, '18:50');
+select is(pg_temp.hoy('12:00'), null, 'contada antes de un día cerrado: no toca');
 
 select is(
   (select jsonb_agg(row.data->'freight'->>'order') from public.agent_today_cash_internal(

@@ -76,8 +76,14 @@ segundo lo corrige (`CashCountController._correctArrived`).
 
 ## Quién se entera
 
-- «Hoy» pone «Contar la caja» desde 45 minutos antes de cerrar, y en la mañana si
-  el último cierre quedó sin contar. Una sola fila por día.
+- **Una vez por semana** (`cash_count_due_internal`, `20261230130000`). A los siete
+  días del último conteo, «Hoy» pone «Contar la caja · Van 7 días» desde la mañana,
+  entre lo que no espera, y sigue ahí hasta que se cuenta; desde 45 minutos antes de
+  cerrar pasa a la tarjeta de arriba. El aviso del cierre del día la nombra sólo si
+  ya tocaba, con los días que lleva. Contarla antes siempre se puede.
+  Hasta el 29 de diciembre se pedía todos los días al cerrar: nadie la contó desde
+  que está en el ERP, y el aviso repitió «la caja sin contar» siete noches de siete.
+  Por chat se contaba cada ocho días más o menos, entre las once y las seis.
 - Al guardar, quien manda recibe el aviso con lo contado y lo que falta
   (`cash_counted`, `cash_counted_push.ts`).
 

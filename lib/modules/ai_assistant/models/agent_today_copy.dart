@@ -1006,9 +1006,19 @@ AgentTodayLine agentTodayLine(
       return AgentTodayLine(
         icon: Icons.payments_outlined,
         title: 'Contar la caja',
-        label: item.group == AgentTodayGroup.first ? 'Al cerrar' : 'Sin contar',
+        label: switch (cash?.days) {
+          final days? => 'Van $days días',
+          null when item.group == AgentTodayGroup.first => 'Al cerrar',
+          null => 'Sin contar',
+        },
         facts: [
-          if (cash != null) ...[
+          if (cash?.days != null) ...[
+            AgentTodayFact(
+              'sin contar desde ${agentTodayWhen(cash!.lastAt, now: now, clock: false)}',
+              urgent: true,
+            ),
+            AgentTodayFact('había ${jobStepMoney(cash.last)}'),
+          ] else if (cash != null) ...[
             AgentTodayFact(
                 'la última, ${agentTodayWhen(cash.lastAt, now: now, clock: false)}'),
             AgentTodayFact(jobStepMoney(cash.last)),
@@ -1496,12 +1506,16 @@ AgentTodayCard? agentTodayLead(AgentToday today, {required DateTime now}) {
   // Cerca del cierre manda la caja: lo que sigue esperando puede ser mañana.
   for (final card in cards) {
     if (card.item.kind == AgentTodayKind.cashCount &&
-        card.group == AgentTodayGroup.first) {
+        card.group == AgentTodayGroup.first &&
+        (card.item.cash?.closing ?? true)) {
       return card;
     }
   }
   for (final card in cards) {
-    if (card.item.kind == AgentTodayKind.sourceDown) continue;
+    if (card.item.kind == AgentTodayKind.sourceDown ||
+        card.item.kind == AgentTodayKind.cashCount) {
+      continue;
+    }
     if (card.group == AgentTodayGroup.first ||
         card.group == AgentTodayGroup.workshop) {
       return card;

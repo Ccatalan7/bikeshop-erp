@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "the-cash-is-counted-once-a-week",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "La caja se cuenta una vez por semana",
+  "summary": "«Hoy» la pedía todos los días al cerrar y el aviso del cierre repetía «la caja sin contar» cada noche.",
+  "items": [
+    "A los siete días del último conteo sale desde la mañana, con los días que lleva, hasta que se cuenta. Contarla antes siempre se puede."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/day_close.dart",
+      "sha256": "2b0402638bb8e1cbcd56ae52371543ab2de9593af6bf952f72c64d2be061eba4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "828271ddd69eba3d155eca81e9dd84ca7be712689ff616716f4fea7953243177"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "e0be887cdd027358b22b174bfbae525ed624dbfd210d63503f330d15cd0d80a0"
+    }
+  ]
+}

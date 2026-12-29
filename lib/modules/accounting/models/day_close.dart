@@ -80,6 +80,8 @@ class DayClose {
         received = data['received'] as int,
         cashUsed = data['cash']?['used'] == true,
         counted = data['cash']?['counted'] == true,
+        // Sin el dato, un cierre de antes de contar una vez por semana.
+        cashDue = data['cash']?['due'] != false,
         difference = (data['cash']?['difference'] as num?)?.round(),
         lastCount = _day(data['cash']?['last_day'] ?? data['cash']?['last_at']),
         nextDay = _day(data['next_day']),
@@ -94,7 +96,7 @@ class DayClose {
   final DateTime day;
   final int collected, payments, delivered, finished, received;
   final int? normal, difference;
-  final bool cashUsed, counted, incomplete;
+  final bool cashUsed, counted, cashDue, incomplete;
   final DateTime? lastCount, nextDay;
   final String? nextTime;
   final List<CloseItem> waiting, later, other, upcoming;
@@ -128,14 +130,19 @@ class DayClose {
       : '${waiting.length} clientes sin respuesta';
 
   String get cashLabel {
-    if (!counted) return 'Caja sin contar';
+    if (!counted) {
+      return cashDue || lastCount == null
+          ? 'Caja sin contar'
+          : 'Caja contada ${when(lastCount!)}';
+    }
     if (difference == null) return 'Caja contada';
     if (difference!.abs() < 100) return 'La caja calza';
     return 'Caja · ${difference! < 0 ? 'faltaron' : 'sobraron'} ${cashMoney(difference!.abs())}';
   }
 
+  /// Se cuenta una vez por semana: no se pide si se contó hace menos.
   bool get cashPending =>
-      cashUsed && (!counted || (difference?.abs() ?? 0) >= 100);
+      cashUsed && (counted ? (difference?.abs() ?? 0) >= 100 : cashDue);
 
   /// «Ayer» se mide desde el cierre que se está mirando, también si el
   /// dueño abre un aviso de otro mes.

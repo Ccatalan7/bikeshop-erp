@@ -114,7 +114,7 @@ enum AgentTodayKind {
   /// Alguien del equipo sigue un día entero en una versión anterior.
   appBehind('app_behind'),
 
-  /// Contar la caja: al cerrar, o en la mañana si ayer nadie la contó.
+  /// Contar la caja: a la semana del último conteo, desde la mañana.
   cashCount('cash_count'),
 
   /// Contar un grupo de la bodega: uno por día.
@@ -742,17 +742,33 @@ class AgentTodayApp {
 /// La última vez que se contó la caja.
 @immutable
 class AgentTodayCash {
-  const AgentTodayCash({required this.lastAt, required this.last});
+  const AgentTodayCash({
+    required this.lastAt,
+    required this.last,
+    this.days,
+    this.closing = false,
+  });
 
   final DateTime lastAt;
   final double last;
 
-  static AgentTodayCash? fromMap(Object? raw) {
+  /// Los días que lleva sin contarse, si ya tocaba (20261230130000).
+  final int? days;
+
+  /// Falta poco para cerrar: ahí va antes que todo lo demás.
+  final bool closing;
+
+  static AgentTodayCash? fromMap(Object? raw, {bool closing = false}) {
     if (raw is! Map) return null;
     final at = _instant(raw['last_at']);
     final last = _number(raw['last']);
     if (at == null || last == null) return null;
-    return AgentTodayCash(lastAt: at, last: last);
+    return AgentTodayCash(
+      lastAt: at,
+      last: last,
+      days: _number(raw['days'])?.toInt(),
+      closing: closing,
+    );
   }
 }
 
@@ -1148,6 +1164,8 @@ class AgentTodayItem {
     final group = AgentTodayGroup.fromCode(raw['group']);
     // Una base más nueva puede traer cosas que esta versión no conoce.
     if (key == null || kind == null || group == null) return null;
+    final cash = AgentTodayCash.fromMap(raw['cash'],
+        closing: group == AgentTodayGroup.first);
     final customer = raw['customer'];
     final count = _number(raw['count'])?.toInt() ?? 0;
     final isManual = kind == AgentTodayKind.questions;
@@ -1161,7 +1179,13 @@ class AgentTodayItem {
     return AgentTodayItem(
       key: key,
       kind: kind,
-      group: kind.isBank ? AgentTodayGroup.bank : group,
+      // La caja que ya tocaba contar no espera: la base la manda «calm» para las
+      // versiones que la pondrían de portada todo el día.
+      group: kind.isBank
+          ? AgentTodayGroup.bank
+          : cash?.days != null
+              ? AgentTodayGroup.first
+              : group,
       bank: kind.isBank ? Map<String, dynamic>.unmodifiable(raw) : const {},
       forOwner: raw['audience'] == 'owner',
       job: AgentTodayJob.fromMap(raw['job']),
@@ -1194,7 +1218,7 @@ class AgentTodayItem {
       gain: _number(raw['gain']),
       week: WeekReview.fromMap(raw['week']),
       app: AgentTodayApp.fromMap(raw['app']),
-      cash: AgentTodayCash.fromMap(raw['cash']),
+      cash: cash,
       freight: AgentTodayFreight.fromMap(raw['freight']),
       bill: CashBill.fromMap(raw['bill']),
       month: AgentTodayMonth.fromMap(raw['month']),
