@@ -79,18 +79,18 @@ void main() {
 
   Finder key(String value) => find.byKey(ValueKey(value));
 
-  testWidgets('dice cuánto queda, qué hay y qué viene', (tester) async {
+  testWidgets('dice cuánto queda este mes, qué hay y qué viene',
+      (tester) async {
     await pump(tester);
-    expect(find.text('Para comprar'), findsOneWidget);
-    expect(find.text(r'$41.000'), findsOneWidget);
-    expect(find.text(r'a la semana, hasta el 10 ene · promedio $90.000'),
+    expect(find.text('Para comprar en diciembre'), findsOneWidget);
+    expect(find.text(r'$348.000'), findsOneWidget);
+    expect(find.text(r'de $675.000 · comprado $230.000 · pedido $97.000'),
         findsOneWidget);
     expect(find.text('Contada ayer'), findsOneWidget);
     expect(find.text('Cartola al 16 de diciembre'), findsOneWidget);
     expect(find.text('Ventas del 15 y 16 dic'), findsOneWidget);
     expect(find.text(r'$429.000'), findsOneWidget);
     expect(find.text('Por depositar, aparte'), findsOneWidget);
-    expect(find.text('Enero vende 20 % menos'), findsOneWidget);
     // Los sueldos de tres lunes son un renglón.
     expect(find.text('Sueldos'), findsOneWidget);
     expect(find.text('Cada lunes · promedio de seis semanas'), findsOneWidget);
@@ -98,48 +98,54 @@ void main() {
         reason: 'va en el mismo texto que el título');
     expect(find.textContaining('jueves 17 de diciembre', findRichText: true),
         findsOneWidget);
+    // Lo que sobra a lo ancho es de la página, no de un margen.
+    expect(tester.getRect(key('planned-add')).right, greaterThan(600));
+    expect(tester.getRect(key('purchase-month-2026-1')).left, lessThan(140));
   });
 
-  testWidgets('una compra dice si alcanza, y el gráfico la lleva',
-      (tester) async {
+  testWidgets('una compra dice si cabe', (tester) async {
     await pump(tester);
-    expect(find.text(r'$101 mil'), findsOneWidget);
-    await tester.enterText(key('ahead-spend'), '300000');
+    expect(find.textContaining('Cabe', findRichText: true), findsNothing);
+    await tester.enterText(key('ahead-spend'), '400000');
     await tester.pumpAndSettle();
     expect(
-        find.text(r'No alcanza · al 10 de enero faltan $53.000',
+        find.text(r'Se pasa · $52.000 sobre el presupuesto',
             findRichText: true),
         findsOneWidget);
-    expect(
-        find.text(r'Con la compra de $300.000 y ninguna más'), findsOneWidget);
-    expect(find.text('−\$53 mil'), findsOneWidget);
     await tester.enterText(key('ahead-spend'), '50000');
     await tester.pumpAndSettle();
     expect(
-        find.text(r'Alcanza · $32.000 a la semana desde el lunes',
-            findRichText: true),
+        find.text(r'Cabe · quedan $298.000 para diciembre', findRichText: true),
         findsOneWidget);
   });
 
-  testWidgets('una barra se toca y dice de qué sale', (tester) async {
+  testWidgets('un mes se toca y dice cuánto se compró y qué parte fue',
+      (tester) async {
     await pump(tester);
-    expect(find.text('Al empezar'), findsNothing);
-    await tester.tap(key('ahead-week-27 dic'));
+    expect(find.text(r'$230.000 en diciembre'), findsOneWidget);
+    expect(find.text(r'16 % de $1.400.000 que van · pedido $97.000'),
+        findsOneWidget);
+    expect(find.text('Presupuesto · 25 % de lo que entra'), findsOneWidget);
+    await tester.tap(key('purchase-month-2026-11'));
     await tester.pumpAndSettle();
-    expect(find.text('Del 21 al 27 de diciembre'), findsOneWidget);
-    expect(find.text(r'$555.571'), findsOneWidget);
-    expect(find.text(r'+$510.000'), findsOneWidget);
-    expect(find.text('−\$100.000'), findsOneWidget);
-    expect(find.text('−\$30.000'), findsOneWidget);
-    expect(find.text('−\$41.000'), findsOneWidget);
-    expect(find.text(r'$884.571'), findsOneWidget);
-    await tester.tap(key('ahead-week-10 ene'));
+    expect(find.text(r'$875.000 en noviembre'), findsOneWidget);
+    expect(find.text(r'35 % de $2.500.000 que entraron'), findsOneWidget);
+    await tester.tap(key('purchase-month-2025-12'));
     await tester.pumpAndSettle();
-    expect(find.text('Ventas, 20 % menos que ahora'), findsOneWidget);
-    expect(find.text('Máquina nueva'), findsNWidgets(2));
-    await tester.tap(key('ahead-week-10 ene'));
+    expect(find.text(r'$700.000 en diciembre de 2025'), findsOneWidget);
+    await tester.tap(key('purchase-month-2025-12'));
     await tester.pumpAndSettle();
-    expect(find.text('Al empezar'), findsNothing);
+    expect(find.text(r'$230.000 en diciembre'), findsOneWidget);
+  });
+
+  testWidgets('sin compras en tres meses no se inventa un presupuesto',
+      (tester) async {
+    service.raw.remove('month');
+    await pump(tester);
+    expect(find.textContaining('Para comprar'), findsNothing);
+    expect(key('ahead-spend'), findsNothing);
+    expect(find.text('Hay hoy'), findsOneWidget);
+    expect(find.text('Lo que viene'), findsOneWidget);
   });
 
   testWidgets('lo que no aparece pagado se anota con de dónde salió',
@@ -330,15 +336,17 @@ void main() {
     expect(edges, hasLength(1), reason: '$edges');
   });
 
-  testWidgets('cuando falta, lo dice en vez de un cero', (tester) async {
+  testWidgets('si lo que hay no cubre lo que viene, va primero en la lista',
+      (tester) async {
     service.raw
-      ..['budget'] = 0
-      ..['short'] = 85000;
+      ..['short'] = 85000
+      ..['tight'] = '2027-01-04';
     await pump(tester);
-    expect(find.text('Faltan'), findsOneWidget);
+    expect(find.text('Falta para cubrirlo'), findsOneWidget);
     expect(find.text(r'$85.000'), findsOneWidget);
-    expect(find.text('para guardar una semana de sueldos, sin comprar nada'),
-        findsOneWidget);
+    expect(find.textContaining('La semana del 4 de enero'), findsOneWidget);
+    // Es otra cuenta: lo que se puede comprar no cambia.
+    expect(find.text(r'$348.000'), findsOneWidget);
   });
 
   for (final (name, size, brightness, scale) in [
@@ -360,9 +368,9 @@ void main() {
           textScale: scale);
       expect(tester.takeException(), isNull);
       final list = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(key('ahead-week-10 ene'), -200,
+      await tester.scrollUntilVisible(key('purchase-month-2026-11'), -200,
           scrollable: list);
-      await tester.tap(key('ahead-week-10 ene'));
+      await tester.tap(key('purchase-month-2026-11'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(key('planned-add'), 300,
           scrollable: list);
@@ -387,7 +395,7 @@ void main() {
     service.loadFailure = null;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text(r'$41.000'), findsOneWidget);
+    expect(find.text(r'$348.000'), findsOneWidget);
   });
 
   group('en un pedido', () {
@@ -405,12 +413,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('dice si alcanza, con IVA', (tester) async {
+    testWidgets('dice si cabe, con IVA', (tester) async {
       await budget(tester, 59500);
-      expect(find.text(r'$41.000'), findsOneWidget);
+      expect(find.text('Para comprar en diciembre'), findsOneWidget);
+      expect(find.text(r'$348.000'), findsOneWidget);
       expect(find.text(r'$59.500'), findsOneWidget);
+      expect(find.text(r'de $675.000 · comprado $230.000 · pedido $97.000'),
+          findsOneWidget);
       expect(
-          find.textContaining('Alcanza', findRichText: true), findsOneWidget);
+          find.text(r'Cabe · quedan $289.000 para diciembre',
+              findRichText: true),
+          findsOneWidget);
       await tester.tap(key('purchase-budget'));
       expect(opened, ['disponible']);
     });
@@ -418,39 +431,44 @@ void main() {
     testWidgets('quien compra sin contabilidad ve cuánto, y no de dónde',
         (tester) async {
       // Lo que devuelve `purchase_budget_v1` sin acceso contable.
-      service.raw = {
-        'only_budget': true,
-        'today': '2026-12-29',
-        'budget': 400000,
-        'weeks': [
-          {'from': '2026-12-29', 'to': '2027-01-03', 'balance': 1200000},
-        ],
+      service.raw['month'] = {
+        'month': '2026-12-01',
+        'left': 296000,
+        'bought': 415000,
+        'ordered': 86000,
       };
       await budget(tester, 118431);
-      expect(find.text(r'$400.000'), findsOneWidget);
+      expect(find.text(r'$296.000'), findsOneWidget);
       expect(find.text(r'$118.431'), findsOneWidget);
       expect(
-        find.textContaining(r'Alcanza · quedan $224.000 esta semana',
-            findRichText: true),
-        findsOneWidget,
-      );
+          find.text(r'Cabe · quedan $178.000 para diciembre',
+              findRichText: true),
+          findsOneWidget);
+      expect(find.textContaining('comprado'), findsNothing);
       await tester.tap(key('purchase-budget'), warnIfMissed: false);
       expect(opened, isEmpty, reason: 'la cuenta entera no se le abre');
 
       await tester.pumpWidget(const SizedBox());
-      await budget(tester, 700000);
-      expect(
-        find.textContaining('Alcanza · se lleva lo de esta semana',
-            findRichText: true),
-        findsOneWidget,
-      );
-      await tester.pumpWidget(const SizedBox());
       await budget(tester, 1300000);
       expect(
-        find.textContaining(r'No alcanza · hasta $1.200.000',
-            findRichText: true),
-        findsOneWidget,
-      );
+          find.text(r'Se pasa · $1.004.000 sobre el presupuesto',
+              findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets('un mes ya pasado no ofrece plata', (tester) async {
+      service.raw['month'] = purchaseMonthRaw(left: -30000);
+      await budget(tester, 59500);
+      expect(find.text('Pasado en diciembre'), findsOneWidget);
+      expect(find.text(r'$30.000'), findsOneWidget);
+      expect(find.textContaining(r'Se pasa · $90.000', findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets('sin presupuesto todavía, no estorba', (tester) async {
+      service.raw.remove('month');
+      await budget(tester, 59500);
+      expect(find.byType(Text), findsNothing);
     });
 
     testWidgets('quien no compra no lo ve', (tester) async {

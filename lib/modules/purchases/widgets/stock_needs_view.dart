@@ -13,6 +13,8 @@ import '../../../shared/widgets/vb_overlay_surfaces.dart';
 import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
 import '../../accounting/services/cash_ahead_service.dart';
+import '../../accounting/models/cash_ahead_copy.dart';
+import '../../accounting/models/purchase_month.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../inventory/services/inventory_service.dart';
@@ -302,7 +304,8 @@ class _StockNeedsViewState extends State<StockNeedsView>
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
       amount: StockOrder.payableOf(orders),
       onOpen: () => unawaited(_push('/accounting/available')),
-      builder: (context, budget, isShort) => LayoutBuilder(
+      clock: widget.clock,
+      builder: (context, budget, over) => LayoutBuilder(
         builder: (context, constraints) {
           final beside = constraints.maxWidth >= _sideBySide;
           final listWidth = beside
@@ -378,7 +381,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
                 _Stale(onRetry: () => unawaited(_controller.load())),
               Expanded(
                   child: _buildList(context,
-                      width: listWidth, orders: orders, isShort: isShort)),
+                      width: listWidth, orders: orders, over: over)),
               if (!beside) _OrderBar(orders: orders, onOpen: _openOrder),
             ],
           );
@@ -431,7 +434,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
   Widget _buildList(BuildContext context,
       {required double width,
       required List<StockOrder> orders,
-      required bool Function(int)? isShort}) {
+      required PurchaseMonth? over}) {
     final wide = width >= StockNeedColumns.wide;
     // Todo el pedido comparte una sola caja. La pestaña y la búsqueda
     // filtran después del corte, sin adelantar lo que queda oculto.
@@ -439,10 +442,10 @@ class _StockNeedsViewState extends State<StockNeedsView>
     final missing = allGroups
         .where((entry) => entry.$1 == StockNeedGroup.missing)
         .firstOrNull;
-    final cut =
-        _controller.forecastEnabled && isShort != null && missing != null
-            ? StockNeedsController.firstOverBudget(orders, missing.$2, isShort)
-            : null;
+    final cut = _controller.forecastEnabled && over != null && missing != null
+        ? StockNeedsController.firstOverBudget(
+            orders, missing.$2, (payable) => !over.fits(payable))
+        : null;
     final searching = _query.isNotEmpty;
     final children = <Widget>[];
     void addRows(List<StockNeed> needs) {
@@ -456,7 +459,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
               Expanded(child: Divider(color: tone.border)),
               Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text('Hasta aquí alcanza',
+                  child: Text(purchaseCutLabel(over!),
                       style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

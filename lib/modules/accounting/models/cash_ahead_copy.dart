@@ -1,5 +1,6 @@
 import 'cash_ahead.dart';
 import 'cash_count_copy.dart';
+import 'purchase_month.dart';
 
 // Con qué palabras se muestra lo que viene: etiquetas, cifras y estados.
 
@@ -66,18 +67,10 @@ String aheadRound(int amount) {
       : '$sign${cashMoney((value / 1000).round())} mil';
 }
 
-/// Lo que va a quedar, sin falsa precisión: `$170.000` y no `$169.891`. Es una
-/// proyección, y al peso cambia con cada minuto que pasa.
+/// En miles, sin su signo: `$170.000` y no `$169.891`. Es una proyección, y al peso
+/// cambia con cada venta.
 String aheadAbout(int amount) =>
     cashMoney((amount / 1000).round().abs() * 1000);
-
-/// `Del 18 al 24 de enero`, `Del 28 de diciembre al 3 de enero`.
-String aheadWeekTitle(CashWeek week) => week.from == week.to
-    ? aheadLongDay(week.to)
-    : week.from.month == week.to.month
-        ? 'Del ${week.from.day} al ${week.to.day} de ${_months[week.to.month - 1]}'
-        : 'Del ${week.from.day} de ${_months[week.from.month - 1]} '
-            'al ${week.to.day} de ${_months[week.to.month - 1]}';
 
 /// De qué son las tarjetas por abonar: `Ventas del 15 y 16`.
 String? aheadCardsDetail(CashFunds funds) {
@@ -138,54 +131,73 @@ List<String> aheadWagesFacts(List<CashBill> wages, {required DateTime today}) {
   ];
 }
 
-/// Cómo queda una compra: el estado, y la cifra que lo prueba.
-({String state, String detail}) aheadSpendLabel(
-  SpendOutcome outcome, {
-  required DateTime today,
-}) {
-  final day = aheadDay(outcome.week.to, today: today);
-  if (outcome.upTo case final upTo?) {
-    return switch (outcome.state) {
-      SpendState.enough => (
-          state: 'Alcanza',
-          detail: outcome.thisWeek > 0
-              ? 'quedan ${cashMoney(outcome.thisWeek)} esta semana'
-              : 'se lleva lo de esta semana',
-        ),
-      _ => (state: 'No alcanza', detail: 'hasta ${cashMoney(upTo)}'),
-    };
-  }
-  return switch (outcome.state) {
-    // Una compra que cabe en esta semana no baja lo de las que vienen: con ella
-    // puesta, repetir la cifra semanal se leía como si no se hubiera restado.
-    SpendState.enough => (
-        state: 'Alcanza',
-        detail: outcome.thisWeek > 0
-            ? 'quedan ${cashMoney(outcome.thisWeek)} esta semana'
-            : '${cashMoney(outcome.perWeek)} a la semana desde el lunes',
-      ),
-    SpendState.tight => (
-        state: 'Justo',
-        detail: 'al $day quedan ${aheadAbout(outcome.left)}',
-      ),
-    SpendState.short => (
-        state: 'No alcanza',
-        detail: 'al $day faltan ${aheadAbout(outcome.left)}',
-      ),
-  };
+/// `dic`.
+String aheadShortMonth(DateTime month) =>
+    _months[month.month - 1].substring(0, 3);
+
+/// `noviembre`, y con su año si es el mismo mes que corre, un año antes.
+String purchaseMonthName(DateTime month, PurchaseMonth plan) =>
+    '${_months[month.month - 1]}'
+    '${month.month == plan.month.month && month != plan.month ? ' de ${month.year}' : ''}';
+
+/// La parte de lo que entra que se compra, sin decimales: `26`.
+int purchaseShare(PurchaseMonth plan) => (plan.share ?? 0).round();
+
+/// `Para comprar en diciembre`, o `Pasado en diciembre` si ya no queda.
+String purchaseLeftLabel(PurchaseMonth plan) =>
+    '${plan.left < 0 ? 'Pasado' : 'Para comprar'} en '
+    '${_months[plan.month.month - 1]}';
+
+/// Dónde se corta la lista de lo que falta: `Hasta aquí cabe en diciembre`.
+String purchaseCutLabel(PurchaseMonth plan) =>
+    'Hasta aquí cabe en ${_months[plan.month.month - 1]}';
+
+/// De dónde sale lo que queda: `de $797.000 · comprado $415.000 · pedido $86.000`.
+List<String> purchaseBudgetFacts(PurchaseMonth plan) => [
+      if (plan.budget case final budget?) 'de ${aheadAbout(budget)}',
+      'comprado ${aheadAbout(plan.bought)}',
+      if (plan.ordered > 0) 'pedido ${aheadAbout(plan.ordered)}',
+    ];
+
+/// Lo de un mes: `34 % de $2.881.000 que entraron`. El que corre va a medias.
+List<String> purchaseTurnFacts(PurchaseTurn turn, PurchaseMonth plan) {
+  final current = turn.month == plan.month;
+  return [
+    if (turn.percent case final percent?)
+      '$percent % de ${aheadAbout(turn.income)} '
+          '${current ? 'que van' : 'que entraron'}',
+    if (current && plan.ordered > 0) 'pedido ${aheadAbout(plan.ordered)}',
+  ];
 }
 
-/// La temporada que la cuenta lleva, si cambia: `Enero vende 12 % menos`.
-String? aheadSeason(List<CashWeek> weeks) {
-  for (final week in weeks) {
-    if (week.season.abs() < 5) continue;
-    // El mes de la semana es el de su jueves.
-    final middle = week.to.subtract(const Duration(days: 3));
-    final month = _months[middle.month - 1];
-    return '${month[0].toUpperCase()}${month.substring(1)} vende '
-        '${week.season.abs()} % ${week.season < 0 ? 'menos' : 'más'}';
+/// Si una compra cabe en lo que queda del mes. No dice si hay plata: eso es otra
+/// cuenta. Pasarse avisa y no impide pedir.
+({bool fits, String state, String detail}) purchaseFitLabel(
+  PurchaseMonth plan,
+  int amount, {
+  required DateTime today,
+}) {
+  final after = plan.left - amount;
+  if (after >= 0) {
+    return (
+      fits: true,
+      state: 'Cabe',
+      detail: 'quedan ${aheadAbout(after)} para '
+          '${_months[plan.month.month - 1]}',
+    );
   }
-  return null;
+  final next = DateTime.utc(plan.month.year, plan.month.month + 1);
+  final soon = next.difference(today).inDays <= 7;
+  return (
+    fits: false,
+    state: 'Se pasa',
+    detail: [
+      '${aheadAbout(after)} sobre el presupuesto',
+      // En los últimos días también sirve saber con cuánto parte el otro.
+      if (plan.nextBudget case final budget? when soon && amount <= budget)
+        '${_months[next.month - 1]} parte con ${aheadAbout(budget)}',
+    ].join(' · '),
+  );
 }
 
 /// Lo que se ve al anotar un pago.

@@ -142,7 +142,8 @@ export class SearchPrivacy {
         this.#read(key, value, personSource.test(tool));
         if (tool === "check_available_funds") {
           if (Array.isArray(value)) {
-            for (const part of value) this.#amount(String(part).split("|")[2]);
+            // «fecha|pago|monto» y «mes|entró|se compró|por ciento».
+            for (const part of value) this.#amount(String(part).split("|").slice(1, 3));
           } else if (typeof value === "number") this.#amount(value);
         }
       }

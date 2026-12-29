@@ -12,7 +12,7 @@
     "ios"
   ],
   "module": "messaging",
-  "title": "Las notas de voz de los clientes se leen",
+  "title": "Las notas de voz se leen",
   "summary": "Lo que dice un audio aparece escrito bajo la nota a los pocos segundos. Antes el chat, la lista y «Hoy» decían «Audio recibido» y había que escucharlo.",
   "items": [
     "La lista de chats, la campana y «Hoy» muestran lo que dijo. «Copiar mensaje» copia esas palabras.",

@@ -320,6 +320,12 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   La demanda de ese período usa la media y la varianza muestral semanales
   multiplicadas por el número de semanas. Poisson cuando la varianza no supera
   la media, binomial negativa en otro caso.
+- **Sin temporada, y probado** (2026-12-29). Multiplicar la demanda por el mes, con
+  Google Trends de 2022 a 2025 y mirando sólo hacia adelante, erraba entre 5 y 9 % más que
+  no hacerlo, y repitiendo las compras del año dejaba más cosas sin stock y compraba más. Las
+  bicis que llegan al taller sí siguen la temporada; los repuestos, casi nada. Darle más peso
+  a lo reciente tampoco cambió el resultado. Se vuelve a probar con dos años de ventas
+  propias. La temporada sí mueve cuánto entra, y por ahí el presupuesto del mes.
 - Cada unidad adicional vale la probabilidad de venderla por el margen neto
   dividido por el costo. El margen es precio / 1,19 menos costo, con piso cero.
   Sin precio o costo se usa la mediana de las necesidades de su familia, o uno

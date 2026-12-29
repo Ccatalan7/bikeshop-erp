@@ -16,8 +16,8 @@ import { agentToolStatusLabel } from "./run_events.ts";
 import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
 import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
 
-// «¿Puedo comprar esto?» (2026-12-17). El asistente sólo tenía el saldo de los
-// libros, que no sabe del IVA ni de los sueldos del lunes. Todo aquí es inventado.
+// «¿Puedo comprar esto?» (2026-12-17). Lo que hay y lo que viene por pagar es una cosa; cuánto comprar sale
+// del registro de compras y de lo que entra este mes (2026-12-29). Todo aquí es inventado.
 
 const tenantId = "22222222-2222-4222-8222-222222222222";
 const authority: AgentAuthority = {
@@ -38,30 +38,31 @@ function funds(overrides: JsonObject = {}): JsonObject {
     bankStatementThrough: "2026-12-16",
     cardsToArrive: 49000,
     takenToBankNotArrived: 30000,
-    weeklyPurchases: 41000,
-    through: "2027-01-10",
-    usualWeeklyPurchases: 90000,
-    usualWeeklySales: 510000,
     weeklyWages: 100000,
-    shortBy: null,
+    month: "2026-12",
+    monthIncome: 1400000,
+    monthIncomeExpected: 2700000,
+    monthBought: 230000,
+    monthOrdered: 97000,
+    purchaseShare: 25,
+    monthBudget: 675000,
+    monthLeft: 348000,
+    nextMonthBudget: 650000,
+    purchasesByMonth: ["2026-11|2500000|650000|26", "2026-12|1400000|230000|16"],
     season: ["2027-01|-20"],
     coming: ["2026-12-20|Contador|10000", "2026-12-21|Sueldos, cada lunes|100000|estimado"],
     notSeenPaid: ["2026-11-20|IVA de octubre|20000|estimado"],
     spend: null,
     spendState: null,
     spendLeaves: null,
-    spendLeavesOn: null,
-    weeklyPurchasesAfterSpend: null,
     ...overrides,
   };
 }
 const afterBuying = (spend: number, more: JsonObject = {}) =>
   funds({
     spend,
-    spendState: "enough",
-    spendLeaves: 197000,
-    spendLeavesOn: "2027-01-10",
-    weeklyPurchasesAfterSpend: 32000,
+    spendState: spend <= 348000 ? "fits" : "over",
+    spendLeaves: 348000 - spend,
     ...more,
   });
 
@@ -91,16 +92,35 @@ async function ask(item: JsonObject, spend: JsonValue = null) {
 
 Deno.test("what there is, what is coming and whether a purchase fits reach the model", async () => {
   const { execution, calls } = await ask(afterBuying(50000), 50000);
-  assertEquals(calls, [{ name: "assistant_available_funds_v1", parameters: { p_spend: 50000 } }]);
+  assertEquals(calls, [{ name: "assistant_available_funds_v2", parameters: { p_spend: 50000 } }]);
   assertEquals(execution.succeeded, true);
   const seen = JSON.parse(execution.outputText).items[0];
-  assertEquals([seen.spendState, seen.weeklyPurchasesAfterSpend], ["enough", 32000]);
+  assertEquals([seen.spendState, seen.spendLeaves], ["fits", 298000]);
+  assertEquals(seen.purchasesByMonth[0], "2026-11|2500000|650000|26");
   assertEquals(seen.coming[1], "2026-12-21|Sueldos, cada lunes|100000|estimado");
   assertEquals((await ask(funds())).execution.succeeded, true, "without an amount");
   assertEquals(
     (await ask(funds({ cashCountedOn: null, bankStatementThrough: null }))).execution.succeeded,
     true,
     "a shop that never counted its cash nor loaded a statement",
+  );
+  const over = (await ask(afterBuying(400000), 400000)).execution;
+  assertEquals(
+    [over.succeeded, JSON.parse(over.outputText).items[0].spendLeaves],
+    [true, -52000],
+    "over the budget by that much",
+  );
+  const noHistory = {
+    purchaseShare: null,
+    monthBudget: null,
+    monthLeft: null,
+    nextMonthBudget: null,
+  };
+  assertEquals(
+    (await ask(funds({ ...noHistory, purchasesByMonth: [], spend: 50000 }), 50000)).execution
+      .succeeded,
+    true,
+    "without a history of purchases there is nothing to judge it with",
   );
 });
 
@@ -112,10 +132,14 @@ Deno.test("a figure that does not add up, or that answers another amount, is ref
   assertEquals(await refused(funds(), 50000), true, "asked about a purchase and got no answer");
   assertEquals(await refused(afterBuying(50000)), true, "answered one nobody asked about");
   assertEquals(
-    await refused(afterBuying(50000, { spendState: "tight" }), 50000),
+    await refused(afterBuying(50000, { spendState: "over" }), 50000),
     true,
-    "what is left each week only exists when it fits",
+    "a purchase that fits is not over the budget",
   );
+  assertEquals(await refused(afterBuying(50000, { spendLeaves: 1 }), 50000), true, "what is left");
+  assertEquals(await refused(funds({ monthLeft: 400000 })), true, "bought and ordered are spent");
+  assertEquals(await refused(funds({ purchaseShare: null })), true, "half a budget");
+  assertEquals(await refused(funds({ month: "2026-13" })), true, "not a month");
   assertEquals(await refused(funds({ coming: "2026-12-20|Contador|10000" })), true, "not a list");
 });
 

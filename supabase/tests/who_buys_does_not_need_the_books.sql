@@ -196,10 +196,10 @@ select is(pg_temp.attempt(13, $$select public.void_purchase_goods_receipt(gen_ra
 
 -- 4. Cuánto queda para comprar: la cifra, sin de dónde sale ---------------------------------------------------
 
-select is(pg_temp.reads(12, 'select string_agg(key, '','' order by key) from jsonb_object_keys(public.purchase_budget_v1()) key'), 'budget,only_budget,today,weeks', 'al mesón, sólo cuánto y hasta cuándo');
-select is(pg_temp.reads(12, 'select jsonb_array_length(public.purchase_budget_v1()->''weeks'')::text'), '1', 'de esta semana');
-select ok(pg_temp.reads(12, 'select ((b#>>''{weeks,0,balance}'')::bigint <= 3 * (b->>''budget'')::bigint)::text from public.purchase_budget_v1() b')::boolean, 'y un pedido no pasa de tres semanas');
-select ok(pg_temp.reads(11, 'select (public.purchase_budget_v1() ?& array[''funds'', ''bills'', ''cushion''])::text')::boolean, 'quien lleva la contabilidad recibe la cuenta entera');
+-- De dónde sale, y qué ve cada uno: the_budget_comes_from_the_record.sql.
+select is(pg_temp.reads(12, 'select string_agg(key, '','' order by key) from jsonb_object_keys(public.purchase_budget_v1()) key'), 'budget,only_budget,today,weeks',
+  'al mesón, sin plata, pagos ni sueldos; este taller todavía no tiene compras registradas');
+select is(pg_temp.reads(12, 'select public.purchase_budget_v1()->>''weeks'''), '[]', 'y no se inventa un presupuesto');
 select is(pg_temp.attempt(13, 'select public.purchase_budget_v1()'), '42501 purchase_budget_forbidden', 'el mecánico, nada');
 
 -- 5. «Hoy», los avisos, el buscador y Claude ----------------------------------------------------------------

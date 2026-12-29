@@ -696,14 +696,14 @@ class StockNeedsController extends ChangeNotifier {
     return orders;
   }
 
-  /// Primera fila en que la misma cuenta del panel da «No alcanza», en lo que
+  /// Primera fila en que la misma cuenta del panel da «Se pasa», en lo que
   /// se paga: con IVA, salvo a quien no lo cobra aparte.
   /// Los repuestos de trabajos y lo elegido fuera de la lista ya cuentan.
   /// Sin costo conocido no hay un corte fiable.
   static String? firstOverBudget(
     List<StockOrder> orders,
     List<StockNeed> ranked,
-    bool Function(int payable) isShort,
+    bool Function(int payable) isOver,
   ) {
     final costs = <String, double>{};
     var committed = 0.0;
@@ -729,7 +729,7 @@ class StockNeedsController extends ChangeNotifier {
       final cost = costs[need.key];
       if (cost == null) continue;
       committed += cost;
-      if (isShort(committed.round())) return need.key;
+      if (isOver(committed.round())) return need.key;
     }
     return null;
   }

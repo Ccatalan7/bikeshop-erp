@@ -12,21 +12,21 @@
     "ios"
   ],
   "module": "settings",
-  "title": "Una cuenta puede comprar sin ver sueldos ni banco",
+  "title": "Comprar sin ver sueldos ni banco",
   "summary": "En Usuarios y roles está «Compras y gastos». Antes, para comprar había que dar «Acceso contable», que abre también las nóminas, el banco y el resultado del mes.",
   "items": [
-    "Compra, ingresa lo que llega y anota pagos y gastos. De los gastos ve los suyos y los fletes; de la plata, cuánto queda para comprar en la semana.",
+    "Compra, ingresa lo que llega y anota pagos y gastos. De los gastos ve los suyos y los fletes; de la plata, cuánto queda para comprar en el mes.",
     "Un pedido de la web lo prepara cualquiera del equipo. Confirmar o devolver su pago sigue siendo de quien tiene «Acceso contable».",
     "En Pedidos online, «Todos» ya no sale cortado al lado del buscador."
   ],
   "evidence": [
     {
       "path": "lib/modules/accounting/models/cash_ahead.dart",
-      "sha256": "2d3237c087e6627ececef53302c5635b65506e4f2bcf20cb43bbb391f7fa38bd"
+      "sha256": "4ee43f709f2e13b21cd9e9e410bdb421210bb2e609d824717dd649793802bf3e"
     },
     {
       "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
-      "sha256": "af0024a817fb8a67698393ace4e5a3efb975ecc8ec7f70900d067887c00b3ed2"
+      "sha256": "f197c8911b3b9e18184afe32e9fb4cdf4dbb0c0df5f23c6fae4913278d344a07"
     },
     {
       "path": "lib/modules/accounting/models/expense_entry_check.dart",
@@ -46,7 +46,7 @@
     },
     {
       "path": "lib/modules/accounting/services/cash_ahead_service.dart",
-      "sha256": "1dedd2d171ccd51ba3a78261060fda472a4e643c9f5eb571b5cb1be106309696"
+      "sha256": "2e3f40de478573c3996ecf9e723632513367e59b996d4cb450c9acaac59bca14"
     },
     {
       "path": "lib/modules/accounting/services/expense_service.dart",
@@ -58,7 +58,7 @@
     },
     {
       "path": "lib/modules/accounting/widgets/purchase_budget.dart",
-      "sha256": "43f7ec65b08da000205801efc76d93ce83368af1771fb3d1aa43a7401df55ae3"
+      "sha256": "d1b20588779f3c8a8627bb0da8c667abd7e45025d18853e88baf9e901bd10262"
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",

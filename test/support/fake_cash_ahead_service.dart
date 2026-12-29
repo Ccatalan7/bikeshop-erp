@@ -1,4 +1,5 @@
 import 'package:vinabike_erp/modules/accounting/models/cash_ahead.dart';
+import 'package:vinabike_erp/modules/accounting/models/purchase_month.dart';
 import 'package:vinabike_erp/modules/accounting/services/cash_ahead_service.dart';
 import 'package:vinabike_erp/modules/accounting/services/cash_count_service.dart';
 
@@ -26,7 +27,7 @@ class FakeCashAheadService extends CashAheadService {
   }
 
   @override
-  Future<CashAhead> loadForBuying() => load();
+  Future<PurchaseMonth?> loadForBuying() async => (await load()).plan;
 
   Future<void> _send(String what) async {
     sent.add(what);
@@ -57,8 +58,7 @@ class FakeCashAheadService extends CashAheadService {
   Future<void> undo(String key) => _send('deshacer $key');
 }
 
-/// Un taller inventado, el jueves 17 de diciembre. La semana más justa es la del
-/// 4 de enero, por una compra grande.
+/// Un taller inventado, el jueves 17 de diciembre.
 Map<String, Object?> cashAheadRaw() => {
       'today': '2026-12-17',
       'total': 429000,
@@ -78,9 +78,7 @@ Map<String, Object?> cashAheadRaw() => {
         'others': 10000,
         'purchases': 90000,
       },
-      'cushion': 100000,
-      'budget': 41000,
-      'tight': '2027-01-04',
+      'month': purchaseMonthRaw(),
       'bills': [
         _bill('vat:2026-10', 'vat', 'IVA de octubre', 20000, '2026-11-20',
             estimated: true, unclear: true),
@@ -101,13 +99,6 @@ Map<String, Object?> cashAheadRaw() => {
         _bill('planned:p2:2027-01-05', 'planned', 'Máquina nueva', 1400000,
             '2027-01-05',
             ref: 'p2'),
-      ],
-      'weeks': [
-        _week('2026-12-17', '2026-12-20', 255000, 5000, 100000, 579000),
-        _week('2026-12-21', '2026-12-27', 510000, 10000, 130000, 949000),
-        _week('2026-12-28', '2027-01-03', 510000, 10000, 100000, 1349000),
-        _week('2027-01-04', '2027-01-10', 408000, 10000, 1500000, 247000,
-            season: -20),
       ],
       'planned': [
         {
@@ -147,21 +138,36 @@ Map<String, Object?> _bill(
       if (ref != null) 'ref': ref,
     };
 
-Map<String, Object?> _week(
-  String from,
-  String to,
-  int income,
-  int others,
-  int bills,
-  int balance, {
-  int season = 0,
-}) =>
-    {
-      'from': from,
-      'to': to,
-      'income': income,
-      'others': others,
-      'bills': bills,
-      'balance': balance,
-      'season': season,
+/// La cuarta parte de lo que entra. En diciembre van $1.400.000 de $2.700.000, con
+/// $230.000 comprados y $97.000 pedidos: quedan $348.000.
+Map<String, Object?> purchaseMonthRaw({int left = 348000}) => {
+      'month': '2026-12-01',
+      'share': 25.0,
+      'share_months': 12,
+      'income': 1400000,
+      'expected': 2700000,
+      'budget': 327000 + left,
+      'bought': 230000,
+      'ordered': 97000,
+      'left': left,
+      'week': 152000,
+      'next': {'month': '2027-01-01', 'budget': 650000},
+      'history': [
+        for (final (month, income, bought) in [
+          ('2025-12-01', 2600000, 700000),
+          ('2026-01-01', 2400000, 300000),
+          ('2026-02-01', 2200000, 900000),
+          ('2026-03-01', 2800000, 800000),
+          ('2026-04-01', 2000000, 600000),
+          ('2026-05-01', 2000000, 200000),
+          ('2026-06-01', 1700000, 400000),
+          ('2026-07-01', 1600000, 200000),
+          ('2026-08-01', 2000000, 300000),
+          ('2026-09-01', 2100000, 900000),
+          ('2026-10-01', 2800000, 500000),
+          ('2026-11-01', 2500000, 875000),
+          ('2026-12-01', 1400000, 230000),
+        ])
+          {'month': month, 'income': income, 'bought': bought},
+      ],
     };

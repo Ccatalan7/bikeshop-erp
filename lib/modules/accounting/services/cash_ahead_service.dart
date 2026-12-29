@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/cash_ahead.dart';
+import '../models/purchase_month.dart';
 import 'cash_count_service.dart';
 
 /// Un pago que se anotó como ya hecho.
@@ -37,16 +38,13 @@ class CashAheadService {
     return ahead;
   }
 
-  /// Lo que se puede comprar. Quien no lleva la contabilidad recibe sólo la
-  /// cifra de la semana y hasta cuánto puede llegar un pedido
-  /// ([CashAhead.onlyBudget]).
-  Future<CashAhead> loadForBuying() async {
-    final ahead =
-        CashAhead.fromMap(await _supabase.rpc<Object?>('purchase_budget_v1'));
-    if (ahead == null) {
-      throw const FormatException('purchase_budget_v1 sin cuenta');
-    }
-    return ahead;
+  /// El presupuesto de compra del mes, para quien compra. Quien no lleva la
+  /// contabilidad recibe lo que queda y no de dónde sale ([PurchaseMonth.isOpen]).
+  /// Nulo si el taller todavía no tiene compras en tres meses.
+  Future<PurchaseMonth?> loadForBuying() async {
+    final raw = await _supabase.rpc<Object?>('purchase_budget_v1');
+    if (raw is! Map) throw const FormatException('purchase_budget_v1 sin mes');
+    return PurchaseMonth.fromMap(raw['month']);
   }
 
   /// Agrega un pago o lo cambia. El [PlannedBill.id] lo pone la app: un envío

@@ -91,10 +91,18 @@ const availableFundsAmountFields = [
   "bank",
   "cardsToArrive",
   "takenToBankNotArrived",
-  "weeklyPurchases",
-  "usualWeeklyPurchases",
-  "usualWeeklySales",
   "weeklyWages",
+  "monthIncome",
+  "monthIncomeExpected",
+  "monthBought",
+  "monthOrdered",
+] as const;
+/// El presupuesto del mes: van todos, o ninguno si el taller no tiene historia de compras.
+const purchaseBudgetFields = [
+  "purchaseShare",
+  "monthBudget",
+  "monthLeft",
+  "nextMonthBudget",
 ] as const;
 /// El estado de los libros: lo trae sólo la primera fila, el mes que corre.
 const businessResultBookFields = [
@@ -579,22 +587,22 @@ const toolContracts = {
     maxItems: 1,
   },
   check_available_funds: {
-    rpc: "assistant_available_funds_v1",
+    // v2 (2026-12-29): una compra se juzga con el presupuesto del mes, no con el saldo.
+    rpc: "assistant_available_funds_v2",
     parameters: (args: JsonObject) => ({ p_spend: args.spend }),
     fields: [
       ...availableFundsAmountFields,
+      ...purchaseBudgetFields,
       "cashCountedOn",
       "bankStatementThrough",
-      "through",
-      "shortBy",
+      "month",
+      "purchasesByMonth",
       "season",
       "coming",
       "notSeenPaid",
       "spend",
       "spendState",
       "spendLeaves",
-      "spendLeavesOn",
-      "weeklyPurchasesAfterSpend",
     ],
     maxItems: 1,
   },
@@ -3440,7 +3448,7 @@ const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>
   search_shop_manual: { body: 8 },
   read_chats: { messages: 30 },
   analyze_sales_period: { chartPoints: 60 },
-  check_available_funds: { season: 4, coming: 40, notSeenPaid: 40 },
+  check_available_funds: { season: 4, coming: 40, notSeenPaid: 40, purchasesByMonth: 13 },
 };
 
 function validateEnvelope(
@@ -4459,24 +4467,28 @@ function validateBusinessResult(result: AgentToolResultEnvelope): void {
   });
 }
 
-/// Lo que hay es la suma de sus partes, y una compra se juzga con su monto y no
-/// con otro: una cifra cruzada aquí la lee quien decide si comprar.
+/// Lo que hay es la suma de sus partes, lo que queda es lo que falta del presupuesto, y una compra se
+/// juzga con su monto y no con otro: una cifra cruzada aquí la lee quien decide si comprar.
 function validateAvailableFunds(result: AgentToolResultEnvelope, args: JsonObject): void {
   const item = result.items[0];
   const day = (field: string) => item[field] === null || dateString(item[field]);
-  const asked = args.spend !== null;
+  const amount = (field: string) => item[field] as number;
+  const budget = purchaseBudgetFields.map((field) => item[field]);
+  const planned = budget.every(finiteNumber);
+  const judged = args.spend !== null && planned;
   if (
     result.resultCount !== 1 || result.hasMore ||
     !availableFundsAmountFields.every((field) => finiteNumber(item[field])) ||
-    (item.cash as number) + (item.bank as number) + (item.cardsToArrive as number) !== item.total ||
-    !day("cashCountedOn") || !day("bankStatementThrough") || !dateString(item.through) ||
-    !(item.shortBy === null || finiteNumber(item.shortBy)) || item.spend !== args.spend ||
-    (asked
-      ? !["enough", "tight", "short"].includes(String(item.spendState)) ||
-        !finiteNumber(item.spendLeaves) || !dateString(item.spendLeavesOn) ||
-        (item.weeklyPurchasesAfterSpend !== null) !== (item.spendState === "enough")
-      : ["spendState", "spendLeaves", "spendLeavesOn", "weeklyPurchasesAfterSpend"]
-        .some((field) => item[field] !== null))
+    amount("cash") + amount("bank") + amount("cardsToArrive") !== item.total ||
+    !day("cashCountedOn") || !day("bankStatementThrough") ||
+    !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(String(item.month)) ||
+    !(planned || budget.every((value) => value === null)) || item.spend !== args.spend ||
+    (planned &&
+      amount("monthBudget") - amount("monthBought") - amount("monthOrdered") !== item.monthLeft) ||
+    (judged
+      ? item.spendLeaves !== amount("monthLeft") - (args.spend as number) ||
+        item.spendState !== (amount("spendLeaves") >= 0 ? "fits" : "over")
+      : item.spendState !== null || item.spendLeaves !== null)
   ) throw new Error("invalid available funds");
 }
 

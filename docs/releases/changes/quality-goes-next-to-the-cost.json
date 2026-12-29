@@ -30,7 +30,7 @@
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",
-      "sha256": "6813a606c1931a8c34d84a75f63d0ac6e0c31ed2449093ab2992e82b7f42dcab"
+      "sha256": "5ab3c976259e29a856b6ad4aba836a6b255046ffa4163eb907cde9394ae75ddd"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_service.dart",
@@ -50,7 +50,7 @@
     },
     {
       "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
-      "sha256": "797b5229ded851bb9bc9ffab9cc49e75f180592f6a9f04044ac27941eabb2e05"
+      "sha256": "85d82cc8708c31596669a82bfeaf4bdbb13b64d200e86ace511ae8f435a43a3b"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",

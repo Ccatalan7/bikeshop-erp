@@ -10,7 +10,7 @@
     "web"
   ],
   "module": "general",
-  "title": "Inicio: la franja de arriba ya no se corta",
+  "title": "Inicio: la franja ya no se corta",
   "summary": "Con el asistente abierto al lado y seis cifras por cobrar, «Esperando repuesto» todavía salía cortado. Ahora mide lo que dice antes de acomodarse.",
   "items": [
     "Si no cabe entera en una fila, «Por retirar» va arriba con su monto y las otras tres debajo."

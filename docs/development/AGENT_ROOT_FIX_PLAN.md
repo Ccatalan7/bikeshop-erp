@@ -3455,6 +3455,14 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-29 · **R-254: cuánto comprar salía del saldo y no de lo que el taller compra.** El dueño: «los datos del balance general no
+  son fiables… tienes que basarte en el registro histórico de compras y qué porcentaje representan estas del ingreso total mes a
+  mes». La cifra de «Disponible», de los pedidos y del asistente era lo más que se podía gastar por semana sin quedar bajo una semana
+  de sueldos: más del doble de lo que se compra, y dependía de una caja contada. → El presupuesto del mes es la parte del ingreso que
+  siempre se ha comprado, menos lo comprado y lo pedido (`20261230160000`, `20261230170000`;
+  [contrato](../architecture/cash-ahead-contract.md)). La proyección de seis semanas queda para lo suyo: avisar si falta plata.
+  **Una cifra que contesta otra pregunta no se arregla afinándola.** Se había probado contra el saldo, que era justo lo que no
+  servía; contra las compras de un año se habría visto el primer día.
 - 2026-12-29 · **R-253: el precio de un pedido no leía la medida escrita en él.** A «cambio de cadena 10 velocidades» le ponía
   ≈ $16.000, lo que cuesta la de 6 a 8, que es la más puesta; se cobró a $45.000. La medida salía sólo de la ficha de la bici, y casi
   ninguna la tiene. → La del pedido manda (`20261230150000`), y sin un producto de esa medida no se dice precio. Cambió 3 de 585

@@ -147,10 +147,7 @@ void main() {
       service.needs[1]['worth'] = 0.75;
       service.needs[2]['worth'] = 0.14;
     }
-    cash = FakeCashAheadService()
-      ..raw['budget'] = 6000
-      ..raw['cushion'] = 2000;
-    ((cash.raw['weeks'] as List).last as Map)['balance'] = 24000;
+    cash = FakeCashAheadService()..raw['month'] = purchaseMonthRaw(left: 24000);
     controller = StockNeedsController(service: service, parts: parts);
     addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(
@@ -193,8 +190,9 @@ void main() {
             size: size, brightness: brightness, textScale: scale);
         expect(service.detailLoads, 0);
         expect(cash.reads, 1);
-        final cut =
-            tester.getTopLeft(find.textContaining('Hasta aquí alcanza')).dy;
+        final cut = tester
+            .getTopLeft(find.textContaining('Hasta aquí cabe en diciembre'))
+            .dy;
         expect(cut, greaterThan(tester.getTopLeft(row('camara:27.5:auto')).dy));
         expect(cut, lessThan(tester.getTopLeft(row('camara:29:francesa')).dy));
         await open(tester);
@@ -215,26 +213,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(service.detailLoads, 1);
         expect(cash.reads, 1);
-        expect(find.textContaining('Hasta aquí alcanza'), findsNothing);
+        expect(
+            find.textContaining('Hasta aquí cabe en diciembre'), findsNothing);
       });
     }
   }
 
-  testWidgets(
-      'el corte y el panel dan la misma respuesta, aunque el presupuesto semanal sea otro',
-      (tester) async {
+  testWidgets('el corte y el panel dan la misma respuesta', (tester) async {
     await pump(tester);
-    for (final (balance, state, cut) in [
-      (247000, 'Alcanza', false),
-      (34510, 'Justo', false),
-      (34509, 'No alcanza', true),
+    for (final (left, state, cut) in [
+      (247000, 'Cabe', false),
+      (34510, 'Cabe', false),
+      (34509, 'Se pasa', true),
     ]) {
-      ((cash.raw['weeks'] as List).last as Map)['balance'] = balance;
+      cash.raw['month'] = purchaseMonthRaw(left: left);
       CashCountService.changes.value++;
       await tester.pumpAndSettle();
       expect(
           find.textContaining('$state · ', findRichText: true), findsOneWidget);
-      final line = find.text('Hasta aquí alcanza');
+      final line = find.text('Hasta aquí cabe en diciembre');
       expect(line, cut ? findsOneWidget : findsNothing);
       if (cut) {
         expect(tester.getTopLeft(line).dy,
@@ -253,7 +250,7 @@ void main() {
     service.needs[1]['rhythm'] = 'sometimes';
     await controller.load();
     await tester.pumpAndSettle();
-    final line = find.text('Hasta aquí alcanza');
+    final line = find.text('Hasta aquí cabe en diciembre');
     expect(line, findsNothing);
     await tester.tap(find.text('A veces'));
     await tester.pumpAndSettle();
@@ -269,7 +266,7 @@ void main() {
     expect(line, findsOneWidget);
   });
 
-  testWidgets('en Justo la reposición oportunista dice De paso, excepto a ojo',
+  testWidgets('la reposición oportunista dice De paso, excepto a ojo',
       (tester) async {
     await pump(tester);
     service.needs.first
@@ -290,17 +287,17 @@ void main() {
     expect(metric('De paso'), findsNothing);
   });
 
-  testWidgets('sin acceso a caja desaparecen tanto el saldo como la línea',
+  testWidgets('quien no compra no ve el presupuesto ni la línea',
       (tester) async {
     await pump(tester);
     expect(find.byKey(const ValueKey('purchase-budget')), findsOneWidget);
     cash.loadFailure =
-        const PostgrestException(message: 'cash_ahead_forbidden');
+        const PostgrestException(message: 'purchase_budget_forbidden');
     CashCountService.changes.value++;
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hasta aquí alcanza'), findsNothing);
+    expect(find.textContaining('Hasta aquí cabe en diciembre'), findsNothing);
     expect(find.byKey(const ValueKey('purchase-budget')), findsNothing);
-    expect(find.textContaining(r'$6.000'), findsNothing);
+    expect(find.textContaining(r'$24.000'), findsNothing);
   });
 
   testWidgets(
@@ -317,7 +314,7 @@ void main() {
     };
     await controller.load();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hasta aquí alcanza'), findsNothing);
+    expect(find.textContaining('Hasta aquí cabe en diciembre'), findsNothing);
     await open(tester);
     expect(find.text('Sin ficha técnica · Producto de prueba'), findsOneWidget);
     expect(find.textContaining('No calza'), findsNothing);
@@ -327,7 +324,7 @@ void main() {
       (tester) async {
     await pump(tester, enabled: false);
     expect(find.text('Eventos'), findsNothing);
-    expect(find.textContaining('Hasta aquí alcanza'), findsNothing);
+    expect(find.textContaining('Hasta aquí cabe en diciembre'), findsNothing);
     await open(tester);
     expect(service.detailLoads, 0);
     expect(find.text('Sirven para lo mismo'), findsOneWidget);

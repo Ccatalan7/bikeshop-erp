@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/accounting/models/cash_ahead.dart';
 import 'package:vinabike_erp/modules/accounting/models/cash_ahead_copy.dart';
+import 'package:vinabike_erp/modules/accounting/models/purchase_month.dart';
 import 'package:vinabike_erp/modules/accounting/services/cash_ahead_service.dart';
 
 import '../support/fake_cash_ahead_service.dart';
@@ -13,60 +14,73 @@ void main() {
   final today = DateTime.utc(2026, 12, 17);
   DateTime day(int year, int month, int day) => DateTime.utc(year, month, day);
 
-  group('lo que queda', () {
-    test('cada semana resta lo que se compra hasta entonces', () {
-      // $41.000 a la semana: 4, 11, 18 y 25 días.
-      expect(ahead.leftByWeek(), [555571, 884571, 1243571, 100571]);
+  group('el presupuesto del mes', () {
+    final plan = ahead.plan!;
+
+    test('lo que queda es el presupuesto menos lo comprado y lo pedido', () {
+      expect(plan.budget! - plan.bought - plan.ordered, plan.left);
+      expect(purchaseLeftLabel(plan), 'Para comprar en diciembre');
+      expect(purchaseBudgetFacts(plan).join(' · '),
+          r'de $675.000 · comprado $230.000 · pedido $97.000');
     });
 
-    test('una compra de hoy reemplaza las de esta semana', () {
-      final outcome = ahead.spendOutcome(50000)!;
-      expect(outcome.state, SpendState.enough);
-      expect(outcome.perWeek, 32000);
-      expect(ahead.leftByWeek(spend: 50000), [529000, 867000, 1235000, 101000]);
-    });
-
-    test('comprar poco no sube lo que queda por semana', () {
-      expect(ahead.spendOutcome(1000)!.perWeek, lessThanOrEqualTo(41000));
-    });
-
-    test('justo si baja de una semana de sueldos, y no alcanza bajo cero', () {
-      final tight = ahead.spendOutcome(200000)!;
-      expect(tight.state, SpendState.tight);
-      expect(tight.left, 47000);
-      expect(tight.week.to, day(2027, 1, 10));
-      final short = ahead.spendOutcome(300000)!;
-      expect(short.state, SpendState.short);
-      expect(short.left, -53000);
-    });
-
-    test('sin monto no dice nada', () {
-      expect(ahead.spendOutcome(0), isNull);
-    });
-
-    // La base contesta lo mismo al asistente (`cash_ahead_spend_internal`): estos
-    // casos y estas respuestas están también en
-    // `supabase/tests/assistant_available_funds.sql`. Se cambian juntos.
-    test('la misma cuenta que hace la base', () {
+    test('una compra cabe hasta el último peso', () {
       String said(int amount) {
-        final outcome = ahead.spendOutcome(amount)!;
-        final enough = outcome.state == SpendState.enough;
-        return '$amount: ${outcome.state.name} ${outcome.left} '
-            '${outcome.week.to.toIso8601String().substring(0, 10)}'
-            '${enough ? ' ${outcome.perWeek}' : ''}';
+        final label = purchaseFitLabel(plan, amount, today: today);
+        return '${label.state} · ${label.detail}';
       }
 
-      expect([
-        for (final amount in [1000, 50000, 147000, 147001, 247000, 247001])
-          said(amount),
-      ], [
-        '1000: enough 246000 2027-01-10 41000',
-        '50000: enough 197000 2027-01-10 32000',
-        '147000: enough 100000 2027-01-10 0',
-        '147001: tight 99999 2027-01-10',
-        '247000: tight 0 2027-01-10',
-        '247001: short -1 2027-01-10',
-      ]);
+      expect(said(118431), r'Cabe · quedan $230.000 para diciembre');
+      expect(said(348000), r'Cabe · quedan $0 para diciembre');
+      expect(plan.fits(348001), isFalse);
+      expect(said(400000), r'Se pasa · $52.000 sobre el presupuesto');
+    });
+
+    test('en los últimos días dice con cuánto parte el otro mes', () {
+      expect(
+        purchaseFitLabel(plan, 400000, today: day(2026, 12, 29)).detail,
+        r'$52.000 sobre el presupuesto · enero parte con $650.000',
+      );
+      expect(
+        purchaseFitLabel(plan, 700000, today: day(2026, 12, 29)).detail,
+        r'$352.000 sobre el presupuesto',
+        reason: 'tampoco cabe en enero',
+      );
+    });
+
+    test('lo que ya se pasó no es plata para comprar', () {
+      final over = PurchaseMonth.fromMap(purchaseMonthRaw(left: -30000))!;
+      expect(purchaseLeftLabel(over), 'Pasado en diciembre');
+      expect(purchaseFitLabel(over, 1000, today: today).detail,
+          r'$31.000 sobre el presupuesto');
+    });
+
+    test('cada mes contra su parte de lo que entró', () {
+      final november = plan.turns[11];
+      expect(plan.budgetOf(november), 625000);
+      expect(november.percent, 35);
+      expect(purchaseTurnFacts(november, plan).join(' · '),
+          r'35 % de $2.500.000 que entraron');
+      // El que corre cuenta lo que falta por entrar, y lo pedido.
+      expect(plan.budgetOf(plan.turns.last), 675000);
+      expect(plan.spentIn(plan.turns.last), 327000);
+      expect(purchaseTurnFacts(plan.turns.last, plan).join(' · '),
+          r'16 % de $1.400.000 que van · pedido $97.000');
+      expect(
+          purchaseMonthName(plan.turns.first.month, plan), 'diciembre de 2025');
+    });
+
+    test('quien compra sin contabilidad recibe lo que queda, y no la parte',
+        () {
+      final buyer = PurchaseMonth.fromMap({
+        'month': '2026-12-01',
+        'left': 348000,
+        'bought': 230000,
+        'ordered': 97000,
+      })!;
+      expect(buyer.isOpen, isFalse);
+      expect(buyer.fits(348000), isTrue);
+      expect(PurchaseMonth.fromMap(null), isNull);
     });
   });
 
@@ -143,9 +157,6 @@ void main() {
       expect(aheadWhen(day(2026, 12, 20), today: today), 'domingo 20');
       expect(aheadWhen(day(2027, 1, 16), today: today), '16 de enero');
       expect(aheadDay(day(2027, 7, 31), today: today), '31 de julio de 2027');
-      expect(aheadWeekTitle(ahead.weeks[1]), 'Del 21 al 27 de diciembre');
-      expect(
-          aheadWeekTitle(ahead.weeks[2]), 'Del 28 de diciembre al 3 de enero');
     });
 
     test('las etiquetas de las barras, siempre en miles', () {
@@ -205,27 +216,6 @@ void main() {
         ], today: today),
         ['Cada lunes', 'promedio de seis semanas'],
       );
-    });
-
-    test('cómo queda una compra', () {
-      String said(int amount) {
-        final label =
-            aheadSpendLabel(ahead.spendOutcome(amount)!, today: today);
-        return '${label.state} · ${label.detail}';
-      }
-
-      // Hasta el domingo tocan $23.000: lo que cabe ahí no baja lo que viene.
-      expect(said(10000), r'Alcanza · quedan $13.000 esta semana');
-      expect(said(50000), r'Alcanza · $32.000 a la semana desde el lunes');
-      expect(said(200000), r'Justo · al 10 de enero quedan $47.000');
-      expect(said(300000), r'No alcanza · al 10 de enero faltan $53.000');
-      // Lo que va a quedar es una proyección: en miles.
-      expect(said(200109), r'Justo · al 10 de enero quedan $47.000');
-    });
-
-    test('la temporada, sólo si cambia', () {
-      expect(aheadSeason(ahead.weeks), 'Enero vende 20 % menos');
-      expect(aheadSeason(ahead.weeks.take(3).toList()), isNull);
     });
   });
 

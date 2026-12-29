@@ -272,37 +272,32 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('si alcanza, con las barras de Disponible', (tester) async {
+  testWidgets('si cabe, con los meses de Disponible', (tester) async {
     final service = FakeCashAheadService();
     final piece = AIAssistantFundsPiece(amount: 50000, service: service);
     await pump(tester, piece);
     await tester.pumpAndSettle();
 
-    expect(find.text('Para comprar a la semana'), findsOneWidget);
-    expect(find.text(r'$41.000'), findsOneWidget);
+    expect(find.text('Para comprar en diciembre'), findsOneWidget);
+    expect(find.text(r'$348.000'), findsOneWidget);
     expect(find.text('Una compra de'), findsOneWidget);
     expect(find.text(r'$50.000'), findsOneWidget);
-    expect(find.textContaining(r'$32.000 a la semana desde el lunes'),
-        findsOneWidget);
-    expect(find.text(r'Con la compra de $50.000 y $32.000 por semana'),
+    expect(find.textContaining(r'Cabe · quedan $298.000', findRichText: true),
         findsOneWidget);
 
-    // Una barra dice de qué sale, y se cierra al tocarla de nuevo.
-    final week = find.byKey(const ValueKey('ahead-week-20 dic'));
-    await tester.tap(week);
+    // Un mes dice lo suyo.
+    await tester.tap(find.byKey(const ValueKey('purchase-month-2026-11')));
     await tester.pumpAndSettle();
-    expect(find.text('Al empezar'), findsOneWidget);
-    expect(find.text('Compras'), findsOneWidget);
-    await tester.tap(week);
-    await tester.pumpAndSettle();
-    expect(find.text('Al empezar'), findsNothing);
+    expect(find.text(r'$875.000 en noviembre'), findsOneWidget);
     expect(find.text('Ver todo en Disponible'), findsOneWidget);
 
     // Lo que se anota en otra parte se ve aquí.
-    service.raw = cashAheadRaw()..['budget'] = 38000;
+    service.raw['month'] = purchaseMonthRaw(left: 38000);
     CashCountService.changes.value++;
     await tester.pumpAndSettle();
     expect(find.text(r'$38.000'), findsOneWidget);
+    expect(find.textContaining(r'Se pasa · $12.000', findRichText: true),
+        findsOneWidget);
   });
 
   testWidgets('sin una compra dice cuánto queda, y si no carga se reintenta',
@@ -315,17 +310,14 @@ void main() {
     service.loadFailure = null;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text('Para comprar a la semana'), findsOneWidget);
+    expect(find.text('Para comprar en diciembre'), findsOneWidget);
     expect(find.text('Una compra de'), findsNothing);
-    expect(find.text(r'Comprando $41.000 por semana'), findsOneWidget);
 
-    service.raw = cashAheadRaw()
-      ..['budget'] = 0
-      ..['short'] = 60000;
+    service.raw.remove('month');
     CashCountService.changes.value++;
     await tester.pumpAndSettle();
-    expect(find.text('Falta, sin comprar nada'), findsOneWidget);
-    expect(find.text(r'$60.000'), findsOneWidget);
+    expect(find.textContaining('Para comprar'), findsNothing);
+    expect(find.text('Ver todo en Disponible'), findsOneWidget);
   });
 
   testWidgets('lo disponible cabe en el teléfono, con letra grande y en oscuro',
@@ -335,7 +327,7 @@ void main() {
         tester,
         AIAssistantFundsPiece(
           key: ValueKey('$width-$scale'),
-          amount: 300000,
+          amount: 400000,
           service: FakeCashAheadService(),
         ),
         width: width,
@@ -344,7 +336,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$width × $scale');
-      expect(find.textContaining('No alcanza'), findsOneWidget);
+      expect(
+          find.textContaining('Se pasa', findRichText: true), findsOneWidget);
     }
   });
 

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "the-budget-comes-from-the-record",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "El presupuesto de compra sale del historial",
+  "summary": "Cada mes se puede comprar la parte de lo que entra que el taller siempre ha comprado, menos lo ya comprado y lo pedido. Antes salía del saldo de banco y caja, por semana, y daba mucho más.",
+  "items": [
+    "Cada pedido dice si cabe en lo que queda del mes; pasarse avisa y no impide pedir. En Disponible está lo comprado cada mes contra su presupuesto."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "4ee43f709f2e13b21cd9e9e410bdb421210bb2e609d824717dd649793802bf3e"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "f197c8911b3b9e18184afe32e9fb4cdf4dbb0c0df5f23c6fae4913278d344a07"
+    },
+    {
+      "path": "lib/modules/accounting/models/purchase_month.dart",
+      "sha256": "dce1d4df75f0d9aff73723dfb296b6909e273f12f225260b5970cda0208222b8"
+    },
+    {
+      "path": "lib/modules/accounting/services/cash_ahead_service.dart",
+      "sha256": "2e3f40de478573c3996ecf9e723632513367e59b996d4cb450c9acaac59bca14"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_bars.dart",
+      "sha256": "c38594d9e602414bb54c73b301ad95f89fb2fa59cbaacf4a7b9c2d5b349df26f"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_view.dart",
+      "sha256": "8b81698f4acbee415d43f6f79ebabdbf3e7ebf414acaee9747a2be24bef32159"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "d1b20588779f3c8a8627bb0da8c667abd7e45025d18853e88baf9e901bd10262"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_month_bars.dart",
+      "sha256": "25eb1f92358f60c2a7bb0bc0aab992a42630491c9e73d1808427f98dab76e942"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "2b5e5c8c10bb645d4134a19d6b211d8436796ba7626511c01c1294402cda3340"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "5ab3c976259e29a856b6ad4aba836a6b255046ffa4163eb907cde9394ae75ddd"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "85d82cc8708c31596669a82bfeaf4bdbb13b64d200e86ace511ae8f435a43a3b"
+    }
+  ]
+}

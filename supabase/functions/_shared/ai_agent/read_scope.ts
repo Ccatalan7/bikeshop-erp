@@ -79,7 +79,7 @@ const coverage = {
   cut_business:
     "Total de todo el filtro. El desglose puede agruparse o cortarse. Revisa grupos restantes y período efectivo.",
   check_available_funds:
-    "Proyección desde hoy hasta el domingo de la quinta semana siguiente. Banco de transferencias y tarjetas recientes. Hasta 40 posiciones de vencimientos compartidas entre listas. Lo no visto pagar se muestra aparte. Faltante y remanente al millar.",
+    "El presupuesto es del mes que corre: compras entre cobros de los meses cerrados y completos de los últimos doce, por lo que entra este mes, menos lo comprado y lo pedido sin factura. No mira el saldo. Lo que viene por pagar, desde hoy hasta el domingo de la quinta semana siguiente. Banco de transferencias y tarjetas recientes. Hasta 40 posiciones de vencimientos compartidas entre listas. Lo no visto pagar se muestra aparte.",
   analyze_cash_and_receivables:
     "Sin borradores ni anuladas. receivablesTotal y openInvoiceCount cubren toda la deuda asentada con saldo positivo reconstruido con pagos, notas de crédito y devoluciones. Vencidas antes de hoy. El horizonte clasifica desde hoy hasta la fecha indicada inclusive. El límite recorta el detalle, primero vencidas. Por cobrar en Facturas sin filtros usa saldos guardados positivos (invoiceListBalance) e incluye sentBalance de enviadas sin confirmar. Muestra ese grupo aparte aunque receivablesSourceStatus sea verifiedEmpty. No sumes estos saldos entre sí.",
   analyze_sales_period:

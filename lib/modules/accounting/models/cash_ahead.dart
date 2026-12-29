@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-// Cuánto hay, qué viene y cuánto queda para comprar (`cash_ahead_v1`,
-// 20261218010000). La base dice lo que queda cada semana sin comprar nada; aquí
-// se resta lo que se compre. Qué dice la pantalla lo pone `cash_ahead_copy.dart`.
+import 'purchase_month.dart';
+
+// Cuánto queda para comprar este mes, cuánto hay y qué viene (`cash_ahead_v1`,
+// 20261218010000). Cuánto comprar sale del registro de compras y no del saldo
+// ([PurchaseMonth]). Qué dice la pantalla lo pone `cash_ahead_copy.dart`.
 //
 // Todas las fechas son días del taller, sin hora.
 
@@ -148,55 +150,6 @@ class CashBill {
   }
 }
 
-/// Una semana, sin comprar nada.
-@immutable
-class CashWeek {
-  const CashWeek({
-    required this.from,
-    required this.to,
-    required this.income,
-    required this.others,
-    required this.bills,
-    required this.balance,
-    this.season = 0,
-  });
-
-  final DateTime from;
-  final DateTime to;
-  final int income;
-
-  /// Los gastos chicos de siempre.
-  final int others;
-
-  /// Lo que vence esa semana.
-  final int bills;
-
-  /// Lo que hay al terminarla.
-  final int balance;
-
-  /// Cuánto más o menos se vende que ahora, en %, como el año pasado.
-  final int season;
-
-  bool contains(DateTime day) => !day.isBefore(from) && !day.isAfter(to);
-
-  static CashWeek? fromMap(Object? raw) {
-    if (raw is! Map) return null;
-    final from = _day(raw['from']);
-    final to = _day(raw['to']);
-    final balance = _integer(raw['balance']);
-    if (from == null || to == null || balance == null) return null;
-    return CashWeek(
-      from: from,
-      to: to,
-      income: _integer(raw['income']) ?? 0,
-      others: _integer(raw['others']) ?? 0,
-      bills: _integer(raw['bills']) ?? 0,
-      balance: balance,
-      season: _integer(raw['season']) ?? 0,
-    );
-  }
-}
-
 /// Un pago agregado a mano, para cambiarlo.
 @immutable
 class PlannedBill {
@@ -272,47 +225,6 @@ enum BillSource {
   final String label;
 }
 
-/// Cómo queda una compra hecha hoy.
-enum SpendState {
-  /// Alcanza y sigue quedando una semana de sueldos.
-  enough,
-
-  /// Alcanza, pero en alguna semana queda menos que eso.
-  tight,
-
-  /// En alguna semana falta.
-  short,
-}
-
-@immutable
-class SpendOutcome {
-  const SpendOutcome({
-    required this.state,
-    required this.left,
-    required this.week,
-    this.perWeek = 0,
-    this.thisWeek = 0,
-    this.upTo,
-  });
-
-  final SpendState state;
-
-  /// Lo que queda en la semana más justa; bajo cero, lo que falta.
-  final int left;
-  final CashWeek week;
-
-  /// Lo que se puede comprar por semana desde el lunes.
-  final int perWeek;
-
-  /// Lo que todavía se puede comprar esta semana. Cero si la compra se llevó
-  /// más de lo que le tocaba.
-  final int thisWeek;
-
-  /// Hasta cuánto puede llegar un pedido, para quien compra sin llevar la
-  /// contabilidad: se le dice el tope y no cuánto falta.
-  final int? upTo;
-}
-
 /// La cuenta entera.
 @immutable
 class CashAhead {
@@ -320,41 +232,33 @@ class CashAhead {
     required this.today,
     required this.funds,
     required this.total,
-    required this.cushion,
     required this.bills,
-    required this.weeks,
-    required this.budget,
+    this.plan,
     this.short,
+    this.tight,
     this.usualIncome = 0,
-    this.usualPurchases = 0,
     this.planned = const [],
-    this.onlyBudget = false,
   });
 
   final DateTime today;
   final CashFunds funds;
   final int total;
 
-  /// Una semana de sueldos: bajo eso no se compra.
-  final int cushion;
-
   /// Por fecha.
   final List<CashBill> bills;
-  final List<CashWeek> weeks;
 
-  /// Lo que se puede comprar por semana.
-  final int budget;
+  /// El presupuesto de compra del mes. Nulo si el taller no tiene todavía compras
+  /// en tres meses.
+  final PurchaseMonth? plan;
 
-  /// Cuánto falta en la semana más justa sin comprar nada.
+  /// Cuánto falta para pagar lo que viene y guardar una semana de sueldos, con lo
+  /// que hay y lo que entra, sin comprar nada.
   final int? short;
-  final int usualIncome;
-  final int usualPurchases;
-  final List<PlannedBill> planned;
 
-  /// Lo que recibe quien compra sin llevar la contabilidad
-  /// (`purchase_budget_v1`): cuánto a la semana y, en la única semana de
-  /// [weeks], hasta cuánto puede llegar un pedido. Sin plata, pagos ni sueldos.
-  final bool onlyBudget;
+  /// La semana más justa.
+  final DateTime? tight;
+  final int usualIncome;
+  final List<PlannedBill> planned;
 
   /// Por fecha y, en el mismo día, el más grande primero.
   List<CashBill> get coming => [
@@ -370,72 +274,10 @@ class CashAhead {
           if (bill.unclear) bill,
       ];
 
-  /// Sin ventas ni plata registrada no hay cuenta que mostrar.
-  bool get isEmpty =>
-      !onlyBudget && total == 0 && usualIncome == 0 && bills.isEmpty;
-
-  static int _days(DateTime from, DateTime to) =>
-      to.difference(from).inDays + 1;
-
-  /// Cuánto se compra en total hasta terminar [week], comprando [perWeek]. Con
-  /// una compra hoy, esta semana no se compra nada más.
-  int purchasesUntil(CashWeek week, {int spend = 0, required int perWeek}) {
-    final from =
-        spend > 0 ? weeks.first.to.add(const Duration(days: 1)) : today;
-    final days = _days(from, week.to);
-    return spend + (days <= 0 ? 0 : (perWeek * days / 7).round());
-  }
-
-  /// Lo que queda al final de cada semana comprando lo que se puede.
-  List<int> leftByWeek({int spend = 0}) {
-    final perWeek = spend > 0 ? (spendOutcome(spend)?.perWeek ?? 0) : budget;
-    return [
-      for (final week in weeks)
-        week.balance - purchasesUntil(week, spend: spend, perWeek: perWeek),
-    ];
-  }
-
-  /// Cómo queda el taller con una compra de [amount] hoy.
-  SpendOutcome? spendOutcome(int amount) {
-    if (amount <= 0 || weeks.isEmpty) return null;
-    var tightest = weeks.first;
-    for (final week in weeks) {
-      if (week.balance < tightest.balance) tightest = week;
-    }
-    final left = tightest.balance - amount;
-    if (left < cushion) {
-      return SpendOutcome(
-        state: left < 0 ? SpendState.short : SpendState.tight,
-        left: left,
-        week: tightest,
-        upTo: onlyBudget ? tightest.balance : null,
-      );
-    }
-    // Desde el lunes. Una compra chica deja esta semana con algo por gastar, pero
-    // comprar no sube lo que queda.
-    final monday = weeks.first.to.add(const Duration(days: 1));
-    num perWeek = budget;
-    for (final week in weeks.skip(1)) {
-      final each =
-          (week.balance - amount - cushion) * 7 / _days(monday, week.to);
-      if (each < perWeek) perWeek = each;
-    }
-    final rest = budget * _days(today, weeks.first.to) / 7 - amount;
-    return SpendOutcome(
-      state: SpendState.enough,
-      left: left,
-      week: tightest,
-      perWeek: (perWeek / 1000).floor() * 1000,
-      thisWeek: rest > 0 ? (rest / 1000).floor() * 1000 : 0,
-      upTo: onlyBudget ? tightest.balance : null,
-    );
-  }
-
   static CashAhead? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final today = _day(raw['today']);
-    final onlyBudget = raw['only_budget'] == true;
-    final total = onlyBudget ? 0 : _integer(raw['total']);
+    final total = _integer(raw['total']);
     if (today == null || total == null) return null;
     List<T> list<T>(Object? value, T? Function(Object?) read) => [
           if (value is List)
@@ -447,15 +289,12 @@ class CashAhead {
       today: today,
       funds: CashFunds.fromMap(raw['funds']),
       total: total,
-      cushion: _integer(raw['cushion']) ?? 0,
       bills: list(raw['bills'], CashBill.fromMap),
-      weeks: list(raw['weeks'], CashWeek.fromMap),
-      budget: _integer(raw['budget']) ?? 0,
+      plan: PurchaseMonth.fromMap(raw['month']),
       short: _integer(raw['short']),
+      tight: _day(raw['tight']),
       usualIncome: _integer(normal['income']) ?? 0,
-      usualPurchases: _integer(normal['purchases']) ?? 0,
       planned: list(raw['planned'], PlannedBill.fromMap),
-      onlyBudget: onlyBudget,
     );
   }
 }

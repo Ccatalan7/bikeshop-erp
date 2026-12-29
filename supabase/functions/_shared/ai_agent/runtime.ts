@@ -2880,7 +2880,7 @@ function buildSystemInstruction(
     " lo vendido y también lo cobrado, a la misma altura. El promedio por factura es la venta" +
     " promedio, no lo que deja. No cuentes dos veces la misma plata. Al decir qué es lo que más" +
     " se vende, di si es en unidades o en plata: suelen ser cosas distintas. Cuánta plata hay," +
-    " qué viene por pagar y si alcanza para una compra los dice check_available_funds: no los" +
+    " qué viene por pagar y cuánto queda para comprar este mes los dice check_available_funds: no los" +
     " saques de otro saldo ni los sumes tú.";
   base += " Para los primeros N aplica sort, limit y selectionMode=top_n. Para disponibilidad" +
     " di si hay y cuántas unidades quedan según inventoryCoverage.units. inStock ya incluye" +

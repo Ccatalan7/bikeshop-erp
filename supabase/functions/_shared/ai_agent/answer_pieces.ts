@@ -142,11 +142,11 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " bloque únicamente `todo` para abrirlo por proveedor.";
   }
   if (pieces.has("disponible")) {
-    rule += " Con check_available_funds la app muestra debajo cuánto queda para comprar, lo que" +
-      " queda cada semana y si alcanza: no lo copies ni pongas un dibujo o un simulador de lo" +
-      " mismo. Contesta corto: primero lo que preguntaron, en una frase; después, qué pago o qué" +
-      " semana lo aprieta y, si lo hay, qué no aparece pagado. Varios pagos van en una lista, uno" +
-      " por línea, con su fecha y su monto.";
+    rule += " Con check_available_funds la app muestra debajo cuánto queda para comprar este mes," +
+      " lo comprado cada mes y si cabe: no lo copies ni pongas un dibujo o un simulador de lo" +
+      " mismo. Contesta corto: primero lo que preguntaron, en una frase; después, lo que lo" +
+      " explica y, si lo hay, qué no aparece pagado. Varios pagos van en una lista, uno por" +
+      " línea, con su fecha y su monto.";
   }
   return rule;
 }

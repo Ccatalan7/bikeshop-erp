@@ -1,4 +1,4 @@
-# Disponible: cuánto hay, qué viene y cuánto queda para comprar
+# Disponible: cuánto queda para comprar, cuánto hay y qué viene
 
 Desde el 2026-12-17. La base es `20261218010000_what_is_left_to_buy.sql`; la
 página, Contabilidad › «Disponible» (`/accounting/available`). Las pantallas
@@ -10,8 +10,9 @@ Se compraba mirando el saldo del banco de ese día. El IVA que vence el 20, el
 arriendo de mitad de mes y los sueldos del lunes no estaban a la vista en
 ninguna parte, y un impuesto sin pagar sólo se notaba cuando faltaba.
 
-La página contesta tres cosas: cuánto hay, qué pagos vienen y cuánto se puede
-gastar en mercadería cada semana. «Una compra de $…» dice si alcanza.
+La página contesta tres cosas: cuánto se puede comprar este mes, cuánto hay y qué pagos
+vienen. «Una compra de $…» dice si cabe. Son dos cuentas aparte: cuánto comprar sale del
+registro de compras; cuánta plata hay, de la caja, la cartola y las tarjetas.
 
 ## Cuánto hay (`funds_now_internal`)
 
@@ -57,10 +58,48 @@ Un solo cálculo para esta página, «Hoy» y el F29 (`vat_months_internal`):
   días; si no calza, del que más se parece; y de todos los que se debían sólo
   cuando el monto se parece más al total que a uno solo.
 
-## Cuánto queda para comprar (`cash_ahead_internal`)
+## Cuánto queda para comprar (`purchase_month_internal`, 2026-12-29)
 
-Se proyectan seis semanas. Al saldo se le suma lo que entra y se le restan los
-demás gastos y lo que viene; la compra no se resta, porque es lo que se busca.
+El dueño: «para hacer los presupuestos tienes que basarte en… el registro histórico de
+compras y qué porcentaje representan estas del ingreso total mes a mes. Si ingresan 3
+millones puede ser que se compre 1; si el ingreso es la mitad, se compra la mitad… Hay que
+ir viendo mes a mes con el movimiento de ese mismo mes». `20261230160000`.
+
+Hasta ese día salía del saldo: lo más que se podía gastar por semana sin quedar bajo una
+semana de sueldos. Contestaba cuánta plata hay, no cuánto conviene comprar, y daba más del
+doble de lo que el taller compra. Además depende de una caja contada y una cartola al día.
+
+1. **La parte** (`share`) es compras entre cobros, sumados, de los meses cerrados y completos
+   de los últimos doce. Un mes con ventas en menos del 70 % de sus días abiertos no cuenta.
+   Con compras en menos de tres meses no hay presupuesto y no se inventa uno.
+   `company_settings.purchase_share` la fija a mano, en porcentaje.
+2. **El presupuesto del mes** es esa parte de lo que entra ese mes: lo que ya entró más lo que
+   falta, con el ritmo por hora abierta de ocho semanas y la temporada (abajo). El primer día
+   del mes la proyección erra cerca de 20 %; al octavo, 11 %; al 22, 8 %.
+3. **Lo que queda** resta lo comprado —facturas de compra confirmadas, por su fecha, menos
+   notas de crédito— y lo pedido sin factura (`purchases_on_order_internal`): pedidos leídos
+   del correo o del portal, lo que cotizó un proveedor por el chat a lo que se le pidió y lo
+   pedido sin respuesta, a lo que costó la última vez. Un pedido cuenta una vez, hasta que se
+   ingresa su factura o alguien lo cierra.
+4. **Pasarse avisa y no impide pedir.** «Se pasa», no «No alcanza»: no dice si hay plata.
+5. **Sin arrastre de un mes al otro.** Lo que se propone pedir ya descuenta el stock que hay:
+   comprar de más en noviembre ya baja lo de diciembre. Probado con las 61 compras de 2026,
+   el mes solo habría avisado en 9; arrastrando los dos meses anteriores, en 23.
+
+**La relación es pareja por trimestre, no por mes.** Los pedidos son grandes y a cada
+proveedor se le compra cada 40 días, así que un mes suelto salta; por trimestre se mueve
+poco. Tiene sentido: la parte que se compra es casi la misma que cuesta lo que se vende, o
+sea, se repone. Es la idea del
+[open-to-buy](https://www.shopify.com/blog/open-to-buy-plans) de las tiendas, con el stock
+final igual al inicial.
+
+A quien compra sin llevar la contabilidad le llega lo que queda y lo comprado, no la parte ni
+el presupuesto: con ellos se saca cuánto entra.
+
+### La plata, semana a semana (`cash_ahead_internal`)
+
+Se proyectan seis semanas para saber si lo que hay y lo que entra cubre lo que viene. No
+decide una compra. La app muestra sólo si falta (`short`).
 
 1. **Lo que entra** es el promedio por hora abierta de ocho semanas completas:
    una semana con feriado no baja la cifra. La tarjeta, menos su comisión.
@@ -70,16 +109,9 @@ demás gastos y lo que viene; la compra no se resta, porque es lo que se busca.
    menos del 70 % de los días abiertos), todos valen lo mismo.
 3. **Los demás gastos** son los de trece semanas, sin sueldos ni lo que ya está en
    lo que viene.
-4. **Lo que queda para comprar por semana** es, entre todas las semanas, el menor
-   de `(saldo de esa semana − una semana de sueldos) × 7 / días que faltan`. Manda
-   la semana más justa, y se redondea hacia abajo a mil.
-5. `short` dice cuánto falta cuando ni sin comprar se llega.
-6. **Una compra se resta de esta semana.** Si cabe en lo que le toca hasta el domingo,
-   dice cuánto queda («quedan $274.000 esta semana») y las que vienen no bajan; si se
-   lleva más, dice cuánto hay por semana desde el lunes. Hasta el 2026-12-28 repetía la
-   cifra semanal en los dos casos y parecía que la compra no se hubiera restado.
-
-Es una semana de sueldos y no más a propósito: es lo único que no puede esperar.
+4. `short` dice cuánto falta, en la semana más justa (`tight`), para pagar lo que viene y
+   guardar una semana de sueldos sin comprar nada. Es una semana y no más a propósito: es lo
+   único que no puede esperar.
 
 ### Los sueldos (2026-12-19)
 
@@ -103,16 +135,11 @@ asistente sabía de las nóminas; el chat contestaba bien y la lista no las tra�
 
 ### El examen
 
-Se calculó para 24 semanas pasadas con lo que se sabía ese día y se comparó con lo
-que pasó (2026-12-17). El error no crece entre la primera y la cuarta semana, y
-siguiendo la regla la cuenta nunca habría quedado en rojo, comprando algo menos.
-**Se vuelve a correr antes de cambiar la regla.**
-La primera versión falló por dos cosas que sólo se vieron ahí: `greatest` ignora
-los nulos, y sin un año de datos la temporada quedaba en el mínimo; y un mes a
-medio registrar parecía una temporada baja.
-
-Proyectar hasta el invierno con esto exagera, porque los sueldos y las compras
-también bajan: no va en la página.
+La proyección semanal se calculó para 24 semanas pasadas con lo que se sabía ese día y se
+comparó con lo que pasó (2026-12-17). El error no crece entre la primera y la cuarta semana.
+**Se vuelve a correr antes de cambiar la regla.** La primera versión falló por dos cosas que
+sólo se vieron ahí: `greatest` ignora los nulos, y sin un año de datos la temporada quedaba
+en el mínimo; y un mes a medio registrar parecía una temporada baja.
 
 ## «Ya se pagó» (`settle_bill_v1`)
 
@@ -136,28 +163,24 @@ borra el gasto por el camino de siempre y revierte el asiento
   y lo que venció sin que aparezca pagado. Abre la página con ese pago listo
   (`?bill=<llave>`). Los sueldos van desde que la semana está guardada y abren
   Nóminas en esa semana; si nadie la guardó, desde el lunes.
-- Compras › «Lo que no puede faltar»: «Para comprar a la semana», lo que suma el
-  pedido con IVA y si alcanza (`PurchaseBudget`). Quien compra sin llevar la
-  contabilidad ve esa cifra y nada más; a quien no compra no le aparece. Un error
-  nunca detiene un pedido.
-- El asistente, con `check_available_funds` (`assistant_available_funds_v1`): «¿puedo
-  comprar esto?», «¿qué hay que pagar?». Debajo de la respuesta, la misma cuenta leída
-  en vivo (`AIAssistantFundsPiece`).
+- Compras › «Lo que no puede faltar» y cada carro: «Para comprar en diciembre», lo que suma
+  el pedido con IVA y si cabe (`PurchaseBudget`). En la lista, «Hasta aquí cabe en diciembre»
+  va antes de la primera cosa que se pasa, con lo que más conviene arriba: es lo que queda
+  fuera si no cabe todo. A quien no compra no le aparece. Un error nunca detiene un pedido.
+- El asistente, con `check_available_funds` (`assistant_available_funds_v2`): «¿puedo
+  comprar esto?», «¿cuánto se compra al mes?», «¿qué hay que pagar?». Trae el presupuesto del
+  mes, mes a mes lo que entró y lo que se compró y, aparte, cuánto hay y hasta qué día es
+  cierto. Debajo de la respuesta, la misma cuenta leída en vivo (`AIAssistantFundsPiece`).
 
-**Si alcanza se decide en dos partes con la misma regla**: la base para el asistente
-(`cash_ahead_spend_internal`) y la app mientras se escribe el monto
-(`CashAhead.spendOutcome`). Las dos se prueban con los mismos casos
-(`supabase/tests/assistant_available_funds.sql`, `test/unit/cash_ahead_test.dart`) y se
-cambian juntas. Se decide con la cifra exacta; lo que va a quedar se dice en miles,
-porque es una proyección y al peso cambia con cada minuto.
+**Si cabe se decide con una sola resta**, lo que queda menos la compra: en la base para el
+asistente y en `PurchaseMonth.fits` mientras se escribe el monto. En pantalla va en miles,
+porque es una proyección y al peso cambia con cada venta.
 
 ## Permisos
 
 Sólo quien puede llevar la contabilidad (`can_manage_tenant_accounting`). Las dos
 tablas se leen con RLS y se escriben sólo por sus comandos.
 
-Quien tiene «Compras y gastos» recibe por `purchase_budget_v1` una sola cosa: cuánto
-se puede comprar esta semana (`20261230110000`). El saldo no viaja, tampoco para
-decidir si un pedido más grande alcanza: con los saldos semana a semana, la primera
-versión dejaba sacar por resta cuánta plata hay. Va un tope, lo más grande que se
-puede pedir de una vez, que nunca pasa de tres semanas de compra.
+Quien tiene «Compras y gastos» recibe por `purchase_budget_v1` lo que queda para comprar
+este mes, lo comprado y lo pedido (`20261230110000`, `20261230160000`). No recibe la parte ni
+el presupuesto, porque con los dos se saca cuánto entra, ni nada de banco, caja o sueldos.

@@ -10,7 +10,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/models/cash_ahead.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/services/cash_count_service.dart';
-import '../../accounting/widgets/cash_ahead_bars.dart';
+import '../../accounting/widgets/purchase_month_bars.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../purchases/services/stock_needs_controller.dart';
@@ -324,7 +324,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
   }
 }
 
-/// Cuánto queda para comprar y, si preguntaron por una compra, si alcanza: la
+/// Cuánto queda para comprar este mes y, si preguntaron por una compra, si cabe: la
 /// misma cuenta y las mismas barras de Contabilidad › Disponible.
 class AIAssistantFundsPiece extends StatefulWidget {
   const AIAssistantFundsPiece({super.key, this.amount, this.service});
@@ -342,7 +342,6 @@ class _AIAssistantFundsPieceState extends State<AIAssistantFundsPiece> {
   late final CashAheadService _service = widget.service ?? CashAheadService();
   CashAhead? _ahead;
   bool _failed = false;
-  int? _week;
 
   @override
   void initState() {
@@ -379,36 +378,29 @@ class _AIAssistantFundsPieceState extends State<AIAssistantFundsPiece> {
         onRetry: _load,
       );
     }
-    final amount = widget.amount ?? 0;
+    final plan = ahead.plan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (ahead.weeks.isEmpty)
+        if (plan == null)
           const SizedBox(height: 4)
         else ...<Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 AISurface.inset, 13, AISurface.inset, 16),
-            child: AheadBudgetSummary(
-              ahead: ahead,
-              amount: amount,
+            child: PurchaseMonthSummary(
+              plan: plan,
+              amount: widget.amount ?? 0,
               label: 'Una compra de',
+              today: ahead.today,
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AISurface.inset, 0, AISurface.inset, 14),
-            child: AheadBars(
-              ahead: ahead,
-              spend: amount,
-              selected: _week,
-              touch: true,
-              onPick: (index) =>
-                  setState(() => _week = _week == index ? null : index),
+          if (plan.isOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AISurface.inset, 0, AISurface.inset, 14),
+              child: PurchaseMonthBars(plan: plan),
             ),
-          ),
-          if (_week case final index? when index < ahead.weeks.length)
-            AheadWeekDetail(ahead: ahead, index: index, spend: amount),
         ],
         _PieceFooter(
           label: 'Ver todo en Disponible',

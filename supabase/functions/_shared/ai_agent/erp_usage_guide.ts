@@ -71,6 +71,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "últimas facturas, entre 14 y 45 días. Para fijar otro se toca la cosa y, junto a " +
   "«Cada … · demora …», el lápiz «Plazos del proveedor»: vale para todo lo que se le " +
   "compra a él.\n" +
+  "- Presupuesto de compra del mes: en el carro de cada proveedor, en Compras → Lo que no " +
+  "puede faltar y en Contabilidad → Disponible. Es la parte de lo que entra que el taller " +
+  "compra en mercadería, según sus últimos doce meses, aplicada a lo que entra este mes, " +
+  "menos lo comprado y lo pedido que no tiene factura. Un pedido «Cabe» o «Se pasa»: avisa, " +
+  "no impide pedir. En Disponible está mes a mes lo comprado contra su presupuesto. Desde " +
+  "la versión 1.24.0; antes esa cifra salía del saldo de banco y caja, por semana.\n" +
   "- Calidad y costo de una marca: en Compras → Lo que no puede faltar, al tocar una cosa " +
   "se ven las que sirven para lo mismo con su nota al lado del costo. Va de 1 a 5 (5 la " +
   "mejor, 3 cumple, 1 no conviene) y es de esa marca en ese tipo de pieza: la propone Claude " +
@@ -154,7 +160,7 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles, la persona, «Editar rol y " +
   "permisos». «Acceso a POS» cobra y cuenta la caja. «Compras y gastos» compra, ingresa lo " +
   "que llega, anota el pago a un proveedor y los gastos, y ve cuánto queda para comprar en " +
-  "la semana, sin sueldos, banco ni resultado: de los gastos, sólo los que anotó esa " +
+  "el mes, sin sueldos, banco ni resultado: de los gastos, sólo los que anotó esa " +
   "persona y los fletes. «Acceso contable» abre sueldos, banco y resultado, y trae " +
   "«Compras y gastos». El correo lo abre «Correo del negocio», o ser administrador, " +
   "gerente o contador. Un pedido de la web lo prepara cualquiera del equipo; su pago lo " +

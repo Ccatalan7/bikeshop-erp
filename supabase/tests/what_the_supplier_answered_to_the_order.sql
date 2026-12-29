@@ -99,6 +99,7 @@ insert into public.company_settings (tenant_id, key, value) values (pg_temp.t(),
 
 -- 1. Lo que recibe el lector ------------------------------------------------------------------
 select is(pg_temp.viene(), 'Cámara aro 29 auto 8, Funda de cambio, rollo 1, Luz delantera 350 3, Volante 1 velocidad 1', 'recién pedido, viene todo');
+select is(public.purchases_on_order_internal(pg_temp.t()), 84133::numeric, 'y ya cuenta en el presupuesto del mes, a lo que costó la última vez y con IVA');
 select public.dispatch_supplier_chat_reads(array[pg_temp.i('71')], true);
 create temp table leido as
 select public.redeem_supplier_chat_read(r.id, q.body->>'token') as j, r.id
@@ -125,6 +126,7 @@ select is(pg_temp.se_ve(), '400123 | 63760 | pedidas 4 | faltan 3 Luz delantera 
   'y se ve qué falta, qué viene en menor cantidad, qué no se pidió y qué subió');
 select is((select count(*)::integer from public.supplier_orders where tenant_id = pg_temp.t()), 1, 'no nace ningún pedido: cotizar no es comprar');
 select is(pg_temp.por_pagar(), 'quote:' || (select id from public.supplier_quotes) || ':pay 63760', 'quien paga ve cuánto le pidieron');
+select is(public.purchases_on_order_internal(pg_temp.t()), 63760::numeric, 'y desde que cotiza, el presupuesto cuenta lo que dijo el proveedor');
 
 -- 3. La corregida manda -------------------------------------------------------------------------------
 insert into n values ('foto2', pg_temp.dice('804', 'proveedor', 270, 'Imagen recibida', 'image', pg_temp.captura('otra.png')));
@@ -182,6 +184,15 @@ insert into n values ('comprobante2', pg_temp.dice('811', 'taller', 80, 'Imagen 
 select is(pg_temp.se_ve(), '400123 | 59917 | pagada | pedidas 4 | faltan 3 Luz delantera 350', 'pagada y con algo que falta, se sigue viendo');
 insert into public.supplier_order_events (tenant_id, supplier_id, kind, occurred_at, source_type, source_id) values (pg_temp.t(), pg_temp.i('31'), 'invoiced', now() - interval '10 minutes', 'mail', 'f1');
 select is(pg_temp.se_ve(), null, 'llegó la factura: desde ahí manda la caja');
+select is(public.purchases_on_order_internal(pg_temp.t()), 59917::numeric, 'el presupuesto la cuenta hasta que la compra se ingresa');
+set local session_replication_role = replica;
+insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, supplier_name, status, date, subtotal, total, balance, paid_amount)
+values (pg_temp.i('701'), pg_temp.t(), 'FC-COT-1', pg_temp.i('31'), 'Mayorista Uno', 'received', now(), 59917, 59917, 0, 59917);
+set local session_replication_role = origin;
+select is(public.purchases_on_order_internal(pg_temp.t()), 0::numeric, 'y ahí ya no está pedida: está comprada');
+set local session_replication_role = replica;
+delete from public.purchase_invoices where id = pg_temp.i('701');
+set local session_replication_role = origin;
 delete from public.supplier_order_events where source_id = 'f1';
 
 -- 8. A la semana sin comprobante -------------------------------------------------------------------------------------------

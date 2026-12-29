@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../ai_assistant/widgets/ai_assistant_surfaces.dart';
@@ -8,13 +7,14 @@ import '../../ai_assistant/widgets/ai_row_button.dart';
 import '../models/cash_ahead.dart';
 import '../models/cash_ahead_copy.dart';
 import '../models/cash_count_copy.dart';
-import 'cash_ahead_bars.dart';
 import 'cash_ahead_forms.dart';
 import 'cash_count_parts.dart';
+import 'purchase_budget.dart';
+import 'purchase_month_bars.dart';
 
 const List<FontFeature> _figures = [FontFeature.tabularFigures()];
 
-/// Cuánto queda para comprar: lo que hay, lo que viene y la semana más justa.
+/// Cuánto queda para comprar este mes, cuánto hay y qué viene.
 class CashAheadView extends StatefulWidget {
   const CashAheadView({
     super.key,
@@ -54,7 +54,6 @@ class CashAheadView extends StatefulWidget {
 class _CashAheadViewState extends State<CashAheadView> {
   final GlobalKey _asked = GlobalKey();
   int? _spend;
-  int? _week;
   String? _open;
 
   /// Cambiar el pago abierto en vez de darlo por hecho.
@@ -141,40 +140,36 @@ class _CashAheadViewState extends State<CashAheadView> {
                         : const EdgeInsets.fromLTRB(12, 12, 12, 28),
                     children: [
                       if (widget.header case final header?) header,
-                      if (wide)
-                        Align(
-                          alignment: Alignment.topLeft,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1180),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: _buying(ahead, touch: touch),
-                                  ),
-                                ),
-                                const SizedBox(width: 28),
-                                Expanded(
-                                  // Arriba de su columna, el primer título no
-                                  // lleva el aire de una parte más.
-                                  child: Transform.translate(
-                                    offset: const Offset(0, -8),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: _lists(ahead, touch: touch),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      if (wide && ahead.plan != null)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Lo que sobra lo toma el gráfico.
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: _buying(ahead),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 28),
+                            Expanded(
+                              flex: 5,
+                              // Arriba de su columna, el primer título no
+                              // lleva el aire de una parte más.
+                              child: Transform.translate(
+                                offset: const Offset(0, -8),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: _lists(ahead, touch: touch),
+                                ),
+                              ),
+                            ),
+                          ],
                         )
                       else ...[
-                        ..._buying(ahead, touch: touch),
+                        ..._buying(ahead),
                         ..._lists(ahead, touch: touch),
                       ],
                     ],
@@ -213,19 +208,12 @@ class _CashAheadViewState extends State<CashAheadView> {
 
   // Cuánto se puede comprar ----------------------------------------------------
 
-  List<Widget> _buying(CashAhead ahead, {required bool touch}) {
+  /// Sale de lo que el taller compra y de lo que entra este mes, no del saldo.
+  List<Widget> _buying(CashAhead ahead) {
+    final plan = ahead.plan;
+    if (plan == null) return const [];
     final scheme = Theme.of(context).colorScheme;
-    final short = ahead.short;
-    final last = ahead.weeks.lastOrNull;
     final spend = _spend ?? 0;
-    final outcome = ahead.spendOutcome(spend);
-    final season = aheadSeason(ahead.weeks);
-    final detail = TextStyle(
-      fontSize: 13.8,
-      height: 1.4,
-      color: scheme.onSurfaceVariant,
-      fontFeatures: _figures,
-    );
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
@@ -233,7 +221,7 @@ class _CashAheadViewState extends State<CashAheadView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              short == null ? 'Para comprar' : 'Faltan',
+              purchaseLeftLabel(plan),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -244,78 +232,57 @@ class _CashAheadViewState extends State<CashAheadView> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                cashMoney(short ?? ahead.budget),
+                aheadAbout(plan.left),
                 style: TextStyle(
                   fontSize: 46,
                   height: 1.12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -1.6,
-                  color: short == null ? scheme.onSurface : scheme.error,
+                  color: scheme.onSurface,
                   fontFeatures: _figures,
                 ),
               ),
             ),
-            if (last != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  short == null
-                      ? [
-                          'a la semana, hasta el ${aheadShortDay(last.to)}',
-                          if (ahead.usualPurchases > 0)
-                            'promedio ${cashMoney(ahead.usualPurchases)}',
-                        ].join(' · ')
-                      : 'para guardar una semana de sueldos, sin comprar nada',
-                  style: detail,
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                purchaseBudgetFacts(plan).join(' · '),
+                style: TextStyle(
+                  fontSize: 13.8,
+                  height: 1.4,
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: _figures,
                 ),
               ),
+            ),
           ],
         ),
       ),
-      if (ahead.weeks.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        AISurface(
-          padding: const EdgeInsets.fromLTRB(
-              AISurface.inset, 18, AISurface.inset, 15),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CashAmountField(
-                key: const ValueKey('ahead-spend'),
-                label: 'Una compra de',
-                value: _spend,
-                onChanged: (value) => setState(() => _spend = value),
-              ),
-              if (outcome != null) ...[
-                const SizedBox(height: 11),
-                AheadSpendResult(outcome: outcome, today: ahead.today),
-              ],
+      const SizedBox(height: 18),
+      AISurface(
+        padding:
+            const EdgeInsets.fromLTRB(AISurface.inset, 18, AISurface.inset, 15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CashAmountField(
+              key: const ValueKey('ahead-spend'),
+              label: 'Una compra de',
+              value: _spend,
+              onChanged: (value) => setState(() => _spend = value),
+            ),
+            if (spend > 0) ...[
+              const SizedBox(height: 11),
+              PurchaseFitResult(plan: plan, amount: spend, today: ahead.today),
             ],
-          ),
+          ],
         ),
-        AISurfaceTitle(
-          title: 'Lo que queda cada semana',
-          trailing: season,
-        ),
+      ),
+      if (plan.isOpen) ...[
+        const AISurfaceTitle(title: 'Comprado cada mes'),
         AISurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 13),
-                child: AheadBars(
-                  ahead: ahead,
-                  spend: spend,
-                  selected: _week,
-                  touch: touch,
-                  onPick: (index) =>
-                      setState(() => _week = _week == index ? null : index),
-                ),
-              ),
-              if (_week case final index? when index < ahead.weeks.length)
-                AheadWeekDetail(ahead: ahead, index: index, spend: spend),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: PurchaseMonthBars(plan: plan),
         ),
       ],
     ];
@@ -353,6 +320,24 @@ class _CashAheadViewState extends State<CashAheadView> {
       ],
       const AISurfaceTitle(title: 'Lo que viene'),
       AISurface.rows(children: [
+        // Con lo que dicen la caja y la cartola: se mira, no decide una compra.
+        if (ahead.short case final short?) ...[
+          CashAmountRow(
+            key: const ValueKey('ahead-short'),
+            icon: Icons.priority_high,
+            title: 'Falta para cubrirlo',
+            facts: [
+              if (ahead.tight case final day?)
+                'La semana del ${aheadDay(day, today: ahead.today)}, con los sueldos de otra'
+              else
+                'Con los sueldos de una semana',
+            ],
+            amount: short,
+            touch: touch,
+            strong: true,
+          ),
+          const AISurfaceRule(),
+        ],
         for (final bill in rows) ...[
           if (bill.kind == CashBillKind.wages)
             CashAmountRow(
@@ -545,68 +530,6 @@ class _CashAheadViewState extends State<CashAheadView> {
                       : () => setState(() => _editing = true),
                 ),
       ],
-    );
-  }
-}
-
-/// `Alcanza · quedan $130.000 esta semana`.
-class AheadSpendResult extends StatelessWidget {
-  const AheadSpendResult({
-    super.key,
-    required this.outcome,
-    required this.today,
-  });
-
-  final SpendOutcome outcome;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final dark = roles.brightness == Brightness.dark;
-    final label = aheadSpendLabel(outcome, today: today);
-    final (icon, ink) = switch (outcome.state) {
-      SpendState.enough => (
-          Icons.check,
-          dark ? roles.success.accent : roles.success.onContainer,
-        ),
-      SpendState.tight => (
-          Icons.priority_high,
-          dark ? roles.warning.accent : roles.warning.onContainer,
-        ),
-      SpendState.short => (Icons.close, scheme.error),
-    };
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 16, color: ink),
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: label.state,
-                  style: TextStyle(fontWeight: FontWeight.w800, color: ink),
-                ),
-                TextSpan(text: ' · ${label.detail}'),
-              ]),
-              style: TextStyle(
-                fontSize: 14.2,
-                height: 1.4,
-                color: scheme.onSurface,
-                fontFeatures: _figures,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
