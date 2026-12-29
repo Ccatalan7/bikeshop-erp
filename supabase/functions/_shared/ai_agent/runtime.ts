@@ -48,7 +48,12 @@ import type {
   AgentToolExecutor,
   ShopClock,
 } from "./tool_executor.ts";
-import { INVESTIGATE_RULE, InvestigationEvidence, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
+import {
+  EXPLORE_DATA_TOOL_NAME,
+  INVESTIGATE_RULE,
+  InvestigationEvidence,
+  QUERY_DATA_TOOL_NAME,
+} from "./data_tools.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import { ERP_SCREENS } from "./erp_screens.ts";
 import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
@@ -435,7 +440,11 @@ export async function executeAgentRun(
       ? new Set()
       : options.pieces;
     const investigation = investigates && !reportContext
-      ? new InvestigationEvidence(messages, lease.canonicalSummary, cited.facts)
+      ? new InvestigationEvidence(messages, lease.canonicalSummary, [
+        ...cited.facts,
+        ...viewContext.items,
+        ...(shopClock ? [shopClock] : []),
+      ])
       : undefined;
     let reviewed = false;
     const pieceEvidence = new AnswerPieceEvidence();
@@ -518,6 +527,15 @@ export async function executeAgentRun(
     let announcedRequiredTool: string | undefined;
     let inventorySchemaSnapshot: InventorySchemaSnapshot | undefined;
     let lastCapabilityFailureCode: string | undefined;
+    // Si una fuente no respondió y otra sí trajo datos, contesta con ésa. Antes
+    // dependía del orden: el manual ya había dado el precio de una rueda usada,
+    // falló después el stock y la respuesta entera se botó (2026-12-29). Un plan
+    // rechazado sigue sin dar pie a afirmar nada.
+    let someSourceAnswered = false;
+    const unanswered = () =>
+      someSourceAnswered && lastCapabilityFailureCode === "tool_source_unavailable"
+        ? undefined
+        : lastCapabilityFailureCode;
     const entityReferences = new Map<string, AgentToolEntityReference>(
       cited.entityReferences.map((reference) => [reference.ref, reference]),
     );
@@ -598,7 +616,7 @@ export async function executeAgentRun(
         // cuando la respuesta la arma el servidor (evidencia técnica de
         // internet o el aviso de una herramienta que falló).
         streamText: requiredToolName === undefined && !groundedTerminalContext &&
-          !lastCapabilityFailureCode && !investigation?.pending && !(todayCardOnly && !reviewed),
+          !unanswered() && !investigation?.pending && !(todayCardOnly && !reviewed),
       });
       nextProviderAttemptNo = generated.nextAttemptNo;
       lastProviderAttemptNo = generated.attemptNo;
@@ -812,7 +830,7 @@ export async function executeAgentRun(
             "AI provider response is invalid",
           );
         }
-        const review = !lastCapabilityFailureCode && !publicResearchDispatched && turn.text.trim()
+        const review = !unanswered() && !publicResearchDispatched && turn.text.trim()
           ? investigation?.review(withoutPieceData(turn.text))
           : undefined;
         // La agenda ya se muestra. Se pide una introducción breve una sola
@@ -843,7 +861,7 @@ export async function executeAgentRun(
           });
           continue;
         }
-        const undrawable = drawingsCorrected || lastCapabilityFailureCode
+        const undrawable = drawingsCorrected || unanswered()
           ? []
           : drawingProblems(turn.text, pieces, pieceEvidence);
         if (undrawable.length > 0) {
@@ -867,8 +885,9 @@ export async function executeAgentRun(
         const answer = publicSourceUrls.length
           ? withPublicSourceCitations(prose, publicSourceUrls)
           : prose || autoOpenListAnswer(cards, options.supportsResultLists === true, cardSurface);
-        const text = lastCapabilityFailureCode
-          ? renderToolExecutionFailure(lastCapabilityFailureCode)
+        const failure = turn.text.trim() ? unanswered() : lastCapabilityFailureCode;
+        const text = failure
+          ? renderToolExecutionFailure(failure)
           : finishAnswerPieces(answer ?? "", pieces, pieceEvidence);
         // La respuesta y su historial deben conservar las mismas filas.
         cards = cardsBesidePieces(cardsNamedIn([...cards, ...candidates], text), pieces, text);
@@ -1405,6 +1424,8 @@ export async function executeAgentRun(
           );
           if (call.name !== CAPABILITY_GAP_TOOL_NAME) {
             lastCapabilityFailureCode = undefined;
+            someSourceAnswered ||= execution.result.resultCount > 0 &&
+              call.name !== INVENTORY_SCHEMA_TOOL_NAME && call.name !== EXPLORE_DATA_TOOL_NAME;
           }
           if (call.name === INVENTORY_SCHEMA_TOOL_NAME) {
             inventorySchemaSnapshot = inventorySchemaSnapshotFromResult(
@@ -3381,16 +3402,19 @@ function renderCapabilityGap(
   return alternative ? `${explanation} ${alternative}` : explanation;
 }
 
+/// Lo que lee la persona cuando no se pudo averiguar nada. Con palabras del
+/// taller: «la fuente autorizada realmente no estuvo disponible» no le decía ni
+/// qué pasó ni qué hacer.
 function renderToolExecutionFailure(failureCode: string): string {
   switch (failureCode) {
     case "schema_discovery_required":
-      return "Entendí la solicitud, pero el modelo intentó filtrar datos técnicos sin consultar primero el esquema autorizado. No ejecuté una búsqueda aproximada; hay que reintentar descubriendo primero los campos y operadores disponibles.";
+      return "No alcancé a mirar las medidas en las fichas de los productos. Pregúntame de nuevo, con la medida que necesitas.";
     case "tool_arguments_invalid":
-      return "Entendí la solicitud, pero no pude construir un plan válido con el contrato de herramientas disponible. No ejecuté la consulta ni presentaré coincidencias aproximadas como resultado.";
+      return "No supe cómo buscar eso. Pregúntamelo con otras palabras o de a una cosa.";
     case "tool_source_unavailable":
-      return "Entendí la solicitud, pero la fuente autorizada realmente no estuvo disponible. No presentaré datos como si la consulta hubiera funcionado.";
+      return "No pude leer esos datos ahora, así que prefiero no darte una cifra. Pregúntame de nuevo en un minuto.";
     default:
-      return "Entendí la solicitud, pero la herramienta no pudo producir un resultado verificable. No ejecuté ni inferí una respuesta aproximada.";
+      return "No pude revisarlo ahora, así que prefiero no darte una cifra. Pregúntame de nuevo en un minuto.";
   }
 }
 

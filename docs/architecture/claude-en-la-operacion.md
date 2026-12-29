@@ -201,6 +201,20 @@ la memoria de nadie.
 - **Qué se arregla primero** se busca recorriendo la app como quien parte mañana, y se
   ordena con los datos: cuánto tarda cada paso y cuántas veces queda a medias. El
   primero fue la caja de un proveedor (`supplier-box-contract.md`).
+- **Al asistente se le toma examen como si uno hubiera entrado ayer.** Va a ser a quien
+  más le pregunte. Se le pregunta en la app, con palabras de mesón y sin decirle dónde
+  mirar, y se revisa cada respuesta contra el ERP y el manual: que sea cierta, que diga
+  qué hacer y que no advierta de más. El primero fue el 2026-12-29: 24 preguntas,
+  US$1,7. Se repite antes de que entre alguien y cuando cambia el modelo que contesta.
+  - El día: hasta qué hora se atiende, qué día no se abre, qué hacer antes de cerrar.
+  - Un cliente: «está muy caro», pide descuento, quiere devolver, reclama una garantía,
+    paga con dos medios, mandó una transferencia, pregunta por el despacho.
+  - Un producto: cuánto vale puesto, si hay una rueda usada, no aparece lo que el ERP
+    dice que hay, lo compró en otra parte y quiere que se lo instalen.
+  - Un proveedor: llegó la caja, falta una pieza, qué se pide hoy, quién le paga.
+  - Lo que falla se arregla donde vive: un dato que no lee, en la función; un camino del
+    ERP, en `erp_usage_guide.ts`; cómo se hace en el taller, en su manual. Lo que no
+    sabe nadie queda como pregunta en «Hoy».
 
 ## Cómo se hace experto
 

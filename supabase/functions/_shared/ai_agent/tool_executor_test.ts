@@ -406,6 +406,73 @@ Deno.test("server entity IDs remain available for cards but never enter model ou
   assertEquals(execution.outputText.includes(tenantId), false, "tenant UUID is not model-visible");
 });
 
+Deno.test("una ficha técnica larga no bota la búsqueda entera", async () => {
+  // La base corta la ficha en 600 bytes y aquí el tope era 512: con una rueda de
+  // 521 toda búsqueda de ruedas contestaba que la fuente no estaba disponible.
+  const totals = {
+    matchedCount: 2,
+    trackedCount: 2,
+    totalStock: 3,
+    inventoryRetailValue: 30000,
+    inventoryCostValue: 12000,
+    costedCount: 2,
+    averagePrice: 10000,
+    minimumPrice: 10000,
+    maximumPrice: 10000,
+  };
+  const wheel = (id: string, stock: number, technicalSpecs: string) => ({
+    entityId: id,
+    name: "Rueda trasera 29",
+    sku: null,
+    brand: null,
+    category: "Ruedas",
+    price: 10000,
+    cost: 4000,
+    marginPercent: 60,
+    soldRecently: 0,
+    stock,
+    minimumStock: 0,
+    availability: "in_stock",
+    tracksInventory: true,
+    location: null,
+    technicalMatch: "product_spec",
+    technicalSpecs,
+    ...totals,
+  });
+  const long = Array.from({ length: 24 }, (_, i) => `Medida ${i}: Eje pasante`).join(" · ");
+  const huge = Array.from({ length: 80 }, (_, i) => `Medida ${i}: Eje pasante`).join(" · ");
+  assertEquals(new TextEncoder().encode(long).byteLength > 512, true, "pasa el tope común");
+  const execution = await createSupabaseAgentToolExecutor({
+    rpc: () =>
+      Promise.resolve(inventoryEnvelope([
+        wheel("77777777-7777-4777-8777-777777777771", 1, long),
+        wheel("77777777-7777-4777-8777-777777777772", 2, huge),
+      ])),
+  }).execute(
+    {
+      id: "1",
+      name: "search_inventory",
+      arguments: {
+        query: "rueda usada",
+        category: null,
+        availability: "any",
+        presentation: "answer",
+        sort: { field: "relevance", direction: "desc" },
+        limit: 10,
+        selectionMode: "all_matches",
+        operationalPredicates: [],
+        technicalPredicates: [],
+      },
+    },
+    authority,
+    new AbortController().signal,
+  );
+  assertEquals(execution.succeeded, true, "la búsqueda contesta");
+  const [first, second] = execution.result.items.map((item) => String(item.technicalSpecs));
+  assertEquals(first, long, "la que cabe va entera");
+  assertEquals(/Medida \d+: Eje pasante …$/.test(second), true, "se corta entre dos datos");
+});
+
 Deno.test("los neutros se deducen del esquema, y `null` es uno de ellos", () => {
   const registry = createDefaultAgentToolRegistry();
 

@@ -75,7 +75,10 @@ Deno.test("un detalle desmedido se corta en una frase y no bota a las demás", a
   assertEquals(other.detail, "Se van 5 al mes. Hay 2.");
 });
 
-Deno.test("los demás textos conservan su tope", async () => {
-  const execution = await read([need(0, { product: "x".repeat(600) })]);
-  assert(!execution.succeeded);
+Deno.test("un texto largo se corta y no bota a los demás", async () => {
+  const execution = await read([need(0, { product: "x".repeat(600) }), need(1)]);
+  assert(execution.succeeded);
+  assertEquals(execution.result.items.length, 2);
+  assert(bytes(execution.result.items[0].product) <= 512);
+  assert(String(execution.result.items[0].product).endsWith("x …"));
 });

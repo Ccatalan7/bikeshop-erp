@@ -73,6 +73,20 @@ Deno.test("lee lo que se dijo, con quién y qué se contestó", async () => {
   assert(execution.outputText.includes("Tráigala y la revisamos"));
 });
 
+Deno.test("un mensaje larguísimo se corta y no bota los demás chats", async () => {
+  const long = `28-12-2026 11:12 · Cliente: ${"Ñandú ".repeat(200)}`;
+  const { execution } = await read(
+    { person: null, words: ["ñandú"], days: 90, limit: 3 },
+    [chat({ messages: [long, "28-12-2026 11:13 · Ada: Listo"] }), chat()],
+  );
+  assert(execution.succeeded);
+  assertEquals(execution.result.items.length, 2);
+  const [first, second] = execution.result.items[0].messages as string[];
+  assert(new TextEncoder().encode(first).byteLength <= 512);
+  assert(first.endsWith(" …"));
+  assertEquals(second, "28-12-2026 11:13 · Ada: Listo");
+});
+
 Deno.test("contar lo que se dijo no promete ningún total", async () => {
   const args = { person: null, words: ["piñón"], days: 90, limit: 1 };
   const { execution } = await read(

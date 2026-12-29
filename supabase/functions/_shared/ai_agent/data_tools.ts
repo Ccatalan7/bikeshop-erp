@@ -125,12 +125,13 @@ export class InvestigationEvidence {
   #emptyTextSearch = false;
   #current = false;
 
-  /// [cited] es lo que la persona citó, leído en este turno: una cifra de ahí
-  /// está al día aunque también se haya dicho antes.
+  /// [current] es lo que el servidor leyó para este turno sin que el modelo lo
+  /// pida: lo que la persona citó, lo que tiene en pantalla y el horario. Una
+  /// cifra de ahí está al día aunque también se haya dicho antes.
   constructor(
     messages: readonly AgentMessage[],
     summary: string | null,
-    cited: readonly JsonObject[] = [],
+    current: readonly unknown[] = [],
   ) {
     this.#previous = new Set(quantities(summary ?? ""));
     for (const message of messages) {
@@ -138,7 +139,7 @@ export class InvestigationEvidence {
       for (const n of quantities(message.text)) this.#previous.add(n);
     }
     // Con espacio después de los dos puntos: pegada a ellos, una cifra se lee como hora.
-    if (cited.length > 0) this.#refresh(JSON.stringify(cited, null, 1));
+    if (current.length > 0) this.#refresh(JSON.stringify(current, null, 1));
   }
 
   /// Lo que trae [text] se leyó en este turno: repetirlo no es repetir el historial.
@@ -194,7 +195,7 @@ export class InvestigationEvidence {
   review(answer: string): { reason: string; echo?: boolean; limitation?: string } | undefined {
     if (this.#unconfirmedGroups) {
       return {
-        limitation: "El primer lugar aún no está confirmado.",
+        limitation: RANKING.test(answer) ? "El primer lugar aún no está confirmado." : undefined,
         reason:
           "Verifica con otra consulta a los mismos datos el detalle original y las presentaciones." +
           " Agrupa equivalentes en una unidad común antes del límite y separa los importes.",
@@ -213,7 +214,7 @@ export class InvestigationEvidence {
       // La agenda es parcial, pero puede acompañar a un tablero completo.
       // El recordatorio es interno. Nunca invalida lo que sí trae la tabla.
       echo: repeated && !this.#partial && numbers.every((n) => this.#previous.has(n)),
-      limitation: this.#partial && !this.#hasBoard && numbers.length
+      limitation: this.#partial && !this.#hasBoard && COUNTING.test(answer)
         ? "El total sigue sin confirmar."
         : undefined,
       reason:
@@ -226,12 +227,35 @@ export class InvestigationEvidence {
   }
 }
 
+/// La advertencia va sólo si la respuesta afirma eso. Suelta al final de «¿cómo
+/// cobro mitad y mitad?» decía «El primer lugar aún no está confirmado», y en
+/// «¿quién preguntó en un audio?», «El total sigue sin confirmar» (2026-12-29).
+const RANKING =
+  /(?<!\p{L})(?:más|menos|mayor(?:es)?|menor(?:es)?|mejor(?:es)?|peor(?:es)?|primer(?:o|a|os|as)?|principal(?:es)?|lideran?|encabezan?|ganan?|top)(?!\p{L})/iu;
+const COUNTING =
+  /(?<!\p{L})(?:total(?:es)?|suman?|son|hay|había|hubo|quedan?|van|llevan?|llevamos|tenemos|tienen?|fueron|vend\p{L}*|cobr\p{L}*)(?!\p{L})[^.\n]{0,60}\d|\d[^.\n]{0,40}(?<!\p{L})(?:en total|por todo)(?!\p{L})/iu;
+
 const digits = (quantity: string) => quantity.replace(/[.,]/g, "");
 
-// Excluye folios con guion, horas, medidas pegadas a una unidad y el número de
-// cada paso de una lista.
+const DAY_NAMES = "lunes|martes|miércoles|jueves|viernes|sábado|domingo";
+const MONTH_NAMES =
+  "ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|" +
+  "ago(?:sto)?|sept?(?:iembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?";
+
+/// «viernes 1», «1 de enero de 2027», «29 dic», «29/12»: un día del calendario
+/// no es una cifra del negocio. A «¿se abre el 1 de enero?» el asistente contestó
+/// «No pude comprobar la cifra» (2026-12-29).
+const CALENDAR_DAYS = new RegExp(
+  `(?<!\\p{L})(?:${DAY_NAMES}) \\d{1,2}(?![\\p{L}\\d])` +
+    `|(?<![\\p{L}\\d])\\d{1,2}(?:º|°)? (?:de )?(?:${MONTH_NAMES})(?!\\p{L})(?: (?:de|del) \\d{4})?` +
+    `|(?<!\\d)\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?(?!\\d)`,
+  "giu",
+);
+
+// Excluye folios con guion, horas, días del calendario, medidas pegadas a una
+// unidad y el número de cada paso de una lista.
 function quantities(text: string): string[] {
-  return text.replace(/^\s*\d{1,2}[.)]\s/gm, "")
+  return text.replace(/^\s*\d{1,2}[.)]\s/gm, "").replace(CALENDAR_DAYS, " ")
     .match(/(?<![\p{L}\d:-])\d+(?:[.,]\d+)*(?![\p{L}\d:-])/gu) ?? [];
 }
 

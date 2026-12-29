@@ -1026,7 +1026,7 @@ Deno.test("technical inventory search cannot skip schema discovery or fake an ou
   );
   assertEquals(executorCalls, 0, "guessed technical predicate never reaches the RPC");
   assert(
-    response.text.includes("consultar primero el esquema autorizado"),
+    response.text.includes("las medidas en las fichas de los productos"),
     "server explains the real planning gap",
   );
   assertEquals(
@@ -1038,6 +1038,93 @@ Deno.test("technical inventory search cannot skip schema discovery or fake an ou
     store.toolReceiptInputs[0].failureCode,
     "schema_discovery_required",
     "receipt identifies the exact correction",
+  );
+});
+
+Deno.test("una fuente que falla no bota lo que otra sí contestó", async () => {
+  // «¿A cuánto una rueda usada?»: el manual traía el precio y el stock no respondió.
+  const ask = async (order: readonly ("search_shop_manual" | "search_inventory")[]) => {
+    let turn = 0;
+    const executor: AgentToolExecutor = {
+      execute(call) {
+        const manual = call.name === "search_shop_manual";
+        const result = {
+          authorityTenantId: tenantId,
+          asOf: "2026-12-29T14:49:10Z",
+          status: manual ? "success" as const : "unavailable" as const,
+          items: manual
+            ? [{
+              area: "precios",
+              title: "Una rueda usada, por partes",
+              body: ["Se cobra por partes."],
+              why: null,
+              saidBy: "el equipo del taller",
+              saidOn: "2026-12-16",
+              confirmed: true,
+            }]
+            : [],
+          resultCount: manual ? 1 : 0,
+          hasMore: false,
+          totalMatches: manual ? 1 : 0,
+        };
+        const outputText = JSON.stringify(result);
+        return Promise.resolve({
+          result,
+          outputText,
+          outputBytes: new TextEncoder().encode(outputText).byteLength,
+          succeeded: manual,
+          ...(manual ? {} : { failureCode: "tool_source_unavailable" }),
+        });
+      },
+      workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+    };
+    const response = await executeAgentRun(
+      { ...request(), message: "¿a cuánto vendemos una rueda usada?" },
+      authority,
+      {
+        providerRouter: providerRouter(() => {
+          const name = order[turn++];
+          if (!name) {
+            return Promise.resolve(finalTurn("Se cobra por partes. No pude ver el stock."));
+          }
+          return Promise.resolve<AgentProviderTurn>({
+            text: "",
+            toolCalls: [{
+              id: name,
+              name,
+              arguments: name === "search_shop_manual" ? { query: "rueda usada", limit: 3 } : {
+                query: "rueda usada",
+                category: null,
+                availability: "any",
+                presentation: "answer",
+                sort: { field: "relevance", direction: "desc" },
+                limit: 10,
+                selectionMode: "all_matches",
+                operationalPredicates: [],
+                technicalPredicates: [],
+              },
+            }],
+            usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+            finishReason: "tool_calls",
+            continuationToken: `usada-${turn}`,
+          });
+        }),
+        toolRegistry: createDefaultAgentToolRegistry(),
+        toolExecutor: executor,
+        runStore: new TestRunStore(),
+        auditHmacKey: hmacKey,
+        pricingCatalog,
+      },
+      new AbortController().signal,
+    );
+    return response.text;
+  };
+  const answered = "Se cobra por partes. No pude ver el stock.";
+  assertEquals(await ask(["search_shop_manual", "search_inventory"]), answered, "manual primero");
+  assertEquals(await ask(["search_inventory", "search_shop_manual"]), answered, "stock primero");
+  assert(
+    (await ask(["search_inventory"])).startsWith("No pude leer esos datos ahora"),
+    "sin nada leído no se afirma nada",
   );
 });
 
@@ -1139,7 +1226,7 @@ Deno.test("technical inventory plan stays bound to the inspected category and fi
   );
   assertEquals(executorCalls, 1, "only the inspector reaches its RPC");
   assert(
-    response.text.includes("consultar primero el esquema autorizado"),
+    response.text.includes("las medidas en las fichas de los productos"),
     "server rejects a category or field not present in the inspected snapshot",
   );
   assertEquals(

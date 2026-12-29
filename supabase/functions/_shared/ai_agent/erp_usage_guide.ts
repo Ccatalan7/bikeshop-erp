@@ -166,6 +166,19 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Stock de un producto: cambia con compras, ventas, conteos o un ajuste (ícono azul " +
   "de «Stock actual», con motivo y asiento). Escribir el número encima no se puede, a " +
   "propósito.\n" +
+  "- Un producto que el ERP dice tener y no aparece: si tras buscarlo no está, Inventario " +
+  "→ Contar, el grupo de esa pieza, y se escribe lo que hay de cada marca: muchas veces se " +
+  "vendió una y se anotó otra. Lo contado manda. Para uno solo, el ajuste de su ficha.\n" +
+  "- Cobrar con dos medios de pago: desde el trabajo o su factura se registra el pago con " +
+  "el monto del primero, y otra vez con el del segundo; el saldo va bajando. Venta Rápida " +
+  "y el POS toman un solo medio: para dos, la venta se hace en Ventas → Nueva factura.\n" +
+  "- Devolver o cambiar un producto vendido: en Ventas → Facturas de venta se abre esa " +
+  "venta y, en «Correcciones» (las dos flechas), son tres pasos. «Devolución física»: la " +
+  "cantidad y si se repone al stock, va a inspección o se da de baja. «Nota de crédito»: " +
+  "tipo «Devolución de mercadería» y, en «Respaldo», «Devolución física». Y en esa nota, " +
+  "«Registrar reembolso», con el medio con que se devuelve la plata. Si se lleva otro " +
+  "producto, va como venta nueva. Una venta anotada por error y sin pagos se saca con " +
+  "«Descartar factura», ahí mismo.\n" +
   "- Fichas repetidas: se unen en Productos, franja «Fichas repetidas», con «Unir». El " +
   "código viejo encuentra la ficha que quedó. Si difieren en color, medida, válvula o " +
   "caja, no se unen: quedan «Por revisar».";

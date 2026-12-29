@@ -1616,7 +1616,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_shop_manual",
-      "El manual del taller: cómo se hacen las cosas aquí, qué decidió el dueño y por qué (precios acordados, qué se ofrece y qué no, cómo se compra, garantías, cómo se le habla al cliente). Búscalo antes de contestar cómo se hace algo, cuánto se cobra por costumbre o qué conviene, y antes de recomendar algo distinto. Lo que dijo el dueño manda. Con `confirmed: false` nadie lo ha confirmado: dilo así.",
+      "El manual del taller: cómo se hacen las cosas aquí, qué decidió el dueño y por qué (precios acordados, qué se ofrece y qué no, cómo se compra, garantías, cómo se le habla al cliente). Búscalo antes de contestar cómo se hace algo, cuánto se cobra por costumbre o qué conviene, y antes de recomendar algo distinto. Lo que dijo el dueño manda. Con `confirmed: false` la regla sale de cómo se ha hecho hasta ahora y no de alguien que la dijo: síguela igual, sin advertirlo en cada respuesta; dilo sólo si de ella depende plata que no vuelve o algo que no se deshace.",
       shopManualSchema,
       operationalRead,
     ),

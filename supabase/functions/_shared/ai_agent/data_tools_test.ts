@@ -240,6 +240,8 @@ Deno.test("ni un rechazo, ni otra fuente, ni una página truncada contrastan un 
   await record("select kind from parts", true);
   assert(evidence.pending);
   assertStringIncludes(evidence.review("Gana A")!.reason, "detalle original");
+  assertStringIncludes(evidence.review("Gana A")!.limitation!, "primer lugar");
+  assertEquals(evidence.review("Anótalo como dos pagos en la misma venta.")!.limitation, undefined);
   await record("select kind, id from parts");
   assert(!evidence.pending);
   assertEquals(evidence.review("Gana A"), undefined);
@@ -306,6 +308,40 @@ Deno.test("explicar cómo se hace no promete ningún total", async () => {
   assert(fresh.review("Quedan 23.")?.echo);
 });
 
+Deno.test("un día del calendario no es una cifra repetida", () => {
+  // «¿Hasta qué hora se atiende hoy, y se abre el 1 de enero?»: el hilo traía un 1 y
+  // un 2 de otras cosas, y la respuesta terminó en «No pude comprobar la cifra».
+  const said = [{
+    role: "assistant" as const,
+    text: "Devuelve 1 cámara. Hay 2 ventas y quedan 29.",
+  }];
+  const evidence = new InvestigationEvidence(said, null);
+  for (
+    const answer of [
+      "Hoy se atiende hasta las 19:00 y el viernes 1 de enero está cerrado. Abre el sábado 2, de 10:30 a 15:30.",
+      "Llega el 2 de enero de 2027, o el 29 dic.",
+      "La entregaron el 29/12.",
+    ]
+  ) assertEquals(evidence.review(answer), undefined, answer);
+  // Una cantidad de verdad se sigue comprobando.
+  assert(evidence.review("Quedan 2.")?.echo);
+  assert(evidence.review("Quedan 29 desde el 1 de enero.")?.echo);
+  assert(evidence.review("Hay 1 mayorista y 2 martillos.")?.echo);
+});
+
+Deno.test("lo que el servidor leyó para el turno está al día", () => {
+  const said = [{
+    role: "assistant" as const,
+    text: "El trabajo va en $44.000 y quedan 3 cámaras.",
+  }];
+  const now = [{ jobNumber: "PG-00001", total: "$44.000" }, {
+    open: ["martes 29-12 de 10:30 a 19:00"],
+  }];
+  const evidence = new InvestigationEvidence(said, null, now);
+  assertEquals(evidence.review("Va en $44.000."), undefined);
+  assert(evidence.review("Quedan 3 cámaras.")?.echo);
+});
+
 Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", async () => {
   const call = { id: "page", name: "search_customers", arguments: { query: "prueba", limit: 1 } };
   const { client } = clientWith({
@@ -341,4 +377,9 @@ Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", a
   const checked = await query(sql, { status: "ok", rows: [{ n: 4 }], more: false });
   evidence.record({ id: "q", name: "query_data", arguments: { sql } }, checked.execution);
   assertEquals(evidence.review("Hay 4."), undefined);
+  // Contar lo que alguien escribió no es dar un total.
+  const chat = new InvestigationEvidence([], null);
+  chat.record(call, page);
+  const told = chat.review("Fue el 17-12: la cadena le salta en su bici de 7 velocidades.");
+  assert(told && told.limitation === undefined);
 });

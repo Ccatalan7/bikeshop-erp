@@ -3407,16 +3407,29 @@ function boundedInteger(value: JsonValue, minimum: number, maximum: number): boo
 // traen además su nota de calidad y su costo.
 const longTextFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   list_stock_needs: { detail: 2048 },
+  // La base corta la ficha en 600.
+  search_inventory: { technicalSpecs: 1024 },
 };
 
-/// Hasta donde quepa en frases completas. Media medida confunde más que ninguna.
-function wholeSentences(text: string, maxBytes: number): string {
-  if (new TextEncoder().encode(text).byteLength <= maxBytes) return text;
+/// Hasta dónde llega un texto que no pide más espacio.
+const FIELD_BYTES = 512;
+
+/// Hasta donde quepa en frases o datos completos («Aro: 622 · Hoyos: 32»). Media
+/// medida confunde más que ninguna. Un texto de una pieza se corta donde alcance.
+function wholePieces(text: string, maxBytes: number): string {
+  const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
+  if (bytes(text) <= maxBytes) return text;
   let kept = "";
-  for (const sentence of text.split(/(?<=\.)\s+/)) {
-    const next = kept ? kept + " " + sentence : sentence;
-    if (new TextEncoder().encode(next).byteLength > maxBytes - 4) break;
+  for (const piece of text.split(/(?<=\.)\s+|\s+(?=· )/)) {
+    const next = kept ? kept + " " + piece : piece;
+    if (bytes(next) > maxBytes - 4) break;
     kept = next;
+  }
+  if (!kept) {
+    for (const letter of text) {
+      if (bytes(kept + letter) > maxBytes - 4) break;
+      kept += letter;
+    }
   }
   return (kept + " …").trim();
 }
@@ -3498,21 +3511,19 @@ function validateEnvelope(
       if (Object.hasOwn(textListFields, key)) {
         if (
           !Array.isArray(field) || field.length > textListFields[key] ||
-          !field.every((line) =>
-            typeof line === "string" && new TextEncoder().encode(line).byteLength <= 512
-          )
+          !field.every((line) => typeof line === "string")
         ) throw new Error("invalid tool field");
+        item[key] = field.map((line) => wholePieces(line, FIELD_BYTES));
         continue;
       }
       if (field !== null && !["string", "number", "boolean"].includes(typeof field)) {
         throw new Error("invalid tool field");
       }
-      if (typeof field === "string" && Object.hasOwn(longTextFields, key)) {
-        item[key] = wholeSentences(field, longTextFields[key]);
-        continue;
-      }
-      if (typeof field === "string" && new TextEncoder().encode(field).byteLength > 512) {
-        throw new Error("tool field too long");
+      // Un texto largo se corta: antes botaba la respuesta entera. El 2026-12-20
+      // pasó con lo que falta pedir y el 2026-12-29 con toda búsqueda que trajera
+      // una rueda con la ficha completa.
+      if (typeof field === "string" && key !== "entityId") {
+        item[key] = wholePieces(field, longTextFields[key] ?? FIELD_BYTES);
       }
       if (typeof field === "number" && !Number.isFinite(field)) throw new Error("invalid number");
       if (

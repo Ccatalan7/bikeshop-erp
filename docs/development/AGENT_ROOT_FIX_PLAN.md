@@ -3447,6 +3447,16 @@ Con su sí pasa a `main`; medir a las dos semanas cuántas bicis siguen un día 
 
 ### Cerrado
 
+- 2026-12-29 · **R-251: una sola ficha larga dejaba al asistente sin ver ninguna rueda ni maza.** La base corta la ficha técnica en 600
+  bytes y el lector del asistente rechazaba la respuesta entera si un campo pasaba de 512: con una rueda y tres mazas así, toda
+  búsqueda que las trajera contestaba que los datos no estaban. Era la segunda vez (el 20 de diciembre pasó con lo que falta pedir) y
+  esa vez se subió el tope de un campo. → Un texto largo se corta en un dato completo y ya no bota a los demás, en cualquier lectura.
+  Salió de preguntarle como alguien que entró ayer, no de una prueba: ésas usan fichas cortas. En el mismo examen, cuatro más:
+  - si una fuente no respondía, se botaba lo que otra ya había contestado, y dependía del orden en que las leía;
+  - «el 1 de enero» se tomaba por una cifra del negocio repetida de antes y se respondía que no se pudo comprobar;
+  - las advertencias («el primer lugar aún no está confirmado») salían en preguntas donde nadie hablaba de un lugar;
+  - no sabía cobrar con dos medios de pago, recibir una devolución ni buscar un producto que el ERP cree tener.
+  Cómo se repite: `docs/architecture/claude-en-la-operacion.md`, «Que alguien nuevo pueda».
 - 2026-12-29 · **R-249: la caja se pedía todos los días y nadie la contaba.** Desde que se puede contar en el ERP, el 17 de diciembre,
   cero conteos, y el aviso de cierre repitió «la caja sin contar» siete noches de siete. Antes, por chat, se contaba cada ocho días, a
   media tarde y no al cerrar. El ritmo diario lo había puesto yo, sin mirar cómo se hacía. → Una vez por semana, desde la mañana del
