@@ -93,12 +93,20 @@ El árbol, el índice y `main` local son compartidos:
   un worktree para desarrollar: todo va directo en `main` (dueño, 2026-09-25 y
   2026-12-21). Hasta esa fecha este punto mandaba a un worktree y contradecía
   «Trabajar directamente en `main`» de `.github/copilot-instructions.md`.
-- **`spawn_task` no se usa para repartir trabajo.** El chat que abre parte siempre
-  en una copia (`.claude/worktrees/…`) con su rama, y su sesión no puede escribir en
-  el checkout principal. El 2026-12-21 el dueño encontró cuatro chats así, abiertos
-  por Claude, después de haber pedido tres veces que todo fuera en `main`. Lo que una
-  copia terminó se trae archivo por archivo cuando ese chat dice que ya no edita, y
-  se commitea desde `main`.
+- **Chats en paralelo, cuando el dueño los pide** (2026-12-29: «abre chats en paralelo que
+  empiecen a trabajar en las distintas ideas»; corrige la regla del 2026-12-21, que no
+  los usaba). Se abren con `spawn_task`, quedan anidados bajo el chat principal y llevan
+  su mismo modelo y esfuerzo. Cada uno nace en una copia (`.claude/worktrees/…`) y un
+  control le niega escribir en el checkout principal: no se rodea. Así «todo en `main`»
+  se cumple igual y el dueño no ve ramas:
+  - trabaja y comitea en su copia, con `git merge main` al partir y antes de entregar;
+  - entrega bloques chicos y terminados, con un mensaje al chat principal, que los junta a
+    `main`, los carga en la app de prueba y publica. Nadie más empuja;
+  - el reparto dice de antemano qué archivos y funciones son de cada uno, y sus números de
+    migración y de falla reservados;
+  - lo que no aguanta dos a la vez (Flutter, la copia de la base, un despliegue) toma turno.
+  Nunca se le pregunta al dueño cómo juntar una rama. El 2026-12-28 un chat terminó con
+  veinticuatro borradores en el principal y esa pregunta, por no saberlo al partir.
 - **Del worktree al checkout se copia sin conservar la fecha** (`cp`, no
   `cp -p`). El hot restart de la app de prueba decide qué recompilar por la hora
   del archivo: con una anterior a su última compilación sigue dibujando el código
