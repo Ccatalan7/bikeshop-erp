@@ -3455,6 +3455,10 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-29 · **R-253: el precio de un pedido no leía la medida escrita en él.** A «cambio de cadena 10 velocidades» le ponía
+  ≈ $16.000, lo que cuesta la de 6 a 8, que es la más puesta; se cobró a $45.000. La medida salía sólo de la ficha de la bici, y casi
+  ninguna la tiene. → La del pedido manda (`20261230150000`), y sin un producto de esa medida no se dice precio. Cambió 3 de 585
+  ofertas desde abril. Salió de comparar lo ofrecido con lo cobrado, pedido por pedido: un promedio lo habría tapado.
 - 2026-12-29 · **R-252: «Hoy» decía «Quedó sin hacer» de un trabajo hecho.** Un cliente trajo su transmisión, el taller cobró la
   instalación como «Mecánica media» y la tarjeta de su retiro avisaba que el cambio pedido no se hizo y no se le había ofrecido. Esa
   línea no nombra ninguna pieza, y la regla exigía la pieza o un servicio que la nombre. Desde junio, 12 de los 27 avisos así eran de

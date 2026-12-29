@@ -759,6 +759,10 @@ devuelve a `pending`.
     (`part_offer_internal`, 20261223250000). El del más usado erraba el doble: unos pedales salían en
     $30.000 y se cobran a $15.000. Si nadie ha puesto ninguno, no hay precio. Lo de «revisar» tampoco
     trae. Los tres presupuestos usan el mismo.
+  - **La medida que escribió el cliente manda (20261230150000).** «Cadena 10 velocidades» y «cámara
+    26» viajan en `search` («cadena 10»), así que el precio, las opciones y «Buscar otro» parten de
+    ahí y no de la ficha de la bici, que puede no decirlo o estar cambiando. Sin un producto de esa
+    medida no se dice un precio. Antes salía el de la más puesta: ≈ $16.000 por una de 10.
   - Reponer un rayo es «Centrado de rueda», como se cobró en 5 de 8, y un centrado puesto lo
     resuelve. Pedir el cambio de una maza ofrece mazas, no su mantención ni sus ejes (`p_change`).
   - **Lo que no se cambia solo trae su servicio (20261223220000 y 20261223230000).** Medido en un

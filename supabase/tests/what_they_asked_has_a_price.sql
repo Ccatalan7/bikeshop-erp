@@ -232,5 +232,30 @@ select is((select count(*) from public.job_sheet_gaps_internal('{"rear_brake":{"
 select ok((select count(*) from pg_proc where proname = 'job_sheet_gaps_internal') = 1 and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r
   cross join unnest(array['part_leaves_service_internal(text,text)', 'job_sheet_gaps_internal(jsonb,boolean,jsonb,boolean)']) f where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')), 'una sola y cerrada');
 
+-- La medida que escribió el cliente (20261230150000) ------------------------------------------------
+select is((select string_agg(coalesce(public.asked_measure_internal(k, said), '—'), ', ' order by n) from (values
+    (1, 'chain:chain', 'cambio de cadena 10 velocidades'), (2, 'chain:chain', 'cadena 11v'), (3, 'chain:chain', 'cadena nueva 3x10'), (4, 'chain:chain', 'cambio de cadena'),
+    (5, 'sprockets:sprockets', 'cassette 9 vel'), (6, 'tube:tubes', 'cambio de camara 26'), (7, 'tire:tires', 'neumatico 29x2'), (8, 'tube:tubes', 'cambio de camara 27'),
+    (9, 'tube:tubes', 'cambio de camara $20'), (10, 'tube:tubes', 'cambio de 2 camaras'), (11, 'pads:brakes', 'pastillas 10 velocidades'), (12, 'tire:tires', 'neumatico 28')) x(n, k, said)),
+  '10, 11, 10, —, 9, 26, 29, 27.5, —, —, —, 700', 'velocidades en la transmisión, aro en las ruedas; un precio no es una medida');
+insert into public.product_categories (id, tenant_id, name, full_path) values (pg_temp.id(116), pg_temp.id(1), 'Cadenas', 'Componentes / Transmisión / Cadenas');
+update public.product_categories c set full_path = 'Componentes / Transmisión / Cadenas' where c.id = pg_temp.id(116);
+insert into public.products (id, tenant_id, name, sku, price, cost, is_service, product_type, is_active, category_id, inventory_qty)
+select pg_temp.id(v.n), pg_temp.id(1), v.name, 'PED-' || v.n, v.price, 0, false, 'product', true, pg_temp.id(116), v.stock
+  from (values (231, 'Cadena 6-7-8 vel', 16000, 9), (232, 'Cadena X10 10 vel', 27000, 1)) v(n, name, price, stock);
+select pg_temp.line(560 + n, 42 + n, 231) from generate_series(1, 3) n;
+select is(pg_temp.pide('Cambio de cadena'), 'Cadena desde 16000', 'sin medida, la que más se pone');
+select is(pg_temp.pide('CAMBIO DE CADENA 10 VELOCIDADES'), 'Cadena desde 27000', 'con la suya, la de 10');
+select is(pg_temp.pide('CAMBIO DE CADENA 11 VELOCIDADES'), 'Cadena change', 'si no hay de ésa, no se dice un precio');
+select is((select string_agg(distinct g.search, ', ') from public.job_diagnosis_gaps_v1('{}', '[]', null, pg_temp.id(31), 'Cambio de cadena 10 velocidades') g), 'cadena 10',
+  'lo que se busca lleva la medida');
+select is((select string_agg(o.name, ', ' order by o.name) from public.job_diagnosis_gap_options_v1('chain:chain', 'cadena 10', pg_temp.id(31), 'none', 1, true) o),
+  'Cadena X10 10 vel', 'y las opciones, sólo las de esa medida');
+select is((select string_agg(o.name, ', ' order by o.name) from public.job_diagnosis_gap_options_v1('chain:chain', 'cadena 10', null, 'none', 1, true) o),
+  'Cadena X10 10 vel', 'también antes de elegir la bici');
+select is(pg_temp.pide('Cambio de piñón 9 velocidades'), 'Piñón change', 'un piñón de 7 no es uno de 9');
+select is(pg_temp.pide('Cambio de cámara trasera 26'), 'Cámara Atrás change +2000', 'ni una cámara de 29 cuando pidió la de 26');
+select is(pg_temp.pide('Cambio de cámara trasera 29'), 'Cámara Atrás desde 5000 +2000', 'y si es la suya, su precio');
+
 select * from finish();
 rollback;
