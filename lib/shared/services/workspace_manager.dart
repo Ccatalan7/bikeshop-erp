@@ -149,12 +149,11 @@ String workspaceRouteIdentity(String route) {
 /// abiertas encima con `push` llevan la suya.
 List<String> workspaceOpenPages(GoRouter router) {
   final configuration = router.routerDelegate.currentConfiguration;
-  final pages = [configuration.uri.toString()];
-  configuration.visitRouteMatches((match) {
-    if (match is ImperativeRouteMatch) pages.add(match.matches.uri.toString());
-    return true;
-  });
-  return pages;
+  return [
+    configuration.uri.toString(),
+    for (final match in configuration.matches)
+      if (match is ImperativeRouteMatch) match.matches.uri.toString(),
+  ];
 }
 
 String buildBrowserWorkspaceRoute({

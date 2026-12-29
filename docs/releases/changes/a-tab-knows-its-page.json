@@ -24,7 +24,7 @@
     },
     {
       "path": "lib/shared/services/workspace_manager.dart",
-      "sha256": "476ae1bfd35576aa1790ab3e02a0a0c8c296d2e31e5e3bb9ce77577e1eb0f02b"
+      "sha256": "8d4f1804dc994df22bc99363c6c240bafe721d15ed0aa2a24ebc165d7b023cd1"
     },
     {
       "path": "lib/shared/services/workspace_page_tracker.dart",
