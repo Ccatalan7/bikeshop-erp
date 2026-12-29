@@ -11,13 +11,11 @@
     "web",
     "ios"
   ],
-  "module": "settings",
+  "module": "purchases",
   "title": "Comprar sin ver sueldos ni banco",
   "summary": "En Usuarios y roles está «Compras y gastos». Antes, para comprar había que dar «Acceso contable», que abre también las nóminas, el banco y el resultado del mes.",
   "items": [
-    "Compra, ingresa lo que llega y anota pagos y gastos. De los gastos ve los suyos y los fletes; de la plata, cuánto queda para comprar en el mes.",
-    "Un pedido de la web lo prepara cualquiera del equipo. Confirmar o devolver su pago sigue siendo de quien tiene «Acceso contable».",
-    "En Pedidos online, «Todos» ya no sale cortado al lado del buscador."
+    "Una cuenta puede comprar, ingresar lo que llega y anotar sus gastos sin ver sueldos ni banco. Un pedido de la web lo prepara cualquiera del equipo."
   ],
   "evidence": [
     {

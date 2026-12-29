@@ -11,7 +11,7 @@
     "web",
     "ios"
   ],
-  "module": "general",
+  "module": "purchases",
   "title": "Presupuesto de compra del historial",
   "summary": "Cada mes se puede comprar la parte de lo que entra que el taller siempre ha comprado, menos lo ya comprado y lo pedido. Antes salía del saldo de banco y caja, por semana, y daba mucho más.",
   "items": [
