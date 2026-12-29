@@ -431,6 +431,13 @@ tell application "System Events" to tell (first process whose unix id is $pid)
   end repeat
   if bestIndex is 0 then error "the debug process has no accessible window"
   set size of window bestIndex to {$2, $3}
+  set gotSize to size of window bestIndex
+  if (item 1 of gotSize) is not $2 or (item 2 of gotSize) is not $3 then
+    -- macOS no agranda una ventana más allá del borde de la pantalla, y no
+    -- avisa: se lleva a la esquina y se pide otra vez (2026-12-29).
+    set position of window bestIndex to {16, 66}
+    set size of window bestIndex to {$2, $3}
+  end if
   perform action "AXRaise" of window bestIndex
 end tell
 EOF

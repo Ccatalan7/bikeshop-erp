@@ -130,6 +130,9 @@ paso es distinto ([cambios-y-mandos.md](cambios-y-mandos.md)).
 - **Pendiente para la tienda:** una vista de `freehub_bodies_accepted` («Núcleo:
   Shimano HG de 8 a 11 velocidades»); 17 cassettes publicados tienen el dato
   (lectura 2026-10-02).
+- **Al reponer** (2026-12-29): cada núcleo cuenta su cassette (HG, Micro Spline, XD, ruta de
+  12 v) y, de 8 a 10 v, el de 40 dientes o más va aparte. Una corona suelta para agrandar no
+  es un cassette. Ver [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

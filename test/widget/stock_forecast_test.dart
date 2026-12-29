@@ -197,8 +197,12 @@ void main() {
         expect(cut, lessThan(tester.getTopLeft(row('camara:29:francesa')).dy));
         await open(tester);
         expect(service.detailLoads, 1);
-        expect(find.text('Ritmo normal'), findsOneWidget);
+        // En el computador también está en la columna de la lista.
+        expect(find.text('Se vende'), findsWidgets);
+        expect(find.text('4 al mes'), findsWidgets);
         expect(find.text('Con eventos'), findsOneWidget);
+        // Dos en el estante y ocho más: con la sexta ya volvió lo puesto.
+        expect(find.text('La plata vuelve en'), findsOneWidget);
         expect(find.text('Llevar'), findsOneWidget);
         expect(find.text('Pedir 9 · hasta 18 ene 2027'), findsOneWidget);
         expect(find.text('Tiene que calzar'), findsOneWidget);
@@ -243,17 +247,24 @@ void main() {
   });
 
   testWidgets(
-      'un solo corte por valor entre ritmos, incluso al filtrar la lista',
+      'una sola lista en orden de plata, con un solo corte, también al filtrar',
       (tester) async {
     await pump(tester);
-    // La primera fila cabe. La siguiente, que agota la caja, está en otra pestaña.
+    // Lo que se vende a veces va en la misma lista, por lo que devuelve.
     service.needs[1]['rhythm'] = 'sometimes';
     await controller.load();
     await tester.pumpAndSettle();
+    expect(find.text('A veces'), findsNothing);
+    final tops = [
+      for (final key in [
+        'camara:27.5:auto',
+        'camara:29:francesa',
+        'adaptador-valvula'
+      ])
+        tester.getTopLeft(row(key)).dy
+    ];
+    expect(tops, [...tops]..sort());
     final line = find.text('Hasta aquí cabe en diciembre');
-    expect(line, findsNothing);
-    await tester.tap(find.text('A veces'));
-    await tester.pumpAndSettle();
     expect(line, findsOneWidget);
     expect(tester.getTopLeft(line).dy,
         lessThan(tester.getTopLeft(row('camara:29:francesa')).dy));
@@ -285,7 +296,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(metric('Llevar'), findsOneWidget);
     expect(metric('De paso'), findsNothing);
+    expect(metric('La plata vuelve en'), findsNothing);
   });
+
+  for (final (layout, size) in [
+    ('escritorio', const Size(1440, 1050)),
+    ('telefono', const Size(412, 915)),
+  ]) {
+    testWidgets('$layout · con el mes apretado lo caro y lento espera aparte',
+        (tester) async {
+      await pump(tester, size: size);
+      service.tightMoney = 30000;
+      service.needs.first
+        ..['suggest'] = 0
+        ..['topup'] = 1
+        ..['have'] = 0
+        ..['per_month'] = 0.17
+        ..['worth'] = 0.09
+        ..['waits'] = true;
+      await controller.load();
+      await tester.pumpAndSettle();
+      // Fuera de lo que falta y del pedido, cerrado y con su cuenta.
+      expect(row('camara:27.5:auto'), findsNothing);
+      expect(find.text('cuando haya más plata'), findsOneWidget);
+      expect(
+          controller.orders
+              .expand((o) => [...o.lines, ...o.extras])
+              .map((l) => l.need.key),
+          isNot(contains('camara:27.5:auto')));
+      await tester.ensureVisible(find.text('Para después'));
+      await tester.tap(find.text('Para después'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(row('camara:27.5:auto'));
+      await open(tester);
+      Finder metric(String text) => find.descendant(
+          of: find.byType(StockForecastView), matching: find.text(text));
+      expect(metric('6 meses'), findsOneWidget);
+      expect(metric('Después'), findsOneWidget);
+      expect(
+          metric('Caro y lento: espera con el mes apretado'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester
+          .ensureVisible(metric('Caro y lento: espera con el mes apretado'));
+      await tester.pumpAndSettle();
+      await captureFrame('espera-$layout');
+    });
+  }
 
   testWidgets('quien no compra no ve el presupuesto ni la línea',
       (tester) async {
@@ -339,7 +395,7 @@ void main() {
     service.loadError = null;
     await tester.tap(find.text('Reintentar pronóstico'));
     await tester.pumpAndSettle();
-    expect(find.text('Ritmo normal'), findsOneWidget);
+    expect(find.text('La plata vuelve en'), findsOneWidget);
   });
 
   testWidgets('plazos del proveedor con límites y recálculo', (tester) async {

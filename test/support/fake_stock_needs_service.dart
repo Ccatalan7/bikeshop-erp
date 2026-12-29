@@ -3,6 +3,7 @@ import 'package:vinabike_erp/modules/purchases/models/part_grade.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_offer.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_service.dart';
 
 /// Responde como `stock_needs_v1` y sus comandos (20261216190000 y
@@ -13,9 +14,27 @@ class FakeStockNeedsService implements StockNeedsService {
 
   List<Map<String, Object?>> needs;
   bool forecastEnabled = false;
+
+  /// Con cuánta plata se contó cuando no alcanza para todo.
+  double? tightMoney;
   int detailLoads = 0;
   Map<String, Object?> forecast = const {};
   Map<String, Object?> calendar = const {'events': []};
+
+  /// Lo que contesta `stock_order_offers_v1`.
+  List<Map<String, Object?>> orderOffers = const [];
+  Object? offersError;
+  int offerLoads = 0;
+
+  @override
+  Future<List<StockOffer>> offers() async {
+    offerLoads++;
+    if (offersError case final error?) throw error;
+    return [
+      for (final entry in orderOffers)
+        if (StockOffer.fromMap(entry) case final offer?) offer,
+    ];
+  }
 
   @override
   Future<StockForecast> detail(String key) async {
@@ -111,6 +130,22 @@ class FakeStockNeedsService implements StockNeedsService {
     }
     notifyCart();
     return (ok: true, line: saved);
+  }
+
+  /// Las decisiones que se soltaron.
+  final released = <String>[];
+
+  @override
+  Future<StockCartSave> releaseCart(StockCartLine line) async {
+    if (writeError case final error?) throw error;
+    final previous = cart[line.key];
+    if (previous != null && previous.revision != line.revision) {
+      return (ok: false, line: previous);
+    }
+    cart.remove(line.key);
+    released.add(line.key);
+    notifyCart();
+    return (ok: true, line: null);
   }
 
   @override
@@ -209,6 +244,46 @@ class FakeStockNeedsService implements StockNeedsService {
     };
   }
 
+  /// Una fila de `stock_order_offers_v1`: [supplier] también vende lo que en
+  /// [key] es de otro.
+  static Map<String, Object?> offer(
+    String key,
+    String product, {
+    String supplier = 'norte',
+    double cost = 350,
+    int units = 5,
+    int sooner = 12,
+    bool due = true,
+    String? usual = 'Tienda de afuera',
+    double? usualCost = 300,
+    double? usualGrade = 3,
+    String? costOn = '2026-11-03',
+    String? brand = 'Andina',
+    double? grade = 3.5,
+  }) =>
+      {
+        'key': key,
+        'units': units,
+        'sooner': sooner,
+        'due': due,
+        'usual_supplier': usual,
+        'usual_cost': usualCost,
+        'usual_grade': usualGrade,
+        'cost_on': costOn,
+        'buy': {
+          'product_id': 'p-$supplier-$key',
+          'name': product,
+          'cost': cost,
+          'price': cost * 2.5,
+          'bought_on': costOn,
+          'supplier_id': supplier,
+          'supplier':
+              suppliers.firstWhere((entry) => entry['id'] == supplier)['name'],
+        },
+        'brand': brand == null ? null : {'name': brand},
+        'grade': grade == null ? null : {'value': grade},
+      };
+
   static List<Map<String, Object?>> defaultNeeds() => [
         need('camara:27.5:auto', 'Cámara 27.5, válvula auto',
             state: 'none',
@@ -304,12 +379,14 @@ class FakeStockNeedsService implements StockNeedsService {
     final response = StockNeeds.fromMap({
       'needs': needs,
       'suppliers': suppliers,
-      'forecast_enabled': forecastEnabled
+      'forecast_enabled': forecastEnabled,
+      'tight_money': tightMoney,
     })!;
     return StockNeeds(
         needs: response.needs,
         suppliers: response.suppliers,
         forecastEnabled: forecastEnabled,
+        tightMoney: tightMoney,
         tenantId: tenant,
         cart: cart.values.toList(),
         cartSuppliers: [
@@ -431,6 +508,9 @@ class FakeStockNeedsService implements StockNeedsService {
     return [for (final product in quantities.keys) 'nuevo-$product'];
   }
 
+  /// Cómo estaba cada cosa antes de pedirla: anular el pedido la devuelve.
+  final _before = <String, Map<String, Object?>>{};
+
   /// Lo pedido ya cuenta como «viene».
   void arrive(Map<String, int> quantities) {
     cart.removeWhere((_, line) => quantities.containsKey(line.productId));
@@ -438,6 +518,10 @@ class FakeStockNeedsService implements StockNeedsService {
       final buy = need['buy']! as Map;
       final quantity = quantities[buy['product_id']];
       if (quantity == null) continue;
+      _before['nuevo-${buy['product_id']}'] = {
+        for (final field in const ['coming', 'suggest', 'topup'])
+          field: need[field],
+      };
       need
         ..['coming'] = quantity
         ..['suggest'] = 0
@@ -457,6 +541,10 @@ class FakeStockNeedsService implements StockNeedsService {
   Future<void> cancelAsks(List<String> ids) async {
     _write('cancel ${ids.join(' ')}');
     for (final need in needs) {
+      for (final ask in need['asks']! as List) {
+        final id = (ask as Map)['id'];
+        if (ids.contains(id)) need.addAll(_before.remove(id) ?? const {});
+      }
       need['asks'] = [
         for (final ask in need['asks']! as List)
           if (!ids.contains((ask as Map)['id'])) ask,

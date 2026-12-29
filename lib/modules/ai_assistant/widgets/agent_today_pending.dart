@@ -19,6 +19,7 @@ class AgentTodayPendingBox extends StatelessWidget {
     required this.onAdd,
     this.linkColor,
     this.limit,
+    this.side = 13,
   });
 
   final AgentTodayLack lack;
@@ -30,6 +31,9 @@ class AgentTodayPendingBox extends StatelessWidget {
   final Color? linkColor;
   final bool touch;
   final ValueChanged<AgentTodayButton>? onAdd;
+
+  /// El margen de los lados: el de la superficie cuando la ocupa entera.
+  final double side;
 
   /// Cuántas se ven; nulo, todas. Lo que tiene un motivo anotado viene primero.
   final int? limit;
@@ -46,7 +50,8 @@ class AgentTodayPendingBox extends StatelessWidget {
     return Container(
       key: const ValueKey('agent-today-pending'),
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(13, 10, 13, lack.add == null ? 10 : 4),
+      padding: EdgeInsets.fromLTRB(
+          side, side - 3, side, lack.add == null ? side - 3 : 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(12),

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "correcting-an-expense-keeps-the-rest",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Corregir un gasto no cambia lo demás",
+  "summary": "Al corregir un gasto se borraba el proveedor escrito a mano y, si su medio de pago ya no estaba en la lista, pasaba a efectivo.",
+  "items": [
+    "Guardar un gasto responde antes: bajaba todos los demás cada vez. Y una plantilla sin monto ya no lo deja en $0."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/services/expense_service.dart",
+      "sha256": "a877d0d9334709bf54be9e410904edd3a7ad029a5232d883d044065a7232d446"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "c649cb9871b55580615ca170599af60eeb75ab9c30c2833b5e3be22991efcf52"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_detail_page.dart",
+      "sha256": "c847744ce90c3781ce4b3bf09fea610d47df77608b948f7889f29345fe29819f"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "45b2ea99a96d7ced2b0434256a7dd65835ddbeefa44d08ede49e25ed3038618e"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_noted_strip.dart",
+      "sha256": "6f85728e54b5545273aa363b4e780cab36afe8dae04373d463ec9c36882eb70b"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_ownership.dart",
+      "sha256": "8371805668e1a3cdefb6841c88fe6ac96518d2ccd375f0a909772003b7656858"
+    },
+    {
+      "path": "lib/shared/services/number_generation_service.dart",
+      "sha256": "3b0d755579d3798ed47f886c9c7b0578ac62d2b387d7bae0d0287e4631945e66"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "cf844205a420827f73ac601b005d18986d5764c0c4345b021eb989042b14946e"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "590278bd6eb9ec3ebd8bf8445c76dfbe1c2d407849d19c12bc70ef78e8f3636d"
+    }
+  ]
+}

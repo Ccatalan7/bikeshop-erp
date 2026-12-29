@@ -200,6 +200,10 @@ class ChatMediaCache {
     return value.isEmpty ? 'bin' : value;
   }
 
+  /// Bytes for [key] without a disk, which a test does not have.
+  @visibleForTesting
+  void keepInMemory(String key, Uint8List bytes) => _remember(key, bytes);
+
   void _remember(String key, Uint8List bytes) {
     if (!_bytesByKey.containsKey(key)) {
       _bytesOrder.add(key);

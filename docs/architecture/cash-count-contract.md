@@ -77,9 +77,10 @@ segundo lo corrige (`CashCountController._correctArrived`).
 ## Quién se entera
 
 - **Una vez por semana** (`cash_count_due_internal`, `20261230130000`). A los siete
-  días del último conteo, «Hoy» pone «Contar la caja · Van 7 días» desde la mañana,
-  entre lo que no espera, y sigue ahí hasta que se cuenta; desde 45 minutos antes de
-  cerrar pasa a la tarjeta de arriba. El aviso del cierre del día la nombra sólo si
+  días del último conteo, «Hoy» pone «Contar la caja · Van 7 días» desde 45 minutos
+  antes de cerrar. Antes de esa hora sale sólo si el último conteo dejó mil pesos o más
+  sin explicar, tres días de cada diez (`20261231016000`, `agent_today_quiet_mode`; sin
+  él, desde la mañana hasta que se cuenta). El aviso del cierre del día la nombra sólo si
   ya tocaba, con los días que lleva. Contarla antes siempre se puede.
   Hasta el 29 de diciembre se pedía todos los días al cerrar: nadie la contó desde
   que está en el ERP, y el aviso repitió «la caja sin contar» siete noches de siete.

@@ -90,6 +90,7 @@ import '../services/conversation_jobs_service.dart';
 import 'conversation_job_actions.dart';
 import 'conversation_job_event_line.dart';
 import 'conversation_job_strip.dart';
+import 'supplier_advances_strip.dart';
 import 'supplier_dues_strip.dart';
 import 'supplier_quote_strip.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
@@ -5156,6 +5157,10 @@ class _ChatWindowState extends State<ChatWindow> {
                   greeted: greeted,
                 ),
               )),
+            ),
+            SupplierAdvancesStrip(
+              supplierId: supplierId,
+              compact: widget.compact,
             ),
             SupplierDuesStrip(
               supplierId: supplierId,

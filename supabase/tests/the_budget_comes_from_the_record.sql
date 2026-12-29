@@ -125,6 +125,7 @@ set local session_replication_role = replica;
 select pg_temp.compra(73, '2026-09-05', 300000, 'received', 2);
 set local session_replication_role = origin;
 select is(pg_temp.mes('2026-12-17 08:00', 2)->>'share', '5.7', 'con tres, sí: seis meses vendidos y $900.000 comprados');
+select is(pg_temp.mes('2026-12-17 08:00', 2)->>'expected', '2700000', 'sin un diciembre anterior, el mes se espera a su ritmo y no al 60 %');
 
 -- 8. Quién ve qué ---------------------------------------------------------------------------------------------------------
 select pg_temp.entra(91);

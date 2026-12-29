@@ -5,7 +5,12 @@ import 'job_phase.dart';
 /// (lienzo «Fases del trabajo»): un presupuesto mientras nadie lo aprueba,
 /// lo aprobado en el taller y lo que falta cobrar en la entrega.
 class JobTotalSummary {
-  const JobTotalSummary({required this.amount, this.caption, this.detail});
+  const JobTotalSummary({
+    required this.amount,
+    this.caption,
+    this.detail,
+    this.balance,
+  });
 
   final double amount;
 
@@ -14,6 +19,9 @@ class JobTotalSummary {
 
   /// El desglose de un pago parcial, al pasar el mouse.
   final String? detail;
+
+  /// Lo que falta de un trabajo con abono; nulo en los demás.
+  final double? balance;
 
   String get amountLabel => jobStepMoney(amount);
 
@@ -60,43 +68,55 @@ class JobTotalSummary {
               'Pagado ${jobStepMoney(invoicePaid)}\n'
               'Saldo ${jobStepMoney(balance)}'
           : null,
+      balance: partial ? balance : null,
     );
   }
 }
 
 /// Suma la columna Total de los trabajos visibles, sin contar otra vez los
-/// subtotales por bicicleta. Un abono cambia la etiqueta, no el monto de la fila.
+/// subtotales por bicicleta. Lo que tiene abono va junto en «Con abono», con lo
+/// que falta: «Saldo $100.000: $210.000» no se entendía (2026-12-29).
 class JobListTotals {
-  JobListTotals._(this.byCaption);
+  JobListTotals._(this.byCaption, this.balance);
+
+  static const withDeposit = 'Con abono';
 
   final Map<String, double> byCaption;
+
+  /// Lo que falta de los trabajos con abono.
+  final double balance;
 
   double get total => byCaption.values.fold(0.0, (sum, value) => sum + value);
 
   factory JobListTotals.fromRows(Iterable<JobTotalSummary?> rows) {
     final amounts = <String, double>{};
+    var balance = 0.0;
     for (final row in rows.nonNulls) {
-      // Un cancelado puede mostrar un monto sin etiqueta. Sigue siendo
+      // En su fila, un cancelado muestra el monto sin etiqueta. Sigue siendo
       // parte del total visible y no es una deuda.
-      final label = row.caption ?? 'Sin etiqueta';
+      final label =
+          row.balance != null ? withDeposit : row.caption ?? 'Cancelado';
       amounts[label] = (amounts[label] ?? 0) + row.amount.round();
+      balance += (row.balance ?? 0).round();
     }
     amounts.removeWhere((_, value) => value <= 0);
-    // El orden de cobro no depende del orden de las filas. Cada «Saldo»
-    // conserva su cifra y cualquier etiqueta nueva también se muestra.
+    // El orden de cobro no depende del orden de las filas, y cualquier etiqueta
+    // nueva también se muestra.
     final labels = amounts.keys.toList()
       ..sort((a, b) {
         final order = _orderOf(a).compareTo(_orderOf(b));
         return order != 0 ? order : a.compareTo(b);
       });
-    return JobListTotals._(Map.unmodifiable({
-      for (final label in labels) label: amounts[label]!,
-    }));
+    return JobListTotals._(
+        Map.unmodifiable({
+          for (final label in labels) label: amounts[label]!,
+        }),
+        balance);
   }
 
   static int _orderOf(String label) => switch (label) {
         'Pagado' => 0,
-        _ when label.startsWith('Saldo ') => 1,
+        withDeposit => 1,
         'Por cobrar' => 2,
         'Aprobado' => 3,
         'Presupuesto' => 4,

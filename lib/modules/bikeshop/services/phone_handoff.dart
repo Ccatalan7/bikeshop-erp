@@ -14,8 +14,10 @@ import '../../../shared/utils/notification_deep_link.dart';
 /// Un teléfono al que se le puede pasar una tarea. [mine] es el de la misma
 /// cuenta que está abierta en este equipo. [away] es el de quien manda, que vive
 /// afuera: se puede elegir, pero nunca viene puesto, porque un ingreso del taller
-/// le sonaría de madrugada. Con [linkId] es un aparato vinculado con este
-/// computador (`phone_links`), con la cuenta que tenga.
+/// le sonaría de madrugada. [gone] es el de quien ya marcó su salida: el
+/// computador del taller sigue con su cuenta y la bici la tiene otra persona. Con
+/// [linkId] es un aparato vinculado con este computador (`phone_links`), con la
+/// cuenta que tenga.
 @immutable
 class PhoneTarget {
   const PhoneTarget(
@@ -24,6 +26,7 @@ class PhoneTarget {
       this.device,
       required this.mine,
       this.away = false,
+      this.gone = false,
       this.rings = true,
       this.linkId});
 
@@ -32,7 +35,8 @@ class PhoneTarget {
       name: json['name'] as String? ?? 'Equipo',
       device: json['device'] as String?,
       mine: json['mine'] == true,
-      away: json['away'] == true);
+      away: json['away'] == true,
+      gone: json['gone'] == true);
 
   /// Nulo si a ese celular hoy no se le puede mandar nada.
   static PhoneTarget? linked(PhoneLink link) => link.person == null
@@ -42,12 +46,13 @@ class PhoneTarget {
           name: link.personName ?? 'Equipo',
           device: link.phoneName,
           mine: false,
+          gone: link.gone,
           rings: link.rings,
           linkId: link.id);
 
   final String userId, name;
   final String? device, linkId;
-  final bool mine, away;
+  final bool mine, away, gone;
 
   /// Le llega la notificación. Si no, la tarea se abre con el código QR.
   final bool rings;
@@ -195,7 +200,8 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
   Future<List<PhoneTarget>> targets() async {
     final (links, people) = await (
       DeviceIdentity.key().then(SupabasePhoneLinks.shared.of),
-      _client.rpc<List<dynamic>>('phone_handoff_targets_v2'),
+      _client.rpc<List<dynamic>>('phone_handoff_targets_v2',
+          params: {'p_gone': true}),
     ).wait;
     final linked = links.map(PhoneTarget.linked).nonNulls.toList();
     final known = {for (final phone in linked) phone.userId};
@@ -345,12 +351,12 @@ class PhoneHandoffSession extends ChangeNotifier {
       if (_closed) return;
       targets = found;
       loaded = true;
-      final here = found.where((phone) => !phone.away);
-      target =
-          found.where((phone) => phone.id == (link?.id ?? last)).firstOrNull ??
-              here.where((phone) => phone.linkId != null).firstOrNull ??
-              here.where((phone) => phone.mine).firstOrNull ??
-              (here.length == 1 ? here.single : null);
+      final here = found.where((phone) => !phone.away && !phone.gone);
+      target = found.where((phone) => phone.id == link?.id).firstOrNull ??
+          found.where((phone) => phone.id == last && !phone.gone).firstOrNull ??
+          here.where((phone) => phone.linkId != null).firstOrNull ??
+          here.where((phone) => phone.mine).firstOrNull ??
+          (here.length == 1 ? here.single : null);
       notifyListeners();
     } on Object catch (error) {
       debugPrint('No se supo a qué teléfonos se puede mandar: $error');

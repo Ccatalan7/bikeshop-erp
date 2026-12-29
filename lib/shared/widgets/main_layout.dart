@@ -180,36 +180,6 @@ const List<MenuSubItem> _workshopMenuItems = [
 
 const String _workshopSectionKey = 'workshop';
 
-const List<MenuSubItem> _smartFeaturesMenuItems = [
-  MenuSubItem(
-    icon: Icons.settings_outlined,
-    title: '🔧 Wheel Builder',
-    route: '/taller/wheel-builder',
-  ),
-  MenuSubItem(
-    icon: Icons.calculate_outlined,
-    title: '📐 Spoke Calculator',
-    route: '/taller/spoke-calculator',
-  ),
-  MenuSubItem(
-    icon: Icons.hub_outlined,
-    title: 'Hubs',
-    route: '/taller/wheel-hubs',
-  ),
-  MenuSubItem(
-    icon: Icons.album_outlined,
-    title: 'Rims',
-    route: '/taller/wheel-rims',
-  ),
-  MenuSubItem(
-    icon: Icons.linear_scale_outlined,
-    title: 'Spokes',
-    route: '/taller/wheel-spokes',
-  ),
-];
-
-const String _smartFeaturesSectionKey = 'smart_features';
-
 const List<MenuSubItem> _inventoryMenuItems = [
   MenuSubItem(
     icon: Icons.shopping_bag_outlined,
@@ -396,10 +366,10 @@ String _getTitleFromRoute(String route) {
     '/taller/metricas': 'Métricas del taller',
     '/taller/manual': 'Manual del taller',
     '/taller/claude': 'Claude en los chats',
-    '/taller/wheel-builder': 'Wheel Builder',
-    '/taller/wheel-hubs': 'Hubs',
-    '/taller/wheel-rims': 'Rims',
-    '/taller/wheel-spokes': 'Spokes',
+    '/taller/wheel-builder': 'Armar una rueda',
+    '/taller/wheel-hubs': 'Mazas',
+    '/taller/wheel-rims': 'Llantas',
+    '/taller/wheel-spokes': 'Rayos',
     '/inventory/products': 'Productos',
     '/inventory/services': 'Servicios',
     '/inventory/categories': 'Categorías',
@@ -608,8 +578,13 @@ const String _websiteSectionKey = 'website';
 const List<MenuSubItem> _toolsMenuItems = [
   MenuSubItem(
     icon: Icons.table_chart,
-    title: '📊 Planillas',
+    title: 'Planillas',
     route: '/tools/spreadsheets',
+  ),
+  MenuSubItem(
+    icon: Icons.straighten,
+    title: 'Calcular rayos',
+    route: '/taller/spoke-calculator',
   ),
   MenuSubItem(
     icon: Icons.message,
@@ -870,13 +845,6 @@ List<AppDestinationModule> resolveOrderedAppModules(BuildContext context) {
       icon: Icons.pedal_bike_outlined,
       activeIcon: Icons.pedal_bike,
       items: _workshopMenuItems,
-    ),
-    'smart_features': const AppDestinationModule(
-      key: 'smart_features',
-      title: 'Smart Features',
-      icon: Icons.lightbulb_outlined,
-      activeIcon: Icons.lightbulb,
-      items: _smartFeaturesMenuItems,
     ),
     'inventory': const AppDestinationModule(
       key: 'inventory',
@@ -3084,9 +3052,6 @@ class _AppSidebarState extends State<AppSidebar> {
     if (_matchesLocation(location, _workshopMenuItems)) {
       return _workshopSectionKey;
     }
-    if (_matchesLocation(location, _smartFeaturesMenuItems)) {
-      return _smartFeaturesSectionKey;
-    }
     if (_matchesLocation(location, _inventoryMenuItems)) {
       return _inventorySectionKey;
     }
@@ -3343,27 +3308,6 @@ class _AppSidebarState extends State<AppSidebar> {
                           ],
                         );
                       },
-                    ),
-
-                    // Additional Modules (Disabled for now)
-                    _buildSidebarItem(
-                      context,
-                      icon: Icons.build_outlined,
-                      activeIcon: Icons.build,
-                      title: 'Mantención',
-                      route: '/maintenance',
-                      currentLocation: currentLocation,
-                      enabled: false,
-                    ),
-
-                    _buildSidebarItem(
-                      context,
-                      icon: Icons.analytics_outlined,
-                      activeIcon: Icons.analytics,
-                      title: 'Análisis',
-                      route: '/analytics',
-                      currentLocation: currentLocation,
-                      enabled: false,
                     ),
                   ],
                 );
@@ -4432,7 +4376,6 @@ class _AppDrawerState extends State<AppDrawer> {
       'customers': ('Clientes', Icons.people),
       'chat': ('Mensajería', Icons.chat_bubble),
       'workshop': ('Taller', Icons.build),
-      'smart_features': ('Smart Features', Icons.auto_awesome),
       'inventory': ('Inventario', Icons.inventory_2),
       'sales': ('Ventas', Icons.point_of_sale),
       'purchases': ('Compras', Icons.shopping_cart),

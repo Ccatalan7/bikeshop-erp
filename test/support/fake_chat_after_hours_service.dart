@@ -79,7 +79,7 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
   static List<Map<String, dynamic>> defaultItems() => [
         item(
           'hours',
-          'drafted',
+          'sent',
           kind: 'horario',
           reply: 'Hola Camila, buenas noches. Sí, mañana sábado abrimos de '
               '10:30 a 15:30. Saludos.',

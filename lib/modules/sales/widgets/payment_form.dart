@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/models/payment_method.dart';
 import '../../../shared/services/network/operation_identity.dart';
+import '../../../shared/services/new_screens.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -11,6 +12,8 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import 'payment_charge_view.dart';
 
 /// Lo que trae el aviso de una transferencia, para no tipearlo de nuevo
 /// (Correo que trabaja, 2026-11-06): el monto, el medio, la fecha y una nota
@@ -93,6 +96,9 @@ class _PaymentFormState extends State<PaymentForm> {
   bool _isLoadingMethods = true;
   bool _includesIva = false;
 
+  /// La pantalla rehecha (`PaymentChargeView`); `null` mientras no se sabe.
+  bool? _isNew;
+
   /// Amount typed right now, used to show what this payment separates.
   double get _typedAmount =>
       (_parseWholePesoAmount(_amountController.text) ?? 0).toDouble();
@@ -137,7 +143,7 @@ class _PaymentFormState extends State<PaymentForm> {
         ? prefilledAmount
         : _effectiveBalance;
     _amountController = TextEditingController(
-      text: amount.toStringAsFixed(0),
+      text: jobStepMoney(amount).replaceAll('\$', ''),
     );
     if (prefill?.reference != null) {
       _referenceController.text = prefill!.reference!;
@@ -149,30 +155,40 @@ class _PaymentFormState extends State<PaymentForm> {
   }
 
   void _onAmountChanged() {
-    if (mounted && _includesIva) setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadPaymentMethods() async {
     final paymentMethodService = context.read<PaymentMethodService>();
+    final isNew = NewScreens.shared.isOn('cobrar');
     await paymentMethodService.loadPaymentMethods();
+    final showsNew = await isNew;
     if (mounted) {
       setState(() {
         _isLoadingMethods = false;
-        // Default to first payment method (usually cash), or the one the
-        // prefill names (a transfer read from the bank's notice).
+        _isNew = showsNew;
+        // The one the prefill names (a transfer read from the bank's notice).
+        // Without it the old screen picks the first one, usually cash; the new
+        // one picks none, because three of every four payments are not cash.
         final methods = paymentMethodService.incomingPaymentMethods;
-        if (methods.isNotEmpty) {
-          final wanted = widget.prefill?.methodCode;
-          _selectedPaymentMethod = (wanted == null
-                  ? null
-                  : methods.where((m) => m.code == wanted).firstOrNull) ??
-              methods.first;
-          _includesIva = _selectedPaymentMethod!.defaultTaxTreatment ==
-              TaxTreatment.taxIncluded;
+        final wanted = widget.prefill?.methodCode;
+        final named = wanted == null
+            ? null
+            : methods.where((m) => m.code == wanted).firstOrNull;
+        _selectedPaymentMethod =
+            named ?? (showsNew ? null : methods.firstOrNull);
+        final method = _selectedPaymentMethod;
+        if (method != null) {
+          _includesIva = method.defaultTaxTreatment == TaxTreatment.taxIncluded;
         }
       });
     }
   }
+
+  void _pickMethod(PaymentMethod method) => setState(() {
+        _selectedPaymentMethod = method;
+        _includesIva = method.defaultTaxTreatment == TaxTreatment.taxIncluded;
+      });
 
   @override
   void dispose() {
@@ -274,8 +290,10 @@ class _PaymentFormState extends State<PaymentForm> {
           Navigator.of(context).pop(true);
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pago registrado correctamente'),
+          SnackBar(
+            content: Text(_isNew == true
+                ? 'Cobrado ${jobStepMoney(amountPesos.toDouble())}'
+                : 'Pago registrado correctamente'),
             backgroundColor: Colors.green,
           ),
         );
@@ -294,6 +312,29 @@ class _PaymentFormState extends State<PaymentForm> {
   Widget build(BuildContext context) {
     final invoice = widget.invoice;
     final paymentMethodService = context.watch<PaymentMethodService>();
+    if (_isNew != false) {
+      return Form(
+        key: _formKey,
+        child: PaymentChargeView(
+          balance: _effectiveBalance,
+          total: invoice.total,
+          amount: _parseWholePesoAmount(_amountController.text),
+          amountController: _amountController,
+          methods: paymentMethodService.incomingPaymentMethods,
+          method: _selectedPaymentMethod,
+          includesIva: _includesIva,
+          date: _paymentDate,
+          referenceController: _referenceController,
+          note: _notesController.text,
+          isSaving: _isSaving,
+          isLoading: _isLoadingMethods,
+          onMethod: _pickMethod,
+          onIva: (value) => setState(() => _includesIva = value),
+          onDate: _selectDate,
+          onSubmit: _submit,
+        ),
+      );
+    }
 
     return Form(
       key: _formKey,

@@ -254,6 +254,10 @@ class StockStepper extends StatefulWidget {
   final ValueChanged<int>? onChanged;
   final bool touch;
 
+  /// Lo que ocupa con una o dos cifras, para que lo de al lado parta de la misma
+  /// línea.
+  static double widthOf({required bool touch}) => touch ? 144 : 82;
+
   @override
   State<StockStepper> createState() => _StockStepperState();
 }

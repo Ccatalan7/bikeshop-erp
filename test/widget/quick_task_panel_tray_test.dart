@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/tasks/models/smart_task_event.dart';
 import 'package:vinabike_erp/modules/tasks/models/smart_task_job_item.dart';
 import 'package:vinabike_erp/modules/tasks/models/smart_task_service_note.dart';
@@ -14,7 +15,11 @@ import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/widgets/quick_task_panel.dart';
+
+import '../support/fake_agent_today_service.dart';
+import '../support/fake_shop_manual_service.dart';
 
 const _me = '11111111-1111-4111-8111-111111111111';
 
@@ -317,11 +322,12 @@ TaskModel _task(int index,
 }
 
 Widget _host(TaskService tasks, RightToolbarService toolbar,
-    {Widget child = const QuickTaskPanel()}) {
+    {Widget child = const QuickTaskPanel(), AgentTodayController? today}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<RightToolbarService>.value(value: toolbar),
       ChangeNotifierProvider<TaskService>.value(value: tasks),
+      if (today != null) ChangeNotifierProvider.value(value: today),
     ],
     child: MaterialApp(
       theme: AppTheme.resolve(
@@ -372,6 +378,154 @@ void main() {
     }
     expect(visible, greaterThanOrEqualTo(8),
         reason: 'la cola compacta debe mostrar >= 8 filas ordinarias');
+  });
+
+  group('lo repartido en «Hoy» se ve en Tareas (2026-12-29)', () {
+    const beto = '22222222-2222-4222-8222-222222222222';
+    const mine = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const his = 'aaaaaaaa-0000-4000-8000-000000000002';
+    const free = 'aaaaaaaa-0000-4000-8000-000000000003';
+
+    // El día del taller, no el de quien corre la prueba.
+    String shopDay([int days = 0]) {
+      final now = shopTime(DateTime.now().toUtc());
+      return DateTime.utc(now.year, now.month, now.day + days)
+          .toIso8601String()
+          .substring(0, 10);
+    }
+
+    TaskModel task(String id, String title, {String? to, DateTime? accepted}) =>
+        TaskModel(
+          id: id,
+          tenantId: 't',
+          title: title,
+          createdBy: 'otra-persona',
+          assignedTo: to,
+          acknowledgedAt: accepted,
+        );
+
+    Map<String, Object?> held(String id, String to, String by,
+            {String? note, String? day}) =>
+        {
+          'key': 'task:$id',
+          'kind': 'task',
+          'group': 'calm',
+          'task': {'id': id, 'title': 'x', 'version': 1},
+          'thing': {'subject': 'task:$id', 'work': 'task'},
+          'assignee': {
+            'id': 'h-$id',
+            'employee_id': 'e-$to',
+            'user_id': to == 'yo' ? _me : beto,
+            'name': to == 'yo' ? 'Ana' : 'Beto',
+            'by_name': by,
+            'for_day': day ?? shopDay(),
+            'work': 'task',
+            if (note != null) 'note': note,
+          },
+        };
+
+    Future<_FakeTaskService> pump(
+        WidgetTester tester, List<Map<String, Object?>> items) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final tasks = _FakeTaskService([
+        task(mine, 'Ordenar el estante',
+            to: _me, accepted: DateTime(2026, 12, 1)),
+        task(his, 'Barrer la entrada',
+            to: beto, accepted: DateTime(2026, 12, 1)),
+        task(free, 'Botar los cartones'),
+      ], directory: [
+        TaskAssignmentPrincipal(
+          userId: beto,
+          employeeId: 'e-beto',
+          tenantId: 't',
+          displayName: 'Beto Inventado',
+          role: 'mechanic',
+          photoUrl: null,
+          access: TaskPrincipalAccess.erp,
+        ),
+      ]);
+      final today = AgentTodayController(
+        service: FakeAgentTodayService(items: items)
+          ..team = {
+            'day': shopDay(),
+            'people': [
+              {
+                'employee_id': 'e-yo',
+                'user_id': _me,
+                'name': 'Ana',
+                'me': true,
+                'here': true,
+              },
+              {
+                'employee_id': 'e-beto',
+                'user_id': beto,
+                'name': 'Beto',
+                'here': true,
+              },
+            ],
+          },
+        manual: FakeShopManualService(),
+      );
+      addTearDown(today.dispose);
+      await today.refresh();
+      await tester
+          .pumpWidget(_host(tasks, RightToolbarService(), today: today));
+      await tester.pump(const Duration(milliseconds: 100));
+      return tasks;
+    }
+
+    testWidgets('la que me dejaron está en mi bandeja, en «Hoy»',
+        (tester) async {
+      await pump(tester, [
+        held(his, 'yo', 'Beto', note: 'La escoba está en la bodega'),
+        held(mine, 'beto', 'Ana'),
+      ]);
+      expect(find.text('Barrer la entrada'), findsOneWidget);
+      expect(find.text('de Beto'), findsOneWidget);
+      expect(find.text('HOY'), findsOneWidget);
+      // La mía que tiene otro sigue siendo mía, y dice quién la tiene.
+      expect(find.text('Ordenar el estante'), findsOneWidget);
+      expect(find.text('la tiene Beto'), findsOneWidget);
+      expect(find.text('Botar los cartones'), findsNothing);
+
+      // Y la trabajo como su responsable, sin aceptarla por él.
+      await tester.tap(find.text('Barrer la entrada'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Este turno: Ana, de Beto'), findsOneWidget);
+      expect(find.text('La escoba está en la bodega'), findsOneWidget);
+      expect(find.text('Completar'), findsOneWidget);
+      expect(find.text('Iniciar'), findsOneWidget);
+      expect(find.text('Aceptar'), findsNothing);
+    });
+
+    testWidgets('en «Equipo» va con quien la tiene', (tester) async {
+      await pump(tester, [held(free, 'beto', 'Ana', day: shopDay(1))]);
+      await tester.tap(find.text('Equipo'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('SIN ASIGNAR'), findsNothing);
+      // Con las suyas, en una sola parte.
+      expect(find.text('BETO INVENTADO'), findsOneWidget);
+      expect(find.text('de Ana mañana'), findsOneWidget);
+    });
+
+    testWidgets('sin repartir, la que no es de nadie la termina cualquiera',
+        (tester) async {
+      await pump(tester, const []);
+      await tester.tap(find.text('Equipo'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('SIN ASIGNAR'), findsOneWidget);
+      await tester.tap(find.text('Botar los cartones'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Completar'), findsOneWidget);
+      // La de Beto, no.
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Barrer la entrada'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Completar'), findsNothing);
+    });
   });
 
   testWidgets('mi bandeja separa Por aceptar de Hoy', (tester) async {

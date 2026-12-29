@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_quote.dart';
+import 'package:vinabike_erp/modules/purchases/models/supplier_transfer.dart';
 import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.dart';
 
 /// La base de «Lo que nos debe un proveedor» en una prueba: contesta como
@@ -8,10 +9,11 @@ import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.da
 /// `supplier_quote_drop_v1` (20261229150000).
 class FakeSupplierDuesGateway extends SupplierDuesGateway {
   FakeSupplierDuesGateway(this.rows,
-      {this.money = true, this.quotes = const []});
+      {this.money = true, this.quotes = const [], this.advances = const []});
 
   List<Map<String, Object?>> rows;
   List<Map<String, Object?>> quotes;
+  List<Map<String, Object?>> advances;
   final List<String> dropped = [];
   final Map<String, Map<String, Object?>> _droppedRows = {};
   bool money;
@@ -36,6 +38,7 @@ class FakeSupplierDuesGateway extends SupplierDuesGateway {
     return (
       dues: SupplierDue.listFrom(rows),
       quotes: SupplierQuote.listFrom(quotes),
+      advances: SupplierAdvance.listFrom(advances),
       money: money,
     );
   }
@@ -46,8 +49,9 @@ class FakeSupplierDuesGateway extends SupplierDuesGateway {
     if (failure case final failure?) throw failure;
     dropped.add('$quoteId ${back ? 'back' : 'drop'}');
     if (back) {
-      if (_droppedRows.remove(quoteId) case final row?)
+      if (_droppedRows.remove(quoteId) case final row?) {
         quotes = [...quotes, row];
+      }
     } else {
       _droppedRows[quoteId] = quotes.firstWhere((row) => row['id'] == quoteId);
       quotes = [
@@ -157,6 +161,7 @@ Map<String, Object?> supplierQuote(
   List<Map<String, Object?>> less = const [],
   List<Map<String, Object?>> extra = const [],
   List<Map<String, Object?>> raised = const [],
+  bool noted = false,
 }) =>
     {
       'id': id,
@@ -167,6 +172,7 @@ Map<String, Object?> supplierQuote(
       'total': total,
       'detailed': detailed,
       if (paid) 'paid': true,
+      if (noted) 'noted': true,
       'asked': asked,
       if (orderTotal != null) 'order_total': orderTotal,
       if (missing.isNotEmpty) 'missing': missing,

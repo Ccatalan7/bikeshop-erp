@@ -521,8 +521,8 @@ class _AttendancesPageState extends State<AttendancesPage> {
   }
 
   String _getDateRangeLabel() {
-    final DateFormat dayFormat = DateFormat('d MMM');
-    final DateFormat monthFormat = DateFormat('MMMM yyyy');
+    final DateFormat dayFormat = DateFormat('d MMM', 'es');
+    final DateFormat monthFormat = DateFormat('MMMM yyyy', 'es');
     final DateFormat yearFormat = DateFormat('yyyy');
 
     switch (_currentView) {
@@ -797,76 +797,61 @@ class _AttendancesPageState extends State<AttendancesPage> {
                   canAccessPayroll: canAccessPayroll,
                   onOpenPayroll: () => context.push('/hr/payroll'),
                   onGeneratePayroll: _openPayrollGeneration,
-                  onCreateAttendance: () {
-                    // TODO: Implement manual entry dialog
-                  },
                 ),
               ],
             );
           }
 
-          // Desktop Layout
+          // El computador, y la misma página con un panel abierto al lado: lo
+          // que no cabe en la línea baja, no se corta.
           return Column(
             children: [
-              Row(
-                children: [
-                  _ViewButton(
-                    label: 'Día',
-                    isSelected: _currentView == TimeView.day,
-                    onTap: () => _changeView(TimeView.day),
-                  ),
-                  const SizedBox(width: 8),
-                  _ViewButton(
-                    label: 'Semana',
-                    isSelected: _currentView == TimeView.week,
-                    onTap: () => _changeView(TimeView.week),
-                  ),
-                  const SizedBox(width: 8),
-                  _ViewButton(
-                    label: 'Mes',
-                    isSelected: _currentView == TimeView.month,
-                    onTap: () => _changeView(TimeView.month),
-                  ),
-                  const SizedBox(width: 8),
-                  _ViewButton(
-                    label: 'Trimestre',
-                    isSelected: _currentView == TimeView.quarter,
-                    onTap: () => _changeView(TimeView.quarter),
-                  ),
-                  const SizedBox(width: 8),
-                  _ViewButton(
-                    label: 'Año',
-                    isSelected: _currentView == TimeView.year,
-                    onTap: () => _changeView(TimeView.year),
-                  ),
-                  const SizedBox(width: 12),
-                  _buildTimeZoneSelector(compact: false),
-                  const Spacer(),
-                  if (canAccessPayroll) ...[
-                    // Payroll Actions
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.history_edu),
-                      label: const Text('Nóminas'),
-                      onPressed: () => context.push('/hr/payroll'),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (label, view) in const [
+                          ('Día', TimeView.day),
+                          ('Semana', TimeView.week),
+                          ('Mes', TimeView.month),
+                          ('Trimestre', TimeView.quarter),
+                          ('Año', TimeView.year),
+                        ])
+                          _ViewButton(
+                            label: label,
+                            isSelected: _currentView == view,
+                            onTap: () => _changeView(view),
+                          ),
+                        _buildTimeZoneSelector(compact: false),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    AppButton(
-                      text: 'Preparar nómina',
-                      onPressed: _openPayrollGeneration,
-                      icon: Icons.payments,
-                      type: ButtonType.secondary,
-                    ),
-                    const SizedBox(width: 8),
+                    if (canAccessPayroll)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.history_edu),
+                            label: const Text('Nóminas'),
+                            onPressed: () => context.push('/hr/payroll'),
+                          ),
+                          AppButton(
+                            text: 'Preparar nómina',
+                            onPressed: _openPayrollGeneration,
+                            icon: Icons.payments,
+                            type: ButtonType.secondary,
+                          ),
+                        ],
+                      ),
                   ],
-                  AppButton(
-                    text: 'Nuevo',
-                    onPressed: () {
-                      // TODO: Implement manual entry dialog
-                    },
-                    icon: Icons.add,
-                    type: ButtonType.primary,
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 16),
               Row(
@@ -1108,7 +1093,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
     if (_currentView == TimeView.year) {
       // For year view, show month names (abril, mayo, junio...)
       headerContent = Text(
-        DateFormat('MMMM').format(day), // Full month name
+        DateFormat('MMMM', 'es').format(day), // Full month name
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 11,
@@ -1136,7 +1121,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            DateFormat('EEE').format(day),
+            DateFormat('EEE', 'es').format(day),
             style: TextStyle(
               fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
               fontSize: 11,

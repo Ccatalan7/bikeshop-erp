@@ -48,6 +48,248 @@ void main() {
     });
   }
 
+  group('lo que hizo otra persona', () {
+    // Un equipo mirando la lista (o sólo el número) y otro que hace cosas.
+    void watching(
+      void Function(FakeAsync time, StreamController<AgentTodaySignal> remote,
+              AppActivity activity)
+          body, {
+      bool list = true,
+      Duration jitter = const Duration(seconds: 10),
+    }) =>
+        fakeAsync((time) {
+          final now = time.getClock(FakeAgentTodayService.now).now;
+          final activity = AppActivity(now: now);
+          final remote = StreamController<AgentTodaySignal>.broadcast();
+          final today = AgentTodayController(
+            service: service,
+            activity: activity,
+            now: now,
+            scope: () => shop,
+            changes: (_) => remote.stream,
+            remoteJitter: () => jitter,
+          );
+          list ? today.attach() : today.watch();
+          time.flushMicrotasks();
+          expect(service.loads, 1);
+          body(time, remote, activity);
+          today.dispose();
+        });
+
+    test('sale de la lista en menos de tres segundos, con el peor desfase', () {
+      watching((time, remote, _) {
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(milliseconds: 2800));
+        expect(service.loads, 1);
+        time.elapse(const Duration(milliseconds: 200));
+        expect(service.loads, 2);
+      });
+    });
+
+    test('lo segundo espera cinco segundos desde la lectura, no un minuto', () {
+      watching((time, remote, _) {
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 3));
+        expect(service.loads, 2);
+        // La primera se leyó a los 0,9 s: la que sigue, a los 5,9.
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(milliseconds: 2800));
+        expect(service.loads, 2);
+        time.elapse(const Duration(milliseconds: 200));
+        expect(service.loads, 3);
+      }, jitter: Duration.zero);
+    });
+
+    test('un cambio del catálogo sigue esperando su minuto', () {
+      watching((time, remote, _) {
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 3));
+        remote.add(AgentTodaySignal.regular);
+        time.elapse(const Duration(seconds: 50));
+        expect(service.loads, 2);
+        time.elapse(const Duration(seconds: 10));
+        expect(service.loads, 3);
+      }, jitter: Duration.zero);
+    });
+
+    test('un aviso lento a la espera no frena al rápido, y se leen juntos', () {
+      watching((time, remote, _) {
+        remote.add(AgentTodaySignal.regular);
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 3));
+        expect(service.loads, 2);
+        time.elapse(const Duration(minutes: 2));
+        expect(service.loads, 2, reason: 'esa lectura ya traía los dos');
+      });
+    });
+
+    test('con sólo el número a la vista, cada medio minuto', () {
+      watching((time, remote, _) {
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 1));
+        expect(service.loads, 2);
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 28));
+        expect(service.loads, 2);
+        time.elapse(const Duration(seconds: 2));
+        expect(service.loads, 3);
+      }, list: false, jitter: Duration.zero);
+    });
+
+    test('una carga masiva no la hace releer sin parar', () {
+      watching((time, remote, activity) {
+        for (var i = 0; i < 1800; i++) {
+          activity.noteInput(pressed: false);
+          remote.add(AgentTodaySignal.soon);
+          time.elapse(const Duration(seconds: 1));
+        }
+        // Media hora de avisos sin pausa: a lo más veinte cada cinco minutos.
+        // Al paso normal habrían sido trescientas sesenta.
+        expect(service.loads, inInclusiveRange(60, 130));
+      }, jitter: Duration.zero);
+    });
+  });
+
+  // Con la ficha que pasa de una cosa a la siguiente son diez aperturas en dos
+  // minutos, y cada una hacía leer la lista entera en todos los equipos.
+  group('otra persona abre una fila', () {
+    const shop = ErpAuthorityScopeKey(userId: 'u1', tenantId: 't1');
+    final opened = AgentTodayDoing(
+      since: FakeAgentTodayService.now,
+      userId: 'u2',
+      name: 'Beto',
+    );
+
+    void watching(
+      void Function(FakeAsync time, StreamController<AgentTodaySignal> remote,
+              AgentTodayController today)
+          body, {
+      bool list = true,
+    }) =>
+        fakeAsync((time) {
+          final now = time.getClock(FakeAgentTodayService.now).now;
+          final remote = StreamController<AgentTodaySignal>.broadcast();
+          final today = AgentTodayController(
+            service: service,
+            activity: AppActivity(now: now),
+            now: now,
+            scope: () => shop,
+            changes: (_) => remote.stream,
+            remoteJitter: () => const Duration(seconds: 10),
+          );
+          list ? today.attach() : today.watch();
+          time.flushMicrotasks();
+          expect(service.loads, 1);
+          body(time, remote, today);
+          today.dispose();
+        });
+
+    test('se sabe quién la tiene en tres segundos, sin leer la lista', () {
+      watching((time, remote, today) {
+        final item = today.today!.items.first;
+        service.marksNow = AgentTodayMarks(doing: {item.key: opened});
+        var redraws = 0;
+        today.addListener(() => redraws++);
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(seconds: 3));
+        expect(today.doingOf(item)?.name, 'Beto');
+        expect(today.doingOf(today.today!.items.last), isNull);
+        expect(redraws, 1);
+        expect(service.marksAsked, [today.today!.readAt]);
+
+        for (var i = 0; i < 10; i++) {
+          remote
+            ..add(AgentTodaySignal.mark)
+            ..add(AgentTodaySignal.mark);
+          time.elapse(const Duration(seconds: 6));
+        }
+        expect(service.marksAsked, hasLength(11));
+        expect(service.loads, 1);
+        expect(redraws, lessThanOrEqualTo(3),
+            reason: 'lo mismo no se dibuja otra vez; el resto son los minutos');
+      });
+    });
+
+    test('si decidió algo, ahí sí se lee la lista', () {
+      watching((time, remote, today) {
+        service.marksNow = const AgentTodayMarks(decided: true);
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(seconds: 3));
+        expect(service.loads, 1);
+        time.elapse(const Duration(seconds: 3));
+        expect(service.loads, 2);
+        time.elapse(const Duration(minutes: 1));
+        expect(service.loads, 2);
+      });
+    });
+
+    test('una base que no lo contesta hace leer la lista, una vez', () {
+      watching((time, remote, today) {
+        service.marksError = StateError('PGRST202');
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(seconds: 6));
+        expect(service.loads, 2);
+        time.elapse(const Duration(minutes: 1));
+        expect(service.loads, 2);
+      });
+    });
+
+    test('la lista nueva manda sobre lo que se sabía, y se va a los 15 min',
+        () {
+      watching((time, remote, today) {
+        final item = today.today!.items.first;
+        service.marksNow = AgentTodayMarks(doing: {item.key: opened});
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(seconds: 3));
+        expect(today.doingOf(item), isNotNull);
+        remote.add(AgentTodaySignal.soon);
+        time.elapse(const Duration(seconds: 6));
+        expect(service.loads, 2);
+        expect(today.doingOf(today.today!.items.first), isNull);
+
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(seconds: 3));
+        expect(today.doingOf(item), isNotNull);
+        time.elapse(const Duration(minutes: 15));
+        expect(today.doingOf(item), isNull);
+      });
+    });
+
+    test('con sólo el número a la vista tampoco lee por una apertura', () {
+      watching((time, remote, today) {
+        remote.add(AgentTodaySignal.mark);
+        time.elapse(const Duration(minutes: 1));
+        expect(service.marksAsked, hasLength(1));
+        expect(service.loads, 1);
+      }, list: false);
+    });
+  });
+
+  test('abrir una fila se anota una vez cada diez minutos', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final today = AgentTodayController(service: service, now: now);
+      unawaited(today.refresh());
+      time.flushMicrotasks();
+      final item = today.today!.items.first;
+      today
+        ..opened(item)
+        ..opened(item);
+      time.elapse(const Duration(minutes: 9));
+      today.opened(item);
+      time.flushMicrotasks();
+      expect(service.marks, ['opened ${item.key}']);
+      expect(today.today!.items.first.key, item.key,
+          reason: 'mirar no es decidir: sigue en la lista');
+      time.elapse(const Duration(minutes: 2));
+      service.markError = StateError('una base anterior no la conoce');
+      today.opened(item);
+      time.flushMicrotasks();
+      expect(today.today!.items.first.key, item.key);
+      today.dispose();
+    });
+  });
+
   for (final active in [false, true]) {
     test('pedido web en el número de Hoy, transferencias activas $active', () {
       fakeAsync((time) {

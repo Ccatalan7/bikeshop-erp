@@ -4796,170 +4796,146 @@ class _PegasTablePageState extends State<PegasTablePage>
 
           // Filters row
           const SizedBox(height: 12),
-          Row(
-            children: [
-              // Quick filters (only overdue and unpaid - not status chips)
-              if (_showOnlyOverdue || _showOnlyUnpaid) ...[
+          // Lo que no cabe al lado baja entero a la línea siguiente. Antes los
+          // contadores y las cifras iban en una franja que se deslizaba, y al
+          // ancho de siempre «Por cobrar» quedaba cortado (2026-12-29).
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 8,
+              children: [
                 Wrap(
-                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  runSpacing: 8,
                   children: [
-                    if (_showOnlyOverdue)
-                      _buildAppliedFilterToken(
-                        label: 'Vencidos',
-                        color: Colors.red.shade700,
-                        onDeleted: () {
-                          setState(() => _showOnlyOverdue = false);
-                          _applyFiltersAndSort();
-                        },
-                      ),
-                    if (_showOnlyUnpaid)
-                      _buildAppliedFilterToken(
-                        label: 'Sin pagar',
-                        color: Colors.orange.shade700,
-                        onDeleted: () {
-                          setState(() => _showOnlyUnpaid = false);
-                          _applyFiltersAndSort();
-                        },
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Quick filters (only overdue and unpaid - not status chips)
+                        if (_showOnlyOverdue || _showOnlyUnpaid) ...[
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              if (_showOnlyOverdue)
+                                _buildAppliedFilterToken(
+                                  label: 'Vencidos',
+                                  color: Colors.red.shade700,
+                                  onDeleted: () {
+                                    setState(() => _showOnlyOverdue = false);
+                                    _applyFiltersAndSort();
+                                  },
+                                ),
+                              if (_showOnlyUnpaid)
+                                _buildAppliedFilterToken(
+                                  label: 'Sin pagar',
+                                  color: Colors.orange.shade700,
+                                  onDeleted: () {
+                                    setState(() => _showOnlyUnpaid = false);
+                                    _applyFiltersAndSort();
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+
+                        // Status filter button
+                        _buildStatusFilterButton(),
+
+                        const SizedBox(width: 4),
+
+                        // Filter menu
+                        PopupMenuButton<String>(
+                          icon: const Icon(Icons.filter_list),
+                          tooltip: 'Filtros',
+                          itemBuilder: (context) => <PopupMenuEntry<String>>[
+                            const PopupMenuItem(
+                              enabled: false,
+                              child: Text('Filtros',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                            const PopupMenuDivider(),
+                            CheckedPopupMenuItem(
+                              value: 'overdue',
+                              checked: _showOnlyOverdue,
+                              child: const Text('Solo vencidos'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: 'unpaid',
+                              checked: _showOnlyUnpaid,
+                              child: const Text('Solo sin pagar'),
+                            ),
+                          ],
+                          onSelected: (value) {
+                            setState(() {
+                              if (value == 'overdue') {
+                                _showOnlyOverdue = !_showOnlyOverdue;
+                              } else if (value == 'unpaid') {
+                                _showOnlyUnpaid = !_showOnlyUnpaid;
+                              }
+                            });
+                            _applyFiltersAndSort();
+                          },
+                        ),
+
+                        // Column customizer
+                        IconButton(
+                          icon: const Icon(Icons.view_column),
+                          onPressed: _showColumnCustomizer,
+                          tooltip: 'Personalizar columnas',
+                        ),
+
+                        if (_reviewCount > 0) ...[
+                          const SizedBox(width: 8),
+                          _buildReviewQueueChip(),
+                        ],
+                      ],
+                    ),
+                    if (_filteredJobs.isNotEmpty) _buildJobTypeCounters(),
                   ],
                 ),
-                const SizedBox(width: 8),
+                if (_filteredJobs.isNotEmpty)
+                  _buildJobMoneyTotals(_financialSummaryForJobs(_filteredJobs)),
               ],
-
-              // Status filter button
-              _buildStatusFilterButton(),
-
-              const SizedBox(width: 4),
-
-              // Filter menu
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.filter_list),
-                tooltip: 'Filtros',
-                itemBuilder: (context) => <PopupMenuEntry<String>>[
-                  const PopupMenuItem(
-                    enabled: false,
-                    child: Text('Filtros',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  const PopupMenuDivider(),
-                  CheckedPopupMenuItem(
-                    value: 'overdue',
-                    checked: _showOnlyOverdue,
-                    child: const Text('Solo vencidos'),
-                  ),
-                  CheckedPopupMenuItem(
-                    value: 'unpaid',
-                    checked: _showOnlyUnpaid,
-                    child: const Text('Solo sin pagar'),
-                  ),
-                ],
-                onSelected: (value) {
-                  setState(() {
-                    if (value == 'overdue') {
-                      _showOnlyOverdue = !_showOnlyOverdue;
-                    } else if (value == 'unpaid') {
-                      _showOnlyUnpaid = !_showOnlyUnpaid;
-                    }
-                  });
-                  _applyFiltersAndSort();
-                },
-              ),
-
-              // Column customizer
-              IconButton(
-                icon: const Icon(Icons.view_column),
-                onPressed: _showColumnCustomizer,
-                tooltip: 'Personalizar columnas',
-              ),
-
-              if (_reviewCount > 0) ...[
-                const SizedBox(width: 8),
-                _buildReviewQueueChip(),
-              ],
-
-              // Los contadores y las cifras comparten una franja que se
-              // desliza: con el panel de Mensajería abierto no caben, y los
-              // contadores fijos desbordaban la fila 178 px (2026-12-09).
-              // Con espacio, los contadores van a la izquierda y las cifras a
-              // la derecha.
-              if (_filteredJobs.isNotEmpty)
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints:
-                            BoxConstraints(minWidth: constraints.maxWidth),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 1,
-                                  height: 24,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
-                                ),
-                                const SizedBox(width: 16),
-                                _buildJobTypeCounters(),
-                                const SizedBox(width: 16),
-                              ],
-                            ),
-                            Builder(builder: (context) {
-                              final summary =
-                                  _financialSummaryForJobs(_filteredJobs);
-                              final theme = Theme.of(context);
-                              final roles = VinabikeThemeRoles.of(context);
-                              final style = theme.textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600);
-                              return Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final entry
-                                      in summary.byCaption.entries) ...[
-                                    Text(
-                                      '${entry.key}: ${jobStepMoney(entry.value)}',
-                                      style: style?.copyWith(
-                                        color: switch (entry.key) {
-                                          'Pagado' => roles.success.accent,
-                                          'Por cobrar' => roles.warning.accent,
-                                          _ => theme.colorScheme.onSurface,
-                                        },
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8),
-                                      child: Text('·',
-                                          style: TextStyle(
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant,
-                                          )),
-                                    ),
-                                  ],
-                                  if (summary.byCaption.isNotEmpty)
-                                    Text(
-                                        'Total: ${jobStepMoney(summary.total)}',
-                                        style: style),
-                                ],
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                const Spacer(),
-            ],
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildJobMoneyTotals(JobListTotals summary) {
+    final theme = Theme.of(context);
+    final roles = VinabikeThemeRoles.of(context);
+    final style =
+        theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    return Wrap(
+      key: const ValueKey('jobs-money-totals'),
+      spacing: 16,
+      runSpacing: 4,
+      children: [
+        for (final entry in summary.byCaption.entries)
+          Text(
+            '${entry.key}: ${jobStepMoney(entry.value)}'
+            '${entry.key == JobListTotals.withDeposit ? ' (falta ${jobStepMoney(summary.balance)})' : ''}',
+            style: style?.copyWith(
+              color: switch (entry.key) {
+                'Pagado' => roles.success.accent,
+                'Por cobrar' ||
+                JobListTotals.withDeposit =>
+                  roles.warning.accent,
+                _ => theme.colorScheme.onSurface,
+              },
+            ),
+          ),
+        if (summary.byCaption.isNotEmpty)
+          Text('Total: ${jobStepMoney(summary.total)}', style: style),
+      ],
     );
   }
 
@@ -4995,29 +4971,25 @@ class _PegasTablePageState extends State<PegasTablePage>
       int count, {
       Widget? hoverCard,
     }) {
-      if (count == 0) return const SizedBox.shrink();
-      final content = Padding(
-        padding: const EdgeInsets.only(right: 16.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Roles del tema: los grises fijos se perdían en el oscuro.
-            Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Text(
-              '$label: ',
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+      final content = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Roles del tema: los grises fijos se perdían en el oscuro.
+          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+          ),
+          Text(
+            '$count',
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
-            Text(
-              '$count',
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
       if (hoverCard == null) return content;
       return _HoverCardTooltip(
@@ -5028,23 +5000,28 @@ class _PegasTablePageState extends State<PegasTablePage>
       );
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 16,
+      runSpacing: 4,
       children: [
-        simpleCount(
-          Icons.directions_bike,
-          'Bicicletas',
-          bicycles,
-          hoverCard: _buildBicycleStatusBreakdownCard(
-            bicycleStatusBreakdown,
-            sidebarPalette,
+        if (bicycles > 0)
+          simpleCount(
+            Icons.directions_bike,
+            'Bicicletas',
+            bicycles,
+            hoverCard: _buildBicycleStatusBreakdownCard(
+              bicycleStatusBreakdown,
+              sidebarPalette,
+            ),
           ),
-        ),
-        simpleCount(Icons.build, 'Ítems', items),
-        simpleCount(Icons.shield, 'Garantías', warranties),
-        simpleCount(Icons.request_quote_outlined, 'Presupuestos', budgets),
-        simpleCount(Icons.description, 'Cotizaciones', quotations),
-        simpleCount(Icons.shopping_bag_outlined, 'Ventas / cobros', sales),
+        if (items > 0) simpleCount(Icons.build, 'Ítems', items),
+        if (warranties > 0) simpleCount(Icons.shield, 'Garantías', warranties),
+        if (budgets > 0)
+          simpleCount(Icons.request_quote_outlined, 'Presupuestos', budgets),
+        if (quotations > 0)
+          simpleCount(Icons.description, 'Cotizaciones', quotations),
+        if (sales > 0)
+          simpleCount(Icons.shopping_bag_outlined, 'Ventas / cobros', sales),
       ],
     );
   }

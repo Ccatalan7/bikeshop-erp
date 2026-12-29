@@ -1168,7 +1168,7 @@ IconData _itemIcon(PeriodDetailKind kind, PeriodDetailItem item) {
   }
   return switch (item.sourceType) {
     'sales_invoice' => Icons.receipt_long_outlined,
-    'purchase_payment' => Icons.local_shipping_outlined,
+    'purchase_payment' || 'supplier_advance' => Icons.local_shipping_outlined,
     'employee_advance' => Icons.person_outline_rounded,
     'journal_entry' => Icons.menu_book_outlined,
     _ => Icons.receipt_outlined,

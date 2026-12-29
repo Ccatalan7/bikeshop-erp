@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../accounting/models/cash_count_copy.dart';
 import '../../accounting/widgets/cash_ahead_forms.dart' show AheadDateField;
 import '../../accounting/widgets/cash_count_parts.dart'
@@ -505,9 +506,13 @@ class SupplierBoxEnteredCard extends StatelessWidget {
     super.key,
     required this.entered,
     this.online = false,
+    this.orderId,
   });
 
   final SupplierBoxEntered entered;
+
+  /// El pedido, para decir quién ingresó la caja.
+  final String? orderId;
 
   /// De una publicación: su número es el de la compra y no el de una factura.
   final bool online;
@@ -542,6 +547,17 @@ class SupplierBoxEnteredCard extends StatelessWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: shell.positive,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: ChangeMark(
+                        recordId: orderId ?? '',
+                        slot: 'received',
+                        color: shell.mutedForeground,
+                      ),
                     ),
                   ),
                 ],

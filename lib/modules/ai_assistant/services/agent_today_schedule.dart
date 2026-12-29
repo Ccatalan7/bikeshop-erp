@@ -54,6 +54,7 @@ DateTime nextAgentTodayRead(AgentToday today, DateTime from) {
       case AgentTodayKind.orderComing
           when item.order?.state == 'ordered' || item.order?.state == 'ready':
       case AgentTodayKind.orderPay:
+      case AgentTodayKind.orderNote:
         consider(item.order?.orderedAt?.add(const Duration(days: 30)));
       case AgentTodayKind.webQuote:
         consider(item.web?.at?.add(const Duration(days: 5)));

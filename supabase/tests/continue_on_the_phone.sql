@@ -88,6 +88,34 @@ select is((select string_agg((phone ->> 'name') || case when (phone ->> 'away'):
 delete from public.company_settings where tenant_id = pg_temp.id(1) and key = 'agent_today_owner';
 select pg_temp.as_person(12);
 
+-- 20261230220000. El computador del taller queda con la cuenta de uno y lo usa quien está:
+-- el teléfono de quien marcó su salida queda en la lista y no se propone.
+create function pg_temp.se_fue(p_gone boolean default true) returns text language sql as $$
+  select string_agg((phone ->> 'name') || case when (phone ->> 'gone')::boolean then ' se fue' else '' end, ', ')
+    from jsonb_array_elements(public.phone_handoff_targets_v2(p_gone)) phone
+$$;
+set local session_replication_role = replica;
+insert into public.employees (id, tenant_id, first_name, last_name, employee_number, hire_date, status) values
+  (pg_temp.id(81), pg_temp.id(1), 'Quien', 'Abrió', 'T-81', current_date - 90, 'active'),
+  (pg_temp.id(82), pg_temp.id(1), 'Quien', 'Está', 'T-82', current_date - 90, 'active');
+update public.user_profiles set employee_id = pg_temp.id(81) where user_id = pg_temp.id(12);
+update public.user_profiles set employee_id = pg_temp.id(82) where user_id = pg_temp.id(11);
+insert into public.attendances (id, tenant_id, employee_id, check_in, check_out) values
+  (pg_temp.id(91), pg_temp.id(1), pg_temp.id(81), now() - interval '4 hours', null),
+  (pg_temp.id(92), pg_temp.id(1), pg_temp.id(82), now() - interval '3 hours', null);
+set local session_replication_role = origin;
+select is(pg_temp.se_fue(), 'Quien Abrió, Quien Está', 'con los dos en el taller, el de la cuenta va primero y se propone');
+update public.attendances set check_out = now() - interval '1 hour' where id = pg_temp.id(91);
+select is(pg_temp.se_fue(), 'Quien Abrió se fue, Quien Está', 'marcó su salida: sigue en la lista, y ya no se propone solo');
+select is(pg_temp.se_fue(false), 'Quien Está', 'a las versiones que proponen el último usado no les llega');
+update public.attendances set check_out = now() - interval '1 hour' where id = pg_temp.id(92);
+select is(pg_temp.se_fue(), 'Quien Abrió, Quien Está', 'sin nadie marcado no se sabe quién está: como siempre');
+set local session_replication_role = replica;
+delete from public.attendances where id in (pg_temp.id(91), pg_temp.id(92));
+update public.user_profiles set employee_id = null where user_id in (pg_temp.id(11), pg_temp.id(12));
+delete from public.employees where id in (pg_temp.id(81), pg_temp.id(82));
+set local session_replication_role = origin;
+
 -- ---------------------------------------------------------------------------
 -- Mandarlo
 -- ---------------------------------------------------------------------------

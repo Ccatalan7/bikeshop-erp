@@ -7,6 +7,7 @@ import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
+import '../models/stock_offer.dart';
 
 /// Lee y decide lo que no puede faltar (20261216190000 y 20261216193000).
 /// Ajustar un stock va por el comando de siempre del inventario.
@@ -21,6 +22,16 @@ class StockNeedsService {
     final needs = StockNeeds.fromMap(await _supabase.rpc('stock_needs_v1'));
     if (needs == null) throw const FormatException('stock_needs_v1 sin lista');
     return needs;
+  }
+
+  /// Lo que falta y cada proveedor también vende, para el pedido que le sale.
+  Future<List<StockOffer>> offers() async {
+    final data = await _supabase.rpc('stock_order_offers_v1');
+    return [
+      if (data is List)
+        for (final entry in data)
+          if (StockOffer.fromMap(entry) case final offer?) offer,
+    ];
   }
 
   Future<StockForecast> detail(String key) async {
@@ -152,6 +163,23 @@ class StockNeedsService {
     return (
       ok: result['ok'] as bool,
       line: saved is Map ? StockCartLine.fromMap(saved) : null
+    );
+  }
+
+  /// Olvida lo decidido de una necesidad: vuelve a lo que propone la lista, a su
+  /// proveedor. Sacarla con cero sería decidir que no se pide.
+  Future<StockCartSave> releaseCart(StockCartLine line) async {
+    final result = await _supabase.rpc('stock_cart_release_v1', params: {
+      'p_need_key': line.needKey,
+      'p_revision': line.revision,
+    });
+    if (result is! Map || result['ok'] is! bool) {
+      throw const FormatException('stock_cart_release_v1 sin resultado');
+    }
+    final seen = result['line'];
+    return (
+      ok: result['ok'] as bool,
+      line: seen is Map ? StockCartLine.fromMap(seen) : null
     );
   }
 

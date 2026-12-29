@@ -5,7 +5,7 @@ import '../../accounting/bank_reconciliation/services/bank_review_client.dart'
     show bankDisplayTitle, bankPeriod;
 import '../../accounting/models/cash_ahead.dart' show CashBillKind;
 import '../../accounting/models/cash_ahead_copy.dart'
-    show aheadDay, aheadMonth, aheadWhen;
+    show aheadDay, aheadMonth, aheadShortDay, aheadWhen;
 import '../../accounting/models/cash_count_copy.dart'
     show cashFirstName, cashMoney;
 import '../../bikeshop/models/job_next_step.dart';
@@ -40,7 +40,6 @@ enum AgentTodayAction {
 
   /// El chat con el proveedor: ahí están sus datos para transferir.
   openSupplierChat,
-  markPaid,
 
   /// Compras › Llegó la caja, con ese pedido.
   enterOrder,
@@ -58,9 +57,6 @@ enum AgentTodayAction {
 
   /// Compras › Lo que no puede faltar, con el pedido armado.
   openStockNeeds,
-
-  /// El carro de ese proveedor.
-  openStockCart,
 
   /// Servicios › Precios, con los propuestos listos para aprobar.
   openServicePrices,
@@ -85,16 +81,54 @@ enum AgentTodayAction {
 
   /// Contabilidad › Resultado del mes, en ese mes.
   openMonth,
-  retry,
+  retry;
+
+  /// Sólo lleva a otra parte: apretarlo no anota, no manda ni mueve nada. Llamar
+  /// no cuenta: sale del programa.
+  bool get onlyOpens => switch (this) {
+        openJob ||
+        openCustomer ||
+        addLines ||
+        addPending ||
+        reply ||
+        openSupplierChat ||
+        enterOrder ||
+        openParts ||
+        openWebOrder ||
+        openWebQuote ||
+        openTask ||
+        openTasks ||
+        openStockNeeds ||
+        openServicePrices ||
+        receiveBike ||
+        countCash ||
+        countStock ||
+        openBill ||
+        openMonth =>
+          true,
+        jobStep ||
+        call ||
+        completeTask ||
+        openHere ||
+        askUpdate ||
+        recordFreight ||
+        retry =>
+          false,
+      };
 }
 
 @immutable
 class AgentTodayButton {
-  const AgentTodayButton(this.label, this.action, {this.step});
+  const AgentTodayButton(this.label, this.action,
+      {this.step, this.looks = false});
 
   final String label;
   final AgentTodayAction action;
   final JobStepCode? step;
+
+  /// Es para mirar, no para hacer algo. Tocar la fila hace lo mismo, así que en
+  /// la lista va una flecha y no un botón.
+  final bool looks;
 }
 
 /// Un dato del segundo renglón, en minúscula: quien lo dibuja pone la mayúscula
@@ -190,7 +224,8 @@ class AgentTodayLine {
   final AgentTodayButton? secondary;
 }
 
-const _openJob = AgentTodayButton('Abrir', AgentTodayAction.openJob);
+const _openJob =
+    AgentTodayButton('Abrir', AgentTodayAction.openJob, looks: true);
 const _reply = AgentTodayButton('Responder', AgentTodayAction.reply);
 const _write = AgentTodayButton('Escribirle', AgentTodayAction.reply);
 
@@ -264,18 +299,38 @@ AgentTodayLine agentTodayLine(
         title: 'Transferir a ${order?.supplier ?? 'el proveedor'}',
         label: 'Por transferir',
         facts: [
-          if (order?.ref != null) AgentTodayFact('pedido ${order!.ref}'),
-          if (asked != null)
-            AgentTodayFact('lo pidió ${agentTodayWhen(asked, now: now)}',
+          // Lo que pide entero: descontar lo que nos debe se decide en la ficha.
+          if (order?.total case final total?)
+            AgentTodayFact(jobStepMoney(total), money: true),
+          if ((order?.lacks ?? 0) > 0)
+            AgentTodayFact(
+                '${order!.lacks} de ${order.asked} '
+                '${order.lacks == 1 ? 'incompleto' : 'incompletos'}',
                 urgent: true),
+          if (order?.owes case final owes? when owes > 0)
+            AgentTodayFact('nos debe ${jobStepMoney(owes)}'),
+          if (asked != null)
+            AgentTodayFact('lo pidió ${agentTodayWhen(asked, now: now)}'),
         ],
         money: order?.total,
         primary:
-            const AgentTodayButton('Ya transferí', AgentTodayAction.markPaid),
-        secondary: canReply
-            ? const AgentTodayButton(
-                'Ver sus datos', AgentTodayAction.openSupplierChat)
-            : null,
+            const AgentTodayButton('Transferir', AgentTodayAction.openHere),
+      );
+
+    case AgentTodayKind.orderNote:
+      final order = item.order;
+      return AgentTodayLine(
+        icon: Icons.fact_check_outlined,
+        title: 'Anotar transferencia a ${order?.supplier ?? 'el proveedor'}',
+        label: 'Transferencia sin anotar',
+        facts: [
+          if (order?.total case final total?)
+            AgentTodayFact(jobStepMoney(total), money: true),
+          if (item.proofAt case final at?)
+            AgentTodayFact('imagen enviada ${agentTodayWhen(at, now: now)}'),
+        ],
+        money: order?.total,
+        primary: const AgentTodayButton('Anotar', AgentTodayAction.openHere),
       );
 
     case AgentTodayKind.jobLines:
@@ -405,7 +460,12 @@ AgentTodayLine agentTodayLine(
           if ((job?.total ?? 0) > 0)
             AgentTodayFact(jobStepMoney(job!.total), money: true),
           if (sentAt != null)
-            AgentTodayFact('enviado ${agentTodayWhen(sentAt, now: now)}'),
+            AgentTodayFact('enviado ${agentTodayWhen(sentAt, now: now)}')
+          else if (item.weight?[AgentTodayReasonCode.waits]?.at case final at?)
+            AgentTodayFact('espera ${agentTodaySince(at, now: now)}',
+                urgent: _daysBetween(shopTime(at), shopTime(now)) > 0)
+          else if (item.weight?[AgentTodayReasonCode.inside]?.at case final at?)
+            AgentTodayFact(_arrived(at, now)),
           if (dueFact() case final due?) due,
         ],
         money: (job?.total ?? 0) > 0 ? job!.total : null,
@@ -420,6 +480,9 @@ AgentTodayLine agentTodayLine(
             item.visit?.purpose == AgentTodayVisitPurpose.pickup &&
             job?.stage == 'para_retirar':
     case AgentTodayKind.jobPickup:
+      if (_paidAt(item) case final paidAt?) {
+        return _takenLine(item, person: person, paidAt: paidAt, now: now);
+      }
       final visit = item.visit;
       final owes = (job?.balance ?? 0) > 0;
       final missed = closing && visit != null && !now.isBefore(visit.to);
@@ -532,6 +595,9 @@ AgentTodayLine agentTodayLine(
           if (deadline != null)
             AgentTodayFact(_lower(_deadline(deadline, now)),
                 urgent: deadline.isBefore(now.add(const Duration(hours: 12)))),
+          if (_startBy(item, now) case final by?)
+            AgentTodayFact('empezar antes de las ${agentTodayClock(by)}',
+                urgent: true),
           if (!reception && since != null)
             AgentTodayFact(
                 '${_lower(status)} ${agentTodaySince(since, now: now)}',
@@ -549,6 +615,9 @@ AgentTodayLine agentTodayLine(
       );
 
     case AgentTodayKind.jobUnclaimed:
+      if (_paidAt(item) case final paidAt?) {
+        return _takenLine(item, person: person, paidAt: paidAt, now: now);
+      }
       return AgentTodayLine(
         icon: Icons.pedal_bike_outlined,
         title: person,
@@ -751,7 +820,8 @@ AgentTodayLine agentTodayLine(
         primary: web == null
             ? null
             : const AgentTodayButton(
-                'Ver pedido', AgentTodayAction.openWebOrder),
+                'Ver pedido', AgentTodayAction.openWebOrder,
+                looks: true),
       );
 
     case AgentTodayKind.webPrepare:
@@ -789,12 +859,16 @@ AgentTodayLine agentTodayLine(
         heading: 'Confirmarle el precio a ${who ?? 'un cliente'}',
         label: 'Pedido en la web',
         facts: [
-          if (web?.number != null) AgentTodayFact(web!.number!),
+          if (item.same.isNotEmpty)
+            AgentTodayFact('${item.same.length + 1} cotizaciones')
+          else if (web?.number != null)
+            AgentTodayFact(web!.number!),
           if (web?.at != null)
             AgentTodayFact('espera ${agentTodaySince(web!.at!, now: now)}',
                 urgent: true),
         ],
-        primary: const AgentTodayButton('Abrir', AgentTodayAction.openWebQuote),
+        primary:
+            const AgentTodayButton('Cotizar', AgentTodayAction.openWebQuote),
         secondary: canReply ? _write : null,
       );
 
@@ -844,7 +918,8 @@ AgentTodayLine agentTodayLine(
           if (since != null)
             AgentTodayFact('la primera, ${agentTodaySince(since, now: now)}'),
         ],
-        primary: const AgentTodayButton('Revisar', AgentTodayAction.openTasks),
+        primary: const AgentTodayButton('Revisar', AgentTodayAction.openTasks,
+            looks: true),
       );
 
     // Va en su propia parte, con su texto entero (`agent_today_manual.dart`).
@@ -862,7 +937,8 @@ AgentTodayLine agentTodayLine(
             item.count == 1 ? 'Mirar 1 insumo' : 'Mirar ${item.count} insumos',
         label: 'En el estante',
         facts: const [AgentTodayFact('en el estante, una vez por semana')],
-        primary: const AgentTodayButton('Mirar', AgentTodayAction.openHere),
+        primary: const AgentTodayButton('Mirar', AgentTodayAction.openHere,
+            looks: true),
       );
 
     case AgentTodayKind.stockShort:
@@ -883,7 +959,8 @@ AgentTodayLine agentTodayLine(
             AgentTodayFact('queda poco: ${_lower(item.needs.first.label)}',
                 inBody: true),
         ],
-        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere,
+            looks: true),
       );
 
     case AgentTodayKind.stockBuy:
@@ -910,7 +987,8 @@ AgentTodayLine agentTodayLine(
           ],
           money: item.payable,
           primary: const AgentTodayButton(
-              'Ver pedido', AgentTodayAction.openStockCart),
+              'Ver pedido', AgentTodayAction.openHere,
+              looks: true),
         );
       }
       // Una base anterior al 2026-12-29 junta a todos en una fila.
@@ -941,7 +1019,8 @@ AgentTodayLine agentTodayLine(
         money: item.payable ?? item.net,
         moneyNote: item.payable == null ? 'neto' : null,
         primary: const AgentTodayButton(
-            'Ver pedido', AgentTodayAction.openStockNeeds),
+            'Ver pedido', AgentTodayAction.openStockNeeds,
+            looks: true),
       );
 
     case AgentTodayKind.priceReview:
@@ -957,7 +1036,8 @@ AgentTodayLine agentTodayLine(
           if (gain > 0) AgentTodayFact('+${jobStepMoney(gain)} al mes'),
         ],
         primary: const AgentTodayButton(
-            'Ver precios', AgentTodayAction.openServicePrices),
+            'Ver precios', AgentTodayAction.openServicePrices,
+            looks: true),
       );
 
     case AgentTodayKind.weekReview:
@@ -971,7 +1051,8 @@ AgentTodayLine agentTodayLine(
           if (collected != null) AgentTodayFact('${collected.figure} cobrado'),
           if (gap != null) AgentTodayFact(gap),
         ],
-        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere,
+            looks: true),
       );
 
     case AgentTodayKind.appBehind:
@@ -1066,13 +1147,18 @@ AgentTodayLine agentTodayLine(
     case AgentTodayKind.billDue:
     case AgentTodayKind.billUnclear:
       final bill = item.bill;
-      final unclear = item.kind == AgentTodayKind.billUnclear;
       final clock = shopTime(now);
       final today = DateTime.utc(clock.year, clock.month, clock.day);
       final when = bill == null ? null : aheadWhen(bill.on, today: today);
       final wages = bill?.kind == CashBillKind.wages;
+      // Vencido hace días y a la vista: lo más probable es que falte anotarlo.
+      // Un sueldo no: ése se paga en Nóminas.
+      final unclear = item.kind == AgentTodayKind.billUnclear ||
+          (!wages && item.doubt?.what == AgentTodayDoubtKind.paid);
       // Nóminas deja pagar desde el último día de la semana, el de antes.
       final payable = wages && bill!.on.difference(today).inDays <= 1;
+      // El banco ya dijo que no está: se paga, o salió de otra parte.
+      final missing = bill?.missing;
       return AgentTodayLine(
         icon: wages ? Icons.person_outline : Icons.receipt_long_outlined,
         title: bill?.title ?? 'Un pago',
@@ -1080,6 +1166,10 @@ AgentTodayLine agentTodayLine(
         facts: [
           if (bill != null) ...[
             AgentTodayFact(cashMoney(bill.amount), money: true),
+            if (missing != null)
+              AgentTodayFact(
+                  'no está en la cartola al ${aheadShortDay(missing)}',
+                  urgent: true),
             if (bill.estimated) const AgentTodayFact('estimado'),
             if (bill.on.isBefore(today))
               AgentTodayFact('venció el ${aheadDay(bill.on, today: today)}')
@@ -1094,12 +1184,14 @@ AgentTodayLine agentTodayLine(
         ],
         money: bill?.amount.toDouble(),
         primary: AgentTodayButton(
-            unclear
-                ? 'Ya se pagó'
-                : payable
-                    ? 'Pagar'
-                    : 'Ver',
-            AgentTodayAction.openBill),
+          payable
+              ? 'Pagar'
+              : unclear || missing != null
+                  ? 'Ya se pagó'
+                  : 'Ver',
+          AgentTodayAction.openBill,
+          looks: !payable && !unclear && missing == null,
+        ),
       );
 
     case AgentTodayKind.monthReview:
@@ -1109,7 +1201,8 @@ AgentTodayLine agentTodayLine(
           icon: Icons.event_available_outlined,
           title: 'El mes cerró',
           label: 'Resultado del mes',
-          primary: AgentTodayButton('Ver', AgentTodayAction.openMonth),
+          primary:
+              AgentTodayButton('Ver', AgentTodayAction.openMonth, looks: true),
         );
       }
       final on = month.mark.month;
@@ -1131,7 +1224,8 @@ AgentTodayLine agentTodayLine(
               cashMoney(before.abs()),
             ].join(' ')),
         ],
-        primary: const AgentTodayButton('Ver', AgentTodayAction.openMonth),
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openMonth,
+            looks: true),
       );
 
     case AgentTodayKind.bankQuestion ||
@@ -1186,6 +1280,34 @@ bool _names(String title, String who) => title
 
 /// El chat ya lo dijo y la tabla no lo muestra: los dos datos juntos, y el
 /// botón que la pone al día. Nadie la mueve solo.
+/// Cuándo pagó una bici que sigue en «Terminado». Casi siempre se la llevó en
+/// ese momento y nadie lo marcó (medido 2026-12-29: 128 de 148).
+DateTime? _paidAt(AgentTodayItem item) => switch (item.doubt) {
+      AgentTodayDoubt(what: AgentTodayDoubtKind.delivered, :final at?) => at,
+      _ => null,
+    };
+
+AgentTodayLine _takenLine(
+  AgentTodayItem item, {
+  required String person,
+  required DateTime paidAt,
+  required DateTime now,
+}) =>
+    AgentTodayLine(
+      icon: Icons.pedal_bike_outlined,
+      title: person,
+      heading: '$person, ¿se la llevó?',
+      label: 'Pagada, sin marcar la entrega',
+      facts: [
+        AgentTodayFact('pagó ${agentTodayWhen(paidAt, now: now)}',
+            urgent: true),
+        const AgentTodayFact('sin entregar'),
+      ],
+      primary: const AgentTodayButton('Se la llevó', AgentTodayAction.jobStep,
+          step: JobStepCode.deliver),
+      secondary: item.conversationId != null ? _write : _openJob,
+    );
+
 AgentTodayLine _saidLine(
   AgentTodayItem item, {
   required AgentTodaySaid said,
@@ -1498,8 +1620,13 @@ String agentTodayMessageLabel(
 /// Lo que toca ahora. Quien dijo una hora exacta y está por llegar pasa
 /// adelante; una franja («en la mañana») no, porque taparía la lista hasta que
 /// llegue.
+///
+/// Cuando la base ya la ordenó por lo que pesa, es la primera de las cinco.
 AgentTodayCard? agentTodayLead(AgentToday today, {required DateTime now}) {
   final cards = today.cards;
+  if (today.byWeight) {
+    return cards.where((card) => card.item.isTop).firstOrNull;
+  }
   for (final card in cards) {
     if (agentTodayIsDueNow(card.item, now: now)) return card;
   }
@@ -1627,6 +1754,61 @@ String agentTodayEventText(AgentTodayEvent event) {
       },
   };
 }
+
+/// Qué se hizo: de lo de un cliente o un proveedor, la base guarda sólo de quién
+/// era («Ana · Trek 820»).
+String agentTodayDoneText(AgentTodayDone done) {
+  final title = done.title;
+  final supplier = switch (done.kind) {
+    AgentTodayKind.orderEnter => 'Caja de',
+    AgentTodayKind.orderPay || AgentTodayKind.orderNote => 'Transferencia a',
+    _ => null,
+  };
+  if (supplier != null) return '$supplier $title';
+  final customer = switch (done.kind) {
+    AgentTodayKind.jobReply || AgentTodayKind.chatReply => 'Respuesta a',
+    AgentTodayKind.jobQuote ||
+    AgentTodayKind.jobNoAnswer ||
+    AgentTodayKind.jobOpenQuote ||
+    AgentTodayKind.webQuote =>
+      'Presupuesto de',
+    AgentTodayKind.jobDiagnose => 'Diagnóstico de',
+    AgentTodayKind.jobWorkshop || AgentTodayKind.jobPaused => 'Reparación de',
+    AgentTodayKind.jobPickup ||
+    AgentTodayKind.jobUnclaimed ||
+    AgentTodayKind.webPickup =>
+      'Retiro de',
+    AgentTodayKind.visit => 'Visita de',
+    AgentTodayKind.webStock ||
+    AgentTodayKind.webTransfer ||
+    AgentTodayKind.webReceipt ||
+    AgentTodayKind.webPrepare =>
+      'Pedido web de',
+    AgentTodayKind.partWhich => 'Repuesto de',
+    _ => null,
+  };
+  // De una persona va sólo su primer nombre. Con más palabras ya es una frase:
+  // «Marcar entregada la Trek 820».
+  return customer == null || title.split(' · ').first.contains(' ')
+      ? title
+      : '$customer $title';
+}
+
+/// Los pagos que va a contestar la próxima cartola, en su línea.
+String agentTodayStatementTitle(AgentTodayStatementWait waiting) =>
+    waiting.items.length == 1
+        ? '1 espera la cartola'
+        : '${waiting.items.length} esperan la cartola';
+
+String agentTodayStatementTotal(AgentTodayStatementWait waiting) =>
+    cashMoney(waiting.total);
+
+/// Hasta dónde se sabe del banco: `Cartola hasta el 16 dic`.
+String? agentTodayStatementThrough(AgentTodayStatementWait waiting) =>
+    switch (waiting.through) {
+      final day? => 'Cartola hasta el ${aheadShortDay(day)}',
+      null => null,
+    };
 
 /// Con qué dato se dio por hecho, y de cuándo: «La ficha dice Trek Marlin 5
 /// · hoy 11:20».
@@ -1854,6 +2036,20 @@ String _deadline(DateTime deadline, DateTime now) {
     < 7 => 'Para el ${_weekdays[local.weekday - 1]}$clock',
     _ => 'Para el ${local.day} ${_months[local.month - 1]}',
   };
+}
+
+/// Hasta qué hora se puede empezar hoy y llegar a tiempo, si no se ha empezado.
+DateTime? _startBy(AgentTodayItem item, DateTime now) {
+  if (item.job?.status == 'EN_CURSO') return null;
+  for (final reason in item.weight?.why ?? const <AgentTodayReason>[]) {
+    final by = reason.by;
+    if (by != null &&
+        by.isAfter(now) &&
+        _sameDay(shopTime(by), shopTime(now))) {
+      return by;
+    }
+  }
+  return null;
 }
 
 /// Un día sin hora: lo que Claude leyó que se prometió.

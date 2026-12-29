@@ -16,10 +16,15 @@ class StockNeeds {
       this.cart = const [],
       this.tenantId,
       this.cartSuppliers = const [],
-      this.forecastEnabled = false});
+      this.forecastEnabled = false,
+      this.tightMoney});
 
   final List<StockNeed> needs;
   final bool forecastEnabled;
+
+  /// La plata de una vuelta de proveedores, sólo cuando no alcanza para todo lo
+  /// que vale la pena.
+  final double? tightMoney;
   final List<StockSupplier> suppliers;
   final String? tenantId;
   final List<StockSupplier> cartSuppliers;
@@ -38,6 +43,7 @@ class StockNeeds {
         tenantId: tenantId,
         cartSuppliers: cartSuppliers,
         forecastEnabled: forecastEnabled,
+        tightMoney: tightMoney,
         needs: [
           for (final need in needs) need.key == updated.key ? updated : need,
         ],
@@ -47,6 +53,7 @@ class StockNeeds {
     if (raw is! Map || raw['needs'] is! List) return null;
     return StockNeeds(
       forecastEnabled: raw['forecast_enabled'] == true,
+      tightMoney: _double(raw['tight_money']),
       tenantId: raw['tenant_id'] as String?,
       cartSuppliers: [
         if (raw['cart_suppliers'] case final List list)
@@ -152,6 +159,7 @@ class StockNeed {
     required this.topup,
     this.negatives = 0,
     this.worth,
+    this.waits = false,
     this.minUnits,
     this.note,
     this.months,
@@ -198,10 +206,15 @@ class StockNeed {
   /// Lo que falta pedir.
   final int suggest;
 
-  /// Margen esperado de la primera unidad por peso de costo.
+  /// Lo que devuelve al mes cada peso puesto en la primera unidad: su ganancia
+  /// por lo que se vende y por lo que demora. Ordena la lista.
   final double? worth;
 
-  /// Lo que conviene sumar si a ese proveedor ya se le pide algo.
+  /// Vale la pena, y la plata de hoy alcanza sólo para lo que la devuelve antes.
+  final bool waits;
+
+  /// Las que se pedirían con más plata. Con la regla anterior, lo que conviene
+  /// sumar si a ese proveedor ya se le pide algo.
   final int topup;
   final StockNeedBuy? buy;
   final List<StockNeedProduct> products;
@@ -210,6 +223,19 @@ class StockNeed {
   final List<StockAsk> asks;
 
   double get incoming => onSite + coming;
+
+  /// Se propone sola cuando hace falta. Un insumo, sólo si se usa seguido.
+  bool get restocks =>
+      byEye ? rhythm == StockRhythm.always : rhythm != StockRhythm.order;
+
+  /// En cuántos meses vuelve la plata de [units] más: lo que demoran en
+  /// venderse lo que hay, lo que viene y las que pagan el costo de todas.
+  double? returnsIn(int units) {
+    final cost = buy?.cost ?? 0, net = (buy?.price ?? 0) / 1.19;
+    return byEye || units <= 0 || perMonth <= 0 || cost <= 0 || net <= cost
+        ? null
+        : (have + incoming + (units * cost / net).ceil()) / perMonth;
+  }
 
   /// Qué tipo de pieza es: `camara`, `neumatico`. A él vale la nota de una
   /// marca.
@@ -250,6 +276,7 @@ class StockNeed {
         state: state ?? this.state,
         suggest: suggest,
         worth: worth,
+        waits: waits,
         topup: topup,
         buy: buy,
         products: products,
@@ -283,6 +310,7 @@ class StockNeed {
       state: StockNeedState.fromCode(raw['state']),
       suggest: _int(raw['suggest']) ?? 0,
       worth: _double(raw['worth']),
+      waits: raw['waits'] == true,
       topup: _int(raw['topup']) ?? 0,
       buy: StockNeedBuy.fromMap(raw['buy']),
       products: [
@@ -299,17 +327,15 @@ class StockNeed {
   }
 }
 
-/// Cada cuánto se vende: lo que se repone solo y lo que se compra cuando un
-/// cliente lo pide.
+/// Cada cuánto se vende: seguido, a veces, o sólo cuando un cliente lo pide.
 enum StockRhythm {
-  always('always', 'Siempre'),
-  sometimes('sometimes', 'A veces'),
-  order('order', 'A pedido');
+  always('always'),
+  sometimes('sometimes'),
+  order('order');
 
-  const StockRhythm(this.code, this.label);
+  const StockRhythm(this.code);
 
   final String code;
-  final String label;
 
   static StockRhythm fromCode(Object? code) => values.firstWhere(
         (value) => value.code == code,

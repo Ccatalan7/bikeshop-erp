@@ -3,8 +3,7 @@ import { isWorkshopSession } from "../_shared/workshop_session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-vinabike-relay-token",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -47,13 +46,6 @@ function parseAllowedUrl(rawUrl: string): URL {
   return parsed;
 }
 
-/// Las versiones de la app que todavía mandan la clave propia del servicio.
-function hasRelayToken(req: Request): boolean {
-  const expected = (Deno.env.get("DOCUMENT_RELAY_SHARED_TOKEN") ?? "").trim();
-  if (!expected) return false;
-  return (req.headers.get("X-Vinabike-Relay-Token") ?? "").trim() === expected;
-}
-
 async function fetchWithRedirects(
   initialUrl: string,
 ): Promise<{ response: Response; finalUrl: string }> {
@@ -73,8 +65,7 @@ async function fetchWithRedirects(
         redirect: "manual",
         signal: controller.signal,
         headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
             "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
           "Accept": "application/pdf,application/octet-stream,*/*",
         },
@@ -162,10 +153,7 @@ serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    if (
-      !hasRelayToken(req) &&
-      !await isWorkshopSession(req.headers.get("Authorization"))
-    ) {
+    if (!await isWorkshopSession(req.headers.get("Authorization"))) {
       return jsonResponse({ error: "Inicia sesión en el taller." }, 401);
     }
 

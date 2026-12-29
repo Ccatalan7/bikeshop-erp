@@ -129,7 +129,7 @@ void main() {
     final today = sources[todayPath]!;
     expect(today, contains('..._webTables,'));
     expect(today, contains('for (final table in _tables)'));
-    for (final list in ['_webTables', '_tables']) {
+    for (final list in ['_webTables', '_soonTables', '_tables']) {
       final names =
           today.split('static const $list = {').last.split('};').first;
       for (final match in RegExp(r"'([a-z_]+)'").allMatches(names)) {
@@ -138,6 +138,19 @@ void main() {
     }
     expect(listened['online_transfer_stock'], contains(todayPath));
     expect(listened['online_transfer_receipts'], contains(todayPath));
+    // Hasta el 2026-12-29 estas cambiaban «Hoy» y no avisaban: el otro equipo
+    // seguía mostrando lo que alguien ya había dejado para después.
+    for (final table in const [
+      'agent_today_marks',
+      'chat_review_actions',
+      'customer_visits',
+      'supplier_orders',
+      'supplier_advances',
+      'customer_quotes',
+      'stock_counts',
+    ]) {
+      expect(listened[table], contains(todayPath), reason: table);
+    }
     final call = RegExp(
       r"TenantTableChanges\.instance\s*\.listen(?:ForUser)?\(",
     );

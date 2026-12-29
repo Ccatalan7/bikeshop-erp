@@ -50,6 +50,9 @@ cable ([K45]).
   `housing_outer_diameter_mm`, y en terminales `fits_cable_diameter_mm`,
   `fits_housing_diameter_mm`; en manillas `lever_cable_head_profiles`.
 - **Bici:** sin campo; se deduce del freno y la transmisión.
+- **Al reponer** (2026-12-29): la punta que aprieta la piola y el tope donde entra la funda se
+  cuentan aparte. Iban juntos, y al faltar puntas la lista pedía topes. Ver
+  [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

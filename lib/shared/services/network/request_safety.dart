@@ -169,6 +169,8 @@ const Set<String> _readsWithoutReadName = {
   'inventory_catalog_page_v1',
   'sales_invoice_page_v1',
   'customer_directory_page_v1',
+  // La lista de gastos (20261231084000).
+  'expenses_page_v1',
   'account_ledger_v1',
   'product_sheet_v1',
   'product_sheet_read_status_v1',
@@ -194,6 +196,8 @@ const Set<String> _readsWithoutReadName = {
   // unir dos productos: también se ponen al día al leerse. Con la conexión
   // lenta salían como «Guardando…» y quedaban «Sin guardar» (2026-12-28).
   'agent_today_v1',
+  // Quién tiene abierta cada fila de «Hoy» (20261231010000).
+  'agent_today_marks_v1',
   'chat_review_overview_v1',
   'chat_review_notes_v1',
   'product_merge_preview_v1',
@@ -290,6 +294,7 @@ const Set<String> _readsWithoutReadName = {
   'stock_count_v1',
   'stock_movement_detail_v1',
   'stock_needs_v1',
+  'stock_order_offers_v1',
   'stock_cart_identify_v1',
   'stock_cart_proposals_v1',
   'stock_need_detail_v1',
@@ -315,6 +320,7 @@ const Set<String> _readsWithoutReadName = {
   'supplier_order_box_v1',
   'supplier_order_send_settings_v1',
   'supplier_orders_in_transit_v1',
+  'supplier_transfer_sheet_v1',
   'supply_need_stock_candidates_v1',
   'table_changes_since_v1',
   'user_tenant_id',
@@ -332,6 +338,10 @@ const Set<String> _readsWithoutReadName = {
   'home_preferences_v1',
   'home_queues_v1',
   'purchase_budget_v1',
+  // Quién hizo cada cambio (20261231180000) y quién está en el taller.
+  'change_history_v1',
+  'change_marks_v1',
+  'shop_person_here_v1',
 };
 
 /// Funciones con nombre de lectura que hacen algo (volátiles en producción el
@@ -444,6 +454,10 @@ const Map<String, String> _rpcLabels = {
   'supplier_order_receive_v1': 'Caja de un proveedor',
   'supplier_due_close_v1': 'Lo que debe un proveedor',
   'supplier_quote_drop_v1': 'Cotización de un proveedor',
+  'supplier_transfer_note_v1': 'Transferencia a un proveedor',
+  'supplier_transfer_undo_v1': 'Transferencia a un proveedor',
+  'supplier_transfer_use_v1': 'Transferencia a un proveedor',
+  'supplier_transfer_proof_v1': 'Comprobante de una transferencia',
   'supplier_order_pack_v1': 'Paquete de un proveedor',
   'follow_aliexpress_order_v1': 'Compra de AliExpress',
   'job_part_decide_v1': 'Repuesto del trabajo',
@@ -454,6 +468,7 @@ const Map<String, String> _rpcLabels = {
   'save_planned_bill_v1': 'Pago que viene',
   'settle_bill_v1': 'Pago hecho',
   'undo_bill_settlement_v1': 'Pago deshecho',
+  'undo_change_v1': 'Cambio deshecho',
 };
 
 /// Clasifica [method] + [url] con su cuerpo. Nunca lanza: lo que no reconoce es

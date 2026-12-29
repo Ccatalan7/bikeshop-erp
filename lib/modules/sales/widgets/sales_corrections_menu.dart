@@ -20,6 +20,29 @@ typedef SalesInvoiceVoidExecutor = Future<void> Function({
   required String idempotencyKey,
 });
 
+/// Una corrección que se puede hacer ahora con esta factura.
+class SalesCorrectionChoice {
+  const SalesCorrectionChoice({
+    required this.value,
+    required this.icon,
+    required this.label,
+    required this.detail,
+  });
+
+  final String value;
+  final IconData icon;
+  final String label;
+  final String detail;
+}
+
+/// Pinta las correcciones dentro de otro menú (el «⋯» de la factura). Las
+/// reglas de cuáles se ofrecen y lo que hace cada una siguen acá.
+typedef SalesCorrectionsBuilder = Widget Function(
+  BuildContext context,
+  List<SalesCorrectionChoice> choices,
+  void Function(String value) open,
+);
+
 /// Canonical entry point for post-sale corrections.
 ///
 /// This widget is intentionally shared by both routed sales invoice surfaces:
@@ -38,7 +61,11 @@ class SalesCorrectionsMenu extends StatefulWidget {
     this.creditNotePageOpener,
     this.voidService,
     this.voidExecutor,
+    this.builder,
   });
+
+  /// Sin él, su propio botón «Correcciones».
+  final SalesCorrectionsBuilder? builder;
 
   final Invoice invoice;
   final bool iconOnly;
@@ -198,13 +225,14 @@ class _SalesCorrectionsMenuState extends State<SalesCorrectionsMenu> {
   Widget build(BuildContext context) {
     if ((!_canCredit && !_canReturn && !_canVoid) ||
         widget.invoice.id == null) {
-      return const SizedBox.shrink();
+      return widget.builder?.call(context, const [], _open) ??
+          const SizedBox.shrink();
     }
 
     return FutureBuilder<_CorrectionCapabilities>(
       future: _capabilities,
       builder: (context, snapshot) {
-        if (snapshot.hasError && !_canVoid) {
+        if (snapshot.hasError && !_canVoid && widget.builder == null) {
           return Tooltip(
             message: 'No se pudo verificar el módulo de correcciones.',
             child: Icon(
@@ -219,42 +247,45 @@ class _SalesCorrectionsMenuState extends State<SalesCorrectionsMenu> {
             capabilities?.returnsEnabled == true && _canReturn;
         final creditNotesEnabled =
             capabilities?.creditNotesEnabled == true && _canCredit;
-        if (!returnsEnabled && !creditNotesEnabled && !_canVoid) {
-          return const SizedBox.shrink();
-        }
+        final choices = [
+          if (_canVoid)
+            const SalesCorrectionChoice(
+              value: 'void',
+              icon: Icons.delete_sweep_outlined,
+              label: 'Descartar factura',
+              detail: 'Anula y revierte una venta no realizada',
+            ),
+          if (returnsEnabled)
+            const SalesCorrectionChoice(
+              value: 'return',
+              icon: Icons.assignment_return_outlined,
+              label: 'Devolución física',
+              detail: 'Recepción, inspección o baja',
+            ),
+          if (creditNotesEnabled)
+            const SalesCorrectionChoice(
+              value: 'credit',
+              icon: Icons.receipt_long_outlined,
+              label: 'Nota de crédito',
+              detail: 'Corrige saldo, IVA e ingresos',
+            ),
+        ];
+        final builder = widget.builder;
+        if (builder != null) return builder(context, choices, _open);
+        if (choices.isEmpty) return const SizedBox.shrink();
 
         return PopupMenuButton<String>(
           tooltip: 'Correcciones y descarte',
           onSelected: _open,
           itemBuilder: (context) => [
-            if (_canVoid)
-              const PopupMenuItem<String>(
-                value: 'void',
+            for (final choice in choices)
+              PopupMenuItem<String>(
+                value: choice.value,
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.delete_sweep_outlined),
-                  title: Text('Descartar factura'),
-                  subtitle: Text('Anula y revierte una venta no realizada'),
-                ),
-              ),
-            if (returnsEnabled)
-              const PopupMenuItem<String>(
-                value: 'return',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.assignment_return_outlined),
-                  title: Text('Devolución física'),
-                  subtitle: Text('Recepción, inspección o baja'),
-                ),
-              ),
-            if (creditNotesEnabled)
-              const PopupMenuItem<String>(
-                value: 'credit',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.receipt_long_outlined),
-                  title: Text('Nota de crédito'),
-                  subtitle: Text('Corrige saldo, IVA e ingresos'),
+                  leading: Icon(choice.icon),
+                  title: Text(choice.label),
+                  subtitle: Text(choice.detail),
                 ),
               ),
           ],

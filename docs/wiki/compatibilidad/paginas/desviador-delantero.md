@@ -56,6 +56,9 @@ Un desviador calza cuando coinciden:
 - **Bici:** `drivetrainConfig` dice si hay desviador; el diámetro del tubo del
   asiento (`seat_tube_outer_for_fd_mm` en productos) no está en la ficha de la bici.
 - **Motor:** `_assessFrontDerailleurFamilyCompatibility`.
+- **Al reponer** (2026-12-29): se cuenta por abrazadera (28,6, 31,8 o 34,9) y por dónde llega
+  el cable. El de tiro doble se cuenta con los de tiro por arriba. El que trae reducciones, por
+  31,8, que es la que más se pide. Ver [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

@@ -31,6 +31,10 @@ class AIRowButton extends StatelessWidget {
   /// El ancho de la columna de botones de una lista.
   static const double columnWidth = 106;
 
+  /// El de «Hoy» con el mouse: la letra es más chica y el panel del costado
+  /// mide 330, así que lo que sobra se lo lleva el texto.
+  static const double mouseColumnWidth = 92;
+
   /// El relleno: se ve también sobre la fila con el mouse encima.
   static Color fillOf(ColorScheme scheme) => Color.lerp(
         scheme.surfaceContainerHigh,

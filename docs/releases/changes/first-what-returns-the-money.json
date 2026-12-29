@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "first-what-returns-the-money",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Primero lo que devuelve la plata",
+  "summary": "«Lo que no puede faltar» pedía igual con mucha o poca plata, y dejaba fuera lo que se vende pocas veces al año.",
+  "items": [
+    "Una sola lista: arriba lo que devuelve la plata antes. Con el mes apretado, lo caro y lento espera en «Para después» y vuelve solo.",
+    "Dice cada cuánto se vende cada cosa y, al abrirla, en cuánto vuelve la plata y por qué algo espera.",
+    "En el pedido va «También lo vende»: lo que se acabó y viene de otro proveedor, cuántos días antes llega y cuánto cuesta. Se suma con un toque."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "64ea122aff84b9b471b675669e0c3babc543e875216d3856f76cd41f4ba37cf5"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "1f24e7af7cdfb4fd9030192bff133719e1bcb74c6c9b6902c8dd6d35bb5524b0"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_needs_page.dart",
+      "sha256": "815533c2870f5f73a6eeb123eaa634748b5958f6dab0ebba9cec95aeb999fcaf"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "ccc6baf7de743fde83f31ed800fedbbf5beef3511364d976e7074c2e760bfd3a"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "47898201e6c1bf3b2946e129337da1240070502878ac629fe77fc59ff06dddff"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_forecast_view.dart",
+      "sha256": "1b8d28f1afea8576a5b7f83a3a24b102d68ef944159e4b53e741e43a649af9b6"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "51be412075d07c02f086f985f2a5d2d9f6c16747879851dc9377b0c9f48763f1"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "4742173c1b95cb9bfa6132ace9685ef0d76898cc41b817e9f8aa3265556d8c95"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "b95356470e9a0a6810819a105d01b1f6a4ebc342966402f2d9267728354c0276"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "df1e8ca070acd9599b242c86e95e568dd3dc6a40fce106fd939c7f4422c8d57d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "4726353d737f8052c85fcd97b248fb477255f53cbad0e70768b359ae387e0325"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_offer.dart",
+      "sha256": "f657d20b0ebabf46be07467e8f293d4889a820e010a532387dfdd454c81a5209"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "65c1dedd0bc5041e8978150ca09cc6488131aa365dbfec8909eb41f1a0bc28d7"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "a10f7ac151a91c02e8576725b82d392c3ebd2089f8827a2b709112db48096c9d"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_offers.dart",
+      "sha256": "50040ae6b86d9fdef7dcd6fc84fd6724c07ee7893e11f5352b15e7eadbc11c6b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "509ba92eb14c8c89651879d8005718f644f3f5af85438a6c72ad21221c53c244"
+    }
+  ]
+}

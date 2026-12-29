@@ -19,6 +19,9 @@ export '../../modules/accounting/pages/balance_sheet_page.dart';
 export '../../modules/accounting/pages/expense_list_page.dart';
 export '../../modules/accounting/pages/expense_detail_page.dart';
 export '../../modules/accounting/pages/expense_form_page.dart';
+export '../../modules/accounting/pages/expense_entry_page.dart';
+export '../../modules/accounting/pages/expense_sheet_page.dart';
+export '../../modules/accounting/pages/expenses_page.dart';
 export '../../modules/accounting/pages/expense_categories_page.dart';
 export '../../modules/accounting/pages/bank_reconciliation_page.dart';
 export '../../modules/accounting/pages/cash_ahead_page.dart';
@@ -164,3 +167,4 @@ export '../../modules/webview_modules/webview_modules.dart';
 // but AppRouter will need to access Widgets from the deferred library so it's safer to keep MainLayout separate.
 // Wait, MainLayout is used IN AppRouter to wrap pages. We can keep MainLayout imported in AppRouter
 // and just pass the deferred widgets as children. That works fine.)
+export '../widgets/new_screen_gate.dart' show NewScreenGate;

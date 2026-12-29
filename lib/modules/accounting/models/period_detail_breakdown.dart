@@ -247,7 +247,8 @@ class PeriodDetailBreakdown {
     }
 
     switch (item.sourceType) {
-      case 'purchase_payment':
+      // Lo transferido antes de tener la compra también es de un proveedor.
+      case 'purchase_payment' || 'supplier_advance':
         return (key: 'supplier', label: 'Proveedores');
       case 'employee_advance':
         return (key: 'advance', label: 'Anticipos al personal');

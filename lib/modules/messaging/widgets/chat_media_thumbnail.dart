@@ -20,6 +20,7 @@ class ChatMediaThumbnail extends StatefulWidget {
     this.width = 220,
     this.height = 220,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     this.borderRadius = 8,
     this.placeholderColor,
     this.unavailable,
@@ -33,6 +34,9 @@ class ChatMediaThumbnail extends StatefulWidget {
   final double width;
   final double height;
   final BoxFit fit;
+
+  /// Which part stays when [fit] crops the picture.
+  final Alignment alignment;
   final double borderRadius;
   final Color? placeholderColor;
 
@@ -142,6 +146,7 @@ class _ChatMediaThumbnailState extends State<ChatMediaThumbnail> {
           width: widget.width,
           height: widget.height,
           fit: widget.fit,
+          alignment: widget.alignment,
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => _unavailable(context),
         ),

@@ -23,6 +23,15 @@ void main() {
     expect(supplierQuoteLineValue(quote.missing.single), '3');
   });
 
+  test('una imagen que salió después no la da por pagada; anotarla, sí', () {
+    expect(supplierQuoteHeading(read(supplierQuote('a', paid: true)), now: now),
+        'Cotización 400123 · mar 29');
+    expect(
+        supplierQuoteHeading(read(supplierQuote('a', paid: true, noted: true)),
+            now: now),
+        'Cotización 400123 · mar 29 · pagada');
+  });
+
   test('sin diferencias dice que viene todo y no hay nada que preguntar', () {
     final quote = read(supplierQuote('a'));
     expect(supplierQuoteState(quote), 'viene todo');

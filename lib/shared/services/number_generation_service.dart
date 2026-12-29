@@ -9,8 +9,11 @@ import 'tenant_service.dart';
 /// - previewXxxNumber() → Shows what number WILL be assigned (doesn't increment)
 /// - nextXxxNumber() → Actually assigns and increments (use only when saving)
 class NumberGenerationService {
+  NumberGenerationService({TenantService? tenants})
+      : _tenantService = tenants ?? TenantService();
+
   final SupabaseClient _client = Supabase.instance.client;
-  final TenantService _tenantService = TenantService();
+  final TenantService _tenantService;
 
   /// Generate next number for any document type (INCREMENTS the counter)
   /// Use only when actually SAVING a document!

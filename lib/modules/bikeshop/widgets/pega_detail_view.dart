@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../crm/models/crm_models.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/models/tax_treatment.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/open_record_scope.dart';
 import '../models/bikeshop_models.dart';
 import 'job_stage_times.dart';
@@ -87,7 +91,23 @@ class _PegaDetailViewState extends State<PegaDetailView>
           final id? => '/taller/pegas/$id',
           null => null,
         },
-        child: _buildView(context),
+        // Quién cambió cada dato: se vuelve a leer cuando el trabajo cambia.
+        child: ChangeMarksScope(
+          kind: ChangeKind.job,
+          ids: [widget.job.id ?? ''],
+          version: '${widget.job.statusId ?? widget.job.status.name}|'
+              '${widget.job.updatedAt.toIso8601String()}|'
+              '${widget.items.length}',
+          child: _buildView(context),
+        ),
+      );
+
+  /// La marca de un dato de este trabajo; nada si lo dejó así quien mira. En un
+  /// recuadro va sin hora: al lado de «30/12/2026» se leería como la del plazo.
+  Widget _mark(String slot, {bool showTime = true}) => ChangeMark(
+        recordId: widget.job.id ?? '',
+        slot: slot,
+        showTime: showTime,
       );
 
   Widget _buildView(BuildContext context) {
@@ -130,12 +150,19 @@ class _PegaDetailViewState extends State<PegaDetailView>
                           widget.customer!.name,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.grey[700],
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                     ],
                   ),
                 ),
+                if ((widget.job.id ?? '').isNotEmpty)
+                  ChangeHistoryButton(
+                    kind: ChangeKind.job,
+                    recordId: widget.job.id!,
+                    title: widget.job.jobNumber,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.edit),
                   tooltip: widget.job.hasFinalProposalDecision
@@ -190,26 +217,22 @@ class _PegaDetailViewState extends State<PegaDetailView>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Status and Priority row
-          Row(
-            children: [
-              Expanded(
-                child: _buildInfoCard(
-                  'Estado operativo',
-                  _operationalStatusSummary(widget.job),
-                  Icons.info_outline,
-                  _getStatusColor(widget.job.status),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _buildInfoCard(
-                  'Prioridad',
-                  widget.job.priority.displayName,
-                  Icons.priority_high,
-                  _getPriorityColor(widget.job.priority),
-                ),
-              ),
-            ],
+          _pair(
+            _buildInfoCard(
+              'Estado operativo',
+              widget.job.statusDisplayName,
+              Icons.info_outline,
+              _getStatusColor(widget.job.status),
+              mark: _mark('status', showTime: false),
+              since: widget.job.statusUpdatedAt,
+            ),
+            _buildInfoCard(
+              'Prioridad',
+              widget.job.priority.displayName,
+              Icons.priority_high,
+              _getPriorityColor(widget.job.priority),
+              mark: _mark('priority', showTime: false),
+            ),
           ),
           if (widget.job.isServiceBudget) ...[
             const SizedBox(height: 12),
@@ -218,34 +241,29 @@ class _PegaDetailViewState extends State<PegaDetailView>
               widget.job.proposalStatusDisplayName,
               Icons.request_quote_outlined,
               _getProposalStatusColor(widget.job),
+              mark: _mark('approval', showTime: false),
             ),
           ],
           const SizedBox(height: 16),
 
           // Dates row
-          Row(
-            children: [
-              Expanded(
-                child: _buildInfoCard(
-                  'Fecha de Ingreso',
-                  DateFormat('dd/MM/yyyy').format(widget.job.arrivalDate),
-                  Icons.login,
-                  Colors.blue,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _buildInfoCard(
-                  'Plazo de Entrega',
-                  widget.job.deliveryDeadline != null
-                      ? DateFormat('dd/MM/yyyy')
-                          .format(widget.job.deliveryDeadline!)
-                      : 'Sin plazo',
-                  widget.job.isOverdue ? Icons.warning : Icons.event,
-                  widget.job.isOverdue ? Colors.red : Colors.grey,
-                ),
-              ),
-            ],
+          _pair(
+            _buildInfoCard(
+              'Fecha de Ingreso',
+              DateFormat('dd/MM/yyyy').format(widget.job.arrivalDate),
+              Icons.login,
+              Colors.blue,
+            ),
+            _buildInfoCard(
+              'Plazo de Entrega',
+              widget.job.deliveryDeadline != null
+                  ? DateFormat('dd/MM/yyyy')
+                      .format(widget.job.deliveryDeadline!)
+                  : 'Sin plazo',
+              widget.job.isOverdue ? Icons.warning : Icons.event,
+              widget.job.isOverdue ? Colors.red : Colors.grey,
+              mark: _mark('deadline', showTime: false),
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -292,25 +310,26 @@ class _PegaDetailViewState extends State<PegaDetailView>
           const SizedBox(height: 24),
 
           // Client request (always show)
-          _buildSectionHeader('Solicitud del Cliente'),
+          _buildSectionHeader('Solicitud del Cliente',
+              trailing: _mark('request')),
           const SizedBox(height: 12),
           _buildContentBox(widget.job.clientRequest ?? ''),
           const SizedBox(height: 24),
 
           // Diagnosis (always show)
-          _buildSectionHeader('Diagnóstico'),
+          _buildSectionHeader('Diagnóstico', trailing: _mark('diagnosis')),
           const SizedBox(height: 12),
           _buildContentBox(widget.job.diagnosis ?? ''),
           const SizedBox(height: 24),
 
           // Work performed summary (always show)
-          _buildSectionHeader('Trabajos a Realizar'),
+          _buildSectionHeader('Trabajos a Realizar', trailing: _mark('work')),
           const SizedBox(height: 12),
           _buildContentBox(widget.job.workPerformed ?? ''),
           const SizedBox(height: 24),
 
           // Technician notes (always show)
-          _buildSectionHeader('Notas del Técnico'),
+          _buildSectionHeader('Notas del Técnico', trailing: _mark('notes')),
           const SizedBox(height: 12),
           _buildContentBox(widget.job.notes ?? ''),
           const SizedBox(height: 24),
@@ -330,7 +349,8 @@ class _PegaDetailViewState extends State<PegaDetailView>
 
           // Products and Services
           if (widget.items.isNotEmpty) ...[
-            _buildSectionHeader('Repuestos y Servicios'),
+            _buildSectionHeader('Repuestos y Servicios',
+                trailing: _mark('line')),
             const SizedBox(height: 12),
 
             // All items treated uniformly
@@ -425,29 +445,24 @@ class _PegaDetailViewState extends State<PegaDetailView>
             Colors.orange,
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildInfoCard(
-                  'Estado',
-                  widget.job.statusDisplayName,
-                  Icons.info_outline,
-                  _getProposalStatusColor(widget.job),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _buildInfoCard(
-                  'Válida hasta',
-                  widget.job.quotationValidUntil == null
-                      ? 'Sin vencimiento'
-                      : DateFormat('dd/MM/yyyy')
-                          .format(widget.job.quotationValidUntil!),
-                  Icons.event_outlined,
-                  Colors.grey,
-                ),
-              ),
-            ],
+          _pair(
+            _buildInfoCard(
+              'Estado',
+              widget.job.statusDisplayName,
+              Icons.info_outline,
+              _getProposalStatusColor(widget.job),
+              mark: _mark('status', showTime: false),
+              since: widget.job.statusUpdatedAt,
+            ),
+            _buildInfoCard(
+              'Válida hasta',
+              widget.job.quotationValidUntil == null
+                  ? 'Sin vencimiento'
+                  : DateFormat('dd/MM/yyyy')
+                      .format(widget.job.quotationValidUntil!),
+              Icons.event_outlined,
+              Colors.grey,
+            ),
           ),
           const SizedBox(height: 24),
           _buildSectionHeader('Información del Cliente'),
@@ -461,7 +476,8 @@ class _PegaDetailViewState extends State<PegaDetailView>
           const SizedBox(height: 12),
           _buildContentBox(description),
           const SizedBox(height: 24),
-          _buildSectionHeader('Productos y servicios cotizados'),
+          _buildSectionHeader('Productos y servicios cotizados',
+              trailing: _mark('line')),
           const SizedBox(height: 12),
           if (widget.items.isEmpty)
             const Text('Sin líneas cotizadas')
@@ -742,40 +758,82 @@ class _PegaDetailViewState extends State<PegaDetailView>
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: Colors.black87,
-      ),
+  Widget _buildSectionHeader(String title, {Widget? trailing}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 12),
+          trailing,
+        ],
+      ],
     );
   }
 
+  /// El recuadro de un dato: la superficie y el borde del tema, claro u
+  /// oscuro. Eran grises fijos y en oscuro quedaban blancos (2026-12-29).
+  BoxDecoration _boxDecoration() {
+    final scheme = Theme.of(context).colorScheme;
+    return BoxDecoration(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: scheme.outlineVariant),
+    );
+  }
+
+  /// Dos recuadros a la par: miden lo mismo aunque a uno le baje la marca.
+  Widget _pair(Widget one, Widget two) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: one),
+            const SizedBox(width: 16),
+            Expanded(child: two),
+          ],
+        ),
+      );
+
   Widget _buildInfoCard(
-      String label, String value, IconData icon, Color color) {
+    String label,
+    String value,
+    IconData icon,
+    Color color, {
+    Widget? mark,
+    DateTime? since,
+  }) {
     // Use subtle gray background instead of circus colors
+    final scheme = Theme.of(context).colorScheme;
+    final danger = VinabikeThemeRoles.of(context).danger;
     final isWarning = color == Colors.red && widget.job.isOverdue;
-    final bgColor = isWarning ? Colors.red.shade50 : Colors.grey.shade50;
-    final borderColor = isWarning ? Colors.red.shade200 : Colors.grey.shade300;
-    final iconColor = isWarning ? Colors.red.shade700 : Colors.grey.shade600;
-    final labelColor = Colors.grey.shade700;
-    final valueColor = isWarning ? Colors.red.shade900 : Colors.black87;
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor),
-      ),
+      decoration: isWarning
+          ? BoxDecoration(
+              color: danger.container,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: danger.border),
+            )
+          : _boxDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: iconColor),
+              Icon(
+                icon,
+                size: 16,
+                color: isWarning ? danger.accent : scheme.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -784,21 +842,44 @@ class _PegaDetailViewState extends State<PegaDetailView>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    color: labelColor,
+                    color: isWarning
+                        ? danger.onContainer
+                        : scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
+              if (mark != null) ...[
+                const SizedBox(width: 8),
+                mark,
+              ],
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: valueColor,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: isWarning ? danger.onContainer : scheme.onSurface,
+                ),
+              ),
+              if (since != null)
+                Text(
+                  changeSince(since, now: DateTime.now()),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: scheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -809,16 +890,12 @@ class _PegaDetailViewState extends State<PegaDetailView>
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
+      decoration: _boxDecoration(),
       child: Text(
         content,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
-          color: Colors.black87,
+          color: Theme.of(context).colorScheme.onSurface,
           height: 1.5,
         ),
       ),
@@ -828,17 +905,16 @@ class _PegaDetailViewState extends State<PegaDetailView>
   Widget _buildBikeDetails(Bike bike) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
+      decoration: _boxDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.pedal_bike, color: Colors.blue[700]),
+              Icon(
+                Icons.pedal_bike,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -857,7 +933,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
                         'Serie: ${widget.bike?.serialNumber}',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.grey[600],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -873,7 +949,9 @@ class _PegaDetailViewState extends State<PegaDetailView>
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.notes, size: 16, color: Colors.grey[600]),
+                Icon(Icons.notes,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -883,16 +961,16 @@ class _PegaDetailViewState extends State<PegaDetailView>
                         'Notas',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[600],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         widget.bike!.notes!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
-                          color: Colors.black87,
+                          color: Theme.of(context).colorScheme.onSurface,
                           height: 1.4,
                         ),
                       ),
@@ -910,17 +988,16 @@ class _PegaDetailViewState extends State<PegaDetailView>
   Widget _buildCustomerDetails(Customer customer) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
+      decoration: _boxDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.person, color: Colors.blue[700]),
+              Icon(
+                Icons.person,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -937,13 +1014,19 @@ class _PegaDetailViewState extends State<PegaDetailView>
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.email, size: 14, color: Colors.grey[600]),
+                          Icon(Icons.email,
+                              size: 14,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant),
                           const SizedBox(width: 4),
                           Text(
                             widget.customer?.email ?? '',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[600],
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -953,13 +1036,19 @@ class _PegaDetailViewState extends State<PegaDetailView>
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.phone, size: 14, color: Colors.grey[600]),
+                          Icon(Icons.phone,
+                              size: 14,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant),
                           const SizedBox(width: 4),
                           Text(
                             widget.customer?.phone ?? '',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[600],
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -979,11 +1068,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+      decoration: _boxDecoration(),
       child: Row(
         children: [
           // Product image or icon
@@ -991,7 +1076,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(6),
             ),
             child: item.productId != null &&
@@ -1003,11 +1088,12 @@ class _PegaDetailViewState extends State<PegaDetailView>
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Icon(
                         Icons.inventory_2,
-                        color: Colors.grey.shade600,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   )
-                : Icon(Icons.inventory_2, color: Colors.grey.shade600),
+                : Icon(Icons.inventory_2,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(width: 12),
 
@@ -1018,10 +1104,10 @@ class _PegaDetailViewState extends State<PegaDetailView>
               children: [
                 Text(
                   item.productName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 if (item.notes != null && item.notes!.isNotEmpty) ...[
@@ -1030,7 +1116,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
                     item.notes!,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontStyle: FontStyle.italic,
                     ),
                     maxLines: 2,
@@ -1044,7 +1130,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
                       'Cantidad: ${item.quantity.toStringAsFixed(0)}',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -1052,7 +1138,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
                       '\$${item.unitPrice.toStringAsFixed(0)} c/u',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -1064,10 +1150,10 @@ class _PegaDetailViewState extends State<PegaDetailView>
           // Total (calculated from quantity * unitPrice)
           Text(
             '\$${(item.quantity * item.unitPrice).toStringAsFixed(0)}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -1089,13 +1175,6 @@ class _PegaDetailViewState extends State<PegaDetailView>
       return widget.job.partsCost + widget.job.laborCost;
     }
     return widget.job.totalCost;
-  }
-
-  String _operationalStatusSummary(MechanicJob job) {
-    final updatedAt = job.statusUpdatedAt;
-    if (updatedAt == null) return job.statusDisplayName;
-    return '${job.statusDisplayName}\nActualizado '
-        '${DateFormat('dd/MM/yyyy HH:mm').format(updatedAt.toLocal())}';
   }
 
   Color _getStatusColor(JobStatus status) {

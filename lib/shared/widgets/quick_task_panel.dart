@@ -4,14 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../modules/tasks/models/smart_task_event.dart';
+import '../../modules/ai_assistant/models/agent_today.dart';
+import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/tasks/models/smart_task_job_item.dart';
 import '../../modules/tasks/models/smart_task_service_note.dart';
 import '../../modules/tasks/models/task_assignment_principal.dart';
 import '../../modules/tasks/models/task_model.dart';
+import '../../modules/tasks/models/today_turn.dart';
 import '../../modules/tasks/services/task_service.dart';
 import '../../modules/tasks/widgets/service_note_thread.dart';
+import '../../modules/tasks/widgets/today_handoff_parts.dart' show TodayNote;
+import '../../modules/tasks/widgets/task_activity.dart';
 import '../services/current_user_profile_service.dart';
+import '../services/device_identity.dart';
 import '../services/right_toolbar_service.dart';
 import '../services/workspace_manager.dart';
 import '../themes/vinabike_theme_roles.dart';
@@ -407,6 +412,12 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
   Widget build(BuildContext context) {
     final taskService = context.watch<TaskService>();
     final theme = Theme.of(context);
+    // Quién tiene cada una en este turno: lo mismo que dice «Hoy».
+    final turns = todayTaskTurns(
+      context.select<AgentTodayController?, AgentToday?>((c) => c?.today),
+      phone: DeviceIdentity.isPhone,
+      userId: taskService.currentUserId,
+    );
 
     final openTask = _openTaskId == null
         ? null
@@ -429,12 +440,13 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
                   principalsByUser: _principalsByUser,
                   isManager: _isManager,
                   currentUserId: taskService.currentUserId,
+                  turn: turns[openTask.id],
                   onBack: () => setState(() => _openTaskId = null),
                   onCommand: _runCommand,
                   onOpenThread: () => _openThread(openTask),
                   taskService: taskService,
                 )
-              : _buildList(theme, taskService),
+              : _buildList(theme, taskService, turns),
         ),
         if (openTask == null) _buildBottomBar(theme),
       ],
@@ -459,7 +471,8 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
 
   // Secciones por alcance. El orden es fijo y con intención: primero lo que
   // exige decisión (por aceptar, bloqueadas), después el calendario.
-  List<_TraySection> _sectionsFor(TaskService service) {
+  List<_TraySection> _sectionsFor(
+      TaskService service, Map<String, TaskTurn> turns) {
     final uid = service.currentUserId;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -483,44 +496,55 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
 
     switch (_scope) {
       case TaskTrayScope.inbox:
-        final mine = service.tasks.where(
-            (task) => task.assignedTo == uid && task.kind == TaskKind.task);
+        // Las mías y las que me dejaron por este turno.
+        final mine = service.tasks.where((task) =>
+            task.kind == TaskKind.task &&
+            (task.assignedTo == uid || (turns[task.id]?.isMine ?? false)));
         final open = mine.where((task) => !task.isDone).toList();
+        // Aceptarla es de su responsable de siempre.
+        bool awaits(TaskModel task) =>
+            task.assignedTo == uid && task.awaitsAcknowledgement;
+        // Lo que me dejaron para hoy es de hoy, tenga la fecha que tenga.
+        bool isForToday(TaskModel task) {
+          final turn = turns[task.id];
+          return isToday(task) ||
+              (turn != null && turn.isMine && !turn.isLater(now: now));
+        }
+
         return [
-          _TraySection('Por aceptar',
-              sorted(open.where((task) => task.awaitsAcknowledgement)),
+          _TraySection('Por aceptar', sorted(open.where(awaits)),
               emphasis: _SectionEmphasis.action),
-          _TraySection(
-              'Bloqueadas', sorted(open.where((task) => task.isBlocked)),
+          _TraySection('Bloqueadas',
+              sorted(open.where((task) => task.isBlocked && !awaits(task))),
               emphasis: _SectionEmphasis.danger),
           _TraySection(
               'Vencidas',
               sorted(open.where((task) =>
-                  !task.awaitsAcknowledgement &&
-                  !task.isBlocked &&
-                  isOverdue(task))),
+                  !awaits(task) && !task.isBlocked && isOverdue(task))),
               emphasis: _SectionEmphasis.danger),
           _TraySection(
               'Hoy',
               sorted(open.where((task) =>
-                  !task.awaitsAcknowledgement &&
+                  !awaits(task) &&
                   !task.isBlocked &&
-                  isToday(task)))),
+                  !isOverdue(task) &&
+                  isForToday(task)))),
           _TraySection(
               'Próximas',
               sorted(open.where((task) =>
-                  !task.awaitsAcknowledgement &&
+                  !awaits(task) &&
                   !task.isBlocked &&
                   task.dueDate != null &&
                   !isOverdue(task) &&
-                  !isToday(task) &&
+                  !isForToday(task) &&
                   !task.dueDate!.isBefore(tomorrow)))),
           _TraySection(
               'Sin fecha',
               sorted(open.where((task) =>
-                  !task.awaitsAcknowledgement &&
+                  !awaits(task) &&
                   !task.isBlocked &&
-                  task.dueDate == null))),
+                  task.dueDate == null &&
+                  !isForToday(task)))),
           _TraySection('Completadas',
               sorted(mine.where((task) => task.isDone)).take(20).toList()),
         ];
@@ -532,10 +556,22 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
         final notes =
             teamAll.where((task) => task.kind == TaskKind.note).toList();
         final open = team.where((task) => !task.isDone).toList();
-        final unassigned = sorted(open.where((task) => !task.hasAssignee));
+        // Con quien la tiene en este turno; si nadie, con su responsable. La
+        // misma persona puede venir por su cuenta o por su ficha.
+        String? holderOf(TaskModel task) {
+          final holder = turns[task.id]?.holder;
+          final key = holder == null
+              ? task.assigneeKey
+              : holder.employeeId ?? holder.userId;
+          return _principalsByUser[key]?.assignmentKey ?? key;
+        }
+
+        final unassigned = sorted(open.where((task) => holderOf(task) == null));
         final byAssignee = <String, List<TaskModel>>{};
-        for (final task in open.where((task) => task.hasAssignee)) {
-          byAssignee.putIfAbsent(task.assigneeKey!, () => []).add(task);
+        for (final task in open) {
+          if (holderOf(task) case final key?) {
+            byAssignee.putIfAbsent(key, () => []).add(task);
+          }
         }
         final assigneeSections = byAssignee.entries.map((entry) {
           final principal = _principalsByUser[entry.key];
@@ -568,10 +604,11 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
     }
   }
 
-  Widget _buildList(ThemeData theme, TaskService service) {
+  Widget _buildList(
+      ThemeData theme, TaskService service, Map<String, TaskTurn> turns) {
     final roles = VinabikeThemeRoles.maybeOf(context);
-    final sections =
-        _sectionsFor(service).where((section) => section.tasks.isNotEmpty);
+    final sections = _sectionsFor(service, turns)
+        .where((section) => section.tasks.isNotEmpty);
 
     if (sections.isEmpty) {
       return Center(
@@ -620,6 +657,7 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
             assigneeName: task.hasAssignee
                 ? _principalsByUser[task.assigneeKey!]?.displayName
                 : null,
+            turn: turns[task.id],
             unseen: _isUnseen(service, task),
             roles: roles,
             onTap: () {
@@ -1717,6 +1755,7 @@ class _TaskRow extends StatelessWidget {
     required this.jobHeader,
     required this.showAssignee,
     required this.assigneeName,
+    required this.turn,
     required this.unseen,
     required this.roles,
     required this.onTap,
@@ -1727,6 +1766,9 @@ class _TaskRow extends StatelessWidget {
   final TaskLinkableJob? jobHeader;
   final bool showAssignee;
   final String? assigneeName;
+
+  /// Quién la tiene en este turno, si se repartió.
+  final TaskTurn? turn;
   final bool unseen;
   final VinabikeThemeRoles? roles;
   final VoidCallback onTap;
@@ -1753,7 +1795,8 @@ class _TaskRow extends StatelessWidget {
           label: isNote
               ? 'Nota ${task.title}${task.isDone ? ', archivada' : ''}'
               : 'Tarea ${task.title}${task.isBlocked ? ', bloqueada' : ''}'
-                  '${unseen ? ', nueva' : ''}',
+                  '${unseen ? ', nueva' : ''}'
+                  '${turn == null || task.isDone ? '' : ', ${turn!.sign(now: DateTime.now())}'}',
           excludeSemantics: true,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -1853,7 +1896,15 @@ class _TaskRow extends StatelessWidget {
                               style: theme.textTheme.labelSmall
                                   ?.copyWith(color: theme.colorScheme.primary),
                             ),
-                          if (showAssignee && assigneeName != null)
+                          if (task.isDone ? null : turn case final turn?)
+                            Text(
+                              turn.sign(
+                                  now: DateTime.now(), amongHis: showAssignee),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurfaceVariant),
+                            )
+                          else if (showAssignee && assigneeName != null)
                             Text(
                               assigneeName!,
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -1884,6 +1935,7 @@ class _TaskDetailView extends StatefulWidget {
     required this.principalsByUser,
     required this.isManager,
     required this.currentUserId,
+    required this.turn,
     required this.onBack,
     required this.onCommand,
     required this.onOpenThread,
@@ -1896,6 +1948,9 @@ class _TaskDetailView extends StatefulWidget {
   final Map<String, TaskAssignmentPrincipal> principalsByUser;
   final bool isManager;
   final String? currentUserId;
+
+  /// Quién la tiene en este turno, si se repartió.
+  final TaskTurn? turn;
   final VoidCallback onBack;
   final Future<void> Function(Future<TaskModel> Function()) onCommand;
   final VoidCallback onOpenThread;
@@ -1906,8 +1961,6 @@ class _TaskDetailView extends StatefulWidget {
 }
 
 class _TaskDetailViewState extends State<_TaskDetailView> {
-  late Future<List<SmartTaskEvent>> _events;
-
   /// Lo que se acaba de marcar, mientras el servidor confirma: la casilla
   /// responde al toque, no a la red.
   final Map<String, bool> _optimisticDone = {};
@@ -1920,7 +1973,6 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
   @override
   void initState() {
     super.initState();
-    _events = widget.taskService.fetchEvents(widget.task.id!);
     _loadServiceNotes();
   }
 
@@ -1928,7 +1980,6 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
   void didUpdateWidget(covariant _TaskDetailView old) {
     super.didUpdateWidget(old);
     if (old.task.version != widget.task.version) {
-      _events = widget.taskService.fetchEvents(widget.task.id!);
       _loadServiceNotes();
     } else if (old.links.isEmpty && widget.links.isNotEmpty) {
       // Los servicios llegaron después de abrir el detalle.
@@ -1944,11 +1995,19 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
   bool get _canSupervise => _isCreator || widget.isManager;
   bool get _isNote => widget.task.kind == TaskKind.note;
 
+  /// La trabaja su responsable, quien la tiene en este turno y, si no es de
+  /// nadie, cualquiera del equipo (`smart_task_reach_internal`).
+  bool get _worksOn =>
+      _isAssignee ||
+      (widget.turn?.isMine ?? false) ||
+      (!widget.task.hasAssignee &&
+          widget.task.visibility != TaskVisibility.private);
+
   /// Marcar servicios y dejar la nota del turno: quien la trabaja, quien la
   /// encargó o un manager, mientras la tarea esté abierta (el servidor dice lo
   /// mismo en `set_job_item_done` / `set_handoff_note`).
   bool get _canWorkOn =>
-      !_isNote && !widget.task.isDone && (_isAssignee || _canSupervise);
+      !_isNote && !widget.task.isDone && (_worksOn || _canSupervise);
 
   bool _isDone(SmartTaskJobItem link) =>
       _optimisticDone[link.jobItemId] ?? link.isDone;
@@ -2176,6 +2235,20 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
                 style: theme.textTheme.labelSmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
+              if (task.isDone ? null : widget.turn case final turn?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  turn.line(now: DateTime.now()),
+                  key: const ValueKey('task-detail-turn'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface),
+                ),
+                if (turn.holder.note case final note?) ...[
+                  const SizedBox(height: 8),
+                  TodayNote(note),
+                ],
+              ],
               if (task.handoffNote != null || _canWorkOn) ...[
                 const SizedBox(height: 14),
                 _HandoffNoteCard(
@@ -2251,44 +2324,10 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
                     color: theme.colorScheme.onSurfaceVariant,
                   )),
               const SizedBox(height: 6),
-              FutureBuilder<List<SmartTaskEvent>>(
-                future: _events,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Center(
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    );
-                  }
-                  final events = snapshot.data!;
-                  if (events.isEmpty) {
-                    return Text('Sin actividad registrada',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant));
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final event in events.take(12))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(
-                            '${DateFormat('dd/MM HH:mm').format(event.createdAt.toLocal())}'
-                            ' · ${_eventLabel(event)}'
-                            '${event.actorUserId != null ? ' — ${widget.principalsByUser[event.actorUserId!]?.displayName ?? ''}' : ''}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+              TaskActivity(
+                task: task,
+                service: service,
+                nameOf: _nameOf,
               ),
               // Cancelar vive al final, lejos de las acciones frecuentes.
               if (_canSupervise && !task.isDone && !_isNote) ...[
@@ -2312,41 +2351,6 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
         ),
       ],
     );
-  }
-
-  String _eventLabel(SmartTaskEvent event) {
-    final base = switch (event.eventType) {
-      'created' => 'Creada',
-      'assigned' => 'Asignada',
-      'unassigned' => 'Sin responsable',
-      'acknowledged' => 'Aceptada',
-      'returned' => 'Devuelta',
-      'started' => 'Iniciada',
-      'blocked' => 'Bloqueada',
-      'unblocked' => 'Desbloqueada',
-      'completed' => 'Completada',
-      'reopened' => 'Reabierta',
-      'cancelled' => 'Cancelada',
-      'details_updated' => 'Editada',
-      'visibility_changed' => 'Visibilidad cambiada',
-      'job_items_linked' => 'Servicios vinculados',
-      'job_items_unlinked' => 'Servicios desvinculados',
-      'conversation_linked' => 'Hilo abierto',
-      'job_item_done' => 'Servicio hecho',
-      'job_item_reopened' => 'Servicio pendiente otra vez',
-      'handoff_note_set' => 'Nota para el siguiente turno',
-      'handoff_note_cleared' => 'Nota del turno borrada',
-      'job_item_note_added' => 'Nota en un servicio',
-      'job_item_note_edited' => 'Nota de servicio corregida',
-      'job_item_note_withdrawn' => 'Nota de servicio retirada',
-      'job_item_context_changed' => 'El taller había cambiado un servicio',
-      'job_item_invalidated' => 'El taller había sacado un servicio',
-      _ => event.eventType,
-    };
-    final detail = event.payload['reason']?.toString() ??
-        event.payload['item_name']?.toString() ??
-        event.payload['note']?.toString();
-    return detail == null ? base : '$base · $detail';
   }
 
   Widget _buildActions(ThemeData theme) {
@@ -2417,14 +2421,17 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
       reasonAction('Devolver', Icons.undo, '¿Por qué la devuelves?',
           (reason) => service.returnTask(task.id!, reason));
     }
-    if ((_isAssignee || widget.isManager) &&
+    // Quien la recibió por su turno no espera que la acepte su responsable.
+    final waits = task.awaitsAcknowledgement &&
+        (_isAssignee || !(widget.turn?.isMine ?? false));
+    if ((_worksOn || widget.isManager) &&
         task.status == TaskStatus.pending &&
-        !task.awaitsAcknowledgement) {
+        !waits) {
       action('Iniciar', Icons.play_arrow,
           () => service.startTask(task.id!, expectedVersion: task.version),
           filled: true);
     }
-    if ((_isAssignee || _canSupervise) &&
+    if ((_worksOn || _canSupervise) &&
         (task.status == TaskStatus.pending ||
             task.status == TaskStatus.inProgress)) {
       reasonAction(
@@ -2437,14 +2444,16 @@ class _TaskDetailViewState extends State<_TaskDetailView> {
           () => service.completeTask(task.id!, expectedVersion: task.version),
           filled: task.status == TaskStatus.inProgress);
     }
-    if ((_isAssignee || _canSupervise) && task.isBlocked) {
+    if ((_worksOn || _canSupervise) && task.isBlocked) {
       action('Desbloquear', Icons.lock_open,
           () => service.unblockTask(task.id!, expectedVersion: task.version),
           filled: true);
       action('Completar', Icons.task_alt,
           () => service.completeTask(task.id!, expectedVersion: task.version));
     }
-    if (_canSupervise && task.isDone) {
+    // Quien la terminó puede arrepentirse, igual que en el servidor.
+    if ((_canSupervise || task.completedBy == widget.currentUserId) &&
+        task.isDone) {
       action('Reabrir', Icons.refresh,
           () => service.reopenTask(task.id!, expectedVersion: task.version));
     }

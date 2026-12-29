@@ -157,6 +157,61 @@ void main() {
     expect([2.2, 3.0, 0.3].map(stockNumber), ['2,2', '3', '0,3']);
   });
 
+  test('cada cuánto se vende se dice como se habla', () {
+    expect([
+      for (final n in [8.8, 3.0, 2.35, 1.0, 0.7, 0.52, 0.26, 0.09, 0.0])
+        stockPace(n)
+    ], [
+      '9 al mes',
+      '3 al mes',
+      '2,4 al mes',
+      '1 al mes',
+      'cada 6 semanas',
+      'cada 2 meses',
+      'cada 4 meses',
+      'una al año',
+      '—',
+    ]);
+  });
+
+  StockNeed sells(double perMonth,
+          {int have = 0,
+          double coming = 0,
+          double cost = 1000,
+          bool eye = false}) =>
+      StockNeed.fromMap({
+        'key': 'k',
+        'label': 'K',
+        'by_eye': eye,
+        'per_month': perMonth,
+        'have': have,
+        'coming': coming,
+        'buy': {'product_id': 'p', 'name': 'P', 'cost': cost, 'price': 2380},
+      })!;
+
+  test('cuándo vuelve la plata: lo que hay, y las que pagan el costo', () {
+    // Se vende a 2.000 netos: con dos se paga lo que costaron cuatro.
+    expect(sells(4).returnsIn(4), 0.5);
+    expect(sells(4, have: 2, coming: 4).returnsIn(4), 2);
+    expect(sells(.25).returnsIn(1), 4);
+    expect(sells(4).returnsIn(0), isNull);
+    expect(sells(0).returnsIn(1), isNull);
+    expect(sells(4, cost: 2000).returnsIn(1), isNull,
+        reason: 'lo que no deja nada no vuelve');
+    expect(sells(4, eye: true).returnsIn(1), isNull);
+  });
+
+  test('por qué espera, en una línea', () {
+    String why(StockNeed need) => stockWaits(need, 40000).split(':').first;
+    expect(why(sells(.1, cost: 1500)), 'Caro y lento');
+    expect(why(sells(.1, cost: 900)), 'Se vende poco');
+    expect(why(sells(2, cost: 1500)), 'Lo demás vuelve antes');
+    expect(why(sells(.1, have: 1, cost: 1500)), 'Todavía queda');
+    expect(why(sells(.1, coming: 1)), 'Ya viene');
+    expect(stockWaits(sells(.1), null),
+        'Se vende poco: espera con el mes apretado');
+  });
+
   test('una fecha lleva el año sólo cuando no es de éste', () {
     final now = DateTime.utc(2026, 12, 16, 13, 32);
     expect(stockDay(DateTime.parse('2026-10-27'), now: now), '27 oct');

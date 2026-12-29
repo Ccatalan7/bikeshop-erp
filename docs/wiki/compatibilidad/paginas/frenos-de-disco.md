@@ -154,6 +154,9 @@ confirmado.
 - **Residuo conocido (2026-10-02):** 4 adaptadores de freno publicados no
   muestran datos en la tienda: su información está en tablas que aún no tienen
   vista de tienda.
+- **Al reponer** (2026-12-29): el disco de 2,3 mm va aparte del de 1,8, porque roza en un
+  cáliper corriente. El de 160 se cuenta en dos gamas. Ver
+  [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

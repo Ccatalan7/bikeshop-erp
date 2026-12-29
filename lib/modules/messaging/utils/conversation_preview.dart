@@ -14,38 +14,11 @@ String conversationPreviewLine(
   ChatProvider chat, {
   String fallback = '',
 }) {
-  final metadata = conv.lastMessageMetadata;
-  final title = metadata['title']?.toString().trim();
-  String preview;
-
-  if (metadata['share_kind'] == 'route' || metadata['route'] != null) {
-    preview = title == null || title.isEmpty
-        ? 'Página compartida del ERP'
-        : 'Página compartida: $title';
-  } else if (isAudioMessage(conv.lastMessageType, metadata)) {
-    // Una nota de voz dice lo que se habló, no el nombre de su archivo.
-    preview = audioTranscript(metadata) ?? 'Nota de voz';
-  } else {
-    final content = conv.lastMessageContent?.trim() ?? '';
-    final caption = metadata['caption']?.toString().trim() ?? '';
-    preview = switch (conv.lastMessageType) {
-      // Una foto con texto muestra el texto: es lo que el contacto dijo.
-      'image' => caption.isNotEmpty
-          ? caption
-          : content.isNotEmpty && !_genericMediaTexts.contains(content)
-              ? content
-              : 'Foto',
-      'file' => metadata['filename']?.toString().trim().isNotEmpty == true
-          ? 'Archivo: ${metadata['filename']}'
-          : 'Archivo adjunto',
-      'action_request' =>
-        title == null || title.isEmpty ? 'Solicitud interactiva' : title,
-      'system' => conv.lastMessageContent?.trim() ?? 'Actualización del chat',
-      _ => conv.lastMessageContent?.trim() ?? '',
-    };
-  }
-
-  preview = preview.replaceAll(RegExp(r'\s+'), ' ').trim();
+  var preview = messagePreviewText(
+    type: conv.lastMessageType,
+    content: conv.lastMessageContent,
+    metadata: conv.lastMessageMetadata,
+  );
   if (preview.isEmpty) preview = fallback;
   if (preview.contains('vinabike://app/open') ||
       preview.contains('${RouteShareService.publicHost}'
@@ -63,6 +36,44 @@ String conversationPreviewLine(
     return '${first?.isNotEmpty == true ? first : 'Viñabike'}: $preview';
   }
   return preview;
+}
+
+/// Un mensaje en una línea: sus palabras o, si no trae, qué es. Lo usan la
+/// bandeja y la ficha de un trabajo en «Hoy».
+String messagePreviewText({
+  required String? type,
+  required String? content,
+  Map<String, dynamic> metadata = const {},
+}) {
+  final title = metadata['title']?.toString().trim();
+  final String preview;
+  if (metadata['share_kind'] == 'route' || metadata['route'] != null) {
+    preview = title == null || title.isEmpty
+        ? 'Página compartida del ERP'
+        : 'Página compartida: $title';
+  } else if (isAudioMessage(type, metadata)) {
+    // Una nota de voz dice lo que se habló, no el nombre de su archivo.
+    preview = audioTranscript(metadata) ?? 'Nota de voz';
+  } else {
+    final words = content?.trim() ?? '';
+    final caption = metadata['caption']?.toString().trim() ?? '';
+    preview = switch (type) {
+      // Una foto con texto muestra el texto: es lo que el contacto dijo.
+      'image' => caption.isNotEmpty
+          ? caption
+          : words.isNotEmpty && !_genericMediaTexts.contains(words)
+              ? words
+              : 'Foto',
+      'file' => metadata['filename']?.toString().trim().isNotEmpty == true
+          ? 'Archivo: ${metadata['filename']}'
+          : 'Archivo adjunto',
+      'action_request' =>
+        title == null || title.isEmpty ? 'Solicitud interactiva' : title,
+      'system' => words.isEmpty ? 'Actualización del chat' : words,
+      _ => words,
+    };
+  }
+  return preview.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
 /// La última línea la escribió Viñabike —yo o un compañero—: lleva sus

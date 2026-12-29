@@ -37,6 +37,18 @@ import 'job_status_undo_snackbar.dart';
 /// ruta devolvió al cerrarse.
 typedef JobStepNavigate = Future<Object?> Function(String route);
 
+/// Cómo salió un paso, para la pantalla que lo cuenta ella misma.
+enum JobStepTold { done, notice, problem }
+
+/// Cuenta en qué quedó el paso en vez del aviso al pie: en la ficha de «Hoy» ese
+/// aviso tapaba el botón con que se sigue. [undo] lo deja como estaba, y lanza
+/// si no se pudo.
+typedef JobStepTell = void Function(
+  JobStepTold how,
+  String text, {
+  Future<void> Function()? undo,
+});
+
 /// Puerta común de Estado y Sigue. El recibo, y no el estado seleccionado,
 /// identifica el destino (por ejemplo «Sólo cobrar» deja la bici lista).
 Future<JobStatusChange?> runJobMove(
@@ -216,6 +228,7 @@ Future<bool> runJobNextStep(
   void Function(MechanicJob job)? onJobUpdated,
   VoidCallback? onChanged,
   void Function(MechanicJob job)? onMissingPart,
+  JobStepTell? tell,
 }) async {
   final runner = _JobStepRun(
     context: context,
@@ -232,6 +245,7 @@ Future<bool> runJobNextStep(
     onJobUpdated: onJobUpdated,
     onChanged: onChanged,
     onMissingPart: onMissingPart,
+    tell: tell,
   );
   return runner.run();
 }
@@ -255,6 +269,7 @@ Future<bool> runJobStepByCode(
   String? conversationId,
   VoidCallback? onChanged,
   VoidCallback? onWithoutPlan,
+  JobStepTell? tell,
 }) async {
   final steps = JobNextStepService.shared;
   await steps.loadJobs([jobId]);
@@ -274,9 +289,13 @@ Future<bool> runJobStepByCode(
           : null) ??
       (still ? steps.optionFor(jobId, step) : null);
   if (option == null) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text('${jobNumber ?? 'El trabajo'} ya cambió')),
-    );
+    final text = '${jobNumber ?? 'El trabajo'} ya cambió';
+    if (tell != null) {
+      tell(JobStepTold.notice, text);
+    } else {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
+    }
     onChanged?.call();
     return false;
   }
@@ -290,6 +309,7 @@ Future<bool> runJobStepByCode(
     anchorContext: anchorContext,
     conversationId: conversationId,
     onChanged: onChanged,
+    tell: tell,
   );
 }
 
@@ -311,6 +331,7 @@ class _JobStepRun {
     required this.onJobUpdated,
     required this.onChanged,
     required this.onMissingPart,
+    this.tell,
   });
 
   final BuildContext context;
@@ -327,6 +348,7 @@ class _JobStepRun {
   final void Function(MechanicJob job)? onJobUpdated;
   final VoidCallback? onChanged;
   final void Function(MechanicJob job)? onMissingPart;
+  final JobStepTell? tell;
 
   String get _label => jobNumber ?? 'Trabajo';
 
@@ -484,14 +506,10 @@ class _JobStepRun {
       if (result == null) return false;
       onJobUpdated?.call(result.job);
       onChanged?.call();
-      if (context.mounted) {
-        final status = statuses.getStatusById(result.job.statusId);
-        showJobStatusChangedSnackBar(context,
-            change: result,
-            statusName:
-                '$_label · ${status?.name ?? option.targetName ?? step.label}',
-            onUndo: () => _undo(result));
-        if (step == JobStepCode.missingPart) onMissingPart?.call(result.job);
+      final status = statuses.getStatusById(result.job.statusId);
+      _moved(result, status?.name ?? option.targetName ?? step.label);
+      if (context.mounted && step == JobStepCode.missingPart) {
+        onMissingPart?.call(result.job);
       }
       return true;
     } on JobCompletionBlockedException catch (blocked) {
@@ -536,6 +554,16 @@ class _JobStepRun {
   }
 
   void _snack(String text, {bool success = false, bool danger = false}) {
+    if (tell case final tell?) {
+      return tell(
+        danger
+            ? JobStepTold.problem
+            : success
+                ? JobStepTold.done
+                : JobStepTold.notice,
+        text,
+      );
+    }
     if (!context.mounted) return;
     final roles = VinabikeThemeRoles.of(context);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -580,15 +608,7 @@ class _JobStepRun {
       JobNextStepService.shared
           .applyTransitionResponse(jobId, change.nextSteps);
       onJobUpdated?.call(change.job);
-      if (context.mounted) {
-        showJobStatusChangedSnackBar(
-          context,
-          change: change,
-          statusName:
-              '$_label · ${target?.name ?? move.targetName ?? move.step.label}',
-          onUndo: () => _undo(change),
-        );
-      }
+      _moved(change, target?.name ?? move.targetName ?? move.step.label);
       onChanged?.call();
       if (move.step == JobStepCode.missingPart) {
         onMissingPart?.call(change.job);
@@ -617,20 +637,51 @@ class _JobStepRun {
     }
   }
 
+  /// El trabajo quedó en [status]: lo dice la pantalla que corrió el paso o,
+  /// si nadie lo cuenta, el aviso con «Deshacer».
+  void _moved(JobStatusChange change, String status) {
+    if (!context.mounted) return;
+    if (tell case final tell?) {
+      // Se deshace también si la pantalla ya no está.
+      final bikeshop = context.read<BikeshopService>();
+      final previous =
+          context.read<JobStatusService>().getStatusById(change.fromStatusId);
+      return tell(
+        JobStepTold.done,
+        status,
+        undo: change.canUndo
+            ? () => _undoWith(bikeshop, change, previous).whenComplete(_refresh)
+            : null,
+      );
+    }
+    showJobStatusChangedSnackBar(
+      context,
+      change: change,
+      statusName: '$_label · $status',
+      onUndo: () => _undo(change),
+    );
+  }
+
+  Future<void> _undoWith(
+    BikeshopService bikeshop,
+    JobStatusChange change,
+    JobStatusCustom? previous,
+  ) async {
+    final undone = await undoJobStatusChange(
+      bikeshop,
+      change,
+      previousStatus: previous,
+    );
+    JobNextStepService.shared.applyTransitionResponse(jobId, undone.nextSteps);
+    onJobUpdated?.call(undone.job);
+  }
+
   Future<void> _undo(JobStatusChange change) async {
     if (!context.mounted) return;
-    final bikeshop = context.read<BikeshopService>();
     final previous =
         context.read<JobStatusService>().getStatusById(change.fromStatusId);
     try {
-      final undone = await undoJobStatusChange(
-        bikeshop,
-        change,
-        previousStatus: previous,
-      );
-      JobNextStepService.shared
-          .applyTransitionResponse(jobId, undone.nextSteps);
-      onJobUpdated?.call(undone.job);
+      await _undoWith(context.read<BikeshopService>(), change, previous);
       if (previous != null) {
         _snack('Estado: $_label · ${previous.name}');
       }
@@ -786,8 +837,11 @@ class _JobStepRun {
     final deliver = after.stage == JobStage.readyForPickup.code
         ? after.optionFor(JobStepCode.deliver)
         : null;
-    if (deliver == null) {
-      _snack('$_label · Pagado', success: true);
+    // La ficha de «Hoy» ya cambia su botón a «Entregar».
+    if (deliver == null || tell != null) {
+      tell != null
+          ? tell!(JobStepTold.notice, 'Pagado')
+          : _snack('$_label · Pagado', success: true);
       return;
     }
     if (!context.mounted) return;

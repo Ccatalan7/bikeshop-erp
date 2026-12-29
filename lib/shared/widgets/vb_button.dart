@@ -33,6 +33,7 @@ class VbButton extends StatelessWidget {
     this.busy = false,
     this.disabledReason,
     this.expand = false,
+    this.prominent = false,
     this.semanticLabel,
   }) : assert(label.length > 0, 'A-01: un botón dice lo que hace.');
 
@@ -56,10 +57,15 @@ class VbButton extends StatelessWidget {
 
   /// Full-width CTA (phone footers).
   final bool expand;
+
+  /// The one button that resolves the whole screen («Cobrar \$18.000»): its
+  /// label is read from a step away, not at table size.
+  final bool prominent;
   final String? semanticLabel;
 
   static const double radius = 8;
   static const double fontSize = 12;
+  static const double prominentFontSize = 16;
   static const FontWeight fontWeight = FontWeight.w600;
   static const double iconSize = 15;
   static const double iconGap = 7;
@@ -120,8 +126,8 @@ class VbButton extends StatelessWidget {
 
     final labelStyle =
         (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
+      fontSize: prominent ? prominentFontSize : fontSize,
+      fontWeight: prominent ? FontWeight.w700 : fontWeight,
       color: foreground,
       height: 1.2,
     );

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/internal_chat_link.dart';
+import '../utils/notification_deep_link.dart';
+import 'screen_opens.dart';
 
 /// The tools available in the right toolbar.
 enum ToolbarTool {
@@ -26,8 +28,8 @@ enum ToolbarTool {
       this == ToolbarTool.messages || this == ToolbarTool.supplierMessages;
 }
 
-/// Lo que muestra el Asistente IA de la barra: sus dos pestañas, y las dos
-/// páginas que se abren encima y vuelven a donde se estaba.
+/// Lo que muestra el Asistente IA de la barra: sus dos pestañas, y las páginas
+/// que se abren encima y vuelven a donde se estaba.
 enum AssistantTab {
   /// Lo que toca hacer hoy, en orden y con su botón.
   today,
@@ -39,9 +41,16 @@ enum AssistantTab {
   settings,
 
   /// Claude en los chats: lo que registró o propone, con sus acciones.
-  chats;
+  chats,
 
-  bool get isPage => this == settings || this == chats;
+  /// Una cosa de «Hoy» en su ficha: cuál es lo sabe `AgentTodaySheet`.
+  item,
+
+  /// Pasarle a otra persona lo de «Hoy».
+  handoff;
+
+  bool get isPage =>
+      this == settings || this == chats || this == item || this == handoff;
 }
 
 class RightToolbarService extends ChangeNotifier {
@@ -73,6 +82,7 @@ class RightToolbarService extends ChangeNotifier {
       _activeTool = null;
     } else {
       _activeTool = tool;
+      ScreenOpens.shared.panel(tool.name);
     }
     notifyListeners();
   }
@@ -136,6 +146,15 @@ class RightToolbarService extends ChangeNotifier {
     return true;
   }
 
+  /// Abre [route] si vive en esta barra y no en una página: un chat o «Hoy».
+  /// `true` si se hizo cargo.
+  bool openLink(String route) {
+    if (openChatLink(route)) return true;
+    if (!isTodayRoute(route)) return false;
+    openAssistant(tab: AssistantTab.today);
+    return true;
+  }
+
   /// Abre algo dentro del panel de [tool]. Para un chat se usa [openChat].
   void openConversation({
     required ToolbarTool tool,
@@ -176,6 +195,7 @@ class RightToolbarService extends ChangeNotifier {
     if (_activeTool == tool) return;
     _leaveSettings();
     _activeTool = tool;
+    ScreenOpens.shared.panel(tool.name);
     notifyListeners();
   }
 
@@ -214,9 +234,12 @@ class RightToolbarService extends ChangeNotifier {
   }
 
   /// A los ajustes se entra a cambiar algo y se sale: al volver a abrir la
-  /// barra se parte donde se estaba antes.
+  /// barra se parte donde se estaba antes. A repartir, igual.
   void _leaveSettings() {
-    if (assistantTab == AssistantTab.settings) _assistantPages.removeLast();
+    if (assistantTab == AssistantTab.settings ||
+        assistantTab == AssistantTab.handoff) {
+      _assistantPages.removeLast();
+    }
   }
 
   /// Lo escrito en otra parte para preguntárselo al asistente. El panel lo

@@ -121,6 +121,7 @@ class BankQuestionPanel extends StatefulWidget {
     this.refreshToken,
     this.commission = false,
     this.pinned = false,
+    this.buttonWidth = AIRowButton.columnWidth,
   });
 
   final BankReviewJson data;
@@ -136,6 +137,9 @@ class BankQuestionPanel extends StatefulWidget {
   /// The options stay in view, with no button to fold them: the question has
   /// the panel to itself.
   final bool pinned;
+
+  /// The column of the list it sits in: every button there is as wide.
+  final double buttonWidth;
 
   @override
   State<BankQuestionPanel> createState() => _BankQuestionPanelState();
@@ -398,8 +402,8 @@ class _BankQuestionPanelState extends State<BankQuestionPanel> {
               child: LayoutBuilder(builder: (context, box) {
                 final scaler = MediaQuery.textScalerOf(context);
                 final width = scaler
-                    .scale(AIRowButton.columnWidth)
-                    .clamp(AIRowButton.columnWidth, 168.0);
+                    .scale(widget.buttonWidth)
+                    .clamp(widget.buttonWidth, 168.0);
                 final narrow = box.maxWidth < width + scaler.scale(86) + 36;
                 final actions = SizedBox(
                     width: width,
@@ -413,7 +417,7 @@ class _BankQuestionPanelState extends State<BankQuestionPanel> {
                               label: label,
                               busy: _busy,
                               touch: touch,
-                              width: AIRowButton.columnWidth,
+                              width: widget.buttonWidth,
                               semanticLabel:
                                   '${several ? label : full ?? label}'
                                   ' · $title · $amount',

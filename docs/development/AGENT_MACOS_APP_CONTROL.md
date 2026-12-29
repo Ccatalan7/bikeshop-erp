@@ -272,6 +272,10 @@ Traps this encodes, each of which cost a full round when hit:
    2026-08-05 la app además se defiende sola: `MemoryHygiene` (watchdog de RSS
    + `didHaveMemoryPressure`) libera las cachés transitorias registradas, el
    ImageCache del framework y la caché en memoria de los WebView.
+   **También se recicla al partir el día** (2026-12-29): una sesión de 36 horas,
+   sin WebView de por medio, ocupaba más de 4 GB; con seis chats probando a la
+   vez el Mac llegó a carga 99 y 11 GB de intercambio, y ni el hot reload
+   contestaba.
 
 10. **Una sesión lanzada por el agente no puede hacer hot reload en esta
     máquina** (2026-08-06). macOS protege los contenedores de las demás apps:
@@ -1972,6 +1976,10 @@ un `open` a secas):
 ```bash
 open -g -a /Users/Claudio/Dev/bikeshop-erp/build/macos/Build/Products/Debug/vinabike_erp.app "vinabike://app/open?route=%2Fwebsite%2Fnavigation"
 ```
+
+**Sólo con la sesión viva** (`native_session.sh status`): si la app está
+cerrada, el enlace abre una suelta, sin sesión de Flutter ni recarga, y
+bloquea la siguiente (2026-12-29).
 
 La ruta va codificada en `route` y tiene que estar bajo una raíz de
 `RouteShareService` (`/purchases`, `/website`, `/sales`…). El log dice

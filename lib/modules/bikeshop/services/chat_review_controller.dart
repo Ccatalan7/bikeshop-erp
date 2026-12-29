@@ -30,6 +30,7 @@ class ChatReviewController extends ChangeNotifier {
   ErpAuthorityScopeKey? _owner;
   Object? _loadError;
   ChatReviewMode? _savingMode;
+  final Map<ClaudeActType, bool> _savingActs = {};
   final Map<String, ChatReviewCommand> _running = {};
   Future<void>? _loading;
   DateTime? _readAt;
@@ -53,6 +54,9 @@ class ChatReviewController extends ChangeNotifier {
 
   /// El modo a la vista: el recién elegido mientras se guarda.
   ChatReviewMode? get mode => _savingMode ?? overview?.mode;
+
+  /// Si Claude hace eso solo: lo recién elegido mientras se guarda.
+  bool actOn(ClaudeAct act) => _savingActs[act.type] ?? act.on;
 
   /// Lo que espera a una persona: el número de la pestaña.
   int get pendingCount =>
@@ -134,6 +138,25 @@ class ChatReviewController extends ChangeNotifier {
       return null;
     } catch (error) {
       _savingMode = null;
+      if (!_disposed) notifyListeners();
+      return ChatReviewService.describeError(error);
+    }
+  }
+
+  /// Prende o apaga una de las cosas que Claude hace solo. Devuelve el error,
+  /// si lo hubo.
+  Future<String?> setAct(ClaudeActType type, {required bool on}) async {
+    if (_savingActs.containsKey(type) || overview == null) return null;
+    _savingActs[type] = on;
+    notifyListeners();
+    try {
+      final updated = await _service.setAct(type, on: on);
+      _revision++;
+      _savingActs.remove(type);
+      if (!_disposed) _publish(updated, owner: scope?.call());
+      return null;
+    } catch (error) {
+      _savingActs.remove(type);
       if (!_disposed) notifyListeners();
       return ChatReviewService.describeError(error);
     }

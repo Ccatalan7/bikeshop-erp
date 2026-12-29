@@ -558,6 +558,11 @@ select is((select public.chat_review_action_command_v1(
 select set_config('request.jwt.claims', '{}', true);
 update public.company_settings set value = 'act'
  where tenant_id = '9f032900-0000-4000-8000-000000000001' and key = 'chat_review_mode';
+-- Each kind has its own switch (20261231120000).
+insert into public.company_settings(tenant_id, key, value, updated_at) values
+  ('9f032900-0000-4000-8000-000000000001', 'claude_act_task', 'on', now()),
+  ('9f032900-0000-4000-8000-000000000001', 'claude_act_approval', 'on', now()),
+  ('9f032900-0000-4000-8000-000000000001', 'claude_act_deadline', 'on', now());
 insert into public.messages(id, conversation_id, sender_id, tenant_id, content, type,
   message_direction, metadata, created_at)
 values ('9f032900-0000-4000-8000-000000000409', '9f032900-0000-4000-8000-000000000311',
@@ -708,8 +713,8 @@ select is((select (item->'job'->>'status') || ':' || (item->'result'->>'by_butto
                'apply')->'item' as item) applied),
   'COMENZAR:true', 'and when the person applies the tapped one, the job goes to the start status');
 
--- 8. The bell notice of a review whose actions belong to one job opens that
---    job (20261203040000); the list is for a review that touches several.
+-- 8. A customer with several bikes in the shop: whose date is it? A person
+--    says. And only a yes registered on its own rings the bell (20261231120000).
 select set_config('request.jwt.claims', '{}', true);
 insert into public.messages(id, conversation_id, sender_id, tenant_id, content, type,
   message_direction, metadata, created_at)
@@ -736,14 +741,14 @@ select is(public.finish_chat_review(
         'lineas', '[]'::jsonb)
     )),
   '{}'::jsonb, 'claude-opus-5-5', 0.02),
-  '{"ok": true, "saved": 1, "state": "done", "applied": 1, "dropped": 0, "already_done": 0}'::jsonb,
-  'a delivery agreed for one job is set');
-select is((select array_agg(notice.route order by notice.route)::text
+  '{"ok": true, "saved": 1, "state": "done", "applied": 0, "dropped": 0, "already_done": 0}'::jsonb,
+  'a delivery agreed by a customer with several bikes waits for a person');
+select is((select count(*)::int || ':' || (select action.result->>'would' from public.chat_review_actions action
+             where action.tenant_id = '9f032900-0000-4000-8000-000000000001' and action.kind = 'deadline')
              from public.erp_notifications notice
             where notice.tenant_id = '9f032900-0000-4000-8000-000000000001'
               and notice.type = 'chat_review_actions'),
-  '{/taller/claude,/taller/claude,/taller/pegas/9f032900-0000-4000-8000-000000000218}',
-  'its bell notice opens that job; the two reviews that touched two jobs each opened the list');
+  '0:otra_bici', 'it says why, and none of it rings the bell');
 
 -- 9. A chat read for the first time starts at its last fortnight
 --    (20261203050000): one whose customer wrote only a month ago is not

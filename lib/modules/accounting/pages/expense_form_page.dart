@@ -82,6 +82,10 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   PaymentMethod? _selectedPaymentMethod;
   shared_supplier.Supplier? _selectedSupplier;
 
+  /// El proveedor de este gasto se escribió a mano o ya no tiene ficha: mientras
+  /// nadie elija otro, queda como está. Corregir un gasto lo borraba (2026-12-29).
+  bool _keepsSupplier = false;
+
   /// Sólo en un gasto nuevo. La cuenta que elige una persona ya no se propone.
   ExpenseEntryWatch? _entryWatch;
   bool _accountChosen = false;
@@ -177,7 +181,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         _paymentMethodService.loadPaymentMethods(forceRefresh: true),
         _purchaseService.getSuppliers(),
         if (widget.expenseId != null)
-          _expenseService.getExpense(widget.expenseId!, forceRefresh: true)
+          _expenseService.getExpense(widget.expenseId!)
         else
           Future<Expense?>.value(null),
       ]);
@@ -203,11 +207,12 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         _documentType = expense.documentType;
 
         if (expense.supplierId != null) {
-          _selectedSupplier = _suppliers.firstWhere(
-            (s) => s.id == expense.supplierId,
-            orElse: () => _suppliers.first,
-          );
+          // Sin su ficha a mano se conserva el que tiene: antes tomaba el
+          // primero de la lista, y guardar cambiaba el proveedor.
+          _selectedSupplier =
+              _suppliers.where((s) => s.id == expense.supplierId).firstOrNull;
         }
+        _keepsSupplier = _selectedSupplier == null;
 
         if (expense.lines.isNotEmpty) {
           final firstLine = expense.lines.first;
@@ -216,18 +221,21 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             (a) => a.id == firstLine.accountId,
             orElse: () => _expenseAccounts.firstWhere(
               (a) => a.code == firstLine.accountCode,
-              orElse: () => _expenseAccounts.isNotEmpty
-                  ? _expenseAccounts.first
-                  : _fallbackAccount(firstLine),
+              orElse: () => _fallbackAccount(firstLine),
             ),
           );
         }
 
         if (expense.paymentMethodId != null) {
-          _selectedPaymentMethod = _paymentMethods.firstWhere(
-            (m) => m.id == expense.paymentMethodId,
-            orElse: () => _paymentMethods.first,
-          );
+          // El que tiene, aunque ya no se ofrezca: antes tomaba el primero, y
+          // guardar pasaba el gasto a la caja.
+          final method = _selectedPaymentMethod = _paymentMethodService
+              .paymentMethods
+              .where((m) => m.id == expense.paymentMethodId)
+              .firstOrNull;
+          if (method != null && !_paymentMethods.contains(method)) {
+            _paymentMethods = [..._paymentMethods, method];
+          }
         }
       } else {
         // Preview expense number (doesn't increment until save)
@@ -712,7 +720,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _selectedSupplier?.name ?? 'Seleccionar proveedor...',
+                    _selectedSupplier?.name ??
+                        (_keepsSupplier
+                            ? _existingExpense?.supplierName
+                            : null) ??
+                        'Seleccionar proveedor...',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: _selectedSupplier != null
                           ? null
@@ -1403,7 +1415,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
       return;
     }
 
-    final tenantId = await TenantService().getTenantId();
+    final tenantId = await context.read<TenantService>().getTenantId();
     if (!mounted) return;
     if (tenantId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1436,13 +1448,22 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         tenantId: tenantId,
         expenseNumber: expenseNumber,
         categoryId: _existingExpense?.categoryId,
-        supplierId: _selectedSupplier?.id,
-        supplierName: _selectedSupplier?.name,
-        supplierRut: _selectedSupplier?.rut,
+        supplierId: _selectedSupplier?.id ??
+            (_keepsSupplier ? _existingExpense?.supplierId : null),
+        supplierName: _selectedSupplier?.name ??
+            (_keepsSupplier ? _existingExpense?.supplierName : null),
+        supplierRut: _selectedSupplier?.rut ??
+            (_keepsSupplier ? _existingExpense?.supplierRut : null),
         documentType: _documentType,
-        documentNumber: _referenceController.text.trim().isEmpty
-            ? null
-            : _referenceController.text.trim(),
+        // Sin tocar la referencia, el número de documento queda como estaba: en un
+        // envío es otro.
+        documentNumber: _existingExpense != null &&
+                _referenceController.text.trim() ==
+                    (_existingExpense!.reference ?? '').trim()
+            ? _existingExpense!.documentNumber
+            : _referenceController.text.trim().isEmpty
+                ? null
+                : _referenceController.text.trim(),
         issueDate: _date,
         currency: 'CLP',
         exchangeRate: 1,

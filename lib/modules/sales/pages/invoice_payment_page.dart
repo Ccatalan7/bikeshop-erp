@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/services/new_screens.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/vb_button.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_form.dart' show PaymentForm, PaymentPrefill;
@@ -30,6 +34,7 @@ class InvoicePaymentPage extends StatefulWidget {
 class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
   bool _isLoading = true;
   Invoice? _invoice;
+  bool _isNew = false;
 
   @override
   void initState() {
@@ -39,11 +44,14 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
 
   Future<void> _loadInvoice() async {
     final salesService = context.read<SalesService>();
+    final isNew = NewScreens.shared.isOn('cobrar');
     final invoice =
         await salesService.fetchInvoice(widget.invoiceId, refresh: true);
+    final showsNew = await isNew;
     if (!mounted) return;
     setState(() {
       _invoice = invoice;
+      _isNew = showsNew;
       _isLoading = false;
     });
   }
@@ -68,7 +76,22 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
           ? const Center(child: BrandedLoading())
           : _invoice == null
               ? _buildNotFound()
-              : _buildContent(context, _invoice!),
+              : _isNew
+                  ? InvoiceChargeLayout(
+                      invoice: _invoice!,
+                      onBack: _returnToInvoice,
+                      form: _effectiveBalance(_invoice!) <= 0.01
+                          ? null
+                          : PaymentForm(
+                              invoice: _invoice!,
+                              dismissOnSubmit: false,
+                              prefill:
+                                  PaymentPrefill.fromQuery(widget.prefillQuery),
+                              onCompleted: () =>
+                                  _returnToInvoice(refresh: true),
+                            ),
+                    )
+                  : _buildContent(context, _invoice!),
     );
   }
 
@@ -224,6 +247,171 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Cobrar a pantalla entera: a un lado cómo paga, al otro qué se está cobrando.
+/// En el teléfono, lo cobrado va debajo del botón.
+class InvoiceChargeLayout extends StatelessWidget {
+  const InvoiceChargeLayout({
+    super.key,
+    required this.invoice,
+    required this.onBack,
+    required this.form,
+  });
+
+  final Invoice invoice;
+  final VoidCallback onBack;
+
+  /// `null`: ya no debe nada.
+  final Widget? form;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final who = [
+      if (invoice.invoiceNumber.isNotEmpty) invoice.invoiceNumber,
+      if (invoice.customerName?.trim().isNotEmpty == true)
+        invoice.customerName!.trim(),
+    ].join(' · ');
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 860;
+      final edge = box.maxWidth >= 600 ? 24.0 : 16.0;
+      final charge = form ?? _settled(context);
+      final lines = _ChargedLines(invoice: invoice);
+      Widget card(Widget child) => Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: child,
+          );
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(edge, 16, edge, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              IconButton(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Volver',
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Cobrar',
+                        style: theme.textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    if (who.isNotEmpty)
+                      Text(who,
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 5, child: card(charge)),
+                const SizedBox(width: 20),
+                Expanded(flex: 4, child: card(lines)),
+              ])
+            else ...[
+              charge,
+              const SizedBox(height: 28),
+              lines,
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _settled(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = VinabikeThemeRoles.of(context).success;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Icon(Icons.check_circle, color: tone.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Pagada · ${jobStepMoney(invoice.total)}',
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        VbButton(label: 'Volver a la factura', expand: true, onPressed: onBack),
+      ],
+    );
+  }
+}
+
+/// Lo que se está cobrando, una línea por cosa.
+class _ChargedLines extends StatelessWidget {
+  const _ChargedLines({required this.invoice});
+
+  final Invoice invoice;
+
+  static String _count(double quantity) => quantity % 1 == 0
+      ? quantity.toInt().toString()
+      : quantity.toString().replaceAll('.', ',');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final hair = VinabikeThemeRoles.of(context).hairline;
+    final figures = theme.textTheme.bodyLarge
+        ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    Widget row(String what, String much, {String? times, bool strong = false}) {
+      final style = strong
+          ? figures?.copyWith(fontWeight: FontWeight.w700)
+          : theme.textTheme.bodyLarge;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: what, style: style),
+              if (times != null)
+                TextSpan(
+                    text: '  ×$times',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
+            ])),
+          ),
+          const SizedBox(width: 16),
+          Text(much, style: strong ? style : figures),
+        ]),
+      );
+    }
+
+    final paid = invoice.total - invoice.amountDue;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in invoice.items) ...[
+          row(
+            (item.productName ?? item.description ?? 'Sin nombre').trim(),
+            jobStepMoney(item.lineTotal),
+            times: item.quantity == 1 ? null : _count(item.quantity),
+          ),
+          Divider(height: 1, color: hair),
+        ],
+        row('Total', jobStepMoney(invoice.total), strong: true),
+        if (paid >= 1) row('Abonado', '−${jobStepMoney(paid)}'),
+      ],
     );
   }
 }

@@ -11,8 +11,11 @@
 -- an extra's lines are confirmed by the mechanic (reopening and re-approving
 -- a quotation the customer had approved with the button), and nothing repeats
 -- in a later review. All data is synthetic and rolled back.
+-- Each kind of action has its own switch, and a customer with several bikes in
+-- the shop is left to a person (20261231120000): here a person confirms those;
+-- what happens on its own is in what_claude_does_alone.sql.
 begin;
-select plan(61);
+select plan(62);
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -51,6 +54,9 @@ insert into public.customers(id, tenant_id, name) values
    'Cliente Sintético');
 insert into public.company_settings(tenant_id, key, value, updated_at) values
   ('9f032800-0000-4000-8000-000000000001', 'chat_review_mode', 'act', now()),
+  ('9f032800-0000-4000-8000-000000000001', 'claude_act_approval', 'on', now()),
+  ('9f032800-0000-4000-8000-000000000001', 'claude_act_deadline', 'on', now()),
+  ('9f032800-0000-4000-8000-000000000001', 'claude_act_task', 'on', now()),
   ('9f032800-0000-4000-8000-000000000001', 'chat_review_approved_status', 'comenzar', now());
 -- The shop's own start status; the system ones come with the tenant.
 insert into public.job_statuses(tenant_id, name, code, phase, sort_order) values
@@ -262,8 +268,20 @@ select is(public.finish_chat_review(
         'tarea_vence', '', 'lineas', '[]'::jsonb)
     )),
   '{"input_tokens":5000,"output_tokens":900}'::jsonb, 'claude-opus-5-5', 0.0380),
-  '{"ok": true, "saved": 11, "state": "done", "applied": 5, "dropped": 1, "already_done": 3}'::jsonb,
-  'eleven actions are kept: five applied, three already done in the ERP; a date that does not exist is dropped');
+  '{"ok": true, "saved": 11, "state": "done", "applied": 2, "dropped": 1, "already_done": 3}'::jsonb,
+  'eleven actions are kept: the two tasks applied, three already done in the ERP; a date that does not exist is dropped');
+select is((select array_agg(job.job_number || ':' || action.kind || ':' || (action.result->>'would') order by job.job_number, action.kind)::text
+             from public.chat_review_actions action join public.mechanic_jobs job on job.id = action.job_id
+            where action.tenant_id = '9f032800-0000-4000-8000-000000000001' and action.result ? 'would'),
+  '{ACT-BUTTON:quote_approval:otra_bici,ACT-DIAG:quote_approval:no_esperaba_el_si,ACT-STARTED:deadline:no_es_seguro,ACT-WAITING:deadline:otra_bici,ACT-WAITING:quote_approval:otra_bici}',
+  'one yes and one date for a customer with several bikes wait for a person, and each says why');
+select set_config('request.jwt.claims',
+  '{"role":"authenticated","sub":"9f032800-0000-4000-8000-000000000091"}', true);
+select public.chat_review_action_command_v1('9f032800-0000-4000-8000-000000000001', action.id, 'apply')
+  from public.chat_review_actions action join public.mechanic_jobs job on job.id = action.job_id
+ where action.tenant_id = '9f032800-0000-4000-8000-000000000001' and action.result->>'would' = 'otra_bici'
+ order by job.job_number desc, action.kind desc;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 select is((select array_agg(job.job_number || ':' || action.kind || ':' || action.state
                             order by job.job_number, action.kind)::text
@@ -361,12 +379,10 @@ select is((select count(*)::int from public.mechanic_job_items
             where job_id = '9f032800-0000-4000-8000-000000000215'),
   1, 'no line is added to the job on its own');
 
--- 5. One bell notice per review, flagged because something waits.
-select is((select title || '|' || severity || '|' || route
-             from public.erp_notifications
+-- 5. The bell is for a customer's yes that Claude registered on its own.
+select is((select count(*)::int from public.erp_notifications
             where tenant_id = '9f032800-0000-4000-8000-000000000001' and type = 'chat_review_actions'),
-  'Claude registró 5 cosas del chat con Cliente Sintético|warning|/taller/claude',
-  'the bell says what Claude registered and that something waits');
+  0, 'a review that only left tasks and proposals rings no bell');
 
 -- 6. Only the shop's staff read it.
 select set_config('request.jwt.claims',
@@ -612,7 +628,7 @@ select is((select status from public.mechanic_jobs
   'ESPERANDO_APROBACION', 'so the job stays as the person left it');
 select is((select count(*)::int from public.erp_notifications
             where tenant_id = '9f032800-0000-4000-8000-000000000001' and type = 'chat_review_actions'),
-  1, 'and a shadow review rings no bell');
+  0, 'and a shadow review rings no bell');
 --     A yes for a job that already went through the start status is not
 --     even left for a person, in shadow either.
 select is((select action.state || ':' || (action.result->>'skip_reason')

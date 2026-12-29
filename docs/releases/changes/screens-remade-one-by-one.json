@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "screens-remade-one-by-one",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/workshop_mobile_payment_workspace.dart",
+      "sha256": "a3ee0c356afddb4bbb460b77df5d1e1ef9627a287098761d64b883bd1baf8bcb"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_builder_wizard_page.dart",
+      "sha256": "a6552b04635973a725280b0112c2d274247824428742e6770e764cbc828c51ca"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "9afed486d48f8d9ef52476b5d1b7670e7628e5c8337f4312499250bd0081b35c"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_list_header.dart",
+      "sha256": "66fd444263d6aba7b0f51a3dea2b97fe007b4c4a104aa45334d2f4427faa6e14"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_payment_page.dart",
+      "sha256": "39bae993b2b8698cfc443a5297206ed52ffd34da5840666a690a9d9925943661"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_charge_view.dart",
+      "sha256": "30c04081c8be2d90c775feaacd2eaaf4963d06dbb0f142d6625f24a23ab38c1d"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_form.dart",
+      "sha256": "09936dc1839f6584edffb751ec64f58525190e18ebd51ce07f137f0e242ef064"
+    },
+    {
+      "path": "lib/shared/services/navigation_service.dart",
+      "sha256": "8fd1264835c82969aa88b375761176bb75919f89a501fc45965fe4cc18f12197"
+    },
+    {
+      "path": "lib/shared/services/new_screens.dart",
+      "sha256": "88c351cd59640d95f82c20c8e28d78dc72dd231fa4a432c604dddb69c6d6bbdd"
+    },
+    {
+      "path": "lib/shared/services/screen_opens.dart",
+      "sha256": "221f5fe0cb95cb343ebd94920c8f2672f4077eaefc5344fc747acb27c47a08fa"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "c12cc9e24df078d35a3b8a6d726bce6c890f310fc32f9f5492c7aec819e4a4bf"
+    },
+    {
+      "path": "lib/shared/widgets/vb_button.dart",
+      "sha256": "1942f5351e534d9e473a7e4d0a251d9f6257ae6239070c29468f0781b8fabae2"
+    },
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "bd10b239947240f7fb21234f83d2391a4ab181187d3d99d7a4631eb4e55bdb6f"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "10f2b275bd46c51581e183f08c9fe29512ac64eebb88a552db5f5407440edb5c"
+    },
+    {
+      "path": "lib/modules/sales/models/invoice_list_block.dart",
+      "sha256": "8f4d0ba69a2ae77ccfb16e2ccee7acc7d3d6a9f363799362604f937589455d88"
+    },
+    {
+      "path": "lib/modules/sales/models/sales_invoice_reading.dart",
+      "sha256": "3547349953642e6584016ea71d9fb94327dd54d7bd9cd199ca5ab898156674ef"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "c1145fe69178f1ec88715c939c6b3be5d93ec3b9a12d9d0cf237c8f0d7c66296"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "413bcc3dc18ee62485612373de7abdf5d4f7206fca7414732e81a2628e58f244"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_corrections_menu.dart",
+      "sha256": "947cc4b4934fde8ea2e3c14a93ff81f43f848b0220971659f20ff20cbd58a203"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_list_view.dart",
+      "sha256": "148499bb29468cd93f9703781aded246e73e7ef617d033dd4fd62dfd31626066"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_panel.dart",
+      "sha256": "e0c165f5348c0dd7342eeb27b8c9e96ee2e44c60cee4f7a0323268b0e60c9527"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_view.dart",
+      "sha256": "2818f4d3e6e7f58b151a312d3ea3ffd926c7d71ffaa85295f9eedee2be54420c"
+    },
+    {
+      "path": "supabase/migrations/20261231014000_the_invoice_list_says_what_was_sold.sql",
+      "sha256": "67dda97df350ef90bb2d098bb5683aab2bdfb5bec3aa6a9786fd49eb218f0ee9"
+    },
+    {
+      "path": "supabase/migrations/20261231016000_today_rests_what_nobody_does.sql",
+      "sha256": "4c00fe27af9989d95601012cb099d21a96d2b3ade8aa4151ad6b6e419df1a891"
+    },
+    {
+      "path": "supabase/migrations/20261231018000_the_invoice_search_finds_what_was_sold.sql",
+      "sha256": "e0e798a270f3eff2b0441bb46aabe2d0a46833e4ceec109f0fc5fe8db66f2ce2"
+    },
+    {
+      "path": "lib/modules/accounting/models/expense_category_match.dart",
+      "sha256": "c091df995b726fdd2b6b660b7d9988701c430b1e18e3a362fa9599156a81b028"
+    },
+    {
+      "path": "lib/modules/accounting/models/expense_page.dart",
+      "sha256": "faadb5df0b46005ea2a50775afe4df77711f10ea0b6c1f69e6d7045fa3d61110"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_entry_page.dart",
+      "sha256": "2b2fab986082194b2fcb4e2eba4302809572e218fc16cc08409a22edc208d581"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_sheet_page.dart",
+      "sha256": "f0e985cf076ba0448d5d327687a9110c6b406c935ba36a3f5a6718a46df0cc48"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expenses_page.dart",
+      "sha256": "210aeadd58f9a2622e5e6d6b58727270f35c54b3546804747f1a22c749577dc9"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_list_reader.dart",
+      "sha256": "0eff2fd0be428a2bb1e7a3cbf269f298f56a27b828be6341253f953f76ec98bd"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_entry_strips.dart",
+      "sha256": "57da0d4f79514adca7da514484c8425637ee31e708a3dc6609e55c81711286a7"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_entry_view.dart",
+      "sha256": "87141312474b5722ab2486903076d54e68f7708937d4c350a603fee09928252a"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_facts.dart",
+      "sha256": "cb45b609fc181a74b3eac06a5ee41ab4a1d6b16cc886eee69f1a243ee60819c3"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_rows.dart",
+      "sha256": "d95aa8825c728e48e1201c93e2238a0bee023f22ef8908aa130aa14c25b75eb3"
+    },
+    {
+      "path": "lib/shared/widgets/new_screen_gate.dart",
+      "sha256": "905d08232d9efc3d2740e502965c8064a41e4b4bb914d60faadc78d1f148fbc7"
+    },
+    {
+      "path": "lib/shared/widgets/payment_method_tile.dart",
+      "sha256": "a9b57a4c4a7a78abd2e641dee4cba73e18a9682ed777abef1aaf250d4d2f940d"
+    },
+    {
+      "path": "lib/shared/widgets/vb_more_menu.dart",
+      "sha256": "5c124fa5c21c0eded54c3e8ce80e84e9a977e927c160ec34fc50215375a61f97"
+    },
+    {
+      "path": "lib/shared/widgets/vb_segmented.dart",
+      "sha256": "1ba9b47cc4eb18f7d7beb83694392085001e93ec02cb6d467666ff7eba5953b2"
+    },
+    {
+      "path": "supabase/migrations/20261231084000_a_page_of_expenses.sql",
+      "sha256": "cc5cd25ea3b1dac24d6f4821ddad311f254c5dd1fdad3282d37bde4a8799af3c"
+    },
+    {
+      "path": "supabase/migrations/20261231085000_expenses_speak_by_account.sql",
+      "sha256": "cba8f667aac40c2e07d6eb06b6e17ae25a219150727f517b1139eeb564bb612a"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "af6600bc61545e684de9c8fda629824ef0904b6ff070350f30898e7e82947e75"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "da0472358adf694a70413f20a231eae2f1ab68f527a2b9b131febd0e1f2e814a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "017469aa7d9f941c29cc6e5eb4c7e5baef67fce7f9cd932c794971285778cd62"
+    }
+  ]
+}

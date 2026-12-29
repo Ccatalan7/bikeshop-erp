@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "claude-does-what-is-clear",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Claude hace solo lo que quedó claro",
+  "summary": "Lo que ya estaba dicho en el chat esperaba a que alguien lo marcara en la tabla.",
+  "items": [
+    "Si el cliente aprobó por escrito, o el taller avisó que ya está lista, el trabajo cambia de estado solo. Se deshace, y se apaga en «Acuerdos».",
+    "«Acuerdos» parte por lo que hay que decidir, con un solo botón en cada fila, y «Respuestas» separa lo que se envió de lo que sólo se propuso."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_settings_view.dart",
+      "sha256": "eaf1db734ae69a25d88b75269f1d33931639c308823464c20730cc1d84f29304"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_controller.dart",
+      "sha256": "4092a9068dafe583f770cdc6d808c55d95642853ccd25881ef50c06555421243"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "531f53d525a83e216ff7afdbd07a87befb158f0d76a7c6ac42c58ffe8cae9eb8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "3f701fcb841b85167d82ffc98154523a41c343461da038d2a8307f4915487001"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "d43b42d384e6eb038ed193ea18a1e944cf4e1556a57ee2850b4c6cdc215b1407"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/claude_acts_section.dart",
+      "sha256": "679892a7d8257764215f3af2b15954586c16c554dd580ef900dc91ec1359ad32"
+    },
+    {
+      "path": "lib/shared/widgets/vb_segmented.dart",
+      "sha256": "1ba9b47cc4eb18f7d7beb83694392085001e93ec02cb6d467666ff7eba5953b2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_row.dart",
+      "sha256": "c4432b1f8ee33c2298e57589f00fb9909b910a4bf59e91cf04de33c63c7cecf6"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_after_hours_service.dart",
+      "sha256": "00f328ca9df93004e988823325c10373828c6b51bfad514bae51dccf4c6e43ba"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_after_hours_lane.dart",
+      "sha256": "1cb55528954cdd00d28fba2544f5536003f966c3d256a2bcd5215095e577c960"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_parts.dart",
+      "sha256": "c672b7096bbed9e3460158c96d78cd46e55a8074120a3685ed08bc3a26561ac7"
+    }
+  ]
+}

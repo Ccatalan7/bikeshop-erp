@@ -19,6 +19,9 @@ import 'package:vinabike_erp/shared/models/product.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/inventory_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+import 'package:vinabike_erp/shared/widgets/change_mark.dart';
+
+import '../support/fake_change_history_service.dart';
 
 void main() {
   setUpAll(() async {
@@ -310,6 +313,72 @@ void main() {
       semanticsHandle.dispose();
     },
   );
+
+  testWidgets('dice quién la confirmó y quién registró cada pago',
+      (tester) async {
+    tester.view.physicalSize = const Size(384, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final invoice = _invoiceWithBalance().copyWith(paidAmount: 40000);
+    final now = DateTime.now();
+    final history = FakeChangeHistoryService(changes: {
+      invoice.id!: changesFrom([
+        changeMap('payment', now.subtract(const Duration(minutes: 3)),
+            what: 'registered',
+            amount: 20000,
+            label: 'Mercado Pago',
+            actor: {'kind': 'customer', 'source': 'web'}),
+        changeMap('payment', now.subtract(const Duration(minutes: 9)),
+            what: 'registered',
+            amount: 20000,
+            label: 'Efectivo',
+            actor: personActor('Vera Ejemplo')),
+        changeMap('status', now.subtract(const Duration(minutes: 30)),
+            before: 'draft',
+            after: 'confirmed',
+            actor: personActor('Beto Ejemplo')),
+      ]),
+    });
+    FakeChangeHistoryService.use(history, addTearDown);
+    final database = DatabaseService();
+    final accounting = AccountingService(database);
+    final sales = _InvoiceEditorSalesService(database, accounting, invoice);
+    final customers = _InvoiceEditorCustomerService(database);
+    final inventory = _InvoiceEditorInventoryService();
+    final bikeshop = BikeshopService(database);
+    addTearDown(sales.dispose);
+    addTearDown(customers.dispose);
+    addTearDown(inventory.dispose);
+    addTearDown(bikeshop.dispose);
+    addTearDown(accounting.dispose);
+    addTearDown(database.dispose);
+    await tester.pumpWidget(_loadedInvoiceHarness(
+      database: database,
+      sales: sales,
+      customers: customers,
+      inventory: inventory,
+      bikeshop: bikeshop,
+      invoice: invoice,
+      onRegisterPaymentRequested: (_) async {},
+    ));
+    await tester.pumpAndSettle();
+
+    Finder mark(String slot) => find.byWidgetPredicate(
+        (widget) => widget is ChangeMark && widget.slot == slot);
+    expect(
+      find.descendant(of: mark('status'), matching: find.text('B')),
+      findsOneWidget,
+    );
+    // Una firma al lado del total le daría los dos pagos a quien hizo uno.
+    await tester.ensureVisible(find.text('2 pagos'));
+    await tester.tap(find.text('2 pagos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cliente'), findsWidgets);
+    expect(find.text(r'Mercado Pago · $20.000'), findsOneWidget);
+    expect(find.text(r'Pago · Efectivo · $20.000'), findsOneWidget,
+        reason: 'el pago anterior, con su firma');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'compact payment action stays hidden for an ineligible invoice',

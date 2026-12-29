@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "today-shows-the-five",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "719279f971e6f42590f2c662828419cbd5cc7292966a47969846264a35d04204"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_plan.dart",
+      "sha256": "ce1dfb4e3aa9d4b614a198a9c449b0265c7bd896b62858c4e83fa033c4028d68"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "7a2cb3ce67e70864968e2c5e376945119dff8b05f15c08094cc9182a65e2a7d4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_sheet.dart",
+      "sha256": "5c8e5b68c08b8f61451311e7b7aa3f6fec47dc0b3e7b78eac05af84e0e39f3b3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "24a8b21ed844b4c323a51f32520f69bd761352f42ff7e6519d5798a7ca72257a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_closing.dart",
+      "sha256": "280e947a4ee575c34a99f2053fe27d29d5cfd27b3cdb5da632828bbea1f97f76"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_job.dart",
+      "sha256": "45d755ebe0384679655d5f7da5c87b1712b5f9e290aa9c37eb8e4e521c733267"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_lines.dart",
+      "sha256": "ac64fafee0629cb2a208718ceefbde5f14cd490d66a063b2be757626109d0fa4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_reviews.dart",
+      "sha256": "f663c29de92b837e5d6a36fe4cefe8d909cd04a94a61d1b938bedcc26659f8c4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "b9c687156ea2d72a8da25d8e3e1d5a35173cce54098e9cf9d2906ae9bc166f3e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "e96e8d6e9ab295b76277ebb91db93f0880996eabc0e44e4a0d1cb3ba4553c600"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_transfer.dart",
+      "sha256": "b28f179a0628e4abc2c2a00e55f78a5fc09b6ffb7d99e017b16018c35504dfc0"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "6588de2eb3c84288f6c6e5cfa0c0973d1e7495a4c368c70b9c8d20c18513d171"
+    },
+    {
+      "path": "lib/shared/services/new_screens.dart",
+      "sha256": "88c351cd59640d95f82c20c8e28d78dc72dd231fa4a432c604dddb69c6d6bbdd"
+    }
+  ]
+}

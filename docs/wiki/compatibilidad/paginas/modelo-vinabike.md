@@ -150,6 +150,31 @@ marca los datos decisivos. Sin rol manda `is_compatibility_relevant`.
 El resumen orienta la reposición. No juzga una publicación ni el montaje
 en una bici y deja apagado el motor del taller.
 
+### Con qué se agrupa lo que se repone (2026-12-29)
+
+`stock_need_internal` junta los productos que se reemplazan entre sí: marca y proveedor no
+separan. Lee la ficha y, si no lo dice, el nombre. Sin la medida que decide, el producto no
+entra en ningún grupo.
+
+| Pieza | Se separa por | Queda junto a propósito |
+|---|---|---|
+| Cámara, neumático | aro, clase de ancho, válvula; el 1 3/8 aparte del ancho en decimales ([ruedas](ruedas-y-neumaticos.md)) | válvula de 48 y de 60 mm |
+| Cadena, unión | velocidades; T-Type aparte ([cadenas](cadenas.md)) | 6, 7 y 8 v |
+| Cassette, piñón | velocidades y núcleo (HG, Micro Spline, XD, ruta); de 8 a 10 v, 40 dientes o más aparte ([núcleos](nucleos-y-cassettes.md)) | hasta 36 dientes |
+| Cambio trasero | velocidades; en 6 y 7 v, directo o con pata; CUES y ruta de 9 v aparte ([cambios](cambios-y-mandos.md)) | los que suben a 28 y a 34 dientes |
+| Cambio delantero | abrazadera y por dónde llega el cable; ruta aparte ([desviador delantero](desviador-delantero.md)) | tiro por arriba y doble |
+| Manilla de cambio | velocidades, izquierda, par, CUES, integrada de ruta | derecha suelta o de un juego |
+| Maza | delantera o trasera, hoyos, lo que recibe atrás (hilo, cada núcleo, BMX, piñón fijo), si lleva disco y cómo, eje pasante con su medida ([mazas](mazas-ejes-y-espaciado.md)) | rodamientos y color |
+| Disco | diámetro, centerlock, grosor de 2,3 mm; el de 160, en dos gamas ([disco](frenos-de-disco.md)) | el resto de los modelos |
+| Freno de llanta | V-brake, tiro lateral, U-brake; la manilla, tiro largo o corto; el patín, V-brake, ruta o poste liso ([llanta](frenos-de-llanta.md)) | alcance |
+| Motor y dirección | ancho de caja y largo del eje; la semi integrada, por la taza de abajo ([motor](pedalier.md), [dirección](direccion.md)) | marca del eje cuadrado |
+| Volante, biela izquierda | platos; eje incorporado aparte ([bielas](bielas-y-platos.md)) | largo |
+| Fundas y piolas | freno o cambio; la punta de la piola aparte del tope de la funda ([cables](cables-y-fundas.md)) | color |
+| Accesorios | bombín de mano, de pie o de suspensión; candado de cable o en U; pedal de 1/2; de niño aparte en puños y asiento | modelo |
+
+Lo que las fichas no guardan no separa: paso de rosca de un eje, orientación del cuadrado
+(JIS o ISO), línea de cadena, alcance de una herradura. Quien compra lo mira en `differs`.
+
 ### La publicación que se está mirando (2026-12-20)
 
 `AliListingAdvisor` compara contra esos campos decisivos con el comparador de

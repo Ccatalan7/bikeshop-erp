@@ -72,6 +72,10 @@ Future<void> prepareFrameCapture() async {
   ].map(File.new).where((file) => file.existsSync()).firstOrNull;
   if (mono == null) return;
   final bytes = mono.readAsBytesSync();
+  // El segundo renglón del encabezado del teléfono la pide por su nombre genérico.
+  await (FontLoader('monospace')
+        ..addFont(Future.value(ByteData.view(bytes.buffer))))
+      .load();
   for (final variant in const [
     'regular',
     '100',

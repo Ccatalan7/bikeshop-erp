@@ -58,6 +58,9 @@ de venta. La misma lectura del chat la mira (`20261229150000`, `20261229160000`)
   pedido como estaba (`supplier_quote_drop_v1`, con «Deshacer»).
 - **Quien paga lo ve en «Hoy»**: «Transferir a …», con el monto que pidieron. Si sólo dijo el total,
   se compara con lo que sumaba el pedido del portal o del correo.
+- **Una imagen que sale después no la da por pagada** (`20261231042000`): puede ser la foto de un
+  repuesto. «Hoy» pregunta si es el comprobante, y sólo anotarla la deja «pagada»
+  ([hoy-cada-fila.md](hoy-cada-fila.md)).
 - Se ve arriba del chat hasta que llega la factura, o siete días si nadie la pagó.
 
 Medido el 2026-12-28 con diez conversaciones reales y sin escribir nada: las seis cotizaciones,
@@ -97,7 +100,8 @@ La pasada (`supplier_dues_settle_internal`) corre cada diez minutos con
 - La compra que se pagó por menos **justo** en lo que debían (± $1) queda pagada con ese saldo
   (`supplier_credit_applications`). Lo que no calza no se toca: sigue por pagar.
 - «Se descontó» antes de ingresar la compra siguiente espera a esa compra
-  (`discounted_at`).
+  (`discounted_at`). Si se descontó al anotar una transferencia, espera a la compra de esa
+  transferencia y no a otra ([hoy-cada-fila.md](hoy-cada-fila.md)).
 - «No corresponde» anula la nota que hizo el sistema, nunca una hecha a mano. «Deshacer» la hace
   de nuevo.
 - Una pieza que faltó en una caja, al marcarla «Llegó», entra al stock; eso se deshace desde la

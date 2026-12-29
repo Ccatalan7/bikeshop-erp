@@ -1,7 +1,10 @@
 import '../../../shared/utils/shop_time.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import 'ali_offer.dart';
 import 'ali_sale.dart';
+import 'part_grade.dart';
 import 'stock_need.dart';
+import 'stock_offer.dart';
 
 // Cómo se lee «Lo que no puede faltar»: en qué grupo va cada cosa y con qué
 // palabras. Etiquetas y cifras, nunca frases.
@@ -10,24 +13,31 @@ import 'stock_need.dart';
 enum StockNeedGroup {
   missing('Falta', null),
 
+  /// Vale la pena y hoy no alcanza la plata. Vuelve sola a «Falta».
+  later('Para después', 'cuando haya más plata', folds: true),
+
   /// Todavía alcanza, pero conviene sumarlo si a ese proveedor ya se le pide
   /// algo: el flete se paga igual.
   tight('Justo', 'para sumar de paso'),
 
   /// Insumos que el ERP no descuenta y nadie ha mirado en un mes.
   look('Por mirar', 'en el estante'),
-  gone('No queda', null),
-  over('Sobra', 'para más de un año'),
-  fine('Bien', null);
+  gone('No queda', null, folds: true),
+  over('Sobra', 'para más de un año', folds: true),
+  fine('Bien', null, folds: true);
 
-  const StockNeedGroup(this.label, this.note);
+  const StockNeedGroup(this.label, this.note, {this.folds = false});
 
   final String label;
   final String? note;
+
+  /// Parte cerrada: no hay nada que hacer ahí hoy.
+  final bool folds;
 }
 
 StockNeedGroup stockGroupOf(StockNeed need) {
   if (need.suggest > 0) return StockNeedGroup.missing;
+  if (need.waits) return StockNeedGroup.later;
   // Lo que nunca se ha comprado no tiene a quién sumarle nada.
   if (need.topup > 0 && need.buy != null) return StockNeedGroup.tight;
   if (need.state == StockNeedState.unseen) {
@@ -37,16 +47,14 @@ StockNeedGroup stockGroupOf(StockNeed need) {
         : StockNeedGroup.fine;
   }
   if (need.state == StockNeedState.over) return StockNeedGroup.over;
-  if (need.rhythm != StockRhythm.always &&
-      need.state == StockNeedState.none &&
-      need.coming <= 0) {
+  if (need.state == StockNeedState.none && need.coming <= 0) {
     return StockNeedGroup.gone;
   }
   return StockNeedGroup.fine;
 }
 
-/// En «Falta» manda el margen esperado por peso. A igual valor, y con la
-/// regla anterior, primero lo agotado y luego lo que más se mueve.
+/// En «Falta» y en «Para después» manda lo que devuelve la plata antes. A igual
+/// valor, primero lo agotado y luego lo que más se mueve.
 List<(StockNeedGroup, List<StockNeed>)> stockGroups(Iterable<StockNeed> needs) {
   final byGroup = <StockNeedGroup, List<StockNeed>>{};
   for (final need in needs) {
@@ -64,7 +72,7 @@ List<(StockNeedGroup, List<StockNeed>)> stockGroups(Iterable<StockNeed> needs) {
           group,
           members
             ..sort(switch (group) {
-              StockNeedGroup.missing => (a, b) {
+              StockNeedGroup.missing || StockNeedGroup.later => (a, b) {
                   final worth = (b.worth ?? -1).compareTo(a.worth ?? -1);
                   if (worth != 0) return worth;
                   final empty = (a.state == StockNeedState.none ? 0 : 1)
@@ -88,6 +96,35 @@ String stockNumber(double value) {
       .replaceAll('.', ',');
 }
 
+/// Cada cuánto se vende: `9 al mes`, `2,3 al mes`, `cada 6 semanas`, `cada 4
+/// meses`, `una al año`. «0,3 al mes» no le dice nada a nadie.
+String stockPace(double perMonth) {
+  if (perMonth <= 0) return '—';
+  if (perMonth >= 0.95) {
+    return '${perMonth >= 3 ? perMonth.round() : stockNumber(perMonth)} al mes';
+  }
+  final months = 1 / perMonth;
+  if (months < 1.75) return 'cada ${(months * 4.345).round()} semanas';
+  if (months >= 10.5) return 'una al año';
+  return 'cada ${months.round()} meses';
+}
+
+/// Por qué espera algo que vale la pena: `Caro y lento: espera con el mes
+/// apretado`. [money] es la plata que no alcanzó para todo.
+String stockWaits(StockNeed need, double? money) {
+  final slow = need.perMonth < 1 / 3;
+  final why = switch (need) {
+    _ when need.have > 0 => 'Todavía queda',
+    _ when need.incoming > 0 => 'Ya viene',
+    // Una sola se lleva buena parte de la vuelta.
+    _ when slow && (need.buy?.cost ?? 0) * 40 > (money ?? double.infinity) =>
+      'Caro y lento',
+    _ when slow => 'Se vende poco',
+    _ => 'Lo demás vuelve antes',
+  };
+  return '$why: espera con el mes apretado';
+}
+
 /// Para cuánto alcanza: `3 semanas`, `5 meses`, `2 años`. Nada si no se sabe.
 String? stockLasts(double? months) {
   if (months == null) return null;
@@ -100,6 +137,59 @@ String? stockLasts(double? months) {
   if (months < 24) return '${months.round()} meses';
   return '${(months / 12).round()} años';
 }
+
+/// Para cuántos meses alcanzan lo que hay, lo que viene y [units] más.
+double stockMonthsWith(StockNeed need, num units) =>
+    ((need.have + need.onSite + need.coming + units) / need.perMonth)
+        .clamp(0.0, double.infinity);
+
+/// Lo mismo en un pedido: `2,8 meses`, `3 semanas`, `Más de 2 años`.
+String stockCovers(double months) {
+  if (months > 24) return 'Más de 2 años';
+  if (months < 1) return stockLasts(months) ?? '—';
+  if (months == 1) return '1 mes';
+  return '${stockNumber(months)} meses';
+}
+
+/// `No queda`, `Queda 1`, `Quedan 3`.
+String stockLeft(StockNeed need) => switch (need.have) {
+      <= 0 => 'No queda',
+      1 => 'Queda 1',
+      final left => 'Quedan $left',
+    };
+
+/// Lo que ya se pidió: `viene 1`, `vienen 8`.
+String? stockComing(StockNeed need) => switch (need.coming) {
+      <= 0 => null,
+      <= 1 => 'viene ${stockNumber(need.coming)}',
+      final units => 'vienen ${stockNumber(units)}',
+    };
+
+/// `llega 15 días antes`. Con [named], `llega 15 días antes que Distribuidora
+/// Norte`.
+String stockOfferSooner(StockOffer offer, {bool named = false}) => [
+      'llega ${offer.sooner} días antes',
+      if (named && offer.usualSupplier != null) 'que ${offer.usualSupplier}',
+    ].join(' ');
+
+/// Su nota: `3`, o `3 en vez de 4,5` si la de siempre tiene otra.
+String? stockOfferGrade(StockOffer offer) => switch (offer.grade?.value) {
+      null => null,
+      final value => [
+          partGradeText(value),
+          if (offer.usualGrade case final usual? when usual != value)
+            'en vez de ${partGradeText(usual)}',
+        ].join(' '),
+    };
+
+/// Contra el de siempre: `+$162 c/u`, `−$480 c/u`, `Mismo precio`. De lo que
+/// nunca se le ha comprado, `Por confirmar`.
+String stockOfferPrice(StockOffer offer) => switch (offer.dearer) {
+      null => offer.costOn == null ? 'Por confirmar' : 'Sin comparar',
+      final more when more.abs() < 1 => 'Mismo precio',
+      final more => '${more > 0 ? '+' : '−'}'
+          '${jobStepMoney(more.abs().roundToDouble())} c/u',
+    };
 
 /// `27 oct`, y con año cuando no es de éste.
 String stockDay(DateTime date, {required DateTime now}) {

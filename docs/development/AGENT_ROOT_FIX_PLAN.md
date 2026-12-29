@@ -3452,9 +3452,150 @@ precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en u
 (`company_settings.intake_asked_price`): se enciende con el sí del dueño. Un cuadro después de recibir no sirve: el mesón ya
 terminó. De 45 pedidos puntuales con precio completo desde septiembre, 27 quedaban a menos de $2.000 o 15 % de lo cobrado; en casi
 todos los demás se agregó algo por el camino.
+- 2026-12-29 · **R-273, abierta: la caja llega y la compra se ingresa días después.** De los pedidos de los últimos 60 días con entrega avisada por el
+  courier, entre la entrega y el ingreso pasaron de 2 a 7 días, y en uno 25. Mientras tanto el ERP no tiene ese stock y se puede volver a pedir.
+- 2026-12-29 · **R-265: el turno terminaba y nadie dejaba dicho nada** (`20261231080000` a `20261231082000`, apagado con `today_handoff_mode`). En 60 días hubo
+  71 salidas; en 65 había quien siguiera, y quedaban de 6 a 12 cosas de hoy. El que seguía hacía una de cada tres sin que nadie le dijera. El turno anotado no
+  servía: nadie lo mantiene; las marcas del reloj control, sí. → «Pasar pendientes» en «Hoy», al marcar la salida y de a una; quien recibe ve «Para ti» primero, con un
+  solo aviso. Se reparte la fila viva, no una copia: se cierra sola cuando avanza. Contrato: `repartir-y-traspaso.md`. **Cerrarlo dos semanas después de
+  encenderlo**: meta, 70 % de las salidas con relevo repartidas y 80 % en menos de dos minutos (`agent_today_handoffs.opened_at`). Con menos de la mitad de las salidas, o con un solo trabajo perdido por esto, se apaga y se rehace.
+- 2026-12-29 · **R-284, abierta: el costo con que se decide una compra puede tener años.** Un proveedor manda su archivo todos los días
+  con stock y precio, pero la lista, el carro y los pedidos usan el costo de la última compra o el de la ficha. Arreglo: un solo dueño del
+  costo de hoy, que lean `stock_need_position_internal`, `stock_cart_rows_internal` y `stock_orders_internal`. Y lo que viene se cuenta
+  como si llegara a tiempo: una caja atrasada tapa la falta igual que una que llega mañana.
+- 2026-12-29 · **R-269, abierta: un gasto que nació del banco no se puede corregir.** `save_expense_aggregate` rechaza un gasto con pago
+  propio y la pantalla a la que manda no existe: se llena el formulario y al guardar sale un error en inglés. Eliminarlo deja suelto su
+  movimiento. Por ahora la ficha nueva lleva a su movimiento del banco. Falta: corregir qué fue, proveedor, categoría y documento, con el
+  monto, el medio y la fecha fijos, y que eliminarlo devuelva el movimiento como pregunta.
 
 ### Cerrado
 
+- 2026-12-29 · **R-270: Claude estuvo veinte días sin actuar y nadie lo notó** (`20261231120000`, `20261231123000`). El modo era un selector de un toque y
+  nada anotaba quién lo cambiaba: el 9 de diciembre pasó a «Sólo propone» al recorrer la pantalla en la app de prueba. Ahora cada cosa que hace solo tiene
+  su interruptor, la base comprueba por su cuenta antes de hacerla, se deshace, y a la segunda deshecha vuelve a proponer con un aviso. El examen diario
+  dice si un modo no está como se espera, y quién y cuándo lo guarda la base (parte E). Contrato: `lo-que-claude-hace-solo.md`.
+- 2026-12-29 · **R-271: una instrucción nueva de los chats había que publicarla para poder examinarla.** Mientras corría el examen ya estaba leyendo a los
+  clientes. Ahora un caso con `"instruccion": "siguiente"` corre con la que está en examen y un chat de verdad nunca la trae. Con eso se midieron «ya está
+  lista», «la estoy reparando» y «ya la retiré»: 38 momentos reales, dos veces, 15 «alta» y las 15 bien; ninguna en las 23 trampas.
+- 2026-12-29 · **«Hoy» preguntaba si ya se había pagado lo que la próxima cartola iba a contestar** (`20261231020000`,
+  `agent_today_statement_mode`; lo dijo el dueño: «va acumulando muchas cosas que hay que saldarlas manualmente día a día»). El banco no
+  avisa por correo las transferencias que hace el taller, y la cartola llega cada dos o tres semanas. Un sueldo o el arriendo se recuerdan
+  hasta tres días después de vencer y de ahí esperan la cartola; el IVA y el contador, hasta doce. Si llega y el pago no está, se
+  pregunta; con más de 35 días sin cartola se pregunta todo igual. **Dato:** los clientes que transfieren avisan por correo en cuatro de
+  cada diez casos; las transferencias propias, en ninguno.
+- 2026-12-29 · **Lo que nadie hace salió de «Hoy»** (`20261231016000`, `agent_today_quiet_mode`). Las rutinas y los avisos eran más filas
+  que lo urgente y casi nunca se hacían desde ahí. Los que ya viven en otra pantalla salieron, y las rutinas descansan una semana si en
+  tres días nadie las tocó. La lista corta, con cinco a la vista (`AgentTodayPlan`), queda detrás de `new_screens` («hoy»).
+- 2026-12-29 · **Después de «Empezar», la lista releída ponía «Terminar» en el mismo lugar, bajo el dedo.** Lo resuelto se iba de golpe y
+  «Deshacer» salía al pie. En la lista corta la fila queda donde estaba, con en qué quedó y «Deshacer», y mientras está no se dibuja el
+  paso siguiente de ese trabajo.
+- 2026-12-29 · **R-268: corregir un gasto le borraba o le cambiaba lo que nadie tocó.** El proveedor escrito a mano se borraba, el número
+  de la boleta pasaba a ser el seguimiento del envío, y un medio, una cuenta o un proveedor que ya no estaban en la lista se cambiaban por
+  el primero: un pago con débito quedaba en efectivo. En «Gastos Rápidos», una plantilla sin monto dejaba el gasto en $0. Lo que no se
+  toca queda como estaba. **Lección:** «el primero de la lista» nunca es un valor por defecto para un dato que ya existe.
+- 2026-12-29 · **R-267: la lista de gastos bajaba todos los gastos, y anotar uno también** (`20261231084000`, `20261231085000`). Bajaba
+  los gastos y después sus líneas, pagos y compras de a cien, un viaje tras otro: varios segundos por abrirla, y otra vez por cada
+  guardado. La base contesta una página con sus cifras (`expenses_page_v1`, 25 ms), leer uno lee ése, y guardar no espera nada más.
+  Prueba: `expense_service_reads_test.dart`.
+- 2026-12-29 · **Lección de método: medir «lo que anota la gente» exige sacar lo que crea el sistema.** Se contaron como anotados a mano
+  los gastos que creó la conciliación del banco, y con eso se había diseñado el formulario. Los de verdad eran casi todos en efectivo, con
+  la fecha de hoy. El diseño cambió entero.
+- 2026-12-29 · **R-275 a R-278: un cambio no decía quién lo hizo** (`20261231161000` a `20261231190000`). De 733 anotaciones del trabajo
+  en un mes, 685 quedaban sin nadie: podía ser Claude, el cliente o un reloj. Funciones que se prestaban la cuenta de alguien firmaban por
+  esa persona, y cambiar un plazo, un precio o un ajuste no dejaba huella. Ahora firma la base por la puerta de entrada, y si la cuenta es
+  de alguien que a esa hora no estaba, el signo es un computador. Contrato: `quien-hizo-cada-cambio.md`.
+- 2026-12-29 · **R-272: apretar «Lista para retiro» le avisaba al cliente y dejaba el trabajo como estaba** (`20261231121000`,
+  `claude_act_ready_button`). Pasa a Terminado con su factura, y no se mueve si alguien cambió el trabajo o una línea después.
+  **Lección:** si alguien deshacía antes de diez minutos, la pasada lo contaba otra vez como movido y dejaba una falsa alarma; lo mostró
+  el ensayo en producción, no la prueba.
+- 2026-12-29 · **R-291: lo que se vende pocas veces al año no se reponía nunca, y la vara para pedir era fija** (`20261231202000`, se
+  aplica con el taller cerrado). «A pedido» lo ponía el cálculo si se había vendido en menos de tres meses distintos: con una venta cada
+  cuatro meses, casi la mitad de los años cae ahí por azar. Y la lista no miraba cuánto demora en volver la plata ni si el mes tenía.
+  Contrato y fuentes: `hoy-stock-y-precios.md`, «Primero lo que devuelve la plata». De paso, un ritmo con tres opciones de las que dos
+  daban lo mismo quedó en «Se repone» o «A pedido».
+- 2026-12-29 · **R-290: sin un año anterior, el presupuesto de compra del mes salía al 60 %** (`20261231302000`). `least(greatest(dato,
+  0.6), 1.15)` con el dato en nulo da 0,6, porque `greatest` y `least` saltan los nulos; el «1» de «no hay con qué comparar» estaba por
+  fuera y no actuaba nunca. Hoy no cambia ninguna cifra: ya hay un año guardado. **Lección:** un `coalesce` que rodea a `greatest` o
+  `least` no sirve; va adentro.
+- 2026-12-29 · **Un trabajo con abono salía como «Saldo $100.000: $210.000» en la suma de la tabla, y a ese ancho las cifras quedaban
+  cortadas.** Ahora van juntos en «Con abono: $210.000 (falta $100.000)», y lo que no cabe baja a la línea siguiente. La franja que se
+  deslizaba escondía el error: nadie la deslizaba.
+- 2026-12-29 · **«Hoy» mandaba un presupuesto sin mostrar qué llevaba, y a quien repara no le decía qué hacer.** La ficha de un trabajo
+  repetía la fila con el monto en grande. Ahora lee el trabajo al abrirse (`JobGlanceService`, las tablas del formulario en una sola
+  consulta) y «Enviar», en la lista, abre la ficha. El aviso al pie tapaba «Siguiente»: quien corre un paso puede contar ella misma en qué
+  quedó (`JobStepTell`). **Dato:** la nota de una línea es la instrucción para quien repara («ambos frenos», «volante»): 341 líneas de 120
+  días la traen, y fuera del formulario no se veía.
+- 2026-12-29 · **R-289: el pago de una venta rápida decía «sin IVA» aunque la venta lo llevara** (`20261231301000`).
+  `create_atomic_sales_checkout` escribía ese texto a mano: 77 de 80 cobros con tarjeta en tres meses. El libro estaba bien, porque el IVA
+  lo anota la factura; lo malo era la ficha del pago, y cualquier corrección que partiera de ella. Lo ya guardado no se toca: cambiarlo
+  volvería a anotar asientos que están bien.
+- 2026-12-29 · **R-288: la fila de «Hoy» mostraba el último mensaje y no la pregunta** (`20261231012000`). Una foto o un «voy» de después
+  la tapaban, y volver a preguntar reiniciaba la espera. Una cotización que entra sin bicicleta no salía nunca: `received_at` es nulo
+  cuando no hay bici. Una visita sin hora y un plazo por día figuraban atrasados desde la apertura. Prueba:
+  `what_was_asked_and_since_when.sql`. **Lección:** un examen que ordena mensajes mira el tramo entero sin contestar; el que guardaba sólo
+  el primero («gracias») daba por buena una regla que hundía preguntas.
+- 2026-12-29 · **R-274: «ya está lista» facturaba sin lo que se anotó después** (`20261231124000`). De doce avisos reales, en dos alguien
+  agregó o cambió una línea a los pocos minutos y la factura habría salido sin ella. Si una persona movió el trabajo o tocó sus líneas
+  después del mensaje, queda propuesto. **Lección:** los casos con que se corrige una instrucción no sirven para decidir si se prende: con
+  ellos sale bien siempre. Lo que emite un documento se examina una sola vez, con 40 momentos que no se usaron y al menos 10 parecidos;
+  las frases las escribe otro modelo, sin saber cómo está hecho el lector.
+- 2026-12-29 · **R-266: a quien le dejaban una tarea, el servidor no lo dejaba terminarla** (`20261231083000`). «Hoy» le mostraba el
+  botón y contestaba «No se pudo terminar la tarea»; «Deshacer» fallaba igual y callado, porque sólo reabría quien la creó o un administrador. Con las tareas sin
+  responsable pasaba lo contrario por accidente: en plpgsql `if not (null or false)` no entra, y la guarda dejaba pasar a cualquiera, también al portal. → La
+  trabajan su responsable, quien la tiene en este turno y, si no es de nadie, cualquiera del equipo; la reabre también quien la terminó.
+- 2026-12-29 · **R-260: lo pagado a un proveedor no existía hasta ingresar su caja** (`20261231040000`). Casi todos se pagan antes de que haya factura, y «Ya
+  transferí» sólo escondía la fila: ni el pago, ni de qué cuenta salió, ni su comprobante. Mientras tanto «Disponible», el presupuesto de compra y los informes
+  en efectivo contaban con una plata que ya se había ido, y al ingresar la compra nada decía que estaba pagada. → Se anota al transferir, como un anticipo
+  (`supplier_advances`), con su asiento; la compra lo usa sola si es la de ese pedido o la única que calza, la cartola lo reconoce y nada se cuenta dos veces.
+  Interruptor `company_settings.supplier_transfers_mode`. Contrato: `hoy-cada-fila.md`.
+- 2026-12-29 · **R-261, cerrada: cualquier imagen que salía por el chat de un proveedor daba su cotización por pagada** (`20261231042000`). Medido con cuatro
+  meses: menos de la mitad de lo que sale son comprobantes; lo demás son fotos de un repuesto y nuestras órdenes de compra. La fila se iba de «Hoy» sin que
+  nadie hubiera pagado, o se pagaba y no quedaba anotado. → Una sola regla dice qué imagen podría serlo (`supplier_proof_internal`) y «Hoy» la pregunta:
+  «Anotar transferencia a …», con la imagen a la vista y «No es el comprobante». Queda abierto: `stock_need_asks_open_internal` mira todavía cualquier imagen.
+- 2026-12-29 · **R-283: el pedido a un proveedor no decía que él también vende algo que falta y viene de otro** (`20261231201000`). Cada
+  necesidad pertenece a un solo proveedor y nada cruzaba los pedidos. → `stock_order_offers_v1` la ofrece y una persona la suma. De paso,
+  sacar del pedido de uno lo que era de otro guardaba un cero, que es decidir «no pedir»: la necesidad desaparecía de todos los pedidos
+  por tres semanas. Ahora se suelta (`stock_cart_release_v1`). Contrato: `hoy-stock-y-precios.md` «El pedido lleva lo que se acabó».
+- 2026-12-29 · **R-258: «Hoy» no oía el chat de «Mi cuenta»** (`20261231006000`). Ahí sólo el primer mensaje lleva escrito de quién es: la seguridad de
+  `messages` exige que quien escribe no lo diga. La app, los avisos, los no leídos y el asistente lo deducen de quién lo escribió; «Hoy» no. Una pregunta
+  contestada a los seis minutos siguió dos días a la vista, y cuando el cliente volvió a preguntar no salió. Ahora se deduce igual, sale con el nombre del
+  cliente y unida a su bici. Con lo mismo, un «gracias» con nombre y el saludo automático de otro local dejaron de contar como pregunta: en 200 días de
+  mensajes reales, 54 de los 634 que se tomaban por preguntas no lo eran, y ninguna pregunta se perdió.
+- 2026-12-29 · **R-259: lo prometido se gastaba a los tres días** (`20261231008000`). Una respuesta que se le prometió a un cliente bajaba de 73 a 29 puntos
+  al cuarto día y salía de las cinco primeras; un IVA atrasado pesaba menos que el que vence hoy. Corregido con la segunda crítica de GPT. La plata pasó de
+  12 puntos a 4 y las cinco primeras aciertan lo mismo.
+- 2026-12-29 · **R-287: «Seguir en el celular» le pedía la foto a quien ya se había ido** (`20261230220000`). El computador del taller
+  queda abierto con la cuenta de una persona y lo usa quien está; el teléfono propuesto era el de la cuenta. → Quien marca asistencia, no
+  está y hay otra gente adentro, no se propone. **La cuenta de un computador compartido no dice quién lo usa**: para eso está
+  `shop_person_at_internal`.
+- 2026-12-29 · **R-286: la tienda decía al revés cómo se monta un cambio.** Cuatro cambios «para apernar» se describían «con montaje de
+  uña, para cuadros sin postiza»; van directo a la postiza. La ficha se había corregido el 23 de diciembre y el texto que lee el cliente
+  no. → Corregidos los cuatro. **Corregir una ficha incluye leer el texto de la tienda**, que se escribió con la ficha de antes.
+- 2026-12-29 · **R-280: una pieza tapaba la falta de otra que no la reemplaza** (`20261231200000`). `stock_need_internal` juntaba la maza
+  para disco con la que no lo lleva, la herradura V-brake con la de tiro lateral, tres abrazaderas de cambio delantero, el disco de 1,8 mm
+  con el de 2,3, la punta de la piola con el tope de la funda. Leía «para apernar» al revés y dejaba afuera lo guardado en la categoría
+  madre. → Se separa por ficha y por nombre; se vuelve atrás con `company_settings.stock_need_groups` = `before`. Probado repitiendo las
+  ventas reales de cuatro meses y medio con la misma plata: atiende 94 de cada 100 en vez de 89, y los días sin ninguna pieza que calce
+  bajan de 23 a 9 de cada 100 ([contrato](../architecture/hoy-stock-y-precios.md)).
+- 2026-12-29 · **R-281: lo que nunca se compró por el ERP no tenía a quién pedirse** (misma migración). El proveedor salía sólo de una
+  factura de compra; tres cosas que faltaban no aparecían en ningún carro. → Va el proveedor de la ficha.
+- 2026-12-29 · **R-282: una línea del carro no seguía a su producto** (misma migración). Si un producto cambiaba de grupo, su línea
+  quedaba con la clave vieja: no se podía cambiar y lo pedido dejaba de contar.
+- 2026-12-29 · **R-257: el otro equipo se enteraba en un minuto.** El piso de un minuto de R-152 cuidaba la base, pero frenaba igual lo
+  que hizo una persona y el «entregado» de un WhatsApp; la mitad de los avisos del chat eran ésos y no cambian la lista. → Dos
+  velocidades: lo que saca o pone una fila se lee a los 1 a 3 segundos, con cinco entre lecturas; lo demás conserva su minuto. Simulado
+  con los avisos reales de cuatro días: 94 % en menos de 5 s, con 13 lecturas por hora en vez de 10. Medir de nuevo con la versión
+  instalada. **Antes de bajar una espera por carga se mira qué la dispara.**
+- 2026-12-29 · **R-256: ocho tablas cambiaban «Hoy» y no avisaban** (`20261231004000`). Si alguien dejaba una fila para después, el otro
+  equipo la mostraba hasta su próxima lectura, hasta quince minutos. Lo mismo con lo que Claude lee en un chat, las visitas, los pedidos a
+  proveedores, los repuestos, las cotizaciones de la web y los conteos. → Avisan como las demás, y
+  `table_changes_broadcast_contract_test.dart` lo revisa.
+- 2026-12-29 · **R-255: «Hoy» ordenaba por tipo y casi no le ganaba al azar** (`20261231000000`, `20261231002000`). Un número fijo por
+  tipo y después la hora: arriba quedaban preguntas ya vencidas, saludos automáticos y un pedido web de poca plata, por días. Medido con
+  lo que la misma lista guarda, cada media hora con el taller abierto. → Puntos por razón, calculados en la base y sin modelo
+  (`agent_today_points_internal`), en sombra primero y con su examen diario. Interruptor por persona:
+  `company_settings.agent_today_weight_mode`. **Lo que sale arriba se hace más por estar arriba**: al lado de «cuántas de las primeras se
+  hicieron» va algo que no dependa de la lista, como las esperas largas que habían quedado abajo.
 - 2026-12-29 · **R-285: el iPhone no podía sacarle la foto a la bici.** El 26 de diciembre el taller empezó a usar el ERP en un iPhone,
   por la página, y «Seguir en el celular» seguía hecho para la app. Eran cuatro cortes en fila, y arreglar el primero dejaba a la
   persona en el siguiente: el código abría `vinabike://`, la página decía «Código vencido», el vínculo no tenía a dónde mandar y

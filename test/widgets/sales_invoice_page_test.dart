@@ -18,6 +18,7 @@ import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/list_reader.dart';
 import 'package:vinabike_erp/shared/services/navigation_service.dart';
+import 'package:vinabike_erp/shared/services/new_screens.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
@@ -234,6 +235,8 @@ Future<(_Db, _Sales)> _open(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => NewScreens.showsNew = false);
+  tearDown(() => NewScreens.showsNew = true);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(

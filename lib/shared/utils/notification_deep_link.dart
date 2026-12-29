@@ -62,6 +62,18 @@ const dayCloseRoute = '/accounting/cash/day-close';
 bool isDayCloseRoute(String route) =>
     route == dayCloseRoute || route.startsWith('$dayCloseRoute?');
 
+/// «Hoy», que no es una página: vive en la barra derecha y la abre
+/// `RightToolbarService.openLink`. Una versión anterior que reciba este enlace
+/// abre Inicio.
+const todayRoute = '/dashboard?abrir=hoy';
+
+bool isTodayRoute(String route) {
+  final uri = Uri.tryParse(route);
+  return uri != null &&
+      uri.path == '/dashboard' &&
+      uri.queryParameters['abrir'] == 'hoy';
+}
+
 /// A bike intake that somebody passed to this phone («Seguir en el celular»).
 const phoneHandoffRoutePrefix = '/taller/bicicletas/celular/';
 

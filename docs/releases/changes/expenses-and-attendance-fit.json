@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "expenses-and-attendance-fit",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Nada queda cortado arriba en Trabajos, Gastos y Asistencias",
+  "summary": "En una ventana angosta los botones y las cifras de arriba quedaban cortados o encimados.",
+  "items": [
+    "Los botones y las cifras se acomodan al ancho. En Trabajos, lo que tiene abono va junto y dice cuánto falta.",
+    "El pago de una venta rápida queda anotado con su IVA. Antes decía «sin IVA», aunque la factura estaba bien."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "45b2ea99a96d7ced2b0434256a7dd65835ddbeefa44d08ede49e25ed3038618e"
+    },
+    {
+      "path": "lib/modules/hr/pages/attendances_page.dart",
+      "sha256": "857ffac357f3a96ae158b9c63120329f685794dcdded6f403d35a0c040a6e0d0"
+    },
+    {
+      "path": "lib/modules/hr/widgets/attendance_compact_actions.dart",
+      "sha256": "930d9fee148937bccd4c8286b214fe9e710d9bcb624ec7bd5133b530999134c7"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_total_summary.dart",
+      "sha256": "45ff8425803bc310318d1ea081e0d286ad0593c30e9a7513f33be3951153adc9"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "33148c09d887f0be2fdd87892ceff1e2eb36e3e111ce3fc40fbd7eae9712a515"
+    }
+  ]
+}

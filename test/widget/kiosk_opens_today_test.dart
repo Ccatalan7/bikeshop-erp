@@ -7,10 +7,17 @@ import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controlle
 import 'package:vinabike_erp/modules/hr/models/hr_models.dart';
 import 'package:vinabike_erp/modules/hr/pages/kiosk_mode_page.dart';
 import 'package:vinabike_erp/modules/hr/services/hr_service.dart';
+import 'package:vinabike_erp/modules/tasks/services/today_handoff_service.dart';
+import 'package:vinabike_erp/modules/tasks/widgets/today_handoff_page.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_today_handoff_service.dart';
+import '../support/frame_capture.dart';
+import '../support/real_fonts.dart';
 
 /// «en la mañana en la apertura… registra la entrada un coworker, que se
 /// active el sidebar, que le dé un saludo, que le presente las tareas»
@@ -19,8 +26,11 @@ void main() {
   late _Staff staff;
   late RightToolbarService toolbar;
   late AgentTodayController today;
+  late FakeAgentTodayService service;
 
   setUpAll(() async {
+    await loadRealFonts();
+    await prepareFrameCapture();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
@@ -31,7 +41,8 @@ void main() {
   setUp(() {
     staff = _Staff();
     toolbar = RightToolbarService();
-    today = AgentTodayController(service: FakeAgentTodayService());
+    service = FakeAgentTodayService();
+    today = AgentTodayController(service: service);
   });
 
   tearDown(() {
@@ -51,8 +62,13 @@ void main() {
           ChangeNotifierProvider<RightToolbarService>.value(value: toolbar),
           ChangeNotifierProvider<AgentTodayController>.value(value: today),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: KioskModePage(embedded: true)),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
+            brightness: Brightness.light,
+          ),
+          home: const Scaffold(body: KioskModePage(embedded: true)),
         ),
       ),
     );
@@ -89,6 +105,102 @@ void main() {
     expect(staff.marks, ['salida turno-p1']);
     expect(toolbar.activeTool, isNull);
     expect(today.welcomeName, isNull);
+  });
+
+  /// Camila se va y sigue Beto, que está.
+  Map<String, Object?> team({bool next = true}) => {
+        'day': '2026-12-16',
+        'people': [
+          {
+            'employee_id': 'p1',
+            'name': 'Camila',
+            'here': false,
+            'day': '2026-12-17',
+            if (next) 'next': {'employee_id': 'p2', 'day': '2026-12-16'},
+          },
+          {
+            'employee_id': 'p2',
+            'name': 'Beto',
+            'here': true,
+            'until': '2026-12-16T22:00:00Z',
+            'day': '2026-12-16',
+          },
+        ],
+      };
+
+  Future<void> leave(WidgetTester tester) async {
+    staff.inside.add('p1');
+    await today.refresh();
+    await pump(tester);
+    await tester.tap(find.textContaining('Camila').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salir').last);
+    await tester.pumpAndSettle();
+    expect(staff.marks, ['salida turno-p1'],
+        reason: 'la salida queda marcada antes de ofrecer nada');
+    expect(find.text('Salida registrada'), findsOneWidget);
+  }
+
+  testWidgets('al marcar la salida se pasa lo que queda a quien sigue',
+      (tester) async {
+    final handoffs = FakeTodayHandoffService();
+    TodayHandoffService.shared = handoffs;
+    service
+      ..team = team()
+      ..items = [
+        for (final item in service.items)
+          if (item['key'] == 'job:job-4:job_workshop')
+            {
+              ...item,
+              'thing': {
+                'subject': 'job:job-4',
+                'work': 'fix',
+                'turn': true,
+                'started': true,
+              },
+            },
+      ];
+    await leave(tester);
+    await tester.enterText(find.byType(TextField).last, 'Falta la piola');
+    await tester.pump();
+    await captureFrame('salida-reloj-control');
+    // Con una sola cosa la ventana es chica: el botón va justo debajo.
+    expect(tester.getSize(find.byType(TodayHandoffPage)).height, lessThan(320));
+    await tester.tap(find.text('Pasar 1 a Beto'));
+    await tester.pumpAndSettle();
+    expect(handoffs.sent.single.fromId, 'p1');
+    expect(handoffs.sent.single.source, TodayHandoffSource.clock);
+    expect(handoffs.sent.single.items.single.note, 'Falta la piola');
+    expect(find.text('1 a Beto'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('today-handoff-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Salida registrada'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('se puede salir sin pasar nada', (tester) async {
+    service
+      ..team = team()
+      ..items = [
+        {
+          ...service.items.first,
+          'thing': {'subject': 'job:job-1', 'work': 'lines', 'turn': true},
+        },
+      ];
+    await leave(tester);
+    await tester.tap(find.byKey(const ValueKey('today-check-out-leave')));
+    await tester.pumpAndSettle();
+    expect(find.text('Salida registrada'), findsNothing);
+  });
+
+  testWidgets('sin nadie a quien pasarle, sólo confirma la hora',
+      (tester) async {
+    service.team = team(next: false);
+    await leave(tester);
+    expect(find.textContaining('Pasar'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salida registrada'), findsNothing);
   });
 
   testWidgets('si la entrada no se guardó, no se saluda', (tester) async {

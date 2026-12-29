@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -13,21 +15,27 @@ import '../utils/row_search.dart';
 import '../../modules/accounting/models/account.dart';
 import '../../modules/accounting/models/expense.dart';
 import '../../modules/accounting/models/expense_category.dart';
+import '../../modules/accounting/models/expense_category_match.dart';
 import '../../modules/accounting/models/expense_link.dart';
 import '../../modules/accounting/models/expense_line.dart';
 import '../../modules/accounting/models/expense_template.dart';
 import '../../modules/accounting/services/accounting_service.dart';
 import '../../modules/accounting/services/expense_entry_watch.dart';
 import '../../modules/accounting/services/expense_service.dart';
+import '../../modules/accounting/widgets/expense_entry_strips.dart';
+import '../../modules/accounting/widgets/expense_entry_view.dart';
 import '../../modules/accounting/widgets/expense_noted_strip.dart';
 import '../../modules/purchases/models/purchase_invoice.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../models/payment_method.dart';
 import '../models/supplier.dart' as shared_supplier;
 import '../services/current_user_profile_service.dart';
+import '../services/form_drafts/form_draft_store.dart';
+import '../services/new_screens.dart';
 import '../services/number_generation_service.dart';
 import '../services/ocr_file_handoff_service.dart';
 import '../services/payment_method_service.dart';
+import '../services/screen_opens.dart';
 import '../services/invoice_parser_service.dart';
 import '../services/pdf_parser_service.dart';
 import '../services/quick_expense_receipt_parser.dart';
@@ -36,7 +44,10 @@ import '../services/veryfi_adapter.dart';
 import '../services/veryfi_proxy_service.dart';
 import '../utils/chilean_utils.dart';
 import '../utils/responsive_viewport.dart';
+import 'form_draft_scope.dart';
 import 'ocr_upload_widget.dart';
+import 'vb_button.dart';
+import 'vb_more_menu.dart';
 import '../services/network/operation_identity.dart';
 import '../services/network/transport_failure.dart';
 import 'save_failure_feedback.dart';
@@ -79,9 +90,17 @@ class _QuickExpenseOcrResult {
 }
 
 class QuickAccessExpenseRail extends StatefulWidget {
-  const QuickAccessExpenseRail({super.key, this.embedded = false});
+  const QuickAccessExpenseRail({
+    super.key,
+    this.embedded = false,
+    this.onSaved,
+  });
 
   final bool embedded;
+
+  /// En su propia página: guardar un gasto la cierra. En la barra derecha queda
+  /// lista para el siguiente.
+  final VoidCallback? onSaved;
 
   @override
   State<QuickAccessExpenseRail> createState() => _QuickAccessExpenseRailState();
@@ -140,7 +159,10 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   String? _ocrSupplierRut;
   _QuickExpenseTab _activeTab = _QuickExpenseTab.capture;
 
-  DateTime _expenseDate = DateTime.now();
+  /// Sólo si alguien la eligió o la dijo la boleta: con el panel abierto desde
+  /// ayer, el gasto de hoy se anotaba con la fecha de ayer.
+  DateTime? _chosenDate;
+  DateTime get _expenseDate => _chosenDate ?? DateTime.now();
   // Casi todo lo que se anota aquí es una boleta, que no da crédito de IVA: al
   // partir en factura, el jabón y el almuerzo quedaban con IVA (2026-12-29).
   ExpenseDocumentType _documentType = ExpenseDocumentType.receipt;
@@ -168,6 +190,26 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   List<ExpenseTemplate> _templates = const [];
   List<PurchaseInvoice> _purchaseInvoices = const [];
 
+  /// La forma rehecha (`ExpenseEntryView`, `company_settings.new_screens`);
+  /// `null` mientras no se sabe cuál toca.
+  bool? _isNew = NewScreens.shared.known('gastos');
+
+  /// Lo escrito queda en el equipo hasta guardarlo, con la identidad del gasto:
+  /// si un intento anterior llegó, el siguiente no crea otro.
+  final _draft = GlobalKey<FormDraftScopeState>();
+  Future<String>? _draftClaim;
+  String? _draftSlot;
+
+  /// Los códigos de las cuentas en que más se anota.
+  List<String> _usualAccounts = const [];
+  bool _purchasesRead = false;
+  bool _wantsPurchase = false;
+  ({String id, String what, double total})? _saved;
+  ExpenseEntryNote? _note;
+
+  /// No hay un borrador que recuperar: se parte escribiendo el monto.
+  bool _startsClean = false;
+
   @override
   void initState() {
     super.initState();
@@ -186,6 +228,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   @override
   void dispose() {
     _newExpenseIdentity.renew();
+    if (_draftSlot case final slot?) DraftSlots.release(slot);
     _entryWatch.dispose();
     _ocrFileHandoffService.removeListener(_handleOcrFileHandoffChanged);
     _amountController.removeListener(_handleFormValueChanged);
@@ -360,7 +403,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
 
   void _handleFormValueChanged() {
     if (!mounted) return;
-    setState(() {});
+    // Lo que se avisó era de lo que había antes de seguir escribiendo.
+    setState(() => _note = null);
   }
 
   void _handleDescriptionChanged() {
@@ -420,13 +464,24 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       final purchaseService = context.read<PurchaseService>();
       final paymentMethodService = context.read<PaymentMethodService>();
 
+      // Si ya se sabía, esto lo deja al día para la próxima vez.
+      final read = NewScreens.shared.isOn('gastos');
+      final isNew = _isNew ?? await read;
+      if (!mounted) return;
+      if (isNew) {
+        await _loadEntry(refresh: refresh);
+        return;
+      }
+      if (_isNew == null) setState(() => _isNew = false);
+
       final results = await Future.wait([
         accountingService.getAccounts(),
         expenseService.fetchCategories(forceRefresh: refresh),
         expenseService.fetchExpenses(forceRefresh: refresh),
         purchaseService.getSuppliers(),
         paymentMethodService.loadPaymentMethods(forceRefresh: refresh),
-        NumberGenerationService().previewExpenseNumber(),
+        NumberGenerationService(tenants: context.read<TenantService>())
+            .previewExpenseNumber(),
         expenseService.fetchTemplates(forceRefresh: refresh),
         purchaseService.getPurchaseInvoicesForList(forceRefresh: refresh),
       ]);
@@ -487,6 +542,91 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _isLoading = false;
         _loadError = error.toString();
       });
+    }
+  }
+
+  /// Lo que pide la forma nueva. La de antes esperaba además todos los gastos y
+  /// todas las compras, y mientras tanto no dejaba escribir ni el monto.
+  Future<void> _loadEntry({bool refresh = false}) async {
+    if (_isNew != true) setState(() => _isNew = true);
+    if (_draftClaim == null) {
+      final claim = _draftClaim = FormDrafts.claimNew('gasto:nuevo');
+      unawaited(claim.then((slot) async {
+        final user = FormDrafts.currentUserId();
+        final written = user == null
+            ? null
+            : await FormDrafts.store.read(user, slot).catchError((_) => null);
+        if (!mounted) {
+          DraftSlots.release(slot);
+          return;
+        }
+        setState(() {
+          _draftSlot = slot;
+          _startsClean = written == null;
+        });
+      }));
+    }
+    final accountingService = context.read<AccountingService>();
+    final expenseService = context.read<ExpenseService>();
+    final purchaseService = context.read<PurchaseService>();
+    final paymentMethodService = context.read<PaymentMethodService>();
+    // El orden de las categorías ayuda; sin él se ofrecen por su nombre.
+    unawaited(expenseService.usualAccountCodes().then((codes) {
+      if (mounted) setState(() => _usualAccounts = codes);
+    }).catchError((Object error) {
+      debugPrint('usual expense accounts failed: $error');
+    }));
+    final (accounts, categories, suppliers, _, templates) = await (
+      accountingService.getAccounts(),
+      expenseService.fetchCategories(forceRefresh: refresh),
+      purchaseService.getSuppliers(),
+      paymentMethodService.loadPaymentMethods(forceRefresh: refresh),
+      expenseService.fetchTemplates(forceRefresh: refresh),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _accounts = [
+        for (final account in accounts)
+          if (account.type == AccountType.expense && account.isActive) account,
+      ]..sort((left, right) => left.code.compareTo(right.code));
+      _categories = categories.toList()
+        ..sort((left, right) => left.name.compareTo(right.name));
+      _suppliers = [
+        for (final supplier in suppliers)
+          if (supplier.isActive) supplier,
+      ]..sort((left, right) => left.name.compareTo(right.name));
+      _paymentMethods = paymentMethodService.outgoingPaymentMethods.toList()
+        ..sort((left, right) => left.sortOrder.compareTo(right.sortOrder));
+      _templates = [
+        for (final template in templates)
+          if (template.isActive) template,
+      ]..sort((left, right) => left.name.compareTo(right.name));
+      _selectedAccount ??= _resolveDefaultAccount(_accounts);
+      _selectedCategory ??=
+          _resolveDefaultCategory(_categories, _selectedAccount);
+      _selectedPaymentMethodId =
+          _resolveSelectedPaymentMethodId(_paymentMethods);
+      _isLoading = false;
+    });
+    unawaited(_consumePendingQuickExpenseOcrFile());
+  }
+
+  /// Las compras se leen recién cuando alguien busca de cuál es el flete.
+  Future<void> _readPurchases() async {
+    if (_purchasesRead) return;
+    try {
+      final purchases =
+          await context.read<PurchaseService>().getPurchaseInvoicesForList();
+      if (!mounted) return;
+      setState(() {
+        _purchasesRead = true;
+        _purchaseInvoices = purchases
+            .where((invoice) => invoice.id != null && invoice.id!.isNotEmpty)
+            .take(40)
+            .toList(growable: false);
+      });
+    } catch (error) {
+      _showMessage('No se pudieron leer las compras: $error', isError: true);
     }
   }
 
@@ -671,6 +811,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       }
     }
 
+    final previous = _appliedTemplate;
     setState(() {
       _appliedTemplate = template;
       _selectedCategory = category ?? _selectedCategory;
@@ -686,12 +827,18 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _selectedPaymentMethodId = method.id;
       }
       _documentType = template.defaultDocumentType;
-      if (overwriteAmount) {
-        final amount = template.defaultAmount ?? 0;
-        _amountController.text = _numberFormat.format(amount.round());
+      // Sin monto propio, la plantilla deja el que ya se escribió: elegir a
+      // Starken después del monto lo dejaba en 0 (2026-12-29).
+      if (overwriteAmount && template.hasDefaultAmount) {
+        _amountController.text =
+            _numberFormat.format(template.defaultAmount!.round());
       }
-      if (overwriteDescription) {
-        _setDescriptionText((template.defaultDescription ?? '').trim());
+      final said = (template.defaultDescription ?? '').trim();
+      if (overwriteDescription &&
+          (said.isNotEmpty ||
+              _descriptionController.text.trim() ==
+                  previous?.defaultDescription?.trim())) {
+        _setDescriptionText(said);
       } else if (_descriptionController.text.trim().isEmpty &&
           (template.defaultDescription ?? '').trim().isNotEmpty) {
         _setDescriptionText(template.defaultDescription!.trim());
@@ -799,7 +946,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     );
 
     if (pickedDate == null || !mounted) return;
-    setState(() => _expenseDate = pickedDate);
+    setState(() => _chosenDate = pickedDate);
   }
 
   void _selectCategory(ExpenseCategory category) {
@@ -817,21 +964,28 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     });
 
     final template = _findTemplateForCategory(category);
-    if (template != null) {
-      _applyTemplate(template);
-    }
+    if (template != null) _applyTemplateBeside(template);
   }
+
+  /// La que trae un proveedor o una categoría: completa lo que falta y no pisa lo
+  /// que ya se escribió.
+  void _applyTemplateBeside(ExpenseTemplate template) => _applyTemplate(
+        template,
+        overwriteAmount: _amountController.text.trim().isEmpty,
+        overwriteDescription: _descriptionController.text.trim().isEmpty,
+        showMessage: _isNew != true,
+      );
 
   void _selectSupplier(shared_supplier.Supplier supplier) {
     setState(() {
       _selectedSupplier = supplier;
-      _supplierController.text = supplier.name;
+      if (_supplierController.text != supplier.name) {
+        _supplierController.text = supplier.name;
+      }
     });
 
     final template = _findTemplateForSupplier(supplier);
-    if (template != null) {
-      _applyTemplate(template);
-    }
+    if (template != null) _applyTemplateBeside(template);
   }
 
   void _clearSupplier() {
@@ -863,7 +1017,9 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       return;
     }
 
-    if (_linkToPurchaseInvoice && _selectedPurchaseInvoice == null) {
+    if (_isNew != true &&
+        _linkToPurchaseInvoice &&
+        _selectedPurchaseInvoice == null) {
       _showMessage(
         'Selecciona la factura de compra relacionada.',
         isError: true,
@@ -875,17 +1031,22 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     final supplierName =
         _selectedSupplier?.name ?? _supplierController.text.trim();
     final expenseService = context.read<ExpenseService>();
+    final tenants = context.read<TenantService>();
 
-    final tenantId = await TenantService().getTenantId();
+    final tenantId = await tenants.getTenantId();
     if (tenantId == null) {
       _showMessage('No se pudo obtener el tenant actual.', isError: true);
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _note = null;
+    });
 
     try {
-      final expenseNumber = await NumberGenerationService().nextExpenseNumber();
+      final expenseNumber =
+          await NumberGenerationService(tenants: tenants).nextExpenseNumber();
       final now = DateTime.now();
       final expense = Expense(
         tenantId: tenantId,
@@ -936,9 +1097,12 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         ],
       );
 
+      final claim = _draftClaim;
       final savedExpense = await expenseService.saveExpense(
         expense,
-        recordId: _newExpenseIdentity.take(),
+        recordId: claim == null
+            ? _newExpenseIdentity.take()
+            : await RecordIdentities.of(await claim),
       );
       _newExpenseIdentity.renew();
       final selectedPurchaseInvoice = _selectedPurchaseInvoice;
@@ -962,7 +1126,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _amountController.clear();
         _setDescriptionText('');
         _referenceController.clear();
-        _expenseDate = DateTime.now();
+        _chosenDate = null;
         _documentType = ExpenseDocumentType.receipt;
         _accountChosen = false;
         _appliedTemplate = null;
@@ -971,10 +1135,19 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         _selectedLinkKind = 'general';
       });
       _clearSupplier();
+      if (_isNew == true) {
+        _startNext(savedExpense, description, supplierName);
+        return;
+      }
       await _loadData(refresh: true);
       _showMessage('Gasto $expenseNumber registrado.', isError: false);
     } catch (error) {
-      if (error is ErpConnectionException && error.kept) {
+      if (_isNew == true) {
+        if (mounted) {
+          setState(() => _note =
+              expenseSaveFailure(error, failed: 'No se pudo registrar'));
+        }
+      } else if (error is ErpConnectionException && error.kept) {
         // Quedó en el equipo: se dice qué va a pasar, sin «No se pudo».
         if (mounted) {
           setState(() => _bannerMessage = error.message);
@@ -991,7 +1164,37 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     }
   }
 
+  /// El gasto quedó guardado y vacío para el siguiente: la categoría y el medio
+  /// vuelven a los de siempre, que si no el próximo nacía con los del anterior.
+  void _startNext(Expense saved, String description, String supplierName) {
+    setState(() {
+      _selectedPaymentMethodId =
+          _resolveDefaultPaymentMethod(_paymentMethods)?.id;
+      _selectedAccount = _resolveDefaultAccount(_accounts);
+      _selectedCategory =
+          _resolveDefaultCategory(_categories, _selectedAccount);
+      _accountSuggested = false;
+      _wantsPurchase = false;
+      if (saved.id case final id?) {
+        _saved = (
+          id: id,
+          what: description.isNotEmpty ? description : supplierName,
+          total: saved.totalAmount,
+        );
+      }
+    });
+    _draft.currentState?.markSaved();
+    widget.onSaved?.call();
+  }
+
   void _showMessage(String message, {required bool isError}) {
+    if (_isNew == true) {
+      if (mounted) {
+        setState(
+            () => _note = (text: message, isProblem: isError, isSafe: false));
+      }
+      return;
+    }
     setState(() {
       _bannerMessage = message;
     });
@@ -1937,7 +2140,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       } else {
         _referenceController.clear();
       }
-      _expenseDate = parsedInvoice.date ?? DateTime.now();
+      _chosenDate = parsedInvoice.date;
       if (resolvedAccount != null) {
         _selectedAccount = resolvedAccount;
         _accountChosen = true;
@@ -1989,7 +2192,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     _setDescriptionText('');
     _referenceController.clear();
     _supplierController.clear();
-    _expenseDate = DateTime.now();
+    _chosenDate = null;
     _documentType = ExpenseDocumentType.invoice;
     _selectedAccount = null;
     _selectedCategory = null;
@@ -2271,85 +2474,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     return null;
   }
 
-  ExpenseCategory? _resolveCategoryForAccount(Account? account) {
-    if (account?.id == null) return null;
-
-    final preferredName = _preferredCategoryNameForAccount(account!);
-    if (preferredName != null) {
-      final normalizedPreferred = _normalizeSearchText(preferredName);
-      for (final category in _categories) {
-        if (_normalizeSearchText(category.name) == normalizedPreferred) {
-          return category;
-        }
-      }
-    }
-
-    for (final category in _categories) {
-      if (category.defaultAccountId == account.id) return category;
-    }
-
-    final normalizedAccountName = _normalizeSearchText(account.name);
-    for (final category in _categories) {
-      final normalizedCategoryName = _normalizeSearchText(category.name);
-      if (normalizedCategoryName == normalizedAccountName) return category;
-    }
-    return null;
-  }
-
-  String? _preferredCategoryNameForAccount(Account account) {
-    final code = account.code.trim();
-    final normalized = _normalizeSearchText(
-      '${account.name} ${account.description ?? ''}',
-    );
-
-    if (code == '6202' ||
-        code.startsWith('6202-') ||
-        normalized.contains('agua') ||
-        normalized.contains('esval') ||
-        normalized.contains('luz') ||
-        normalized.contains('electric') ||
-        normalized.contains('energia')) {
-      return 'Servicios Básicos';
-    }
-
-    if (code == '6203' ||
-        normalized.contains('telefon') ||
-        normalized.contains('internet')) {
-      return 'Telefonía e Internet';
-    }
-
-    if (code == '6204' || normalized.contains('mantencion')) {
-      return 'Mantención y Reparaciones';
-    }
-
-    if (code == '6205' ||
-        normalized.contains('suministro') ||
-        normalized.contains('insumo') ||
-        normalized.contains('oficina')) {
-      return 'Suministros de Oficina';
-    }
-
-    if (code == '6207' ||
-        code == '6207-01' ||
-        normalized.contains('dominio') ||
-        normalized.contains('hosting') ||
-        normalized.contains('servicio digital') ||
-        normalized.contains('software') ||
-        normalized.contains('infraestructura web')) {
-      return QuickExpenseReceiptParser.domainExpenseCategoryName;
-    }
-
-    if (code == '6402' ||
-        normalized.contains('transporte') ||
-        normalized.contains('flete') ||
-        normalized.contains('encomienda') ||
-        normalized.contains('envio') ||
-        normalized.contains('courier')) {
-      return 'Gastos por Transporte';
-    }
-
-    return null;
-  }
+  ExpenseCategory? _resolveCategoryForAccount(Account? account) =>
+      expenseCategoryForAccount(account, _categories);
 
   PaymentMethod? _findPaymentMethodByNeedles(Iterable<String> needles) {
     for (final method in _paymentMethods) {
@@ -2667,7 +2793,234 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     );
   }
 
+  // ───────────── La forma nueva ─────────────
+
+  static bool get _hasCamera =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  /// En el teléfono, la boleta que se tiene en la mano; en el computador, un
+  /// archivo.
+  Future<void> _readReceipt() async {
+    ScreenOpens.shared.panel('gastos:leer-boleta');
+    if (!_hasCamera) return _pickQuickExpenseOcrFile();
+    try {
+      final shot = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (shot == null || !mounted) return;
+      await _processQuickExpenseOcrFile(
+        fileName: shot.name,
+        bytes: await shot.readAsBytes(),
+        extension: _fileExtension(shot.name, fallback: 'jpg'),
+      );
+    } catch (error) {
+      _showMessage('No se pudo leer la foto: $error', isError: true);
+    }
+  }
+
+  void _typeSupplier(String text) {
+    final name = text.trim();
+    if (name.isEmpty) return _clearSupplier();
+    if (name == _selectedSupplier?.name) return;
+    // Escrito entero es el mismo que tocarlo en la lista.
+    final same = _suppliers
+        .where((one) => foldSearchText(one.name) == foldSearchText(name))
+        .firstOrNull;
+    if (same != null) return _selectSupplier(same);
+    setState(() => _selectedSupplier = null);
+  }
+
+  void _chooseAccount(Account account) => setState(() {
+        _selectedAccount = account;
+        // Antes la categoría quedaba en la que estaba, y diez fletes salían en
+        // «Servicios Básicos».
+        _selectedCategory = _resolveCategoryForAccount(account);
+        _accountChosen = true;
+      });
+
+  /// Los sueldos se anotan solos con la nómina: van al final.
+  List<Account> get _accountsByUse {
+    int place(Account account) {
+      if (account.code.startsWith('6101')) return 1000;
+      final used = _usualAccounts.indexOf(account.code);
+      return used < 0 ? 500 : used;
+    }
+
+    return _accounts.toList()
+      ..sort((a, b) {
+        final byUse = place(a).compareTo(place(b));
+        return byUse != 0 ? byUse : a.name.compareTo(b.name);
+      });
+  }
+
+  /// Un flete es de una compra; lo demás, sólo si alguien lo pide.
+  bool get _asksPurchase =>
+      _wantsPurchase ||
+      _linkToPurchaseInvoice ||
+      _selectedPurchaseInvoice != null ||
+      _selectedAccount?.code == '6402';
+
+  void _choosePurchase(ExpensePurchase? purchase) {
+    final invoice = _purchaseInvoices
+        .where((invoice) => invoice.id == purchase?.id)
+        .firstOrNull;
+    if (invoice == null) {
+      _clearPurchaseInvoiceSelection();
+      return;
+    }
+    if (_selectedLinkKind == 'general' && _selectedAccount?.code == '6402') {
+      _selectedLinkKind = 'delivery';
+    }
+    _linkToPurchaseInvoice = true;
+    _selectPurchaseInvoice(invoice);
+  }
+
+  static ExpensePurchase _asPurchase(PurchaseInvoice invoice) => (
+        id: invoice.id!,
+        number: invoice.invoiceNumber.trim().isEmpty
+            ? 'Sin número'
+            : invoice.invoiceNumber.trim(),
+        supplier: invoice.supplierName ?? 'Sin proveedor',
+        day: invoice.date,
+        total: invoice.total,
+      );
+
+  List<VbMoreAction> get _entryActions {
+    final applied = _appliedTemplate;
+    return [
+      if (_hasCamera)
+        VbMoreAction('Leer un archivo', _pickQuickExpenseOcrFile,
+            icon: Icons.attach_file, counts: 'gastos:archivo'),
+      if (_documentType != ExpenseDocumentType.reimbursement)
+        VbMoreAction(
+            'Es un reembolso',
+            () => setState(
+                () => _documentType = ExpenseDocumentType.reimbursement),
+            icon: Icons.replay,
+            counts: 'gastos:reembolso'),
+      if (!_asksPurchase)
+        VbMoreAction(
+            'Es de una compra', () => setState(() => _wantsPurchase = true),
+            icon: Icons.link, counts: 'gastos:de-una-compra'),
+      VbMoreAction('Ver gastos', () => context.push('/accounting/expenses'),
+          icon: Icons.receipt_long_outlined, counts: 'gastos:ver'),
+      for (final (index, template) in _templates.take(8).indexed)
+        VbMoreAction(
+          'Usar «${template.name}»',
+          () => applied?.id == template.id
+              ? _clearAppliedTemplate()
+              : _applyTemplate(template, showMessage: false),
+          icon: Icons.bolt_outlined,
+          isOn: applied?.id == template.id ? true : null,
+          startsGroup: index == 0,
+          counts: 'gastos:plantilla',
+        ),
+      if (_keepsTheBooks) ...[
+        if (applied == null)
+          VbMoreAction('Guardar como plantilla', _saveCurrentAsTemplate,
+              icon: Icons.bookmark_add_outlined,
+              startsGroup: true,
+              counts: 'gastos:guardar-plantilla')
+        else ...[
+          VbMoreAction('Editar la plantilla', _editAppliedTemplate,
+              icon: Icons.edit_outlined, startsGroup: true),
+          VbMoreAction('Eliminar la plantilla', _deleteAppliedTemplate,
+              icon: Icons.delete_outline, isDestructive: true),
+        ],
+      ],
+    ];
+  }
+
+  Widget _buildEntry(ThemeData theme) {
+    if (_loadError != null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('No se pudo abrir', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          VbButton(
+              label: 'Reintentar', onPressed: () => _loadData(refresh: true)),
+        ]),
+      );
+    }
+    return _buildQuickOcrPanelDropTarget(
+      theme,
+      ExpenseEntryView(
+        wrapFields: (fields) => FormDraftScope(
+          key: _draft,
+          draftKey: _draftSlot ?? 'gasto:nuevo',
+          ready: _draftSlot != null,
+          bannerAtBottom: true,
+          child: fields,
+        ),
+        amount: _amountController,
+        what: _descriptionController,
+        supplier: _supplierController,
+        document: _referenceController,
+        total: _totalAmount,
+        iva: _ivaAmount,
+        documentType: _documentType,
+        date: _expenseDate,
+        methods: _paymentMethods,
+        method: _selectedPaymentMethod,
+        accounts: _accountsByUse,
+        account: _selectedAccount,
+        isAccountSure: _accountChosen || _accountSuggested,
+        suppliers: _selectedSupplier == null
+            ? _supplierSuggestions.toList(growable: false)
+            : const [],
+        onSupplier: _selectSupplier,
+        onSupplierText: _typeSupplier,
+        onMethod: (method) =>
+            setState(() => _selectedPaymentMethodId = method.id),
+        onAccount: _chooseAccount,
+        onDate: (day) => setState(() => _chosenDate =
+            DateUtils.isSameDay(day, DateTime.now()) ? null : day),
+        onDocumentType: (type) => setState(() => _documentType = type),
+        onSubmit: _saveQuickExpense,
+        // Avisa y no detiene: el mismo gasto dos veces también pasa.
+        isRepeated: _entryWatch.check.noted != null,
+        purchase: _asksPurchase
+            ? ExpensePurchaseChoice(
+                chosen: _selectedPurchaseInvoice == null
+                    ? null
+                    : _asPurchase(_selectedPurchaseInvoice!),
+                options: _purchasesRead
+                    ? _purchaseInvoices.map(_asPurchase).toList()
+                    : null,
+                isWanted: _wantsPurchase,
+                onOpen: () => unawaited(_readPurchases()),
+                onChosen: _choosePurchase,
+              )
+            : null,
+        onRead: _isProcessingOcrFile ? null : _readReceipt,
+        isReading: _isProcessingOcrFile,
+        more: _entryActions,
+        saved: _saved,
+        isSaving: _isSaving,
+        isLoading: _isLoading && _accounts.isEmpty,
+        startsOnAmount: _startsClean,
+        footer: _entryFooter(),
+      ),
+    );
+  }
+
+  /// Una sola cosa sobre el botón: qué pasó, que ya está anotado, o lo recién
+  /// guardado.
+  Widget? _entryFooter() {
+    void open(String id) => context.push('/accounting/expenses/$id');
+    if (_note case final note?) return ExpenseNoteStrip(note);
+    if (_entryWatch.check.noted case final noted?) {
+      return ExpenseNotedStrip(
+          noted: noted, onOpen: noted.opens ? () => open(noted.id) : null);
+    }
+    final saved = _saved;
+    if (saved == null || _totalAmount > 0) return null;
+    return ExpenseSavedStrip(
+        what: saved.what, total: saved.total, onOpen: () => open(saved.id));
+  }
+
   Widget _buildPanel(ThemeData theme) {
+    if (_isNew ?? false) return _buildEntry(theme);
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }

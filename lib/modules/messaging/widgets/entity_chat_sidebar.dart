@@ -24,6 +24,9 @@ class EntityChatSidebar extends StatefulWidget {
   final String entityTitle; // For display, e.g., "Trabajo #123"
   final bool deferLoadingUntilExpanded;
 
+  /// Se pidió verla: abre desplegada, no en su franja.
+  final bool startsExpanded;
+
   /// El formulario del trabajo agrega ahí mismo las líneas de un adicional
   /// que Claude dejó como tarea, y se pone al día cuando una nota de Claude
   /// cambia desde el chat. Ver [ChatWindow.onAddChatReviewLines].
@@ -36,6 +39,7 @@ class EntityChatSidebar extends StatefulWidget {
     required this.entityId,
     required this.entityTitle,
     this.deferLoadingUntilExpanded = false,
+    this.startsExpanded = false,
     this.onAddChatReviewLines,
     this.onChatReviewChanged,
   });
@@ -87,7 +91,8 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
   void initState() {
     super.initState();
     _loadSavedWidth();
-    if (!widget.deferLoadingUntilExpanded) {
+    _isExpanded = widget.startsExpanded;
+    if (!widget.deferLoadingUntilExpanded || widget.startsExpanded) {
       // Defer provider access to after first frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _startConversationLoading();

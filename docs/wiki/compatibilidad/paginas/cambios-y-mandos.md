@@ -95,6 +95,10 @@ ShiftMate) que cambian la relación; funcionan mejor las que reducen [SB].
   (grupos o kits de transmisión completos); arma el conjunto de familias de tiro
   de cada lado con `_shiftActuationsFromSpecs` y las que el fabricante rechaza con
   `_refusedShiftActuationsFromSpecs`.
+- **Al reponer** (2026-12-29): en 6 y 7 v, directo aparte de con pata, y «para apernar» es
+  directo. Los que suben hasta 28 dientes van con los que llegan a 34: separarlos no cambiaba
+  ninguna venta. Ojo, 34 de **capacidad total** no es un piñón de 34. Ver
+  [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

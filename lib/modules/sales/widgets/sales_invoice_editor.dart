@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/models/product.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/inventory_service.dart' as shared_inventory;
@@ -20,6 +21,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/smart_product_field.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
 import '../../crm/models/crm_models.dart';
@@ -1518,7 +1520,15 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
                     ? _buildLoadError(theme)
                     : _isCanonicalJobInvoiceCreation
                         ? _buildCanonicalJobInvoiceCreation(theme)
-                        : _buildForm(theme),
+                        // Quién la confirmó y quién registró cada pago.
+                        : ChangeMarksScope(
+                            kind: ChangeKind.invoice,
+                            ids: [_currentInvoiceId ?? ''],
+                            version: '${_status.name}|'
+                                '${_loadedInvoice?.paidAmount}|'
+                                '${_loadedInvoice?.updatedAt}',
+                            child: _buildForm(theme),
+                          ),
           ),
         ],
       ),
@@ -3182,6 +3192,8 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
               const Expanded(
                   child: Text('Estado:',
                       style: TextStyle(fontWeight: FontWeight.bold))),
+              _mark('status'),
+              const SizedBox(width: 12),
               DropdownButton<InvoiceStatus>(
                   value: _status,
                   isDense: true,
@@ -3255,6 +3267,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
           leading: const Icon(Icons.flag_outlined),
           title: const Text('Estado'),
           subtitle: Text(_getLocalizedStatus(_status)),
+          trailing: _mark('status'),
           // ...
         ),
         // ...
@@ -3365,6 +3378,11 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
             ChileanUtils.formatCurrency(paidAmount),
             TextStyle(color: Colors.green[700]),
             theme,
+            aside: ChangeTally(
+              recordId: _currentInvoiceId ?? '',
+              slot: 'payment',
+              label: (times) => times == 1 ? '1 pago' : '$times pagos',
+            ),
           ),
           const SizedBox(height: 8),
           _buildSummaryRow(
@@ -3382,15 +3400,26 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   }
 
   Widget _buildSummaryRow(
-      String label, String value, TextStyle? style, ThemeData theme) {
+      String label, String value, TextStyle? style, ThemeData theme,
+      {Widget? aside}) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: theme.textTheme.bodyMedium),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: aside ?? const SizedBox.shrink(),
+          ),
+        ),
         Text(value, style: style),
       ],
     );
   }
+
+  /// Quién dejó así un dato de esta factura; nada si fue quien mira.
+  Widget _mark(String slot) =>
+      ChangeMark(recordId: _currentInvoiceId ?? '', slot: slot);
 
   Widget _buildReferenceField(ThemeData theme) {
     return TextFormField(

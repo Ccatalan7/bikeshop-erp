@@ -17,7 +17,7 @@ class PurchaseBudget extends StatefulWidget {
   const PurchaseBudget({
     super.key,
     required this.amount,
-    required this.onOpen,
+    this.onOpen,
     this.label,
     this.service,
     this.clock,
@@ -30,15 +30,15 @@ class PurchaseBudget extends StatefulWidget {
 
   /// De qué es el monto. Sin decirlo, lleva IVA.
   final String? label;
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
   final CashAheadService? service;
   final DateTime Function()? clock;
   final EdgeInsetsGeometry padding;
 
-  /// El panel y el corte en la lista comparten una sola lectura y permisos. Sólo si
-  /// el pedido se pasa, la lista recibe el mes para ubicar la primera línea que ya
-  /// no cabe.
-  final Widget Function(BuildContext, Widget card, PurchaseMonth? over)?
+  /// Todo lo que mira el mes en una pantalla comparte una sola lectura y permisos:
+  /// la tarjeta, la primera línea de la lista que ya no cabe y lo que se puede sumar.
+  /// Nulo si no cargó o no le toca verlo.
+  final Widget Function(BuildContext, Widget card, PurchaseMonth? plan)?
       builder;
 
   @override
@@ -85,14 +85,15 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
       const empty = SizedBox.shrink();
       return widget.builder?.call(context, empty, null) ?? empty;
     }
+    final open = plan.isOpen ? widget.onOpen : null;
     final card = Padding(
       padding: widget.padding,
       child: AISurface(
         child: Semantics(
-          button: plan.isOpen,
+          button: open != null,
           child: InkWell(
             key: const ValueKey('purchase-budget'),
-            onTap: plan.isOpen ? widget.onOpen : null,
+            onTap: open,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(15, 11, 15, 13),
               child: PurchaseMonthSummary(
@@ -106,9 +107,7 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
         ),
       ),
     );
-    return widget.builder
-            ?.call(context, card, plan.fits(widget.amount) ? null : plan) ??
-        card;
+    return widget.builder?.call(context, card, plan) ?? card;
   }
 }
 

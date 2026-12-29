@@ -311,7 +311,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
             inset: _inset,
             showsExtras: false,
             onOpen: () => openStockCart(order.supplierId),
-            onAdded: _controller.editLine,
+            onAdded: _controller.editInOrder,
             busy: _controller.cartBusy || _controller.isBusy(order.supplierId),
             onQuantity: _controller.setQuantity,
             onJob: _controller.toggleJob,

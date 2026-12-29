@@ -109,6 +109,33 @@ void main() {
     expect(reviews.mode, ChatReviewMode.shadow);
   });
 
+  test('lo que hace solo se prende al tiro, de a uno, y vuelve si no se guardó',
+      () async {
+    service = FakeChatReviewService(acts: FakeChatReviewService.defaultActs());
+    final reviews = ChatReviewController(service: service);
+    addTearDown(reviews.dispose);
+    await reviews.refresh();
+    ClaudeAct act(ClaudeActType type) =>
+        reviews.overview!.acts.firstWhere((act) => act.type == type);
+    expect(reviews.actOn(act(ClaudeActType.deliver)), isFalse);
+
+    service.holdAct = Completer<void>();
+    final saving = reviews.setAct(ClaudeActType.deliver, on: true);
+    expect(reviews.actOn(act(ClaudeActType.deliver)), isTrue);
+    expect(reviews.actOn(act(ClaudeActType.finish)), isFalse);
+    expect(await reviews.setAct(ClaudeActType.deliver, on: false), isNull,
+        reason: 'mientras se guarda no sale otro del mismo');
+    service.holdAct!.complete();
+    expect(await saving, isNull);
+    expect(service.commands, ['on:deliver']);
+    expect(act(ClaudeActType.deliver).on, isTrue);
+
+    service.actError = StateError('Sin conexión.');
+    expect(await reviews.setAct(ClaudeActType.deliver, on: false),
+        'Sin conexión.');
+    expect(reviews.actOn(act(ClaudeActType.deliver)), isTrue);
+  });
+
   group('con otra cuenta u otro taller', () {
     const mine = ErpAuthorityScopeKey(userId: 'yo', tenantId: 'taller');
     const other = ErpAuthorityScopeKey(userId: 'otra', tenantId: 'otro');

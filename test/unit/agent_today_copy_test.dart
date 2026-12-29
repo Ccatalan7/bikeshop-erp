@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today_copy.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/agent_today_sheet_copy.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 
 /// Miércoles 16 de diciembre de 2026, 10:32 en Chile.
@@ -873,14 +874,23 @@ void main() {
         'id': 'o1',
         'supplier': 'Proveedor',
         'ref': '12',
-        'total': 75552
+        'total': 75552,
+        'owes': 5400,
+        'asked': 7,
+        'lacks': 3,
       },
     });
     expect(line.title, 'Transferir a Proveedor');
-    expect(_facts(line), 'pedido 12 · !lo pidió ayer 10:20');
+    // El total que pide, sin restar nada: descontar se decide en la ficha.
     expect(line.money, 75552);
-    expect(line.primary!.action, AgentTodayAction.markPaid);
-    expect(line.secondary!.action, AgentTodayAction.openSupplierChat);
+    expect(_facts(line), contains(r'$75.552'));
+    expect(_facts(line), contains('!3 de 7 incompletos'));
+    expect(_facts(line), contains(r'nos debe $5.400'));
+    expect(_facts(line), contains('lo pidió ayer 10:20'));
+    // Abre su ficha: marcarla como hecha a ciegas no dejaba el pago.
+    expect(line.primary!.label, 'Transferir');
+    expect(line.primary!.action, AgentTodayAction.openHere);
+    expect(line.secondary, isNull);
   });
 
   test('contar la bodega: qué grupo toca, y de una pasada', () {
@@ -990,6 +1000,212 @@ void main() {
       expect(_facts(line),
           '\$11.900 · Courier Prueba · lo recibió Bruno · ayer 18:14');
       expect(line.primary!.action, AgentTodayAction.recordFreight);
+    });
+  });
+
+  group('lo que quizás ya está hecho se pregunta', () {
+    Map<String, Object?> pickup({bool paid = true, bool chat = true}) => {
+          'kind': 'job_pickup',
+          'group': 'pickup',
+          'customer': {'name': 'Elena Vidal'},
+          if (chat) 'conversation_id': 'conv-3',
+          'job': {
+            'id': 'j3',
+            'number': 'PG-00103',
+            'bike': 'Marca Tres',
+            'total': 52000,
+            'balance': paid ? 0 : 52000,
+            'since': '2026-12-15T21:00:00Z',
+          },
+          if (paid)
+            'doubt': {'what': 'delivered', 'at': '2026-12-15T21:20:00Z'},
+        };
+
+    test('pagó y nadie marcó la entrega: un toque, por su comando', () {
+      final line = _line(pickup());
+      expect(line.title, 'Elena · Marca Tres');
+      expect(_facts(line), '!pagó ayer 18:20 · sin entregar');
+      expect(line.primary!.label, 'Se la llevó');
+      expect(line.primary!.action, AgentTodayAction.jobStep);
+      expect(line.primary!.step, JobStepCode.deliver);
+      expect(line.secondary!.label, 'Escribirle');
+      expect(_line(pickup(chat: false)).secondary!.label, 'Abrir');
+      expect(agentTodayDismissReasons(_item(pickup())).first, 'Sigue aquí');
+      expect(_line({...pickup(), 'kind': 'job_unclaimed'}).primary!.label,
+          'Se la llevó');
+    });
+
+    test('la que debe se cobra, y el botón grande dice cuánto', () {
+      final item = _item(pickup(paid: false));
+      final primary = agentTodayLine(item, now: _now).primary!;
+      expect(primary.label, 'Cobrar');
+      expect(agentTodaySheetActionLabel(item, primary), r'Cobrar $52.000');
+      expect(
+          agentTodaySheetActionLabel(_item(pickup()), _line(pickup()).primary!),
+          'Se la llevó');
+    });
+
+    test('un pago vencido hace días pregunta si ya se hizo; un sueldo, no', () {
+      Map<String, Object?> bill(String kind) => {
+            'kind': 'bill_due',
+            'group': 'calm',
+            'bill': {
+              'key': '$kind:1',
+              'kind': kind,
+              'title': 'Un pago',
+              'amount': 90000,
+              'on': '2026-12-10',
+            },
+            'doubt': {'what': 'paid', 'days': 4},
+          };
+      expect(_line(bill('rent')).primary!.label, 'Ya se pagó');
+      expect(_line(bill('rent')).label, 'No aparece pagado');
+      expect(_line(bill('wages')).primary!.label, 'Pagar');
+    });
+  });
+
+  group('por lo que pesa', () {
+    Map<String, Object?> row(String key, List<Map<String, Object?>> why,
+            {bool top = true, String group = 'first'}) =>
+        {
+          'key': key,
+          'kind': 'chat_reply',
+          'group': group,
+          'conversation_id': key,
+          'customer': {'id': key, 'name': 'Camila Rojas'},
+          'chat': {'at': '2026-12-16T13:00:00Z', 'text': 'hola'},
+          'weight': {'score': 40, 'why': why},
+          if (top) 'top': true,
+        };
+    AgentToday day(List<Map<String, Object?>> items, {bool byWeight = true}) =>
+        AgentToday.fromMap({
+          'day': '2026-12-16',
+          'now': _now.toIso8601String(),
+          'by_weight': byWeight,
+          'items': items,
+        })!;
+    // La que viene a las 10:30 pasaba adelante con el orden de antes.
+    final visit = {
+      'key': 'visit:1',
+      'kind': 'visit',
+      'group': 'pickup',
+      'customer': {'name': 'Pedro Soto'},
+      'visit': _visit('2026-12-16T13:30:00Z', '2026-12-16T13:30:00Z'),
+    };
+
+    test('la portada es la primera de las cinco', () {
+      final items = [row('a', const []), row('b', const []), visit];
+      expect(agentTodayLead(day(items), now: _now)!.key, 'a');
+      expect(agentTodayLead(day(items, byWeight: false), now: _now)!.key,
+          'visit:1');
+      expect(agentTodayLead(day([row('c', const [], top: false)]), now: _now),
+          isNull,
+          reason: 'nada pesa lo bastante');
+    });
+
+    test('dice por qué va ahí, sin repetir la fila ni mostrar el puntaje', () {
+      List<String> reasons(List<Map<String, Object?>> why) {
+        final item = _item(row('a', why));
+        return agentTodayReasons(item, agentTodayLine(item, now: _now),
+            now: _now);
+      }
+
+      expect(
+          reasons([
+            {'c': 'blocks', 'n': 2},
+            {'c': 'paid'},
+            {'c': 'waits', 'at': '2026-12-16T13:00:00Z'},
+          ]),
+          ['detiene 2 trabajos', 'ya pagó']);
+      expect(
+          reasons([
+            {'c': 'blocks', 'n': 1},
+            {'c': 'inside', 'at': '2026-12-11T15:00:00Z'},
+            {'c': 'untouched', 'n': 5},
+          ]),
+          [
+            'detiene 1 trabajo',
+            'su bici está aquí hace 5 días',
+            '5 días sin tocarse',
+          ]);
+      expect(
+          reasons([
+            {'c': 'late', 'at': '2026-12-16T20:00:00Z'},
+            {'c': 'codigo_nuevo'},
+            {'c': 'money', 'n': 50000},
+          ]),
+          ['ya no alcanza para hoy 17:00']);
+    });
+
+    test('desde cuándo está su bici aquí no va si la fila ya lo dice', () {
+      List<String> reasons(String status, String since, String inside) {
+        final item = _item({
+          'kind': status == 'PENDIENTE' ? 'job_diagnose' : 'job_workshop',
+          'group': 'workshop',
+          'job': {
+            'id': 'j',
+            'status': status,
+            'stage': status == 'PENDIENTE' ? 'recepcion' : 'taller',
+            'since': since,
+          },
+          'weight': {
+            'score': 30,
+            'why': [
+              {'c': 'inside', 'at': inside},
+            ],
+          },
+        });
+        return agentTodayReasons(item, agentTodayLine(item, now: _now),
+            now: _now);
+      }
+
+      const yesterday = '2026-12-15T15:00:00Z';
+      const before = '2026-12-11T15:00:00Z';
+      // «En la cola desde ayer», «Llegó ayer».
+      expect(reasons('COMENZAR', yesterday, yesterday), isEmpty);
+      expect(reasons('PENDIENTE', yesterday, yesterday), isEmpty);
+      // Está aquí desde antes de entrar a la cola: eso sí es otra cosa.
+      expect(reasons('COMENZAR', yesterday, before),
+          ['su bici está aquí hace 5 días']);
+    });
+
+    test('hasta qué hora empezar, si todavía alcanza y no se ha empezado', () {
+      Map<String, Object?> row(String status, String by) => {
+            'kind': 'job_workshop',
+            'group': 'workshop',
+            'job': {'id': 'j', 'status': status, 'stage': 'taller'},
+            'weight': {
+              'score': 60,
+              'why': [
+                {'c': 'due', 'on': '2026-12-16', 'by': by},
+              ],
+            },
+          };
+      const fact = '!empezar antes de las 15:30';
+      expect(_facts(_line(row('COMENZAR', '2026-12-16T18:30:00Z'))),
+          contains(fact));
+      expect(_facts(_line(row('EN_CURSO', '2026-12-16T18:30:00Z'))),
+          isNot(contains('empezar')));
+      // Ya pasó, o es de otro día.
+      for (final by in ['2026-12-16T13:00:00Z', '2026-12-17T18:30:00Z']) {
+        expect(_facts(_line(row('COMENZAR', by))), isNot(contains('empezar')));
+      }
+    });
+
+    test('dos cotizaciones de la misma persona son una fila', () {
+      final line = _line({
+        'kind': 'web_quote',
+        'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+        'web': {
+          'id': 'w1',
+          'number': 'C-0001',
+          'since': '2026-12-15T13:00:00Z'
+        },
+        'same': [
+          {'key': 'web:w2', 'number': 'C-0002', 'id': 'w2'},
+        ],
+      });
+      expect(_facts(line), '2 cotizaciones · !espera desde ayer');
     });
   });
 
@@ -1341,7 +1557,7 @@ void main() {
       expect(line.title, 'Pedir a Distribuidora Norte');
       expect(_facts(line),
           '7 cosas · !1 agotada · \$38.294 · última compra hace 46 días');
-      expect(line.primary!.action, AgentTodayAction.openStockCart);
+      expect(line.primary!.action, AgentTodayAction.openHere);
       // Con la campaña de cupones abierta, hasta cuándo sirve.
       String? coupon(Map<String, Object?> sale) => _line({
             'kind': 'stock_buy',
@@ -1824,5 +2040,123 @@ void main() {
     expect(today.items.single.key, 'x:3');
     expect(today.urgent, 1);
     expect(today.remaining, 1);
+  });
+
+  group('tocar una fila', () {
+    bool opens(Map<String, Object?> map) {
+      final item = _item(map);
+      return agentTodayTapOpensSheet(item, agentTodayLine(item, now: _now));
+    }
+
+    const who = {
+      'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+    };
+
+    test('abre su ficha si ahí hay algo más que leer', () {
+      const job = {'id': 'j1', 'number': 'PG-00001', 'step': 'start'};
+      for (final kind in [
+        'job_workshop',
+        'job_diagnose',
+        'job_paused',
+        'job_quote',
+        'job_pickup',
+        'job_unclaimed',
+        'job_no_answer',
+        'job_open_quote',
+      ]) {
+        expect(opens({...who, 'kind': kind, 'job': job}), isTrue, reason: kind);
+      }
+      expect(
+          opens({
+            ...who,
+            'kind': 'chat_reply',
+            'conversation_id': 'x',
+            'chat': {'at': '2026-12-16T13:00:00Z', 'text': '¿Tienen cámaras?'},
+          }),
+          isTrue);
+      for (final kind in ['stock_check', 'stock_short']) {
+        expect(opens({'kind': kind, 'count': 2}), isTrue, reason: kind);
+      }
+    });
+
+    test('si no, hace lo de su botón', () {
+      for (final (kind, extra) in [
+        ('cash_count', <String, Object?>{}),
+        ('stock_count', <String, Object?>{}),
+        ('price_review', {'count': 3}),
+        ('tasks_old', {'count': 4}),
+        ('month_review', <String, Object?>{}),
+        (
+          'order_enter',
+          {
+            'order': {'id': 'o1', 'supplier': 'Distribuidora Valle'},
+          }
+        ),
+        (
+          'web_prepare',
+          {
+            'web': {'id': 'w1'},
+          }
+        ),
+      ]) {
+        expect(opens({...who, 'kind': kind, ...extra}), isFalse, reason: kind);
+      }
+    });
+
+    test('pero lo que anota, manda o llama se mira antes', () {
+      expect(
+          opens({
+            'kind': 'freight_pay',
+            'freight': {'order': 'F1', 'amount': 6000},
+          }),
+          isTrue);
+      expect(
+          opens({
+            'kind': 'app_behind',
+            'app': {
+              'user_id': 'u',
+              'person': 'Ana',
+              'version': '1.0.0',
+              'latest': '1.1.0',
+            },
+          }),
+          isTrue);
+      expect(
+          opens({
+            'kind': 'task',
+            'task': {'id': 't', 'title': 'Barrer'}
+          }),
+          isTrue);
+    });
+  });
+
+  test('un paso que le escribe al cliente dice por dónde sale', () {
+    final item = _item({
+      'kind': 'job_quote',
+      'job': {'id': 'j1', 'step': 'send_quote', 'stage': 'recepcion'},
+    });
+    expect(
+        agentTodaySheetActionLabel(
+            item, agentTodayLine(item, now: _now).primary!),
+        'Enviar por WhatsApp');
+  });
+
+  test('de quién es la bici va solo en el encabezado, con el motivo arriba',
+      () {
+    ({String? over, String title}) heading(String kind, String step) =>
+        agentTodaySheetHeading(
+            _item({
+              'kind': kind,
+              'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+              'job': {'id': 'j1', 'bike': 'Marca Uno', 'step': step},
+            }),
+            null,
+            now: _now);
+    expect(heading('job_quote', 'send_quote'),
+        (over: 'Presupuesto para', title: 'Camila Rojas'));
+    expect(heading('job_workshop', 'start'),
+        (over: 'Por comenzar', title: 'Camila Rojas'));
+    expect(heading('job_pickup', 'deliver'),
+        (over: 'Para retirar', title: 'Camila Rojas'));
   });
 }

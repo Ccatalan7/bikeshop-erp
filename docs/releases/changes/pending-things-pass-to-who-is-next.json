@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "id": "pending-things-pass-to-who-is-next",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "d6d6fbee9b5eaf2409230bcb1f8f427ef66619fa704edfd3055245b89dcd5c41"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "89539946817afb6578ac05c7b1e88a23ac7ee20b60a01006b5d119d3e8b112b1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_sheet_copy.dart",
+      "sha256": "fa0b7b652a5d61155bbb5dba53166fa852df57f5da29eb2e88c9225f55bbd47a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "361e35861fa89459b4f57e5a4b3b51bd6a1b957b5ea94a8db4569eaf0c35ea9c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "7a2cb3ce67e70864968e2c5e376945119dff8b05f15c08094cc9182a65e2a7d4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "24a8b21ed844b4c323a51f32520f69bd761352f42ff7e6519d5798a7ca72257a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "e96e8d6e9ab295b76277ebb91db93f0880996eabc0e44e4a0d1cb3ba4553c600"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "6588de2eb3c84288f6c6e5cfa0c0973d1e7495a4c368c70b9c8d20c18513d171"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",
+      "sha256": "7ea224975b444357f1ebdd2d491e9ff7e7bb2322bc2ba442a5c0f5e46eecca39"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "f8cf80caec1fa2fd0fc376e2bda66428ae76d0c14907112274c0b5b47d4edcd1"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_handoff.dart",
+      "sha256": "98987e383788b7af1c1e3c244e52c1d4ac0664d76fff55f636497bcd8b35ecad"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_turn.dart",
+      "sha256": "e19e97b3829cbd72740615ee10768703708d6c02ddf5a047c4e5d8b63cd89673"
+    },
+    {
+      "path": "lib/modules/tasks/services/today_handoff_service.dart",
+      "sha256": "b923cb59e4c54360de64e920c8b45980262c1b883fb6281fbc282491bb0d96e8"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_check_out_dialog.dart",
+      "sha256": "b5f7199c53fb13e6aba0a99ac25f6bb61430d9f7eecc5eba61aadf0d7ce7389a"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_one.dart",
+      "sha256": "398a993b426e64ab71378561d5be067d64e0d01fdabbb0a43c29591d3f738f4d"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_page.dart",
+      "sha256": "fe8b8574d56206c071625aa3a40a4f8ad07f92b1786ab0b923b609f797ebcb17"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_parts.dart",
+      "sha256": "55db204381c1fc807240bb04a01165123bee3daadeaddd2eb3c0bac28988afe3"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_to.dart",
+      "sha256": "dc67d37fd1411152dbba4bd8e6cbfe44e9c009ef8eba65b197eeb134a3451847"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_turn_sections.dart",
+      "sha256": "8f77594824dc58b29371e715c2f332ded435c1535d06011a246004e349d59b87"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "3637f1e7a3cee3e0a757559968a1ab5389cbe4986b0a76bec913e30c5167bfcf"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "cf844205a420827f73ac601b005d18986d5764c0c4345b021eb989042b14946e"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "39816107a2ee22335bdb3d9f7bbec5a1a237c9cdae8d6d4e7333423df9b2d942"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "9ab500045da896325e828dc6a7c047ce441c1486ec7e03722a7bb4185783e344"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "0f267412155c4b0e7a9637be34503ca7ee51c20125c93d2d7931765d441967ea"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "a82c3953cf4b87878e67f31462fcc1582323c05bbafaa815b3d349313d0b6edb"
+    }
+  ]
+}

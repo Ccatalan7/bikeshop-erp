@@ -5,6 +5,7 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
 import '../../bikeshop/widgets/chat_review_view.dart';
+import '../../tasks/widgets/today_handoff_page.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_view.dart';
 import 'ai_assistant_settings_view.dart';
@@ -108,9 +109,13 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
                     ),
                   ),
                 ),
-              if (tab == AssistantTab.today) const AgentTodayView(),
+              // Debajo de la ficha de una de sus cosas, la lista sigue donde
+              // estaba: al volver se está en la misma fila.
+              if (tab == AssistantTab.today || tab == AssistantTab.item)
+                AgentTodayView(open: tab == AssistantTab.item),
               if (tab == AssistantTab.settings)
                 AIAssistantSettingsView(onOpenChats: _openChats),
+              if (tab == AssistantTab.handoff) const TodayHandoffPage(),
               if (tab == AssistantTab.chats)
                 ChatReviewView(
                   place: _place,

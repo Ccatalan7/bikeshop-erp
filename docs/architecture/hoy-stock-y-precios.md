@@ -20,12 +20,30 @@ tokens posible». Migración `20261216150000`; pgTAP
 **La lista se calcula al leerla, con reglas.** `agent_today_v1()` no llama a
 ningún modelo. Lo que aporta Claude es lo que ya leyó en los chats.
 
-**Cuándo se lee (R-152, 2026-12-20).** El número y la lista comparten
-`AgentTodayController`. Las acciones locales de taller, caja, bodega,
-manual y banco se agrupan durante 900 ms. El primer aviso remoto fija un
-desfase de 0 a 10 s. Los siguientes no mueven el plazo. Dos lecturas por
-aviso remoto se separan al menos un minuto con lista o cinco con sólo el
-número. Cualquier lectura absorbe los avisos que ya llegaron. `nextAgentTodayRead` calcula el
+**Cuándo se lee (R-152, 2026-12-20; dos velocidades desde el 2026-12-29).** El
+número y la lista comparten `AgentTodayController`. Las acciones locales de
+taller, caja, bodega, manual y banco se agrupan durante 900 ms. Los avisos de
+otros equipos van a dos velocidades (`AgentTodaySignal`):
+
+- **`soon`, lo que saca o pone una fila** (`_soonTables`: un trabajo, un pago, una
+  tarea, un repuesto, lo que Claude leyó, un mensaje nuevo o uno que no
+  llegó): desfase de 0 a 2 s y cinco segundos entre lecturas con la lista a la
+  vista, treinta con sólo el número. Más de veinte en cinco minutos es una carga
+  masiva y se lee cada medio minuto.
+- **`mark`, alguien abrió una fila o decidió algo de ella** (`agent_today_marks`): no
+  se lee la lista. `agent_today_marks_v1` contesta en 4 ms quién tiene cada fila y si
+  hubo una decisión desde la última lectura; sólo entonces se relee
+  (`20261231010000`). La lista entera cuesta 0,7 s de la base, y la ficha que pasa de
+  una cosa a la siguiente abre diez en dos minutos.
+- **`regular`, lo demás** (catálogo, facturas, clientes): desfase de 0 a 10 s y un
+  minuto entre lecturas con lista, cinco con sólo el número.
+
+El primer aviso de cada clase fija su plazo y los siguientes no lo mueven. Que un
+WhatsApp quede «enviado», «entregado» o «leído» no relee: eran la mitad de los
+avisos del chat. Una tabla que cambia la lista y no avisa deja al otro equipo
+mostrando lo que ya se hizo: ocho estaban así (`20261231004000`), y
+`table_changes_broadcast_contract_test.dart` revisa que toda la que se escucha avise.
+Cualquier lectura absorbe los avisos que ya llegaron. `nextAgentTodayRead` calcula el
 próximo cambio conocido, incluida la medianoche de Chile. Los minutos en
 pantalla se actualizan localmente. Para cambios sin aviso ni fecha visible
 queda una lectura de respaldo cada 15 minutos de uso. Tras cinco minutos sin
@@ -69,15 +87,20 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   después no calza.
 - **«No corresponde» sobre algo leído en un chat** lo descarta también en «Claude
   en los chats»; «Deshacer» lo devuelve en las dos.
-- **El orden** es por partes del día: `first` (no espera), `pickup` (retiros,
-  por la hora en que dijeron que vienen), `workshop`, `calm` y `coming`.
+- **El orden de siempre** es por partes del día: `first` (no espera), `pickup` (retiros,
+  por la hora en que dijeron que vienen), `workshop`, `calm` y `coming`, con un número
+  fijo por tipo. Quien ya la ve por peso tiene el de «Qué pesa», más abajo.
   `agent_today_rhythm_internal` mide en 120 días hasta qué hora casi no llega
   nadie y a qué hora se retira más, separando el sábado.
 - **Una pregunta sin respuesta** (`agent_today_chats_internal`) se mira en
   todos los canales. Un aviso automático no contesta; un «gracias» no es
   pregunta; lo que Claude contestó solo sí cuenta, salvo que le falte una parte
   para el equipo (`owes`, `20261223280000`) o que haya
-  prometido que el equipo respondería.
+  prometido que el equipo respondería. En el chat de «Mi cuenta» sólo el primer
+  mensaje lleva escrito de quién es (la seguridad de la tabla no deja que quien
+  escribe lo diga): se sabe por quién lo escribió, y el cliente es el dueño de la
+  cuenta (`20261231006000`). Hasta el 2026-12-29 «Hoy» no lo hacía: una pregunta
+  contestada a los seis minutos siguió dos días a la vista y la siguiente no salió.
 - **«Transferir» exige prueba en el chat:** el proveedor pidió ese total exacto
   y después no salió ningún comprobante. La primera versión, que sólo miraba si
   el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
@@ -92,20 +115,126 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   manda: lo que vence en cinco días y lo que venció sin que aparezca pagado. Una
   fila abierta no se da por hecha: sale cuando el pago aparece en el libro o
   alguien dice de dónde salió (`docs/architecture/cash-ahead-contract.md`).
+- **Lo que la próxima cartola va a contestar no se pregunta** (`20261231020000`). El dueño,
+  2026-12-29: «va acumulando muchas cosas que hay que saldarlas manualmente día a día, pero yo no
+  tengo tiempo para hacer eso». Un sueldo, el IVA, el arriendo o lo anotado se paga por
+  transferencia y el ERP recién lo ve cuando llega la cartola. `bill_statement_says_internal`
+  decide:
+
+  | Cuándo | Qué pasa |
+  |---|---|
+  | Hasta tres días después de vencer | Se recuerda, como siempre |
+  | Después, si la última cartola no lo cubre | Espera: sale de `items` y del número, y va en `waiting` {`n`, `total`, `through`, `items`}. Se puede contestar a mano |
+  | La cartola lo cubre y no está | Vuelve a «No espera» como `bill_due`, con `bill.missing` (hasta qué día se miró): ya no es una duda, falta pagarlo |
+  | Más de 35 días sin cartola | Se pregunta todo igual: un correo que dejó de llegar no esconde un sueldo |
+
+  Hasta dónde se mira sale de lo que pasó, no de una regla general. Un sueldo y lo mensual salen a
+  lo más cinco días después de vencer: si no están, algo falló y se dice hasta que alguien
+  conteste. El IVA y lo que alguien anotó se pagan juntos y más tarde: se miran doce días y se
+  preguntan tres por cada cartola que llega. Una semana de sueldos que nadie guardó se sigue
+  preguntando, porque la cartola no tiene con qué calzarla. Lo que se va a esperar queda como
+  `moved`, no como hecho. Interruptor: `company_settings.agent_today_statement_mode`. Prueba:
+  `supabase/tests/what_the_statement_will_answer_waits.sql`.
 - **El mes que cerró** (`agent_today_month_internal`, `20261218013000`) también es
   para quien manda: cuánto quedó y cuánto el anterior, hasta veinte días. Abrirlo lo
   saca de la lista (`docs/architecture/month-review-contract.md`).
 
-**Tres tablas**, sin acceso directo desde la app y fuera del respaldo:
+**Qué pesa (2026-12-29, `20261231000000` y `20261231002000`).** El dueño: «qué tan
+gravitante es realmente todo lo que dice que hay por hacer. De qué forma prioriza o
+pondera las cosas». El orden por tipo casi no le ganaba al azar.
+
+- **Puntos por razón, sin modelo** (`agent_today_points_internal`). Primero, un compromiso
+  que se queda sin tiempo: su hora menos lo que falta de trabajo. Después, quién espera y
+  desde cuándo, si se le prometió, si ya pagó, si es un reclamo, cuántos trabajos detiene y
+  si vence. La plata sólo desempata, hasta cuatro puntos (`20261231008000`): una cuenta
+  grande que mañana cuesta lo mismo no va arriba, y con doce acertaba igual. Las razones
+  (`weight.why`, hasta tres) salen de los mismos puntos; el número ordena y no se muestra.
+  Se probó también ordenar por la plata que se arriesga al esperar un día (acertaba parecido
+  y dejaba más abajo a quien esperaba respuesta) y reservarle un lugar a la pregunta que más
+  espera (no subía ninguna que valiera la pena: eran vencidas o de cinco días).
+- **Qué pide un mensaje** (`agent_today_asks_internal`): «impeque», «voy en camino» y el
+  saludo automático del WhatsApp de una empresa no son una persona esperando, y desde
+  `20261231006000` la misma regla decide si el mensaje sale en la lista. «Estará lista la
+  bici», sin signo, pregunta. «Aprobado» no, pero hay que hacer algo: queda a la vista si
+  Claude no lo alcanzó a leer. Donde Claude no lee el chat (la web, Instagram, Messenger),
+  «nos vemos en un rato» tampoco queda esperando.
+- **Qué preguntó y desde cuándo** (`agent_today_asked_internal`, `20261231012000`). De todo lo
+  que escribió desde que le contestó una persona manda la pregunta más clara: una foto o un
+  «voy» de después no la tapan, y volver a preguntar no hace que recién empiece a esperar. Una
+  marca vale igual hasta el último mensaje. Con el último mandando, la fila de una de cada ocho
+  preguntas mostraba otra cosa, y las de verdad estaban entre las cinco el 72 % del tiempo en
+  vez del 81 %. Un examen anterior no lo vio porque leía el primer mensaje del tramo.
+- **«¿Están abiertos hoy?» de ayer ya no sirve contestarla** (`agent_today_asks_past_internal`),
+  y sólo ésa: vence con el día por el que pregunta («¿abren el sábado?», el domingo). Las
+  palabras «hoy» y «a qué hora» solas no la vencen: así se hundía «¿a qué hora voy por la bici?».
+- **La hora de quien viene.** «Paso mañana» se guarda con la jornada entera: sin hora dicha se le
+  espera desde dos horas después de abrir, que es antes que todos los que lo han dicho. Un plazo
+  por día se guarda a las 00:00 y vale hasta que cierra. `weight.why[].by` es hasta cuándo se
+  puede empezar: la hora menos lo que demora un trabajo de ese precio (una, dos o tres horas; es
+  una estimación con pocos trabajos hechos de una vez). `at` va sólo si dijo una hora.
+- **Una cotización que entra sin bici** (`job.without_bike`) no tiene fecha de recepción: espera
+  desde que se anotó. Sale pasada la primera hora y pesa como cualquiera que espera un precio. Hasta
+  el 2026-12-29 no salía nunca.
+- **Lo que nadie toca.** Del cuarto día a la vista en adelante casi nada se hace. Lo que
+  nadie espera baja desde el tercero (`agent_today_shown_internal` cuenta días abiertos; lo
+  que cada semana estrena llave se cuenta por tipo), y una consulta de paso, a los tres
+  días. Lo que se le prometió a alguien, o preguntó quien tiene su bici aquí, no baja nunca.
+  Tampoco una obligación: si puede estar hecha, lo pregunta (`doubt`): una bici pagada hace
+  más de una hora que sigue en «Terminado», o un pago vencido hace días que nadie anotó.
+- **Lo viejo no se hunde callado** (`doubt.what = 'stale'`, `20261231012000`). A veces envejece
+  porque quien la ve no puede resolverla. Si hay alguien esperando o plata de por medio, al cuarto
+  día se pregunta si sigue pendiente: de a una por día y por turno, la primera semana al taller y
+  después a quien manda. Entra a las cinco sólo si no hay cinco cosas más urgentes. No le quita
+  puntería a la lista (37 % contra 37 %). Tocarla parte la cuenta de nuevo.
+- **La lista:** `first` lleva lo que pasa de treinta puntos, y las cinco primeras van con
+  `top`. Los retiros son agenda, por hora. Dos cotizaciones de la misma persona, o dos
+  semanas de sueldo, son una fila con las demás en `same`; dos bicis de la misma persona no
+  se juntan. Lo que se acababa no sale: lo dice el pedido de su proveedor. Lo demás queda
+  detrás de «Ver más».
+- **Lo que nadie hace sale o descansa** (`agent_today_put_away_internal`, `20261231016000`;
+  interruptor propio, `agent_today_quiet_mode = on`). Siete filas de «Con calma» salían todos los
+  días y casi nunca se hicieron. Las tareas antiguas, el mes que cerró y lo que se acaba no salen:
+  tienen su pantalla (Tareas, Resultado del mes, Compras). La caja sale al cerrar, y antes sólo si
+  el último conteo dejó mil pesos o más sin explicar. Mirar el estante y aprobar precios salen tres
+  días y descansan siete mientras nadie las toque; abrirlas o hacerlas parte la cuenta de nuevo. La
+  semana sale el primer día que se abre: es la única de las siete que no está en otra pantalla, así
+  que otro día el asistente la contesta aparte (`assistant_list_today_v1`). Lo que alguien le dejó a
+  otra persona no se esconde. La fila existe igual: el cierre del día y el registro la usan.
+- **A cada quien.** Casi siempre hay una sola persona en el taller, y entonces todo es
+  suyo, sea cual sea su cargo. Con dos oficios marcados a la vez, primero lo del de cada
+  una. Quien manda ve primero lo que sólo decide él; si nunca marca su entrada y otros sí,
+  lo que se hace con las manos le pesa la mitad. Lo que alguien le dejó a otra persona le
+  sube poco: dejársela no la hace urgente, y ya sale en «Para ti». Y mientras esa persona está
+  en el local no ocupa las cinco de los demás; si se fue, vuelve a ser de todos.
+- **Estar agotado no sube una compra** (dueño, 2026-12-29: «no necesariamente todo lo que se
+  acabó es prioritario de comprar»). Qué comprar primero está en «A quién le toca pedido».
+- **`doing`** (`20261231004000`): quién abrió la fila o usó su botón en los últimos quince
+  minutos, sólo para los demás. No la reserva ni cambia su lugar. En la app se pregunta con
+  `AgentTodayController.doingOf`, que sabe lo último sin releer la lista. El nombre es de quien
+  está (`agent_today_person_internal`, que pregunta la regla de todo el ERP,
+  `shop_person_at_internal`): el computador del taller queda con la cuenta de una persona
+  aunque esté otra.
+- **El interruptor** es `company_settings.agent_today_weight_mode`: `off`, `shadow` (sin
+  ajuste; guarda y no cambia la lista), `owner` (la ve por peso sólo quien manda) u `on`.
+  Con las dos últimas la respuesta trae `by_weight` y la app no le pone reglas encima. El
+  asistente contesta en el mismo orden (`agent_today_arranged_internal`).
+- **El examen.** Cada media hora queda, por persona, qué lugar tuvo cada cosa y cuál le daba
+  su peso (`agent_today_photos`). `agent_today_exam_internal(taller, desde, hasta)` dice con
+  cada orden cuántas de las cinco primeras se hicieron ese día y cuántas esperas de más de
+  cuatro horas estaban arriba. Lo primero solo engaña: lo que sale arriba se hace más por
+  estar arriba.
+
+**Cuatro tablas**, sin acceso directo desde la app y fuera del respaldo:
 
 | Tabla | Guarda |
 |---|---|
 | `customer_visits` | Cuándo dijo un cliente que viene, a qué (`pickup`, `dropoff`, `other`) y con qué palabras. Lo anota Claude en la misma lectura del chat (`visitas` en `_shared/chat_review.ts`, `save_chat_review_visits`); la lectura más nueva reemplaza a la anterior |
 | `agent_today_items` | Lo que se mostró cada día y en qué terminó: `done`, `moved` (dejó de tocar sin que se hiciera) o `dismissed` |
-| `agent_today_marks` | Lo que una persona hizo con cada cosa (`agent_today_mark_v1`): la tomó, la dejó para después, dijo que no corresponde o se arrepintió |
+| `agent_today_marks` | Lo que una persona hizo con cada cosa (`agent_today_mark_v1`): la abrió, usó su botón, la dejó para después, dijo que no corresponde o se arrepintió |
+| `agent_today_photos` | El lugar de cada cosa con los dos órdenes, cada media hora y por persona. Se borran a los cuatro meses |
 
 Nada de esto cambia un trabajo, una factura ni el stock: cada botón corre el
-comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
+comando de siempre. Con lo mostrado y lo marcado se mide si la lista sirve: cuántas
 propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
 
 **El asistente lee la misma lista** (`assistant_list_today_v2` conserva la agenda de v1,
@@ -161,7 +290,7 @@ abre, con su calendario (`workshop_open_periods_internal`).
 **La semana que terminó** (`20261217010000`, pgTAP
 `supabase/tests/week_review.sql`): una fila por semana en `week_reviews` —lo
 cobrado, los trabajos que entraron y se entregaron, la web y el Instagram— y,
-desde cada lunes, una en «Hoy» para quien manda.
+el primer día que se abre cada semana, una en «Hoy» para quien manda.
 
 - **Lo normal** es la semana del medio de las ocho anteriores, con cuatro como
   mínimo. Lo que depende de tener abierto se compara por hora abierta
@@ -189,8 +318,8 @@ explica dónde tocar.
 
 **La caja y los fletes** (`20261218008000`, pgTAP
 `supabase/tests/the_cash_is_counted.sql`): `agent_today_cash_internal` trae una
-fila para contar la caja, una vez por semana —desde la mañana del día en que toca,
-y primero desde 45 minutos antes de cerrar (`20261230130000`)— y una por cada flete que el taller pagó
+fila para contar la caja, una vez por semana —desde 45 minutos antes de cerrar
+(`20261230130000`), y antes sólo si quedó descuadrada (`20261231016000`)— y una por cada flete que el taller pagó
 al recibir y nadie anotó. Las reglas están en
 `docs/architecture/cash-count-contract.md`.
 
@@ -295,7 +424,28 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   forma manda sobre el código del nombre: DUST y ZTTO numeran distinto y el «11» de
   una no es el de la otra (`20261220095000`). Sin ficha, el código vale sólo dentro
   de su marca.
-  El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
+- **Lo que no se reemplaza va aparte** (2026-12-29, `20261231200000`, pgTAP
+  `each_part_by_what_it_fits.sql`). Una pieza tapaba la falta de la otra: con una maza
+  sin disco en el estante, la lista decía «hay» y no pedía la de disco, que es la que más
+  se vende. Con qué se separa cada familia está en el wiki de compatibilidad, «Con qué se
+  agrupa lo que se repone» (`paginas/modelo-vinabike.md`). El corte se probó
+  repitiendo las ventas reales con el stock y las compras de cada regla: con la misma plata
+  atiende más ventas y pasa menos de la mitad de los días sin ninguna pieza que calce. Con la
+  regla anterior, gastar más no atendía ninguna venta más.
+  - **En dos gamas**, por precio, sólo lo que se vende de verdad en las dos: el neumático 26
+    de cerro (decisión del dueño) y el disco de 160. En los papeles del cliente va qué pieza
+    es, sin su gama.
+  - **Se probó y quedó junto**: el cambio trasero de 6 y 7 v que sube hasta 28 dientes con el
+    que llega a 34, y los pedales de aluminio por precio. Separarlos no atendía una venta más
+    y dejaba más plata parada. Tampoco se modela que una pieza cubra a otra sólo en un sentido
+    (la válvula de 60 mm sirve donde va la de 48): con lo que se vende hoy no cambia ningún
+    pedido.
+  - **«Para apernar»** en un cambio trasero es directo a la postiza. Se leía «con pata», y la
+    lista pedía el que casi no se vende.
+  - Un grupo sin venta, stock, compra ni línea en el carro no sale en la lista.
+  - Un producto que cambia de grupo se lleva su línea del carro y lo que se pidió de él
+    (`stock_lines_follow_product_internal`, al recalcular). Con la clave vieja la línea no se
+    podía cambiar y lo pedido dejaba de contar.
 - **Desde 2026-12-20** · `20261220120000`. El recálculo de cada taller
   guarda 56 semanas móviles de siete días hasta hoy, en su huso. Para el
   pronóstico cuentan las últimas 52, desde la primera venta del ERP y la
@@ -306,9 +456,10 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   que acrediten que no quedaba ninguna alternativa. Antes del primer saldo se
   conserva la semana. La tasa mensual es la media semanal por 4,345.
 - **Ritmo** · `always` si se usó en seis meses distintos o doce unidades en el
-  año, `sometimes` si en tres meses. El resto es `order`. Lo que eligió una
-  persona manda. A pedido no se propone, salvo para completar el mínimo que puso
-  una persona.
+  año, `sometimes` si en tres meses. El resto se guarda `order` y, desde el
+  2026-12-29, sale como `sometimes`: «a pedido» lo dice sólo una persona, y eso no
+  se propone salvo para completar el mínimo que haya puesto. Un insumo que se mira
+  se propone sólo si es `always`.
 - **Cuánto pedir** · `stock_needs_now_internal` vuelve a descontar las reservas
   y las necesidades de trabajos. Suma lo libre en el estante, en cajas y en
   camino. Cubre el tiempo hasta la compra siguiente más la demora de ese
@@ -326,14 +477,11 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   bicis que llegan al taller sí siguen la temporada; los repuestos, casi nada. Darle más peso
   a lo reciente tampoco cambió el resultado. Se vuelve a probar con dos años de ventas
   propias. La temporada sí mueve cuánto entra, y por ahí el presupuesto del mes.
-- Cada unidad adicional vale la probabilidad de venderla por el margen neto
-  dividido por el costo. El margen es precio / 1,19 menos costo, con piso cero.
-  Sin precio o costo se usa la mediana de las necesidades de su familia, o uno
-  si falta. Se toman hasta 60 unidades con valor de al menos 0,05. Si la
-  primera vale 0,10 o más se propone pedir, por debajo se suma de paso. El orden
-  de «Falta» (`worth`) es otro: el de la primera unidad mirando sólo dos semanas
-  más la demora, para que lo agotado no compita con lo que falta en un mes. Un mínimo descubierto o evento que vence antes de la próxima
-  compra se propone por el mayor de los objetivos, sin sumar dos veces.
+- **Cuáles y cuántas** lo decide la plata: «Primero lo que devuelve la plata», más
+  abajo. El margen es precio / 1,19 menos costo, con piso cero. Sin precio o costo
+  se usa la mediana de las necesidades de su familia, o uno si falta. Un mínimo
+  descubierto o un evento que vence antes de la próxima compra se propone aunque no
+  alcance, por el mayor de los objetivos, sin sumar dos veces.
 - **A ojo** · Si todas las fichas tienen `track_stock = false`, se usa la
   misma revisión del estante que en insumos. Lo visto vale 30 días. Con poco
   o nada y sin reposición pendiente se sugieren tres meses para los habituales.
@@ -368,8 +516,13 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   el mayor ritmo mensual entre año y trimestre y la compra a dos meses bajo
   1,25 meses. Al faltar la opción, o con `on`, rige el pronóstico desde el
   primer recálculo completo. El cron vuelve a calcular al cambiar el día local.
+  `stock_need_groups=before` y un recálculo devuelven la agrupación anterior al
+  2026-12-29 (`stock_need_before_internal`).
 - **Qué pedir** es el producto que más se vendió entre los comprados en el
-  último año y medio, a su último proveedor y a ese costo.
+  último año y medio, a su último proveedor y a ese costo. Si ninguno se compró por el ERP,
+  el que más se vendió, al proveedor de su ficha y al costo de su ficha (2026-12-29): sin eso
+  la lista decía que faltaba y no había a quién pedírselo. En la misma prueba, eso solo bajó
+  los días sin ninguna pieza que calce, con menos plata.
 - **Pedido compartido (2026-12-20)** · `20261220142000` mantiene las cantidades
   elegidas, las exclusiones (cero), las variantes y las fichas agregadas junto
   al cálculo de `stock_needs_v1`. Una necesidad tiene una decisión aunque
@@ -451,6 +604,63 @@ mejores, y nada en la pantalla lo decía. Migración `20261230010000`, pgTAP
   que se puede comprar. La gama de `product_gama_bands_v1` es otra cosa: dice en qué rango de
   precio cae una marca, no qué tan buena es.
 
+### Primero lo que devuelve la plata (2026-12-29)
+
+El dueño: «no necesariamente todo lo que se acabó es prioritario de comprar… todo lo que le
+dé mayor liquidez al negocio, mayor rotación, venta rápida, mayores márgenes y con historial
+de ventas fuerte, hay que darle prioridad». Lo caro que se vende de vez en cuando, «un poco
+menos de prioridad cuando las finanzas no estén tan bien. Pero si financieramente estamos
+mejor, hay que volver a darle prioridad». La lista medía la probabilidad de vender cada unidad
+por su margen, con una vara fija: no miraba cuánto demora en volver la plata ni si este mes
+hay. Migración `20261231202000`; pgTAP `first_what_returns_the_money.sql`.
+
+- **Cuánto vale una unidad** (`stock_need_pays_internal`): lo que devuelve al mes cada peso
+  puesto en ella, por el tiempo que estaría parada. La primera devuelve su margen ÷ costo × lo
+  que se vende al mes; cada una que se agrega, menos. De un paquete se mira entero.
+- **Hasta dónde se pide** (`stock_need_bar_internal`): se ponen las unidades de todas las
+  necesidades en ese orden y se corta donde se acaba la plata de una vuelta de proveedores, 45
+  días: lo que queda del mes y la parte que toca del siguiente
+  ([presupuesto](cash-ahead-contract.md)), por la proporción de las compras del año que se fue
+  en estas cosas. Con poca plata sale entero lo que menos devuelve; con holgura vuelve. Nunca se
+  pide lo que devuelve menos de 4 % al mes. Lo calcula la pasada de cada hora (`stock_need_runs`):
+  así la lista no cambia mientras alguien la mira.
+- **Lo que no alcanza espera, no se borra.** Queda en «Para después», con cuántas, y vuelve solo a
+  «Falta» (`waits`, `topup`). La ficha dice por qué: caro y lento, se vende poco, todavía queda.
+- **Lo que vende pocas veces al año entra.** Quedaba fuera lo vendido en menos de tres meses
+  distintos: con una venta cada cuatro meses, casi la mitad de los años cae ahí por azar. Con stock
+  esas cosas se venden como lo demás, y no eran encargos.
+- **Lo callado** cuenta la mitad después de 30 semanas sin venderse habiendo con qué
+  (`quiet_weeks`), y a las 52 sale solo. Antes de eso el silencio es azar.
+- `worth` es lo que devuelve al mes la primera unidad y ordena la lista, «También lo vende» y al
+  asistente. `loses` sigue siendo la ganancia que se arriesga en dos semanas más la demora: con
+  eso se decide si un pedido espera su campaña.
+- **Volver atrás:** `company_settings.stock_need_rule` = `reach`, sin publicar. Vuelve la vara fija
+  (hasta 60 unidades con valor de 0,05 o más; la primera, 0,10) y el ritmo de tres meses.
+
+**Cómo se probó.** Día por día, cada regla con su propio estante, sus compras y el presupuesto que
+el ERP sabía ese día, con las ventas reales desde diez fechas y con sesenta futuros sorteados, a la
+mitad de la plata, con la normal y con la mitad más. Gana en las tres en ventas atendidas y en
+margen; que la plata vuelva antes sólo se nota cuando hay poca. También si la venta sube o baja un
+cuarto, y si se mueren más cosas.
+
+**Se probó y quedó fuera.** Los métodos para venta esporádica (Croston, SBA, TSB): no le ganan al
+promedio del año, y el último castiga lo callado. Calcular la vara sólo con lo que queda del mes:
+guarda plata para proveedores a los que todavía no les toca y pierde más ventas. La combinación
+exacta en vez de ir de a una unidad: casi no cambia. Falta medir lo que cuesta de mano de obra
+un trabajo sin repuesto.
+
+**De dónde sale.** Leído entero o en la parte que se usa:
+[Turken y otros, 2012](https://ceibs.edu/sites/portal.prod1.dpmgr.ceibs.edu/files/2012%20Book%20Chapter%20Multi-product%20Newsvendor.pdf)
+(con un presupuesto, la última unidad de cada cosa rinde lo mismo por peso; viene de Hadley y
+Whitin, 1963), [Sherbrooke, 1966](https://www.rand.org/pubs/research_memoranda/RM5078.html) (de a una
+unidad, siempre a la que más rinde por peso) y
+[Gaur, Fisher y Raman, 2005](https://questrompublish.bu.edu/ren/seminar/vishal%20gaur/retailit%2020040728.pdf)
+(margen y rotación se miran juntos; el borrador), y
+[Prestwich y otros, 2013](https://arxiv.org/pdf/1307.6102v1) para la venta esporádica. Sólo el resumen o la
+primera página: [Federgruen y Groenevelt, 1986](https://business.columbia.edu/sites/default/files-efs/pubfiles/4071/federgruen_greedy_procedure.pdf),
+[Fox, 1966](https://www.rand.org/pubs/papers/P3288-1.html) y
+[Teunter, Syntetos y Babai, 2011](https://ideas.repec.org/a/eee/ejores/v214y2011i3p606-615.html).
+
 ### A quién le toca pedido (2026-12-29)
 
 El dueño: «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí para la
@@ -492,10 +702,52 @@ le había comprado en 46 días.
 Pruebas en `supabase/tests/the_order_presents_itself.sql` y
 `push-notification/stock_order_push_test.ts`.
 
+### El pedido lleva lo que se acabó (2026-12-29)
+
+Cada cosa que falta va en el pedido de su proveedor de siempre. Si a ése le toca en un mes y
+hoy sale uno a otro que también la vende, nadie lo decía: el estante seguía vacío y el flete
+se pagaba igual. Pedir aparte una cosa casi nunca conviene; sumarla al que ya sale, sí. El
+pedido la ofrece en «También lo vende» y una persona la suma. `stock_order_offers_v1`
+(`20261231201000`) dice cuáles, y no cambia ningún pedido.
+
+- **Cuándo.** Falta (`suggest` mayor que cero), nadie la ha decidido y no es un insumo de los
+  que se miran. Con este pedido llegaría al menos tres días antes: cuándo le toca al de
+  siempre más lo que demora, contra hoy más lo que demora éste. En esos días se alcanzaría a
+  vender alguna, con la misma curva de «cuánto pedir» y contando lo que ya viene.
+- **Cuáles.** Las que se le han comprado en 400 días, o que su ficha dice que son de él. Si
+  manda su archivo, sólo si hoy le queda; si contestó que no tenía, no en tres semanas. A
+  AliExpress no se le suma: ahí se compra una publicación ya leída.
+- **Cuántas.** Tan buena y no más cara: todas las que faltan. Más cara: las que pagan la
+  diferencia con lo que se venden. De peor nota: sólo las que tienen al menos una posibilidad
+  en cuatro de hacer falta en la espera, porque no están para reemplazar a la de siempre.
+- **Cuáles no.** Lo que no cumple (nota bajo 3) cuando lo de siempre sí, y lo que es peor y
+  además cuesta más mientras quede alguna.
+- **A cuánto.** Al costo que muestra el carro. Si nunca se le ha comprado es el de la ficha,
+  que puede tener años: va con «≈» y «Por confirmar», y sigue así en el carro.
+- **Dentro del mes.** Se ofrece sólo si cabe en lo que queda para comprar junto con el pedido
+  (`StockOrder.offersWithin`). Quien no ve el presupuesto las ve todas.
+- **Sumarla es moverla.** Sale del pedido del otro, y la pantalla lo avisa. Si se pide una
+  parte, lo que sigue faltando vuelve solo al de siempre. Sacarla de ahí la suelta
+  (`stock_cart_release_v1`): la necesidad queda como la proponía la lista. Guardar un cero
+  sería decidir que no se pide, y la borraba de todos los pedidos por tres semanas.
+
+El orden es el de la lista: primero lo que devuelve la plata antes. `stock_order_offers_mode` = `off`
+lo apaga. Se probó simulando día por día los pedidos con las ventas reales, cada política con su
+propio stock y desde diez fechas distintas: con casi la misma plata se pierden menos ventas, el
+estante pasa menos días vacío y salen menos pedidos. Ofrecer sólo lo que está en cero ayuda
+poco: cuando se acaba, el pedido ya salió.
+
+Límite conocido: lo que viene se cuenta como si llegara a tiempo. Si está atrasado, la oferta
+queda corta, nunca de más.
+
+Pruebas en `supabase/tests/an_order_carries_what_ran_out.sql`,
+`test/unit/stock_offers_test.dart` y `test/widget/stock_offers_test.dart`.
+
 | Tabla | Guarda |
 |---|---|
 | `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, y qué productos la cubren. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`) |
-| `stock_need_choices` | Lo que una persona decidió: siempre, a veces o a pedido, y un mínimo. Manda sobre el cálculo |
+| `stock_need_runs` | Cuándo se calculó, con cuánta plata y desde cuánto se pidió |
+| `stock_need_choices` | Lo que una persona decidió: si se repone o va a pedido, y un mínimo. Manda sobre el cálculo |
 | `stock_supplier_cycles` | Ciclo, demora, quién y cuándo por taller y proveedor |
 | `stock_events` | Día, ventana de ventas, repetición anual, fuente, responsable y descarte. El equipo anota, corrige y descarta. El asistente sólo prepara una propuesta que se guarda con confirmación y relectura |
 | `stock_need_checks` | Lo que alguien vio en el estante |

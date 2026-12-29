@@ -13,6 +13,7 @@ import 'package:vinabike_erp/shared/services/form_drafts/form_draft_store.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/fake_change_history_service.dart';
 import '../support/fake_supplier_box_service.dart';
 import '../support/fake_supplier_dues_gateway.dart';
 import '../support/frame_capture.dart';
@@ -479,6 +480,46 @@ void main() {
     expect(save, findsNothing);
     await press(tester, find.byKey(const ValueKey('box-purchase')));
     expect(purchaseOpened, 'compra-9');
+  });
+
+  testWidgets('dice quién la ingresó, recién y después', (tester) async {
+    final history = FakeChangeHistoryService(changes: {
+      FakeSupplierBoxService.first: changesFrom([
+        changeMap('received', now, actor: personActor('Beto Ejemplo')),
+        changeMap('shipment', now.subtract(const Duration(days: 1)),
+            what: 'delivered', actor: {'kind': 'supplier', 'source': 'mail'}),
+      ]),
+    });
+    FakeChangeHistoryService.use(history, addTearDown);
+    await pump(tester);
+    expect(history.asked, isEmpty, reason: 'la que no ha entrado no pregunta');
+    for (final id in ['l1', 'l2', 'l3']) {
+      await press(tester, mark(id));
+    }
+    await press(tester, choose('l3'));
+    await press(tester, find.text('Es éste'));
+    await write(tester, number, '7');
+    await press(tester, save);
+    expect(find.text('Ingresada'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Ingresada, Beto,')), findsOneWidget);
+    await captureFrame('caja-ingresada-por');
+
+    service.box1 = SupplierBox(
+      id: FakeSupplierBoxService.first,
+      supplier: 'Repuestos Uno',
+      orderedAt: DateTime.utc(2026, 12, 10, 18),
+      total: 43316,
+      isReady: true,
+      purchaseId: 'compra-9',
+    );
+    await pump(tester, size: const Size(412, 860));
+    expect(find.text('Ya está ingresada'), findsOneWidget);
+    await press(
+      tester,
+      find.bySemanticsLabel(RegExp('^Ingresada, Beto,')),
+    );
+    expect(find.text('Beto'), findsOneWidget);
+    await captureFrame('caja-ya-ingresada-por');
   });
 
   testWidgets('un pedido sin detalle abre el formulario con su proveedor',

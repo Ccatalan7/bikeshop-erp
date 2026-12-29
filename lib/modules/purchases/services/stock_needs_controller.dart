@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
 import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
+import '../models/stock_offer.dart';
 import '../models/supplier_due.dart';
 import '../models/supplier_due_copy.dart';
 import 'stock_needs_service.dart';
@@ -77,6 +79,7 @@ class StockOrder {
     required this.extras,
     this.jobs = const [],
     this.added = const [],
+    this.offers = const [],
     this.chatId,
     this.noTax = false,
   });
@@ -101,6 +104,17 @@ class StockOrder {
   /// Una ficha añadida por su cuenta o una publicación no se funden
   /// con otra línea que cubra la misma necesidad.
   final List<StockCartLine> added;
+
+  /// Lo que falta, va en el pedido de otro y éste también lo vende. No es parte
+  /// del pedido hasta que alguien lo suma.
+  final List<StockOrderOffer> offers;
+
+  /// Las que caben en lo que queda del mes junto con este pedido. A quien no ve
+  /// el presupuesto se le ofrecen todas.
+  List<StockOrderOffer> offersWithin(PurchaseMonth? month) => [
+        for (final entry in offers)
+          if (month?.fits((payable + paid(entry.net)).round()) ?? true) entry,
+      ];
 
   bool get hasTotal =>
       lines.every((l) => l.net > 0) &&
@@ -231,6 +245,7 @@ class StockNeedsController extends ChangeNotifier {
   final JobPartsService _parts;
 
   StockNeeds? _needs;
+  List<StockOffer> _offers = const [];
   Object? _error;
   bool _disposed = false;
   Future<void>? _loading;
@@ -243,6 +258,7 @@ class StockNeedsController extends ChangeNotifier {
   final Map<String, Future<bool>> _writing = {};
   final List<String> _notices = [];
   int _readId = 0;
+  int _offersId = 0;
   int _forecastRevision = 0;
   // Una señal del carro actualiza cantidades sin volver a pedir la curva
   // de la fila abierta. El stock, la demanda o una lectura explícita sí.
@@ -456,6 +472,7 @@ class StockNeedsController extends ChangeNotifier {
   List<StockNeed>? get needs => _needs?.needs;
 
   bool get forecastEnabled => _needs?.forecastEnabled ?? false;
+  double? get tightMoney => _needs?.tightMoney;
 
   Future<StockForecast> detail(String key) => _service.detail(key);
   Future<StockEvents> events() => _service.events();
@@ -497,6 +514,8 @@ class StockNeedsController extends ChangeNotifier {
   Future<void> _read({bool cartSignal = false}) async {
     final read = ++_readId;
     final version = _localVersion;
+    // Lo que alguien decide en el carro no cambia qué conviene: se filtra aquí.
+    if (!cartSignal) unawaited(_readOffers());
     try {
       final parts = _parts.load();
       final data = await _service.load();
@@ -530,6 +549,91 @@ class StockNeedsController extends ChangeNotifier {
     _notify();
   }
 
+  /// Es una ayuda: la lista no la espera, y si no carga el pedido sigue igual.
+  Future<void> _readOffers() async {
+    final read = ++_offersId;
+    try {
+      final offers = await _service.offers();
+      if (_disposed || _offersId != read) return;
+      _offers = offers;
+      _notify();
+    } catch (error) {
+      debugPrint('[StockNeeds] offers not loaded: $error');
+    }
+  }
+
+  /// Lo que se le puede sumar al pedido de ese proveedor. Lo que alguien ya
+  /// decidió, o ya no falta, no se ofrece.
+  List<StockOrderOffer> _offersOf(String supplierId) => [
+        for (final offer in _offers)
+          if (offer.buy.supplierId == supplierId)
+            if (needFor(offer.needKey) case final need?
+                when needLine(need) == null &&
+                    quantityOf(need) > 0 &&
+                    buyOf(need)?.supplierId != supplierId)
+              StockOrderOffer(need: need, offer: offer),
+      ];
+
+  /// Lo que falta pasa a este pedido, con el producto y la cantidad ofrecidos, y
+  /// sale del suyo.
+  Future<void> take(StockOrderOffer entry) async {
+    final saved =
+        await _changeNeed(entry.need, entry.offer.buy, entry.offer.units);
+    if (_disposed || !saved) return;
+    if (entry.offer.usualSupplier case final name?) {
+      _notices.add('Sale del pedido a $name');
+      _notify();
+    }
+  }
+
+  /// Un cambio hecho desde el pedido de un proveedor. Sacar de ahí lo que era de
+  /// otro lo devuelve al suyo: sigue faltando.
+  Future<bool> editInOrder(StockCartLine line, int quantity) async {
+    final need =
+        quantity == 0 && line.kind == 'need' ? needFor(line.needKey) : null;
+    final usual = need?.buy;
+    if (need == null ||
+        need.suggest <= 0 ||
+        usual?.supplierId == null ||
+        usual!.supplierId == line.supplierId) {
+      return editLine(line, quantity);
+    }
+    // Una cantidad que todavía se guarda va primero: después se suelta.
+    await _writing[line.key];
+    final saved = _cart[line.key];
+    if (_disposed || saved == null || _writing.containsKey(line.key)) {
+      return false;
+    }
+    _pending[line.key] = saved.edit(units: 0);
+    final released = _writing[line.key] = _release(saved, usual.supplier);
+    _notify();
+    return released;
+  }
+
+  Future<bool> _release(StockCartLine line, String? supplier) async {
+    try {
+      final result = await _service.releaseCart(line);
+      _localVersion++;
+      if (result.ok) {
+        _cart.remove(line.key);
+        if (supplier != null) _notices.add('Vuelve al pedido a $supplier');
+      } else {
+        if (result.line case final seen?) _cart[line.key] = seen;
+        _notices.add('La línea ya cambió');
+      }
+      unawaited(load());
+      return result.ok;
+    } catch (error) {
+      debugPrint('[StockCart] release failed: $error');
+      _notices.add('No se guardó el cambio');
+      return false;
+    } finally {
+      _pending.remove(line.key);
+      _writing.remove(line.key);
+      _notify();
+    }
+  }
+
   StockNeedBuy? buyOf(StockNeed need) {
     final line = needLine(need);
     if (line == null) return need.buy;
@@ -546,10 +650,10 @@ class StockNeedsController extends ChangeNotifier {
     final buy = product.asBuy;
     if (buy == null) return;
     final qty = quantityOf(need);
-    _changeNeed(need, buy, qty > 0 ? qty : _proposed(need));
+    unawaited(_changeNeed(need, buy, qty > 0 ? qty : _proposed(need)));
   }
 
-  void _changeNeed(StockNeed need, StockNeedBuy? buy, int quantity) {
+  Future<bool> _changeNeed(StockNeed need, StockNeedBuy? buy, int quantity) {
     final change = StockCartLine(
         kind: 'need',
         quantity: quantity,
@@ -558,7 +662,7 @@ class StockNeedsController extends ChangeNotifier {
         productId: buy?.productId == '' ? null : buy?.productId,
         buy: buy,
         revision: needLine(need)?.revision ?? 0);
-    unawaited(editLine(change, quantity));
+    return editLine(change, quantity);
   }
 
   /// Si ya se eligió una publicación o una ficha aparte, su cantidad
@@ -587,7 +691,7 @@ class StockNeedsController extends ChangeNotifier {
           : 1;
 
   void setQuantity(StockNeed need, int quantity) =>
-      _changeNeed(need, buyOf(need), quantity);
+      unawaited(_changeNeed(need, buyOf(need), quantity));
 
   /// Entra al pedido con lo que conviene, o sale.
   void toggle(StockNeed need) =>
@@ -641,6 +745,8 @@ class StockNeedsController extends ChangeNotifier {
       if (quantityOf(need) <= 0 && need.topup <= 0 && need.suggest <= 0) {
         continue;
       }
+      // Lo que espera por plata no se ofrece para sumar de paso.
+      if (quantityOf(need) <= 0 && need.waits) continue;
       bySupplier.putIfAbsent(supplierId, () => []).add(need);
     }
     StockOrderLine line(StockNeed need, int quantity) => StockOrderLine(
@@ -677,6 +783,7 @@ class StockNeedsController extends ChangeNotifier {
           noTax: supplier(supplierId)?.noTax ?? false,
           jobs: jobLines[supplierId] ?? const [],
           added: additions[supplierId] ?? const [],
+          offers: _offersOf(supplierId),
           lines: [
             for (final need in bySupplier[supplierId] ?? const <StockNeed>[])
               if (quantityOf(need) > 0) line(need, quantityOf(need)),
@@ -734,8 +841,8 @@ class StockNeedsController extends ChangeNotifier {
     return null;
   }
 
-  /// Siempre, a veces o a pedido, y su mínimo. Devuelve el error si no se
-  /// guardó.
+  /// Si se repone o se compra a pedido, y su mínimo. Devuelve el error si no
+  /// se guardó.
   Future<Object?> decide(
     StockNeed need, {
     required StockRhythm? rhythm,

@@ -228,9 +228,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.buyOf(controller.needs!.first)!.productId, 'otra');
 
-    await tester.tap(find.text('A pedido').last);
+    await tester.tap(find.text('A pedido'));
     await tester.pumpAndSettle();
     expect(service.commands.last, 'decide camara:27.5:auto order null');
+    // De vuelta manda el cálculo, no un «siempre» puesto a mano.
+    await tester.tap(find.text('Se repone'));
+    await tester.pumpAndSettle();
+    expect(service.commands.last, 'decide camara:27.5:auto null null');
   });
 
   testWidgets('lo pedido se ve y se puede sacar si no viene', (tester) async {
@@ -341,7 +345,8 @@ void main() {
     expect(find.byKey(const ValueKey('stock-count-field')), findsNothing);
   });
 
-  testWidgets('buscar mira en las tres pestañas', (tester) async {
+  testWidgets('buscar mira en toda la lista, también en lo cerrado',
+      (tester) async {
     await pump(tester);
     await tester.enterText(
         find.byKey(const ValueKey('stock-needs-search')), 'cadena');

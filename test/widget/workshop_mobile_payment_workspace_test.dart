@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/workshop_mobile_payment_workspace.dart';
 import 'package:vinabike_erp/modules/sales/models/sales_models.dart';
+import 'package:vinabike_erp/shared/services/new_screens.dart';
 
 void main() {
   final invoice = Invoice(
@@ -57,10 +58,21 @@ void main() {
 
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
+    NewScreens.showsNew = false;
   });
 
   tearDown(() {
+    NewScreens.showsNew = true;
     TestWidgetsFlutterBinding.instance.platformDispatcher.clearAllTestValues();
+  });
+
+  testWidgets('its title goes with the screen it carries', (tester) async {
+    NewScreens.showsNew = true;
+    await pumpWorkspace(tester, size: const Size(384, 824), onBack: () {});
+    await tester.pump();
+
+    expect(find.text('Cobrar'), findsOneWidget);
+    expect(find.text('Registrar abono'), findsNothing);
   });
 
   testWidgets('stays usable across the required responsive width matrix',

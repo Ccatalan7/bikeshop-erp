@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../../shared/services/aliexpress_listing.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/vb_button.dart';
+import '../../accounting/models/purchase_month.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
@@ -19,6 +22,7 @@ import '../models/ali_sale.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
+import '../models/stock_offer.dart';
 import '../services/ali_account_service.dart';
 import '../services/ali_purchase_tabs.dart';
 import '../services/stock_needs_controller.dart';
@@ -27,6 +31,7 @@ import 'ali_coupon_box.dart';
 import 'ali_purchase_dialog.dart';
 import 'stock_cart_add.dart';
 import 'stock_controls.dart';
+import 'stock_offers.dart';
 import 'stock_order_panel.dart';
 import 'stock_photo.dart';
 
@@ -121,7 +126,21 @@ class StockCartView extends StatelessWidget {
             listenable: ali, builder: (context, _) => _page(context)),
       };
 
-  Widget _page(BuildContext context) {
+  /// Si este pedido cabe en el mes. [builder], para lo demás que mira el mes en
+  /// la misma pantalla.
+  PurchaseBudget _budget(BuildContext context,
+          {Widget Function(BuildContext, Widget, PurchaseMonth?)? builder}) =>
+      PurchaseBudget(
+          amount: order.payable.round(),
+          label: order.noTax ? 'Este pedido' : null,
+          service: cashService,
+          onOpen: () => _openBudget(context),
+          builder: builder);
+
+  Widget _page(BuildContext context) => _budget(context,
+      builder: (context, budget, month) => _body(context, budget, month));
+
+  Widget _body(BuildContext context, Widget budget, PurchaseMonth? month) {
     final scheme = Theme.of(context).colorScheme;
     final hair = VinabikeThemeRoles.of(context).hairline;
     final guides = _guides(context);
@@ -133,7 +152,7 @@ class StockCartView extends StatelessWidget {
         ...all.map((r) => r.line),
         ...order.jobs.map((j) => j.edit)
       ])
-        x.actorId ?? x.actor: x
+        if (_touched(x)) x.actorId ?? x.actor: x
     };
     return Material(
         color: scheme.surface,
@@ -143,7 +162,10 @@ class StockCartView extends StatelessWidget {
           final touch = MediaQuery.sizeOf(context).width < 900;
           final edge = phone ? 12.0 : 24.0;
           final pad = EdgeInsets.symmetric(horizontal: edge);
-          final summary = _summary(context, phone: phone);
+          final summary = _summary(context, phone: phone, budget: budget);
+          final offers = order.isEmpty
+              ? const <StockOrderOffer>[]
+              : order.offersWithin(month);
           return Column(children: [
             Container(
                 padding: EdgeInsets.fromLTRB(
@@ -234,7 +256,7 @@ class StockCartView extends StatelessWidget {
                                     ? _money(order.paid(j.net))
                                     : '—')),
                         ],
-                        for (final group in [carry, over])
+                        for (final group in [carry, over]) ...[
                           if (group.isNotEmpty) ...[
                             if (group == over)
                               Padding(
@@ -275,8 +297,27 @@ class StockCartView extends StatelessWidget {
                                       wide: wide,
                                       phone: phone,
                                       change: (v) =>
-                                          controller.editLine(r.line, v))),
+                                          controller.editInOrder(r.line, v))),
                           ],
+                          if (group == carry && offers.isNotEmpty) ...[
+                            Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Divider(color: hair, height: 1)),
+                            Padding(
+                                padding: pad,
+                                child: _heading(context, 'También lo vende',
+                                    offers.length)),
+                            Padding(
+                                padding: pad,
+                                child: StockCartOffers(
+                                    entries: offers,
+                                    paid: order.paid,
+                                    onTake: controller.take,
+                                    wide: wide,
+                                    phone: phone,
+                                    closeSpace: _Columns.closeSpace)),
+                          ],
+                        ],
                         if (order.isEmpty)
                           Padding(
                               padding: const EdgeInsets.all(38),
@@ -348,7 +389,7 @@ class StockCartView extends StatelessWidget {
                           onPressed: () => _buy(context))
                     else
                       VbButton(
-                          label: 'Este pedido',
+                          label: order.canOrder ? 'Pedir' : 'Comprar',
                           onPressed: () => _sheet(context)),
                   ])),
           ]);
@@ -425,7 +466,7 @@ class StockCartView extends StatelessWidget {
   /// [sheet]: en el teléfono el cupón y comprar ya están en la pantalla que la
   /// hoja deja debajo.
   Widget _summary(BuildContext context,
-      {required bool phone, bool sheet = false}) {
+      {required bool phone, bool sheet = false, Widget? budget}) {
     final scheme = Theme.of(context).colorScheme;
     final open = _open, sale = _sale;
     final guides = _guides(context);
@@ -462,12 +503,7 @@ class StockCartView extends StatelessWidget {
           _PricesRead(controller: ali)
         else
           const SizedBox(height: 18),
-        if (order.hasTotal)
-          PurchaseBudget(
-              amount: order.payable.round(),
-              label: order.noTax ? 'Este pedido' : null,
-              service: cashService,
-              onOpen: () => _openBudget(context)),
+        if (order.hasTotal) budget ?? _budget(context),
         if (arrives != null)
           Padding(
               padding: const EdgeInsets.only(top: 14),
@@ -678,18 +714,16 @@ class _Row {
     if (n == null || n.perMonth <= 0 || (n.byEye && byEye == null)) {
       return 'Sin contar';
     }
-    final months = byEye ??
-        ((n.have +
-                    n.onSite +
-                    n.coming +
-                    (line.coversNeed ? line.quantity : 0)) /
-                n.perMonth)
-            .clamp(0.0, double.infinity);
-    if (months > 24) return 'Más de 2 años';
-    if (months < 1) return stockLasts(months) ?? '—';
-    if (months == 1) return '1 mes';
-    return '${stockNumber(months)} meses';
+    return stockCovers(
+        byEye ?? stockMonthsWith(n, line.coversNeed ? line.quantity : 0));
   }
+
+  /// A ese proveedor nunca se le ha comprado: el costo es el de la ficha.
+  bool get unsure =>
+      !line.isListing &&
+      offer == null &&
+      line.buy != null &&
+      line.buy!.boughtOn == null;
 }
 
 /// De cuándo son los precios de AliExpress, y volver a leerlos.
@@ -846,7 +880,7 @@ class _CartItem extends StatelessWidget {
         '${line.packSize} por paquete',
     ].join(' · ');
     final cost = row.paid != null
-        ? _money(row.paid!)
+        ? '${row.unsure ? '≈ ' : ''}${_money(row.paid!)}'
         : line.listedTotal != null
             ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
             : 'Sin precio';
@@ -899,15 +933,18 @@ class _CartItem extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                // En el teléfono el nombre es lo único que dice cuál es.
                 Text(row.title,
-                    maxLines: 1,
+                    maxLines: phone ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Row(children: [
-                  _Author(line),
-                  const SizedBox(width: 6),
+                  if (_touched(line)) ...[
+                    _Author(line),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
                       child: Text(phone ? cost : detail,
                           maxLines: 1,
@@ -1014,6 +1051,7 @@ class _CartItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(cost,
+                    semanticsLabel: row.unsure ? '$cost, por confirmar' : null,
                     textAlign: TextAlign.end,
                     style: TextStyle(
                         fontSize: 14,
@@ -1226,6 +1264,10 @@ class _Elsewhere extends StatelessWidget {
   }
 }
 
+/// Si la puso o la cambió una persona. Lo que sigue como lo propuso el programa
+/// no lleva marca: en todas las líneas no diría nada.
+bool _touched(StockCartLine line) => line.revision > 0 && line.actor.isNotEmpty;
+
 String _by(StockCartLine line) {
   if (line.revision == 0) return 'Sugerido';
   return [
@@ -1234,43 +1276,15 @@ String _by(StockCartLine line) {
   ].join(' · ');
 }
 
+/// La marca de quien la cambió, con la fecha al tocarla.
 class _Author extends StatelessWidget {
   const _Author(this.line, {this.size = 18});
   final StockCartLine line;
   final double size;
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final auto = line.revision == 0;
-    final secondary =
-        line.actor.runes.isNotEmpty && line.actor.runes.first.isOdd;
-    final background = auto
-        ? scheme.primary
-        : secondary
-            ? scheme.secondaryContainer
-            : scheme.tertiaryContainer;
-    final foreground = auto
-        ? scheme.onPrimary
-        : secondary
-            ? scheme.onSecondaryContainer
-            : scheme.onTertiaryContainer;
-    return Tooltip(
-        message: _by(line),
-        child: Container(
-            width: size,
-            height: size,
-            alignment: Alignment.center,
-            decoration:
-                BoxDecoration(shape: BoxShape.circle, color: background),
-            child: auto
-                ? Icon(Icons.auto_awesome, size: size * .56, color: foreground)
-                : Text(
-                    line.actor.isEmpty
-                        ? '·'
-                        : line.actor.characters.first.toUpperCase(),
-                    style: TextStyle(
-                        fontSize: size * .52,
-                        fontWeight: FontWeight.w800,
-                        color: foreground))));
-  }
+  Widget build(BuildContext context) => Tooltip(
+      message: _by(line),
+      child: ChangeSign(
+          ChangeActor(kind: ChangeActorKind.person, name: line.actor),
+          size: size));
 }

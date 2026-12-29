@@ -13,6 +13,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_payment.dart';
 import '../services/purchase_service.dart';
+import '../widgets/supplier_advances_to_use.dart';
 
 class PurchasePaymentFormPage extends StatefulWidget {
   final String invoiceId;
@@ -364,6 +365,11 @@ class _PurchasePaymentFormPageState extends State<PurchasePaymentFormPage> {
             ),
           ),
           const SizedBox(height: 16),
+          SupplierAdvancesToUse(
+            supplierId: invoice.supplierId,
+            invoiceId: widget.invoiceId,
+            onUsed: () => _returnToInvoice(refresh: true),
+          ),
           TextFormField(
             controller: _amountController,
             decoration: const InputDecoration(

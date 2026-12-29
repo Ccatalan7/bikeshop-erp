@@ -454,6 +454,7 @@ class _JournalEntryCard extends StatelessWidget {
     'sales_credit_notes': 'Nota de crédito',
     'purchase_invoices': 'Compra',
     'purchase_payments': 'Pago de compra',
+    'supplier_advances': 'Anticipo a proveedor',
     'purchase_credit_notes': 'Nota de crédito de compra',
     'expenses': 'Gasto',
     'expense_payments': 'Pago de gasto',

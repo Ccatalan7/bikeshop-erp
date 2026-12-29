@@ -106,7 +106,8 @@ void main() {
         expect(tester.takeException(), isNull);
         await captureFrame(name);
         if (phone) {
-          await tester.tap(find.text('Este pedido'));
+          // Todo es de AliExpress: el botón dice lo que se hace ahí.
+          await tester.tap(find.text('Comprar'));
           await tester.pumpAndSettle();
         }
         expect(find.text('Abrir en AliExpress'), findsOneWidget);
@@ -424,6 +425,19 @@ void main() {
     ]);
   });
 
+  testWidgets('la inicial va sólo en lo que cambió una persona',
+      (tester) async {
+    await pumpToday(tester);
+    // Todo como lo propuso el programa: ninguna línea lleva marca.
+    expect(find.byTooltip(RegExp('^Leo')), findsNothing);
+    expect(find.byTooltip('Sugerido'), findsNothing);
+    final line = c.orders.firstWhere((o) => o.supplierId == 'ali').lines.first;
+    await c.editInOrder(line.edit, line.edit.quantity + 1);
+    await tester.pumpAndSettle();
+    // La línea y el encabezado, que junta a quienes tocaron el pedido.
+    expect(find.byTooltip(RegExp('^Leo')), findsNWidgets(2));
+  });
+
   testWidgets('en el teléfono el total abre el detalle', (tester) async {
     final spaces = WorkspaceManager();
     addTearDown(spaces.dispose);
@@ -546,6 +560,7 @@ void main() {
               productId: 'p-1',
               name: 'Pieza de prueba',
               supplierId: supplier,
+              boughtOn: DateTime(2026, 11, 3),
               cost: 5000),
           quantity: 2));
       await tester.pumpAndSettle();

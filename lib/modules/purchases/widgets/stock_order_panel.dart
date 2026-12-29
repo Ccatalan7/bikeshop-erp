@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
+import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/models/job_parts.dart' show JobParts;
 import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
+import '../models/stock_offer.dart';
 import '../models/supplier_due_copy.dart';
 import '../services/stock_needs_controller.dart';
 import '../services/supplier_dues_service.dart';
 import 'stock_controls.dart';
+import 'stock_offers.dart';
 
 /// El pedido que se va armando, por proveedor: qué, cuántos y cuánto suma.
 /// Debajo de cada uno va lo que conviene sumar de paso.
@@ -26,6 +29,8 @@ class StockOrderPanel extends StatelessWidget {
     required this.onOrdered,
     this.onOpen,
     this.onAdded,
+    this.onTake,
+    this.month,
     this.showTitle = true,
     this.onChoose,
     this.budget,
@@ -47,6 +52,12 @@ class StockOrderPanel extends StatelessWidget {
   final VoidCallback? onChoose;
   final ValueChanged<String>? onOpen;
   final void Function(StockCartLine, int)? onAdded;
+
+  /// Suma al pedido algo que falta y ese proveedor también vende.
+  final ValueChanged<StockOrderOffer>? onTake;
+
+  /// Lo que queda del mes: lo que no cabe no se ofrece.
+  final PurchaseMonth? month;
 
   /// Si alcanza para este pedido, debajo del título.
   final Widget? budget;
@@ -105,6 +116,13 @@ class StockOrderPanel extends StatelessWidget {
             busy: isBusy(order.supplierId),
             onOpen: onOpen == null ? null : () => onOpen!(order.supplierId),
             onAdded: onAdded,
+            // Con todos los pedidos a la vista, sólo en el que ya sale: lo mismo
+            // lo venden varios.
+            offers: [
+              for (final entry in order.offersWithin(month))
+                if (entry.offer.due) entry,
+            ],
+            onTake: onTake,
             onQuantity: onQuantity,
             onJob: onJob,
             onWrite: () => onWrite(order),
@@ -168,6 +186,8 @@ class StockSupplierOrder extends StatelessWidget {
     required this.onOrdered,
     this.onOpen,
     this.onAdded,
+    this.offers = const [],
+    this.onTake,
     this.inset = 22,
     this.showsExtras = true,
     this.titled = true,
@@ -181,6 +201,10 @@ class StockSupplierOrder extends StatelessWidget {
   final VoidCallback onOrdered;
   final VoidCallback? onOpen;
   final void Function(StockCartLine, int)? onAdded;
+
+  /// Lo que falta y éste también vende, según dónde se mira el pedido.
+  final List<StockOrderOffer> offers;
+  final ValueChanged<StockOrderOffer>? onTake;
 
   /// El margen de los lados.
   final double inset;
@@ -316,6 +340,10 @@ class StockSupplierOrder extends StatelessWidget {
                       ? null
                       : (v) => onAdded!(item, v)),
             ),
+          if (offers.isNotEmpty && onTake != null && order.isNotEmpty) ...[
+            _Part(title: 'También lo vende', count: offers.length),
+            StockOrderOffers(entries: offers, onTake: onTake!, touch: touch),
+          ],
           if (extras.isNotEmpty && order.isNotEmpty)
             const _Part(title: 'Para sumar de paso'),
           for (final line in extras)
@@ -508,7 +536,8 @@ class _OrderLine extends StatelessWidget {
           ConstrainedBox(
             // El ancho del más y menos: los nombres parten de la misma línea.
             constraints: BoxConstraints(
-              minWidth: MediaQuery.sizeOf(context).width < 900 ? 122 : 84,
+              minWidth: StockStepper.widthOf(
+                  touch: MediaQuery.sizeOf(context).width < 900),
             ),
             child: Align(
               alignment: Alignment.centerLeft,

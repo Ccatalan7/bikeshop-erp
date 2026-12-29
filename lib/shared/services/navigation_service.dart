@@ -11,7 +11,6 @@ const List<String> defaultModuleOrder = [
   'chat',
   'storage',
   'workshop',
-  'smart_features',
   'inventory',
   'sales',
   'purchases',

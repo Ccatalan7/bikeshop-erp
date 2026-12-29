@@ -94,6 +94,7 @@ class CashBill {
     required this.on,
     this.estimated = false,
     this.unclear = false,
+    this.missing,
     this.refId,
   });
 
@@ -106,6 +107,9 @@ class CashBill {
 
   /// Venció y no aparece pagado: se pregunta, y no se descuenta.
   final bool unclear;
+
+  /// Hasta qué día llega la cartola que ya lo cubre y no lo trae: falta pagarlo.
+  final DateTime? missing;
 
   /// Lo agregado a mano, la compra, el pedido o la nómina guardada.
   final String? refId;
@@ -145,6 +149,7 @@ class CashBill {
       on: on,
       estimated: raw['estimated'] == true,
       unclear: raw['unclear'] == true,
+      missing: _day(raw['missing']),
       refId: _text(raw['ref']),
     );
   }

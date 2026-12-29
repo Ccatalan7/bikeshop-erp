@@ -132,7 +132,8 @@ nada**, por los mismos caminos que una compra a mano:
   de ahí sale el costo. Al proveedor que no cobra IVA aparte se le registra sin IVA
   (`supplier_no_tax_internal`, `20261228110000`), y la pantalla dice «Total»; si el
   pedido trae su IVA, manda el pedido.
-- **El pago**, con la fecha del banco y por lo que de verdad salió. El movimiento queda
+- **El pago**, con la fecha del banco y por lo que de verdad salió. Si alguien ya anotó esa
+  transferencia, la usa y no toma nada del banco ([hoy-cada-fila.md](hoy-cada-fila.md)). El movimiento queda
   conciliado (`supplier_order_bank_link_internal`, sobre
   `apply_bank_reconciliation_actions_v3`). Lo que se pagó de más queda a favor, y lo de
   menos se descuenta si calza con lo que ese proveedor debía

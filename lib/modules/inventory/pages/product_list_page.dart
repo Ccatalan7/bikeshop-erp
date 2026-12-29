@@ -18,10 +18,13 @@ import '../../../shared/services/supplier_portal_reading.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/barcode_scanner_service.dart';
+import '../../../shared/services/new_screens.dart';
+import '../../../shared/services/screen_opens.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 
 import '../../purchases/services/purchase_service.dart';
 import '../../website/services/website_service.dart';
@@ -45,6 +48,7 @@ import '../widgets/bulk_product_edit_dialog.dart';
 import '../widgets/product_detail_pane.dart';
 import '../widgets/product_detail_sheet.dart';
 import '../widgets/product_list_compact_surface.dart';
+import '../widgets/product_list_header.dart';
 import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
 import 'product_sheet_doubts_page.dart';
@@ -274,6 +278,21 @@ class _ProductListPageState extends State<ProductListPage> {
   int get _totalPages => (_total / CatalogQuery.size).ceil();
   List<Product> get _paginatedProducts => _pager.current?.rows ?? const [];
 
+  /// El encabezado rehecho (`ProductListHeader`, `company_settings.new_screens`).
+  bool _isNew = false;
+  bool _showsFilters = false;
+
+  /// Cuántos filtros hay puestos, sin contar lo que se escribió en el buscador.
+  int get _activeFilterCount => [
+        _selectedCategoryId != null,
+        _selectedSupplierId != null,
+        _selectedBrandId != null,
+        _stockFilter != StockFilter.all,
+        _filterWebPublished || (!_isServicesScope && _filterGoogleMerchant),
+        _showInactive,
+        _isServicesScope && _filterMissingServiceStructuredProfile,
+      ].where((isOn) => isOn).length;
+
   bool get _hasActiveFilters =>
       _selectedCategoryId != null ||
       _selectedSupplierId != null ||
@@ -309,6 +328,9 @@ class _ProductListPageState extends State<ProductListPage> {
   @override
   void initState() {
     super.initState();
+    NewScreens.shared.isOn('productos').then((isOn) {
+      if (mounted && isOn) setState(() => _isNew = true);
+    });
     if (_isServicesScope) {
       _visibleColumns = {
         ProductTableColumn.product,
@@ -1139,22 +1161,36 @@ class _ProductListPageState extends State<ProductListPage> {
 
     return Column(
       children: [
-        // 1. Unified Master Header (Title + Search + Actions)
-        _buildUnifiedHeader(theme),
+        if (_isNew && !ResponsiveViewport.usesCompactShell(context)) ...[
+          _buildNewHeader(theme),
+          // Con filtros puestos su línea no se esconde: se ve qué se filtró.
+          if (_showsFilters || _activeFilterCount > 0)
+            _buildControlToolbar(theme),
+          if (!_isMultiSelectMode && _isServicesScope && !widget.embedded)
+            const ServicePricesStrip(),
+          if (!_isMultiSelectMode && !_isServicesScope)
+            const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: ProductDuplicatesStrip()),
+              Expanded(child: ProductSheetDoubtsStrip()),
+            ]),
+        ] else ...[
+          // 1. Unified Master Header (Title + Search + Actions)
+          _buildUnifiedHeader(theme),
 
-        // 2. Control Toolbar (Filters Left | View Options Right)
-        _buildControlToolbar(theme),
+          // 2. Control Toolbar (Filters Left | View Options Right)
+          _buildControlToolbar(theme),
 
-        // 3. Slim Stats Bar
-        if (!_isMultiSelectMode) _buildSlimStatsBar(theme),
+          // 3. Slim Stats Bar
+          if (!_isMultiSelectMode) _buildSlimStatsBar(theme),
 
-        // Fichas repetidas por unir o revisar (R-72).
-        if (!_isMultiSelectMode && !_isServicesScope) ...[
-          const ProductDuplicatesStrip(),
-          const ProductSheetDoubtsStrip(),
+          // Fichas repetidas por unir o revisar (R-72).
+          if (!_isMultiSelectMode && !_isServicesScope) ...[
+            const ProductDuplicatesStrip(),
+            const ProductSheetDoubtsStrip(),
+          ],
+          if (!_isMultiSelectMode && _isServicesScope && !widget.embedded)
+            const ServicePricesStrip(),
         ],
-        if (!_isMultiSelectMode && _isServicesScope && !widget.embedded)
-          const ServicePricesStrip(),
 
         // 4. Bulk Actions (if active)
         if (_isMultiSelectMode) _buildBulkActionsBar(theme),
@@ -1182,6 +1218,101 @@ class _ProductListPageState extends State<ProductListPage> {
       ],
     );
   }
+
+  Widget _buildNewHeader(ThemeData theme) {
+    final summary = _pager.current;
+    final cards = _viewMode == ProductViewMode.cards;
+    void used(String what, VoidCallback run) {
+      ScreenOpens.shared.panel('productos:$what');
+      run();
+    }
+
+    return ProductListHeader(
+      title: _catalogTitle,
+      count: [
+        if (_total != 0) _count.format(_total),
+        if (!_isServicesScope && summary != null && _total != 0)
+          '${jobStepMoney(summary.inventoryCost)} en bodega',
+      ].join(' · '),
+      search: _buildSearchField(theme),
+      filters: _activeFilterCount,
+      showsFilters: _showsFilters || _activeFilterCount > 0,
+      onFilters: _activeFilterCount > 0
+          ? null
+          : () => setState(() => _showsFilters = !_showsFilters),
+      newLabel: widget.catalogScope.newButtonLabel,
+      onNew: _openNewProduct,
+      more: [
+        if (!_isServicesScope) ...[
+          ProductListAction(
+              'Importar un archivo', () => used('importar', _openProductImport),
+              icon: Icons.file_upload_outlined),
+          ProductListAction('Crear varios',
+              () => used('crear-varios', _openBulkCreateWorkspace),
+              icon: Icons.add_box_outlined),
+          ProductListAction('Editar varios',
+              () => used('editar-varios', _openBulkEditWorkspace),
+              icon: Icons.rule_folder_outlined),
+        ],
+        // En la tabla se ordena tocando el nombre de la columna.
+        if (cards)
+          for (final option in ProductSortOption.values)
+            ProductListAction(
+              option.label,
+              () => setState(() {
+                _sortOption = option;
+                _applyFilters();
+              }),
+              isOn: _sortOption == option,
+              startsGroup: option == ProductSortOption.values.first,
+            )
+        else
+          ProductListAction(
+              'Columnas', () => used('columnas', _showColumnCustomizer),
+              icon: Icons.view_column_outlined, startsGroup: true),
+        ProductListAction(
+          'Ver en tarjetas',
+          () => used(
+              'tarjetas',
+              () => setState(() => _viewMode =
+                  cards ? ProductViewMode.table : ProductViewMode.cards)),
+          isOn: cards,
+          startsGroup: cards,
+        ),
+        if (!_isServicesScope)
+          ProductListAction(
+            'Lector de códigos',
+            () => used('lector', () => _setScannerEnabled(!_isScannerEnabled)),
+            isOn: _isScannerEnabled,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField(ThemeData theme) => SizedBox(
+        height: 42,
+        child: TextField(
+          key: const ValueKey('inventory-search-field'),
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: widget.catalogScope.searchHint,
+            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            suffixIcon: _searchTerm.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Limpiar la búsqueda',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () {
+                      _searchController.clear();
+                      _onSearchChanged('');
+                    },
+                  )
+                : null,
+          ),
+        ),
+      );
 
   // Combines Title, Search, and Actions into one cohesive bar
   Widget _buildUnifiedHeader(ThemeData theme) {
@@ -1661,7 +1792,7 @@ class _ProductListPageState extends State<ProductListPage> {
                         ? Colors.white
                         : theme.colorScheme.onSurfaceVariant,
                   ),
-                  child: const Text('ON'),
+                  child: Text(_isScannerEnabled ? 'Lector' : 'Lector apagado'),
                 ),
               ],
             ),
@@ -1835,24 +1966,26 @@ class _ProductListPageState extends State<ProductListPage> {
             ),
           ),
 
-          const SizedBox(width: 16),
+          if (!_isNew) ...[
+            const SizedBox(width: 16),
 
-          // Right: View Controls
-          _buildModernSortButton(theme),
-          const SizedBox(width: 10),
-
-          if (_viewMode == ProductViewMode.table) ...[
-            _buildModernIconButton(
-              theme: theme,
-              icon: Icons.view_column_outlined,
-              label: 'Columnas',
-              onPressed: _showColumnCustomizer,
-            ),
+            // Right: View Controls
+            _buildModernSortButton(theme),
             const SizedBox(width: 10),
-          ],
 
-          // Grid/List Toggle
-          _buildViewModeToggle(theme),
+            if (_viewMode == ProductViewMode.table) ...[
+              _buildModernIconButton(
+                theme: theme,
+                icon: Icons.view_column_outlined,
+                label: 'Columnas',
+                onPressed: _showColumnCustomizer,
+              ),
+              const SizedBox(width: 10),
+            ],
+
+            // Grid/List Toggle
+            _buildViewModeToggle(theme),
+          ],
         ],
       ),
     );
@@ -3650,14 +3783,19 @@ class _ProductListPageState extends State<ProductListPage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                text,
-                textAlign: align,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: isSorted
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
+              // Con letra grande el título se acorta; no empuja a la columna.
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: align,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: isSorted
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               if (isSorted) ...[

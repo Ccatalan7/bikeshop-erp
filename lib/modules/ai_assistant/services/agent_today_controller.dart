@@ -1,22 +1,27 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../../shared/services/app_activity.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
+import '../../../shared/services/device_identity.dart';
 import '../../accounting/bank_reconciliation/services/bank_review_client.dart';
 import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
+import '../../bikeshop/services/job_glance_service.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../../bikeshop/services/quick_review_service.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
 import '../../inventory/services/stock_count_service.dart';
 import '../../purchases/models/stock_need.dart' show StockSeen;
 import '../../purchases/services/supplier_box_service.dart';
+import '../../tasks/models/today_turn.dart';
 import '../models/agent_today.dart';
 import 'agent_today_schedule.dart';
 import 'agent_today_service.dart';
+import 'agent_today_sheet.dart';
 
 /// «Hoy», una sola vez para toda la app: el número del ícono en la barra y la
 /// lista del Asistente IA salen de la misma lectura.
@@ -60,10 +65,29 @@ class AgentTodayController extends ChangeNotifier {
     BankReviewClient.changes,
   ]);
 
+  /// La cosa abierta en su ficha. Vive aquí: el panel se desmonta al abrir un
+  /// chat, y al volver se está en la misma.
+  late final AgentTodaySheet sheet = AgentTodaySheet(now: _now)
+    ..addListener(notifyListeners);
+
   static const _safety = Duration(minutes: 15);
   static const _iconAge = Duration(minutes: 5);
   static const _listAge = Duration(seconds: 15);
   static const _remoteList = Duration(minutes: 1);
+
+  /// Lo que hizo otra persona se ve en segundos; el resto espera su minuto. Son
+  /// unas trece lecturas por hora con la lista abierta, contra diez cuando todo
+  /// esperaba un minuto (simulado con los avisos de cuatro días, 2026-12-29).
+  static const _soonList = Duration(seconds: 5);
+  static const _soonIcon = Duration(seconds: 30);
+
+  /// Una tanda más larga que cualquier rato de trabajo (el máximo medido son
+  /// dieciséis en cinco minutos) es una carga masiva: se relee cada medio
+  /// minuto hasta que pase.
+  static const _burstWindow = Duration(minutes: 5);
+  static const _burst = 20;
+  static const _burstPace = Duration(seconds: 30);
+  static const _openedAgain = Duration(minutes: 10);
   static const _localDelay = Duration(milliseconds: 900);
 
   AgentToday? _today;
@@ -90,7 +114,18 @@ class AgentTodayController extends ChangeNotifier {
   AppLifecycleListener? _lifecycle;
   DateTime? _due;
   DateTime? _remoteReady;
+  DateTime? _soonReady;
   DateTime? _lastRemote;
+  final List<DateTime> _remoteReads = [];
+  final Map<String, DateTime> _openedAt = {};
+
+  /// Cuándo toca preguntar quién tiene qué ([AgentTodaySignal.mark]).
+  DateTime? _marksReady;
+  bool _askingMarks = false;
+
+  /// Lo último que se supo de quién tiene cada fila. Nulo: vale lo que trajo
+  /// la lista.
+  Map<String, AgentTodayDoing>? _doing;
   bool _refreshPending = false;
   int _generation = 0;
   Timer? _timer;
@@ -113,7 +148,19 @@ class AgentTodayController extends ChangeNotifier {
   Object? get loadError => today == null ? _loadError : null;
 
   /// Lo que no espera: el número del ícono.
-  int get urgentCount => today?.urgent ?? 0;
+  int get urgentCount {
+    final today = this.today;
+    if (today == null) return 0;
+    // Lo que tiene un compañero que está en el taller no le suma a quien mira.
+    final others = {
+      for (final other
+          in TodayTurn.of(today, phone: DeviceIdentity.isPhone, now: _now())
+              .others)
+        for (final card in other.cards)
+          if (card.group == AgentTodayGroup.first) card.key,
+    };
+    return today.urgent - others.length;
+  }
 
   bool isBusy(String key) => _busy.contains(key);
 
@@ -222,10 +269,17 @@ class AgentTodayController extends ChangeNotifier {
       _reviewsFailed = false;
       _loadError = null;
       _welcomeName = null;
+      sheet.clear();
+      JobGlanceService.shared.clear();
       _timer?.cancel();
       _due = null;
       _remoteReady = null;
+      _soonReady = null;
       _lastRemote = null;
+      _remoteReads.clear();
+      _openedAt.clear();
+      _marksReady = null;
+      _doing = null;
       _refreshPending = false;
       _soon?.cancel();
       unawaited(_signals?.cancel());
@@ -246,17 +300,85 @@ class AgentTodayController extends ChangeNotifier {
       refreshSoon();
       return;
     }
-    if (!_observed || _remoteReady != null) return;
-    _remoteReady = _now().add(_localDelay + _remoteJitter());
+    if (!_observed) return;
+    if (signal == AgentTodaySignal.mark) {
+      _marksReady ??= _now().add(_localDelay + _remoteJitter() ~/ 5);
+      if (_loading == null) _schedule();
+      return;
+    }
+    final soon = signal != AgentTodaySignal.regular;
+    if ((soon ? _soonReady : _remoteReady) != null) return;
+    // Los equipos no leen todos en el mismo segundo: hasta dos de desfase en lo
+    // que urge, hasta diez en lo demás.
+    final jitter = _remoteJitter();
+    final ready = _now().add(_localDelay + (soon ? jitter ~/ 5 : jitter));
+    soon ? _soonReady = ready : _remoteReady = ready;
     if (_loading == null) _schedule();
   }
 
+  /// Otro equipo abrió una fila o decidió algo de ella. Leer la lista entera
+  /// para mostrar un nombre costaba lo mismo que un pedido nuevo, y la ficha que
+  /// pasa de una cosa a la siguiente abre diez en dos minutos (20261231010000).
+  Future<void> _readMarks() async {
+    final current = today;
+    _marksReady = null;
+    if (current == null || _askingMarks) return;
+    final generation = _generation;
+    final reads = _reads;
+    var changed = false;
+    _askingMarks = true;
+    try {
+      final marks = await _service.marksSince(current.readAt);
+      if (_disposed || generation != _generation) return;
+      // Si la lista se leyó entretanto, la suya es más nueva.
+      if (reads == _reads) {
+        changed = marks.decided;
+        if (!changed && !mapEquals(_doing, marks.doing)) {
+          _doing = marks.doing;
+          if (_viewers > 0) notifyListeners();
+        }
+      }
+    } catch (error) {
+      // Una base anterior no lo contesta: la lista entera también lo dice.
+      debugPrint('[AgentToday] marks failed: $error');
+      changed = true;
+    } finally {
+      _askingMarks = false;
+    }
+    if (_disposed || generation != _generation) return;
+    if (changed) _remoteChanged(AgentTodaySignal.soon);
+    if (_loading == null) _schedule();
+  }
+
+  /// Quién más tiene abierta la fila ahora. Se va sola a los quince minutos.
+  AgentTodayDoing? doingOf(AgentTodayItem item) {
+    final doing = switch (_doing) {
+      null => item.doing,
+      final latest => latest[item.key],
+    };
+    return doing != null && doing.isOn(_now()) ? doing : null;
+  }
+
   DateTime? get _remoteDue {
-    final ready = _remoteReady;
     final last = _lastRemote;
-    if (ready == null || last == null) return ready;
-    final floor = last.add(_viewers > 0 ? _remoteList : _iconAge);
-    return ready.isAfter(floor) ? ready : floor;
+    DateTime? after(DateTime? ready, Duration gap) {
+      if (ready == null || last == null) return ready;
+      final floor = last.add(gap);
+      return ready.isAfter(floor) ? ready : floor;
+    }
+
+    final listed = _viewers > 0;
+    final soon = after(
+        _soonReady, _isBurst ? _burstPace : (listed ? _soonList : _soonIcon));
+    final rest = after(_remoteReady, listed ? _remoteList : _iconAge);
+    if (soon == null || rest == null) return soon ?? rest;
+    return soon.isBefore(rest) ? soon : rest;
+  }
+
+  bool get _isBurst {
+    final from = _now().subtract(_burstWindow);
+    _remoteReads.removeWhere((at) => at.isBefore(from));
+    return _remoteReads.length >= _burst;
   }
 
   void _onLifecycle(AppLifecycleState state) {
@@ -305,6 +427,11 @@ class AgentTodayController extends ChangeNotifier {
     if (remote != null && remote.isBefore(_due!)) {
       delay = remote.difference(now);
     }
+    final marks = _askingMarks ? null : _marksReady;
+    if (marks != null) {
+      final wait = marks.difference(now);
+      if (wait < delay) delay = wait;
+    }
     final untilIdle = AppActivity.idleAfter - _activity.idleFor;
     if (untilIdle < delay) delay = untilIdle;
     if (_viewers > 0) {
@@ -321,8 +448,11 @@ class AgentTodayController extends ChangeNotifier {
       } else if (remote != null && !at.isBefore(remote)) {
         if (_loading == null) {
           _lastRemote = at;
+          _remoteReads.add(at);
           _request();
         }
+      } else if (marks != null && !at.isBefore(marks)) {
+        unawaited(_readMarks());
       } else {
         if (_viewers > 0) notifyListeners();
         _schedule();
@@ -432,6 +562,8 @@ class AgentTodayController extends ChangeNotifier {
         _soon?.cancel();
         _refreshPending = false;
         _remoteReady = null;
+        _soonReady = null;
+        _marksReady = null;
         started = _now();
         revision = _revision;
         read = await _service.load();
@@ -444,6 +576,7 @@ class AgentTodayController extends ChangeNotifier {
       }
       _planRead(read, started);
       _today = read;
+      _doing = null;
       _reads++;
       _loadError = null;
       notifyListeners();
@@ -516,9 +649,31 @@ class AgentTodayController extends ChangeNotifier {
     }
   }
 
+  /// Alguien abrió la fila para verla o hacerla: los demás ven quién la tiene
+  /// por un rato. No espera respuesta ni avisa si falla, y no se repite cada vez
+  /// que se abre y se cierra la misma.
+  void opened(AgentTodayItem item) {
+    final now = _now();
+    final last = _openedAt[item.key];
+    if (last != null && now.difference(last) < _openedAgain) return;
+    _openedAt[item.key] = now;
+    unawaited(_service.mark(item, AgentTodayDecision.opened).catchError(
+        (Object error) => debugPrint('[AgentToday] opened: $error')));
+  }
+
   /// La acción de la fila abrió otra página: deja de estar ocupada.
   void release(AgentTodayItem item) {
     if (_busy.remove(item.key) && !_disposed) notifyListeners();
+  }
+
+  /// Quedó hecha con su propio comando: sale al tiro, y la lista que se relee lo
+  /// confirma.
+  void settle(AgentTodayItem item) {
+    if (_disposed) return;
+    _revision++;
+    _today = _today?.without(item.key);
+    notifyListeners();
+    refreshSoon(const Duration(milliseconds: 250));
   }
 
   /// Anota la decisión y saca la fila al tiro. Si no se pudo guardar, la fila
@@ -531,6 +686,7 @@ class AgentTodayController extends ChangeNotifier {
     List<AgentTodayItem> items,
     AgentTodayDecision decision, {
     DateTime? until,
+    String? note,
   }) async {
     final before = today;
     final actor = scope?.call();
@@ -546,7 +702,7 @@ class AgentTodayController extends ChangeNotifier {
         if (actor != scope?.call()) {
           throw const AuthorityScopeChangedException();
         }
-        await _service.mark(item, decision, until: until);
+        await _service.mark(item, decision, until: until, note: note);
       }
       _revision++;
       if (decision != AgentTodayDecision.acted) {
@@ -650,6 +806,7 @@ class AgentTodayController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _stop();
+    sheet.dispose();
     super.dispose();
   }
 }

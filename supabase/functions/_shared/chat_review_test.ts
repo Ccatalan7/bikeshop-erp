@@ -4,6 +4,7 @@ import {
   type ChatReviewBlock,
   chatReviewCostUsd,
   type ChatReviewMessage,
+  chatReviewNextSystemPrompt,
   chatReviewOutputSchema,
   chatReviewSystemPrompt,
   chatReviewTools,
@@ -232,6 +233,43 @@ Deno.test("an unredeemable ticket asks nothing of Claude and finishes nothing", 
   assertEquals(outcome, { state: "ignored" });
   assertEquals(asked, false);
   assertEquals(calls.map((call) => call.fn), ["redeem_chat_review"]);
+});
+
+Deno.test("an instruction under exam reads only the cases that ask for it", async () => {
+  const systemFor = async (extra: Record<string, unknown>) => {
+    let params: Record<string, unknown> = {};
+    await runChatReview({
+      rpc: fakeRpc({ ...CONTEXT, ...extra }).rpc,
+      createMessage: (sent) => {
+        params = sent;
+        return Promise.resolve(answer(DONE));
+      },
+      model: "claude-opus-5-5",
+      effort: "high",
+    }, TICKET);
+    const sent = JSON.stringify(params.messages);
+    assertEquals(sent.includes("instruccion"), false, "Claude never sees which one it runs with");
+    return (params.system as { text: string }[])[0].text;
+  };
+  assertEquals(await systemFor({}), chatReviewSystemPrompt);
+  assertEquals(await systemFor({ instruccion: "otra" }), chatReviewSystemPrompt);
+  assertEquals(await systemFor({ instruccion: "siguiente" }), chatReviewNextSystemPrompt);
+});
+
+Deno.test("what the instruction calls automatic is what the database may do alone", async () => {
+  // Con «alta» se hacen solos el sí, la fecha y estos tres pasos; el resto espera su botón.
+  assertEquals(chatReviewSystemPrompt.includes("El ERP no lo mueve solo"), false);
+  assertEquals(
+    chatReviewSystemPrompt.includes(`mueve solo "terminar", "empezar" y "entregado"`),
+    true,
+  );
+  assertEquals(chatReviewSystemPrompt.includes("tareas incluidas, queda con su botón"), true);
+  const rules = await Deno.readTextFile(
+    new URL("../../migrations/20261231120000_claude_acts_type_by_type.sql", import.meta.url),
+  );
+  for (const step of ["finish", "start", "deliver"]) {
+    assertEquals(rules.includes(`'${step}'`), true, step);
+  }
 });
 
 Deno.test("a review asks for the structured answer and hands it to the database", async () => {

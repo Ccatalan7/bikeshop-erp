@@ -25,7 +25,8 @@ void main() {
       contains('QuickExpenseReceiptParser.domainExpenseAccountCode'),
     );
     expect(
-      rail,
+      File('lib/modules/accounting/models/expense_category_match.dart')
+          .readAsStringSync(),
       contains('QuickExpenseReceiptParser.domainExpenseCategoryName'),
     );
     expect(migration, contains("'6207-01'"));

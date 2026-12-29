@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-of-who-left-is-not-chosen",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "27f23cda9179d78550405154fd3cf4c09598f278b79a3db93a21b769ddcf7026"
+    },
+    {
+      "path": "lib/shared/services/phone_links.dart",
+      "sha256": "4a8db11edcc5cdc15bee4dd4e73fb783ccd5e1ad63ed1c951ccb89108c7b98c4"
+    },
+    {
+      "path": "supabase/migrations/20261230220000_the_phone_of_who_left_is_not_chosen.sql",
+      "sha256": "3855d7f4a8e1a390ae82bcc12b7ac7d86d47462ebae83708f3475f5d92fdfaab"
+    }
+  ]
+}

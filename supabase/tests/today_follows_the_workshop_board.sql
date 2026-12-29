@@ -75,8 +75,8 @@ select (a.data#>>'{job,id}')::uuid as job_id, a.kind, a.grp, a.rank, a.data#>>'{
 
 select is((select count(*) from agenda), (select count(*) from cases), 'una sola tarea por trabajo, incluida la visita');
 select is((select rank from agenda where job_id = pg_temp.id(303)), 3::numeric, 'la visita conserva su prioridad');
-select is((select grp from agenda where job_id = pg_temp.id(310)), 'calm',
-          'la cotización sin bicicleta conserva la prioridad de una cotización abierta');
+select is((select grp from agenda where job_id = pg_temp.id(310)), 'first',
+          'la cotización sin bicicleta es alguien que espera un precio: no aguarda diez días en «Con calma» (20261231012000)');
 select is((select count(*) from agenda where grp = 'first' and step in ('send_quote', 'resend_quote')), 2::bigint,
           'envío y reenvío conservan la prioridad');
 select is(concat_ws('/', b.stage, b.next_step, b.needs_diagnosis, a.step, a.kind, starts_with(a.caption, c.caption)),

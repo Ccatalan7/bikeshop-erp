@@ -10,6 +10,7 @@ import '../services/hr_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
+import '../../tasks/widgets/today_check_out_dialog.dart';
 
 /// Kiosk Mode - Touch-friendly employee check-in/check-out interface
 /// Designed to be displayed full-screen on a tablet/monitor at the store entrance
@@ -148,7 +149,19 @@ class _KioskModePageState extends State<KioskModePage> {
 
         if (!mounted) return;
 
-        await _showSuccessDialog(employee, false);
+        // Lo que queda se le deja a quien sigue, con la salida ya marcada.
+        if (TodayCheckOutDialog.isOffered(context, employee.id)) {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => TodayCheckOutDialog(
+              employeeId: employee.id!,
+              name: employee.fullName,
+            ),
+          );
+        } else {
+          await _showSuccessDialog(employee, false);
+        }
       } else {
         // Check in
         await hrService.checkIn(

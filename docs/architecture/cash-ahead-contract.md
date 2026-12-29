@@ -32,7 +32,7 @@ registro de compras; cuánta plata hay, de la caja, la cartola y las tarjetas.
 | Llave | De dónde sale |
 |---|---|
 | `vat:AAAA-MM` | El IVA de cada mes (`vat_months_internal`) |
-| `monthly:…:AAAA-MM` | Lo que se le paga al mismo, una vez al mes y casi por lo mismo: cuatro de los últimos seis meses, con hasta 15 % de diferencia. Se aprende de los gastos y deja de estar cuando se deja de pagar (`learned_monthly_bills_internal`) |
+| `monthly:…:AAAA-MM` | Lo que se le paga al mismo, una vez al mes y casi por lo mismo: cuatro de los últimos seis meses, con hasta 15 % de diferencia. Se aprende de los gastos y deja de estar cuando se deja de pagar (`learned_monthly_bills_internal`). El del mes pasado que no aparece sigue preguntándose al cambiar de mes (con `agent_today_statement_mode`, `20261231020000`) |
 | `planned:…:fecha` | Lo que alguien agregó, una vez o cada ciertos meses (`planned_bills`) |
 | `wages:lunes` | La semana se paga el lunes siguiente (`wages_owed_internal`, 2026-12-19). Con la nómina guardada, lo que falta pagar de ella; la que terminó sin guardarse, las horas marcadas por su valor; las que vienen, el promedio de seis planillas |
 | `purchase:…`, `order:…` | Una compra recibida con saldo y un pedido que el proveedor espera que se transfiera |
@@ -80,7 +80,8 @@ doble de lo que el taller compra. Además depende de una caja contada y una cart
    notas de crédito— y lo pedido sin factura (`purchases_on_order_internal`): pedidos leídos
    del correo o del portal, lo que cotizó un proveedor por el chat a lo que se le pidió y lo
    pedido sin respuesta, a lo que costó la última vez. Un pedido cuenta una vez, hasta que se
-   ingresa su factura o alguien lo cierra.
+   ingresa su factura o alguien lo cierra. Lo transferido a un proveedor que todavía no tiene
+   su compra también cuenta como gastado ([hoy-cada-fila.md](hoy-cada-fila.md)).
 4. **Pasarse avisa y no impide pedir.** «Se pasa», no «No alcanza»: no dice si hay plata.
 5. **Sin arrastre de un mes al otro.** Lo que se propone pedir ya descuenta el stock que hay:
    comprar de más en noviembre ya baja lo de diciembre. Probado con las 61 compras de 2026,
@@ -160,7 +161,8 @@ borra el gasto por el camino de siempre y revierte el asiento
 ## Dónde más aparece
 
 - «Hoy», a quien manda: lo que vence en cinco días (arriba cuando es hoy o mañana)
-  y lo que venció sin que aparezca pagado. Abre la página con ese pago listo
+  y lo que venció sin que aparezca pagado, salvo lo que va a contestar la próxima cartola
+  (`hoy-stock-y-precios.md`, «Lo que la próxima cartola…»). Abre la página con ese pago listo
   (`?bill=<llave>`). Los sueldos van desde que la semana está guardada y abren
   Nóminas en esa semana; si nadie la guardó, desde el lunes.
 - Compras › «Lo que no puede faltar» y cada carro: «Para comprar en diciembre», lo que suma

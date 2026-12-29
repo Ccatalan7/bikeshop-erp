@@ -64,7 +64,7 @@ StockBetter? _betterOf(StockNeed need, StockNeedActions actions) {
 
 /// Los anchos de la tabla, para que el encabezado y las filas calcen.
 abstract final class StockNeedColumns {
-  static const double perMonth = 66;
+  static const double pace = 104;
   static const double have = 52;
   static const double coming = 58;
   static const double lasts = 214;
@@ -108,7 +108,7 @@ class StockNeedRow extends StatelessWidget {
     final better = open ? null : _betterOf(need, actions);
     final spoken = [
       need.label,
-      '${stockNumber(need.perMonth)} al mes',
+      'se vende ${stockPace(need.perMonth)}',
       if (!need.byEye) need.have == 0 ? 'no queda' : 'hay ${need.have}',
       if (need.incoming > 0) 'vienen ${stockNumber(need.incoming)}',
       if (!need.byEye && lasts != null && need.have + need.incoming > 0)
@@ -183,9 +183,9 @@ class StockNeedRow extends StatelessWidget {
             ),
             IgnorePointer(
               child: SizedBox(
-                width: StockNeedColumns.perMonth,
-                child: Text(stockNumber(need.perMonth),
-                    textAlign: TextAlign.right, style: quiet),
+                width: StockNeedColumns.pace,
+                child: Text(stockPace(need.perMonth),
+                    maxLines: 1, textAlign: TextAlign.right, style: quiet),
               ),
             ),
             if (need.byEye)
@@ -282,16 +282,16 @@ class StockNeedRow extends StatelessWidget {
   Widget _buildNarrow(BuildContext context, StockBetter? better) {
     final scheme = Theme.of(context).colorScheme;
     final lasts = stockLasts(need.months);
-    final facts = [
+    final facts = _capital([
       if (!need.byEye) need.have == 0 ? 'No queda' : 'Quedan ${need.have}',
       if (need.byEye && need.seen != null && need.seenAt != null)
-        _capital(stockSeenAgo(need.seenAt!, now: actions.now)),
+        stockSeenAgo(need.seenAt!, now: actions.now),
       if (need.incoming > 0) 'vienen ${stockNumber(need.incoming)}',
       if (!need.byEye && need.have + need.incoming > 0 && lasts != null)
         'alcanza ${lasts.toLowerCase()}'
       else
-        '${stockNumber(need.perMonth)} al mes',
-    ].join(' · ');
+        'se vende ${stockPace(need.perMonth)}',
+    ].join(' · '));
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         StockNeedColumns.narrowGutter,
@@ -492,17 +492,23 @@ class StockNeedDetail extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: 264,
-                child: VbSegmented<StockRhythm>(
-                  groupLabel: 'Cada cuánto se repone',
-                  value: need.rhythm,
-                  options: [
-                    for (final rhythm in StockRhythm.values)
-                      VbSegmentedOption(value: rhythm, label: rhythm.label),
+                width: 204,
+                child: VbSegmented<bool>(
+                  groupLabel: 'Cómo se compra',
+                  value: need.restocks,
+                  options: const [
+                    VbSegmentedOption(value: true, label: 'Se repone'),
+                    VbSegmentedOption(value: false, label: 'A pedido'),
                   ],
-                  onChanged: (rhythm) => actions.decide(
+                  onChanged: (restocks) => actions.decide(
                     need,
-                    rhythm: rhythm,
+                    // Qué y cuánto lo decide el cálculo; un insumo no se
+                    // descuenta, y ahí lo dice la persona.
+                    rhythm: !restocks
+                        ? StockRhythm.order
+                        : need.byEye
+                            ? StockRhythm.always
+                            : null,
                     minUnits: need.minUnits,
                   ),
                 ),
@@ -519,7 +525,9 @@ class StockNeedDetail extends StatelessWidget {
                       ? null
                       : (value) => actions.decide(
                             need,
-                            rhythm: need.chosen ? need.rhythm : null,
+                            rhythm: !need.restocks || need.byEye && need.chosen
+                                ? need.rhythm
+                                : null,
                             minUnits: value == 0 ? null : value,
                           ),
                 ),
@@ -535,13 +543,6 @@ class StockNeedDetail extends StatelessWidget {
                     touch: !wide,
                     onChanged: (value) => actions.setQuantity(need, value),
                   ),
-                ),
-              if (need.chosen)
-                StockLink(
-                  label: 'Volver a lo calculado',
-                  touch: !wide,
-                  onPressed:
-                      actions.isBusy(need) ? null : () => actions.decide(need),
                 ),
             ],
           ),

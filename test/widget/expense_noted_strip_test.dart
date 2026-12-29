@@ -44,8 +44,7 @@ void main() {
       ));
       expect(find.text('Ya está anotado'), findsOneWidget);
       expect(
-        find.textContaining(
-            RegExp(r'^GTO-09166 · Fletes Prueba · \$\s?13\.150 · 16 dic$')),
+        find.text(r'GTO-09166 · Fletes Prueba · $13.150 · 16 dic'),
         findsOneWidget,
       );
       expect(tester.getSize(find.byType(TextButton)).height,

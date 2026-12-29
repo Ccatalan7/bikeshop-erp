@@ -146,7 +146,6 @@ class ChatAfterHoursReply {
     this.replyText,
     this.reason,
     this.errorCode,
-    this.costUsd,
     this.finishedAt,
     this.sentAt,
     this.opensAt,
@@ -175,7 +174,6 @@ class ChatAfterHoursReply {
   /// Por qué respondió así, o por qué no respondió.
   final String? reason;
   final String? errorCode;
-  final double? costUsd;
   final DateTime? finishedAt;
   final DateTime? sentAt;
   final DateTime? opensAt;
@@ -212,7 +210,6 @@ class ChatAfterHoursReply {
       replyText: _text(map['reply_text']),
       reason: _text(map['reason']),
       errorCode: _text(map['error_code']),
-      costUsd: _number(map['cost_usd']),
       finishedAt: _instant(map['finished_at']),
       sentAt: _instant(map['sent_at']),
       opensAt: _instant(map['opens_at']),
@@ -235,10 +232,12 @@ class ChatAfterHoursReply {
   bool get answered =>
       state == ChatAfterHoursState.drafted || state == ChatAfterHoursState.sent;
 
-  /// No respondió: no hacía falta, alguien del equipo contestó, o falló.
-  bool get unanswered =>
-      state == ChatAfterHoursState.skipped ||
-      state == ChatAfterHoursState.failed;
+  /// Le llegó al cliente, o va en camino.
+  bool get sent =>
+      state == ChatAfterHoursState.sent || state == ChatAfterHoursState.sending;
+
+  /// La escribió y no salió: en ese momento sólo proponía.
+  bool get proposed => state == ChatAfterHoursState.drafted;
 
   /// Escribió algo, pero un control de la base lo detuvo (un proveedor, un
   /// precio o una hora que no están en el ERP, un enlace ajeno).
@@ -471,11 +470,6 @@ String chatAfterHoursOpening(DateTime opensAt, {required DateTime now}) {
     _ => '$weekday ${opensAt.day} $clock',
   };
 }
-
-/// `US$0,028` para una respuesta: con dos decimales casi todas serían
-/// «US$0,03».
-String chatAfterHoursReplyUsd(double amount) =>
-    'US\$${amount.toStringAsFixed(3).replaceAll('.', ',')}';
 
 Map<String, dynamic> _map(Object? raw) =>
     raw is Map ? Map<String, dynamic>.from(raw) : const {};

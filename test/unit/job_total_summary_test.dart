@@ -161,12 +161,12 @@ void main() {
       'Cotizado': 5000,
       'Sin evaluar': 6000,
       'Garantía': 8000,
-      r'Saldo $27.000': 47000,
-      'Sin etiqueta': 4000,
+      'Con abono': 47000,
+      'Cancelado': 4000,
     });
-    expect(totals.byCaption.keys.take(3),
-        ['Pagado', r'Saldo $27.000', 'Cotizado']);
+    expect(totals.byCaption.keys.take(3), ['Pagado', 'Con abono', 'Cotizado']);
     expect(totals.total, 100000);
+    expect(totals.balance, 27000);
   });
 
   test('suma los pesos que se ven y omite las etiquetas en cero', () {

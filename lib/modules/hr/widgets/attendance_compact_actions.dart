@@ -8,16 +8,15 @@ class AttendanceCompactActions extends StatelessWidget {
     required this.canAccessPayroll,
     required this.onOpenPayroll,
     required this.onGeneratePayroll,
-    required this.onCreateAttendance,
   });
 
   final bool canAccessPayroll;
   final VoidCallback onOpenPayroll;
   final VoidCallback onGeneratePayroll;
-  final VoidCallback onCreateAttendance;
 
   @override
   Widget build(BuildContext context) {
+    if (!canAccessPayroll) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
         final stackPayrollActions = constraints.maxWidth < 640;
@@ -37,24 +36,7 @@ class AttendanceCompactActions extends StatelessWidget {
                   Expanded(child: _generatePayrollButton()),
                 ],
               );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (canAccessPayroll) ...[
-              payrollActions,
-              const SizedBox(height: 8),
-            ],
-            SizedBox(
-              width: double.infinity,
-              child: AppButton(
-                text: 'Nuevo',
-                onPressed: onCreateAttendance,
-                icon: Icons.add,
-                type: ButtonType.primary,
-              ),
-            ),
-          ],
-        );
+        return payrollActions;
       },
     );
   }

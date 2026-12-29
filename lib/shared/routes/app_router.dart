@@ -63,10 +63,13 @@ import 'erp_routes_barrel.dart' deferred as erp
         EmployeeChatPage,
         EmployeeDetailPage,
         EmployeeListPage,
+        EditExpensePage,
         ExpenseCategoriesPage,
         ExpenseDetailPage,
         ExpenseFormPage,
         ExpenseListPage,
+        ExpenseSheetPage,
+        ExpensesPage,
         F29DashboardPage,
         FactoryResetPageNew,
         FinancialReportsHubPage,
@@ -95,6 +98,8 @@ import 'erp_routes_barrel.dart' deferred as erp
         MonthReviewPage,
         MyProfilePage,
         NavigationManagementPage,
+        NewExpensePage,
+        NewScreenGate,
         NiimbotSettingsPage,
         NotificationSettingsPage,
         NotionModulePage,
@@ -1613,7 +1618,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ExpenseListPage(),
+            () => erp.NewScreenGate(
+              'gastos',
+              title: 'Gastos',
+              fresh: (_) => erp.ExpensesPage(),
+              usual: (_) => erp.ExpenseListPage(),
+            ),
           ),
         ),
         GoRoute(
@@ -1687,7 +1697,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ExpenseFormPage(),
+            () => erp.NewScreenGate(
+              'gastos',
+              title: 'Nuevo gasto',
+              fresh: (_) => erp.NewExpensePage(),
+              usual: (_) => erp.ExpenseFormPage(),
+            ),
           ),
         ),
         GoRoute(
@@ -1697,7 +1712,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.ExpenseDetailPage(expenseId: id),
+              () => erp.NewScreenGate(
+                'gastos',
+                title: 'Gasto',
+                fresh: (_) => erp.ExpenseSheetPage(expenseId: id),
+                usual: (_) => erp.ExpenseDetailPage(expenseId: id),
+              ),
             );
           },
         ),
@@ -1708,7 +1728,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.ExpenseFormPage(expenseId: id),
+              () => erp.NewScreenGate(
+                'gastos',
+                title: 'Corregir gasto',
+                fresh: (_) => erp.EditExpensePage(expenseId: id),
+                usual: (_) => erp.ExpenseFormPage(expenseId: id),
+              ),
             );
           },
         ),

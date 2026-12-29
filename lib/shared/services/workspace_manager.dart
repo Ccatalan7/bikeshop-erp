@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, listEquals;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/web_url.dart';
+import 'screen_opens.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
@@ -339,7 +340,7 @@ String getRouteTitle(String path) {
     '/accounting/reports/income-statement': 'Estado de Resultados',
     '/accounting/reports/balance-sheet': 'Balance General',
     '/accounting/expenses': 'Gastos',
-    '/accounting/expenses/new': 'Nuevo Gasto',
+    '/accounting/expenses/new': 'Nuevo gasto',
     '/accounting/available': 'Disponible',
     '/accounting/months': 'Resultado del mes',
     '/accounting/cash': 'Caja',
@@ -505,7 +506,7 @@ String getRouteTitle(String path) {
       return 'Editar Proveedor';
     }
     if (cleanPath.startsWith('/accounting/accounts/')) return 'Editar Cuenta';
-    if (cleanPath.startsWith('/accounting/expenses/')) return 'Editar Gasto';
+    if (cleanPath.startsWith('/accounting/expenses/')) return 'Corregir gasto';
     if (cleanPath.startsWith('/hr/employees/')) return 'Editar Trabajador';
     if (cleanPath.startsWith('/taller/pegas/') ||
         cleanPath.startsWith('/taller/pega/')) {
@@ -535,6 +536,12 @@ String getRouteTitle(String path) {
   }
   if (RegExp(r'^/sales/invoices/[^/]+$').hasMatch(cleanPath)) {
     return 'Detalle Factura';
+  }
+  if (RegExp(r'^/sales/invoices/[^/]+/payment$').hasMatch(cleanPath)) {
+    return 'Cobrar';
+  }
+  if (RegExp(r'^/purchases/invoices/[^/]+/payment$').hasMatch(cleanPath)) {
+    return 'Pagar compra';
   }
   if (RegExp(r'^/sales/payments/[^/]+$').hasMatch(cleanPath)) {
     return 'Detalle Pago';
@@ -567,7 +574,7 @@ String getRouteTitle(String path) {
     return 'Marca';
   }
   if (RegExp(r'^/accounting/expenses/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Gasto';
+    return 'Gasto';
   }
 
   // Fallback: Extract last segment and capitalize
@@ -1748,9 +1755,9 @@ class WorkspaceManager extends ChangeNotifier {
 
   /// Opens a link that is not a workspace page, and answers whether it did.
   ///
-  /// The shell sets it to `RightToolbarService.openChatLink`: an internal chat
+  /// The shell sets it to `RightToolbarService.openLink`: an internal chat
   /// opens in the right toolbar, never in the `/chat` module (owner,
-  /// 2026-12-10; `InternalChatLink`). Every route that reaches a workspace
+  /// 2026-12-10; `InternalChatLink`), and so does «Hoy». Every route that reaches a workspace
   /// from outside its own router passes here first —a notification, an
   /// assistant card, a pasted link— so none of those callers can forget the
   /// rule.
@@ -2064,6 +2071,7 @@ class WorkspaceManager extends ChangeNotifier {
 
     workspace.currentRoute = durableRoute;
     workspace.title = getRouteTitle(durableRoute);
+    ScreenOpens.shared.route(durableRoute);
 
     if (workspace.isApplyingHistoryNavigation) {
       workspace.isApplyingHistoryNavigation = false;

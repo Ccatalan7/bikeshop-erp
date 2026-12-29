@@ -8,6 +8,7 @@ import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/route_share_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/utils/internal_chat_link.dart';
+import 'package:vinabike_erp/shared/utils/notification_deep_link.dart';
 
 /// «Cualquier link a chat interno, tiene que ser abierto en los chats de right
 /// toolbar (no el módulo general de chat que prácticamente no lo usamos)» —
@@ -210,7 +211,7 @@ void main() {
       workspaces = WorkspaceManager();
       addTearDown(workspaces.dispose);
       workspaces.activeWorkspace!.router = router;
-      workspaces.openOutsideWorkspace = toolbar.openChatLink;
+      workspaces.openOutsideWorkspace = toolbar.openLink;
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
     }
@@ -240,6 +241,16 @@ void main() {
           toolbar.takePendingConversation(ToolbarTool.messages)?.conversationId,
           'abc',
         );
+        expect(location(), before);
+        expect(workspaces.workspaces, hasLength(1));
+
+        // El aviso de un traspaso: «Hoy» también vive en la barra.
+        toolbar.openAssistant(tab: AssistantTab.settings);
+        toolbar.close();
+        open(todayRoute);
+        await tester.pumpAndSettle();
+        expect(toolbar.activeTool, ToolbarTool.aiAssistant);
+        expect(toolbar.assistantTab, AssistantTab.today);
         expect(location(), before);
         expect(workspaces.workspaces, hasLength(1));
       });
@@ -314,19 +325,19 @@ void main() {
 
     test('el armazón conecta la barra con los espacios de trabajo', () {
       final main = sources['lib/main.dart']!;
-      expect(main, contains('openOutsideWorkspace = toolbar.openChatLink'));
+      expect(main, contains('openOutsideWorkspace = toolbar.openLink'));
       expect(main, contains('RightToolbar.uncoverWorkspace(context)'));
       expect(main, contains('toolbar.isSupplierChat ='));
       expect(main, contains('toolbar.inboxToOpen ='));
       expect(
         main,
-        contains('if (_openChatNotificationInToolbar(route)) return;'),
+        contains('if (_openNotificationInToolbar(route)) return;'),
         reason: 'el toque de una notificación del sistema',
       );
       expect(
         main,
-        contains('_handOffInitialChatLink();'),
-        reason: 'la web que parte en el enlace de un chat',
+        contains('_handOffInitialToolbarLink();'),
+        reason: 'la web que parte en el enlace de un chat o de «Hoy»',
       );
     });
   });

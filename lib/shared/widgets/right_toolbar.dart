@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../modules/hr/pages/kiosk_mode_page.dart';
 import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
+import '../../modules/ai_assistant/widgets/agent_today_sheet_view.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
@@ -323,11 +324,41 @@ class _RightToolbarState extends State<RightToolbar>
     return switch (context.read<RightToolbarService>().assistantTab) {
       AssistantTab.settings => 'Ajustes',
       AssistantTab.chats => 'Claude en los chats',
+      AssistantTab.item => 'Hoy',
+      AssistantTab.handoff => 'Pasar pendientes',
       AssistantTab.today || AssistantTab.conversation => null,
     };
   }
 
-  void _closePage() => context.read<RightToolbarService>().closeAssistantPage();
+  /// En la ficha de una cosa de «Hoy», primero se vuelve del paso abierto.
+  void _closePage() {
+    final toolbar = context.read<RightToolbarService>();
+    if (toolbar.assistantTab == AssistantTab.item &&
+        (context.read<AgentTodayController?>()?.sheet.back() ?? false)) {
+      return;
+    }
+    toolbar.closeAssistantPage();
+  }
+
+  /// El nombre de lo abierto. La ficha de una cosa de «Hoy» dice además cuál es
+  /// de cuántas.
+  Widget _headerTitle(ToolbarTool tool, String? pageTitle, TextStyle? style) {
+    if (pageTitle != null &&
+        context.read<RightToolbarService>().assistantTab == AssistantTab.item) {
+      return AgentTodaySheetTitle(style: style);
+    }
+    return Text(
+      pageTitle ?? tool.toolbarPresentation.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+
+  /// Las flechas para mirar la de al lado, en la ficha de una cosa de «Hoy».
+  bool _hasSheetArrows(ToolbarTool tool) =>
+      tool == ToolbarTool.aiAssistant &&
+      context.read<RightToolbarService>().assistantTab == AssistantTab.item;
 
   Widget _stableToolPanel(ToolbarTool tool) {
     return KeyedSubtree(
@@ -638,16 +669,17 @@ class _RightToolbarState extends State<RightToolbar>
                         Expanded(
                           child: Semantics(
                             header: true,
-                            child: Text(
-                              pageTitle ?? presentation.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
+                            child: _headerTitle(
+                              tool,
+                              pageTitle,
+                              theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ),
+                        if (_hasSheetArrows(tool))
+                          const AgentTodaySheetArrows(),
                         if (tool == ToolbarTool.aiAssistant &&
                             pageTitle == null)
                           AIAssistantHeaderActions(
@@ -757,15 +789,15 @@ class _RightToolbarState extends State<RightToolbar>
                 ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  pageTitle ?? tool.toolbarPresentation.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
+                child: _headerTitle(
+                  tool,
+                  pageTitle,
+                  theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
+              if (_hasSheetArrows(tool)) const AgentTodaySheetArrows(),
               if (tool == ToolbarTool.aiAssistant && pageTitle == null)
                 AIAssistantHeaderActions(room: panelWidth),
               if (tool == ToolbarTool.performance)

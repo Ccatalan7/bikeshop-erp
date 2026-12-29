@@ -6,6 +6,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/chat_review_service.dart';
+import 'claude_acts_section.dart' show claudeActColor, claudeActIcon;
 
 /// Lo que Claude registró o propone en una conversación o en un trabajo, para
 /// mostrarlo ahí mismo. Se lee al abrir y cada dos minutos mientras la
@@ -123,6 +124,9 @@ enum ChatReviewNoteStyle {
 
 IconData chatReviewIcon(ChatReviewItem item) {
   if (item.needsReview) return Icons.help_outline;
+  if (item.actType case final type? when item.movedAlone) {
+    return claudeActIcon(type);
+  }
   return switch (item.kind) {
     ChatReviewKind.quoteApproval => Icons.check_rounded,
     ChatReviewKind.deadline => Icons.event_outlined,
@@ -134,6 +138,9 @@ Color chatReviewIconColor(BuildContext context, ChatReviewItem item) {
   final roles = VinabikeThemeRoles.of(context);
   final scheme = Theme.of(context).colorScheme;
   if (item.needsReview) return roles.warning.accent;
+  if (item.actType case final type? when item.movedAlone) {
+    return claudeActColor(context, type);
+  }
   return switch (item.kind) {
     ChatReviewKind.quoteApproval => roles.success.accent,
     _ => scheme.onSurfaceVariant,

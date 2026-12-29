@@ -89,6 +89,10 @@ import {
   STOCK_ORDER_NOTICE_TYPE,
 } from "./stock_order_push.ts";
 import {
+  buildTodayHandoffPush,
+  TODAY_HANDOFF_NOTICE_TYPE,
+} from "./today_handoff_push.ts";
+import {
   buildFinanceWidgetMessage,
   FINANCE_WIDGET_SEEN_DAYS,
   financeWidgetTokens,
@@ -1680,6 +1684,21 @@ async function handleErpNotice(payload: ErpNoticePayload) {
       priority: "normal",
     });
   }
+  // Le dejaron cosas de «Hoy»: suena una vez y sólo a quien recibe.
+  if (notice.type === TODAY_HANDOFF_NOTICE_TYPE) {
+    const handoff = buildTodayHandoffPush(notice, new Date());
+    if (handoff == null || !notice.recipient_user_id) {
+      return jsonResponse({
+        message: "Ignored handoff that is not news",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, handoff, {
+      subject: "Today handoff",
+      ids: { notice_id: notice.id },
+      recipientIds: [notice.recipient_user_id],
+    });
+  }
   // El taller contó la caja: suena en el teléfono de quien manda.
   if (notice.type === CASH_COUNTED_NOTICE_TYPE) {
     const counted = cashCountedNoticeIsNews(notice, new Date())
@@ -1741,7 +1760,8 @@ async function deliverStaffAlert(
       | "Cash count"
       | "Day closed"
       | "Purchase"
-      | "Phone handoff";
+      | "Phone handoff"
+      | "Today handoff";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];

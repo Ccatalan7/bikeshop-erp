@@ -16,12 +16,16 @@ import 'package:vinabike_erp/shared/widgets/vb_view_tabs.dart';
 
 import '../support/fake_chat_after_hours_service.dart';
 import '../support/fake_chat_review_service.dart';
+import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
 /// Claude en los chats › Respuestas (20261211234457, 20261223280000): lo que
 /// Claude respondió o habría respondido cuando nadie contestó.
 void main() {
-  setUpAll(loadRealFonts);
+  setUpAll(() async {
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -86,29 +90,50 @@ void main() {
         matching: find.textContaining(text, findRichText: true),
       );
 
-  testWidgets('it shows what Claude would have answered, and why',
+  /// Cuándo responde: la línea que se abre.
+  final line = find.byKey(chatAfterHoursToggleKey);
+  Finder lineSays(String text) => find.descendant(
+        of: line,
+        matching: find.textContaining(text, findRichText: true),
+      );
+  Future<void> openLine(WidgetTester tester) async {
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('it shows what Claude answered or would have, and why',
       (tester) async {
-    final service = FakeChatAfterHoursService();
+    final service = FakeChatAfterHoursService(mode: 'on', coverMode: 'shadow');
     await open(tester, service);
 
+    // Los modos, el horario y el gasto, un toque más adentro.
     final opensAt = DateTime.parse('2026-12-12T13:30:00Z').toLocal();
-    expect(
-      find.text('Cerrado · abre ${chatAfterHoursOpening(opensAt, now: now)}'),
-      findsOneWidget,
-    );
-    expect(find.text(r'Diciembre US$1,36'), findsOneWidget);
+    final inside = find.textContaining(
+        'Cerrado · abre ${chatAfterHoursOpening(opensAt, now: now)}');
+    expect(inside, findsNothing);
+    await captureFrame('respuestas-computador');
+    await openLine(tester);
+    expect(inside, findsOneWidget);
+    expect(find.textContaining(r'Diciembre US$1,36'), findsOneWidget);
+    await captureFrame('respuestas-computador-abierto');
+    await openLine(tester);
+    expect(inside, findsNothing);
 
-    // Quién escribió, qué escribió, qué habría respondido y por qué.
+    // Quién escribió, qué escribió, qué le respondió y por qué.
     expect(inRow('hours', 'Camila Rojas'), findsOneWidget);
     expect(inRow('hours', 'Hola, ¿mañana abren?'), findsOneWidget);
-    expect(inRow('hours', 'CLAUDE · HABRÍA RESPONDIDO'), findsOneWidget);
+    expect(inRow('hours', 'Claude · respondió'), findsOneWidget);
     expect(inRow('hours', 'mañana sábado abrimos de 10:30 a 15:30'),
         findsOneWidget);
-    expect(inRow('hours', 'HORARIO'), findsOneWidget);
-    expect(inRow('hours', 'Habría respondido'), findsWidgets);
-    expect(inRow('hours', r'US$0,028'), findsOneWidget);
+    expect(inRow('hours', 'Horario.'), findsOneWidget);
+    // En qué quedó se dice una vez, y lo que cuesta es del mes, no de la fila.
+    expect(inRow('hours', 'Respondió'), findsNothing);
+    expect(inRow('hours', r'US$'), findsNothing);
 
-    // Un producto, con el precio y el stock que leyó Claude.
+    // Lo que sólo propuso va aparte: el producto, con el precio y el stock
+    // que leyó Claude.
+    await show(tester, ChatAfterHoursFilter.proposed);
+    expect(inRow('pedals', 'Claude · habría respondido'), findsOneWidget);
     expect(inRow('pedals', 'Pedal plataforma aluminio'), findsOneWidget);
     expect(inRow('pedals', r'$12.000'), findsWidgets);
     expect(inRow('pedals', 'Con stock'), findsOneWidget);
@@ -117,7 +142,7 @@ void main() {
     await show(tester, ChatAfterHoursFilter.all);
     expect(inRow('thanks', 'No hacía falta'), findsOneWidget);
     expect(inRow('thanks', 'Foto'), findsOneWidget);
-    expect(inRow('thanks', 'CLAUDE ·'), findsNothing);
+    expect(inRow('thanks', 'Claude ·'), findsNothing);
 
     // Lo que detuvo un control se ve, marcado.
     await tester.scrollUntilVisible(
@@ -126,32 +151,48 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(inRow('price', 'Detenida · Precio fuera del ERP'), findsOneWidget);
-    expect(inRow('price', 'CLAUDE · NO SALIÓ'), findsOneWidget);
+    expect(inRow('price', 'Claude · no salió'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('it opens on the answers, apart from what got none',
+  testWidgets('what went out is never counted with what was only proposed',
       (tester) async {
     await open(tester, FakeChatAfterHoursService());
     expect(row('hours'), findsOneWidget);
-    expect(row('pedals'), findsOneWidget);
+    expect(row('pedals'), findsNothing);
     expect(row('thanks'), findsNothing);
     expect(row('price'), findsNothing);
 
-    await show(tester, ChatAfterHoursFilter.unanswered);
+    await show(tester, ChatAfterHoursFilter.proposed);
     expect(row('hours'), findsNothing);
-    expect(row('thanks'), findsOneWidget);
-    expect(row('price'), findsOneWidget);
+    expect(row('pedals'), findsOneWidget);
+    expect(row('price'), findsNothing, reason: 'un control la detuvo');
 
     await show(tester, ChatAfterHoursFilter.all);
     expect(row('hours'), findsOneWidget);
+    expect(row('pedals'), findsOneWidget);
     expect(row('thanks'), findsOneWidget);
+  });
+
+  testWidgets('it opens on what went out, or on the first thing there is',
+      (tester) async {
+    Map<String, dynamic> item(String id, String state) =>
+        FakeChatAfterHoursService.item(id, state, reply: 'Hola.');
+    await open(
+        tester, FakeChatAfterHoursService(items: [item('only', 'drafted')]));
+    expect(row('only'), findsOneWidget);
+
+    // Lo que alguien eligió se respeta aunque esté vacío.
+    await show(tester, ChatAfterHoursFilter.sent);
+    expect(row('only'), findsNothing);
+    expect(find.text('Nada enviado'), findsOneWidget);
   });
 
   testWidgets('the mode switch saves the mode, and only for administration',
       (tester) async {
     final service = FakeChatAfterHoursService();
     await open(tester, service);
+    await openLine(tester);
     Finder mode(int place, String label) => find.descendant(
           of: find.byType(VbSegmented<ChatAfterHoursMode>).at(place),
           matching: find.text(label),
@@ -168,8 +209,14 @@ void main() {
     expect(service.modes, [ChatAfterHoursMode.on]);
     expect(find.text('Instagram 15 min · WhatsApp 45 min'), findsOneWidget);
 
+    expect(
+      lineSays('Cerrado: responde · Abierto: sólo propone'),
+      findsOneWidget,
+    );
+
     final readOnly = FakeChatAfterHoursService(canEdit: false);
     await open(tester, readOnly);
+    await openLine(tester);
     await tester.tap(mode(0, 'Apagado'));
     await tester.tap(mode(1, 'Responde'));
     await tester.pumpAndSettle();
@@ -186,33 +233,41 @@ void main() {
         size: size,
       );
       expect(inRow('day', 'Esperó 47 min'), findsOneWidget, reason: '$size');
-      expect(inRow('day', 'SU BICICLETA'), findsOneWidget, reason: '$size');
-      expect(inRow('day', 'Queda en Hoy'), findsOneWidget, reason: '$size');
+      expect(inRow('day', 'Queda en Hoy · Su bicicleta.'), findsOneWidget,
+          reason: '$size');
       expect(tester.takeException(), isNull, reason: '$size');
     }
   });
 
   testWidgets('a reply opens its chat in the right bar', (tester) async {
     await open(tester, FakeChatAfterHoursService());
-    await tester.tap(inRow('hours', 'Abrir chat'));
-    await tester.pumpAndSettle();
-    expect(toolbar.activeTool, ToolbarTool.messages);
-    expect(
-      toolbar.takePendingConversation(ToolbarTool.messages)?.conversationId,
-      'conv-hours',
-    );
+    // Desde lo que escribió el cliente, o desde el botón del chat.
+    for (final target in [
+      inRow('hours', 'Hola, ¿mañana abren?'),
+      find.byKey(const ValueKey('after-hours-chat-hours')),
+    ]) {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(toolbar.activeTool, ToolbarTool.messages);
+      expect(
+        toolbar.takePendingConversation(ToolbarTool.messages)?.conversationId,
+        'conv-hours',
+      );
+    }
   });
 
   testWidgets('it says when there are no hours or the shop is open',
       (tester) async {
     await open(tester, FakeChatAfterHoursService(openNow: true));
-    expect(find.text('Abierto'), findsOneWidget);
+    await openLine(tester);
+    expect(find.textContaining('Abierto   Diciembre'), findsOneWidget);
 
+    // Lo que le impide responder se ve sin abrir nada.
     await open(tester, FakeChatAfterHoursService(hasHours: false));
-    expect(find.text('Sin horario en el ERP'), findsOneWidget);
+    expect(lineSays('Sin horario en el ERP'), findsOneWidget);
 
     await open(tester, FakeChatAfterHoursService(items: []));
-    expect(find.text('Nada contestado'), findsOneWidget);
+    expect(find.text('Nada enviado'), findsOneWidget);
   });
 
   testWidgets('it fits the phone, the side panel and the desk, light and dark',
@@ -233,6 +288,11 @@ void main() {
         );
         expect(row('hours'), findsOneWidget, reason: '$size $brightness');
         expect(tester.takeException(), isNull, reason: '$size $brightness');
+        if (size.width == 390) {
+          await captureFrame('respuestas-celular-${brightness.name}');
+        }
+        await openLine(tester);
+        expect(tester.takeException(), isNull, reason: '$size $brightness');
       }
     }
 
@@ -240,18 +300,12 @@ void main() {
     // va en la barra de la app, no dos veces.
     await open(tester, FakeChatAfterHoursService(), size: const Size(390, 844));
     expect(find.text('Claude en los chats'), findsNothing);
-    await tester.scrollUntilVisible(
-      inRow('hours', 'Abrir chat'),
-      200,
-      scrollable: find.byType(Scrollable).first,
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('after-hours-chat-hours')))
+          .height,
+      greaterThanOrEqualTo(48),
+      reason: 'a finger-sized target on the phone',
     );
-    final button = tester.getSize(find
-        .ancestor(
-          of: inRow('hours', 'Abrir chat'),
-          matching: find.byWidgetPredicate((widget) => widget is InkWell),
-        )
-        .first);
-    expect(button.height, greaterThanOrEqualTo(44),
-        reason: 'a finger-sized target on the phone');
   });
 }

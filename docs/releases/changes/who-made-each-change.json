@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "who-made-each-change",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Quién hizo cada cambio",
+  "summary": "Un cambio de Claude, del cliente o de otra persona se veía igual que uno propio.",
+  "items": [
+    "Un signo chico dice quién lo hizo, si no fue quien mira. Al tocarlo: qué era, qué quedó, a qué hora y «Deshacer». La historia, en el reloj del trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "89539946817afb6578ac05c7b1e88a23ac7ee20b60a01006b5d119d3e8b112b1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "6588de2eb3c84288f6c6e5cfa0c0973d1e7495a4c368c70b9c8d20c18513d171"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "531f53d525a83e216ff7afdbd07a87befb158f0d76a7c6ac42c58ffe8cae9eb8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "d43b42d384e6eb038ed193ea18a1e944cf4e1556a57ee2850b4c6cdc215b1407"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/claude_acts_section.dart",
+      "sha256": "679892a7d8257764215f3af2b15954586c16c554dd580ef900dc91ec1359ad32"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
+      "sha256": "f2991c3b4029793e79f209bae711fa8d08be255e418b8d5ca231e8b9bacc99a8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "95c723343327cd97ced76998e46fddcfca2d9c6abcff86170c7e29372f0c18aa"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "89d7c8d09b747356174e8df2c1043890b4abf7086155d7e4982c5510aa215b54"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "a1b666fb22cec3e1b1f4da9af52d56adc1e79345280580333a1772a7cbc41f30"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/task_activity.dart",
+      "sha256": "2358a0654c4650ddb329b9eef70600d3972ed7694e2fb319b82c631bd48ec6cf"
+    },
+    {
+      "path": "lib/shared/models/record_change.dart",
+      "sha256": "9ae8ffb0c587dc8b5e7ff6351e566f702a0359ca43477ea859330ba2db5e3bcd"
+    },
+    {
+      "path": "lib/shared/services/change_history_service.dart",
+      "sha256": "4ed0d71de593a112bcada318cceb1321e1749191810d360cf91cc3d58436476e"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "017469aa7d9f941c29cc6e5eb4c7e5baef67fce7f9cd932c794971285778cd62"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark.dart",
+      "sha256": "aec872327ae81defc622ca3ffb985eb9d7969491bc24dd48e383110626296d66"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "9c4b4fe66205fc51a0ce24c5f8e3e936f095fc6a8677dfe4bfc22163e58eff75"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "0f267412155c4b0e7a9637be34503ca7ee51c20125c93d2d7931765d441967ea"
+    }
+  ]
+}

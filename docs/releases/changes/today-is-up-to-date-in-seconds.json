@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "today-is-up-to-date-in-seconds",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "«Hoy» se pone al día en segundos",
+  "summary": "Lo que hacía otra persona tardaba hasta un minuto en salir de la lista, y a veces quince.",
+  "items": [
+    "Ahora sale en unos cinco segundos. Una cotización sin bici sale al tiro, y la fila muestra la pregunta del cliente aunque después mande una foto."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "89539946817afb6578ac05c7b1e88a23ac7ee20b60a01006b5d119d3e8b112b1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_weight.dart",
+      "sha256": "a075c80ef88355206aaad2e132a4efc52f73a4860d490b016432d88e3f6efe09"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "361e35861fa89459b4f57e5a4b3b51bd6a1b957b5ea94a8db4569eaf0c35ea9c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "7a2cb3ce67e70864968e2c5e376945119dff8b05f15c08094cc9182a65e2a7d4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "69cafc3508132860d02f193530047b0bc373f7328ad8257a35001e9797255f62"
+    },
+    {
+      "path": "supabase/migrations/20261231006000_today_hears_the_web_account_chat.sql",
+      "sha256": "efa744639997df1cbcca762eca4db5cb69d8564c27ce0f07d97b097e4743c418"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "017469aa7d9f941c29cc6e5eb4c7e5baef67fce7f9cd932c794971285778cd62"
+    },
+    {
+      "path": "supabase/migrations/20261231012000_what_was_asked_and_since_when.sql",
+      "sha256": "e66a96a28512bef30c952b861d2bb80b52ebc84dd52db7bd7d6791ac4fb9a8c3"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "a5d03aef71cb2469a5a2e737de5516510c7ca3b3bf75f1bccc72f7599df2c6da"
+    },
+    {
+      "path": "supabase/migrations/20261231020000_what_the_statement_will_answer_waits.sql",
+      "sha256": "9095f08a591d217d1e40425f5cf6485ac8aa7d3e21e0a273fa7e3ba0507cd570"
+    }
+  ]
+}

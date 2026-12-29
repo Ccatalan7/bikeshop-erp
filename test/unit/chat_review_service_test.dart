@@ -56,7 +56,7 @@ void main() {
     );
     expect(plain.stateLabel, 'Registrada');
     expect(plain.customerFirstName, 'Camila');
-    expect(plain.metaLine, 'TR-0101 · Camila Rojas Soto · Trek Marlin 5');
+    expect(plain.metaLine, 'Camila Rojas Soto · Trek Marlin 5 · TR-0101');
     expect(plain.canUndo, isTrue);
 
     final moved = ChatReviewItem.fromMap(
@@ -307,6 +307,93 @@ void main() {
     );
   });
 
+  test('what Claude did alone says it was automatic and where the job is', () {
+    ChatReviewItem alone(
+      String kind, {
+      Map<String, dynamic> payload = const {},
+      Map<String, dynamic> result = const {},
+    }) =>
+        ChatReviewItem.fromMap({
+          ..._action(kind: kind, payload: payload, result: result),
+          'applied_auto': true,
+        })!;
+
+    final finished = alone('task', payload: {
+      'tarea_titulo': 'Marcar terminada la Trek de Camila',
+      'tarea_tipo': 'estado',
+      'paso': 'finish',
+    }, result: {
+      'moved_to_name': 'Terminado',
+      'closed_reason': 'already_moved',
+      'would': 'act',
+    });
+    expect(finished.actType, ClaudeActType.finish);
+    expect(finished.headline, 'Ya está lista');
+    expect(finished.stateLabel, 'Automático · a Terminado');
+    expect(finished.noteText, 'pasó el trabajo a Terminado');
+    expect(finished.canUndo, isTrue);
+    expect(finished.canRunStep, isFalse);
+
+    expect(
+        alone('quote_approval', result: {'moved_to_name': 'COMENZAR'})
+            .stateLabel,
+        'Automático · a COMENZAR');
+    expect(alone('deadline', payload: {'plazo': '2026-12-05 11:00'}).stateLabel,
+        'Automático');
+    // Aprobó con el botón: Claude sólo lo sacó de la espera.
+    expect(
+        alone('quote_approval',
+                result: {'moved_to_name': 'COMENZAR', 'by_button': true})
+            .stateLabel,
+        'Aprobada con el botón · pasó a COMENZAR');
+  });
+
+  test('what Claude was sure of and did not do says why', () {
+    String state(String? would) => ChatReviewItem.fromMap(_action(
+          kind: 'task',
+          state: 'proposed',
+          payload: {'tarea_tipo': 'estado', 'paso': 'deliver'},
+          result: {if (would != null) 'would': would},
+        ))!
+            .stateLabel;
+    expect(state('debe'), 'Por revisar · Con saldo');
+    expect(state('otra_bici'), 'Por revisar · Dos bicis en el taller');
+    expect(state('cambio_despues'), 'Por revisar · La cambiaron después');
+    // Lo dudoso, o un tipo apagado, sólo espera a una persona.
+    expect(state('no_es_seguro'), 'Por revisar');
+    expect(state('act'), 'Por revisar');
+    expect(state('un_codigo_nuevo'), 'Por revisar');
+    expect(state(null), 'Por revisar');
+  });
+
+  test('each act says how it has gone lately', () {
+    final overview = ChatReviewOverview.fromMap({
+      'mode': 'act',
+      'acts': [
+        {
+          'type': 'finish',
+          'on': false,
+          'recent': '110110',
+          'rested': true,
+          'rested_at': '2026-12-02T12:00:00Z',
+        },
+        {'type': 'deliver', 'on': false, 'would': 4, 'would_right': 3},
+        {'type': 'algo_nuevo', 'on': true},
+      ],
+    });
+    expect(overview.acts, hasLength(2), reason: 'un tipo que no conoce no va');
+    expect(overview.acts.first.recent, [true, true, false, true, true, false]);
+    expect(overview.acts.first.undone, 2);
+    expect(overview.acts.first.rested, isTrue);
+    // Es novedad tres días.
+    DateTime at(String said) => DateTime.parse(said);
+    expect(overview.acts.first.justRested(at('2026-12-04T12:00:00Z')), isTrue);
+    expect(overview.acts.first.justRested(at('2026-12-05T13:00:00Z')), isFalse);
+    expect(overview.acts.last.justRested(at('2026-12-02T13:00:00Z')), isFalse);
+    expect(overview.acts.last.would, 4);
+    expect(ChatReviewOverview.fromMap({'mode': 'act'}).acts, isEmpty);
+  });
+
   test('what the ERP already shows done is said in plain words', () {
     // La base cerró sola una tarea de Claude: el pago quedó registrado.
     final paid = ChatReviewItem.fromMap(_action(
@@ -414,13 +501,13 @@ void main() {
   test('days read as the shop says them', () {
     final today = DateTime(2026, 12, 2, 20);
     expect(chatReviewDayHeading(DateTime(2026, 12, 2, 9), today: today),
-        'HOY, MIÉRCOLES 2 DE DICIEMBRE');
+        'Hoy, miércoles 2 de diciembre');
     expect(chatReviewDayHeading(DateTime(2026, 12, 1, 23), today: today),
-        'AYER, MARTES 1 DE DICIEMBRE');
+        'Ayer, martes 1 de diciembre');
     expect(chatReviewDayHeading(DateTime(2026, 11, 30), today: today),
-        'LUNES 30 DE NOVIEMBRE');
+        'Lunes 30 de noviembre');
     expect(chatReviewDayHeading(DateTime(2025, 12, 31), today: today),
-        'MIÉRCOLES 31 DE DICIEMBRE DE 2025');
+        'Miércoles 31 de diciembre de 2025');
     expect(chatReviewMoney(1204900), r'$1.204.900');
     expect(chatReviewMoney(900), r'$900');
     expect(chatReviewWhen(DateTime(2026, 12, 5, 11)), 'sáb 05-12, 11:00');

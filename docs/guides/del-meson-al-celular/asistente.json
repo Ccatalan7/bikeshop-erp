@@ -6,12 +6,12 @@
   "pasos": [
     "1. En Taller › Trabajos, «Nuevo trabajo». Se anota quién es, qué deja y qué pide.",
     "2. «Agregar bicicleta» y «Seguir en el celular»: el celular suena y abre la cámara. Si la bici ya había venido, se toca su nombre; sin foto, al lado sale «Fotografiar bici».",
-    "3. La bici entera, de lado y con la cadena hacia el celular. Dispara sola al ver las dos ruedas, o con el botón blanco. Después, el cambio y la manilla de cerca; con apuro, «Listo».",
-    "4. La ficha se escribe sola en las dos pantallas. Lo dudoso se confirma con un toque o se cambia con el lápiz. Ya ingresada, se corrige o se le saca la foto igual: en el celular, Trabajos y el nombre de la bici; en el computador, el trabajo y «Completar ficha».",
-    "5. «Condiciones y firma», en el celular: el cliente lee los plazos, firma con el dedo y recibe su copia por WhatsApp. Se puede saltar: le llega igual, y acepta con un botón o toca «Firmar con el dedo». También se firma desde el trabajo: su etapa y «Recepción sin aceptar».",
-    "6. «Diagnóstico rápido», también ahí: se marca cómo viene cada parte, salen tres presupuestos y «Pasar al presupuesto» lo lleva al trabajo. Se puede saltar: queda pendiente en Hoy.",
+    "3. La bici entera, de lado y con la cadena hacia el celular. Dispara sola, o con el botón blanco. Después, el cambio y la manilla de cerca; con apuro, «Listo».",
+    "4. La ficha se escribe sola en las dos pantallas. Lo dudoso se confirma con un toque o se cambia con el lápiz. Ya ingresada, se corrige o se le saca la foto igual: en el celular, Trabajos y el nombre de la bici; en el computador, «Completar ficha».",
+    "5. «Condiciones y firma», en el celular: el cliente lee los plazos, firma con el dedo y recibe su copia por WhatsApp. Se puede saltar: le llega igual, y acepta con un botón o firma desde ahí. También se firma desde el trabajo: su etapa y «Recepción sin aceptar».",
+    "6. «Diagnóstico rápido», también ahí: se marca cómo viene cada parte, salen tres presupuestos y «Pasar al presupuesto» lo lleva al trabajo. Se puede saltar: queda en Hoy.",
     "7. «Recibir» en el computador: queda con su número y al cliente le llega el aviso por WhatsApp, con el documento.",
-    "Si no suena, «Código QR» en el computador. Sin celular, se escribe marca, modelo y color; con la foto en el computador, «Elegir foto». El celular se vincula una sola vez: en el computador, Configuración › Celulares vinculados › «Vincular celular»; se lee el código con su cámara y se aprieta «Vincular», con «Abrir automáticamente»."
+    "Si no suena, «Código QR» en el computador. Sin celular, se escribe marca, modelo y color, o «Elegir foto». Vincular, una vez: «Seguir en el celular» › «Vincular celular»; se lee el código con la cámara y «Vincular». Un iPhone pide entrar con la cuenta la primera vez, y con cada bici se lee el código y se toca «Fotografiar bici»; basta una foto, entera y de lado."
   ],
   "donde": "Con las pantallas de verdad, paso a paso: Taller › Trabajos, «Guía de ingreso», al lado de «Nuevo trabajo».",
   "palabras": [
@@ -34,6 +34,7 @@
     "condiciones",
     "recepción",
     "sin foto",
-    "ya ingresada"
+    "ya ingresada",
+    "iphone"
   ]
 }

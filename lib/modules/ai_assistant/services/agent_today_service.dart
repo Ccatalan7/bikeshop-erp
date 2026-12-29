@@ -21,20 +21,43 @@ class AgentTodayService {
     return today;
   }
 
+  /// Quién tiene cada fila, y si alguien decidió algo desde [since].
+  Future<AgentTodayMarks> marksSince(DateTime since) async {
+    final marks = AgentTodayMarks.fromMap(await _supabase.rpc(
+        'agent_today_marks_v1',
+        params: {'p_since': since.toUtc().toIso8601String()}));
+    if (marks == null) {
+      throw const FormatException('agent_today_marks_v1 sin respuesta');
+    }
+    return marks;
+  }
+
   Future<List<QuickReviewTask>> quickReviews() =>
       QuickReviewService.shared.today();
 
+  /// Lo que se decide de una fila vale para las iguales que lleva dentro
+  /// ([AgentTodayItem.same]); abrirla o usar su botón es sólo de ella.
   Future<void> mark(
     AgentTodayItem item,
     AgentTodayDecision decision, {
     DateTime? until,
-  }) =>
-      _supabase.rpc('agent_today_mark_v1', params: {
-        'p_key': item.key,
+    String? note,
+  }) async {
+    final keys = switch (decision) {
+      AgentTodayDecision.opened || AgentTodayDecision.acted => [item.key],
+      _ => item.allKeys,
+    };
+    for (final key in keys) {
+      await _supabase.rpc('agent_today_mark_v1', params: {
+        'p_key': key,
         'p_kind': item.kind.code,
         'p_decision': decision.code,
         'p_until': until?.toUtc().toIso8601String(),
+        // Por qué no corresponde: con eso la lista aprende qué no mostrar.
+        if (note != null) 'p_note': note,
       });
+    }
+  }
 
   /// Vuelve a abrir algo que se dio por hecho solo y no lo estaba. Claude no
   /// lo cierra otra vez.

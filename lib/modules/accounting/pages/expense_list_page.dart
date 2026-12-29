@@ -595,30 +595,32 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
     );
   }
 
+  // Se mide el espacio que tiene la página, no la ventana: con un panel abierto
+  // al lado, la barra de arriba quedaba cortada y «Nuevo gasto» no se veía.
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 800;
-
-        return MainLayout(
-          title: 'Gastos',
-          body: Column(
+    return MainLayout(
+      title: 'Gastos',
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isMobile = constraints.maxWidth < 760;
+          return Column(
             children: [
-              if (isMobile) ...[
-                _buildTopBar(context, isMobile),
-                _buildSummarySection(context, isMobile),
-              ] else ...[
+              if (constraints.maxWidth < _wideHeader)
+                _buildTopBar(context, isMobile)
+              else
                 _buildDesktopHeader(context),
-                _buildSummarySection(context, isMobile),
-              ],
+              _buildSummarySection(context, isMobile),
               Expanded(child: _buildContent(context, isMobile)),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
+
+  /// Desde aquí caben a la vista el buscador, los tres filtros y las fechas.
+  static const _wideHeader = 1280.0;
 
   Widget _buildTopBar(BuildContext context, bool isMobile) {
     return Container(
@@ -644,12 +646,11 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              if (isMobile)
-                IconButton.filledTonal(
-                  onPressed: () => _showMobileFilters(context),
-                  icon: const Icon(Icons.filter_list),
-                  tooltip: 'Filtros',
-                ),
+              IconButton.filledTonal(
+                onPressed: () => _showMobileFilters(context),
+                icon: const Icon(Icons.filter_list),
+                tooltip: 'Filtros',
+              ),
               const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Actualizar',
@@ -810,7 +811,8 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
           hint: Text(hint, style: const TextStyle(fontSize: 13)),
           icon: const Icon(Icons.arrow_drop_down, size: 20),
           isDense: true,
-          style: const TextStyle(color: Colors.black87, fontSize: 13),
+          // Con el color del tema: en oscuro era negro sobre negro.
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
           onChanged: onChanged,
           items: [
             DropdownMenuItem(

@@ -1059,7 +1059,10 @@ devuelve a `pending`.
 
 `company_settings.chat_review_mode`: `act` (registra solo lo claro), `shadow`
 (sólo propone) u `off`. Lo cambia `chat_review_set_mode_v1` desde la pantalla;
-`chat_review_runtime.enabled` sigue siendo el interruptor general. En `act`:
+`chat_review_runtime.enabled` sigue siendo el interruptor general. **Desde el
+2026-12-29 cada tipo tiene además su interruptor, y qué se hace solo, con qué
+compuerta y cómo se deshace está en
+[lo-que-claude-hace-solo.md](lo-que-claude-hace-solo.md).** Lo de cada acción:
 
 - **El sí escrito a un presupuesto**, sólo con seguridad `alta` y con el
   trabajo en un estado de espera (`chat_review_waiting_statuses`, hoy
@@ -1072,8 +1075,9 @@ devuelve a `pending`.
   se mueve cuando una persona aplica.
 - **La entrega acordada**, con `alta` o `media`, en un trabajo abierto y con
   una fecha que no pasó.
-- **Las tareas**, con `alta` o `media`, en la bandeja del equipo y sin
-  responsable. `payload.tarea_tipo` dice de qué es: `adicional` (con
+- **Las tareas** quedan propuestas desde el 2026-12-29 (`claude_act_task`; antes
+  entraban solas con `alta` o `media`). Aplicadas, van a la bandeja del equipo y
+  sin responsable. `payload.tarea_tipo` dice de qué es: `adicional` (con
   `lineas`, cada una con su `sku` si Claude la encontró en el catálogo),
   `pago` (con `monto`) u `otra`. Un adicional o un pago sobre un trabajo ya
   cerrado no entra solo.
@@ -1201,8 +1205,10 @@ subía de precio; la tabla decía «Pendiente» y «Hoy» pedía diagnosticarla.
   `payload.cambios` la línea que cambia de precio: qué línea es (`linea`), cuánto
   costaba (`antes`) y cuánto cuesta. Nunca va en `lineas`: agregarla la cobraría
   dos veces.
-- **Claude no mueve la tabla ni un precio**, tampoco en `act`: queda el botón del
-  paso de siempre, y lo aprieta una persona.
+- **Un precio nunca se mueve solo**: queda el botón, y lo aprieta una persona. Los
+  pasos «terminar» y «empezar» sí, desde el 2026-12-29, con su compuerta
+  ([lo-que-claude-hace-solo.md](lo-que-claude-hace-solo.md)); los demás pasos
+  quedan con su botón.
 - **El paso cuenta sólo si falta** (`chat_review_step_pending_internal`) y nadie
   movió el trabajo desde que Claude leyó.
 - **También se lee lo que escribe el taller** cuando ese cliente tiene un trabajo
@@ -1219,7 +1225,10 @@ subía de precio; la tabla decía «Pendiente» y «Hoy» pedía diagnosticarla.
 
 La instrucción que lee los chats es larga, y cambiarla para un caso puede echar a
 perder otro. **No se cambia la instrucción (`_shared/chat_review.ts`) ni el modelo
-sin correr el examen**; la función se publica recién cuando pasa.
+sin correr el examen.** El cambio se escribe en `chatReviewNextSystemPrompt` y se
+publica así: sólo la leen los casos que traen `"instruccion": "siguiente"` en su
+contexto. Cuando pasa, reemplaza a `chatReviewSystemPrompt` y se saca la clave de
+los casos.
 
 - `chat_review_cases` guarda lo que Claude habría recibido ese día (`context`), lo
   que tenía que dejar (`debe`) y lo que no (`nunca`). Son conversaciones de
@@ -1344,10 +1353,12 @@ precio y stock); función `chat-after-hours`.
   (`_shared/meta_send_delivery.ts`). La clave `after-hours:<id>` lo hace
   idempotente y el chat lo firma «Claude»
   (`isClaudeAfterHoursReply`).
-- **Dónde se ve:** «Claude en los chats» tiene dos pestañas, «Acuerdos» y
-  «Fuera de horario» (`ChatAfterHoursLane`): el modo, si el taller está
-  abierto y cuándo abre, lo gastado en el mes, y cada caso con los mensajes
-  del cliente, la respuesta, el porqué y su costo.
+- **Dónde se ve:** la pestaña «Respuestas» de «Claude en los chats»
+  (`ChatAfterHoursLane`): cada caso con los mensajes del cliente, la
+  respuesta y el porqué, con lo enviado aparte de lo que sólo se propuso.
+  Cuándo responde es una línea que se abre y trae los modos, el horario y lo
+  gastado en el mes (2026-12-29; cómo se ve, en su fila de
+  `canonical-ui-surfaces.md`).
 - **Medido (2026-12-11, 25 casos reales de 60 días):** US$0,022 a US$0,032
   por respuesta y 5 a 8 s; al ritmo de hoy (menos de un chat por noche) no
   llega a US$1 al mes. Seis casos no necesitaban respuesta y Claude no

@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_segmented.dart';
@@ -15,7 +17,9 @@ import '../../../shared/widgets/vb_view_tabs.dart';
 import '../services/chat_review_controller.dart';
 import '../services/chat_review_service.dart';
 import 'chat_after_hours_lane.dart';
-import 'chat_review_note.dart' show chatReviewIcon, chatReviewIconColor;
+import 'chat_review_parts.dart';
+import 'chat_review_row.dart';
+import 'claude_acts_section.dart';
 import 'job_next_step_runner.dart' show runJobStepByCode;
 
 /// Las dos partes de «Claude en los chats»: lo que registró o propone desde
@@ -33,8 +37,7 @@ enum ChatReviewSection {
 enum ChatReviewFilter {
   all('Todo', 'Sin registros'),
   review('Por revisar', 'Nada por revisar'),
-  tasks('Tareas', 'Sin tareas'),
-  reverted('Deshecho', 'Nada deshecho');
+  alone('Hecho solo', 'Nada hecho solo');
 
   const ChatReviewFilter(this.label, this.emptyLabel);
 
@@ -42,11 +45,10 @@ enum ChatReviewFilter {
   final String emptyLabel;
 
   bool shows(ChatReviewItem item) => switch (this) {
-        ChatReviewFilter.all => item.isApplied || item.needsReview,
+        ChatReviewFilter.all =>
+          item.isApplied || item.needsReview || item.wasReverted,
         ChatReviewFilter.review => item.needsReview,
-        ChatReviewFilter.tasks => item.kind == ChatReviewKind.task &&
-            (item.isApplied || item.needsReview),
-        ChatReviewFilter.reverted => item.wasReverted,
+        ChatReviewFilter.alone => item.isApplied && item.appliedAuto,
       };
 }
 
@@ -55,6 +57,11 @@ enum ChatReviewFilter {
 class ChatReviewPlace {
   ChatReviewSection section = ChatReviewSection.agreements;
   ChatReviewFilter filter = ChatReviewFilter.all;
+
+  /// El modo y lo que hace solo, abiertos o cerrados. Nulo hasta que alguien
+  /// lo toca: parten cerrados, y si algo volvió a proponer hace poco se ve
+  /// sólo eso.
+  bool? acts;
   double offset = 0;
   final ChatAfterHoursPlace afterHours = ChatAfterHoursPlace();
 }
@@ -124,6 +131,11 @@ class _ChatReviewViewState extends State<ChatReviewView> {
 
   Future<void> _setMode(ChatReviewMode mode) async {
     final error = await _reviews.setMode(mode);
+    if (error != null) _toast(error);
+  }
+
+  Future<void> _setAct(ClaudeAct act, bool on) async {
+    final error = await _reviews.setAct(act.type, on: on);
     if (error != null) _toast(error);
   }
 
@@ -251,23 +263,34 @@ class _ChatReviewViewState extends State<ChatReviewView> {
       );
     }
 
+    // Lo que alguien tiene que decidir va primero; lo demás, por día.
     final items = overview.items.where(_place.filter.shows).toList()
-      ..sort((a, b) => b.noticedAt.compareTo(a.noticedAt));
+      ..sort((a, b) => a.needsReview == b.needsReview
+          ? b.noticedAt.compareTo(a.noticedAt)
+          : a.needsReview
+              ? -1
+              : 1);
     final hairline = VinabikeThemeRoles.of(context).hairline;
+    final mode = reviews.mode ?? overview.mode;
+    final open = _place.acts ?? false;
 
     return Builder(
       builder: (context) {
         final rows = <Widget>[];
-        DateTime? day;
+        String? group;
         for (final item in items) {
-          final at = item.noticedAt;
-          final itemDay = DateTime(at.year, at.month, at.day);
-          if (itemDay != day) {
-            day = itemDay;
-            rows.add(_DayHeading(day: itemDay, today: _now, gutter: gutter));
+          final itemGroup = item.needsReview
+              ? ChatReviewFilter.review.label
+              : chatReviewDayHeading(item.noticedAt, today: _now);
+          if (itemGroup != group) {
+            group = itemGroup;
+            // En su propio filtro, el título lo repetiría.
+            if (_place.filter != ChatReviewFilter.review) {
+              rows.add(ChatReviewGroup(label: itemGroup, gutter: gutter));
+            }
           }
           rows
-            ..add(_ItemRow(
+            ..add(ChatReviewRow(
               key: ValueKey('chat-review-${item.id}'),
               item: item,
               wide: wide,
@@ -295,14 +318,22 @@ class _ChatReviewViewState extends State<ChatReviewView> {
             children: [
               _Header(
                 overview: overview,
-                mode: reviews.mode ?? overview.mode,
+                mode: mode,
                 filter: _place.filter,
                 now: _now,
                 wide: wide,
                 gutter: gutter,
-                showsMode: widget.showsMode,
-                onMode: overview.canEdit ? _setMode : null,
                 onFilter: (filter) => setState(() => _place.filter = filter),
+                isOn: reviews.actOn,
+                open: open,
+                news: mode != ChatReviewMode.act || _place.acts != null
+                    ? const []
+                    : claudeActsNews(overview.acts, reviews.actOn, _now),
+                onToggle: widget.showsMode
+                    ? () => setState(() => _place.acts = !open)
+                    : null,
+                onMode: overview.canEdit ? _setMode : null,
+                onAct: overview.canEdit ? _setAct : null,
               ),
               Divider(height: 1, thickness: 1, color: hairline),
               if (rows.isEmpty) _EmptyState(label: _place.filter.emptyLabel),
@@ -370,7 +401,9 @@ class _SectionBar extends StatelessWidget {
                     VbViewTab(
                       value: option,
                       label: option.label,
-                      count: option == ChatReviewSection.agreements
+                      // Ahí mismo ya lo dice su filtro.
+                      count: option == ChatReviewSection.agreements &&
+                              section != option
                           ? pending
                           : null,
                     ),
@@ -419,7 +452,9 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// El modo, el estado de la revisión y los filtros.
+/// Los filtros y, en la misma línea, cómo trabaja Claude: se cambia rara vez,
+/// así que el modo, lo que hace solo y el gasto están un toque más adentro. Si
+/// dejó de revisar, eso va primero.
 class _Header extends StatelessWidget {
   const _Header({
     required this.overview,
@@ -428,9 +463,13 @@ class _Header extends StatelessWidget {
     required this.now,
     required this.wide,
     required this.gutter,
-    required this.showsMode,
-    required this.onMode,
     required this.onFilter,
+    required this.isOn,
+    required this.open,
+    required this.news,
+    required this.onToggle,
+    required this.onMode,
+    required this.onAct,
   });
 
   final ChatReviewOverview overview;
@@ -439,74 +478,179 @@ class _Header extends StatelessWidget {
   final DateTime now;
   final bool wide;
   final double gutter;
-  final bool showsMode;
-
-  /// Nulo si la cuenta no puede cambiar el modo.
-  final ValueChanged<ChatReviewMode>? onMode;
   final ValueChanged<ChatReviewFilter> onFilter;
+  final bool Function(ClaudeAct act) isOn;
+  final bool open;
+
+  /// Lo que volvió a proponer hace poco, mientras nadie abra o cierre el
+  /// resto.
+  final List<ClaudeAct> news;
+
+  /// Nulo en la barra: se cambia en los ajustes, de donde se llega aquí.
+  final VoidCallback? onToggle;
+
+  /// Nulos si la cuenta no puede cambiarlos.
+  final ValueChanged<ChatReviewMode>? onMode;
+  final void Function(ClaudeAct act, bool on)? onAct;
+
+  bool get _failing => overview.failure != null && mode != ChatReviewMode.off;
+
+  /// Cómo está, en dos palabras, y el color de su punto.
+  (String, String?, Color) _state(BuildContext context) {
+    final roles = VinabikeThemeRoles.of(context);
+    if (mode == ChatReviewMode.off) {
+      return (mode.label, null, roles.faintForeground);
+    }
+    if (!overview.enabled) return ('En pausa', null, roles.warning.accent);
+    final look =
+        _failing || claudeActsNews(overview.acts, isOn, now).isNotEmpty;
+    final tone = look ? roles.warning.accent : roles.success.accent;
+    return mode == ChatReviewMode.act && overview.acts.isNotEmpty
+        ? ('Hace solo', claudeActsCount(overview.acts, isOn), tone)
+        : (mode.label, null, tone);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final filters = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // El texto queda en el margen; el fondo del elegido, por fuera.
+      padding: EdgeInsets.symmetric(horizontal: gutter - 9),
+      child: VbViewTabs<ChatReviewFilter>(
+        style: VbViewTabsStyle.filter,
+        value: filter,
+        onChanged: onFilter,
+        tabs: [
+          for (final option in ChatReviewFilter.values)
+            VbViewTab(
+              value: option,
+              label: option.label,
+              count: overview.items.where(option.shows).length,
+            ),
+        ],
+      ),
+    );
+    final toggle = onToggle;
+    final Widget? line;
+    if (toggle == null) {
+      line = null;
+    } else {
+      final (label, detail, dot) = _state(context);
+      line = ChatReviewToggle(
+        toggleKey: claudeActsToggleKey,
+        label: label,
+        detail: detail,
+        dot: dot,
+        open: open,
+        onToggle: toggle,
+        gutter: wide ? 10 : gutter,
+        expand: !wide,
+      );
+    }
+    final panel = line == null
+        ? null
+        : open
+            ? _panel(context)
+            : news.isEmpty
+                ? null
+                : _acts(news);
+    return Padding(
+      padding: EdgeInsets.only(top: wide ? 10 : 4, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_failing)
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 8),
+              child: _FailureNotice(
+                failure: overview.failure!,
+                now: now,
+                wide: wide,
+              ),
+            ),
+          if (wide)
+            Row(
+              children: [
+                Expanded(child: filters),
+                if (line != null) line,
+                SizedBox(width: gutter - 10),
+              ],
+            )
+          else if (line != null)
+            line,
+          if (panel != null) panel,
+          if (!wide) filters,
+        ],
+      ),
+    );
+  }
+
+  Widget _acts(List<ClaudeAct> acts) => ClaudeActsList(
+        acts: acts,
+        isOn: isOn,
+        onChanged: onAct,
+        gutter: gutter,
+      );
+
+  /// El modo, lo que hace solo y cuánto lleva gastado.
+  Widget _panel(BuildContext context) {
     final modes = VbSegmented<ChatReviewMode>(
       groupLabel: 'Modo de Claude',
       value: mode,
       onChanged: onMode,
       groupDisabledReason: onMode == null ? 'Lo cambia administración' : null,
+      // De menos a más, como en los ajustes del asistente.
       options: [
-        for (final option in ChatReviewMode.values)
+        for (final option in ChatReviewMode.values.reversed)
           VbSegmentedOption(value: option, label: option.label),
       ],
     );
-    final status = overview.failure != null && mode != ChatReviewMode.off
-        ? _FailureNotice(failure: overview.failure!, now: now, wide: wide)
-        : _StatusLine(overview: overview, mode: mode, now: now);
+    final status = _StatusLine(overview: overview, now: now);
+    // Quién dejó así el modo, si no fue quien mira.
+    final mark = ChangeMarksScope(
+      kind: ChangeKind.setting,
+      ids: const ['chat_review_mode'],
+      version: overview.mode,
+      child: ChangeMark(
+        recordId: 'chat_review_mode',
+        slot: 'value',
+        fieldLabel: 'Modo de Claude',
+        valueLabel: (_, value) => ChatReviewMode.fromCode(value).label,
+      ),
+    );
     return Padding(
-      padding: EdgeInsets.only(top: wide ? 18 : 14, bottom: 8),
+      padding: EdgeInsets.only(top: wide ? 8 : 0, bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!showsMode)
-                  status
-                else if (wide)
-                  Row(
+            padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 8),
+            child: wide
+                ? Row(
                     children: [
-                      Expanded(child: status),
-                      const SizedBox(width: 24),
                       SizedBox(width: 380, child: modes),
+                      const SizedBox(width: 12),
+                      mark,
+                      const SizedBox(width: 12),
+                      Expanded(child: status),
                     ],
                   )
-                else ...[
-                  modes,
-                  const SizedBox(height: 12),
-                  status,
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            // El texto queda en el margen; el fondo del elegido, por fuera.
-            padding: EdgeInsets.symmetric(horizontal: gutter - 9),
-            child: VbViewTabs<ChatReviewFilter>(
-              style: VbViewTabsStyle.filter,
-              value: filter,
-              onChanged: onFilter,
-              tabs: [
-                for (final option in ChatReviewFilter.values)
-                  VbViewTab(
-                    value: option,
-                    label: option.label,
-                    count: overview.items.where(option.shows).length,
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      modes,
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: status),
+                          const SizedBox(width: 12),
+                          mark,
+                        ],
+                      ),
+                    ],
                   ),
-              ],
-            ),
           ),
+          if (mode == ChatReviewMode.act) _acts(overview.acts),
         ],
       ),
     );
@@ -538,83 +682,39 @@ const _monthNames = [
   'Diciembre',
 ];
 
-/// Si Claude está revisando, cuándo fue la última vez y lo gastado en el mes.
+/// Cuándo revisó por última vez y lo gastado en el mes.
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({
-    required this.overview,
-    required this.mode,
-    required this.now,
-  });
+  const _StatusLine({required this.overview, required this.now});
 
   final ChatReviewOverview overview;
-  final ChatReviewMode mode;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    final scheme = theme.colorScheme;
-    final (label, tone) = mode == ChatReviewMode.off
-        ? ('Apagado', scheme.onSurfaceVariant)
-        : overview.enabled
-            ? ('Revisando', roles.success.accent)
-            : ('En pausa', roles.warning.accent);
     // El tope del espacio cuenta todo el ERP, no sólo los chats: se compara
     // eso, y lo de los chats va aparte (2026-12-05).
     final chats = overview.monthChatsCostUsd;
-    final spend = [
-      _monthNames[now.month - 1],
-      if (chats != null) 'Chats ${chatReviewUsd(chats)}',
-      '${chats == null ? '' : 'ERP '}${chatReviewUsd(overview.monthCostUsd)}'
-          ' de ${chatReviewUsd(overview.monthCapUsd)}',
-    ].join(' · ');
     final reviewed = overview.lastReviewAt;
     final detail = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: theme.colorScheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Wrap(
-      spacing: 10,
+      spacing: 12,
       runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _State(label: label, dot: tone, color: scheme.onSurface),
         if (reviewed != null)
           Text('Última revisión ${_moment(reviewed, now)}', style: detail),
-        Text(spend, style: detail),
-      ],
-    );
-  }
-}
-
-/// Un punto del color del estado y su nombre.
-class _State extends StatelessWidget {
-  const _State({required this.label, required this.dot, required this.color});
-
-  final String label;
-  final Color dot;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontWeight: FontWeight.w700, color: color),
-          ),
+        Text(
+          [
+            _monthNames[now.month - 1],
+            if (chats != null) 'Chats ${chatReviewUsd(chats)}',
+            '${chats == null ? '' : 'ERP '}'
+                '${chatReviewUsd(overview.monthCostUsd)}'
+                ' de ${chatReviewUsd(overview.monthCapUsd)}',
+          ].join(' · '),
+          style: detail,
         ),
       ],
     );
@@ -682,432 +782,6 @@ class _EmptyState extends StatelessWidget {
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         textAlign: TextAlign.center,
       ),
-    );
-  }
-}
-
-class _DayHeading extends StatelessWidget {
-  const _DayHeading({
-    required this.day,
-    required this.today,
-    required this.gutter,
-  });
-
-  final DateTime day;
-  final DateTime today;
-  final double gutter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 18, gutter, 4),
-      child: Semantics(
-        header: true,
-        child: Text(
-          chatReviewDayHeading(day, today: today),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({
-    super.key,
-    required this.item,
-    required this.wide,
-    required this.gutter,
-    required this.running,
-    required this.onOpenJob,
-    required this.onOpenChat,
-    required this.onApply,
-    required this.onDismiss,
-    required this.onUndo,
-    required this.onAddLines,
-    required this.onRunStep,
-    this.stepping = false,
-  });
-
-  final ChatReviewItem item;
-  final bool wide;
-  final double gutter;
-
-  /// El comando que va en camino: sus botones quedan quietos.
-  final ChatReviewCommand? running;
-  final VoidCallback? onOpenJob;
-  final VoidCallback? onOpenChat;
-  final VoidCallback onApply;
-  final VoidCallback onDismiss;
-  final VoidCallback onUndo;
-  final VoidCallback onAddLines;
-  final ValueChanged<BuildContext> onRunStep;
-
-  /// Su paso se está marcando en la tabla.
-  final bool stepping;
-
-  Widget _action(
-    BuildContext context,
-    String label,
-    VoidCallback onPressed, {
-    ChatReviewCommand? command,
-    VbButtonVariant variant = VbButtonVariant.primary,
-  }) =>
-      VbButton(
-        label: label,
-        variant: variant,
-        density: VbDensity.resolve(context),
-        busy: command != null && running == command,
-        onPressed: running == null ? onPressed : null,
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final dot = switch (item.state) {
-      ChatReviewState.applied => item.kind == ChatReviewKind.task
-          ? scheme.onSurfaceVariant
-          : roles.success.accent,
-      ChatReviewState.proposed => roles.warning.accent,
-      ChatReviewState.failed => roles.danger.accent,
-      _ => scheme.onSurfaceVariant,
-    };
-
-    // El título es un enlace: en pantalla táctil llega a los 48 de alto.
-    final reach = VbDensity.resolve(context).isTouch ? 4.0 : 0.0;
-    final heading = Padding(
-      padding: EdgeInsets.symmetric(vertical: reach),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            item.headline,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            item.metaLine,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (onOpenJob == null)
-          heading
-        else
-          Semantics(
-            link: true,
-            hint: 'Abre el trabajo',
-            child: InkWell(
-              onTap: onOpenJob,
-              borderRadius: BorderRadius.circular(6),
-              child: heading,
-            ),
-          ),
-        SizedBox(height: 9 - reach),
-        _Quote(item: item, onTap: onOpenChat),
-        _Why(item: item),
-      ],
-    );
-
-    final state = _State(
-      label: item.stateLabel,
-      dot: dot,
-      color: item.needsReview ? scheme.onSurface : scheme.onSurfaceVariant,
-    );
-    final dismiss = _action(context, 'Descartar', onDismiss,
-        command: ChatReviewCommand.dismiss, variant: VbButtonVariant.text);
-    final undo = _action(context, 'Deshacer', onUndo,
-        command: ChatReviewCommand.undo, variant: VbButtonVariant.text);
-    final addLines = _action(context, item.linesActionLabel, onAddLines);
-    // Un adicional se acepta guardando sus líneas, y un paso, marcándolo en la
-    // tabla: no hay un «Aplicar» aparte.
-    final apply = item.canAddLines
-        ? addLines
-        : item.canRunStep
-            ? Builder(
-                builder: (anchor) => VbButton(
-                  label: item.step!.label,
-                  density: VbDensity.resolve(context),
-                  busy: stepping,
-                  onPressed: running == null && !stepping
-                      ? () => onRunStep(anchor)
-                      : null,
-                ),
-              )
-            : _action(context, 'Aplicar', onApply,
-                command: ChatReviewCommand.apply);
-    final canUndo = item.isApplied && item.canUndo;
-    final canAddLines = item.isApplied && item.canAddLines;
-
-    final icon = Padding(
-      padding: EdgeInsets.only(top: 1 + reach),
-      child: Icon(
-        chatReviewIcon(item),
-        size: 18,
-        color: chatReviewIconColor(context, item),
-      ),
-    );
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 12 - reach, gutter, 12 - reach),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          icon,
-          const SizedBox(width: 12),
-          Expanded(
-            child: wide
-                ? content
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      content,
-                      const SizedBox(height: 6),
-                      // El estado a la izquierda y lo que se puede hacer a la
-                      // derecha; un adicional, con sus dos botones debajo.
-                      if (item.needsReview)
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          children: [
-                            state,
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [dismiss, apply],
-                            ),
-                          ],
-                        )
-                      else if (canAddLines) ...[
-                        state,
-                        const SizedBox(height: 6),
-                        Wrap(children: [addLines, if (canUndo) undo]),
-                      ] else
-                        Row(
-                          children: [
-                            Expanded(child: state),
-                            if (canUndo) undo,
-                          ],
-                        ),
-                    ],
-                  ),
-          ),
-          if (wide) ...[
-            const SizedBox(width: 24),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  state,
-                  if (item.needsReview) ...[dismiss, apply],
-                  if (canUndo) undo,
-                  if (canAddLines) addLines,
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// El mensaje que prueba la acción, como se ve en el chat; al tocarlo se abre
-/// la conversación.
-class _Quote extends StatelessWidget {
-  const _Quote({required this.item, required this.onTap});
-
-  final ChatReviewItem item;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    const shape = BorderRadius.only(
-      topLeft: Radius.circular(12),
-      topRight: Radius.circular(12),
-      bottomRight: Radius.circular(12),
-      bottomLeft: Radius.circular(4),
-    );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: Material(
-        color: theme.brightness == Brightness.dark
-            ? scheme.surfaceContainerHighest
-            : scheme.surfaceContainer,
-        borderRadius: shape,
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: onTap != null,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (item.quote.isNotEmpty) ...[
-                    Text(
-                      item.quote,
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurface, height: 1.4),
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.messageMoment,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      if (onTap != null)
-                        Text(
-                          'Ver en el chat',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Por qué Claude lo propone y lo que comprobó en el ERP, mientras alguien
-/// tenga que decidir o hacer algo. Entero se lee con un toque.
-class _Why extends StatefulWidget {
-  const _Why({required this.item});
-
-  final ChatReviewItem item;
-
-  @override
-  State<_Why> createState() => _WhyState();
-}
-
-class _WhyState extends State<_Why> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final item = widget.item;
-    final openTask =
-        item.isApplied && item.kind == ChatReviewKind.task && item.taskIsOpen;
-    final erp = item.needsReview || openTask ? item.erpCheck : null;
-    final String? reason = !item.needsReview
-        ? null
-        : item.state == ChatReviewState.failed && item.applyError != null
-            ? 'No se pudo aplicar: ${item.applyError}'
-            : item.reason.isEmpty
-                ? null
-                : item.reason;
-    if (reason == null && erp == null) return const SizedBox.shrink();
-
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final text = TextSpan(
-      style: theme.textTheme.bodySmall
-          ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
-      children: [
-        if (reason != null) TextSpan(text: '$reason${erp == null ? '' : '\n'}'),
-        if (erp != null) ...[
-          const TextSpan(
-            text: 'En el ERP: ',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          TextSpan(text: erp),
-        ],
-      ],
-    );
-    final lines = item.needsReview ? 3 : 1;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: text,
-          maxLines: lines,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth - 24);
-        final folds = painter.didExceedMaxLines;
-        painter.dispose();
-        final touch = VbDensity.resolve(context).isTouch;
-        final body = Container(
-          constraints: BoxConstraints(minHeight: folds && touch ? 48 : 0),
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            crossAxisAlignment: lines == 1 && !_open
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text.rich(
-                  text,
-                  maxLines: folds && !_open ? lines : null,
-                  overflow: folds && !_open ? TextOverflow.ellipsis : null,
-                ),
-              ),
-              SizedBox(
-                width: 24,
-                child: folds
-                    ? Icon(
-                        _open ? Icons.expand_less : Icons.expand_more,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      )
-                    : null,
-              ),
-            ],
-          ),
-        );
-        return Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: !folds
-              ? body
-              : Semantics(
-                  button: true,
-                  expanded: _open,
-                  child: InkWell(
-                    onTap: () => setState(() => _open = !_open),
-                    borderRadius: BorderRadius.circular(6),
-                    child: body,
-                  ),
-                ),
-        );
-      },
     );
   }
 }

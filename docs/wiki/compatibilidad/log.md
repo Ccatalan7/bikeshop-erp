@@ -150,3 +150,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
 - 2026-12-23 — El disco de freno se llama disco y el núcleo, núcleo, en todas las páginas y en la guía del asistente.
   «Rotor» queda para la pieza de BMX que deja girar el manubrio. En
   [palabras del taller](paginas/palabras-del-taller.md).
+- 2026-12-29 — «Lo que no puede faltar» deja de juntar piezas que no se reemplazan (maza con y
+  sin disco, V-brake con tiro lateral, abrazaderas del cambio delantero, disco de 1,8 y 2,3 mm,
+  punta de piola y tope de funda). La tabla está en
+  [modelo-vinabike](paginas/modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).

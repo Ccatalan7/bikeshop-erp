@@ -5,7 +5,6 @@ import '../services/wheel_building_service.dart';
 import '../services/bikeshop_service.dart';
 import '../models/wheel_building_models.dart';
 import '../models/bikeshop_models.dart';
-import '../../../scripts/seed_bikes_and_wheels.dart';
 
 class WheelBuilderWizardPage extends StatefulWidget {
   const WheelBuilderWizardPage({super.key});
@@ -229,42 +228,10 @@ class _WheelBuilderWizardPageState extends State<WheelBuilderWizardPage> {
     });
   }
 
-  Future<void> _runSeed() async {
-    try {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('🚀 Seeding test data...')),
-      );
-
-      await seedBikesAndWheels();
-
-      // Reload data
-      await _loadBikes();
-      await _loadAllComponents();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Test data seeded successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ Error seeding data: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: '🔧 Wheel Builder Wizard',
+      title: 'Armar una rueda',
       body: Row(
         children: [
           // Steps sidebar
@@ -321,19 +288,6 @@ class _WheelBuilderWizardPageState extends State<WheelBuilderWizardPage> {
                   icon: Icons.check_circle,
                 ),
                 const Spacer(),
-                // Debug seed button (remove in production)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ElevatedButton.icon(
-                    onPressed: _runSeed,
-                    icon: const Icon(Icons.upload),
-                    label: const Text('Seed Test Data'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 36),
-                      backgroundColor: Colors.orange,
-                    ),
-                  ),
-                ),
                 if (_selectedHub != null || _selectedRim != null)
                   Padding(
                     padding: const EdgeInsets.all(16),

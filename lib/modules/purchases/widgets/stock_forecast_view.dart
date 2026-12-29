@@ -121,7 +121,10 @@ class _StockForecastViewState extends State<StockForecastView> {
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
               child: _Weeks(weeks: data.weeks, now: widget.now),
             ),
-            _Summary(data: data, need: widget.need),
+            _Summary(
+                data: data,
+                need: widget.need,
+                tightMoney: widget.controller.tightMoney),
             for (final event in data.events)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
@@ -303,27 +306,39 @@ class _Weeks extends StatelessWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.data, required this.need});
+  const _Summary(
+      {required this.data, required this.need, required this.tightMoney});
   final StockForecast data;
   final StockNeed need;
+  final double? tightMoney;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final topup = !need.byEye && need.suggest == 0 && need.topup > 0;
-    final action = topup ? 'De paso' : 'Llevar';
+    final units = topup ? need.topup : need.suggest;
+    final action = need.waits
+        ? 'Después'
+        : topup
+            ? 'De paso'
+            : 'Llevar';
+    final pace = stockPace(data.perMonth), raw = stockPace(data.rawPerMonth);
     final metrics = [
-      ('Ritmo normal', '${stockNumber(data.perMonth)} al mes'),
-      if (data.weeks.any((w) => w.event != null))
-        ('Con eventos', '${stockNumber(data.rawPerMonth)} al mes'),
+      ('Se vende', pace),
+      if (raw != pace) ('Con eventos', raw),
       ('Hay', need.byEye ? need.seen?.label ?? 'Sin mirar' : '${need.have}'),
       if (!need.byEye) ('Alcanza', stockLasts(need.months) ?? '—'),
-      (action, '${topup ? need.topup : need.suggest}'),
+      if (stockLasts(need.returnsIn(units)) case final back?)
+        ('La plata vuelve en', back.toLowerCase()),
+      (action, '$units'),
     ];
     return LayoutBuilder(builder: (context, box) {
-      final wide =
-          box.maxWidth >= 570 * MediaQuery.textScalerOf(context).scale(13) / 13;
+      final wide = box.maxWidth >=
+          124 *
+              metrics.length *
+              MediaQuery.textScalerOf(context).scale(13) /
+              13;
       Widget metric(String label, String value) {
         final take = label == action;
         final labelWidget = Text(label,
@@ -366,14 +381,26 @@ class _Summary extends StatelessWidget {
           color: scheme.surfaceContainerLow,
           child: Padding(
               padding: const EdgeInsets.all(6),
-              child: wide
-                  ? Row(children: [
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (wide)
+                      Row(children: [
+                        for (final (label, value) in metrics)
+                          Expanded(child: metric(label, value))
+                      ])
+                    else
                       for (final (label, value) in metrics)
-                        Expanded(child: metric(label, value))
-                    ])
-                  : Column(children: [
-                      for (final (label, value) in metrics) metric(label, value)
-                    ])));
+                        metric(label, value),
+                    if (need.waits)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                          child: Text(stockWaits(need, tightMoney),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurface))),
+                  ])));
     });
   }
 }

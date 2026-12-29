@@ -1733,11 +1733,12 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
               : isMail
                   ? '/mail'
                   : null,
-      // En Android e iOS el cierre ya trae una alerta nativa de FCM. Si
-      // Broadcast seguía conectado en segundo plano, no duplicarla.
+      // En Android e iOS el cierre y un traspaso ya traen una alerta nativa de
+      // FCM. Si Broadcast seguía conectado en segundo plano, no duplicarla.
       showSystemNotification: !_isWorkspaceForeground &&
           !kIsWeb &&
-          (type != 'day_closed' || _usesDesktopLocalNotifications),
+          (!const {'day_closed', 'today_handoff'}.contains(type) ||
+              _usesDesktopLocalNotifications),
       notificationId: 'erp:$id'.hashCode,
     );
   }
@@ -1773,6 +1774,8 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
         return Icons.verified_outlined;
       case 'day_closed':
         return Icons.event_available_outlined;
+      case 'today_handoff':
+        return Icons.move_to_inbox_outlined;
       case 'mail':
         return Icons.email_outlined;
       default:
@@ -2218,7 +2221,7 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
           : ToolbarTool.messages;
     };
     context.read<WorkspaceManager>()
-      ..openOutsideWorkspace = toolbar.openChatLink
+      ..openOutsideWorkspace = toolbar.openLink
       ..openPageOutside = kIsWeb
           ? ((page) => unawaited(launchUrl(page, webOnlyWindowName: '_blank')))
           : null
@@ -2439,7 +2442,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
       context
           .read<WorkspaceManager>()
           .handleWorkspaceRouteChange(widget.workspace.id, _pages.shown);
-      _handOffInitialChatLink();
+      _handOffInitialToolbarLink();
     });
 
     // Listen for notification taps to navigate to specific chats
@@ -2479,7 +2482,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
             context.read<WorkspaceManager>().pushActiveWorkspace<void>(route));
         return;
       }
-      if (_openChatNotificationInToolbar(route)) return;
+      if (_openNotificationInToolbar(route)) return;
       context.read<WorkspaceManager>().uncoverWorkspace?.call();
       _router.go(route);
     } catch (e) {
@@ -2488,24 +2491,31 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
   }
 
   /// Una notificación de mensaje abre su chat en la barra derecha, como todo
-  /// enlace a un chat (`RightToolbarService.openChatLink`). `true` si se hizo
-  /// cargo; si no, el enrutado normal sigue.
-  bool _openChatNotificationInToolbar(String route) {
-    if (!context.read<RightToolbarService>().openChatLink(route)) return false;
+  /// enlace a un chat, y la de un traspaso abre «Hoy»
+  /// (`RightToolbarService.openLink`). `true` si se hizo cargo; si no, el
+  /// enrutado normal sigue.
+  bool _openNotificationInToolbar(String route) {
+    final toolbar = context.read<RightToolbarService>();
+    if (!toolbar.openLink(route)) return false;
     // En el teléfono el chat va en su pantalla; en escritorio, en el rail.
-    CompactMessagesHost.ensureOpen(context);
+    if (CompactMessagesHost.isMessagingTool(toolbar.activeTool)) {
+      CompactMessagesHost.ensureOpen(context);
+    }
     return true;
   }
 
-  /// La app que partió en el enlace de un chat (el toque de una notificación
-  /// en la web abre esa dirección) lo muestra en la barra derecha y deja
-  /// Inicio en el espacio de trabajo, no el módulo de Mensajería.
-  void _handOffInitialChatLink() {
+  /// La app que partió en el enlace de un chat o de «Hoy» (el toque de una
+  /// notificación en la web abre esa dirección) lo muestra en la barra derecha
+  /// y deja Inicio en el espacio de trabajo, no el módulo de Mensajería.
+  void _handOffInitialToolbarLink() {
     if (!_isActiveWorkspace()) return;
     final route = _pages.shown;
     // `/chat` sin hilo es el módulo, abierto desde el menú o recargado.
-    if (InternalChatLink.tryParse(route)?.conversationId == null) return;
-    _openChatNotificationInToolbar(route);
+    if (InternalChatLink.tryParse(route)?.conversationId == null &&
+        !isTodayRoute(route)) {
+      return;
+    }
+    _openNotificationInToolbar(route);
     _router.go('/dashboard');
   }
 

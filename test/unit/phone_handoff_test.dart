@@ -91,6 +91,28 @@ void main() {
     expect(phone.target, far, reason: 'el equipo recuerda a quién eligió');
   });
 
+  test('el de quien ya se fue no viene puesto, aunque sea el último que se usó',
+      () async {
+    const left =
+        PhoneTarget(userId: 'cuenta', name: 'Vicente', mine: true, gone: true);
+    const back = PhoneTarget(userId: 'cuenta', name: 'Vicente', mine: true);
+    const near = PhoneTarget(
+        userId: 'otro', name: 'Braulio', device: 'iPhone', mine: false);
+    server.phones = [back, near];
+    await desk.loadTargets();
+    await desk.send(back, bikeId: 'bici');
+    await pumpEventQueue();
+    server.phones = [left, near];
+    await phone.loadTargets();
+    expect(phone.target, near, reason: 'el computador quedó con su cuenta');
+    server.phones = [left];
+    await phone.loadTargets();
+    expect(phone.target, isNull, reason: 'se elige o se vincula otro');
+    server.phones = [back, near];
+    await phone.loadTargets();
+    expect(phone.target, back, reason: 'volvió: el de siempre');
+  });
+
   test('si no se pudo enviar lo dice y deja intentar de nuevo', () async {
     server.failure = StateError('no_phone');
     await send();

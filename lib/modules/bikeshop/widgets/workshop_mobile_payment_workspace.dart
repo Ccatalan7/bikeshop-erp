@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/services/new_screens.dart';
 import '../../sales/models/sales_models.dart';
 
 /// Compact host for the canonical sales payment form inside the Jobs workspace.
 ///
 /// This widget owns only composition and return navigation. The supplied
 /// [paymentForm] remains the canonical owner of validation and persistence.
-class WorkshopMobilePaymentWorkspace extends StatelessWidget {
+class WorkshopMobilePaymentWorkspace extends StatefulWidget {
   const WorkshopMobilePaymentWorkspace({
     super.key,
     required this.invoice,
@@ -18,15 +19,36 @@ class WorkshopMobilePaymentWorkspace extends StatelessWidget {
   final VoidCallback onBack;
   final Widget paymentForm;
 
+  @override
+  State<WorkshopMobilePaymentWorkspace> createState() =>
+      _WorkshopMobilePaymentWorkspaceState();
+}
+
+class _WorkshopMobilePaymentWorkspaceState
+    extends State<WorkshopMobilePaymentWorkspace> {
+  /// El título acompaña a la pantalla que trae adentro ([PaymentForm] mira lo
+  /// mismo): «Cobrar» con la nueva, «Registrar abono» con la de siempre.
+  bool _charges = false;
+
+  @override
+  void initState() {
+    super.initState();
+    NewScreens.shared.isOn('cobrar').then((isOn) {
+      if (mounted && isOn) setState(() => _charges = true);
+    });
+  }
+
+  String get _title => _charges ? 'Cobrar' : 'Registrar abono';
+
   String get _invoiceIdentity {
-    final invoiceNumber = invoice.invoiceNumber.trim();
+    final invoiceNumber = widget.invoice.invoiceNumber.trim();
     return invoiceNumber.isEmpty
         ? 'Factura sin número'
         : 'Factura $invoiceNumber';
   }
 
   String get _subtitle {
-    final customerName = invoice.customerName?.trim();
+    final customerName = widget.invoice.customerName?.trim();
     if (customerName == null || customerName.isEmpty) {
       return _invoiceIdentity;
     }
@@ -44,7 +66,7 @@ class WorkshopMobilePaymentWorkspace extends StatelessWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
-          onBack();
+          widget.onBack();
         }
       },
       child: SafeArea(
@@ -72,7 +94,7 @@ class WorkshopMobilePaymentWorkspace extends StatelessWidget {
                       excludeSemantics: true,
                       child: TextButton.icon(
                         key: const ValueKey('workshop-payment-back'),
-                        onPressed: onBack,
+                        onPressed: widget.onBack,
                         icon: const Icon(Icons.arrow_back_rounded, size: 20),
                         label: const Text('Factura'),
                         style: TextButton.styleFrom(
@@ -87,14 +109,14 @@ class WorkshopMobilePaymentWorkspace extends StatelessWidget {
                       child: Semantics(
                         container: true,
                         header: true,
-                        label: 'Registrar abono. $_subtitle',
+                        label: '$_title. $_subtitle',
                         excludeSemantics: true,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Registrar abono',
+                              _title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
@@ -134,7 +156,7 @@ class WorkshopMobilePaymentWorkspace extends StatelessWidget {
                       child: SizedBox(
                         key: const ValueKey('workshop-payment-form-host'),
                         width: double.infinity,
-                        child: paymentForm,
+                        child: widget.paymentForm,
                       ),
                     );
                   },

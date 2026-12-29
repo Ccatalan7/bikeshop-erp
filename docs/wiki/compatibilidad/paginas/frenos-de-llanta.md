@@ -66,6 +66,9 @@ revés queda sin recorrido). Se mide en la bici antes de vender [Taller].
   `rim_material` y `brake_track`.
 - **Motor:** `_assessRimBrakeFamilyCompatibility`, `_assessBrakePadFamilyCompatibility`
   y `_assessBrakeLeverFamilyCompatibility`.
+- **Al reponer** (2026-12-29): V-brake, tiro lateral y U-brake son tres piezas, y la manilla de
+  tiro corto va aparte de la de tiro largo. Ver
+  [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

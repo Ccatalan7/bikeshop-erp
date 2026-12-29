@@ -178,7 +178,7 @@ rollback to savepoint turno;
 create function pg_temp.pierde(p_off numeric) returns text language sql as $$
   update public.aliexpress_sales set off = p_off;
   select concat_ws(' ', t.loses::integer, (t.sale ->> 'saves'), case when t.waits then 'espera' when t.due then 'le toca' end)
-    from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia(), (select jsonb_agg(to_jsonb(n) || '{"worth":2}') from public.stock_needs_now_internal(pg_temp.k(1)) n)) t
+    from public.stock_supplier_turns_internal(pg_temp.k(1), pg_temp.dia(), (select jsonb_agg(to_jsonb(n) || '{"loses":2}') from public.stock_needs_now_internal(pg_temp.k(1)) n)) t
    where t.supplier_id = pg_temp.k(21) $$;
 select pg_temp.campana(3, 9);
 select is(pg_temp.pierde(0.2) || ' / ' || pg_temp.pierde(0.1), '3000 1250 espera / 3000 556 le toca', 'si esperar cuesta más de lo que baja el cupón, no espera');

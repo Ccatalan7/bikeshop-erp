@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -35,12 +36,15 @@ import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/change_mark.dart';
 import 'package:vinabike_erp/shared/widgets/compact_messages_host.dart';
 import 'package:vinabike_erp/shared/widgets/right_toolbar.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_change_history_service.dart';
 import '../support/fake_chat_review_service.dart';
+import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
 /// El Asistente IA en la barra derecha real, en el escritorio y en el teléfono:
@@ -259,6 +263,16 @@ void main() {
   Finder row(String id) => find.byKey(ValueKey('chat-review-$id'));
   Finder inRow(String id, String text) =>
       find.descendant(of: row(id), matching: find.text(text));
+  Finder quote(String id) => find.byKey(ValueKey('chat-review-quote-$id'));
+
+  /// Lo que se hace a veces está en «⋯».
+  Future<void> choose(WidgetTester tester, String id, String label) async {
+    await tester.tap(find.byKey(ValueKey('chat-review-more-$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+
   final message = find.byKey(const ValueKey('ai-assistant-message-input'));
 
   /// La barra se abre de una vez: a media animación el encabezado de
@@ -363,12 +377,11 @@ void main() {
         reason: 'el encabezado la nombra');
     expect(find.text('Sólo propone'), findsNothing,
         reason: 'el modo está en los ajustes');
-    expect(find.text('Revisando'), findsOneWidget);
+    expect(find.byKey(const ValueKey('claude-acts-toggle')), findsNothing,
+        reason: 'y lo que hace solo, también');
     for (final value in ChatReviewFilter.values) {
       expect(filter(value), findsOneWidget, reason: value.label);
     }
-    expect(inRow('yes', 'Ver en el chat'), findsOneWidget);
-    expect(inRow('yes', 'Deshacer'), findsOneWidget);
     expect(location(), '/', reason: 'nada se mueve detrás');
     expect(tester.takeException(), isNull);
 
@@ -414,6 +427,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SnackBar), findsOneWidget);
     expect(reviews.mode, ChatReviewMode.shadow, reason: 'queda como estaba');
+  });
+
+  testWidgets('cada cosa que Claude hace solo dice quién la dejó así',
+      (tester) async {
+    final history = FakeChangeHistoryService(changes: {
+      'claude_act_deliver': changesFrom([
+        changeMap('value', DateTime.now().subtract(const Duration(minutes: 4)),
+            before: 'propose',
+            after: 'on',
+            actor: {'kind': 'claude', 'source': 'maintenance'}),
+      ]),
+      'claude_act_finish': changesFrom([
+        changeMap('value', DateTime.now().subtract(const Duration(minutes: 9)),
+            before: 'on',
+            after: 'propose',
+            actor: personActor('Dueña Ejemplo', mine: true)),
+      ]),
+    });
+    FakeChangeHistoryService.use(history, addTearDown);
+    service = FakeChatReviewService(acts: FakeChatReviewService.defaultActs());
+    await pump(tester);
+    await openSettings(tester);
+    expect(history.asked, isEmpty, reason: 'cerrada no pregunta');
+    await tester.tap(find.byKey(const ValueKey('claude-acts-toggle')));
+    await tester.pumpAndSettle();
+    expect(history.asked, hasLength(1), reason: 'una lectura para todas');
+    expect(find.byType(ChangeSign), findsOneWidget,
+        reason: 'la que dejó quien mira no lleva marca');
+    await tester.ensureVisible(find.text('IA'));
+    await tester.pumpAndSettle();
+    await captureFrame('ajustes-quien-lo-dejo-asi');
+    await tester.tap(find.text('IA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Arreglo de datos'), findsOneWidget);
+    expect(
+      find.textContaining('Lo hace solo', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('lo que Claude hace solo se prende en los mismos ajustes',
+      (tester) async {
+    service = FakeChatReviewService(acts: FakeChatReviewService.defaultActs());
+    await pump(tester);
+    await openSettings(tester);
+    final toggle = find.byKey(const ValueKey('claude-acts-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final deliver = find.byKey(const ValueKey('claude-act-deliver'));
+    await tester.ensureVisible(deliver);
+    await tester.pumpAndSettle();
+    await captureFrame('ajustes-hace-solo');
+    await tester.tap(deliver);
+    await tester.pumpAndSettle();
+    expect(service.commands, ['on:deliver']);
+
+    // Los tres modos se leen enteros en la barra angosta.
+    for (final mode in ChatReviewMode.values) {
+      final label = tester.renderObject<RenderParagraph>(find.descendant(
+        of: find.text(mode.label),
+        matching: find.byType(RichText),
+      ));
+      expect(label.didExceedMaxLines, isFalse, reason: mode.label);
+    }
+
+    // Con «Sólo propone» no hay nada que haga solo.
+    await tester.ensureVisible(find.text('Sólo propone'));
+    await tester.tap(find.text('Sólo propone'));
+    await tester.pumpAndSettle();
+    expect(toggle, findsNothing);
   });
 
   testWidgets('quien no administra ve cómo trabaja, sin poder cambiarlo',
@@ -506,10 +590,10 @@ void main() {
       reason: 'ya no queda nada por revisar',
     );
 
-    await tester.tap(inRow('doubt', 'Deshacer'));
-    await tester.pumpAndSettle();
+    await reveal(tester, row('doubt'));
+    await choose(tester, 'doubt', 'Deshacer');
     expect(service.commands, ['apply:doubt', 'undo:doubt']);
-    expect(row('doubt'), findsNothing);
+    expect(inRow('doubt', 'Deshecho'), findsOneWidget);
   });
 
   testWidgets('la pestaña y la página son la misma lista', (tester) async {
@@ -537,7 +621,7 @@ void main() {
       (tester) async {
     await pump(tester, size: const Size(1440, 520));
     await openChats(tester);
-    await reveal(tester, inRow('doubt', 'Aplicar'));
+    await reveal(tester, quote('date'));
     final list = find
         .descendant(
           of: find.byType(ChatReviewView),
@@ -547,7 +631,7 @@ void main() {
     final place = tester.state<ScrollableState>(list).position.pixels;
     expect(place, greaterThan(0));
 
-    await tester.tap(inRow('doubt', 'Ver en el chat'));
+    await tester.tap(quote('date'));
     await tester.pumpAndSettle();
     expect(toolbar.activeTool, ToolbarTool.messages);
     expect(find.byType(ChatWindow), findsOneWidget);
@@ -558,7 +642,7 @@ void main() {
     await tester.tap(find.byTooltip('Volver a Asistente IA'));
     await tester.pumpAndSettle();
     expect(toolbar.activeTool, ToolbarTool.aiAssistant);
-    expect(inRow('doubt', 'Aplicar'), findsOneWidget);
+    expect(quote('date'), findsOneWidget);
     expect(
       tester.state<ScrollableState>(list).position.pixels,
       closeTo(place, 1),
@@ -568,14 +652,13 @@ void main() {
     // Y con el filtro que estaba puesto.
     tester.state<ScrollableState>(list).position.jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.tap(filter(ChatReviewFilter.tasks));
+    await tester.tap(filter(ChatReviewFilter.review));
     await tester.pumpAndSettle();
-    await tester.tap(inRow('extra', 'Ver en el chat'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'doubt', 'Ver en el chat');
     await tester.tap(find.byTooltip('Volver a Asistente IA'));
     await tester.pumpAndSettle();
-    expect(row('extra'), findsOneWidget);
-    expect(row('yes'), findsNothing, reason: 'sigue en «Tareas»');
+    expect(row('doubt'), findsOneWidget);
+    expect(row('yes'), findsNothing, reason: 'sigue en «Por revisar»');
   });
 
   testWidgets('desde la barra, un trabajo se abre al lado', (tester) async {
@@ -626,7 +709,7 @@ void main() {
     testWidgets('el chat se abre y «atrás» vuelve a la lista', (tester) async {
       await pump(tester, size: phone);
       await openChats(tester);
-      await tester.tap(inRow('yes', 'Ver en el chat'));
+      await tester.tap(quote('yes'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatWindow), findsOneWidget);
       expect(find.byType(CompactMessagesSurface), findsOneWidget);
@@ -662,7 +745,7 @@ void main() {
         (tester) async {
       await pump(tester, size: phone);
       await openChats(tester);
-      await tester.tap(inRow('yes', 'Ver en el chat'));
+      await tester.tap(quote('yes'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatWindow), findsOneWidget);
 
@@ -721,11 +804,12 @@ void main() {
       ]) {
         expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
       }
-      final quote = find.ancestor(
-        of: inRow('yes', 'Ver en el chat'),
-        matching: find.byType(InkWell),
-      );
-      expect(tester.getSize(quote.first).height, greaterThanOrEqualTo(48));
+      for (final target in [
+        quote('yes'),
+        find.byKey(const ValueKey('chat-review-more-yes')),
+      ]) {
+        expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
+      }
       final title = find.ancestor(
         of: inRow('yes', r'Aprobación del presupuesto · $140.000'),
         matching: find.byType(InkWell),

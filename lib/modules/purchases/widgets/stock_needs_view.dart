@@ -11,7 +11,6 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_overlay_surfaces.dart';
 import '../../../shared/widgets/vb_search_field.dart';
-import '../../../shared/widgets/vb_view_tabs.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/models/cash_ahead_copy.dart';
 import '../../accounting/models/purchase_month.dart';
@@ -73,10 +72,11 @@ class _StockNeedsViewState extends State<StockNeedsView>
   @override
   StockNeedsController get stockNeeds => widget.controller;
 
-  StockRhythm _rhythm = StockRhythm.always;
   late RowSearch _query;
   String? _openKey;
-  bool _showsFine = false;
+
+  /// Las partes cerradas que alguien abrió.
+  final _open = <StockNeedGroup>{};
 
   /// En una pantalla angosta, el pedido ocupa la página.
   bool _showsOrder = false;
@@ -257,11 +257,6 @@ class _StockNeedsViewState extends State<StockNeedsView>
 
   // ── Página ───────────────────────────────────────────────────────────────
 
-  List<StockNeed> get _matching => [
-        for (final need in _controller.needs ?? const <StockNeed>[])
-          if (need.matches(_query)) need,
-      ];
-
   @override
   Widget build(BuildContext context) => PopScope(
         canPop: !_showsOrder,
@@ -299,14 +294,17 @@ class _StockNeedsViewState extends State<StockNeedsView>
     final roles = VinabikeThemeRoles.of(context);
     final orders = _controller.orders;
     final known = orders.every((o) => o.hasTotal);
+    final amount = StockOrder.payableOf(orders);
     return PurchaseBudget(
       service: widget.cashService,
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-      amount: StockOrder.payableOf(orders),
+      amount: amount,
       onOpen: () => unawaited(_push('/accounting/available')),
       clock: widget.clock,
-      builder: (context, budget, over) => LayoutBuilder(
+      builder: (context, budget, plan) => LayoutBuilder(
         builder: (context, constraints) {
+          // Sólo si todo junto se pasa se marca dónde.
+          final over = plan == null || plan.fits(amount) ? null : plan;
           final beside = constraints.maxWidth >= _sideBySide;
           final listWidth = beside
               ? constraints.maxWidth - _panelWidth
@@ -314,7 +312,9 @@ class _StockNeedsViewState extends State<StockNeedsView>
           final panel = StockOrderPanel(
             orders: orders,
             onOpen: openStockCart,
-            onAdded: _controller.editLine,
+            onAdded: _controller.editInOrder,
+            onTake: _controller.take,
+            month: plan,
             onChoose: () => chooseStockSupplier(
                 context, _controller.suppliers, openStockCart),
             isBusy: (id) => _controller.isBusy(id) || _controller.cartBusy,
@@ -350,38 +350,28 @@ class _StockNeedsViewState extends State<StockNeedsView>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.showsTitle)
-                _Header(
-                  tabs: _tabs,
-                  rhythm: _rhythm,
-                  onRhythm: _setRhythm,
-                  search: widget.search,
-                  events: events,
-                )
-              else ...[
-                if (widget.showsSearch)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    child: _SearchField(search: widget.search),
-                  ),
-                Row(children: [
-                  Expanded(
-                      child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _viewTabs(),
-                  )),
-                  if (events != null)
-                    Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: events),
-                ]),
-              ],
-              Divider(height: 1, thickness: 1, color: roles.hairline),
+                _Header(search: widget.search, events: events)
+              else if (widget.showsSearch)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 8, 10),
+                  child: Row(children: [
+                    Expanded(child: _SearchField(search: widget.search)),
+                    if (events != null) events else const SizedBox(width: 12),
+                  ]),
+                ),
+              if (widget.showsTitle || widget.showsSearch)
+                Divider(height: 1, thickness: 1, color: roles.hairline),
               if (_controller.isStale)
                 _Stale(onRetry: () => unawaited(_controller.load())),
               Expanded(
                   child: _buildList(context,
-                      width: listWidth, orders: orders, over: over)),
+                      width: listWidth,
+                      orders: orders,
+                      over: over,
+                      // Sin encabezado propio, los eventos van en la primera línea.
+                      trailing: widget.showsTitle || widget.showsSearch
+                          ? null
+                          : events)),
               if (!beside) _OrderBar(orders: orders, onOpen: _openOrder),
             ],
           );
@@ -407,37 +397,14 @@ class _StockNeedsViewState extends State<StockNeedsView>
 
   void _openOrder() => setState(() => _showsOrder = true);
 
-  void _setRhythm(StockRhythm rhythm) => setState(() {
-        _rhythm = rhythm;
-        _openKey = null;
-      });
-
-  List<VbViewTab<StockRhythm>> get _tabs {
-    final matching = _matching;
-    return [
-      for (final rhythm in StockRhythm.values)
-        VbViewTab(
-          value: rhythm,
-          label: rhythm.label,
-          count: matching.where((need) => need.rhythm == rhythm).length,
-        ),
-    ];
-  }
-
-  Widget _viewTabs() => VbViewTabs<StockRhythm>(
-        tabs: _tabs,
-        value: _rhythm,
-        onChanged: _setRhythm,
-        spacing: 20,
-      );
-
   Widget _buildList(BuildContext context,
       {required double width,
       required List<StockOrder> orders,
-      required PurchaseMonth? over}) {
+      required PurchaseMonth? over,
+      Widget? trailing}) {
     final wide = width >= StockNeedColumns.wide;
-    // Todo el pedido comparte una sola caja. La pestaña y la búsqueda
-    // filtran después del corte, sin adelantar lo que queda oculto.
+    // Todo el pedido comparte una sola caja: la búsqueda filtra después del
+    // corte, sin adelantar lo que queda oculto.
     final allGroups = stockGroups(_controller.needs!);
     final missing = allGroups
         .where((entry) => entry.$1 == StockNeedGroup.missing)
@@ -447,6 +414,18 @@ class _StockNeedsViewState extends State<StockNeedsView>
             orders, missing.$2, (payable) => !over.fits(payable))
         : null;
     final searching = _query.isNotEmpty;
+    // Quien busca quiere ver lo que hay, esté donde esté.
+    final groups = searching
+        ? [
+            for (final (group, needs) in allGroups)
+              if ([
+                for (final need in needs)
+                  if (need.matches(_query)) need
+              ]
+                  case final found when found.isNotEmpty)
+                (group, found),
+          ]
+        : allGroups;
     final children = <Widget>[];
     void addRows(List<StockNeed> needs) {
       for (final need in needs) {
@@ -489,53 +468,24 @@ class _StockNeedsViewState extends State<StockNeedsView>
       }
     }
 
-    if (searching) {
-      // Quien busca quiere ver lo que hay, esté en la pestaña que esté.
-      final matching = _controller.forecastEnabled
-          ? [
-              for (final (_, rows) in allGroups)
-                for (final need in rows)
-                  if (need.matches(_query)) need
-            ]
-          : _matching;
-      for (final rhythm in StockRhythm.values) {
-        final found = [
-          for (final need in matching)
-            if (need.rhythm == rhythm) need,
-        ];
-        if (found.isEmpty) continue;
-        children.add(_GroupTitle(
-          title: rhythm.label,
-          count: found.length,
-          wide: wide,
-        ));
-        addRows(found);
-      }
-    } else {
-      final groups = <(StockNeedGroup, List<StockNeed>)>[];
-      for (final (group, members) in allGroups) {
-        final visible =
-            members.where((need) => need.rhythm == _rhythm).toList();
-        if (visible.isNotEmpty) groups.add((group, visible));
-      }
-      for (final (group, needs) in groups) {
-        // Lo que está bien no estorba a lo que falta; si es lo único que hay,
-        // se muestra.
-        final folds = group == StockNeedGroup.fine &&
-            _rhythm == StockRhythm.always &&
-            groups.length > 1;
-        children.add(_GroupTitle(
-          title: group.label,
-          count: needs.length,
-          note: group.note,
-          wide: wide,
-          expanded: folds ? _showsFine : null,
-          onTap: folds ? () => setState(() => _showsFine = !_showsFine) : null,
-        ));
-        if (!folds || _showsFine) {
-          addRows(needs);
-        }
-      }
+    for (final (index, (group, needs)) in groups.indexed) {
+      // Lo que no hay que pedir ni mirar hoy no estorba; si es lo único que
+      // hay, se muestra.
+      final folds = !searching && group.folds && groups.length > 1;
+      final open = !folds || _open.contains(group);
+      children.add(_GroupTitle(
+        title: group.label,
+        count: needs.length,
+        note: group.note,
+        wide: wide,
+        trailing: index == 0 ? trailing : null,
+        expanded: folds ? open : null,
+        onTap: folds
+            ? () => setState(() =>
+                _open.contains(group) ? _open.remove(group) : _open.add(group))
+            : null,
+      ));
+      if (open) addRows(needs);
     }
     if (children.isEmpty) {
       return Center(
@@ -559,7 +509,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
           child: RefreshIndicator(
             onRefresh: _controller.load,
             child: ListView(
-              key: PageStorageKey('stock-needs-${_rhythm.code}-$searching'),
+              key: PageStorageKey('stock-needs-$searching'),
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 32),
               children: children,
@@ -571,105 +521,39 @@ class _StockNeedsViewState extends State<StockNeedsView>
   }
 }
 
-/// El título, las pestañas y la búsqueda en una línea; si no caben, en dos.
+/// El título, los eventos y la búsqueda en una línea.
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.tabs,
-    required this.events,
-    required this.rhythm,
-    required this.onRhythm,
-    required this.search,
-  });
+  const _Header({required this.events, required this.search});
 
-  final List<VbViewTab<StockRhythm>> tabs;
   final Widget? events;
-  final StockRhythm rhythm;
-  final ValueChanged<StockRhythm> onRhythm;
   final TextEditingController search;
 
   @override
-  Widget build(BuildContext context) {
-    final heading = Semantics(
-      header: true,
-      child: Text(
-        StockNeedsView.title,
-        style: TextStyle(
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
-    );
-    final views = VbViewTabs<StockRhythm>(
-      tabs: tabs,
-      value: rhythm,
-      onChanged: onRhythm,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // En una línea cede la búsqueda: las pestañas se leen enteras.
-        final oneLine = constraints.maxWidth >= 880;
-        final field = SizedBox(
-          width: oneLine ? (constraints.maxWidth - 714).clamp(166, 230) : 230,
-          child: _SearchField(search: search),
-        );
-        if (oneLine) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: StockNeedColumns.gutter,
-            ),
-            child: Row(
-              children: [
-                heading,
-                const SizedBox(width: 28),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: views,
-                    ),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: StockNeedColumns.gutter, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  StockNeedsView.title,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                if (events != null) events!,
-                const SizedBox(width: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: field,
-                ),
-              ],
+              ),
             ),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            StockNeedColumns.gutter,
-            12,
-            StockNeedColumns.gutter,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: heading),
-                  if (events != null) events!,
-                  const SizedBox(width: 16),
-                  field,
-                ],
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: views,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+            if (events != null) events!,
+            const SizedBox(width: 16),
+            SizedBox(width: 230, child: _SearchField(search: search)),
+          ],
+        ),
+      );
 }
 
 class _SearchField extends StatelessWidget {
@@ -712,7 +596,7 @@ class _TableHeader extends StatelessWidget {
         child: Row(
           children: [
             const Spacer(),
-            cell('Al mes', StockNeedColumns.perMonth),
+            cell('Se vende', StockNeedColumns.pace),
             cell('Hay', StockNeedColumns.have),
             cell('Viene', StockNeedColumns.coming),
             SizedBox(
@@ -736,6 +620,7 @@ class _GroupTitle extends StatelessWidget {
     required this.count,
     required this.wide,
     this.note,
+    this.trailing,
     this.expanded,
     this.onTap,
   });
@@ -744,6 +629,7 @@ class _GroupTitle extends StatelessWidget {
   final int count;
   final bool wide;
   final String? note;
+  final Widget? trailing;
 
   /// Nulo si no se abre ni se cierra.
   final bool? expanded;
@@ -777,26 +663,22 @@ class _GroupTitle extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          if (note != null) ...[
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                note!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(fontSize: 12.6, color: scheme.onSurfaceVariant),
-              ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              note ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.6, color: scheme.onSurfaceVariant),
             ),
-          ],
-          if (expanded case final open?) ...[
-            const Spacer(),
+          ),
+          if (trailing != null) trailing!,
+          if (expanded case final open?)
             Icon(
               open ? Icons.expand_less : Icons.expand_more,
               size: 20,
               color: scheme.onSurfaceVariant,
             ),
-          ],
         ],
       ),
     );

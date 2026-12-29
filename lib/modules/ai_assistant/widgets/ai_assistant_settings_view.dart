@@ -10,6 +10,7 @@ import '../../bikeshop/services/chat_after_hours_service.dart';
 import '../../bikeshop/services/chat_review_controller.dart';
 import '../../bikeshop/services/chat_review_service.dart';
 import '../../bikeshop/widgets/chat_review_view.dart' show ChatReviewSection;
+import '../../bikeshop/widgets/claude_acts_section.dart';
 import '../services/ai_assistant_session_service.dart';
 import 'ai_assistant_credit_meter.dart';
 import 'ai_assistant_model_picker.dart';
@@ -48,6 +49,10 @@ class _AIAssistantSettingsViewState extends State<AIAssistantSettingsView> {
     _reviews.detach();
     super.dispose();
   }
+
+  /// Lo que Claude hace solo, abierto o cerrado. Nulo hasta que alguien lo
+  /// toca.
+  bool? _acts;
 
   Future<void> _set(Future<String?> Function() change) async {
     final error = await change();
@@ -100,6 +105,21 @@ class _AIAssistantSettingsViewState extends State<AIAssistantSettingsView> {
                     ? (mode) => unawaited(_set(() => reviews.setMode(mode)))
                     : null,
               ),
+              if (reviews.overview case final overview?
+                  when overview.acts.isNotEmpty &&
+                      reviewMode == ChatReviewMode.act)
+                ClaudeActsSection(
+                  acts: overview.acts,
+                  isOn: reviews.actOn,
+                  open: _acts,
+                  onToggle: (open) => setState(() => _acts = open),
+                  onChanged: overview.canEdit
+                      ? (act, on) => unawaited(
+                            _set(() => reviews.setAct(act.type, on: on)),
+                          )
+                      : null,
+                  gutter: AISurface.inset,
+                ),
               if (afterHours != null) ...<Widget>[
                 const AISurfaceRule(),
                 _Lane<ChatAfterHoursMode>(

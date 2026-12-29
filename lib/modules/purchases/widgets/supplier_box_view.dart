@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/models/cash_count_copy.dart';
 import '../../ai_assistant/widgets/ai_assistant_surfaces.dart';
@@ -147,7 +149,15 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) {
+    final purchase =
+        _controller.entered?.purchaseId ?? _controller.box?.purchaseId;
+    return ChangeMarksScope(
+      // Quién la ingresó: se pregunta sólo de la que ya entró.
+      kind: ChangeKind.order,
+      ids: [if (purchase != null) _controller.box?.id ?? ''],
+      version: purchase,
+      child: ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: LayoutBuilder(
           builder: (context, box) {
@@ -174,7 +184,9 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
             );
           },
         ),
-      );
+      ),
+    );
+  }
 
   Widget _body(
     BuildContext context, {
@@ -361,6 +373,7 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
         SupplierBoxEnteredCard(
           entered: entered,
           online: _controller.box?.isOnline == true,
+          orderId: _controller.box?.id,
         ),
         if (_controller.jobs case final jobs when jobs.isNotEmpty) ...[
           AISurfaceTitle(title: 'Esperaban esto', trailing: '${jobs.length}'),
@@ -617,6 +630,8 @@ class _State extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 12),
+          ChangeMark(recordId: box.id, slot: 'received'),
         ],
       ),
     );

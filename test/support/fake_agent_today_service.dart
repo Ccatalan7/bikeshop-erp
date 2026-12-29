@@ -21,8 +21,20 @@ class FakeAgentTodayService implements AgentTodayService {
   List<Map<String, Object?>> events = [];
   bool isOwner = false;
   bool transferActive = false;
+
+  /// La base la manda ordenada por lo que pesa.
+  bool byWeight = false;
   DateTime? nextTransferAt;
+
+  /// Cuándo abre y cierra, si no es el día inventado de siempre.
+  (String, String)? hours;
   Map<String, Object?>? closing;
+
+  /// Los pagos que va a contestar la cartola, y hasta qué día llega la última.
+  ({List<Map<String, Object?>> items, String through})? statement;
+
+  /// Quién está y quién sigue. Nulo: repartir está apagado.
+  Map<String, Object?>? team;
   DateTime? scheduledDay;
   final untilByKey = <String, DateTime?>{};
   int loads = 0;
@@ -36,6 +48,18 @@ class FakeAgentTodayService implements AgentTodayService {
   int reviewLoads = 0;
   Object? reviewError;
   Completer<void>? holdReviews;
+
+  /// Lo que contesta `agent_today_marks_v1`.
+  AgentTodayMarks marksNow = const AgentTodayMarks();
+  Object? marksError;
+  final marksAsked = <DateTime>[];
+
+  @override
+  Future<AgentTodayMarks> marksSince(DateTime since) async {
+    marksAsked.add(since);
+    if (marksError case final error?) throw error;
+    return marksNow;
+  }
 
   @override
   Future<List<QuickReviewTask>> quickReviews() async {
@@ -160,11 +184,22 @@ class FakeAgentTodayService implements AgentTodayService {
         'now': now.toIso8601String(),
         'is_owner': isOwner,
         'transfer_active': transferActive,
+        'by_weight': byWeight,
         'next_transfer_at': nextTransferAt?.toIso8601String(),
         if (closing != null) 'closing': closing,
+        if (team != null) 'team': team,
+        if (statement case final waiting?)
+          'waiting': {
+            'through': waiting.through,
+            'items': [
+              for (final item in waiting.items)
+                if (!_hidden.contains(item['key'])) item,
+            ],
+          },
         'hours': {
-          'opens_at': '2026-12-16T13:30:00Z',
-          'closes_at': closing?['closes_at'] ?? '2026-12-16T22:00:00Z',
+          'opens_at': hours?.$1 ?? '2026-12-16T13:30:00Z',
+          'closes_at':
+              closing?['closes_at'] ?? hours?.$2 ?? '2026-12-16T22:00:00Z',
         },
         'rhythm': {'quiet_until': 11, 'busiest': 18},
         'items': [
@@ -194,13 +229,18 @@ class FakeAgentTodayService implements AgentTodayService {
     AgentTodayItem item,
     AgentTodayDecision decision, {
     DateTime? until,
+    String? note,
   }) async {
     if (markError case final error?) throw error;
     marks.add('${decision.code} ${item.key}');
+    if (note != null) notes[item.key] = note;
     if (decision == AgentTodayDecision.later) untilByKey[item.key] = until;
     if (decision.hidesItem) _hidden.add(item.key);
     if (decision == AgentTodayDecision.back) _hidden.remove(item.key);
   }
+
+  /// Por qué no correspondía cada una.
+  final notes = <String, String>{};
 
   /// Lo que alguien volvió a abrir.
   final reopened = <String>[];

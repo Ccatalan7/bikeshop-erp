@@ -7,13 +7,12 @@ Mensajería: Meson de ayuda
 Archivos
 Clientes: Lista de clientes · Nuevo cliente
 Taller: Trabajos · Nuevo trabajo · Bicicletas registradas · Marcas y modelos · Calendario · Manual del taller · Métricas · Estados personalizados · Catálogo de elementos · Avisos y garantía · Claude en los chats
-Smart Features: 🔧 Wheel Builder · 📐 Spoke Calculator · Hubs · Rims · Spokes
 Inventario: Productos · Servicios · Categorías · Marcas · Movimientos · Contar
 Ventas: Facturas de venta · Nueva factura · Cotizaciones · Pagos · Informes
 Compras: Lo que no puede faltar · Asistente de compras · Proveedores · Facturas de compra · Nuevo documento · Pagos
 POS: Panel POS · Carrito · Cobrar
 RR.HH.: Trabajadores · Planificación · Asistencias · Modo Kiosko · Licencias Médicas · Contratos · Nóminas
-Herramientas: 📊 Planillas · WhatsApp Web · Google Sheets · Notion · Analytics
+Herramientas: Planillas · Calcular rayos · WhatsApp Web · Google Sheets · Notion · Analytics
 Reportes
 Sitio Web: Dashboard · Editor · Órdenes / Notificaciones · Catálogo de la tienda · Reportes
 Correo

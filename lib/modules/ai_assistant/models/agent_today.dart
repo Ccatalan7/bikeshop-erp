@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../accounting/models/cash_ahead.dart' show CashBill;
 import '../../accounting/models/month_review.dart' show MonthMark;
 import '../../bikeshop/models/job_next_step.dart';
@@ -9,15 +10,32 @@ import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
 import '../../inventory/models/stock_count.dart' show StockCountGroup;
 import '../../purchases/models/ali_sale.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
+import '../../tasks/models/today_handoff.dart';
+import 'agent_today_weight.dart';
 import 'week_review.dart';
+
+export 'agent_today_weight.dart';
 
 // «Hoy» (`agent_today_v1`, 20261216150000): lo que toca hacer en el taller,
 // en orden. La base lo calcula con reglas al leerlo, sin llamar a un modelo;
 // Claude aporta lo que leyó en los chats. Qué dice cada fila lo arma
 // `agent_today_copy.dart`; qué hace cada botón, `agent_today_runner.dart`.
 
-/// Los pedidos web pueden cambiar el siguiente paso de inmediato.
-enum AgentTodaySignal { regular, webOrder }
+/// Qué tan pronto hay que releer por un aviso de otro equipo.
+enum AgentTodaySignal {
+  /// Mueve la lista de a poco: el catálogo, las facturas, un cliente.
+  regular,
+
+  /// Alguien hizo algo de la lista, o llegó algo nuevo: se ve en segundos.
+  soon,
+
+  /// Alguien abrió una fila o decidió algo de ella. Se pregunta sólo eso: la
+  /// lista se relee si hubo una decisión.
+  mark,
+
+  /// Los pedidos web pueden cambiar el siguiente paso de inmediato.
+  webOrder,
+}
 
 /// En qué parte del día va una cosa.
 enum AgentTodayGroup {
@@ -55,6 +73,10 @@ enum AgentTodayGroup {
 enum AgentTodayKind {
   /// Un proveedor pidió el total de un pedido y nadie le mandó el comprobante.
   orderPay('order_pay'),
+
+  /// Después de que pidió la plata salió una imagen por su chat: puede ser el
+  /// comprobante, y nadie anotó la transferencia (20261231042000).
+  orderNote('order_note'),
 
   /// El cliente acordó en el chat algo que el trabajo no tiene.
   jobLines('job_lines'),
@@ -165,6 +187,9 @@ enum AgentTodayKind {
 enum AgentTodayDecision {
   /// Usó su botón. No la saca: sale sola cuando la cosa cambia.
   acted('acted'),
+
+  /// La abrió. Los demás ven quién la tiene por un rato; no decide nada.
+  opened('opened'),
   done('done'),
 
   /// Hasta que abra el próximo día.
@@ -635,6 +660,10 @@ class AgentTodayOrder {
     this.waiting = const [],
     this.on,
     this.lateDays = 0,
+    this.supplierId,
+    this.owes,
+    this.asked = 0,
+    this.lacks = 0,
   });
 
   final String id;
@@ -660,6 +689,13 @@ class AgentTodayOrder {
   /// Cuándo debiera llegar, si alguien lo espera, y cuánto lleva atrasado.
   final DateTime? on;
   final int lateDays;
+
+  /// De lo que hay que transferir: a quién, cuánto nos debe de antes y cuántas
+  /// de las cosas pedidas no vienen (20261231040000).
+  final String? supplierId;
+  final double? owes;
+  final int asked;
+  final int lacks;
 
   static AgentTodayOrder? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -687,6 +723,10 @@ class AgentTodayOrder {
       ],
       on: _day(raw['on']),
       lateDays: _number(raw['late_days'])?.round() ?? 0,
+      supplierId: _text(raw['supplier_id']),
+      owes: _number(raw['owes']),
+      asked: _number(raw['asked'])?.round() ?? 0,
+      lacks: _number(raw['lacks'])?.round() ?? 0,
     );
   }
 }
@@ -1047,6 +1087,7 @@ class AgentTodayItem {
     this.loose,
     this.part,
     this.order,
+    this.proofAt,
     this.web,
     this.task,
     this.beforeKeys = const [],
@@ -1068,6 +1109,14 @@ class AgentTodayItem {
     this.count = 0,
     this.since,
     this.source,
+    this.weight,
+    this.isTop = false,
+    this.doing,
+    this.doubt,
+    this.same = const [],
+    this.thing,
+    this.assignee,
+    this.leftBy,
   });
 
   /// La identidad de la cosa en la base. Un mensaje más del mismo cliente es
@@ -1100,6 +1149,10 @@ class AgentTodayItem {
   /// El repuesto que hay que pedir.
   final JobPart? part;
   final AgentTodayOrder? order;
+
+  /// Cuándo salió la imagen que podría ser el comprobante de lo que pidió el
+  /// proveedor ([AgentTodayKind.orderNote]).
+  final DateTime? proofAt;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
 
@@ -1152,12 +1205,41 @@ class AgentTodayItem {
   /// Qué parte de la lista no se pudo leer.
   final String? source;
 
+  /// Cuánto pesa y por qué. Nulo con una base anterior o con el peso apagado.
+  final AgentTodayWeight? weight;
+
+  /// Una de las cinco primeras, para quien ya ve la lista por peso.
+  final bool isTop;
+
+  /// Otra persona la tiene abierta.
+  final AgentTodayDoing? doing;
+
+  /// Quizás ya está hecha: la fila lo pregunta.
+  final AgentTodayDoubt? doubt;
+
+  /// Las que son la misma cosa y quedaron dentro de ésta.
+  final List<AgentTodaySame> same;
+
+  /// Qué cosa es y qué hay que hacerle, aunque su llave cambie.
+  final TodayThing? thing;
+
+  /// Quién la tiene durante este turno, o el responsable de una tarea.
+  final TodayHolder? assignee;
+
+  /// De quién quedó: terminó su turno sin alcanzar a hacerla.
+  final TodayHolder? leftBy;
+
+  /// La llave de ésta y las de las que lleva dentro: lo que se decide de una
+  /// vale para todas.
+  List<String> get allKeys => [key, for (final other in same) other.key];
+
   String? get customerFirstName {
     final name = customerName?.trim() ?? '';
     return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
   }
 
-  static AgentTodayItem? fromMap(Object? raw) {
+  /// [byWeight]: la base ya decidió la parte de cada una.
+  static AgentTodayItem? fromMap(Object? raw, {bool byWeight = false}) {
     if (raw is! Map) return null;
     final key = _text(raw['key']);
     final kind = AgentTodayKind.fromCode(raw['kind']);
@@ -1180,10 +1262,10 @@ class AgentTodayItem {
       key: key,
       kind: kind,
       // La caja que ya tocaba contar no espera: la base la manda «calm» para las
-      // versiones que la pondrían de portada todo el día.
+      // versiones que la pondrían de portada todo el día. Por peso, manda la base.
       group: kind.isBank
           ? AgentTodayGroup.bank
-          : cash?.days != null
+          : !byWeight && cash?.days != null
               ? AgentTodayGroup.first
               : group,
       bank: kind.isBank ? Map<String, dynamic>.unmodifiable(raw) : const {},
@@ -1202,6 +1284,10 @@ class AgentTodayItem {
       loose: loose,
       part: JobPart.fromMap(raw['part']),
       order: AgentTodayOrder.fromMap(raw['order']),
+      proofAt: switch (raw['proof']) {
+        final Map proof => _instant(proof['at']),
+        _ => null,
+      },
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),
       beforeKeys: keys(raw['tasks']),
@@ -1226,6 +1312,18 @@ class AgentTodayItem {
       count: count,
       since: _instant(raw['since']),
       source: _text(raw['source']),
+      weight: AgentTodayWeight.fromMap(raw['weight']),
+      isTop: raw['top'] == true,
+      doing: AgentTodayDoing.fromMap(raw['doing']),
+      doubt: AgentTodayDoubt.fromMap(raw['doubt']),
+      same: [
+        if (raw['same'] case final List list)
+          for (final entry in list)
+            if (AgentTodaySame.fromMap(entry) case final other?) other,
+      ],
+      thing: TodayThing.fromMap(raw['thing']),
+      assignee: TodayHolder.fromMap(raw['assignee']),
+      leftBy: TodayHolder.fromMap(raw['left']),
     );
   }
 }
@@ -1292,6 +1390,8 @@ class AgentTodayDone {
     this.proof,
     this.proofAt,
     this.reopenId,
+    this.actor,
+    this.actedAt,
   });
 
   final String key;
@@ -1307,6 +1407,11 @@ class AgentTodayDone {
 
   /// Para volver a abrirlo si no estaba hecho (`agent_open_reopen_v1`).
   final String? reopenId;
+
+  /// Quién lo hizo, y a qué hora (20261231190000). [at] es cuando salió de la
+  /// lista.
+  final ChangeActor? actor;
+  final DateTime? actedAt;
 
   static AgentTodayDone? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -1324,6 +1429,8 @@ class AgentTodayDone {
       proof: _text(raw['proof']),
       proofAt: _instant(raw['proof_at']),
       reopenId: _text(raw['reopen_id']),
+      actor: ChangeActor.fromMap(raw['actor']),
+      actedAt: _instant((raw['actor'] as Map?)?['at']),
     );
   }
 }
@@ -1341,12 +1448,21 @@ class AgentTodayEvent {
     this.text,
     this.jobId,
     this.conversationId,
+    this.type,
+    this.quote,
+    this.undoId,
   });
 
   /// `notice`, `reply` o `chat`.
   final String what;
   final DateTime at;
   final String? kind;
+
+  /// De lo que se registró en un chat: qué tipo de cosa fue, la frase que lo
+  /// prueba y cómo se deshace (20261231120500).
+  final String? type;
+  final String? quote;
+  final String? undoId;
   final String? customerName;
   final String? title;
   final String? text;
@@ -1367,8 +1483,33 @@ class AgentTodayEvent {
       text: _text(raw['text']),
       jobId: _text(raw['job_id']),
       conversationId: _text(raw['conversation_id']),
+      type: _text(raw['type']),
+      quote: _text(raw['quote']),
+      undoId: _text(raw['undo_id']),
     );
   }
+
+  /// Quién: Claude lo leyó o lo contestó; un aviso salió solo; y lo que movió
+  /// una regla dice qué la movió.
+  ChangeActor get actor => switch (what) {
+        'reply' => const ChangeActor(
+            kind: ChangeActorKind.claude,
+            source: 'after_hours',
+          ),
+        'chat' when kind != 'move' => const ChangeActor(
+            kind: ChangeActorKind.claude,
+            source: 'chat',
+          ),
+        'chat' when type == 'approved' => const ChangeActor(
+            kind: ChangeActorKind.system,
+            source: 'rule',
+            cause: ChangeActor(
+              kind: ChangeActorKind.customer,
+              source: 'whatsapp',
+            ),
+          ),
+        _ => const ChangeActor(kind: ChangeActorKind.system, source: 'rule'),
+      };
 }
 
 /// Las claves las elige la base. Dos trabajos pueden apuntar a la misma
@@ -1449,6 +1590,46 @@ class AgentTodayClosing {
   }
 }
 
+/// Los pagos que la próxima cartola va a contestar: no se preguntan ni cuentan
+/// en el número, y se pueden contestar a mano (`20261231020000`).
+@immutable
+class AgentTodayStatementWait {
+  const AgentTodayStatementWait({required this.items, this.through});
+
+  final List<AgentTodayItem> items;
+
+  /// Hasta qué día llega la última cartola leída.
+  final DateTime? through;
+
+  int get total => items.fold(0, (sum, item) => sum + (item.bill?.amount ?? 0));
+
+  AgentTodayStatementWait? without(String key) {
+    final left = [
+      for (final item in items)
+        if (item.key != key) item
+    ];
+    return left.isEmpty
+        ? null
+        : AgentTodayStatementWait(items: left, through: through);
+  }
+
+  static AgentTodayStatementWait? fromMap(Object? raw) {
+    if (raw is! Map || raw['items'] is! List) return null;
+    final items = [
+      for (final entry in raw['items'] as List)
+        if (AgentTodayItem.fromMap(entry) case final item?)
+          if (item.bill != null) item,
+    ];
+    if (items.isEmpty) return null;
+    final day = _day(raw['through']);
+    return AgentTodayStatementWait(
+      items: items,
+      // Como las fechas de [CashBill], para compararlas y escribirlas igual.
+      through: day == null ? null : DateTime.utc(day.year, day.month, day.day),
+    );
+  }
+}
+
 /// El día, como lo leyó la base.
 @immutable
 class AgentToday {
@@ -1459,14 +1640,17 @@ class AgentToday {
     this.opensAt,
     this.closesAt,
     this.transferActive = false,
+    this.byWeight = false,
     this.nextTransferAt,
     this.closing,
     this.quietUntil,
     this.busiest,
     this.items = const [],
+    this.statement,
     this.later = 0,
     this.done = const [],
     this.events = const [],
+    this.team,
   });
 
   /// El día del taller, sin hora.
@@ -1484,6 +1668,10 @@ class AgentToday {
   final DateTime? nextTransferAt;
   final bool transferActive;
 
+  /// La lista viene ordenada por lo que pesa cada cosa: las cinco primeras
+  /// marcadas ([AgentTodayItem.isTop]) y cada una en su parte.
+  final bool byWeight;
+
   /// Hasta qué hora casi no llega nadie, medido en las entregas del taller.
   final int? quietUntil;
 
@@ -1491,10 +1679,16 @@ class AgentToday {
   final int? busiest;
   final List<AgentTodayItem> items;
 
+  /// Lo que espera la cartola, en una línea aparte. Nulo si no hay nada.
+  final AgentTodayStatementWait? statement;
+
   /// Cuántas dejó el equipo para después.
   final int later;
   final List<AgentTodayDone> done;
   final List<AgentTodayEvent> events;
+
+  /// Quién está y quién sigue. Nulo mientras repartir esté apagado.
+  final TodayTeam? team;
 
   List<AgentTodayItem> of(AgentTodayGroup group) => [
         for (final item in items)
@@ -1519,6 +1713,15 @@ class AgentToday {
         row.key: row,
     }.values;
   }
+
+  /// Todo lo que se puede abrir: también lo que sólo trae el cierre y lo que
+  /// espera la cartola.
+  Iterable<AgentTodayItem> get everything =>
+      [..._visibleItems, ...?statement?.items];
+
+  /// ¿Lo va a contestar la cartola? No se deja para después: ya espera.
+  bool waitsStatement(String key) =>
+      statement?.items.any((item) => item.key == key) ?? false;
 
   /// La lista como se dibuja. Una fila va dentro de la de su trabajo sólo si
   /// las dos están: al sacar una, lo que queda sigue a la vista. El manual no
@@ -1585,6 +1788,7 @@ class AgentToday {
         closesAt: closesAt,
         closing: closing?.without(key),
         transferActive: transferActive,
+        byWeight: byWeight,
         nextTransferAt: nextTransferAt,
         quietUntil: quietUntil,
         busiest: busiest,
@@ -1598,9 +1802,11 @@ class AgentToday {
               else
                 item,
         ],
+        statement: statement?.without(key),
         later: later,
         done: done,
         events: events,
+        team: team,
       );
 
   /// Sólo se adelanta el contador tras recibir el comprobante. Esperar una
@@ -1635,12 +1841,15 @@ class AgentToday {
             for (final entry in value)
               if (parse(entry) case final T parsed) parsed,
         ];
-    final items = list(raw['items'], AgentTodayItem.fromMap);
+    final byWeight = raw['by_weight'] == true;
+    final items = list(raw['items'],
+        (item) => AgentTodayItem.fromMap(item, byWeight: byWeight));
     return AgentToday(
       day: day,
       readAt: readAt,
       isOwner: raw['is_owner'] == true,
       transferActive: raw['transfer_active'] == true,
+      byWeight: byWeight,
       nextTransferAt: _instant(raw['next_transfer_at']),
       opensAt: hours is Map ? _instant(hours['opens_at']) : null,
       closesAt: hours is Map ? _instant(hours['closes_at']) : null,
@@ -1649,9 +1858,11 @@ class AgentToday {
       busiest: rhythm is Map ? _number(rhythm['busiest'])?.toInt() : null,
       items: items,
       closing: AgentTodayClosing.fromMap(raw['closing'], items),
+      statement: AgentTodayStatementWait.fromMap(raw['waiting']),
       later: _number(raw['later'])?.toInt() ?? 0,
       done: list(raw['done'], AgentTodayDone.fromMap),
       events: list(raw['claude'], AgentTodayEvent.fromMap),
+      team: TodayTeam.fromMap(raw['team']),
     );
   }
 }

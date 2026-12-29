@@ -12,7 +12,7 @@ class SupplierQuote {
     required this.at,
     required this.total,
     this.ref,
-    this.isPaid = false,
+    this.isNoted = false,
     this.isDetailed = false,
     this.asked = 0,
     this.orderTotal,
@@ -33,8 +33,9 @@ class SupplierQuote {
   /// El número de su cotización o nota de venta.
   final String? ref;
 
-  /// Después salió un archivo por ese chat: el comprobante.
-  final bool isPaid;
+  /// Su transferencia quedó anotada. Una imagen que salió por el chat no basta:
+  /// puede ser cualquier cosa, y «Hoy» la pregunta (20261231042000).
+  final bool isNoted;
 
   /// Mandó sus productos; si no, sólo dijo el total.
   final bool isDetailed;
@@ -88,7 +89,7 @@ class SupplierQuote {
       at: at,
       total: total,
       ref: _text(raw['ref']),
-      isPaid: raw['paid'] == true,
+      isNoted: raw['noted'] == true,
       isDetailed: raw['detailed'] == true,
       asked: (raw['asked'] as num?)?.round() ?? 0,
       orderTotal: (raw['order_total'] as num?)?.round(),

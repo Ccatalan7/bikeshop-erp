@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/main_layout.dart';
-import '../models/stock_need.dart';
 import '../services/stock_needs_controller.dart';
 import '../widgets/stock_needs_view.dart';
 
@@ -44,14 +43,10 @@ class _StockNeedsPageState extends State<StockNeedsPage> {
   String? get _contextLine {
     final needs = _controller.needs;
     if (needs == null) return null;
-    final always = [
-      for (final need in needs)
-        if (need.rhythm == StockRhythm.always) need,
-    ];
-    final missing = always.where((need) => need.suggest > 0).length;
+    final missing = needs.where((need) => need.suggest > 0).length;
     return missing == 0
-        ? '${always.length} cosas'
-        : '${always.length} cosas · $missing por pedir';
+        ? '${needs.length} cosas'
+        : '${needs.length} cosas · $missing por pedir';
   }
 
   @override

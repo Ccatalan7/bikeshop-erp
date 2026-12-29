@@ -12,6 +12,7 @@ class FakeChatReviewService implements ChatReviewService {
     this.canEdit = true,
     this.failure,
     this.chatsCostUsd,
+    this.acts = const [],
     List<Map<String, dynamic>>? items,
   }) : items = items ?? defaultItems();
 
@@ -20,7 +21,13 @@ class FakeChatReviewService implements ChatReviewService {
   final double? chatsCostUsd;
   final Map<String, dynamic>? failure;
   final List<Map<String, dynamic>> items;
+
+  /// Lo que hace solo, como `claude_acts_json_internal` (20261231123000).
+  /// Vacío: un servidor de antes.
+  final List<Map<String, dynamic>> acts;
   final commands = <String>[];
+  Object? actError;
+  Completer<void>? holdAct;
   int loads = 0;
 
   /// Retiene la próxima lectura o el próximo comando, para probar lo que
@@ -38,6 +45,33 @@ class FakeChatReviewService implements ChatReviewService {
   /// descarta la acción con su motivo en vez de aplicarla.
   final alreadyDone = <String, String>{};
 
+  static List<Map<String, dynamic>> defaultActs() => [
+        {
+          'type': 'approval',
+          'on': true,
+          'done': 31,
+          'recent': '11111111101111111111',
+        },
+        {'type': 'deadline', 'on': true, 'done': 8, 'recent': '11110111'},
+        {'type': 'start', 'on': true, 'done': 0},
+        {
+          'type': 'finish',
+          'on': false,
+          'done': 6,
+          'recent': '110110',
+          'rested': true,
+        },
+        {'type': 'ready_button', 'on': true, 'done': 4, 'recent': '1111'},
+        {
+          'type': 'deliver',
+          'on': false,
+          'done': 0,
+          'would': 4,
+          'would_right': 3,
+        },
+        {'type': 'algo_nuevo', 'on': true},
+      ];
+
   static Map<String, dynamic> item(
     String id,
     String kind,
@@ -49,6 +83,7 @@ class FakeChatReviewService implements ChatReviewService {
     String at = '2026-12-02T19:16:00Z',
     String reason = 'Quedó claro en el chat.',
     String quote = 'dale, hágale nomás',
+    String from = 'cliente',
     Map<String, dynamic>? task,
   }) =>
       {
@@ -71,7 +106,7 @@ class FakeChatReviewService implements ChatReviewService {
           'total': 140000,
         },
         'customer': {'id': 'c-$number', 'name': 'Camila Rojas'},
-        'evidence': {'message_id': 'm-$id', 'at': at, 'from': 'cliente'},
+        'evidence': {'message_id': 'm-$id', 'at': at, 'from': from},
         if (task != null) 'task': task,
       };
 
@@ -129,6 +164,7 @@ class FakeChatReviewService implements ChatReviewService {
         if (chatsCostUsd != null) 'month_chats_cost_usd': chatsCostUsd,
         'month_cap_usd': 60,
         if (failure != null) 'failure': failure,
+        if (acts.isNotEmpty) 'acts': acts,
         'items': items,
       };
 
@@ -147,6 +183,20 @@ class FakeChatReviewService implements ChatReviewService {
     modes.add(next);
     if (modeError case final error?) throw error;
     mode = next.code;
+    return ChatReviewOverview.fromMap(_data());
+  }
+
+  @override
+  Future<ChatReviewOverview> setAct(
+    ClaudeActType type, {
+    required bool on,
+  }) async {
+    commands.add('${on ? 'on' : 'off'}:${type.code}');
+    await holdAct?.future;
+    if (actError case final error?) throw error;
+    acts.firstWhere((act) => act['type'] == type.code)
+      ..['on'] = on
+      ..remove('rested');
     return ChatReviewOverview.fromMap(_data());
   }
 

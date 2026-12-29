@@ -9,7 +9,7 @@ String supplierQuoteHeading(SupplierQuote quote, {required DateTime now}) => [
       else
         'Pidió transferir',
       jobPartShortDay(quote.at, now: now),
-      if (quote.isPaid) 'pagada',
+      if (quote.isNoted) 'pagada',
     ].join(' · ');
 
 /// Lo que hay que mirar antes de pagar. Nulo si no se sabe contra qué
@@ -36,6 +36,21 @@ String supplierQuoteLineValue(SupplierQuoteLine line) => line.now != null
     : line.asked == null
         ? '${line.quantity}'
         : '${line.quantity} de ${line.asked}';
+
+/// Cuánto falta de un producto: `faltan 8`, `falta 1`, `faltan 4 de 12`.
+String supplierQuoteLineLack(SupplierQuoteLine line) {
+  final asked = line.asked;
+  final lacks = asked == null ? line.quantity : asked - line.quantity;
+  return '${lacks == 1 ? 'falta' : 'faltan'} $lacks'
+      '${asked == null ? '' : ' de $asked'}';
+}
+
+/// Cuánto más caro que la última vez, en neto: `subió $1.827`.
+String supplierQuoteLineRise(SupplierQuoteLine line) {
+  final was = line.was;
+  final now = line.now;
+  return was == null || now == null ? 'subió' : 'subió ${cashMoney(now - was)}';
+}
 
 /// `antes $12.800`.
 String? supplierQuoteLineBefore(SupplierQuoteLine line) =>

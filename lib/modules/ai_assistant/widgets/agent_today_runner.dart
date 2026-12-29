@@ -9,16 +9,21 @@ import '../../../shared/access/erp_access.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/notification_deep_link.dart';
 import '../../accounting/models/month_review.dart' show monthCode;
 import '../../accounting/widgets/cash_freight_recorder.dart';
+import '../../bikeshop/models/job_glance.dart' show jobPlainText;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../bikeshop/widgets/job_parts_panel.dart';
+import '../../bikeshop/widgets/job_status_undo_snackbar.dart'
+    show JobStatusUndoExpired;
 import '../../tasks/services/task_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
+import '../services/agent_today_sheet.dart';
 
 /// Lo que hace cada botón de «Hoy». No hay ningún camino nuevo: un paso del
 /// trabajo corre igual que en la tabla, un chat se abre en la barra, una tarea
@@ -26,16 +31,18 @@ import '../services/agent_today_controller.dart';
 ///
 /// Lo que abre algo queda anotado como «tomado»; la fila se va sola cuando el
 /// trabajo, el chat o el pedido cambian.
+///
+/// Con [tell], lo que pasó se cuenta en su lugar, con «Deshacer»: en la ficha
+/// abierta ([agentTodayTellsSheet]) o en la fila ([agentTodayTellsRow]). Sin él
+/// va en el aviso al pie, que en la ficha tapaba el botón con que se sigue.
 Future<void> runAgentTodayAction(
   BuildContext context, {
   required AgentTodayItem item,
   required AgentTodayButton button,
   BuildContext? anchorContext,
+  JobStepTell? tell,
 }) async {
   final today = context.read<AgentTodayController>();
-  if (button.action == AgentTodayAction.markPaid) {
-    return markAgentTodayItem(context, item, AgentTodayDecision.done);
-  }
   if (button.action == AgentTodayAction.retry) return today.refresh();
 
   // Un paso que se canceló en su pregunta, o que falló, no se tomó.
@@ -70,6 +77,7 @@ Future<void> runAgentTodayAction(
           step: button.step,
           anchorContext: anchorContext,
           openJob: openJob,
+          tell: tell,
         );
         if (moved) unawaited(today.mark(item, AgentTodayDecision.acted));
       case AgentTodayAction.openJob:
@@ -132,9 +140,9 @@ Future<void> runAgentTodayAction(
       case AgentTodayAction.openWebQuote:
         if (item.web case final web?) open('/sales/quotes/${web.id}');
       case AgentTodayAction.completeTask:
-        await _completeTask(context, item);
+        await _completeTask(context, item, tell);
       case AgentTodayAction.askUpdate:
-        await _askUpdate(context, item);
+        await _askUpdate(context, item, tell);
       case AgentTodayAction.openTask:
         if (item.task case final task?) {
           toolbar.openConversation(
@@ -156,10 +164,6 @@ Future<void> runAgentTodayAction(
         ).toString());
       case AgentTodayAction.openStockNeeds:
         open('/purchases/needs');
-      case AgentTodayAction.openStockCart:
-        if (item.turn case final turn?) {
-          open('/purchases/cart/${turn.supplierId}');
-        }
       case AgentTodayAction.openServicePrices:
         open('/inventory/services/prices');
       case AgentTodayAction.countCash:
@@ -193,7 +197,6 @@ Future<void> runAgentTodayAction(
           },
         ).toString());
       case AgentTodayAction.openHere:
-      case AgentTodayAction.markPaid:
       case AgentTodayAction.retry:
         break;
     }
@@ -206,6 +209,7 @@ Future<bool> _runJobStep(
   required JobStepCode? step,
   required BuildContext? anchorContext,
   required void Function([Map<String, String>? query]) openJob,
+  required JobStepTell? tell,
 }) async {
   final job = item.job;
   if (job == null || step == null) return false;
@@ -227,10 +231,79 @@ Future<bool> _runJobStep(
     anchorContext: anchorContext,
     conversationId: item.conversationId,
     onChanged: today.refreshSoon,
+    tell: tell,
   );
 }
 
-Future<void> _completeTask(BuildContext context, AgentTodayItem item) async {
+/// En qué quedó lo que se apretó en la ficha: ahí mismo.
+JobStepTell agentTodayTellsSheet(BuildContext context, AgentTodayItem item) {
+  final today = context.read<AgentTodayController>();
+  final sheet = today.sheet;
+  return (how, text, {undo}) {
+    // Ya se está mirando otra: que no lo diga la que no es.
+    if (sheet.item?.key != item.key) {
+      if (context.mounted) _toast(context, text);
+      return;
+    }
+    switch (how) {
+      case JobStepTold.problem:
+        sheet.showProblem(text);
+      case JobStepTold.notice:
+        sheet.showNotice(text);
+      case JobStepTold.done:
+        sheet.finish(_outcome(today, text, undo));
+    }
+  };
+}
+
+/// En qué quedó lo que se apretó en la lista: en el lugar de su fila, que iba
+/// entre [among]. Lo que no dejó nada hecho se avisa al pie.
+JobStepTell agentTodayTellsRow(
+  BuildContext context,
+  AgentTodayItem item, {
+  required List<String> among,
+}) {
+  final today = context.read<AgentTodayController>();
+  return (how, text, {undo}) {
+    if (how == JobStepTold.done) {
+      today.sheet.settle(item, _outcome(today, text, undo), among: among);
+    } else if (context.mounted) {
+      _toast(context, text, isProblem: how == JobStepTold.problem);
+    }
+  };
+}
+
+AgentTodayOutcome _outcome(
+  AgentTodayController today,
+  String text,
+  Future<void> Function()? undo,
+) =>
+    AgentTodayOutcome(
+      // Un estado que el taller escribió en mayúsculas se lee igual que los
+      // demás.
+      jobPlainText(text),
+      undo: undo == null
+          ? null
+          : () async {
+              try {
+                await undo();
+              } catch (error) {
+                debugPrint('[AgentToday] undo failed: $error');
+                return error is JobStatusUndoExpired
+                    ? '$error'
+                    : 'No se pudo deshacer';
+              }
+              // La fila ya está de vuelta cuando se deja de decir.
+              await today.refresh(quiet: true);
+              return null;
+            },
+    );
+
+Future<void> _completeTask(
+  BuildContext context,
+  AgentTodayItem item,
+  JobStepTell? tell,
+) async {
   final task = item.task;
   if (task == null) return;
   final tasks = context.read<TaskService>();
@@ -239,27 +312,27 @@ Future<void> _completeTask(BuildContext context, AgentTodayItem item) async {
   try {
     final done =
         await tasks.completeTask(task.id, expectedVersion: task.version);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        persist: false,
-        content: const Text('Tarea terminada'),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          onPressed: () => unawaited(() async {
-            await tasks.reopenTask(task.id, expectedVersion: done.version);
-            today.refreshSoon();
-          }()),
-        ),
-      ));
+    (tell ?? _tellsBelow(messenger))(
+      JobStepTold.done,
+      'Tarea terminada',
+      undo: () async {
+        await tasks.reopenTask(task.id, expectedVersion: done.version);
+        today.refreshSoon();
+      },
+    );
   } catch (error) {
     debugPrint('[AgentToday] task failed: $error');
-    if (context.mounted) _toast(context, 'No se pudo terminar la tarea');
+    (tell ?? _tellsBelow(messenger))(
+        JobStepTold.problem, 'No se pudo terminar la tarea');
   }
 }
 
 /// La tarea le llega a esa persona en su equipo, y la fila sale de la lista.
-Future<void> _askUpdate(BuildContext context, AgentTodayItem item) async {
+Future<void> _askUpdate(
+  BuildContext context,
+  AgentTodayItem item,
+  JobStepTell? tell,
+) async {
   final app = item.app;
   if (app == null) return;
   final tasks = context.read<TaskService>();
@@ -278,83 +351,70 @@ Future<void> _askUpdate(BuildContext context, AgentTodayItem item) async {
       idempotencyKey: const Uuid().v5(Namespace.url.value, item.key),
     );
     await today.mark(item, AgentTodayDecision.done);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        persist: false,
-        content: Text('Tarea para ${app.person}'),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          onPressed: () => unawaited(() async {
-            if (task.id case final String id) await tasks.cancelTask(id);
-            await today.mark(item, AgentTodayDecision.back);
-          }()),
-        ),
-      ));
+    (tell ?? _tellsBelow(messenger))(
+      JobStepTold.done,
+      'Tarea para ${app.person}',
+      undo: () async {
+        if (task.id case final String id) await tasks.cancelTask(id);
+        await today.mark(item, AgentTodayDecision.back);
+      },
+    );
   } catch (error) {
     debugPrint('[AgentToday] ask for update failed: $error');
-    if (context.mounted) _toast(context, 'No se pudo crear la tarea');
+    (tell ?? _tellsBelow(messenger))(
+        JobStepTold.problem, 'No se pudo crear la tarea');
   }
 }
 
-/// «Después», «No corresponde» o «Ya está»: sale de la lista y el aviso la
-/// devuelve.
-Future<void> markAgentTodayItem(
-  BuildContext context,
-  AgentTodayItem item,
-  AgentTodayDecision decision,
-) =>
-    _mark(context, [item], decision);
-
-/// Lo mismo con la tarjeta de un trabajo. «Después» deja para después todo lo
-/// de ese trabajo; «No corresponde» saca sólo su fila, y cada paso de adentro
-/// tiene el suyo.
-Future<void> markAgentTodayCard(
-  BuildContext context,
-  AgentTodayCard card,
-  AgentTodayDecision decision,
-) =>
-    _mark(
-      context,
-      decision == AgentTodayDecision.later ? card.items : [card.item],
-      decision,
-    );
-
+/// Los que esperan una respuesta al cerrar quedan para cuando se abra. Con
+/// [inPlace] se dice donde estaban, y no al pie.
 Future<void> deferAgentTodayReplies(
   BuildContext context,
-  AgentTodayClosing closing,
-) =>
-    _mark(context, closing.waiting, AgentTodayDecision.later,
-        until: closing.nextOpensAt);
-
-Future<void> _mark(
-  BuildContext context,
-  List<AgentTodayItem> items,
-  AgentTodayDecision decision, {
-  DateTime? until,
+  AgentTodayClosing closing, {
+  bool inPlace = false,
 }) async {
   final today = context.read<AgentTodayController>();
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final error = await today.markAll(items, decision, until: until);
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(
-    error != null
-        ? const SnackBar(content: Text('No se pudo guardar'))
-        : SnackBar(
-            persist: false,
-            content: Text(switch (decision) {
-              AgentTodayDecision.later => 'Para el próximo día',
-              AgentTodayDecision.dismissed => 'Fuera de la lista',
-              _ => 'Listo',
-            }),
-            action: SnackBarAction(
-              label: 'Deshacer',
-              onPressed: () =>
-                  unawaited(today.markAll(items, AgentTodayDecision.back)),
-            ),
-          ),
+  final items = closing.waiting;
+  final count = closing.conversations.length;
+  final error = await today.markAll(items, AgentTodayDecision.later,
+      until: closing.nextOpensAt);
+  if (error != null) {
+    return _tellsBelow(messenger)(JobStepTold.problem, 'No se pudo guardar');
+  }
+  const said = 'Para el próximo día';
+  Future<void> undo() async {
+    if (await today.markAll(items, AgentTodayDecision.back) case final error?) {
+      throw error;
+    }
+  }
+
+  if (!inPlace) {
+    return _tellsBelow(messenger)(JobStepTold.done, said, undo: undo);
+  }
+  today.sheet.settle(
+    items.first,
+    _outcome(today, said, undo),
+    among: const [],
+    title: count == 1 ? '1 respuesta' : '$count respuestas',
   );
 }
+
+/// En qué quedó, al pie de la pantalla.
+JobStepTell _tellsBelow(ScaffoldMessengerState? messenger) =>
+    (how, text, {undo}) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        persist: false,
+        content: Text(text),
+        action: undo == null
+            ? null
+            : SnackBarAction(
+                label: 'Deshacer',
+                onPressed: () => unawaited(undo().catchError(
+                    (Object error) => debugPrint('[AgentToday] $error'))),
+              ),
+      ));
 
 /// «Volver a abrir»: no estaba hecho.
 Future<void> reopenAgentTodayItem(
@@ -366,9 +426,12 @@ Future<void> reopenAgentTodayItem(
   _toast(context, error == null ? 'De vuelta en la lista' : 'No se pudo abrir');
 }
 
-void _toast(BuildContext context, String message) =>
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(message)));
+void _toast(BuildContext context, String message, {bool isProblem = false}) =>
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(message),
+      backgroundColor:
+          isProblem ? VinabikeThemeRoles.of(context).danger.accent : null,
+    ));
 
 /// Abrir la evidencia no responde la pregunta ni la marca como hecha.
 void openBankFromToday(BuildContext context, AgentTodayItem item,

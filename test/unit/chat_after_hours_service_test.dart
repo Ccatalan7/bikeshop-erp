@@ -17,7 +17,8 @@ void main() {
       reply: 'Hola, mañana abrimos a las 10:30.',
     ));
     expect(item.answered, isTrue);
-    expect(item.unanswered, isFalse);
+    expect(item.proposed, isTrue);
+    expect(item.sent, isFalse, reason: 'no le llegó a nadie');
     expect(item.stateLabel, 'Habría respondido');
     expect(item.replyCaption, 'Claude · habría respondido');
     expect(item.kindLabel, 'Horario');
@@ -31,6 +32,8 @@ void main() {
       kind: 'saludo',
       reply: 'Hola, buenas noches.',
     ));
+    expect(item.sent, isTrue);
+    expect(item.proposed, isFalse);
     expect(item.stateLabel, 'Respondió');
     expect(item.replyCaption, 'Claude · respondió');
   });
@@ -41,7 +44,7 @@ void main() {
       'skipped',
       skipReason: 'respondio_una_persona',
     ));
-    expect(item.unanswered, isTrue);
+    expect(item.sent || item.proposed, isFalse);
     expect(item.blocked, isFalse);
     expect(item.stateLabel, 'Respondió el equipo');
     expect(item.shownReply, isNull);
@@ -69,7 +72,7 @@ void main() {
       errorCode: 'sin_saldo',
     ));
     expect(item.stateLabel, 'No respondió · Crédito de Claude agotado');
-    expect(item.unanswered, isTrue);
+    expect(item.sent || item.proposed, isFalse);
   });
 
   test('los productos llegan con precio y stock, o sólo con su nombre', () {
@@ -118,10 +121,6 @@ void main() {
       chatAfterHoursOpening(DateTime(2026, 12, 14, 10, 30), now: now),
       'lunes 14 10:30',
     );
-  });
-
-  test('el costo de una respuesta va con tres decimales', () {
-    expect(chatAfterHoursReplyUsd(0.0281), r'US$0,028');
   });
 
   test('el resumen trae el modo, si abre y lo del mes', () async {

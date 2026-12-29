@@ -15,22 +15,7 @@ List<Widget> _reviewGroup(
       Theme.of(context).platform == TargetPlatform.android ||
       Theme.of(context).platform == TargetPlatform.iOS;
   final rows = <Widget>[
-    if (controller.reviewsFailed)
-      agentTodayRow(
-        context,
-        icon: Icons.cloud_off_outlined,
-        title: 'Revisiones sin actualizar',
-        facts: const [],
-        touch: touch,
-        button: AIRowButton(
-          label: 'Reintentar',
-          touch: touch,
-          width: AIRowButton.columnWidth,
-          busy: false,
-          semanticLabel: 'Reintentar la lectura de revisiones',
-          onPressed: controller.refreshReviews,
-        ),
-      ),
+    if (controller.reviewsFailed) _reviewsDown(context, controller, touch),
     for (final (index, task) in tasks.take(peek ?? tasks.length).indexed) ...[
       if (index > 0 || controller.reviewsFailed) const AISurfaceRule(),
       _reviewRow(context, controller, task, handlers.now, touch),
@@ -56,13 +41,36 @@ List<Widget> _reviewGroup(
         ];
 }
 
+Widget _reviewsDown(
+  BuildContext context,
+  AgentTodayController controller,
+  bool touch,
+) =>
+    agentTodayRow(
+      context,
+      icon: Icons.cloud_off_outlined,
+      title: 'Revisiones sin actualizar',
+      facts: const [],
+      touch: touch,
+      button: AIRowButton(
+        label: 'Reintentar',
+        touch: touch,
+        width: agentTodayButtonWidth(touch: touch),
+        busy: false,
+        semanticLabel: 'Reintentar la lectura de revisiones',
+        onPressed: controller.refreshReviews,
+      ),
+    );
+
+/// [isNamed]: suelta entre las demás, dice qué es.
 Widget _reviewRow(
   BuildContext context,
   AgentTodayController controller,
   QuickReviewTask task,
   DateTime now,
-  bool touch,
-) {
+  bool touch, {
+  bool isNamed = false,
+}) {
   final id = task.jobBikeId;
   final missing = task.missing;
   final progress =
@@ -78,15 +86,16 @@ Widget _reviewRow(
     title: task.bikeName,
     touch: touch,
     facts: [
-      AgentTodayFact(progress, urgent: true),
-      AgentTodayFact(since),
+      if (isNamed) const AgentTodayFact('diagnóstico rápido', step: true),
+      AgentTodayFact(isNamed ? _lowered(progress) : progress, urgent: true),
+      AgentTodayFact(isNamed ? _lowered(since) : since),
     ],
     button: AIRowButton(
       key: ValueKey('agent-today-review-$id'),
       label: 'Revisar',
       busy: controller.isBusy(id),
       touch: touch,
-      width: AIRowButton.columnWidth,
+      width: agentTodayButtonWidth(touch: touch),
       semanticLabel: 'Revisar · ${task.bikeName}',
       onPressed: () => controller.openReview(
         id,
@@ -95,3 +104,5 @@ Widget _reviewRow(
     ),
   );
 }
+
+String _lowered(String text) => text[0].toLowerCase() + text.substring(1);

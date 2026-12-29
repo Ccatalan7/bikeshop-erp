@@ -52,6 +52,25 @@ void main() {
       );
     });
 
+    test('un traspaso abre «Hoy», y sólo su ruta lo hace', () {
+      expect(
+        resolveErpNotificationRoute({
+          'type': 'today_handoff',
+          'entity_type': 'agent_today_handoff',
+          'entity_id': 'handoff-1',
+          'route': todayRoute,
+          'data': {'day': '2026-12-29', 'things': 5},
+        }),
+        todayRoute,
+      );
+      expect(isTodayRoute(todayRoute), isTrue);
+      expect(isTodayRoute('/dashboard'), isFalse);
+      expect(isTodayRoute('/dashboard?abrir=otra'), isFalse);
+      expect(isTodayRoute('/chat?abrir=hoy'), isFalse);
+      // Un toque repetido no le agrega nada: no es una página.
+      expect(withNotificationOpenRequest(todayRoute), todayRoute);
+    });
+
     test('opens the exact sales payment', () {
       expect(
         resolveErpNotificationRoute({

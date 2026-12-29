@@ -18,11 +18,15 @@ import '../services/chat_review_service.dart'
         chatReviewDayHeading,
         chatReviewMoney,
         chatReviewUsd;
+import 'chat_review_parts.dart';
 
 /// Qué parte de «Respuestas» se mira.
 enum ChatAfterHoursFilter {
-  answered('Contestados', 'Nada contestado'),
-  unanswered('Sin contestar', 'Nada sin contestar'),
+  /// Lo que le llegó al cliente.
+  sent('Enviados', 'Nada enviado'),
+
+  /// Lo que habría mandado: no salió.
+  proposed('Propuestos', 'Nada propuesto'),
   all('Todo', 'Sin chats que responder');
 
   const ChatAfterHoursFilter(this.label, this.emptyLabel);
@@ -32,15 +36,25 @@ enum ChatAfterHoursFilter {
 
   bool shows(ChatAfterHoursReply item) => switch (this) {
         ChatAfterHoursFilter.all => true,
-        ChatAfterHoursFilter.answered => item.answered,
-        ChatAfterHoursFilter.unanswered => item.unanswered,
+        ChatAfterHoursFilter.sent => item.sent,
+        ChatAfterHoursFilter.proposed => item.proposed,
       };
+
+  /// En cuál se abre: lo enviado, o lo primero que tenga algo.
+  static ChatAfterHoursFilter opening(List<ChatAfterHoursReply> items) =>
+      values.firstWhere(
+        (filter) => items.any(filter.shows),
+        orElse: () => ChatAfterHoursFilter.sent,
+      );
 }
 
 /// Dónde estaba la persona en «Respuestas».
 class ChatAfterHoursPlace {
-  /// Parte en lo que contestó: de día, dos de cada tres no necesitaban nada.
-  ChatAfterHoursFilter filter = ChatAfterHoursFilter.answered;
+  /// Nulo mientras nadie elige.
+  ChatAfterHoursFilter? filter;
+
+  /// Cuándo responde, abierto o cerrado.
+  bool open = false;
   double offset = 0;
 }
 
@@ -140,7 +154,8 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
     final wide = widget.wide;
     final gutter = widget.gutter;
     final hairline = VinabikeThemeRoles.of(context).hairline;
-    final items = overview.items.where(place.filter.shows).toList()
+    final filter = place.filter ?? ChatAfterHoursFilter.opening(overview.items);
+    final items = overview.items.where(filter.shows).toList()
       ..sort((a, b) => b.at.compareTo(a.at));
     final rows = <Widget>[];
     DateTime? day;
@@ -149,7 +164,10 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
       final itemDay = DateTime(at.year, at.month, at.day);
       if (itemDay != day) {
         day = itemDay;
-        rows.add(_DayHeading(day: itemDay, today: _now, gutter: gutter));
+        rows.add(ChatReviewGroup(
+          label: chatReviewDayHeading(itemDay, today: _now),
+          gutter: gutter,
+        ));
       }
       rows
         ..add(_ReplyRow(
@@ -173,11 +191,14 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
             overview: overview,
             mode: replies.mode ?? overview.mode,
             coverMode: replies.coverMode ?? overview.coverMode,
-            filter: place.filter,
+            filter: filter,
             now: _now,
             wide: wide,
             gutter: gutter,
-            showsMode: widget.showsMode,
+            open: place.open,
+            onToggle: widget.showsMode
+                ? () => setState(() => place.open = !place.open)
+                : null,
             onMode: overview.canEdit && !replies.savingMode
                 ? (mode) => _set(_replies.setMode(mode))
                 : null,
@@ -187,7 +208,7 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
             onFilter: (filter) => setState(() => place.filter = filter),
           ),
           Divider(height: 1, thickness: 1, color: hairline),
-          if (rows.isEmpty) _EmptyState(label: place.filter.emptyLabel),
+          if (rows.isEmpty) _EmptyState(label: filter.emptyLabel),
           ...rows,
         ],
       ),
@@ -230,8 +251,12 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// Si el taller está abierto, lo gastado en el mes, los dos modos y los
-/// filtros.
+/// La línea que abre los dos modos.
+const chatAfterHoursToggleKey = ValueKey<String>('after-hours-toggle');
+
+/// Los filtros y, en la misma línea, cuándo responde Claude: se cambia rara
+/// vez, así que los dos modos, el horario y el gasto están un toque más
+/// adentro. Lo que le impide responder se dice siempre.
 class _Header extends StatelessWidget {
   const _Header({
     required this.overview,
@@ -241,7 +266,8 @@ class _Header extends StatelessWidget {
     required this.now,
     required this.wide,
     required this.gutter,
-    required this.showsMode,
+    required this.open,
+    required this.onToggle,
     required this.onMode,
     required this.onCoverMode,
     required this.onFilter,
@@ -254,64 +280,98 @@ class _Header extends StatelessWidget {
   final DateTime now;
   final bool wide;
   final double gutter;
-  final bool showsMode;
+  final bool open;
+
+  /// Nulo en la barra: se cambia en los ajustes, de donde se llega aquí.
+  final VoidCallback? onToggle;
 
   /// Nulo si la cuenta no puede cambiar el modo, o mientras se guarda.
   final ValueChanged<ChatAfterHoursMode>? onMode;
   final ValueChanged<ChatAfterHoursMode>? onCoverMode;
   final ValueChanged<ChatAfterHoursFilter> onFilter;
 
+  /// Qué hace con el taller cerrado y con el taller abierto, o por qué no
+  /// puede.
+  (String, Color) _state(BuildContext context) {
+    final roles = VinabikeThemeRoles.of(context);
+    if (!overview.hasHours) {
+      return ('Sin horario en el ERP', roles.danger.accent);
+    }
+    const off = ChatAfterHoursMode.off;
+    if (mode == off && coverMode == off) {
+      return (off.label, roles.faintForeground);
+    }
+    if (!overview.enabled) return ('En pausa', roles.warning.accent);
+    return (
+      'Cerrado: ${mode.label.toLowerCase()} · '
+          'Abierto: ${coverMode.label.toLowerCase()}',
+      roles.success.accent,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final status = _StatusLine(
-      overview: overview,
-      on: mode != ChatAfterHoursMode.off || coverMode != ChatAfterHoursMode.off,
-      now: now,
+    final filters = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // El texto queda en el margen; el fondo del elegido, por fuera.
+      padding: EdgeInsets.symmetric(horizontal: gutter - 9),
+      child: VbViewTabs<ChatAfterHoursFilter>(
+        style: VbViewTabsStyle.filter,
+        value: filter,
+        onChanged: onFilter,
+        tabs: [
+          for (final option in ChatAfterHoursFilter.values)
+            VbViewTab(
+              value: option,
+              label: option.label,
+              count: overview.items.where(option.shows).length,
+            ),
+        ],
+      ),
     );
+    final (label, dot) = _state(context);
+    final stopped = !overview.hasHours ||
+        (!overview.enabled && label != ChatAfterHoursMode.off.label);
+    final line = onToggle == null && !stopped
+        ? null
+        : ChatReviewToggle(
+            toggleKey: chatAfterHoursToggleKey,
+            label: label,
+            dot: dot,
+            open: open,
+            onToggle: onToggle,
+            gutter: wide ? 10 : gutter,
+            expand: !wide,
+          );
     return Padding(
-      padding: EdgeInsets.only(top: wide ? 18 : 14, bottom: 8),
+      padding: EdgeInsets.only(top: wide ? 10 : 4, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          if (wide)
+            Row(
               children: [
-                status,
-                if (showsMode) ...[
-                  const SizedBox(height: 12),
-                  _Modes(
-                    overview: overview,
-                    mode: mode,
-                    coverMode: coverMode,
-                    wide: wide,
-                    onMode: onMode,
-                    onCoverMode: onCoverMode,
-                  ),
-                ],
+                Expanded(child: filters),
+                if (line != null) line,
+                SizedBox(width: gutter - 10),
               ],
+            )
+          else if (line != null)
+            line,
+          if (open && onToggle != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, wide ? 8 : 0, gutter, 12),
+              child: _Modes(
+                overview: overview,
+                mode: mode,
+                coverMode: coverMode,
+                now: now,
+                wide: wide,
+                onMode: onMode,
+                onCoverMode: onCoverMode,
+              ),
             ),
-          ),
-          SizedBox(height: showsMode ? 14 : 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            // El texto queda en el margen; el fondo del elegido, por fuera.
-            padding: EdgeInsets.symmetric(horizontal: gutter - 9),
-            child: VbViewTabs<ChatAfterHoursFilter>(
-              style: VbViewTabsStyle.filter,
-              value: filter,
-              onChanged: onFilter,
-              tabs: [
-                for (final option in ChatAfterHoursFilter.values)
-                  VbViewTab(
-                    value: option,
-                    label: option.label,
-                    count: overview.items.where(option.shows).length,
-                  ),
-              ],
-            ),
-          ),
+          if (!wide) filters,
         ],
       ),
     );
@@ -319,12 +379,13 @@ class _Header extends StatelessWidget {
 }
 
 /// Cuándo responde Claude: con el taller cerrado y con el taller abierto, cada
-/// uno con su modo.
+/// uno con su modo; y cuánto lleva gastado.
 class _Modes extends StatelessWidget {
   const _Modes({
     required this.overview,
     required this.mode,
     required this.coverMode,
+    required this.now,
     required this.wide,
     required this.onMode,
     required this.onCoverMode,
@@ -333,46 +394,57 @@ class _Modes extends StatelessWidget {
   final ChatAfterHoursOverview overview;
   final ChatAfterHoursMode mode;
   final ChatAfterHoursMode coverMode;
+  final DateTime now;
   final bool wide;
   final ValueChanged<ChatAfterHoursMode>? onMode;
   final ValueChanged<ChatAfterHoursMode>? onCoverMode;
 
   @override
   Widget build(BuildContext context) {
-    final hairline = VinabikeThemeRoles.of(context).hairline;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: hairline),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          _row(
-            context,
-            icon: Icons.nightlight_outlined,
-            title: 'Taller cerrado',
-            detail: 'A los ${overview.quietMinutes} min',
-            value: mode,
-            onChanged: onMode,
+    final theme = Theme.of(context);
+    final opensAt = overview.opensAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _row(
+          context,
+          title: 'Taller cerrado',
+          detail: 'A los ${overview.quietMinutes} min',
+          value: mode,
+          onChanged: onMode,
+        ),
+        _row(
+          context,
+          title: 'Taller abierto, nadie contesta',
+          detail: 'Instagram ${overview.waitInstagramMinutes} min · '
+              'WhatsApp ${overview.waitWhatsappMinutes} min',
+          value: coverMode,
+          onChanged: onCoverMode,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          [
+            if (overview.openNow)
+              'Abierto'
+            else if (overview.hasHours)
+              opensAt == null
+                  ? 'Cerrado'
+                  : 'Cerrado · abre '
+                      '${chatAfterHoursOpening(opensAt, now: now)}',
+            '${_monthNames[now.month - 1]} '
+                '${chatReviewUsd(overview.monthCostUsd)}',
+          ].join('   '),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          Divider(height: 1, thickness: 1, color: hairline),
-          _row(
-            context,
-            icon: Icons.storefront_outlined,
-            title: 'Taller abierto, nadie contesta',
-            detail: 'Instagram ${overview.waitInstagramMinutes} min · '
-                'WhatsApp ${overview.waitWhatsappMinutes} min',
-            value: coverMode,
-            onChanged: onCoverMode,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _row(
     BuildContext context, {
-    required IconData icon,
     required String title,
     required String detail,
     required ChatAfterHoursMode value,
@@ -380,30 +452,21 @@ class _Modes extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final name = Row(
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 19, color: scheme.onSurfaceVariant),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                detail,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurface,
+          ),
+        ),
+        Text(
+          detail,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -419,103 +482,18 @@ class _Modes extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 11, 11, 11),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: wide
           ? Row(
               children: [
-                Expanded(child: name),
-                const SizedBox(width: 24),
+                SizedBox(width: 250, child: name),
                 SizedBox(width: 360, child: modes),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [name, const SizedBox(height: 10), modes],
+              children: [name, const SizedBox(height: 6), modes],
             ),
-    );
-  }
-}
-
-/// Si el taller está cerrado y cuándo abre, y lo gastado en el mes.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
-    required this.overview,
-    required this.on,
-    required this.now,
-  });
-
-  final ChatAfterHoursOverview overview;
-
-  /// Alguno de los dos modos está prendido.
-  final bool on;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    final scheme = theme.colorScheme;
-    final opensAt = overview.opensAt;
-    final (label, tone) = !overview.hasHours
-        ? ('Sin horario en el ERP', roles.danger.accent)
-        : on && !overview.enabled
-            ? ('En pausa', roles.warning.accent)
-            : overview.openNow
-                ? ('Abierto', roles.success.accent)
-                : opensAt == null
-                    ? ('Cerrado', roles.warning.accent)
-                    : (
-                        'Cerrado · abre ${chatAfterHoursOpening(opensAt, now: now)}',
-                        roles.warning.accent,
-                      );
-    final detail = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return Wrap(
-      spacing: 14,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _Dot(label: label, dot: tone, color: scheme.onSurface),
-        Text(
-          '${_monthNames[now.month - 1]} ${chatReviewUsd(overview.monthCostUsd)}',
-          style: detail,
-        ),
-      ],
-    );
-  }
-}
-
-/// Un punto del color del estado y su nombre.
-class _Dot extends StatelessWidget {
-  const _Dot({required this.label, required this.dot, required this.color});
-
-  final String label;
-  final Color dot;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontWeight: FontWeight.w700, color: color),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -540,122 +518,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _DayHeading extends StatelessWidget {
-  const _DayHeading({
-    required this.day,
-    required this.today,
-    required this.gutter,
-  });
-
-  final DateTime day;
-  final DateTime today;
-  final double gutter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 18, gutter, 4),
-      child: Semantics(
-        header: true,
-        child: Text(
-          chatReviewDayHeading(day, today: today),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      ),
-    );
-  }
-}
-
-/// El canal de la conversación, como en la bandeja.
-class _ChannelBadge extends StatelessWidget {
-  const _ChannelBadge({required this.channel});
-
-  final ChatAfterHoursChannel channel;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: channel.label,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: ExcludeSemantics(
-          child: Icon(
-            ConversationChannelPresentation.platformIconForChannel(
-              channel.code,
-            ),
-            size: 17,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// En qué quedó: un punto del color del estado y su nombre, en una pastilla.
-class _StatePill extends StatelessWidget {
-  const _StatePill({required this.item});
-
-  final ChatAfterHoursReply item;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final dot = switch (item.state) {
-      ChatAfterHoursState.drafted ||
-      ChatAfterHoursState.sent =>
-        roles.success.accent,
-      ChatAfterHoursState.failed => roles.danger.accent,
-      ChatAfterHoursState.skipped when item.blocked => roles.warning.accent,
-      _ => scheme.onSurfaceVariant,
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? scheme.surfaceContainerHighest
-            : scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              item.stateLabel,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// Un chat que nadie había contestado: quién escribió y qué, lo que dijo Claude
+/// y en qué quedó. Lo que escribió el cliente abre su chat.
 class _ReplyRow extends StatelessWidget {
   const _ReplyRow({
     super.key,
@@ -674,245 +538,212 @@ class _ReplyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
     final contact = item.contact ?? item.channel.label;
-    final name = Text(
-      contact,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w800,
-        color: scheme.onSurface,
+    final reply = item.shownReply;
+    // Contestar es lo normal: el color queda para lo que salió mal.
+    final wrong = item.blocked
+        ? roles.warning.accent
+        : item.state == ChatAfterHoursState.failed
+            ? roles.danger.accent
+            : null;
+    // Si contestó, lo dice el título de su respuesta: no va dos veces.
+    final state = item.answered
+        ? null
+        : Text(
+            item.stateLabel,
+            textAlign: wide ? TextAlign.end : TextAlign.start,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: wrong ?? scheme.onSurfaceVariant,
+              fontWeight: wrong == null ? null : FontWeight.w600,
+            ),
+          );
+    final heading = Padding(
+      padding: const EdgeInsets.only(top: chatReviewFirstLine, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            contact,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+              height: 1.3,
+            ),
+          ),
+          if (!wide && state != null) state,
+        ],
       ),
     );
-    final detail = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontFeatures: const [FontFeature.tabularFigures()],
+    final chat = SizedBox.square(
+      dimension: chatReviewAsideSide(context),
+      child: IconButton(
+        key: ValueKey('after-hours-chat-${item.id}'),
+        tooltip: 'Abrir el chat',
+        padding: EdgeInsets.zero,
+        onPressed: onOpenChat,
+        icon: Icon(
+          Icons.chat_bubble_outline,
+          size: chatReviewAsideIcon - 2,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
     );
-    final cost = item.costUsd;
-    final costText = cost == null || cost <= 0
-        ? null
-        : Text(chatAfterHoursReplyUsd(cost), style: detail);
-    final waited = item.waitedLabel;
-    final owes =
-        item.answered && item.owes ? Text('Queda en Hoy', style: detail) : null;
-    final open = VbButton(
-      label: 'Abrir chat',
-      icon: Icons.chat_bubble_outline,
-      variant: VbButtonVariant.text,
-      density: VbDensity.resolve(context),
-      semanticLabel: 'Abrir el chat de $contact',
-      onPressed: onOpenChat,
-    );
-    final conversation = _Conversation(item: item, wide: wide);
-
-    if (wide) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 210,
-              child: Row(
+    final asked = _Asked(item: item, onTap: onOpenChat);
+    final said = [
+      if (reply != null) _Answer(item: item, text: reply),
+      ChatReviewWhy(
+        lead: item.answered && item.owes ? 'Queda en Hoy' : null,
+        parts: [
+          if (item.answered && item.kindLabel != null) '${item.kindLabel}.',
+          item.reason ?? '',
+        ],
+        lines: wide ? 1 : 2,
+      ),
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        gutter,
+        5,
+        gutter - chatReviewAsideOverhang(context),
+        10,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: chatReviewFirstLine),
+            child: Icon(
+              ConversationChannelPresentation.platformIconForChannel(
+                item.channel.code,
+              ),
+              size: 18,
+              color: scheme.onSurfaceVariant,
+              semanticLabel: item.channel.label,
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (wide) ...[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [heading, asked, ...said],
+              ),
+            ),
+            const SizedBox(width: 24),
+            if (state != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: chatReviewFirstLine + 1),
+                  child: state,
+                ),
+              ),
+            const SizedBox(width: 2),
+            chat,
+          ] else
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ChannelBadge(channel: item.channel),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [heading, asked],
+                        ),
+                      ),
+                      chat,
+                    ],
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      right: chatReviewAsideOverhang(context),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        name,
-                        const SizedBox(height: 2),
-                        Text(item.channel.label, style: detail),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.clock,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: scheme.onSurface,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        if (waited != null) ...[
-                          const SizedBox(height: 2),
-                          Text(waited, style: detail),
-                        ],
-                      ],
+                      children: said,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 24),
-            Expanded(child: conversation),
-            const SizedBox(width: 24),
-            SizedBox(
-              width: 210,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _StatePill(item: item),
-                  if (owes != null) ...[const SizedBox(height: 8), owes],
-                  if (costText != null) ...[
-                    const SizedBox(height: 8),
-                    costText,
-                  ],
-                  const SizedBox(height: 4),
-                  open,
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ChannelBadge(channel: item.channel),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    name,
-                    const SizedBox(height: 2),
-                    Text('${item.channel.label} · ${item.clock}',
-                        style: detail),
-                    if (waited != null) Text(waited, style: detail),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(child: _StatePill(item: item)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          conversation,
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              if (costText != null) costText,
-              if (costText != null && owes != null) const SizedBox(width: 12),
-              if (owes != null) owes,
-              const Spacer(),
-              open,
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-/// Lo que escribió el cliente, lo que respondió Claude y por qué.
-class _Conversation extends StatelessWidget {
-  const _Conversation({required this.item, required this.wide});
+/// Lo que escribió el cliente, seguido, como se lee en el chat. Si Claude
+/// contestó, va más suave: lo que se viene a leer es lo que dijo Claude.
+class _Asked extends StatelessWidget {
+  const _Asked({required this.item, required this.onTap});
 
   final ChatAfterHoursReply item;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
-    final reply = item.shownReply;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final message in item.customerMessages) ...[
-          _CustomerBubble(message: message),
-          const SizedBox(height: 6),
-        ],
-        if (reply != null) ...[
-          Padding(
-            padding: EdgeInsets.only(left: wide ? 56 : 40, top: 2),
-            child: _ClaudeBubble(item: item, text: reply),
-          ),
-          const SizedBox(height: 8),
-        ],
-        _Why(item: item),
-      ],
-    );
-  }
-}
-
-class _CustomerBubble extends StatelessWidget {
-  const _CustomerBubble({required this.message});
-
-  final ChatAfterHoursMessage message;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final at = message.at;
-    final body = theme.textTheme.bodyMedium?.copyWith(
-      color: scheme.onSurface,
-      height: 1.4,
-      fontStyle: message.isMedia ? FontStyle.italic : null,
-    );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: BoxDecoration(
-          color: theme.brightness == Brightness.dark
-              ? scheme.surfaceContainerHighest
-              : scheme.surfaceContainer,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(12),
-            topRight: Radius.circular(12),
-            bottomRight: Radius.circular(12),
-            bottomLeft: Radius.circular(4),
-          ),
-        ),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              if (message.isMedia)
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(
-                      message.kind == 'foto'
-                          ? Icons.image_outlined
-                          : message.kind == 'audio'
-                              ? Icons.mic_none
-                              : Icons.attach_file,
-                      size: 16,
+    final touch = VbDensity.resolve(context).isTouch;
+    final messages = item.customerMessages;
+    if (messages.isEmpty) return const SizedBox.shrink();
+    final at = messages.last.at;
+    return Semantics(
+      button: true,
+      hint: 'Abre el chat',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          constraints: BoxConstraints(minHeight: touch ? 48 : 0),
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          alignment: touch ? AlignmentDirectional.centerStart : null,
+          child: Text.rich(
+            TextSpan(
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: item.shownReply == null
+                    ? scheme.onSurface
+                    : scheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+              children: [
+                for (final message in messages)
+                  TextSpan(
+                    text: message.isMedia
+                        ? '${message.display}  '
+                        : '«${message.display}»  ',
+                    style: message.isMedia
+                        ? TextStyle(color: scheme.onSurfaceVariant)
+                        : null,
+                  ),
+                if (at != null)
+                  TextSpan(
+                    text: chatReviewClock(at),
+                    style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
-              TextSpan(text: message.display, style: body),
-              if (at != null)
-                TextSpan(
-                  text: '   ${chatReviewClock(at)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
+              ],
+            ),
+            maxLines: 6,
+            overflow: TextOverflow.ellipsis,
           ),
-          maxLines: 6,
-          overflow: TextOverflow.ellipsis,
         ),
       ),
     );
   }
 }
 
-/// La respuesta de Claude, del color de lo que sale del taller.
-class _ClaudeBubble extends StatelessWidget {
-  const _ClaudeBubble({required this.item, required this.text});
+/// Lo que dijo Claude, o lo que habría dicho, con los productos que nombró.
+class _Answer extends StatelessWidget {
+  const _Answer({required this.item, required this.text});
 
   final ChatAfterHoursReply item;
   final String text;
@@ -921,162 +752,52 @@ class _ClaudeBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final tone = item.blocked ? roles.warning : roles.success;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 620),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        decoration: BoxDecoration(
-          color: tone.container,
-          border: Border.all(color: tone.border),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(12),
-            topRight: Radius.circular(12),
-            bottomLeft: Radius.circular(12),
-            bottomRight: Radius.circular(4),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      height: 1.5,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 3, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: item.replyCaption,
+              style: const TextStyle(fontWeight: FontWeight.w600),
               children: [
-                Icon(Icons.auto_awesome, size: 13, color: tone.onContainer),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    item.replyCaption.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: tone.onContainer,
-                    ),
-                  ),
+                TextSpan(
+                  text: [
+                    '',
+                    item.clock,
+                    if (item.waitedLabel case final waited?) waited,
+                  ].join(' · '),
+                  style: const TextStyle(fontWeight: FontWeight.w400),
                 ),
               ],
             ),
-            const SizedBox(height: 5),
-            SelectableText(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurface,
-                height: 1.45,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (item.products.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final product in item.products)
-                _ProductLine(product: product, tone: tone),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Un producto del catálogo que nombró la respuesta, con su precio y stock tal
-/// como los leyó Claude.
-class _ProductLine extends StatelessWidget {
-  const _ProductLine({required this.product, required this.tone});
-
-  final ChatAfterHoursProduct product;
-  final VinabikeSemanticTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final small = theme.textTheme.bodySmall;
-    final price = product.price;
-    final stock = product.inStock;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: tone.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              product.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: small?.copyWith(color: scheme.onSurface),
+            style: small,
+          ),
+          SelectableText(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurface,
+              height: 1.45,
             ),
           ),
-          if (price != null) ...[
-            const SizedBox(width: 12),
+          for (final product in item.products)
             Text(
-              chatReviewMoney(price),
-              style: small?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              [
+                product.name,
+                if (product.price case final price?) chatReviewMoney(price),
+                if (product.inStock case final stock?)
+                  stock ? 'Con stock' : 'Sin stock',
+              ].join(' · '),
+              style: small,
             ),
-          ],
-          if (stock != null) ...[
-            const SizedBox(width: 10),
-            Text(
-              stock ? 'Con stock' : 'Sin stock',
-              style: small?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
         ],
       ),
-    );
-  }
-}
-
-/// Lo que preguntaban y por qué Claude respondió así, o por qué no.
-class _Why extends StatelessWidget {
-  const _Why({required this.item});
-
-  final ChatAfterHoursReply item;
-
-  @override
-  Widget build(BuildContext context) {
-    final reason = item.reason;
-    final tag = item.answered ? item.kindLabel : null;
-    if (reason == null && tag == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (tag != null) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              border: Border.all(color: roles.hairline),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              tag.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-        ],
-        if (reason != null)
-          Expanded(
-            child: Text(
-              reason,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.5,
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

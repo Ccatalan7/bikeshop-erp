@@ -1,0 +1,134 @@
+# Quién hizo cada cambio
+
+El dueño, 2026-12-29: «hints o timestamps o alguna forma ultra minimalista de presentar que los cambios, algunos fueron
+ejecutados por inteligencia artificial… poder diferenciar muy fielmente, de forma muy ordenada, pero que no sea invasiva
+en términos de UI, la ejecución de acciones por parte de cada usuario, incluido el agente de IA».
+
+La base firma cada cambio en la misma transacción; una sola lectura cuenta la historia de una cosa; una sola pieza la
+muestra. Nadie firma por su lado.
+
+| Parte | Dueño |
+|---|---|
+| Quién está en el taller y frente al computador | `20261231160000` · `shop_people_here_internal`, `shop_person_at_internal`, `shop_person_here_v1` |
+| La firma | `20261231161000` · `change_actor_internal`, `sign_change`, la columna `change_actor` |
+| Qué era y qué quedó | `20261231170000` · `record_changes`, `record_change` |
+| La historia, las marcas y deshacer | `20261231180000` · `change_history_v1`, `change_marks_v1`, `undo_change_v1` |
+| Quién hizo cada fila de «Hoy» | `20261231190000` · `agent_today_items.done_by` |
+| La pieza | `lib/shared/widgets/change_mark.dart`; sus palabras, `change_mark_copy.dart` |
+
+## La firma
+
+`change_actor`: `{kind, source, user_id, name, on, ref, door, auto, depth, tx}`.
+
+| `kind` | Es | `source` |
+|---|---|---|
+| `person` | Alguien con cuenta del taller, con su mano | `app` · `proposal` (aceptó lo que propuso Claude) · `assistant` |
+| `claude` | Un modelo leyó algo y lo hizo | `chat` · `supplier_chat` · `review` · `after_hours` · `sheet` · `maintenance` (por SQL) |
+| `customer` | El cliente, sin nadie entremedio | `whatsapp` · `link` · `web` · `account` |
+| `supplier` | Llegó de su lado | `mail` · `portal` |
+| `system` | Una regla, un reloj, el banco | `rule` · `clock` · `bank` · `function` · `sql` |
+
+La base lo contesta en este orden: una firma puesta a mano (`change_sign_internal`), la **puerta** por la que entró el
+pedido (`request.path`: `finish_chat_review` es Claude; `apply_whatsapp_job_action`, el botón del cliente), la persona, y
+si no hay nadie, si fue un reloj o SQL.
+
+- **Un permiso prestado no es una firma.** Un permiso de verdad trae su vencimiento (`exp`); el que una función se presta
+  para poder escribir, no. Los avisos automáticos salían a nombre de quien movió el trabajo.
+- **Una firma no se inventa ni se reescribe.** Sólo la escribe el disparador `zz_sign_change`. Lo de antes queda vacío.
+- **Una puerta que la lista no conoce** queda como `function` con su nombre en `door`, y se muestra sin firma.
+- **Nunca detiene un cambio.** Si falla, la fila queda sin firma. Cuesta 0,33 ms con una persona y 0,12 ms con lo demás
+  (medido en producción, 29-dic-2026).
+- Un guardado repetido no cambia el autor; un reverso es de quien lo hizo; una restauración trae las firmas que había.
+
+**Una función nueva que corre sin sesión** (Edge con `service_role`, enlace de un cliente) se agrega a
+`change_door_internal`. **Una historia nueva** lleva la columna, el disparador con su condición de recuperación y su
+lugar en `change_events_…_internal`. Para ver qué falta anotar:
+
+```sql
+select change_actor->>'door' as puerta, count(*) from mechanic_job_timeline
+ where tenant_id = '…' and change_actor->>'source' = 'function' group by 1;
+```
+
+## La cuenta no es la persona
+
+El computador del taller queda todo el día con la cuenta de uno, y uno de cada cuatro cambios firmados con ella se hizo
+con esa persona fuera y otra adentro. Se guarda la cuenta y el equipo (`on`), y **al leer** se cruza con las marcas de
+entrada de esa hora, que se corrigen después:
+
+- la persona estaba, nunca marca (el dueño) o no había nadie más: firma ella. Si también estaba otra que usa el ERP, la
+  ficha lo dice («También estaba B.», `also`);
+- no estaba y había otros: «Cuenta de V. · En el taller estaba B.» (`there`), con un computador en vez de una letra. Se dice
+  dónde estaba cada uno, nunca quién fue;
+- un teléfono es de su dueño: ahí no hay duda.
+
+Los nombres de quiénes estaban los ven el dueño de la cuenta y quien lleva la asistencia (`there: []` para los demás).
+
+## La huella
+
+`record_changes` guarda de qué a qué en lo que antes no dejaba nada: del trabajo, plazo, prioridad, cliente, bici,
+descuento y textos; de una línea, cantidad y precio; de un producto, nombre, precio web, visible y proveedor (el precio ya
+estaba en `product_price_changes`); del taller, cualquier ajuste (de los que parecen clave, sólo el nombre). Lo que una persona corrige de una sentada, menos de diez
+minutos, es un solo cambio; si vuelve a como estaba, no queda ninguno. Un ajuste deja cada toque.
+
+## La lectura
+
+- `change_history_v1(tipo, id, antes_de, cuántos)`: lo último primero.
+- `change_marks_v1(tipo, ids[], datos[])`: lo último de cada dato y lo último de todo (`last`). Una lista pide `last`.
+- Tipos: `job`, `invoice`, `order`, `task`, `product`, `setting` (el id es la clave del ajuste). El producto no tiene
+  pantalla: en dos semanas cambiaron dos precios.
+- **El asistente la lee solo**: encuentra los cálculos de la base por su nombre y su descripción (`comment on function`),
+  y con eso contesta «¿quién cambió el plazo de este trabajo?». Lo que haya que saber para no acusar a nadie va escrito
+  en esa descripción.
+
+La base manda códigos, cifras y nombres; las palabras las pone la app. Lo que se movió solo lo firma `system`, con quien
+lo causó en `cause`, y en la historia va dentro de lo que lo causó (`then`).
+
+`undo_change_v1` deshace lo que aplicó Claude o lo que se movió solo, si sigue siendo lo último de ese dato; si alguien
+lo cambió después, contesta `changed_later`. Pagos y facturas se corrigen con lo suyo.
+
+## La marca
+
+**Sale sólo donde el autor importa** (dueño, 2026-12-29: «que esté a la vista lo que precisamente tiene que estar a la
+vista»): Claude, el cliente, el proveedor, algo que se movió solo u otra persona. Lo que hizo quien mira (`mine`: lo dice
+la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en la historia.
+
+- **Letras, se sabe quién del taller; dibujos, lo demás.** La inicial en un círculo; `IA`; un computador si la cuenta es de
+  alguien que no estaba; silueta del cliente, camión, rayo. Todos chicos y en el mismo gris: ninguno lleva color propio.
+- **La hora sólo donde no se confunde con el dato.** «30/12/2026 IA 16:02» se leía como una entrega a las 16:02: junto a una
+  fecha o un estado va el signo solo, en la línea del nombre del dato, y la hora al tocarlo.
+- **Un total no lleva la firma del último.** «Pagado» dice «2 pagos ›» y al tocarlo sale cada uno con su autor (`ChangeTally`).
+- **Lo que ya está dicho no se repite.** En «Automático» no hay rayos, ni `IA` donde el texto dice «Claude respondió».
+- **Se toca y se abre**, pegada en el computador y desde abajo en el teléfono: quién y por dónde, qué era y qué quedó, la
+  frase del chat, «Deshacer», «Ver chat» y «Toda la historia». Nada se abre al pasar el mouse.
+- **De un texto, lo que decía antes.** Lo nuevo ya está en la pantalla; el diagnóstico que alguien reescribió, no: va
+  debajo, «Antes: …». Se guardan 280 letras de cada lado.
+- En una pantalla táctil se toca en 48 aunque mida menos (`ChangeMarkReach`), sin quitarle el toque a otro control.
+
+| Dónde | Qué lleva |
+|---|---|
+| Detalle del trabajo | Estado, prioridad, plazo y cada texto; «Historia» (el reloj) en el encabezado, haya marcas o no |
+| Factura | Estado; en «Pagado», cuántos pagos |
+| Llegó la caja | Quién la ingresó |
+| Tarea | Cada línea de «Actividad» |
+| «Hoy» | En el margen de lo hecho y lo automático, que en la lista corta son una sola historia; se toca la fila entera, y ahí se deshace |
+| «Acuerdos» y ajustes del asistente | Cada interruptor; el modo, sólo en «Acuerdos» |
+
+En una pantalla nueva: `ChangeMarksScope(kind, ids, version)` alrededor y `ChangeMark(recordId, slot)` al lado del dato
+(`showTime: false` si la hora se confunde), y `ChangeHistoryButton` en el encabezado.
+En una lista, `slots: ['last']` y `showWhat: true` (`IA 16:42 · Plazo`). Si la lectura falla, no hay marcas y la pantalla
+sigue igual.
+
+## Interruptores (`company_settings`)
+
+`change_sign_mode` = `off` deja de firmar · `record_changes_mode` = `off` deja de anotar qué cambió · `change_marks_mode`
+= `off` deja las pantallas sin marcas. Sin fila, encendidos.
+
+## Trampas
+
+- Lo que falla en el `declare` de una función no lo atrapa su propio `exception`: lo que puede fallar se lee en el cuerpo.
+- `now()` es la hora de la transacción: dos cosas de una misma operación tienen la misma; se ordenan por su id.
+- La letra del ERP no trae «→»; en la web sale un cuadrado hasta que baja otra. En la marca va dibujada.
+
+Pruebas: `supabase/tests/{who_is_at_the_shop,every_change_is_signed,what_changed_leaves_a_trace,one_story_per_thing,today_says_who_did_it}.sql`,
+`test/widget/{change_mark_test,task_activity_test}.dart` y `test/unit/change_mark_copy_test.dart`. Lienzo:
+https://claude.ai/artifact/FjAbfvxfCvbzksyysXUVbt.

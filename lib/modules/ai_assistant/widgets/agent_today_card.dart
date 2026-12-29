@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../../tasks/models/today_turn.dart';
+import '../../tasks/widgets/today_handoff_parts.dart' show TodayNote;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
+import '../models/agent_today_sheet_copy.dart'
+    show agentTodayAsksIfStands, agentTodayDoingText, agentTodayTapOpensSheet;
 import 'agent_today_pending.dart';
-import 'agent_today_stock.dart';
-import 'agent_today_week.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
@@ -15,40 +17,90 @@ import 'ai_row_button.dart';
 // Cada fila lleva una sola cosa a la derecha, el botón de lo que sigue, y todos
 // miden lo mismo y terminan en la misma línea (dueño, 2026-12-16: «el tema de
 // los botones está super desordenado»). La plata va primero en el segundo
-// renglón, y lo demás se abre tocando la fila.
+// renglón, y lo demás está en su ficha: se abre tocando la fila. Si la ficha no
+// diría nada más, tocarla hace lo de su botón ([agentTodayTapOpensSheet]); lo que
+// se hace a veces queda en apretarla largo, o en el botón derecho del mouse.
 
-/// Lo que se puede hacer con una fila o una tarjeta: correr su botón, abrirla y
-/// dejarla para después.
+/// Lo que se puede hacer con una fila o una tarjeta: correr su botón o abrir su
+/// ficha.
 class AgentTodayHandlers {
   const AgentTodayHandlers({
     required this.now,
     required this.touch,
-    required this.openKey,
     required this.isBusy,
-    required this.onToggle,
+    required this.onOpen,
+    required this.onMore,
     required this.onRun,
-    required this.onMark,
-    required this.onMarkCard,
+    this.lastKey,
+    this.viewerId,
+    this.doingOf,
+    this.isShort = false,
+    this.isQuiet = false,
   });
 
   final DateTime now;
 
+  /// Quién mira: lo suyo no dice de quién es.
+  final String? viewerId;
+
+  /// Quién más tiene abierta la fila en este momento.
+  final AgentTodayDoing? Function(AgentTodayItem item)? doingOf;
+
+  /// Lo que se lee antes que sus datos: si todavía va, y quién la tiene.
+  List<AgentTodayFact> whoseFacts(AgentTodayItem item) => [
+        if (agentTodayAsksIfStands(item))
+          const AgentTodayFact('¿sigue pendiente?', urgent: true),
+        if (doingOf?.call(item) case final doing?)
+          AgentTodayFact(agentTodayDoingText(doing, now: now)),
+        ...todayHolderFacts(item, viewerId: viewerId, now: now),
+      ];
+
+  /// La lista corta: cinco a la vista. Lo que sólo se mira lleva una flecha en
+  /// vez de un botón, y la tarjeta de arriba, uno solo.
+  final bool isShort;
+
+  /// Nada que apurar: sin íconos ni botones, la fila entera lleva a lo suyo.
+  final bool isQuiet;
+
   /// Se usa con el dedo: botones de 48.
   final bool touch;
 
-  /// La fila abierta, una a la vez.
-  final String? openKey;
+  /// Todos los botones de la lista miden lo mismo.
+  double get buttonWidth => agentTodayButtonWidth(touch: touch);
+
+  /// La última que se abrió: queda marcada al volver a la lista.
+  final String? lastKey;
   final bool Function(String key) isBusy;
-  final ValueChanged<String> onToggle;
+  final ValueChanged<AgentTodayItem> onOpen;
+
+  /// Su ficha con «Después», «Pasar a alguien» y «No corresponde» a la vista.
+  final ValueChanged<AgentTodayItem> onMore;
   final void Function(
     AgentTodayItem item,
     AgentTodayButton button,
     BuildContext anchor,
   ) onRun;
-  final void Function(AgentTodayItem item, AgentTodayDecision decision) onMark;
-  final void Function(AgentTodayCard card, AgentTodayDecision decision)
-      onMarkCard;
+
+  /// Lo que hace tocar la fila entera. Nulo mientras su botón corre.
+  VoidCallback? tapOf(
+          AgentTodayItem item, AgentTodayLine line, BuildContext anchor) =>
+      agentTodayTapOpensSheet(item, line)
+          ? () => onOpen(item)
+          : isBusy(item.key)
+              ? null
+              : () => onRun(item, line.primary!, anchor);
 }
+
+/// Lo que tiene ficha: todo, menos la fuente que no contestó, lo que sólo viene
+/// en camino y el banco, que se contesta en su propia tarjeta.
+bool agentTodayHasSheet(AgentTodayItem item) =>
+    item.kind != AgentTodayKind.sourceDown &&
+    item.group != AgentTodayGroup.coming &&
+    !item.kind.isBank;
+
+/// El ancho de la columna de botones de «Hoy».
+double agentTodayButtonWidth({required bool touch}) =>
+    touch ? AIRowButton.columnWidth : AIRowButton.mouseColumnWidth;
 
 /// Dónde parte el texto de una fila, contado desde el margen: después del
 /// ícono.
@@ -86,10 +138,18 @@ class AgentTodayCardRows extends StatelessWidget {
                 item.kind.isPendingTransfer,
             handlers: handlers,
             first: index == 0,
-            onMark: (decision) => item.key == card.key
-                ? handlers.onMarkCard(card, decision)
-                : handlers.onMark(item, decision),
           ),
+          // Lo que dejó dicho quien la tenía.
+          if (todayNoteOf(item) case final note?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AISurface.inset + agentTodayTextIndent,
+                0,
+                AISurface.inset,
+                12,
+              ),
+              child: TodayNote(note),
+            ),
         ],
       ],
     );
@@ -97,7 +157,8 @@ class AgentTodayCardRows extends StatelessWidget {
 }
 
 /// El mismo renglón para una acción de Hoy y para la hoja de una bici.
-/// La columna de botones baja en bloque cuando el texto necesita más ancho.
+/// La columna de botones baja en bloque cuando el texto necesita más ancho; una
+/// flecha ([isArrow]) no estorba y se queda a la derecha.
 Widget agentTodayRow(
   BuildContext context, {
   required IconData? icon,
@@ -106,20 +167,20 @@ Widget agentTodayRow(
   required bool touch,
   required Widget? button,
   bool showAllText = true,
-  bool open = false,
+  Color? iconColor,
+  int factLines = 2,
+  bool isArrow = false,
 }) {
   final scheme = Theme.of(context).colorScheme;
   const iconSize = 19.0;
+  // Con letra grande caben los mismos datos, en más renglones.
+  final isLarge = MediaQuery.textScalerOf(context).scale(100) > 115;
   final label = Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
         title,
-        maxLines: showAllText
-            ? null
-            : open
-                ? 6
-                : 3,
+        maxLines: showAllText ? null : 5,
         overflow: showAllText ? TextOverflow.visible : TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: touch ? 15 : 14.5,
@@ -136,11 +197,8 @@ Widget agentTodayRow(
           urgentFirst: showAllText,
           maxLines: showAllText
               ? null
-              : open
-                  ? 4
-                  : facts.any((fact) => fact.step)
-                      ? 3
-                      : 2,
+              : (facts.any((fact) => fact.step) ? 3 : factLines) +
+                  (isLarge ? 1 : 0),
         ),
       ],
     ],
@@ -150,7 +208,8 @@ Widget agentTodayRow(
           SizedBox(
             width: iconSize,
             child: icon != null
-                ? Icon(icon, size: iconSize, color: scheme.onSurfaceVariant)
+                ? Icon(icon,
+                    size: iconSize, color: iconColor ?? scheme.onSurfaceVariant)
                 : null,
           ),
           const SizedBox(width: agentTodayTextIndent - iconSize),
@@ -166,15 +225,17 @@ Widget agentTodayRow(
       horizontal: AISurface.inset,
       vertical: touch ? 8 : 11,
     ),
-    child: !showAllText || button == null
+    child: button == null || isArrow
         ? row()
         : LayoutBuilder(
             builder: (context, constraints) {
-              // Con letra grande el botón baja antes de angostar el texto.
+              // Con letra grande, o con la barra al mínimo, el botón baja antes
+              // de que el texto quede de a una palabra por renglón.
+              final text = showAllText || isLarge ? 148 : 110;
               final minimum = agentTodayTextIndent +
                   12 +
                   MediaQuery.textScalerOf(context)
-                      .scale(AIRowButton.columnWidth + 148);
+                      .scale(agentTodayButtonWidth(touch: touch) + text);
               if (constraints.maxWidth >= minimum) return row();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -197,7 +258,6 @@ class _Row extends StatelessWidget {
     required this.handlers,
     required this.first,
     required this.showAllText,
-    required this.onMark,
   });
 
   final AgentTodayItem item;
@@ -205,171 +265,68 @@ class _Row extends StatelessWidget {
   final AgentTodayHandlers handlers;
   final bool first;
   final bool showAllText;
-  final ValueChanged<AgentTodayDecision> onMark;
-
-  static const double _textLeft = AISurface.inset + agentTodayTextIndent;
-
-  bool get _expands =>
-      item.kind != AgentTodayKind.sourceDown &&
-      item.group != AgentTodayGroup.coming;
 
   @override
   Widget build(BuildContext context) {
     final touch = handlers.touch;
-    final open = handlers.openKey == item.key;
     final primary = line.primary;
-    // Abierta, lo de adentro ya lo dice entero.
-    final facts = [
-      for (final fact in line.facts)
-        if (!open || !fact.inBody) fact,
-    ];
-    final button = primary == null
-        ? null
-        : Builder(
-            builder: (anchor) => AIRowButton(
-              key: ValueKey('agent-today-run-${item.key}'),
-              label: primary.label,
-              busy: handlers.isBusy(item.key),
-              touch: touch,
-              width: AIRowButton.columnWidth,
-              semanticLabel: '${primary.label}: ${line.title}',
-              onPressed: () => handlers.onRun(item, primary, anchor),
-            ),
-          );
+    final facts = [...handlers.whoseFacts(item), ...line.facts];
+    final isArrow = agentTodayHasSheet(item) &&
+        (handlers.isQuiet || handlers.isShort && (primary?.looks ?? false));
     final content = agentTodayRow(
       context,
-      icon: first ? line.icon : null,
+      icon: first && !handlers.isQuiet ? line.icon : null,
       title: line.title,
       facts: facts,
       touch: touch,
-      button: button,
       showAllText: showAllText,
-      open: open,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_expands)
-          Semantics(
-            expanded: open,
-            child: InkWell(
-              onTap: () => handlers.onToggle(item.key),
-              child: content,
-            ),
-          )
-        else
-          content,
-        if (open && _expands) _body(context),
-      ],
-    );
-  }
-
-  Widget _body(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final touch = handlers.touch;
-    final content = switch (item.kind) {
-      AgentTodayKind.stockCheck => AgentTodayShelf(needs: item.needs),
-      AgentTodayKind.stockShort => AgentTodayShortList(needs: item.needs),
-      AgentTodayKind.weekReview when item.week != null =>
-        AgentTodayWeek(week: item.week!),
-      _ => null,
-    };
-    final messages = agentTodayMessages(item);
-    final lack = agentTodayLack(item);
-    final detail = item.ask?.detail ?? item.task?.detail;
-    final secondary = line.secondary;
-    final busy = handlers.isBusy(item.key);
-    const gap = EdgeInsets.fromLTRB(AILink.padding, 0, AILink.padding, 8);
-    return Padding(
-      // Los enlaces traen su propio margen: así su texto queda en la línea de
-      // lo demás.
-      padding: const EdgeInsets.fromLTRB(
-        _textLeft - AILink.padding,
-        0,
-        AISurface.inset - AILink.padding,
-        8,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (content != null) Padding(padding: gap, child: content),
-          if (messages.isNotEmpty)
-            Padding(
-              padding: gap,
-              child: AgentTodayMessages(
-                item: item,
-                messages: messages,
-                now: handlers.now,
-                background: scheme.surfaceContainerLow,
-                foreground: scheme.onSurface,
-                muted: scheme.onSurfaceVariant,
-                rule: VinabikeThemeRoles.of(context).hairline,
-              ),
-            ),
-          if (lack != null)
-            Padding(
-              padding: gap,
-              child: AgentTodayPendingBox(
-                lack: lack,
-                background: scheme.surfaceContainerLow,
-                foreground: scheme.onSurface,
-                muted: scheme.onSurfaceVariant,
-                touch: touch,
-                onAdd: busy
-                    ? null
-                    : (button) => handlers.onRun(item, button, context),
-              ),
-            ),
-          if (detail != null)
-            Padding(
-              padding: gap.copyWith(bottom: 4),
-              child: Text(
-                detail,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          Wrap(
-            spacing: 2,
-            children: [
-              if (secondary != null)
-                Builder(
-                  builder: (anchor) => AILink(
-                    label: secondary.label,
+      // Con cinco a la vista, cada una puede decir todo lo suyo.
+      factLines: handlers.isShort ? 3 : 2,
+      isArrow: isArrow,
+      button: primary == null
+          ? null
+          : isArrow
+              ? const _Arrow()
+              : Builder(
+                  builder: (anchor) => AIRowButton(
+                    key: ValueKey('agent-today-run-${item.key}'),
+                    label: primary.label,
+                    busy: handlers.isBusy(item.key),
                     touch: touch,
-                    onPressed: busy
-                        ? null
-                        : () => handlers.onRun(item, secondary, anchor),
+                    width: handlers.buttonWidth,
+                    semanticLabel: '${primary.label}: ${line.title}',
+                    onPressed: () => handlers.onRun(item, primary, anchor),
                   ),
                 ),
-              // La semana se mira y ya: no hay nada que dejar para después.
-              if (item.kind == AgentTodayKind.weekReview)
-                AILink(
-                  label: 'Listo',
-                  touch: touch,
-                  onPressed: () => onMark(AgentTodayDecision.done),
-                )
-              else ...[
-                AILink(
-                  label: 'Después',
-                  touch: touch,
-                  onPressed: () => onMark(AgentTodayDecision.later),
-                ),
-                AILink(
-                  label: 'No corresponde',
-                  touch: touch,
-                  onPressed: () => onMark(AgentTodayDecision.dismissed),
-                ),
-              ],
-            ],
-          ),
-        ],
+    );
+    if (!agentTodayHasSheet(item)) return content;
+    final last = handlers.lastKey == item.key;
+    return Ink(
+      color: last ? Theme.of(context).colorScheme.surfaceContainerLow : null,
+      child: Semantics(
+        button: true,
+        onLongPressHint: 'Más opciones',
+        child: InkWell(
+          onTap: handlers.tapOf(item, line, context),
+          onLongPress: () => handlers.onMore(item),
+          onSecondaryTap: () => handlers.onMore(item),
+          child: content,
+        ),
       ),
     );
   }
+}
+
+/// La fila entera se toca: a la derecha termina donde los botones.
+class _Arrow extends StatelessWidget {
+  const _Arrow();
+
+  @override
+  Widget build(BuildContext context) => Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
 }
 
 /// Lo que hace que convenga ahora: un cupón, y hasta cuándo sirve.
@@ -444,41 +401,93 @@ class AgentTodayFacts extends StatelessWidget {
       for (final fact in facts)
         if (!fact.urgent && !fact.money && !fact.step) fact,
     ];
-    return Text.rich(
-      TextSpan(
-        children: [
-          for (final (index, fact) in ordered.indexed) ...[
-            if (index > 0) const TextSpan(text: ' · '),
-            TextSpan(
-              text: index == 0 ? agentTodaySentence(fact.text) : fact.text,
-              style: fact.money
-                  ? TextStyle(
-                      color: scheme.onSurface,
-                      // Pesa lo que cambia; en cuánto queda se lee al lado.
-                      fontWeight:
-                          index == 0 ? FontWeight.w700 : FontWeight.w500,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    )
-                  : fact.urgent
-                      ? TextStyle(color: ink, fontWeight: FontWeight.w600)
-                      : fact.good
-                          ? TextStyle(
-                              color:
-                                  VinabikeThemeRoles.of(context).success.accent,
-                              fontWeight: FontWeight.w600)
-                          : null,
-            ),
-          ],
-        ],
-      ),
+    return AgentTodayWhole(
       maxLines: maxLines,
-      overflow: maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: 12.8,
         height: 1.4,
         color: scheme.onSurfaceVariant,
       ),
+      spans: [
+        for (final (index, fact) in ordered.indexed)
+          TextSpan(
+            text: index == 0 ? agentTodaySentence(fact.text) : fact.text,
+            style: fact.money
+                ? TextStyle(
+                    color: scheme.onSurface,
+                    // Pesa lo que cambia; en cuánto queda se lee al lado.
+                    fontWeight: index == 0 ? FontWeight.w700 : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  )
+                : fact.urgent
+                    ? TextStyle(color: ink, fontWeight: FontWeight.w600)
+                    : fact.good
+                        ? TextStyle(
+                            color:
+                                VinabikeThemeRoles.of(context).success.accent,
+                            fontWeight: FontWeight.w600)
+                        : null,
+          ),
+      ],
     );
+  }
+}
+
+/// Varios datos en [maxLines] renglones, sin cortar ninguno: el que no cabe se
+/// va entero. En su ficha están todos, y un «lista d…» no dice nada.
+class AgentTodayWhole extends StatelessWidget {
+  const AgentTodayWhole({
+    super.key,
+    required this.spans,
+    required this.style,
+    required this.maxLines,
+  });
+
+  final List<TextSpan> spans;
+  final TextStyle style;
+
+  /// Nulo: todos los que haga falta.
+  final int? maxLines;
+
+  TextSpan _first(int count) => TextSpan(children: [
+        for (final (index, span) in spans.take(count).indexed) ...[
+          if (index > 0) const TextSpan(text: ' · '),
+          span,
+        ],
+      ]);
+
+  Widget _text(int count) => Text.rich(
+        _first(count),
+        maxLines: maxLines,
+        overflow:
+            maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
+        style: style,
+        // Quien escucha la pantalla los oye todos.
+        semanticsLabel:
+            count == spans.length ? null : _first(spans.length).toPlainText(),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = maxLines;
+    if (lines == null || spans.length < 2) return _text(spans.length);
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    return LayoutBuilder(builder: (context, box) {
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: lines,
+      );
+      var count = spans.length;
+      for (; count > 1; count--) {
+        painter
+          ..text = TextSpan(style: base, children: [_first(count)])
+          ..layout(maxWidth: box.maxWidth);
+        if (!painter.didExceedMaxLines) break;
+      }
+      painter.dispose();
+      return _text(count);
+    });
   }
 }
 
@@ -493,11 +502,15 @@ class AgentTodayMessages extends StatelessWidget {
     required this.foreground,
     required this.muted,
     required this.rule,
+    this.padding = const EdgeInsets.fromLTRB(13, 10, 13, 11),
   });
 
   final AgentTodayItem item;
   final List<AgentTodayMessage> messages;
   final DateTime now;
+
+  /// Con el margen de la superficie cuando la ocupa entera.
+  final EdgeInsets padding;
   final Color background;
   final Color foreground;
   final Color muted;
@@ -507,7 +520,7 @@ class AgentTodayMessages extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
+      padding: padding,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(12),
@@ -571,7 +584,9 @@ class AgentTodayLeadCard extends StatelessWidget {
         ? null
         : [jobStepMoney(line.money!), line.moneyNote].nonNulls.join(' ');
     final corner = money ?? item.job?.number;
+    final note = todayNoteOf(item);
     final facts = [
+      for (final fact in handlers.whoseFacts(item)) fact.text,
       for (final fact in line.facts)
         // El motivo, el monto y lo que se abre ya tienen su lugar.
         if (!fact.money &&
@@ -582,106 +597,116 @@ class AgentTodayLeadCard extends StatelessWidget {
     ].join(' · ');
     final messages = agentTodayMessages(item);
     final lack = agentTodayLack(item);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surface,
+    return Material(
+      color: surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: dark ? Border.all(color: shell.edge) : null,
+        side: dark ? BorderSide(color: shell.edge) : BorderSide.none,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AISurface.inset,
-          vertical: 14,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    line.label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: muted,
+      child: InkWell(
+        onTap: agentTodayHasSheet(item)
+            ? handlers.tapOf(item, line, context)
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AISurface.inset,
+            vertical: 14,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      line.label,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: muted,
+                      ),
                     ),
                   ),
-                ),
-                if (corner != null)
-                  Text(
-                    corner,
-                    style: TextStyle(
-                      fontSize: money == null ? 12.5 : 16,
-                      fontWeight:
-                          money == null ? FontWeight.w600 : FontWeight.w700,
-                      color: money == null ? muted : shell.foreground,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  if (corner != null)
+                    Text(
+                      corner,
+                      style: TextStyle(
+                        fontSize: money == null ? 12.5 : 16,
+                        fontWeight:
+                            money == null ? FontWeight.w600 : FontWeight.w700,
+                        color: money == null ? muted : shell.foreground,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(
-              line.heading ?? line.title,
-              style: TextStyle(
-                fontSize: 19,
-                height: 1.25,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.35,
-                color: shell.foreground,
+                ],
               ),
-            ),
-            if (facts.isNotEmpty) ...[
-              const SizedBox(height: 3),
+              const SizedBox(height: 5),
               Text(
-                agentTodaySentence(facts),
-                style: TextStyle(fontSize: 13, height: 1.4, color: muted),
+                line.heading ?? line.title,
+                style: TextStyle(
+                  fontSize: 19,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                  color: shell.foreground,
+                ),
               ),
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  agentTodaySentence(facts),
+                  style: TextStyle(fontSize: 13, height: 1.4, color: muted),
+                ),
+              ],
+              for (final fact in line.facts)
+                if (fact.good) _GoodChip(text: agentTodaySentence(fact.text)),
+              if (note != null) ...[
+                const SizedBox(height: 10),
+                TodayNote(note, foreground: shell.foreground),
+              ],
+              if (change != null) ...[
+                const SizedBox(height: 12),
+                _ChangeBox(
+                  change: change,
+                  background: box,
+                  foreground: shell.foreground,
+                  muted: muted,
+                ),
+              ],
+              if (messages.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                AgentTodayMessages(
+                  item: item,
+                  messages: messages,
+                  now: handlers.now,
+                  background: box,
+                  foreground: shell.foreground,
+                  muted: muted,
+                  rule: Color.lerp(box, muted, 0.22)!,
+                ),
+              ],
+              if (lack != null) ...[
+                const SizedBox(height: 10),
+                AgentTodayPendingBox(
+                  lack: lack,
+                  limit: 4,
+                  background: box,
+                  foreground: shell.foreground,
+                  muted: muted,
+                  linkColor: shell.foreground,
+                  touch: handlers.touch,
+                  onAdd: handlers.isBusy(item.key)
+                      ? null
+                      : (button) => handlers.onRun(item, button, context),
+                ),
+              ],
+              for (final step in card.before) _step(context, step, surface),
+              const SizedBox(height: 13),
+              _buttons(context, line, surface: surface, muted: muted),
+              for (final step in card.after) _step(context, step, surface),
             ],
-            for (final fact in line.facts)
-              if (fact.good) _GoodChip(text: agentTodaySentence(fact.text)),
-            if (change != null) ...[
-              const SizedBox(height: 12),
-              _ChangeBox(
-                change: change,
-                background: box,
-                foreground: shell.foreground,
-                muted: muted,
-              ),
-            ],
-            if (messages.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              AgentTodayMessages(
-                item: item,
-                messages: messages,
-                now: handlers.now,
-                background: box,
-                foreground: shell.foreground,
-                muted: muted,
-                rule: Color.lerp(box, muted, 0.22)!,
-              ),
-            ],
-            if (lack != null) ...[
-              const SizedBox(height: 10),
-              AgentTodayPendingBox(
-                lack: lack,
-                limit: 4,
-                background: box,
-                foreground: shell.foreground,
-                muted: muted,
-                linkColor: shell.foreground,
-                touch: handlers.touch,
-                onAdd: handlers.isBusy(item.key)
-                    ? null
-                    : (button) => handlers.onRun(item, button, context),
-              ),
-            ],
-            for (final step in card.before) _step(context, step, surface),
-            const SizedBox(height: 13),
-            _buttons(context, line, surface: surface, muted: muted),
-            for (final step in card.after) _step(context, step, surface),
-          ],
+          ),
         ),
       ),
     );
@@ -734,7 +759,7 @@ class AgentTodayLeadCard extends StatelessWidget {
                 label: primary.label,
                 busy: handlers.isBusy(item.key),
                 touch: handlers.touch,
-                width: AIRowButton.columnWidth,
+                width: handlers.buttonWidth,
                 background: Color.lerp(surface, shell.mutedForeground, 0.2),
                 foreground: shell.foreground,
                 semanticLabel: '${primary.label}: ${line.title}',
@@ -795,7 +820,8 @@ class AgentTodayLeadCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (line.secondary case final secondary?)
+              // Lo otro está en su ficha, a un toque.
+              if (line.secondary case final secondary? when !handlers.isShort)
                 Builder(
                   builder: (anchor) => OutlinedButton(
                     onPressed: busy
@@ -817,22 +843,28 @@ class AgentTodayLeadCard extends StatelessWidget {
             ],
           ),
         ),
-        PopupMenuButton<AgentTodayDecision>(
-          key: ValueKey('agent-today-menu-${item.key}'),
-          tooltip: 'Más opciones',
-          icon: Icon(Icons.more_horiz, color: muted),
-          onSelected: (decision) => handlers.onMarkCard(card, decision),
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: AgentTodayDecision.later,
-              child: Text('Dejar para después'),
+        // Todo lo suyo, con «Después» y «No corresponde». Si no hay nada más que
+        // leer, sólo eso.
+        if (agentTodayHasSheet(item))
+          if (agentTodayTapOpensSheet(item, line))
+            IconButton(
+              key: ValueKey('agent-today-open-${item.key}'),
+              tooltip: 'Abrir',
+              padding: EdgeInsets.zero,
+              // En la misma línea que las flechas y los botones de abajo.
+              alignment: Alignment.centerRight,
+              onPressed: () => handlers.onOpen(item),
+              icon: Icon(Icons.chevron_right, color: muted),
+            )
+          else
+            IconButton(
+              key: ValueKey('agent-today-more-${item.key}'),
+              tooltip: 'Más opciones',
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerRight,
+              onPressed: () => handlers.onMore(item),
+              icon: Icon(Icons.more_horiz, color: muted),
             ),
-            PopupMenuItem(
-              value: AgentTodayDecision.dismissed,
-              child: Text('No corresponde'),
-            ),
-          ],
-        ),
       ],
     );
   }

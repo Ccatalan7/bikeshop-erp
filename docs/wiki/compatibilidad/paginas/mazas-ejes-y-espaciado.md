@@ -112,6 +112,10 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
   (`job_request_asks_internal`). «Eje de motor» es el de la biela, no el de la rueda [Taller].
 - Master Schema: §5.2 (qué pieza cambia la bici y cuál tiene que calzar) y §8.2 (cambiar
   una llanta de 32H por una de 28H cambia la ficha al terminar el trabajo).
+- **Al reponer** (2026-12-29): la maza para disco se cuenta aparte de la que no lleva, y cada
+  una por lo que recibe atrás, sus hoyos y su eje. Iban juntas y la que sobraba tapaba la que
+  faltaba. Una de disco serviría en una rueda con freno de llanta; al revés, no. Ver
+  [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
 
 ## Fuentes
 

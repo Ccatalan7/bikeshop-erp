@@ -173,8 +173,9 @@ class _AgentTodayClosingBlockState extends State<AgentTodayClosingBlock> {
                       key: const ValueKey('agent-today-closing-later'),
                       onPressed: busy
                           ? null
-                          : () => unawaited(
-                              deferAgentTodayReplies(context, widget.closing)),
+                          : () => unawaited(deferAgentTodayReplies(
+                              context, widget.closing,
+                              inPlace: handlers.isShort)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: shell.foreground,
                         minimumSize: Size(0, height),

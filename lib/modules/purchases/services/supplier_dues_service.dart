@@ -7,10 +7,11 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/supplier_due.dart';
 import '../models/supplier_quote.dart';
+import '../models/supplier_transfer.dart';
 import 'supplier_box_service.dart';
 
-/// Lo que deben los proveedores y lo último que cotizó cada uno, leído de la base
-/// (`supplier_dues_v1`). Uno para toda la app: el chat, el pedido y la caja
+/// Lo que deben los proveedores, lo último que cotizó cada uno y lo que ya se le
+/// transfirió sin tener la compra, leído de la base (`supplier_dues_v1`). Uno para toda la app: el chat, el pedido y la caja
 /// muestran lo mismo, y lo que se dice en una pantalla se ve en las otras.
 class SupplierDuesService extends ChangeNotifier {
   SupplierDuesService({SupplierDuesGateway? gateway, bool followsBoxes = false})
@@ -24,6 +25,7 @@ class SupplierDuesService extends ChangeNotifier {
 
   List<SupplierDue> _dues = const [];
   List<SupplierQuote> _quotes = const [];
+  List<SupplierAdvance> _advances = const [];
   bool _money = false;
   DateTime? _readAt;
   Future<void>? _loading;
@@ -50,6 +52,15 @@ class SupplierDuesService extends ChangeNotifier {
     return null;
   }
 
+  /// Lo que se le transfirió y ninguna compra ha usado. Sólo lo ve quien lleva
+  /// la contabilidad.
+  List<SupplierAdvance> advancesOf(String? supplierId) => supplierId == null
+      ? const []
+      : [
+          for (final advance in _advances)
+            if (advance.supplierId == supplierId) advance,
+        ];
+
   /// Lee todo. Nunca lanza: un chat o un pedido sirven igual sin esto.
   Future<void> load() =>
       _loading ??= _read().whenComplete(() => _loading = null);
@@ -62,6 +73,7 @@ class SupplierDuesService extends ChangeNotifier {
       if (_tenant != null) {
         _dues = const [];
         _quotes = const [];
+        _advances = const [];
         _money = false;
         _readAt = null;
       }
@@ -104,6 +116,7 @@ class SupplierDuesService extends ChangeNotifier {
       if (read == null) return;
       _dues = read.dues;
       _quotes = read.quotes;
+      _advances = read.advances;
       _money = read.money;
       _readAt = DateTime.now();
       notifyListeners();
@@ -167,6 +180,7 @@ class SupplierDuesService extends ChangeNotifier {
 typedef SupplierDuesRead = ({
   List<SupplierDue> dues,
   List<SupplierQuote> quotes,
+  List<SupplierAdvance> advances,
   bool money,
 });
 
@@ -185,6 +199,7 @@ class SupplierDuesGateway {
       return (
         dues: SupplierDue.listFrom(raw['dues']),
         quotes: SupplierQuote.listFrom(raw['quotes']),
+        advances: SupplierAdvance.listFrom(raw['advances']),
         money: raw['money'] == true,
       );
     } on PostgrestException catch (error) {
@@ -230,9 +245,18 @@ class SupplierDuesGateway {
       onChange: (_) => refresh(),
       onReload: refresh,
     );
+    final advances = await TenantTableChanges.instance.listen(
+      client: _supabase,
+      tenantId: tenantId,
+      table: 'supplier_advances',
+      readRows: false,
+      onChange: (_) => refresh(),
+      onReload: refresh,
+    );
     return () async {
       dues.unsubscribe();
       quotes.unsubscribe();
+      advances.unsubscribe();
     };
   }
 }

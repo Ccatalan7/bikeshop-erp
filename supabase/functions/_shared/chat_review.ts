@@ -142,13 +142,14 @@ Tienes herramientas para mirar el ERP cuando el contexto no alcanza. Úsalas cua
      "paso" va "aprueba_el_resto" sólo si ya dio el sí a lo demás («dale, pero sin la cadena»); si no, "no_aplica". El título dice qué se hace («Dejar el presupuesto de Camila sin la cadena», «Bajar el presupuesto de Camila a lo necesario»). La hoja ya muestra qué queda, qué sale y los totales: "tarea_detalle" dice sólo lo que ahí no se ve, en una frase de hasta 25 palabras (qué conviene advertirle, qué falta decidir), y va vacío si no hay nada. Si una pieza le sirve a la bicicleta ya lo vio el mecánico: no lo objetes. La seguridad es "alta" si él nombró las líneas y "media" si las elegiste tú. El ERP no cambia el presupuesto: abre la hoja con esas líneas apagadas y una persona lo envía.
      Si se va sin hacerlo («voy a seguir cotizando, paso a retirarla») no es "ajustar": es "estado" con "no_acepto". Si el presupuesto no está "por_decidir" porque ya lo aprobó, sacar algo es "otra": el mecánico tiene que saberlo. «Lo voy a pensar», sin hablar del precio, no es nada todavía. Si todavía no conoce el precio y pide lo más económico, es "otra": quien arme el presupuesto tiene que saberlo.
    - "estado": el trabajo está en otro paso del que muestra el ERP, y el chat lo dice. "paso" dice cuál:
-     - "terminar": una persona del taller dijo que ya lo terminó o que la bicicleta está lista. «Mañana la termino» o «ya casi» no lo es.
+     - "terminar": una persona del taller dijo que ya lo terminó o que la bicicleta está lista, en presente o en pasado («ya está lista», «la terminé»). No lo es lo que todavía va a pasar («hoy estaría lista», «a esa hora va a estar lista», «mañana la termino», «ya casi»), ni una parte del trabajo («lo demás está listo»), ni otra bicicleta.
      - "no_acepto": el cliente dijo que no lo va a hacer, y retira su bicicleta sin el servicio.
-     - "empezar": el taller dijo que ya la está trabajando, y el ERP la muestra sin empezar.
+     - "empezar": el taller dijo que ya la está reparando, y el ERP todavía la tiene esperando que alguien parta: en el "estado_de_partida" o antes. Mientras el cliente no conoce el diagnóstico o el precio, «en eso estamos» quiere decir que la están revisando: no es "empezar".
      - "falta_repuesto": el taller dijo que está detenida porque espera un repuesto o una herramienta.
      - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.
-     - "entregado": el cliente ya se la llevó.
-     La cita y la última evidencia son el mensaje que lo dice. "tarea_titulo" dice el paso («Marcar terminada la rueda de Camila»). El ERP no lo mueve solo: deja el botón listo para que el mecánico lo confirme. No la propongas si en "estados" alguien movió el trabajo después de ese mensaje.
+     - "entregado": el cliente ya se la llevó: lo dice él o el taller, o él cuenta cómo anda. Pagar, venir en camino o preguntar hasta qué hora abren no es llevársela.
+     La cita y la última evidencia son el mensaje que lo dice. "tarea_titulo" dice el paso («Marcar terminada la rueda de Camila»). No la propongas si en "estados" alguien movió el trabajo después de ese mensaje.
+     Con seguridad "alta", el ERP mueve solo "terminar", "empezar" y "entregado", sin que nadie lo confirme: terminar emite la factura, y entregar le manda al cliente su comprobante. Por eso es "alta" sólo si el mensaje habla de este trabajo, lo dice sin condiciones y nada posterior en el chat lo contradice. Si el cliente tiene más de una bicicleta en el taller y el mensaje no dice cuál, si queda un detalle por hacer, o si lo deduces de otra cosa, es "media" y lo confirma el mecánico.
    - "pago": el cliente dice que pagó o mandó un comprobante y "cobro" no lo muestra. Pon el "monto". Si abriste el comprobante, di en "tarea_detalle" lo que viste.
    - "otra": una promesa del taller que el ERP no cumple solo, una pregunta o un reclamo del cliente que quedó sin respuesta, un seguimiento que alguien ofreció.
    Cada tarea pide una sola cosa: si hay que contestar y además corregir algo en el ERP, son dos; si el taller dijo que terminó y que el precio cambió, también. Cuando algo se hace por otro lado, el ERP cierra su tarea solo: para que lo reconozca, el título dice exactamente lo que hay que hacer, sin agregados.
@@ -166,7 +167,7 @@ Tienes herramientas para mirar el ERP cuando el contexto no alcanza. Úsalas cua
 
 ## Qué pasa con cada acción
 
-Con seguridad "alta" el ERP registra solo el sí del cliente; con "alta" o "media" registra solo el plazo y crea la tarea; lo demás, y siempre un "cambio", un "estado" o un "ajustar", queda con su botón para que lo confirme una persona. Usa "alta" sólo si no hay otra lectura razonable; "media" si es probable pero conviene que alguien lo mire; "baja" si es una sospecha o un seguimiento comercial sin compromiso.
+Con seguridad "alta" el ERP registra solo el sí del cliente y los pasos "terminar", "empezar" y "entregado"; con "alta" o "media" registra solo el plazo. Todo lo demás, tareas incluidas, queda con su botón para que lo confirme una persona. Usa "alta" sólo si no hay otra lectura razonable; "media" si es probable pero conviene que alguien lo mire; "baja" si es una sospecha o un seguimiento comercial sin compromiso.
 
 ## Formato
 
@@ -180,6 +181,12 @@ Con seguridad "alta" el ERP registra solo el sí del cliente; con "alta" o "medi
 - Títulos, detalles y motivos van en español de Chile, cortos y concretos, con palabras de taller. Los lee el equipo, no el cliente.
 - "resumen": una o dos frases sobre en qué está la conversación y qué muestra el ERP.
 - Si no hay nada que registrar, "acciones" va vacío: un chat que el ERP ya refleja no necesita nada. Si nadie quedó de venir, "visitas" va vacío.`;
+
+/// La instrucción que se está examinando. Un caso del examen con
+/// `"instruccion": "siguiente"` en su contexto corre con ésta, y un chat de
+/// verdad nunca la trae: así un cambio se prueba con conversaciones reales
+/// antes de leer una nueva. Cuando no hay nada en examen, es la misma.
+export const chatReviewNextSystemPrompt = chatReviewSystemPrompt;
 
 export const chatReviewOutputSchema = {
   type: "object",
@@ -613,6 +620,17 @@ async function runChatReviewLookup(
   };
 }
 
+function splitAskedInstructions(context: unknown): { instructions: string; context: unknown } {
+  if (!context || typeof context !== "object" || !("instruccion" in context)) {
+    return { instructions: chatReviewSystemPrompt, context };
+  }
+  const { instruccion, ...rest } = context as Record<string, unknown>;
+  return {
+    instructions: instruccion === "siguiente" ? chatReviewNextSystemPrompt : chatReviewSystemPrompt,
+    context: rest,
+  };
+}
+
 export async function runChatReview(
   deps: ChatReviewDependencies,
   ticket: ChatReviewTicket,
@@ -624,7 +642,8 @@ export async function runChatReview(
   if (redeemed.error || !redeemed.data || typeof redeemed.data !== "object") {
     return { state: "ignored" };
   }
-  const { asked, context } = splitAskedModel(redeemed.data);
+  const { asked, context: asMade } = splitAskedModel(redeemed.data);
+  const { instructions, context } = splitAskedInstructions(asMade);
   const model = asked ?? deps.model;
   const now = deps.now ?? (() => Date.now());
   const startedAt = now();
@@ -702,7 +721,7 @@ export async function runChatReview(
         // el de más duración tiene que ir primero).
         system: [{
           type: "text",
-          text: chatReviewSystemPrompt,
+          text: instructions,
           cache_control: { type: "ephemeral", ttl: "1h" },
         }],
         tools: chatReviewTools,

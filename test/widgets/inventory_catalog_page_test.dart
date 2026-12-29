@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/inventory/widgets/product_list_header.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/inventory/models/brand_models.dart';
@@ -16,9 +17,12 @@ import 'package:vinabike_erp/modules/purchases/services/purchase_service.dart';
 import 'package:vinabike_erp/shared/models/supplier.dart';
 import 'package:vinabike_erp/shared/services/barcode_scanner_service.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
+import 'package:vinabike_erp/shared/services/new_screens.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/frame_capture.dart';
 
 class _Database extends Fake implements DatabaseService {}
 
@@ -130,13 +134,15 @@ class _Inventory extends InventoryService {
 Future<_Inventory> _open(
   WidgetTester tester, {
   bool phone = false,
+  Size? size,
+  Brightness brightness = Brightness.light,
   ValueNotifier<int>? tab,
   _Inventory? inventory,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize =
-      phone ? const Size(412, 915) : const Size(1720, 1000);
+      size ?? (phone ? const Size(412, 915) : const Size(1720, 1000));
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final service = inventory ?? _Inventory();
@@ -150,7 +156,7 @@ Future<_Inventory> _open(
     ],
     child: MaterialApp(
       theme: AppTheme.resolve(
-          preset: AppearancePresets.vinabike, brightness: Brightness.light),
+          preset: AppearancePresets.vinabike, brightness: brightness),
       home: Scaffold(
           body: tab == null
               ? const ProductListPage(embedded: true)
@@ -171,6 +177,8 @@ Future<_Inventory> _open(
 }
 
 void main() {
+  setUpAll(prepareFrameCapture);
+
   final field = find.byKey(const ValueKey('inventory-search-field'));
 
   testWidgets(
@@ -443,5 +451,94 @@ void main() {
     await tester.pump();
     expect(inventory.fullReads, 1);
     expect(find.text('Respaldo 1'), findsOneWidget);
+  });
+
+  final filters = find.byKey(const ValueKey('product-list-filters'));
+  final more = find.byKey(const ValueKey('product-list-more'));
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'arriba van buscar, filtrar, crear y «⋯»; el resto adentro · ${brightness.name}',
+        (tester) async {
+      final inventory = await _open(tester,
+          size: const Size(1104, 760), brightness: brightness);
+      await inventory.requests.single.reply(tester, label: 'Cámara');
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
+      expect(find.text('Nuevo Producto'), findsOneWidget);
+      for (final hidden in const [
+        'Importar',
+        'Creación masiva',
+        'Columnas',
+        'Marca'
+      ]) {
+        expect(find.text(hidden), findsNothing, reason: hidden);
+      }
+      await captureFrame('productos-1-computador-${brightness.name}');
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      for (final action in const [
+        'Importar un archivo',
+        'Crear varios',
+        'Editar varios',
+        'Columnas',
+        'Ver en tarjetas',
+        'Lector de códigos',
+      ]) {
+        expect(find.text(action), findsOneWidget, reason: action);
+      }
+      await captureFrame('productos-2-opciones-${brightness.name}');
+      await tester.tapAt(const Offset(5, 700));
+      await tester.pumpAndSettle();
+
+      await tester.tap(filters);
+      await tester.pumpAndSettle();
+      expect(find.text('Marca'), findsOneWidget);
+      await captureFrame('productos-3-filtros-${brightness.name}');
+      await tester.tap(filters);
+      await tester.pumpAndSettle();
+      expect(find.text('Marca'), findsNothing);
+    });
+  }
+
+  testWidgets('con un panel abierto al lado no se corta nada', (tester) async {
+    final inventory = await _open(tester, size: const Size(920, 760));
+    await inventory.requests.single.reply(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final width in const [560.0, 700.0]) {
+      await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.resolve(
+              preset: AppearancePresets.vinabike, brightness: Brightness.light),
+          home: Scaffold(
+              body: Center(
+                  child: SizedBox(
+                      width: width,
+                      child: ProductListHeader(
+                        title: 'Productos',
+                        count: '1.734 · \$4.577.154 en bodega',
+                        search: const TextField(),
+                        filters: 2,
+                        showsFilters: true,
+                        onFilters: null,
+                        newLabel: 'Nuevo producto',
+                        onNew: () {},
+                        more: [ProductListAction('Columnas', () {})],
+                      ))))));
+      expect(tester.takeException(), isNull, reason: '$width');
+      expect(find.text('Filtros · 2'), findsOneWidget);
+    }
+  });
+
+  testWidgets('con el interruptor apagado sale el encabezado de siempre',
+      (tester) async {
+    NewScreens.showsNew = false;
+    addTearDown(() => NewScreens.showsNew = true);
+    final inventory = await _open(tester);
+    await inventory.requests.single.reply(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Edición masiva'), findsOneWidget);
+    expect(more, findsNothing);
   });
 }

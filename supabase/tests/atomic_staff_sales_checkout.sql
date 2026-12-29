@@ -1,7 +1,7 @@
 begin;
 select set_config('request.jwt.claims','{}',true);
 select set_config('request.jwt.claim.sub','',true);
-select plan(27);
+select plan(30);
 
 insert into public.tenants(id,shop_name) values('99800000-0000-4000-8000-000000000001','Atomic Checkout Test');
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -31,6 +31,8 @@ select is((select total from public.sales_invoices where id=((select payload->>'
 select is((select net_amount from public.sales_invoices where id=((select payload->>'invoice_id'from pos_checkout)::uuid)),2000::numeric,'server derives whole-CLP tax-exclusive amount');
 select is((select iva_amount from public.sales_invoices where id=((select payload->>'invoice_id'from pos_checkout)::uuid)),380::numeric,'server derives exact IVA remainder');
 select is((select count(*)::integer from public.sales_payments where invoice_id=((select payload->>'invoice_id'from pos_checkout)::uuid)and deleted_at is null),2,'split payments are committed together');
+select is((select array_agg(distinct tax_treatment) from public.sales_payments where invoice_id=((select payload->>'invoice_id'from pos_checkout)::uuid)),array['tax_included'],'each payment says the IVA of its sale (R-289)');
+select is((select sum(net_amount+iva_amount)::numeric from public.sales_payments where invoice_id=((select payload->>'invoice_id'from pos_checkout)::uuid)and iva_amount>0),2380::numeric,'and splits its own amount');
 select is((select sum(amount)from public.sales_payments where invoice_id=((select payload->>'invoice_id'from pos_checkout)::uuid)and deleted_at is null),2380::numeric,'split payments reconcile exactly to invoice');
 select is((select inventory_qty from public.products where id='99800000-0000-4000-8000-000000000002'),3,'atomic checkout consumes stock once');
 select ok(exists(select 1 from public.stock_movements where source_document_id=((select payload->>'invoice_id'from pos_checkout)::uuid)and quantity=-2 and stock_before=5 and stock_after=3),'checkout movement stores exact source and balances');
@@ -60,6 +62,7 @@ create temp table quick_checkout on commit drop as select public.create_atomic_s
 select is((select source from public.sales_invoices where id=((select payload->>'invoice_id'from quick_checkout)::uuid)),'quick_sale','same atomic command preserves Quick Sale origin');
 select is((select status from public.sales_invoices where id=((select payload->>'invoice_id'from quick_checkout)::uuid)),'paid','Quick Sale invoice and payment commit together');
 select is((select inventory_qty from public.products where id='99800000-0000-4000-8000-000000000002'),-2,'Quick Sale consumes stock exactly once from an already-negative balance');
+select is((select tax_treatment||' '||iva_amount::integer from public.sales_payments where invoice_id=((select payload->>'invoice_id'from quick_checkout)::uuid)),'no_tax 0','a sale without IVA keeps its payment without it');
 
 select * from finish();
 rollback;

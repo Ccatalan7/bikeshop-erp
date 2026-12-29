@@ -18,7 +18,6 @@ void main() {
                 canAccessPayroll: true,
                 onOpenPayroll: () {},
                 onGeneratePayroll: () {},
-                onCreateAttendance: () {},
               ),
             ),
           ),
@@ -27,7 +26,8 @@ void main() {
 
       expect(find.text('Nóminas'), findsOneWidget);
       expect(find.text('Preparar nómina'), findsOneWidget);
-      expect(find.text('Nuevo'), findsOneWidget);
+      // No abría nada: las horas se marcan en el kiosco.
+      expect(find.text('Nuevo'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -41,7 +41,6 @@ void main() {
             canAccessPayroll: false,
             onOpenPayroll: () {},
             onGeneratePayroll: () {},
-            onCreateAttendance: () {},
           ),
         ),
       ),
@@ -49,6 +48,6 @@ void main() {
 
     expect(find.text('Nóminas'), findsNothing);
     expect(find.text('Preparar nómina'), findsNothing);
-    expect(find.text('Nuevo'), findsOneWidget);
+    expect(find.text('Nuevo'), findsNothing);
   });
 }

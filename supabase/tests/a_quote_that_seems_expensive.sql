@@ -113,7 +113,7 @@ select results_eq($$ select a.payload->>'tarea_titulo', a.state, a.result->>'ski
 select is(pg_temp.read(2, jsonb_build_array(pg_temp.act(2, 1, 'ajustar', 'aprueba_el_resto', 'Dejar el presupuesto de Persona2 sin la cadena', array['Cadena'])))->>'saved', '1', 'dijo que sí a lo demás');
 select is(pg_temp.read(3, jsonb_build_array(pg_temp.act(3, 1, 'ajustar', 'no_aplica', 'Bajar el presupuesto de Persona3', array['Mantención de motor'])))->>'saved', '1', 'al tercero le pareció caro');
 select is(pg_temp.read(5, jsonb_build_array(pg_temp.act(5, 1, 'ajustar', 'no_aplica', 'Dejar el presupuesto de Persona5 sin la cadena', array['Cadena'])))->>'saved', '1', 'el ya aprobado');
-select is((select concat_ws(' ', a.state, a.payload->>'tarea_tipo', a.payload->>'paso', a.payload->>'dejar', a.payload->>'lineas') from public.chat_review_actions a where a.job_id = pg_temp.id(2, 5)), 'applied otra',
+select is((select concat_ws(' ', a.state, a.payload->>'tarea_tipo', a.payload->>'paso', a.payload->>'dejar', a.payload->>'lineas') from public.chat_review_actions a where a.job_id = pg_temp.id(2, 5)), 'proposed otra',
   'queda como una tarea cualquiera, sin ofrecer sumar esa línea');
 select is(public.chat_review_leaves_internal(pg_temp.a(), pg_temp.id(2, 1), (select a.payload from public.chat_review_actions a where a.job_id = pg_temp.id(2, 1) and a.state = 'proposed')) - 'leaves', '{"total_after": 25000}', 'en cuánto quedaría');
 

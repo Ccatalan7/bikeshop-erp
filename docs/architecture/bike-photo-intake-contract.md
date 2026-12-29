@@ -353,6 +353,11 @@ dice «Falta guardar en el computador».
   computador recuerda el que eligió. Esconderlo, que fue lo primero, se lo quitó también
   a él: en su Mac usa la cuenta del taller y en el teléfono la suya. Una cuenta no dice en
   qué computador está la persona. El código QR sirve desde cualquier teléfono.
+  El de quien ya marcó su salida, con otra gente en el taller, va marcado `gone` y tampoco
+  viene puesto (`shop_person_at_internal`, 20261230220000), ni siquiera si fue el último
+  que se usó. El 2026-12-29 el computador del taller seguía con la cuenta de quien se había
+  ido, y a quien ingresaba la bici el botón le pedía la foto a ese teléfono. A las versiones
+  hasta la 1.24.0, que proponen el último usado, no se les manda (`p_gone`).
 - **El aviso** es `PHONE_HANDOFF` en `push-notification`. Va sólo a los teléfonos de esa
   persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
   si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde
@@ -449,7 +454,7 @@ que después esas vinculaciones uno las pueda administrar en settings».
 | `phone_link_accept_v1(id, celular, nombre, si se abre sola, si es un navegador)` | el celular | Los vincula. Leerlo dos veces no cambia nada; los mismos dos aparatos quedan una sola vez |
 | `phone_links_v1(aparato)` | los dos | Los suyos, con quién usa hoy cada celular y si le suena (`rings`). Sin nadie, no se le puede mandar |
 | `phone_link_change_v1(id, si se abre sola, desvincular)` | los dos | |
-| `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
+| `phone_handoff_targets_v2(con los que se fueron)` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado; con `true`, también el de quien marcó su salida. La `v1` es de las versiones que no conocen ninguna marca |
 | `phone_handoff_start_v2(id, a quién, bici, cliente, si se puede revisar, bici del trabajo, vínculo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico. Con un vínculo, sólo a ese aparato. La `v1` es de las versiones que no saben de vínculos |
 | `phone_handoff_v1(id)` | los dos | Cómo va |
 | `phone_handoff_waiting_v1(aparato)` | el celular | Lo que se abre solo al abrir la app, o nada |

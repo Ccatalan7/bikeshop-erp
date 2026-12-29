@@ -47,7 +47,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     });
   }
 
-  Future<void> _loadExpense({bool refresh = false}) async {
+  Future<void> _loadExpense() async {
     setState(() {
       _isLoading = true;
       _error = null;
@@ -55,14 +55,14 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
 
     try {
       final results = await Future.wait([
-        _expenseService.getExpense(widget.expenseId, forceRefresh: refresh),
+        _expenseService.getExpense(widget.expenseId),
         _expenseService.fetchPaymentMethods(),
         _expenseService.fetchLinksForExpense(widget.expenseId),
       ]);
 
       if (mounted) {
         setState(() {
-          _expense = results[0] as Expense;
+          _expense = results[0] as Expense?;
           _paymentMethods = results[1] as Map<String, String>;
           _expenseLinks = results[2] as List<ExpenseLink>;
           _isLoading = false;
@@ -186,7 +186,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     try {
       await _expenseService.postExpense(_expense!.id!);
       _hasChanges = true;
-      await _loadExpense(refresh: true);
+      await _loadExpense();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Gasto contabilizado correctamente')),
@@ -399,7 +399,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                     );
                     if (updated == true && mounted) {
                       _hasChanges = true;
-                      await _loadExpense(refresh: true);
+                      await _loadExpense();
                     }
                   },
                   icon: const Icon(Icons.edit, size: 18),
@@ -432,7 +432,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                       );
                       if (updated == true && mounted) {
                         _hasChanges = true;
-                        await _loadExpense(refresh: true);
+                        await _loadExpense();
                       }
                     },
                     icon: const Icon(Icons.edit),
@@ -858,9 +858,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
           Text(_error ?? 'Error desconocido'),
           const SizedBox(height: 16),
           AppButton(
-              text: 'Reintentar',
-              icon: Icons.refresh,
-              onPressed: () => _loadExpense(refresh: true)),
+              text: 'Reintentar', icon: Icons.refresh, onPressed: _loadExpense),
         ],
       ),
     );

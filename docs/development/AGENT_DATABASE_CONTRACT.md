@@ -1239,6 +1239,30 @@ deja ese comando, y se afirma esa forma (`source` vacío) para que la prueba
 falle si alguien la cambia. Para decidir en el INSERT, se usa un dato que el
 comando sí escribe de entrada: ahí fue la llave del mensaje (`client_message_id`).
 
+## Trampas de un día con seis migraciones a la vez (2026-12-29)
+
+- **El `with check` de una política se mira después de los disparadores `before`.** Si la
+  política exige que una columna venga vacía (`messages.message_direction is null`), un
+  disparador que la llene hace que se rechace la fila. El dato se deduce al leer, o se
+  cambia la política.
+- **Una migración que usa una función de otra con número mayor** pasa en producción, donde
+  la otra entró antes, y falla en una base nueva, que las aplica por número. En una función
+  `language sql` el cuerpo se revisa al crearla: `set local check_function_bodies = off;`,
+  o `plpgsql`, que la busca al correr.
+- **Dos ensayos a la vez que reemplazan la misma función se esperan**, y el segundo muere
+  por `lock_timeout`: de a uno.
+- **`tenant_business_date` falla sin nadie conectado** («Active tenant membership required»), y lo que se calcula en el `declare` queda fuera del `exception`
+  del bloque: una función de «Hoy» que lee el cierre del día desde el reloj se caía entera. Ahí va `(p_now at time zone workshop_time_zone_internal(taller))::date`,
+  dentro del cuerpo.
+- **Un permiso escrito como `not (a = b or …)` deja pasar cuando `a` es nulo.** Cada comparación con una columna que puede venir vacía va con `coalesce(…, false)`.
+- **Un trabajador nuevo de la pasada de cada minuto** son cuatro cosas: su rama en `work_run_internal`, su reloj en `work_next_due_internal`, su nombre en
+  `work_workers_internal` y quién lo despierta (`work_wake_from_row`). `today_handoff` es el ejemplo más corto.
+- **Mover un trabajo dentro del guardado de un mensaje, no.** Toma dos tercios de segundo, y una comprobación diferida puede fallar recién al confirmar:
+  ahí el mensaje se pierde aunque el disparador atrape sus errores. La fila despierta a la pasada de cada minuto (`work_wake_from_row`).
+- **`elsif case … end then` no compila en plpgsql**: el `case` va entre paréntesis. Y `select count(*) over (), fila.* into n, fila` tampoco: dos consultas.
+- **Una función `claude_…` nueva con permiso para la app hace fallar `claude_models_in_one_place.sql`**, que las lista todas. Lo de los chats quedó afuera
+  de esa lista (`claude_act_`) con su propia prueba.
+
 ## Cambiar políticas con tráfico: los candados de una vez, y el ensayo sin tocarlas (2026-12-18)
 
 R-121 reescribe 203 políticas en cuatro lotes. `ALTER POLICY` toma un candado exclusivo

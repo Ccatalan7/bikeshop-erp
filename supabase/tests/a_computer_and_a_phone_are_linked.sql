@@ -77,7 +77,7 @@ select is(public.phone_link_accept_v1((select first from made), pg_temp.id(72), 
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(71), 'Mac'), '{"error":"same_device"}', 'un aparato no se vincula consigo mismo');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(72), ' Galaxy S23 Ultra ', true) - 'id' - 'linkedAt',
   jsonb_build_object('computerKey', pg_temp.id(71), 'computerName', 'Mac del mesón', 'phoneKey', pg_temp.id(72),
-                     'phoneName', 'Galaxy S23 Ultra', 'opens', true, 'person', pg_temp.id(12), 'personName', 'persona12', 'rings', true), 'quedan vinculados');
+                     'phoneName', 'Galaxy S23 Ultra', 'opens', true, 'person', pg_temp.id(12), 'personName', 'persona12', 'rings', true, 'gone', false), 'quedan vinculados');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(72), 'x') ->> 'phoneName', 'Galaxy S23 Ultra', 'leerlo dos veces no cambia nada');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(73), 'Tablet'), '{"error":"code_expired"}', 'un código es para un solo celular');
 
@@ -159,7 +159,7 @@ create temporary table browser as select (public.phone_link_offer_v1(pg_temp.id(
 select pg_temp.as_person(13);
 select is(public.phone_link_accept_v1((select code from browser), pg_temp.id(74), 'iPhone', true, true) - 'id' - 'linkedAt',
   jsonb_build_object('computerKey', pg_temp.id(71), 'computerName', 'Mac del mesón', 'phoneKey', pg_temp.id(74), 'phoneName', 'iPhone',
-                     'opens', false, 'person', pg_temp.id(13), 'personName', 'persona13', 'rings', false),
+                     'opens', false, 'person', pg_temp.id(13), 'personName', 'persona13', 'rings', false, 'gone', false),
   'un iPhone se vincula desde su navegador: es de quien lo vinculó, y no se abre solo');
 select pg_temp.as_person(11);
 select is(pg_temp.offered(13), null, 'sin avisos no está entre los que suenan');

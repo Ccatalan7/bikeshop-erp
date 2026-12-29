@@ -7,6 +7,10 @@ operación». **Las cifras del negocio, los clientes, los proveedores y el
 criterio comercial no van en este archivo: el repositorio es público.** Viven en
 la base y en la memoria del agente.
 
+Qué hace solo en los chats, con qué compuerta y cómo se deshace:
+[lo-que-claude-hace-solo.md](lo-que-claude-hace-solo.md). Cómo los lee:
+[claude-en-los-chats.md](claude-en-los-chats.md).
+
 ## Orden
 
 Se ordena por la plata que hay en cada parte, medida en el ERP, no por lo que es

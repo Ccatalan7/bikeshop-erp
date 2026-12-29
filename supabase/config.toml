@@ -753,7 +753,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.chile-document-relay]
-# Called with the relay's own token, not a Supabase JWT.
+# Checks the workshop session itself (`_shared/workshop_session.ts`).
 verify_jwt = false
 
 [functions.google-merchant-feed]

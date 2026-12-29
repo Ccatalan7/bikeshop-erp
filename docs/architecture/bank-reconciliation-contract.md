@@ -131,6 +131,11 @@ calls v1 for eligibility (access, range, account, allocated targets) and then:
   2026-09-18 it was «a line without an expense»; confirming a week books every
   line's expense, so a confirmed, unpaid week disappeared from the review.
 
+- names the supplier of a transfer noted before its purchase existed
+  (`supplier_advances`): its journal entry is the candidate, and the purchase
+  that uses it later never moves the bank again
+  ([hoy-cada-fila.md](hoy-cada-fila.md)).
+
 The client asks from 45 days before the statement: a salary can be registered
 weeks after its transfer.
 

@@ -24,6 +24,7 @@ class PhoneLink {
     this.person,
     this.personName,
     this.rings = true,
+    this.gone = false,
   });
 
   factory PhoneLink.fromJson(Map json) => PhoneLink(
@@ -35,7 +36,8 @@ class PhoneLink {
       linkedAt: DateTime.tryParse(json['linkedAt'] as String? ?? ''),
       person: json['person'] as String?,
       personName: json['personName'] as String?,
-      rings: json['rings'] != false);
+      rings: json['rings'] != false,
+      gone: json['gone'] == true);
 
   final String id, computerName;
 
@@ -53,6 +55,9 @@ class PhoneLink {
   /// Le llega la notificación. A un iPhone que entra por la página sólo si activó los
   /// avisos: si no, la tarea se abre leyendo su código (20261230200000).
   final bool rings;
+
+  /// Quien lo usa marcó su salida y hay otra gente en el taller: no viene puesto.
+  final bool gone;
 
   bool get linked => linkedAt != null;
 }

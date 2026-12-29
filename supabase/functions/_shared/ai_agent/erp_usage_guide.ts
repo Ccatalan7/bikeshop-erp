@@ -51,6 +51,66 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "ingresos y gastos. Cada cuenta ve sólo lo suyo. Con nómina guardada muestra lo de la " +
   "nómina; sin ella, y en la semana en curso, las horas marcadas por su valor hora. Un " +
   "anticipo sale en la próxima semana que se paga. Desde la versión 1.18.0.\n" +
+  "- Tocar una fila de «Hoy» abre su ficha en el mismo panel, con un botón grande que la " +
+  "resuelve; si la ficha no diría nada más, tocarla hace lo de su botón («Contar la caja» " +
+  "lleva a contar). «Después», «Pasar a alguien» y «No corresponde» están en «⋯», y " +
+  "también apretando la fila largo o con el botón derecho del mouse. En un trabajo por " +
+  "reparar, la ficha dice qué hacer, los repuestos (con «Sin stock» si falta uno), lo que " +
+  "el cliente pidió y la nota del taller. En un presupuesto por enviar, qué lleva con sus " +
+  "precios y lo último que escribió el cliente; recién ahí está «Enviar por WhatsApp». Al " +
+  "entregar, qué se le hizo y cuánto debe. Después de cada paso la misma ficha dice en " +
+  "qué quedó, con «Deshacer», y «Siguiente» lleva a la próxima. Desde la versión 1.25.0.\n" +
+  "- Pagarle a un proveedor desde «Hoy»: la fila «Transferir a …» abre su ficha con el " +
+  "monto para copiar, con qué nombre está en el banco, lo que ese proveedor debe " +
+  "(«Descontar» lo resta) y, en una línea que se abre, qué falta de lo pedido y " +
+  "«Preguntar por lo que falta». La transferencia la hace la persona en su banco. " +
+  "Después, «Ya transferí» → «Anotar» deja el pago con su cuenta, su día y su " +
+  "comprobante, y la factura lo usa sola cuando se ingresa. Si ya se le mandó una imagen " +
+  "por su chat, la fila dice «Anotar transferencia a …»: se mira y se anota con un toque, " +
+  "o «No es el comprobante». Lo anotado se ve arriba del chat del proveedor («Transferido " +
+  "· falta la compra») y ahí se deshace, mientras la cartola no lo haya mostrado. Si al " +
+  "pagar una compra a mano ya había una transferencia, sale «Transferencias sin compra» " +
+  "con «Usar». Desde la versión 1.25.0.\n" +
+  "- Sumar al pedido de un proveedor algo que falta y viene de otro: Compras → tocar el " +
+  "proveedor → «También lo vende» → «+3». Sale del pedido del otro; para dejarlo como " +
+  "estaba, se saca con la equis y vuelve solo. «≈» es que a ese proveedor nunca se le ha " +
+  "comprado y el precio es el de la ficha: se confirma con él. «3 en vez de 4,5» es la " +
+  "nota de ese producto contra la del que se pide siempre. Sólo aparece lo que cabe en lo " +
+  "que queda del mes. Desde la versión 1.25.0.\n" +
+  "- Lo que Claude hace solo en los chats: barra derecha → Asistente IA → el globo " +
+  "«Acuerdos». Arriba va lo que hay que decidir, con un botón por fila; descartar, " +
+  "deshacer, ver el chat y abrir el trabajo están en «⋯». «Hace solo N de 6» se abre y " +
+  "tiene un interruptor por cosa, con sus últimas diez veces; también están en los " +
+  "ajustes del asistente. Prendidas hoy: el cliente aprueba por escrito, el taller " +
+  "acuerda la entrega, el taller escribe «la estoy reparando» y el taller escribe «ya " +
+  "está lista» (pasa a Terminado y emite la factura si el cliente ya había aprobado). Si " +
+  "alguien movió el trabajo o cambió una línea después del mensaje, pregunta. Desde la " +
+  "versión 1.25.0.\n" +
+  "- Quién hizo un cambio: cuando no lo hizo la persona que mira, sale un signo chico y " +
+  "gris al lado del dato: en un trabajo junto al estado, la prioridad, el plazo y cada " +
+  "texto; en una factura junto al estado; y en la caja ingresada, «Hecho hoy», " +
+  "«Automático» y la «Actividad» de una tarea. Una letra es alguien del taller, IA es " +
+  "Claude, la silueta es el cliente, el camión el proveedor, el rayo algo que se movió " +
+  "solo, y el computador es la cuenta de alguien que a esa hora no estaba. Al tocarlo " +
+  "dice qué era, qué quedó y a qué hora, con «Deshacer», «Ver chat» y «Toda la historia». " +
+  "Desde la versión 1.25.0.\n" +
+  "- Qué no pregunta «Hoy»: un sueldo, el arriendo, el IVA o el contador que ya venció y " +
+  "la próxima cartola va a mostrar no sale en la lista; queda en la línea «Esperan la " +
+  "cartola», con su total y hasta qué día llega la última leída. Al abrirla se puede " +
+  "anotar a mano. Si la cartola llega y el pago no está, ahí sí lo pregunta. Desde la " +
+  "versión 1.25.0.\n" +
+  "- Lo que descansa en «Hoy»: «Contar la caja» sale desde 45 minutos antes del cierre, y " +
+  "antes sólo si el último conteo dejó una diferencia; contar se puede siempre en " +
+  "Contabilidad › Caja › «Contar». «La semana pasada» sale el primer día abierto de la " +
+  "semana a quien lleva las cuentas; después se le pregunta al asistente. Las tareas de " +
+  "hace mucho están en Tareas; el mes que terminó, en Contabilidad › Resultado del mes; " +
+  "lo que se está acabando, en Compras. «Mirar en el estante» y «Precios de servicios» " +
+  "salen tres días y, si nadie los toca, descansan una semana. Lo que se le pasa a una " +
+  "persona con nombre no se esconde nunca.\n" +
+  "- En «Hoy», una cotización sin bici aparece desde la primera hora; la fila de un " +
+  "cliente que espera muestra su pregunta y desde cuándo, aunque haya escrito algo " +
+  "después; y lo que lleva cuatro días sin que nadie lo toque pregunta si sigue " +
+  "pendiente, primero al taller y pasada una semana a quien manda.\n" +
   "- Avisos en el teléfono: quien no lleva la contabilidad los recibe sólo con el " +
   "taller abierto, según el horario y los días cerrados del ERP; los demás, a toda " +
   "hora. Un teléfono suena para la última cuenta que entró en él. En un iPhone se usa " +
@@ -64,7 +124,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "uno y se toca «Vincular». Después, al ingresar una bici, «Seguir en el celular» " +
   "muestra un código: se lee, se toca «Fotografiar bici» y la ficha se llena en el " +
   "computador. Con los avisos activados suena en vez de mostrar el código. También se " +
-  "puede ingresar la bici entera en el iPhone. Desde la versión 1.24.0.\n" +
+  "puede ingresar la bici entera en el iPhone. En el computador sirve cualquier versión: " +
+  "no hay que actualizar nada para esto. Si el botón muestra una lista, es para elegir a " +
+  "qué celular va: el de quien ya marcó su salida no viene puesto.\n" +
   "- Reseñas de Google: la ficha del cliente dice «Reseña» junto a sus visitas " +
   "(estrellas y fecha, «Pedida 18 dic» o «Sin pedir») y debajo lo que escribió; la " +
   "lista de Clientes tiene «Con reseña». El ERP reconoce de quién es por el nombre y " +
@@ -78,6 +140,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "últimas facturas, entre 14 y 45 días. Para fijar otro se toca la cosa y, junto a " +
   "«Cada … · demora …», el lápiz «Plazos del proveedor»: vale para todo lo que se le " +
   "compra a él.\n" +
+  "- Qué comprar primero: «Lo que no puede faltar» es una sola lista, y arriba va lo que " +
+  "devuelve la plata antes: cuenta su margen, cada cuánto se vende y cuánto demora en " +
+  "llegar. Con el mes apretado, lo caro y lento espera en «Para después, cuando haya más " +
+  "plata» y vuelve solo cuando alcanza. Al abrir una cosa dice cada cuánto se vende, en " +
+  "cuánto vuelve la plata y, si espera, por qué. Para que algo no falte nunca se le pone " +
+  "un «Mínimo»; para que no se proponga más, «A pedido». Desde la versión 1.25.0.\n" +
   "- Presupuesto de compra del mes: en el carro de cada proveedor, en Compras → Lo que no " +
   "puede faltar y en Contabilidad → Disponible. Es la parte de lo que entra que el taller " +
   "compra en mercadería, según sus últimos doce meses, aplicada a lo que entra este mes, " +
@@ -92,10 +160,16 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "se va a pedir, la fila lo dice en verde, con cuánto baja cada una; «Pedir éste» la " +
   "cambia. El ERP no la cambia solo. Desde la versión 1.24.0.\n" +
   "- A quién le toca pedido: cuando pasó lo que suele pasar entre una compra y la otra, o " +
-  "ya se juntó lo que siempre se le compra, el carro de ese proveedor sale armado en Hoy " +
-  "(«Pedir a …», con el total) y suena una vez en el teléfono de quien compra, dos horas " +
-  "después de abrir. «Ver pedido» lo abre: se cambia lo que haga falta y se pide. El mismo " +
-  "no vuelve a sonar en una semana. El ERP no pide ni paga solo.\n" +
+  "ya se juntó lo que siempre se le compra, el carro de ese proveedor sale armado en " +
+  "«Hoy» («Pedir a …», con el total) y suena una vez en el teléfono de quien compra, dos " +
+  "horas después de abrir. El mismo no vuelve a sonar en una semana. El ERP no pide ni " +
+  "paga solo.\n" +
+  "- «Pedir a …», en «Hoy», abre el pedido ahí mismo: cuánto es y si cabe en lo que queda " +
+  "del mes, cada cosa con su cantidad (se toca para cambiarla o sacarla), lo que conviene " +
+  "sumar y lo que ese proveedor nos debe. «Escribirle el pedido» lo deja escrito en su " +
+  "chat, sin mandarlo; «Ya lo pedí», en «⋯», es para lo que se pidió por otro lado. «Su " +
+  "carro» abre el carro entero. Desde la versión 1.25.0; en una más vieja, «Ver pedido» " +
+  "abre el carro.\n" +
   "- AliExpress se pide cuando hay cupón: sus códigos bajan todo el pedido y salen por " +
   "campaña, los primeros siete días de cada mes y casi siempre otra a mitad de mes. Su carro " +
   "espera la que viene si esperar cuesta menos que el cupón, y el total que muestra ya lo " +

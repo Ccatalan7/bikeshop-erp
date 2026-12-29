@@ -9,6 +9,7 @@ import '../models/expense_category.dart';
 import '../models/expense_entry_check.dart';
 import '../models/expense_link.dart';
 import '../models/expense_line.dart';
+import '../models/expense_page.dart' show ExpenseKind;
 import '../models/expense_payment.dart';
 import '../models/expense_template.dart';
 import 'financial_projection_refresh_coordinator.dart';
@@ -96,6 +97,23 @@ class ExpenseService extends ChangeNotifier {
     return ExpenseEntryCheck.fromJson(Map<String, dynamic>.from(raw as Map));
   }
 
+  /// Los códigos de las cuentas en que se anotan los gastos, la que más
+  /// primero. Los sueldos no cuentan: los anota la nómina.
+  Future<List<String>> usualAccountCodes() async {
+    final raw = await _databaseService.rpc('expenses_page_v1', params: {
+      'p_query': {'page_size': 1, 'patterns': const <String>[]},
+    });
+    final kinds = [
+      for (final kind in (raw as Map)['kinds'] as List)
+        ExpenseKind.fromJson(Map<String, dynamic>.from(kind as Map)),
+    ]..sort((a, b) => b.count.compareTo(a.count));
+    return [
+      for (final kind in kinds)
+        if (kind.id != ExpenseKind.salaries && kind.id != ExpenseKind.none)
+          kind.id,
+    ];
+  }
+
   Future<List<Map<String, dynamic>>> fetchPaymentsForExpenses(
     List<String> expenseIds,
   ) async {
@@ -157,29 +175,74 @@ class ExpenseService extends ChangeNotifier {
     return results;
   }
 
-  Future<Expense?> getExpense(String id, {bool forceRefresh = false}) async {
-    if (!_expensesLoaded || forceRefresh) {
-      await fetchExpenses(forceRefresh: forceRefresh);
-    }
+  /// Un gasto con todo lo suyo.
+  ///
+  /// Se lee el que se pide. Antes bajaba todos los gastos para encontrarlo, y
+  /// sus líneas, pagos y archivos venían uno después del otro (R-267).
+  Future<Expense?> getExpense(String id) async {
+    final [row, lines, payments, attachments] = await Future.wait<Object?>([
+      _databaseService.selectById('expenses', id),
+      _client
+          .from('expense_lines')
+          .select()
+          .eq('expense_id', id)
+          .order('line_index')
+          .order('created_at'),
+      _client
+          .from('expense_payments')
+          .select()
+          .eq('expense_id', id)
+          .order('payment_date', ascending: false),
+      _client
+          .from('expense_attachments')
+          .select()
+          .eq('expense_id', id)
+          .order('uploaded_at', ascending: false),
+    ]);
+    if (row == null) return null;
 
-    try {
-      final cached = _expenses.firstWhere(
-        (expense) => expense.id == id,
-        orElse: () =>
-            Expense(expenseNumber: '', issueDate: DateTime.now(), tenantId: ''),
-      );
-      if (cached.id == id && !forceRefresh) {
-        return await _hydrateExpense(cached);
-      }
-    } catch (_) {
-      // ignore cache miss
-    }
+    List<T> read<T>(Object? rows, T Function(Map<String, dynamic>) one) => [
+          for (final row in rows as List)
+            one(Map<String, dynamic>.from(row as Map)),
+        ];
+    final expense = Expense.fromJson(row as Map<String, dynamic>);
+    return expense.withDetails(
+      lines: read(lines, ExpenseLine.fromJson),
+      payments: read(payments, ExpensePayment.fromJson),
+      attachments: read(attachments, ExpenseAttachment.fromJson),
+      category: expense.categoryId == null
+          ? null
+          : await _getCategory(expense.categoryId!),
+    );
+  }
 
-    final base = await _databaseService.selectById('expenses', id);
-    if (base == null) return null;
+  /// La nómina en que se pagó, si el gasto es un sueldo.
+  Future<String?> payrollOf(String expenseId) async {
+    final rows = await _databaseService.select(
+      'payroll_voucher_lines',
+      selectColumns: 'voucher_id',
+      where: 'expense_id=$expenseId',
+      limit: 1,
+    );
+    return rows.firstOrNull?['voucher_id']?.toString();
+  }
 
-    final expense = Expense.fromJson(base);
-    return _hydrateExpense(expense);
+  /// El movimiento del banco del que nació [expense], si vino de la
+  /// conciliación: su pago es el de ese movimiento.
+  Future<String?> bankRowOf(Expense expense) async {
+    final payments = [
+      for (final payment in expense.payments)
+        if (payment.id case final id?) id,
+    ];
+    if (payments.isEmpty) return null;
+    final rows = await _databaseService.select(
+      'bank_reconciliation_allocations',
+      selectColumns: 'row_id',
+      where: 'target_id',
+      whereIn: payments,
+      limit: 1,
+    );
+    return rows.firstOrNull?['row_id']?.toString();
   }
 
   Future<ExpenseCategory> saveCategory(ExpenseCategory category) async {
@@ -340,9 +403,8 @@ class ExpenseService extends ChangeNotifier {
           entityId: saved.id,
           tenantId: saved.tenantId,
         );
-        await fetchExpenses(forceRefresh: true);
-        notifyListeners();
-        return await _hydrateExpense(saved);
+        _expensesChanged();
+        return saved.withDetails(lines: expense.lines);
       }
 
       final payload = expense.toDatabasePayload();
@@ -380,10 +442,8 @@ class ExpenseService extends ChangeNotifier {
       // Payments are handled via dedicated endpoints to maintain audit trail.
       // Attachments are managed separately as well.
 
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
-
-      return await _hydrateExpense(saved);
+      _expensesChanged();
+      return saved.withDetails(lines: expense.lines);
     } on ErpConnectionException {
       // Ya se lee como frase y dice si quedó en el equipo (y si se envía solo).
       rethrow;
@@ -593,8 +653,7 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expense,
         entityId: id,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
+      _expensesChanged();
     } catch (e) {
       throw Exception('No se pudo eliminar el gasto: $e');
     }
@@ -609,9 +668,8 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expense,
         entityId: id,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
-      return await _hydrateExpense(Expense.fromJson(result));
+      _expensesChanged();
+      return Expense.fromJson(result);
     } catch (e) {
       throw Exception('No se pudo contabilizar el gasto: $e');
     }
@@ -626,9 +684,8 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expense,
         entityId: id,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
-      return await _hydrateExpense(Expense.fromJson(result));
+      _expensesChanged();
+      return Expense.fromJson(result);
     } catch (e) {
       throw Exception('No se pudo mover el gasto a borrador: $e');
     }
@@ -643,9 +700,8 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expense,
         entityId: id,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
-      return await _hydrateExpense(Expense.fromJson(result));
+      _expensesChanged();
+      return Expense.fromJson(result);
     } catch (e) {
       throw Exception('No se pudo marcar el gasto como pagado: $e');
     }
@@ -659,8 +715,7 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expensePayment,
         entityId: stored['id']?.toString() ?? payment.expenseId,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
+      _expensesChanged();
       return ExpensePayment.fromJson(stored);
     } catch (e) {
       throw Exception('No se pudo registrar el pago: $e');
@@ -674,8 +729,7 @@ class ExpenseService extends ChangeNotifier {
         FinancialProjectionChangeKind.expensePayment,
         entityId: paymentId,
       );
-      await fetchExpenses(forceRefresh: true);
-      notifyListeners();
+      _expensesChanged();
     } catch (e) {
       throw Exception('No se pudo eliminar el pago: $e');
     }
@@ -700,49 +754,6 @@ class ExpenseService extends ChangeNotifier {
     } catch (e) {
       throw Exception('No se pudo eliminar el adjunto: $e');
     }
-  }
-
-  Future<Expense> _hydrateExpense(Expense expense) async {
-    if (expense.id == null || expense.id!.isEmpty) return expense;
-
-    final expenseId = expense.id!;
-
-    final linesRaw = await _client
-        .from('expense_lines')
-        .select()
-        .eq('expense_id', expenseId)
-        .order('line_index')
-        .order('created_at') as List<dynamic>;
-
-    final paymentsRaw = await _client
-        .from('expense_payments')
-        .select()
-        .eq('expense_id', expenseId)
-        .order('payment_date', ascending: false) as List<dynamic>;
-
-    final attachmentsRaw = await _client
-        .from('expense_attachments')
-        .select()
-        .eq('expense_id', expenseId)
-        .order('uploaded_at', ascending: false) as List<dynamic>;
-
-    final category = expense.categoryId == null
-        ? null
-        : await _getCategory(expense.categoryId!);
-
-    return expense.withDetails(
-      lines: linesRaw
-          .map((row) => ExpenseLine.fromJson(Map<String, dynamic>.from(row)))
-          .toList(),
-      payments: paymentsRaw
-          .map((row) => ExpensePayment.fromJson(Map<String, dynamic>.from(row)))
-          .toList(),
-      attachments: attachmentsRaw
-          .map((row) =>
-              ExpenseAttachment.fromJson(Map<String, dynamic>.from(row)))
-          .toList(),
-      category: category,
-    );
   }
 
   Future<void> _syncExpenseLines(
@@ -811,6 +822,14 @@ class ExpenseService extends ChangeNotifier {
       ];
       return category;
     }
+  }
+
+  /// La lista que haya en memoria quedó atrás y se vuelve a leer cuando alguien
+  /// la pida. Antes cada guardado bajaba todos los gastos antes de responder
+  /// (R-267).
+  void _expensesChanged() {
+    _expensesLoaded = false;
+    notifyListeners();
   }
 
   void _setLoading(bool value) {

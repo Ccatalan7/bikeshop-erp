@@ -8,6 +8,8 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
+import '../../accounting/services/cash_ahead_service.dart';
+import '../../accounting/widgets/purchase_budget.dart';
 import '../../inventory/widgets/stock_count_parts.dart' show StockCountPhoto;
 import '../../purchases/models/stock_need_copy.dart';
 import '../../purchases/models/supplier_box.dart' show SupplierBoxProduct;
@@ -71,8 +73,9 @@ class JobPartsForms {
 
 double _sideOf(bool touch) => touch ? 20 : 18;
 
-/// El pedido a ese proveedor, con lo que esperan los trabajos primero y lo que ya
-/// toca reponer: se paga un solo flete. Es el mismo de «Lo que no puede faltar».
+/// El pedido a ese proveedor, con lo que esperan los trabajos primero, lo que ya
+/// toca reponer y lo que falta y también vende: se paga un solo flete. Es el mismo
+/// de «Lo que no puede faltar».
 class JobPartsOrder extends StatefulWidget {
   const JobPartsOrder({
     super.key,
@@ -80,12 +83,16 @@ class JobPartsOrder extends StatefulWidget {
     required this.touch,
     required this.onDone,
     this.controller,
+    this.cashService,
   });
 
   final String supplierId;
   final bool touch;
   final VoidCallback onDone;
   final StockNeedsController? controller;
+
+  /// Costura de prueba.
+  final CashAheadService? cashService;
 
   @override
   State<JobPartsOrder> createState() => _JobPartsOrderState();
@@ -157,18 +164,25 @@ class _JobPartsOrderState extends State<JobPartsOrder> with StockOrderActions {
       );
     }
     final current = order;
-    return SingleChildScrollView(
-      child: StockSupplierOrder(
-        order: current,
-        onOpen: () => openStockCart(current.supplierId),
-        onAdded: _controller.editLine,
-        busy: _controller.cartBusy || _controller.isBusy(current.supplierId),
-        inset: _sideOf(widget.touch),
-        titled: false,
-        onQuantity: _controller.setQuantity,
-        onJob: _controller.toggleJob,
-        onWrite: () => unawaited(_run(writeStockOrder, current)),
-        onOrdered: () => unawaited(_run(markStockOrdered, current)),
+    return PurchaseBudget(
+      amount: current.payable.round(),
+      service: widget.cashService,
+      // Cuánto queda se ve en su carro. Aquí corta lo que ya no cabe.
+      builder: (context, _, month) => SingleChildScrollView(
+        child: StockSupplierOrder(
+          order: current,
+          onOpen: () => openStockCart(current.supplierId),
+          onAdded: _controller.editInOrder,
+          offers: current.offersWithin(month),
+          onTake: _controller.take,
+          busy: _controller.cartBusy || _controller.isBusy(current.supplierId),
+          inset: _sideOf(widget.touch),
+          titled: false,
+          onQuantity: _controller.setQuantity,
+          onJob: _controller.toggleJob,
+          onWrite: () => unawaited(_run(writeStockOrder, current)),
+          onOrdered: () => unawaited(_run(markStockOrdered, current)),
+        ),
       ),
     );
   }

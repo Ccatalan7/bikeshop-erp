@@ -138,7 +138,7 @@ void main() {
       isNot(contains("widgets/payroll_voucher_dialog.dart")),
       reason: 'Attendance must not construct the legacy payroll writer.',
     );
-    expect(compactActions, contains('if (canAccessPayroll)'));
+    expect(compactActions, contains('if (!canAccessPayroll) return'));
     expect(compactActions, contains("text: 'Preparar nómina'"));
     expect(toolbar, contains('profileService.profile?.canManageUsers == true'));
     expect(toolbar, contains('resolveVisibleToolbarTools('));

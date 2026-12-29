@@ -68,8 +68,10 @@ abstract final class VbSegmentedMetrics {
   /// `F-04` escala · 10.
   static const double segmentPadding = 10;
 
-  /// Con cinco opciones, para que las etiquetas quepan en un teléfono.
+  /// Con cinco opciones, o con una etiqueta larga («Sólo propone»): ocupa el
+  /// aire de los lados antes de cortarse en un teléfono o en la barra derecha.
   static const double tightSegmentPadding = 3;
+  static const int longLabel = 12;
 
   /// `F-04` trazo · anillo de foco 3.
   static const double focusRingWidth = 3;
@@ -89,6 +91,7 @@ abstract final class VbSegmentedMetrics {
   /// `F-02` label · IBM Plex Sans 11 / 500. `F-06`: the type does not change
   /// with density, only heights, paddings and gaps do.
   static const double labelSize = 11;
+  static const double prominentLabelSize = 15;
   static const FontWeight labelWeight = FontWeight.w500;
 }
 
@@ -148,6 +151,7 @@ class VbSegmented<T> extends StatefulWidget {
     this.density,
     this.groupLabel,
     this.showDisabledReasons = true,
+    this.prominent = false,
   })  : assert(
           options.length >= 2 && options.length <= 5,
           'S-04: 2–5 opciones. Con más, es un select (S-05/S-06).',
@@ -183,6 +187,10 @@ class VbSegmented<T> extends StatefulWidget {
 
   /// Renders the reason of every disabled option below the track.
   final bool showDisabledReasons;
+
+  /// Part of a form that is filled in («Boleta / Factura»), not a view option:
+  /// its labels are read at the size of the fields beside it.
+  final bool prominent;
 
   @override
   State<VbSegmented<T>> createState() => _VbSegmentedState<T>();
@@ -301,7 +309,9 @@ class _VbSegmentedState<T> extends State<VbSegmented<T>> {
 
     final baseLabelStyle =
         (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
-      fontSize: VbSegmentedMetrics.labelSize,
+      fontSize: widget.prominent
+          ? VbSegmentedMetrics.prominentLabelSize
+          : VbSegmentedMetrics.labelSize,
       fontWeight: VbSegmentedMetrics.labelWeight,
     );
 
@@ -355,7 +365,10 @@ class _VbSegmentedState<T> extends State<VbSegmented<T>> {
                     child: _VbSegment(
                       option: widget.options[i],
                       selected: i == _selectedIndex,
-                      tight: widget.options.length > 4,
+                      tight: widget.options.length > 4 ||
+                          widget.options.any((option) =>
+                              option.label.length >=
+                              VbSegmentedMetrics.longLabel),
                       groupEnabled: _groupEnabled,
                       unavailableReason: _reasonFor(widget.options[i]),
                       labelStyle: baseLabelStyle,

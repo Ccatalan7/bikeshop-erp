@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
-import '../../../shared/utils/chilean_utils.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/expense_entry_check.dart';
 
 /// «Ya está anotado»: el gasto que se está escribiendo ya existe. Avisa y no
@@ -53,7 +53,7 @@ class ExpenseNotedStrip extends StatelessWidget {
                       [
                         noted.number,
                         if (noted.supplier != null) noted.supplier!,
-                        ChileanUtils.currencyFormat.format(noted.total),
+                        jobStepMoney(noted.total.toDouble()),
                         _day.format(noted.day).replaceAll('.', ''),
                       ].join(' · '),
                       style: small?.copyWith(

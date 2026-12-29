@@ -133,7 +133,8 @@ class NotificationsToolbarPanel extends StatelessWidget {
       onNavigate: (route) {
         final toolbar = context.read<RightToolbarService>();
         // Un chat se abre en esta misma barra y su flecha vuelve al resumen.
-        if (toolbar.openChatLink(route)) return;
+        // «Hoy» también vive aquí.
+        if (toolbar.openLink(route)) return;
         toolbar.close();
         _navigateToRoute(context, route);
       },
@@ -5012,6 +5013,8 @@ IconData _iconForNotificationType(String type) {
       return Icons.event_available_outlined;
     case 'cash_counted':
       return Icons.payments_outlined;
+    case 'today_handoff':
+      return Icons.move_to_inbox_outlined;
     default:
       return Icons.notifications_outlined;
   }

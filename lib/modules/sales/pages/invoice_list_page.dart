@@ -17,6 +17,7 @@ import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/list_pager.dart';
 import '../../../shared/services/list_reader.dart';
+import '../../../shared/services/new_screens.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -25,6 +26,7 @@ import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../settings/services/appearance_service.dart';
 import '../models/invoice_list_block.dart';
@@ -33,6 +35,9 @@ import '../services/invoice_list_reader.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_form.dart' show PaymentForm;
 import '../widgets/sales_corrections_menu.dart';
+import '../widgets/sales_invoice_list_view.dart';
+import '../widgets/sales_invoice_panel.dart';
+import 'invoice_payment_page.dart' show InvoiceChargeLayout;
 
 final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
 
@@ -114,6 +119,14 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   bool _isSearchExpanded = false;
   InvoiceStatus? _filterStatus;
 
+  /// La lista y la factura rehechas (`NewScreens`, «facturas» y «factura»).
+  bool _newList = NewScreens.shared.seemsOn('facturas');
+  bool _newInvoice = NewScreens.shared.seemsOn('factura');
+  bool _owing = false;
+  double _newPaneWidth = 420;
+  static const double _minNewPaneWidth = 340;
+  static const double _maxNewPaneWidth = 640;
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +137,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     _refresh = ListRefresh(pager: _pager, refresh: _reload);
     _searchController.addListener(_searchChanged);
     _loadPreferences();
+    unawaited(_readLooks());
 
     // Sync scroll positions
     _headerScrollController.addListener(() {
@@ -198,10 +212,25 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     super.dispose();
   }
 
+  /// Se dibuja con lo último que se supo. Si cambió, la lista se vuelve a pedir:
+  /// la nueva trae qué fue cada factura y el total de cada día.
+  Future<void> _readLooks() async {
+    final list = await NewScreens.shared.isOn('facturas');
+    final invoice = await NewScreens.shared.isOn('factura');
+    if (!mounted || (list == _newList && invoice == _newInvoice)) return;
+    final asks = list != _newList && _refresh.visible;
+    setState(() {
+      _newList = list;
+      _newInvoice = invoice;
+    });
+    if (asks) _filterChanged();
+  }
+
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
+      _newPaneWidth = prefs.getDouble('invoice_list_pane') ?? _newPaneWidth;
       _listPaneWidth = prefs.getDouble('invoice_list_pane_width') ?? 600.0;
 
       for (var key in _columnWidths.keys.toList()) {
@@ -232,6 +261,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         status: _filterStatus,
         sort: _sortColumn,
         ascending: _sortAscending,
+        owing: _newList && _owing,
+        detail: _newList,
       );
 
   void _searchChanged() {
@@ -315,7 +346,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   Future<void> _edit(Invoice invoice, {bool editMode = false}) async {
     final revision = _sales.invoiceRevision.value;
     final path = '/sales/invoices/${invoice.id}';
-    await context.push(editMode ? '$path/edit' : path);
+    await context
+        .push(editMode ? '$path/edit${_newInvoice ? '?editar=1' : ''}' : path);
     if (mounted &&
         _selectedInvoice?.id == invoice.id &&
         revision != _sales.invoiceRevision.value) {
@@ -331,6 +363,16 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     if (usesCompactLayout && _isHydratingSelectedInvoice) {
       return const MainLayout(
           title: 'Ventas', child: Center(child: BrandedLoading()));
+    }
+    if (usesCompactLayout && selectedInvoice != null && _newInvoice) {
+      return MainLayout(
+        title: 'Factura',
+        child: _buildReading(
+          selectedInvoice,
+          onBack: () =>
+              context.canPop() ? context.pop() : _closeSelectedInvoice(),
+        ),
+      );
     }
     if (usesCompactLayout && selectedInvoice != null) {
       return MainLayout(
@@ -353,10 +395,202 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       );
     }
 
+    if (_newList) {
+      return MainLayout(
+        title: 'Facturas',
+        onBackPressed: context.canPop() ? () => context.pop() : null,
+        compactHeader: usesCompactLayout
+            ? MainLayoutCompactHeader(
+                title: 'Facturas',
+                contextLine: _pager.current == null
+                    ? null
+                    : _count.format(_pager.current!.total),
+                search: MainLayoutCompactSearch(
+                  controller: _searchController,
+                  onChanged: (_) {},
+                  onClear: _searchController.clear,
+                  hintText: invoiceSearchHint,
+                ),
+                touchTargets: true,
+                actions: [
+                  SalesInvoiceListMenu(
+                    states: _pager.current?.states ?? const {},
+                    status: _filterStatus,
+                    sort: _sortColumn,
+                    ascending: _sortAscending,
+                    onStatus: _setStatusFilter,
+                    onSort: _setSort,
+                    onRefresh: _reload,
+                    onNew: () => context.push('/sales/invoices/new'),
+                  ),
+                ],
+              )
+            : null,
+        child: usesCompactLayout || selectedInvoice == null
+            ? _buildNewList(shellHeader: usesCompactLayout)
+            : _buildNewSplit(selectedInvoice),
+      );
+    }
+
     return MainLayout(
       title: usesCompactLayout ? 'Ventas' : 'Facturas',
       onBackPressed: context.canPop() ? () => context.pop() : null,
       child: usesCompactLayout ? _buildMobileLayout() : _buildDesktopLayout(),
+    );
+  }
+
+  // ───────────── La lista y la factura nuevas (2026-12-29) ─────────────
+
+  void _setStatusFilter(InvoiceStatus? status) {
+    setState(() {
+      _filterStatus = status;
+      _owing = false;
+    });
+    _filterChanged();
+  }
+
+  void _setSort(String column, bool ascending) {
+    setState(() {
+      _sortColumn = column;
+      _sortAscending = ascending;
+    });
+    _filterChanged();
+  }
+
+  Widget _buildNewList({bool shellHeader = false}) {
+    final version = _pager.generation;
+    return SalesInvoiceListView(
+      page: _pager.current,
+      rowAt: _pager.row,
+      detailOf: (id) {
+        for (final page in _pager.pages) {
+          if (page.details[id] case final detail?) return detail;
+        }
+        return null;
+      },
+      dayOf: (day) {
+        for (final page in _pager.pages) {
+          if (page.days[day] case final total?) return total;
+        }
+        return null;
+      },
+      visit: (index) {
+        if (_refresh.visible && version == _pager.generation) {
+          _pager.visit(index);
+        }
+      },
+      now: DateTime.now(),
+      search: _searchController,
+      status: _filterStatus,
+      owing: _owing,
+      sort: _sortColumn,
+      ascending: _sortAscending,
+      onStatus: _setStatusFilter,
+      onOwing: (owing) {
+        setState(() {
+          _owing = owing;
+          _filterStatus = null;
+        });
+        _filterChanged();
+      },
+      onSort: _setSort,
+      onOpen: (invoice) {
+        if (_compact) {
+          context.push('/sales/invoices/${invoice.id}');
+        } else {
+          unawaited(_handleInvoiceSelection(invoice,
+              isSelected: _selectedInvoice?.id == invoice.id));
+        }
+      },
+      onNew: () => context.push('/sales/invoices/new'),
+      onRefresh: _reload,
+      storageKey: ('facturas', _filterVersion),
+      selectedId: _selectedInvoice?.id,
+      failed: _failed,
+      loading: _refresh.visible && !_failed,
+      shellHeader: shellHeader,
+    );
+  }
+
+  /// La lista al lado de la factura abierta; el borde entre las dos se arrastra.
+  Widget _buildNewSplit(Invoice invoice) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: _newPaneWidth, child: _buildNewList()),
+        MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: (details) => setState(() {
+              _newPaneWidth = (_newPaneWidth + details.delta.dx)
+                  .clamp(_minNewPaneWidth, _maxNewPaneWidth);
+            }),
+            onHorizontalDragEnd: (_) async =>
+                (await SharedPreferences.getInstance())
+                    .setDouble('invoice_list_pane', _newPaneWidth),
+            child: SizedBox(
+              width: 9,
+              child: VerticalDivider(
+                  width: 9, color: VinabikeThemeRoles.of(context).hairline),
+            ),
+          ),
+        ),
+        Expanded(
+          child: OpenRecordScope(
+            route: '/sales/invoices/${invoice.id}',
+            child: _isHydratingSelectedInvoice
+                ? const Center(child: BrandedLoading())
+                : _buildInvoicePreview(invoice),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReading(Invoice invoice,
+      {VoidCallback? onBack, VoidCallback? onClose}) {
+    return SalesInvoicePanel(
+      key: ValueKey('reading-${invoice.id}'),
+      invoice: invoice,
+      onBack: onBack,
+      onClose: onClose,
+      onChanged: (fresh) {
+        if (mounted && _selectedInvoice?.id == fresh.id) {
+          setState(() => _selectedInvoice = fresh);
+        }
+      },
+      onCharge: () => unawaited(_charge(invoice)),
+      onEdit: ({customer = false}) => unawaited(_edit(invoice, editMode: true)),
+      onDeleted: _closeSelectedInvoice,
+    );
+  }
+
+  /// Al lado de la lista se cobra ahí mismo; en el teléfono, en su página.
+  Future<void> _charge(Invoice invoice) async {
+    if (!_compact) return _openPaymentForm(invoice);
+    final paid =
+        await context.push<bool>('/sales/invoices/${invoice.id}/payment');
+    if (paid == true && mounted) {
+      await _refreshSelectedInvoiceAfterCorrection(invoice);
+    }
+  }
+
+  Widget _buildNewCharge(Invoice invoice) {
+    void back() => setState(() => _showPaymentTerminal = false);
+    return InvoiceChargeLayout(
+      invoice: invoice,
+      onBack: back,
+      form: invoice.amountDue <= 0.01
+          ? null
+          : PaymentForm(
+              invoice: invoice,
+              dismissOnSubmit: false,
+              onCompleted: () async {
+                await _refreshSelectedInvoiceAfterCorrection(invoice);
+                if (mounted) back();
+              },
+            ),
     );
   }
 
@@ -846,7 +1080,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
 
   void _primeAccountingContext(Invoice invoice) {
     final invoiceId = invoice.id;
-    if (invoiceId == null || invoiceId.isEmpty) {
+    // La ficha nueva lee lo suyo.
+    if (invoiceId == null || invoiceId.isEmpty || _newInvoice) {
       _accountingContextInvoiceId = null;
       _accountingContextFuture = null;
       return;
@@ -1779,6 +2014,11 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   }
 
   Widget _buildInvoicePreview(Invoice invoice) {
+    if (_newInvoice) {
+      return _showPaymentTerminal
+          ? _buildNewCharge(invoice)
+          : _buildReading(invoice, onClose: _closeSelectedInvoice);
+    }
     if (_showPaymentTerminal) {
       return _buildPaymentTerminal(invoice);
     }

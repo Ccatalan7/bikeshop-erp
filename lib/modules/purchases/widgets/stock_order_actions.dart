@@ -12,8 +12,11 @@ import '../../bikeshop/services/job_parts_service.dart';
 import '../services/stock_needs_controller.dart';
 import '../services/supplier_dues_service.dart';
 
-/// Lo que se hace con un pedido: lo mismo en «Lo que no puede faltar» y en el
-/// chat del asistente.
+/// Cómo se llama un pedido escrito y sin mandar en el chat del proveedor.
+String stockOrderDraftTitle(StockOrder order) => 'Pedido a ${order.supplier}';
+
+/// Lo que se hace con un pedido: lo mismo en «Lo que no puede faltar», en «Hoy» y
+/// en el chat del asistente.
 mixin StockOrderActions<T extends StatefulWidget> on State<T> {
   StockNeedsController get stockNeeds;
 
@@ -69,13 +72,19 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
       stockToast('No se pudo preparar');
       return false;
     }
+    final message = order.message(
+      greeting: await greeting,
+      dues: await owed.then((_) => dues.of(order.supplierId)),
+    );
+    final title = stockOrderDraftTitle(order);
+    // Un pedido anterior sin mandar se reemplaza; otra cosa que ya estaba
+    // preparada para ese chat se conserva.
+    final before = chats.getConversationDraft(chatId);
+    final kept = before == null || before.title == title ? '' : before.body;
     chats.setConversationDraft(
       chatId,
-      order.message(
-        greeting: await greeting,
-        dues: await owed.then((_) => dues.of(order.supplierId)),
-      ),
-      title: 'Pedido a ${order.supplier}',
+      kept.isEmpty || message.contains(kept) ? message : '$kept\n\n$message',
+      title: title,
       subtitle: 'Sin enviar',
     );
     if (mounted) _waitForChat(chats, chatId);

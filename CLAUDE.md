@@ -103,6 +103,18 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   cualquier parte): mismo ancho, misma línea, el monto abajo. Se mira la columna
   de arriba abajo antes de mostrar o aprobar un boceto, también uno ajeno: ese
   lo había aprobado Claude.
+- **A la vista, sólo lo que tiene que estar a la vista** (dueño, 2026-12-29:
+  «potenciar el UI… no significa vomitar una infinidad de botones y capas y
+  bloques y chips… muy confuso, no es user friendly. Tienes que llegar a un
+  equilibrio perfecto… escondiéndola un poco a través de los 3 puntos, a través
+  de drop downs, a través de hovers… pero que se entienda dónde están las
+  cosas… aplicable a todos los aspectos de la aplicación»). Un botón
+  principal por pantalla o ficha; a la vista, lo frecuente y lo que no puede
+  esperar, medido con lo que el taller usa de verdad. Primero se ordena,
+  después se esconde, y lo que nadie usa se borra. «⋯» va siempre visible, en
+  el mismo lugar, desde tres opciones, y nunca es el único camino a algo que se
+  usa seguido. Lo que se abre dice qué trae adentro («3 de 7 incompletos»). Una
+  marca o un chip que sale en todas las filas no informa: sobra.
 - **Todo el ancho, sin máximo** (dueño, 2026-12-18: «Me carga cuando dejan
   como un máximo de ancho. Se ve terrible esa guay al medio»). Ninguna
   pantalla lleva ancho máximo de página ni márgenes que la centren. Lo que

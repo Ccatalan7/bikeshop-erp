@@ -15,6 +15,7 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/inventory_service.dart' as shared_inventory;
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/new_screens.dart';
 import '../../../shared/services/number_generation_service.dart';
 import '../../../shared/services/remote_scanner_service.dart';
 import '../../../shared/services/barcode_scanner_service.dart';
@@ -41,6 +42,7 @@ import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../widgets/responsive_invoice_section_card.dart';
 import '../widgets/sales_corrections_menu.dart';
+import '../widgets/sales_invoice_panel.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../../shared/services/form_drafts/document_draft_store.dart';
 import '../../../shared/widgets/draft_restored_pill.dart';
@@ -152,6 +154,16 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   bool _isEditing = false;
   bool _isUpdatingStatus = false;
 
+  /// La factura guardada se mira en su ficha nueva; el formulario queda para
+  /// escribirla (`NewScreens`, «factura»).
+  bool _readsNew = false;
+  bool _openedToEdit = false;
+  bool get _showsReading =>
+      _readsNew &&
+      widget.invoiceId != null &&
+      !_isEditing &&
+      _loadError == null;
+
   // Key to reset autocomplete field after adding product
   int _autocompleteKey = 0;
 
@@ -216,6 +228,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     debugPrint(
         '🔍 InvoiceFormPage initState - referrer: ${widget.referrer}, jobId: ${widget.referrerJobId}');
     _isEditing = widget.invoiceId == null;
+    _readsNew = NewScreens.shared.seemsOn('factura');
     _dueDate = _issueDate.add(const Duration(days: 30));
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
@@ -442,7 +455,35 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     }
   }
 
-  Future<void> _initialize() async {
+  /// Sólo la factura: es lo que hace falta para mirarla. Sus pagos, su trabajo y
+  /// sus asientos los lee la ficha, todos a la vez.
+  Future<void> _readInvoice() async {
+    try {
+      final invoice =
+          await _salesService.fetchInvoice(widget.invoiceId!, refresh: true);
+      if (!mounted) return;
+      if (invoice == null) throw StateError('sin factura');
+      _applyInvoice(invoice);
+    } catch (error) {
+      debugPrint('No se leyó la factura: $error');
+      _loadError = 'No se pudo cargar esta factura. '
+          'Tus datos no fueron reemplazados; reintenta la carga.';
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// De la ficha al formulario, con lo que necesita para escribirse: productos,
+  /// cliente y bicis del trabajo. La factura se vuelve a leer: es la de ahora.
+  Future<void> _editFromReading({bool customer = false}) async {
+    if (_status == InvoiceStatus.paid) return;
+    await _initialize(editing: true);
+    if (!mounted || _loadError != null || _status == InvoiceStatus.paid) return;
+    _startEditing();
+    if (customer) await _openCustomerSelector();
+  }
+
+  Future<void> _initialize({bool editing = false}) async {
     if (mounted) {
       setState(() {
         _isLoading = true;
@@ -456,6 +497,22 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     }
     _customerService = context.read<CustomerService>();
     _inventoryService = context.read<shared_inventory.InventoryService>();
+
+    // Lo último que se supo decide sin esperar; lo que conteste vale para la
+    // próxima vez que se abra.
+    final look = widget.invoiceId == null || editing
+        ? null
+        : NewScreens.shared.isOn('factura');
+    // Desde la lista se apretó «Editar»: directo al formulario, una vez.
+    final asksToEdit = look != null &&
+        !_openedToEdit &&
+        GoRouterState.of(context).uri.queryParameters['editar'] == '1';
+    if (look != null && _readsNew) {
+      unawaited(look);
+      if (!asksToEdit) return _readInvoice();
+      _openedToEdit = true;
+      return _editFromReading();
+    }
 
     try {
       _cachedCustomers.clear();
@@ -625,8 +682,13 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           debugPrint('⚠️ [InvoiceFormPage] borrador de la venta: $error');
         }
       }
+      if (look != null) _readsNew = await look;
       if (mounted) {
         setState(() => _isLoading = false);
+        if (_readsNew && asksToEdit && _loadError == null) {
+          _openedToEdit = true;
+          _startEditing();
+        }
       }
     }
   }
@@ -1890,11 +1952,31 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
     // Check if we should return to a specific page (e.g., from trabajos table)
     final returnTo = GoRouterState.of(context).uri.queryParameters['returnTo'];
+    final onBackPressed = returnTo != null && returnTo.isNotEmpty
+        ? () => context.go(returnTo)
+        : null; // null = use default back button behavior
+
+    if (_showsReading) {
+      final invoice = _loadedInvoice;
+      return MainLayout(
+        title: 'Factura',
+        onBackPressed: onBackPressed,
+        child: _isLoading || invoice == null
+            ? const Center(child: BrandedLoading())
+            : SalesInvoicePanel(
+                invoice: invoice,
+                onBack: _returnToOrigin,
+                onChanged: _applyInvoice,
+                onCharge: () => unawaited(_openPaymentForm()),
+                onEdit: ({customer = false}) =>
+                    unawaited(_editFromReading(customer: customer)),
+                onDeleted: _returnToOrigin,
+              ),
+      );
+    }
 
     return MainLayout(
-      onBackPressed: returnTo != null && returnTo.isNotEmpty
-          ? () => context.go(returnTo)
-          : null, // null = use default back button behavior
+      onBackPressed: onBackPressed,
       child: Form(
         key: _formKey,
         child: Column(

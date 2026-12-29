@@ -59,7 +59,7 @@ insert into casos values
   ('Ejes', 'EJE TRASERO PERFORADO 3/8X145MM', null, 'Eje trasero perforado'),
   ('Ejes', 'EJE TRASERO 3/8X190MM', null, 'Eje trasero macizo'),
   ('Ejes', 'Eje Pasante 12x142', null, null),
-  ('Desviador Trasero', 'CAMBIO TOURNEY TZ 6V. P/APERNAR', null, 'Cambio trasero de 6 y 7 v, con pata'),
+  ('Desviador Trasero', 'CAMBIO TOURNEY TZ 6V. P/APERNAR', null, 'Cambio trasero de 6 y 7 v, directo'),
   ('Desviador Trasero', 'CAMBIO ALTUS 7/8V. DIRECTO', null, 'Cambio trasero de 8 v'),
   ('Piñones', 'PIÑON FOR 7 SPEED 14-34T', null, 'Piñón de hilo de 7 v, grande'),
   ('Cassette', 'Piñon Cs 8V. (12-32)', '{"sprocket_count":"8"}', 'Cassette de 8 v'),
@@ -401,6 +401,9 @@ select is(public.refresh_stock_needs_internal('5e7e0000-0000-4000-8000-000000000
 select pg_temp.soy('5e7e0000-0000-4000-8000-000000000091');
 update public.company_settings set value = 'on' where key = 'stock_forecast_mode'
   and tenant_id = '5e7e0000-0000-4000-8000-000000000001';
+-- Los números de aquí abajo son de la regla anterior, a la que vuelve este ajuste. La de ahora tiene su propia
+-- prueba (first_what_returns_the_money.sql).
+insert into public.company_settings (tenant_id, key, value) values ('5e7e0000-0000-4000-8000-000000000001', 'stock_need_rule', 'reach');
 -- Con los plazos que decidió el equipo se hicieron las cuentas de abajo. Lo
 -- que se mide cuando nadie decidió va aparte (20261228120000).
 select public.stock_supplier_cycle_save_v1(supplier::uuid, 14, 7)

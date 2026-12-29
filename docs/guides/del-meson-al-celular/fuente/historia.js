@@ -28,8 +28,8 @@
     { s: 2, img: "r-recibir", k: PC, hs: [13, 22.4, 14.8, 4.5], tag: "Bici nueva", title: "4. «Agregar bicicleta»", text: "Si la bici ya hubiera venido, aparecería aquí con su nombre: se toca y, si no tiene foto, «Fotografiar bici» sale al lado." },
     { s: 2, img: "f-ofrece", k: PC, hs: [1.7, 15.2, 36.2, 23.3], tag: "Un toque", title: "5. «Seguir en el celular»", text: "Abajo dice a qué celular va. Con la flecha se elige otro." },
     { s: 2, scene: "salta", title: "El celular suena y queda en la cámara", text: "El mecánico no busca la app ni escribe nada: va donde está la bici.", tags: [["person", "Una persona", "Aprieta «Seguir en el celular» en el mesón."], ["auto", "Solo", "Suena, se abre y deja lista la cámara. Con el celular bloqueado, aparece al desbloquearlo."]] },
-    { s: 2, img: "f-notificacion", k: PC, hs: [31.2, 13.6, 37.5, 72.9], tag: "Si no suena", title: "¿No sonó? «Código QR»", text: "El computador dice si llegó. Si no, se lee el código con la cámara del celular y sigue en el mismo punto." },
-    { s: 2, img: "aceptar-vinculo", k: CEL, hs: [5, 82, 90, 14.5], tag: "Una sola vez", title: "El celular se vincula una vez", text: "En el computador: Configuración, Celulares vinculados. El celular lee el código y se aprieta «Vincular», con «Abrir automáticamente» puesto." },
+    { s: 2, img: "f-notificacion", k: PC, hs: [31.2, 13.6, 37.5, 72.9], tag: "Si no suena", title: "¿No sonó? «Código QR»", text: "El computador dice si llegó. Si no, se lee el código con la cámara del celular y sigue en el mismo punto. Un iPhone va siempre por aquí, salvo que tenga activados sus avisos." },
+    { s: 2, img: "aceptar-vinculo", k: CEL, hs: [5, 82, 90, 14.5], tag: "Una sola vez", title: "El celular se vincula una vez", text: "En el computador: Configuración, Celulares vinculados. El celular lee el código y se aprieta «Vincular», con «Abrir automáticamente» puesto. Un iPhone abre la página del ERP: primero se entra con la cuenta." },
 
     { s: 3, scene: "apunta", title: "6. La bici entera, de lado", text: "Con la cadena hacia el celular y las dos ruedas adentro.", tags: [["person", "Una persona", "Apunta y se queda quieta."], ["auto", "Solo", "Encuentra las dos ruedas y saca la foto."]] },
     { s: 3, img: "c-camara-bici", k: CEL, hs: [30.4, 6.9, 14.5, 11.4], tag: "Una cosa a la vez", title: "Dice qué hacer, de a una cosa", text: "«Acércate», «Endereza», «Quieto». En verde, ya la encontró." },
@@ -78,6 +78,7 @@
     noSale: () => {
       const c = [
         ["El celular no suena", "«Código QR» en el computador, y se lee con la cámara."],
+        ["Es un iPhone", "Con cada bici se lee el código y se toca «Fotografiar bici». Basta una foto, entera y de lado."],
         ["La cámara no dispara", "Botón blanco."],
         ["Leyó mal un dato", "Con el lápiz se escribe el correcto."],
         ["No quiere firmar", "«Recibir» igual. Sin aceptar las condiciones, no se le cobra bodegaje."],

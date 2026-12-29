@@ -33,7 +33,8 @@ select is((select string_agg(relname, ', ') from pg_class
 select is((select string_agg(routine.proname || ':' || role_name, ', ' order by routine.proname, role_name)
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace
-              and (routine.proname ~ '^(claude_|redeem_claude_|finish_claude_)'
+              -- Lo que hace solo en los chats tiene su prueba: what_claude_does_alone.sql.
+              and (routine.proname ~ '^(claude_(?!act_)|redeem_claude_|finish_claude_)'
                    or routine.proname in ('chat_review_case_ask_internal', 'chat_review_run_mark_internal', 'agent_open_case_ask_internal',
                                           'agent_open_check_marks_internal', 'chat_after_hours_replay_v1'))
               and has_function_privilege(role_name, routine.oid, 'execute')),
