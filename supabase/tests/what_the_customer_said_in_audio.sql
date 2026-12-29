@@ -65,6 +65,9 @@ select is((select count(*)::integer
      from (values
        ('public.audio_transcripts_mode_internal(uuid)'),
        ('public.dispatch_message_transcripts(uuid, uuid[])'),
+       ('public.message_said_internal(text, jsonb)'),
+       ('public.messaging_project_transcript_v1()'),
+       ('public.message_transcript_reaches_the_message_internal()'),
        ('public.message_transcript_on_attachment_internal()')) as f(signature)
     cross join (values ('anon'), ('authenticated'), ('service_role')) as r(role_name)
     where has_function_privilege(r.role_name, f.signature, 'execute')), 0,
@@ -200,7 +203,58 @@ select is(public.chat_review_message_json_internal(m) ? 'transcripcion', false, 
 update public.message_transcripts set quality = 'uncertain' where message_id = pg_temp.id(5, 1);
 select is(public.chat_review_message_json_internal(m)->'transcripcion'->>'calidad', 'uncertain',
   'si el proveedor dudó, se dice') from public.messages m where m.id = pg_temp.id(5, 1);
+
+-- Y quien atiende: el texto queda en el mensaje, que es lo que muestran el chat y la lista.
+select is((select metadata->'transcript' from public.messages where id = pg_temp.id(5, 1)),
+  '{"text": "Hola, la maza de atrás suena.", "quality": "uncertain"}'::jsonb, 'el mensaje lleva lo que dijo y su duda');
 update public.message_transcripts set quality = 'usable' where message_id = pg_temp.id(5, 1);
+select is((select metadata->'transcript' from public.messages where id = pg_temp.id(5, 1)),
+  '{"text": "Hola, la maza de atrás suena."}'::jsonb, 'sin duda, sólo el texto');
+update public.messages set metadata = '{"content_type": "audio/ogg", "playback_storage_path": "a/b.ogg.wav"}'
+ where id = pg_temp.id(5, 1);
+select is((select concat_ws('|', metadata #>> '{transcript,text}', metadata->>'playback_storage_path')
+             from public.messages where id = pg_temp.id(5, 1)), 'Hola, la maza de atrás suena.|a/b.ogg.wav',
+  'quien escribe el archivo con una copia vieja no borra lo que dijo');
+update public.messages set metadata = '{"transcript": {"text": "algo que nadie dijo"}}' where id = pg_temp.id(5, 6);
+select is((select metadata ? 'transcript' from public.messages where id = pg_temp.id(5, 6)), false,
+  'y sólo la transcripción pone palabras en un audio');
+
+-- Lo que pregunta un audio espera respuesta; un «gracias» en audio, no.
+insert into public.conversations (id, tenant_id, type, channel, title, status, counterparty_type) values
+  (pg_temp.id(4, 3), pg_temp.a(), 'support', 'whatsapp', 'Pregunta en audio', 'active', 'customer'),
+  (pg_temp.id(4, 4), pg_temp.a(), 'support', 'whatsapp', 'Agradece en audio', 'active', 'customer');
+insert into public.messages (id, conversation_id, tenant_id, content, type, message_direction, metadata, created_at) values
+  (pg_temp.id(5, 11), pg_temp.id(4, 3), pg_temp.a(), 'Audio recibido', 'file', 'inbound', '{"content_type": "audio/ogg"}', now() - interval '9 minutes'),
+  (pg_temp.id(5, 12), pg_temp.id(4, 4), pg_temp.a(), 'Audio recibido', 'file', 'inbound', '{"content_type": "audio/ogg"}', now() - interval '9 minutes');
+insert into public.message_transcripts (tenant_id, message_id, conversation_id, state, text, quality) values
+  (pg_temp.a(), pg_temp.id(5, 11), pg_temp.id(4, 3), 'done', '¿Hasta qué hora atienden hoy?', 'usable'),
+  (pg_temp.a(), pg_temp.id(5, 12), pg_temp.id(4, 4), 'done', 'Ya, muchas gracias', 'usable');
+select is((select string_agg(w.asks::text, '|' order by c.id)
+             from public.conversations c cross join lateral public.chat_waiting_internal(pg_temp.a(), c.id, now()) w
+            where c.id in (pg_temp.id(4, 3), pg_temp.id(4, 4))), 'true|false', 'se mira lo que dijo, no que fue un audio');
+select is((select string_agg(concat_ws(':', t.last_text, t.asked_text, t.waits_answer), '|' order by t.conversation_id)
+             from public.agent_today_chats_internal(pg_temp.a(), now()) t
+            where t.conversation_id in (pg_temp.id(4, 3), pg_temp.id(4, 4))),
+  '¿Hasta qué hora atienden hoy?:¿Hasta qué hora atienden hoy?:t|Ya, muchas gracias:f',
+  '«Hoy» dice la pregunta y no pide contestar un «gracias»');
+
+-- El contestador recibe lo que dijo, marcado como automático.
+insert into public.chat_after_hours_replies (id, tenant_id, conversation_id, channel, mode, as_of, closed_from, opens_at,
+  from_sequence, to_sequence, trigger_message_id, state)
+select pg_temp.id(9, 1), pg_temp.a(), m.conversation_id, 'whatsapp', 'shadow', now(), now() - interval '1 hour',
+       now() + interval '1 day', m.message_sequence - 1, m.message_sequence, m.id, 'drafted'
+  from public.messages m where m.id = pg_temp.id(5, 11);
+select is((select public.chat_after_hours_context_internal(pg_temp.id(9, 1))->'mensajes'->0->'transcripcion'),
+  '{"texto": "¿Hasta qué hora atienden hoy?", "automatica": true}'::jsonb, 'el contestador lee lo que preguntó');
+
+-- La cita de un acuerdo y la respuesta a un audio dicen sus palabras.
+select is(public.chat_review_evidence_internal(pg_temp.a(), array[pg_temp.id(5, 11), pg_temp.id(5, 12)], 'hasta qué hora')->0->>'text',
+  '¿Hasta qué hora atienden hoy?', 'lo que prueba un acuerdo se lee, aunque se haya dicho hablando');
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, metadata)
+values (pg_temp.id(5, 13), pg_temp.id(4, 3), 'c1080000-0000-4000-8000-000000000091', pg_temp.a(), 'Hasta las 19:00', 'text', 'outbound',
+        jsonb_build_object('reply_to', jsonb_build_object('message_id', pg_temp.id(5, 11))));
+select is((select metadata #>> '{reply_to,content}' from public.messages where id = pg_temp.id(5, 13)),
+  '¿Hasta qué hora atienden hoy?', 'y responder a un audio cita lo que dijo');
 
 -- ---------------------------------------------------------------------------
 -- 5. Tres intentos: al tiro, a los 5 y a los 30 minutos

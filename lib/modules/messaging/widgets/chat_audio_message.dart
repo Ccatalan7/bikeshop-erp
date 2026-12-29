@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -9,8 +10,9 @@ import '../models/message.dart';
 import '../services/chat_media_cache.dart';
 
 /// A voice note or audio file in the timeline: play/pause, a scrubber, the
-/// elapsed and total time. The bytes come from the device cache — once per
-/// device, then instantly — through the same path as images.
+/// elapsed and total time, and underneath what it says. The bytes come from
+/// the device cache — once per device, then instantly — through the same path
+/// as images.
 ///
 /// One player per bubble is fine: a bubble that scrolls out of view is
 /// disposed and stops; two notes never play at once because starting one
@@ -228,75 +230,173 @@ class _ChatAudioMessageState extends State<ChatAudioMessage> {
         ? 0.0
         : (_position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
     final shown = _isPlaying || _position > Duration.zero ? _position : total;
+    final words = widget.message.transcript;
+
+    final player = Row(
+      children: [
+        SizedBox(
+          width: 40,
+          height: 40,
+          child: _loading
+              ? Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: foreground,
+                  ),
+                )
+              : IconButton(
+                  key: ChatAudioMessage.playKey,
+                  padding: EdgeInsets.zero,
+                  tooltip: _failed
+                      ? 'No se pudo cargar. Toca para reintentar.'
+                      : _isPlaying
+                          ? 'Pausar'
+                          : 'Reproducir',
+                  onPressed: _toggle,
+                  icon: Icon(
+                    _failed
+                        ? Icons.refresh_rounded
+                        : _isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                    color: foreground,
+                    size: 30,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SliderTheme(
+                data: SliderThemeData(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: SliderComponentShape.noOverlay,
+                  activeTrackColor: foreground,
+                  inactiveTrackColor: foreground.withValues(alpha: 0.3),
+                  thumbColor: foreground,
+                ),
+                child: Slider(
+                  value: progress,
+                  onChanged: _sourceReady ? _seek : null,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 6, right: 6),
+                child: Text(
+                  shown == null ? 'Nota de voz' : _clock(shown),
+                  style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return SizedBox(
-      width: widget.width,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 40,
-            height: 40,
-            child: _loading
-                ? Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: foreground,
-                    ),
-                  )
-                : IconButton(
-                    key: ChatAudioMessage.playKey,
-                    padding: EdgeInsets.zero,
-                    tooltip: _failed
-                        ? 'No se pudo cargar. Toca para reintentar.'
-                        : _isPlaying
-                            ? 'Pausar'
-                            : 'Reproducir',
-                    onPressed: _toggle,
-                    icon: Icon(
-                      _failed
-                          ? Icons.refresh_rounded
-                          : _isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                      color: foreground,
-                      size: 30,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
+      // Lo que dice necesita más línea que el reproductor.
+      width: (words?.length ?? 0) > 48
+          ? math.max(widget.width, 300)
+          : widget.width,
+      child: words == null
+          ? player
+          : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SliderTheme(
-                  data: SliderThemeData(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 6,
-                    ),
-                    overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: foreground,
-                    inactiveTrackColor: foreground.withValues(alpha: 0.3),
-                    thumbColor: foreground,
-                  ),
-                  child: Slider(
-                    value: progress,
-                    onChanged: _sourceReady ? _seek : null,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 6, right: 6),
-                  child: Text(
-                    shown == null ? 'Nota de voz' : _clock(shown),
-                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                  ),
+                player,
+                const SizedBox(height: 4),
+                _AudioWords(
+                  text: words,
+                  doubtful: widget.message.transcriptDoubtful,
+                  color: foreground,
+                  muted: muted,
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Lo que dice la nota, escrito: en el mesón se lee de un vistazo, sin
+/// ponerla a sonar delante de la gente. Una larga muestra el comienzo.
+class _AudioWords extends StatefulWidget {
+  const _AudioWords({
+    required this.text,
+    required this.doubtful,
+    required this.color,
+    required this.muted,
+  });
+
+  final String text;
+  final bool doubtful;
+  final Color color;
+  final Color muted;
+
+  @override
+  State<_AudioWords> createState() => _AudioWordsState();
+}
+
+class _AudioWordsState extends State<_AudioWords> {
+  static const int _long = 420;
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final long = widget.text.length > _long;
+    final touch = switch (theme.platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.text,
+            maxLines: long && !_open ? 8 : null,
+            overflow: long && !_open ? TextOverflow.ellipsis : null,
+            style: TextStyle(color: widget.color, fontSize: 14, height: 1.35),
           ),
+          if (widget.doubtful)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                'Puede tener errores',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: widget.muted,
+                ),
+              ),
+            ),
+          if (long)
+            InkWell(
+              onTap: () => setState(() => _open = !_open),
+              borderRadius: BorderRadius.circular(6),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: touch ? 48 : 28),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: Text(
+                    _open ? 'Ver menos' : 'Ver todo',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: widget.color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

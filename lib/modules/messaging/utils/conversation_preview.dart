@@ -1,5 +1,6 @@
 import '../../../shared/services/route_share_service.dart';
 import '../models/conversation.dart';
+import '../models/message.dart';
 import '../providers/chat_provider.dart';
 
 /// The last line of a conversation as every surface shows it: the inbox tile
@@ -21,6 +22,9 @@ String conversationPreviewLine(
     preview = title == null || title.isEmpty
         ? 'Página compartida del ERP'
         : 'Página compartida: $title';
+  } else if (isAudioMessage(conv.lastMessageType, metadata)) {
+    // Una nota de voz dice lo que se habló, no el nombre de su archivo.
+    preview = audioTranscript(metadata) ?? 'Nota de voz';
   } else {
     final content = conv.lastMessageContent?.trim() ?? '';
     final caption = metadata['caption']?.toString().trim() ?? '';
@@ -79,5 +83,6 @@ bool conversationLastMessageIsFromBusiness(
 const Set<String> _genericMediaTexts = {
   'Imagen enviada',
   'Imagen adjunta',
+  'Imagen recibida',
   'Foto',
 };

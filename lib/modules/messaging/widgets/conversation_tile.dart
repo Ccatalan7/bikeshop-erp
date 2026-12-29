@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/conversation.dart';
+import '../models/message.dart';
 import '../models/message_delivery_state.dart';
 import '../providers/chat_provider.dart';
 import '../utils/conversation_channel_presentation.dart';
@@ -660,6 +661,7 @@ class _ConversationTileState extends State<ConversationTile> {
     if (metadata['share_kind'] == 'route' || metadata['route'] != null) {
       return Icons.link;
     }
+    if (isAudioMessage(conv.lastMessageType, metadata)) return Icons.mic_none;
 
     return switch (conv.lastMessageType) {
       'image' => Icons.image_outlined,

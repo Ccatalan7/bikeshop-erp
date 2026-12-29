@@ -131,6 +131,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "si la compra siguiente se pagó por menos justo en eso. La nota de crédito del ERP se " +
   "hace sola, con su asiento; la formal la emite el proveedor, y cuando llega por correo " +
   "la reemplaza y recién ahí baja el IVA. En pantalla desde la versión 1.22.0.\n" +
+  "- Notas de voz de un cliente: a los pocos segundos lo que dijo sale escrito bajo la " +
+  "nota, en el chat, y también en la lista de chats, la campana y «Hoy». «Puede tener " +
+  "errores» avisa que se entendió a medias: conviene escucharla. Las que manda el taller " +
+  "no se escriben. Desde la versión 1.24.0.\n" +
   "- La cotización que manda un proveedor por su chat (la captura de su sistema) se lee " +
   "sola y se compara con lo que se le pidió. Arriba de su chat salen el total por " +
   "transferir y qué no aparece, qué viene en menor cantidad y qué subió; «Preguntar» deja " +

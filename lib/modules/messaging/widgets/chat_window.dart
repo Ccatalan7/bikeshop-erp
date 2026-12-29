@@ -7531,6 +7531,7 @@ class _ChatWindowState extends State<ChatWindow> {
         content == 'Archivo: $fileName' ||
         content == 'Documento recibido' ||
         content == 'Archivo recibido' ||
+        content == 'Audio recibido' ||
         content == _messageAttachmentUrl(message)) return null;
     return content;
   }
@@ -13023,6 +13024,7 @@ class _ChatWindowState extends State<ChatWindow> {
                 _messageAttachmentName(message, '')
             : message.type == 'file'
                 ? _messageFileCaption(message) ??
+                    message.transcript ??
                     _messageAttachmentName(message, '')
                 : message.content)
         .join('\n');
@@ -14095,7 +14097,8 @@ class _ChatWindowState extends State<ChatWindow> {
       return;
     }
     if (selected == 'copy') {
-      await Clipboard.setData(ClipboardData(text: msg.content));
+      await Clipboard.setData(
+          ClipboardData(text: msg.transcript ?? msg.content));
       return;
     }
     if (selected == _moreReactionsSentinel) {

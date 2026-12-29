@@ -3445,6 +3445,11 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-29 · **R-241: los audios de los clientes se transcribían y no los leía nadie.** El texto estaba a los cinco segundos, y
+  en el chat, la lista y «Hoy» seguía diciendo «Audio recibido». El contestador tampoco: el documento decía que sí, su instrucción
+  lo nombraba y el contexto no lo traía. → Lo que dijo queda en `metadata.transcript` del mensaje (`20261230020000`) y todos los
+  que leen un mensaje usan `message_said_internal`. Se vio leyendo por qué Claude dejaba preguntas al equipo: «audio sin
+  transcripción», con la transcripción hecha. La prueba miraba la función que sí lo traía, no la otra: ahora mira las dos.
 - 2026-12-29 · **R-240: anotar un gasto dejaba cuatro errores sin que nadie los viera.** Los repuestos comprados en otro local tienen
   su cuenta (5102) desde el 19 de septiembre y ninguno había caído en ella: el formulario partía en otra. Siete, $146.901, están
   corregidos con `save_expense_aggregate`; la caja y los montos no se movieron. Dos fletes que el ERP anotó solo se anotaron otra vez

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "a-voice-note-is-read",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "Las notas de voz de los clientes se leen",
+  "summary": "Lo que dice un audio aparece escrito bajo la nota a los pocos segundos. Antes el chat, la lista y «Hoy» decían «Audio recibido» y había que escucharlo.",
+  "items": [
+    "La lista de chats, la campana y «Hoy» muestran lo que dijo. «Copiar mensaje» copia esas palabras.",
+    "Con el taller cerrado, Claude responde lo que preguntaron hablando; antes decía que lo revisaba el equipo.",
+    "El asistente también encuentra lo que se dijo en un audio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/models/message.dart",
+      "sha256": "0af09c70fc2e83da725536d7c96becaef01c1bac6c0ed381a31e48ed72e8eb29"
+    },
+    {
+      "path": "lib/modules/messaging/utils/conversation_preview.dart",
+      "sha256": "71e50b6d565d09087c61052c6280770d5c7cc11563a9e23bd19eac18b3af144b"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_audio_message.dart",
+      "sha256": "1861edb758d1cbf7aaac817671d429c10ec55d4fdea1d9f9f0305734192d9847"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "1c8940d8fcfc5c409b5d60e8b481d53dee6be6d9936548b412a5bc33858f0e66"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_tile.dart",
+      "sha256": "474c7dceb8b77058579decd3aa2cf298c632445ee0c574cd3e817307ea44dbe7"
+    }
+  ]
+}

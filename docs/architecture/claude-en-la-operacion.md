@@ -300,12 +300,23 @@ ninguno se iba a ir solo. Desde ahí:
   hecho cuando salió uno de esa bici, después de prometerlo. Una pregunta, una
   foto o un informe aparte siguen. Uno que falló o espera en la cola no llegó.
 
-**Los audios del cliente se transcriben (20261218187000).** Cuando el audio de un
-cliente queda guardado, se transcribe una vez, y lo que dijo lo ven la lectura del
-chat, la revisión de lo pendiente y el contestador fuera de horario, marcado como
-automático. Una transcripción no autoriza sola un presupuesto, un precio ni nada
-irreversible. El interruptor es `company_settings.audio_transcripts_mode`, encendido
-desde el 2026-12-22.
+**Los audios del cliente se transcriben (20261218187000) y se leen donde se oyen
+(20261230020000).** Cuando el audio de un cliente queda guardado, se transcribe una vez;
+tarda entre 3 y 5 segundos. `message_transcripts` es la dueña y lo que dijo se proyecta en
+`metadata.transcript` del mensaje, que se vuelve a derivar en cada escritura: quien guarda
+el archivo escribe `metadata` entera con una copia vieja. Así llega al chat abierto, a la
+lista y a la copia del equipo sin otro aviso. Quien necesita lo que dijo un mensaje usa
+`message_said_internal(content, metadata)`, nunca `content` solo: lo hacen «Hoy», la
+pregunta que espera respuesta, el contestador, la cita de un acuerdo, la respuesta citada,
+la búsqueda del asistente y el freno de las reseñas a quien reclamó. Una transcripción no
+autoriza sola un presupuesto, un precio ni nada irreversible, y si el proveedor dudó se
+dice («Puede tener errores»). El interruptor es `company_settings.audio_transcripts_mode`,
+encendido desde el 2026-12-22.
+
+Corregido el 2026-12-29 (R-241): aquí decía que el contestador ya los leía. Su instrucción
+los nombraba y el contexto no los traía, así que a una pregunta hecha en audio respondía
+que la revisaba el equipo. Con los ocho casos reales vueltos a pasar, contesta dos, en
+cuatro ve que no hay nada que responder y deja dos al equipo diciendo qué preguntaron.
 
 Lo que falta para que esté al día sin gastar de más está en el registro de raíz
 (R-125): que el cierre lo pruebe un dato con referencia, no una hora.

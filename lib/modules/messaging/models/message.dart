@@ -1,3 +1,21 @@
+/// Lo que dijo una nota de voz, transcrito por la base a los pocos segundos
+/// de llegar (`metadata.transcript`, migración 20261230020000).
+String? audioTranscript(Map<String, dynamic> metadata) {
+  final heard = metadata['transcript'];
+  final text = heard is Map ? heard['text']?.toString().trim() : null;
+  return text == null || text.isEmpty ? null : text;
+}
+
+/// Un audio, venga como venga guardado: `type` dice «file» y el formato, el
+/// resto.
+bool isAudioMessage(String? type, Map<String, dynamic> metadata) =>
+    type == 'audio' ||
+    (metadata['content_type'] ?? metadata['contentType'])
+            ?.toString()
+            .toLowerCase()
+            .startsWith('audio/') ==
+        true;
+
 class Message {
   final String id;
   final String conversationId;
@@ -22,6 +40,15 @@ class Message {
     this.threadRootMessageId,
     this.isMe = false,
   });
+
+  /// Lo que dijo, si es una nota de voz que ya se transcribió.
+  String? get transcript => audioTranscript(metadata);
+
+  /// La transcripción puede tener palabras mal entendidas.
+  bool get transcriptDoubtful {
+    final heard = metadata['transcript'];
+    return heard is Map && heard['quality'] != null;
+  }
 
   bool get isThreadReply => threadRootMessageId != null;
   bool get isTopLevelMessage => threadRootMessageId == null;
