@@ -218,7 +218,8 @@ Google traían la misma cabecera. Igual se quitó, porque contradice lo que Goog
 documenta y no cuesta nada ([rendimiento](rendimiento.md#imágenes)); por sí sola
 no explica nada.
 
-**Lo que quedó** `[Repo]`:
+**Lo que quedó** `[Prod 2026-12-28]`, leído en vivo como Googlebot; ese día se
+le pidieron a Google diez páginas ([cuáles](../fuentes/consolas-google.md)):
 
 - **Una foto por página, dicha una vez** (`PageMeta.imageUrl`): sale en
   `og:image`, en `twitter:image` y como `primaryImageOfPage` del nodo de la

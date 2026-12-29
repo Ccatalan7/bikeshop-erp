@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-28 — publicación — [SEO técnico](paginas/seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28): lo de las fotos
+  y la página de 715IND, en vivo; diez páginas pedidas a Google entre las 21:50 y las 21:58 de Chile `[Prod 2026-12-28]`.
 - 2026-12-28 — corrección — [SEO técnico](paginas/seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28),
   [datos estructurados](paginas/datos-estructurados.md), [rendimiento](paginas/rendimiento.md#imágenes),
   [catálogo](paginas/catalogo-y-fichas.md#modelos-con-tallas-y-colores-2026-11-20) y la ficha de Google: por qué nuestros
