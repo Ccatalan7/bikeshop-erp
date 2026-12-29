@@ -30,6 +30,7 @@ void main() {
       String? jobBikeId,
       int? rang = 1,
       Object? failure,
+      PhoneTarget? to,
       bool still = false}) async {
     tester.view
       ..physicalSize = size
@@ -53,7 +54,7 @@ void main() {
             builder: (context) => Scaffold(
                 body: TextButton(
                     onPressed: () async {
-                      unawaited(desk.send(desk.target!,
+                      unawaited(desk.send(to ?? desk.target!,
                           bikeId: 'bici', jobBikeId: jobBikeId));
                       here = await showPhoneSent(context, desk);
                     },
@@ -135,6 +136,37 @@ void main() {
     expect(dialog, findsNothing);
     expect(here, isTrue);
     desk.bringBack();
+  });
+
+  // El iPhone que entra por la página y no activó los avisos (2026-12-29).
+  testWidgets(
+      'a un celular que no recibe notificaciones se le muestra el código',
+      (tester) async {
+    await send(tester,
+        rang: 0,
+        to: const PhoneTarget(
+            userId: 'otro',
+            name: 'Braulio',
+            device: 'iPhone',
+            mine: false,
+            rings: false,
+            linkId: 'vinculo'));
+    await settle(tester);
+    expect(find.text('Código QR'), findsOneWidget);
+    expect(find.text('iPhone'), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('La notificación no llegó'), findsNothing);
+    expect(find.text('Enviar de nuevo'), findsNothing,
+        reason: 'no hay notificación que repetir');
+    await captureFrame('celular-codigo-directo');
+
+    await server.move(desk.current!.id, 'open');
+    await hear(tester);
+    expect(find.text('Abierto en el celular'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    desk.close(saved: true);
   });
 
   testWidgets('sin saber nada por doce segundos, no llegó', (tester) async {

@@ -77,6 +77,16 @@
         var route = params.get('route');
         if (!route) return;
 
+        // An iPhone has no app: the ERP is this same page (2026-12-29).
+        var agent = navigator.userAgent || '';
+        if (/iPhone|iPad|iPod/.test(agent) ||
+            (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) {
+          if (route.charAt(0) === '/' && route.charAt(1) !== '/') {
+            window.location.replace(window.location.origin + route);
+          }
+          return;
+        }
+
         var title = params.get('title') || '';
         var appUrl = 'vinabike://app/open?route=' + encodeURIComponent(route) +
           '&title=' + encodeURIComponent(title);

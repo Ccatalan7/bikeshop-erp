@@ -12,13 +12,12 @@ class DeviceIdentity {
 
   static const _stored = 'device_installation_key';
 
-  /// Un teléfono o una tableta. Un computador no recibe tareas de otro.
-  static bool get isPhone =>
-      !kIsWeb &&
-      const [TargetPlatform.android, TargetPlatform.iOS]
-          .contains(defaultTargetPlatform);
+  /// Un teléfono o una tableta, con la app o con el ERP en su navegador: un iPhone
+  /// entra por la página. Un computador no recibe tareas de otro.
+  static bool get isPhone => const [TargetPlatform.android, TargetPlatform.iOS]
+      .contains(defaultTargetPlatform);
 
-  /// Sólo Android deja que una app se abra por sí misma.
+  /// Sólo Android deja que una app se abra por sí misma. Un navegador, nunca.
   static bool get opensByItself =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -37,8 +36,9 @@ class DeviceIdentity {
 
   /// Como está en sus ajustes: «Galaxy S23 Ultra», «Mac de Vicente».
   static Future<String> name() async {
-    if (kIsWeb) return 'Navegador';
     if (defaultTargetPlatform == TargetPlatform.iOS) return 'iPhone';
+    // Un navegador no dice qué aparato es.
+    if (kIsWeb) return isPhone ? 'Android' : 'Navegador';
     try {
       final name = defaultTargetPlatform == TargetPlatform.android
           ? await const MethodChannel('com.vinabike.erp/android_update')

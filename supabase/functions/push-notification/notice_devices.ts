@@ -26,6 +26,19 @@ export interface NoticeDevice {
   rings_until: string | null;
 }
 
+/**
+ * Un teléfono que sabe abrir una tarea que le pasan: con la app desde que
+ * escribe cómo se llama (20261222130000), o con la página del ERP, que dice su
+ * nombre sólo si es de un teléfono (20261230200000).
+ */
+export function isPhone(
+  device: Pick<NoticeDevice, "kind" | "device_type" | "device_name">,
+): boolean {
+  return device.device_name != null &&
+    (device.kind === "browser" ||
+      ["android", "ios"].includes(device.device_type ?? ""));
+}
+
 /** Lo que se usa del cliente de Supabase. */
 interface Database {
   rpc(

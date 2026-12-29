@@ -624,6 +624,10 @@ class _OnThePhone extends StatelessWidget {
               Icons.notifications_off_rounded,
               'La notificación no llegó'
             ),
+          PhoneRing.silent => (
+              Icons.qr_code_2_rounded,
+              'Por abrir en el celular'
+            ),
         },
       PhoneHandoffState.open => (
           Icons.photo_camera_rounded,

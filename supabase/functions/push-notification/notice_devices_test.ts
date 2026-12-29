@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   expiresIn,
+  isPhone,
   type NoticeDevice,
   noticeSeconds,
   ringBrowsers,
@@ -73,11 +74,27 @@ Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a 
       ),
       1,
     );
-    assertEquals(told.sort((a, b) => a.p_endpoint.localeCompare(b.p_endpoint)), [
-      { p_endpoint: "https://web.push.apple.com/2", p_status: 410 },
-      { p_endpoint: "https://web.push.apple.com/3", p_status: 201 },
-    ]);
+    assertEquals(
+      told.sort((a, b) => a.p_endpoint.localeCompare(b.p_endpoint)),
+      [
+        { p_endpoint: "https://web.push.apple.com/2", p_status: 410 },
+        { p_endpoint: "https://web.push.apple.com/3", p_status: 201 },
+      ],
+    );
   } finally {
     globalThis.fetch = original;
   }
+});
+
+Deno.test("un teléfono es el que dice cómo se llama, con la app o con la página", () => {
+  const app = (device_type: string | null, device_name: string | null) =>
+    isPhone({ kind: "app", device_type, device_name });
+  assertEquals(app("android", "Galaxy S23 Ultra"), true);
+  assertEquals(app("ios", "iPhone"), true);
+  // La versión que todavía no dice su nombre no sabe abrir una tarea.
+  assertEquals(app("android", null), false);
+  assertEquals(app("macos", "Mac del mesón"), false);
+  const page = (device_name: string | null) =>
+    isPhone({ kind: "browser", device_type: "web", device_name });
+  assertEquals([page("iPhone"), page(null)], [true, false]);
 });

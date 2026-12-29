@@ -89,7 +89,8 @@ el navegador `[Repo]`.
   tipo `product`;
 - 125 de `/shop/*` (la tienda anterior);
 - `/app/open` se reescribe a `web/app-open.html`, la página puente del enlace
-  compartido a la app.
+  compartido a la app. Un iPhone o un iPad, que entra al ERP por la página, va
+  directo a ella: ahí `vinabike://` es un error (2026-12-29).
 
 Una redirección 301 es la señal de canonical más fuerte que existe `[GSC]`;
 cambiar un slug sin alias rompe ese hilo.

@@ -1,5 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { buildPhoneHandoffPush, type PhoneHandoffRow } from "./phone_handoff_push.ts";
+import {
+  buildPhoneHandoffPush,
+  type PhoneHandoffRow,
+} from "./phone_handoff_push.ts";
 
 const now = new Date("2026-12-22T15:00:00Z");
 const row: PhoneHandoffRow = {
@@ -75,4 +78,16 @@ Deno.test("con un celular vinculado va a ése, y se abre sola sólo si lo acept�
   // Se desvinculó entre que se mandó y que salió: suena como siempre.
   const ended = { ...link, opens: true, ended_at: "2026-12-22T14:59:59Z" };
   assertEquals(buildPhoneHandoffPush({ ...row, link: ended }, now), free);
+});
+
+Deno.test("un celular vinculado desde su navegador suena por la persona", () => {
+  const link = {
+    phone_key: "safari",
+    opens: false,
+    ended_at: null,
+    in_browser: true,
+  };
+  const push = buildPhoneHandoffPush({ ...row, link }, now)!;
+  assertEquals([push.deviceKey, push.opens], [null, false]);
+  assertEquals(push.route, `/taller/bicicletas/celular/${row.id}`);
 });

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "id": "the-iphone-takes-the-photo",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Fotos desde el iPhone",
+  "summary": "Un iPhone usa el ERP por la página, y ahí «Seguir en el celular» no funcionaba: el código decía «Código vencido» y no se podía sacar la foto.",
+  "items": [
+    "El iPhone se vincula leyendo el código. Al ingresar una bici lo lee de nuevo, saca la foto y la ficha se llena en el computador.",
+    "En el iPhone «Fotografiar bici» abre la cámara; antes sólo ofrecía seguir en otro celular.",
+    "Al poner la clave se llega a lo que se había abierto, no a Inicio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "cae1b2b2304d266513043a71648cfeaf2fc71d9d2b4fd7bf3e5e90bc17968e58"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "b098d1bed62250860c3f1a275a4fc5cb9f2d8aafea7e030cd85bcb9881045383"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/phone_intake_page.dart",
+      "sha256": "a7f14f20650c9408e15068cb4e5cd7f3b6f51074b15ee8238d6f56e624974c77"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "eed0b9a49811c6af6e0b5d49bcbe11ea1f4cceeca6d70b92049b493b0f18aa21"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "400537375044f9550b1bde9c5bf163c774bcb9e089b2fe9757db7f86b520e358"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "e72b2385385e66e744d7310be053cb8c4c57b76cb73ff53e6d6cfe81d59d7c96"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_handoff_watch.dart",
+      "sha256": "cf6124701aff7bbf12102bdb3f2d1c9ac530040adf3a7dbf85f015452986f3e2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_sent_dialog.dart",
+      "sha256": "155eec78bdb31cba68aa2eb3ffbd272633e0f5c5a30f1f32bf67246b4a0ec7f1"
+    },
+    {
+      "path": "lib/modules/settings/pages/phone_link_accept_page.dart",
+      "sha256": "1915ff42f5c8843628c9f0af8890137c26cba34faf089c4e58a48aba5f3b0fc9"
+    },
+    {
+      "path": "lib/modules/settings/pages/phone_links_page.dart",
+      "sha256": "70fe857b236d9b1a43e2c8e2e6317f70a2f5165e0081eba09a8111de535d48ef"
+    },
+    {
+      "path": "lib/shared/services/device_identity.dart",
+      "sha256": "e526c91357725739374d00f0795d314a717a33e463d599e291cb7c79b83db8cc"
+    },
+    {
+      "path": "lib/shared/services/phone_links.dart",
+      "sha256": "6a755bac7f36ffbffc40c861ab43ae23c7c19db965529cb3d8c7e7d2ef24438e"
+    },
+    {
+      "path": "lib/shared/services/web_notices/web_notices.dart",
+      "sha256": "a74e24e09d4f5f8e0d18c8121c425a4258d53c35d0151b6e97e4ac0cab706a96"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "0e1d2f65339cf86a4b4fae218ec783d3794cb9e915ae7aba207b0bfb0b66e47e"
+    },
+    {
+      "path": "scripts/sync_seo_index.sh",
+      "sha256": "1407d67cc975ee50637b0891d7c8cfd026c8d6654ca5226202c6e3b02221e679"
+    }
+  ]
+}

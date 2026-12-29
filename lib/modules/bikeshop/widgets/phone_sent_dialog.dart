@@ -101,6 +101,7 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
       PhoneRing.sending => _Stage.sending,
       PhoneRing.sent => _Stage.sent,
       PhoneRing.lost => _Stage.lost,
+      PhoneRing.silent => _Stage.code,
     };
   }
 
@@ -108,8 +109,15 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
   Widget build(BuildContext context) {
     final phone = widget.phone, now = phone.current, stage = _stage;
     final device = phone.target?.label ?? 'Celular';
+    // A ese celular no le llega ninguna notificación: el código es el camino.
+    final silent = phone.target?.rings == false;
     final scan = stage == _Stage.code || stage == _Stage.lost;
     final (title, icon, detail) = switch (stage) {
+      _Stage.sending when silent => (
+          'Código QR',
+          Icons.smartphone_rounded,
+          device
+        ),
       _Stage.sending => ('Enviando notificación', null, device),
       _Stage.sent => ('Notificación enviada', Icons.smartphone_rounded, device),
       _Stage.opened => (
@@ -132,6 +140,8 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
           child: _ReviewScreen()),
       _Stage.opened =>
         const PhoneFrame(key: ValueKey('opened'), child: _CameraScreen()),
+      _Stage.sending when silent => const SizedBox.square(
+          dimension: 300, child: Center(child: CircularProgressIndicator())),
       _ when scan =>
         _Scan(key: const ValueKey('scan'), handoff: now!, title: now.title),
       _ => _Ringing(
@@ -164,7 +174,9 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
       icon: icon,
       detail: detail,
       picture: picture,
-      actions: stage == _Stage.opened ? const [] : [again, other],
+      actions: stage == _Stage.opened
+          ? const []
+          : [if (!silent || stage == _Stage.failed) again, other],
       onClose: stage == _Stage.opened ? null : _leave,
     );
   }

@@ -58,6 +58,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "«Activar» → «Permitir», o Configuración → Notificaciones → «Avisos con el ERP " +
   "cerrado», y llega «Avisos activados». Si dice «Bloqueados», se permiten en los " +
   "ajustes del iPhone.\n" +
+  "- Foto de una bici con un iPhone: el ERP va por la página, sin instalar nada. La " +
+  "primera vez, en el computador, Configuración → Celulares vinculados → «Vincular " +
+  "celular»; el iPhone lee el código con su cámara, se entra con la cuenta de cada " +
+  "uno y se toca «Vincular». Después, al ingresar una bici, «Seguir en el celular» " +
+  "muestra un código: se lee, se toca «Fotografiar bici» y la ficha se llena en el " +
+  "computador. Con los avisos activados suena en vez de mostrar el código. También se " +
+  "puede ingresar la bici entera en el iPhone. Desde la versión 1.24.0.\n" +
   "- Reseñas de Google: la ficha del cliente dice «Reseña» junto a sus visitas " +
   "(estrellas y fecha, «Pedida 18 dic» o «Sin pedir») y debajo lo que escribió; la " +
   "lista de Clientes tiene «Con reseña». El ERP reconoce de quién es por el nombre y " +

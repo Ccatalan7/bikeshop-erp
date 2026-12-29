@@ -12,7 +12,7 @@
     "ios"
   ],
   "module": "general",
-  "title": "El presupuesto de compra sale del historial",
+  "title": "Presupuesto de compra del historial",
   "summary": "Cada mes se puede comprar la parte de lo que entra que el taller siempre ha comprado, menos lo ya comprado y lo pedido. Antes salía del saldo de banco y caja, por semana, y daba mucho más.",
   "items": [
     "Cada pedido dice si cabe en lo que queda del mes; pasarse avisa y no impide pedir. En Disponible está lo comprado cada mes contra su presupuesto."

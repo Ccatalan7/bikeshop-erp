@@ -117,7 +117,9 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
       unawaited(dismissPhoneHandoffNotification(
           bikeId: _phone.current!.bikeId, route: _phone.current!.route));
       if (_phone.current!.isReview) return _goOn();
-      if (_intake.photo == null) await _photograph();
+      // En el navegador la cámara espera el toque de la persona, en la tarjeta.
+      final alone = widget.camera != null || BikeGuidedCameraPage.opensAlone;
+      if (_intake.photo == null && alone) await _photograph();
     } on Object catch (error) {
       debugPrint('No se abrió lo que mandó el computador: $error');
       if (!mounted) return;
@@ -300,6 +302,7 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
               ),
             BikeIntakeCard(
               session: _intake,
+              roomy: true,
               form: _facts,
               enabled: !waiting,
               onConfirm: _confirm,

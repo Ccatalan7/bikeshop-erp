@@ -36,6 +36,9 @@ class WebNoticesServer {
         'p_auth': address.auth,
         'p_origin': origin,
         'p_device_key': await DeviceIdentity.key(),
+        // Sólo un teléfono lo dice: a un computador no se le pasan tareas.
+        'p_phone_name':
+            DeviceIdentity.isPhone ? await DeviceIdentity.name() : null,
       });
 
   /// Le manda el primero, «Avisos activados».

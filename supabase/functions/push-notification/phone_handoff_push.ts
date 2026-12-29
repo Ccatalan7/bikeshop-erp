@@ -23,12 +23,18 @@ export interface PhoneHandoffRow {
     phone_key: string | null;
     opens: boolean;
     ended_at: string | null;
+    /** Linked from the phone's browser, without the app (20261230200000). */
+    in_browser?: boolean;
   } | null;
 }
 
 /** A push for one phone. */
 export interface PhoneHandoffPush extends NoticePush {
-  /** Only that installation of the app. Null rings every phone of the person. */
+  /**
+   * Only that installation of the app. Null rings every phone of the person: an
+   * iPhone keeps Safari, where a code opens, apart from the Home Screen page,
+   * where notices arrive, so a browser link is of the person and not the device.
+   */
   deviceKey: string | null;
   /**
    * That phone agreed to open it by itself: Android gets data only, and the app
@@ -77,7 +83,7 @@ export function buildPhoneHandoffPush(
     body,
     route,
     tag,
-    deviceKey: link?.phone_key ?? null,
+    deviceKey: link?.in_browser ? null : link?.phone_key ?? null,
     opens,
     data: {
       kind: "phone_handoff",

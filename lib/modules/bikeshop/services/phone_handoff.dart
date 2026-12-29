@@ -24,6 +24,7 @@ class PhoneTarget {
       this.device,
       required this.mine,
       this.away = false,
+      this.rings = true,
       this.linkId});
 
   factory PhoneTarget.fromJson(Map json) => PhoneTarget(
@@ -41,11 +42,15 @@ class PhoneTarget {
           name: link.personName ?? 'Equipo',
           device: link.phoneName,
           mine: false,
+          rings: link.rings,
           linkId: link.id);
 
   final String userId, name;
   final String? device, linkId;
   final bool mine, away;
+
+  /// Le llega la notificación. Si no, la tarea se abre con el código QR.
+  final bool rings;
 
   String get id => linkId ?? userId;
 
@@ -75,8 +80,9 @@ enum PhoneHandoffState {
   bool get over => this == done || this == back;
 }
 
-/// Cómo le fue a la notificación que salió hacia el teléfono.
-enum PhoneRing { sending, sent, lost }
+/// Cómo le fue a la notificación que salió hacia el teléfono. A uno que no las
+/// recibe ([silent]) no le llega ninguna: lee el código.
+enum PhoneRing { sending, sent, lost, silent }
 
 /// Una tarea que pasó del computador al teléfono (`phone_handoffs`,
 /// 20261222130000).
@@ -309,6 +315,7 @@ class PhoneHandoffSession extends ChangeNotifier {
 
   PhoneRing get ring {
     if (problem != null) return PhoneRing.lost;
+    if (target?.rings == false) return PhoneRing.silent;
     final now = current;
     if (sending || now == null) return PhoneRing.sending;
     if (now.rang case final phones?) {

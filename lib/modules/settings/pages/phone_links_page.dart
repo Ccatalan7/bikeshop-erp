@@ -256,7 +256,7 @@ class _PhoneLinksPageState extends State<PhoneLinksPage> {
                     : _text(
                         theme,
                         '${link.personName ?? 'Equipo'} · '
-                        '${link.opens ? 'Apertura automática' : 'Notificación'}')),
+                        '${!link.rings ? 'Código QR' : link.opens ? 'Apertura automática' : 'Notificación'}')),
           ),
           const SizedBox(width: 12),
           _end(link),

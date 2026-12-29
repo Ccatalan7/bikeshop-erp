@@ -103,6 +103,15 @@ select is((select told_status from public.web_push_devices), 201, 'queda lo que 
 select public.web_push_told_v1('https://fcm.googleapis.com/fcm/send/cuatro', 410);
 select is((select count(*) from public.web_push_devices), 0::bigint, 'una dirección que ya no existe se borra');
 
+-- De un teléfono se sabe cómo se llama; de un computador, no (20261230200000).
+select pg_temp.as_person(12, format('select public.save_web_push_device_v1(%L, %L, %L, %L, %L, %L)', 'https://web.push.apple.com/cinco',
+  pg_temp.key(12), rpad('a', 22, 'a'), 'https://erp.example', pg_temp.id(73), ' iPhone '));
+select pg_temp.as_person(12, pg_temp.saves(12, 'https://fcm.googleapis.com/fcm/send/seis', 74));
+select is((select string_agg(coalesce(device_name, 'computador'), ', ' order by device_name)
+             from public.notice_devices_v1(pg_temp.id(1), array[pg_temp.id(12)]) where kind = 'browser'),
+  'iPhone, computador', 'quien hace sonar sabe cuál es un teléfono');
+delete from public.web_push_devices;
+
 -- La firma nace una vez.
 select is(public.web_push_identity_create_v1(pg_temp.key(1), 'privada-uno') ->> 'publicKey', pg_temp.key(1), 'la firma nace');
 select is(public.web_push_identity_create_v1(pg_temp.key(2), 'privada-dos'),

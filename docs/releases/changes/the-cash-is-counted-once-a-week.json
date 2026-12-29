@@ -12,7 +12,7 @@
     "ios"
   ],
   "module": "general",
-  "title": "La caja se cuenta una vez por semana",
+  "title": "La caja, una vez por semana",
   "summary": "«Hoy» la pedía todos los días al cerrar y el aviso del cierre repetía «la caja sin contar» cada noche.",
   "items": [
     "A los siete días del último conteo sale desde la mañana, con los días que lleva, hasta que se cuenta. Contarla antes siempre se puede."

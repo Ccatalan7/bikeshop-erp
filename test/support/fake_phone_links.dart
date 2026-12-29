@@ -32,7 +32,8 @@ class FakePhoneLinks implements PhoneLinksGateway {
           String? key,
           bool opens = true,
           String? person = 'ella',
-          String? personName = 'Camila'}) =>
+          String? personName = 'Camila',
+          bool rings = true}) =>
       put(PhoneLink(
           id: id,
           computerName: computer,
@@ -41,7 +42,8 @@ class FakePhoneLinks implements PhoneLinksGateway {
           opens: opens,
           linkedAt: DateTime.utc(2026, 12, 22, 12),
           person: person,
-          personName: personName));
+          personName: personName,
+          rings: rings));
 
   @override
   Future<List<PhoneLink>> of(String device) async {

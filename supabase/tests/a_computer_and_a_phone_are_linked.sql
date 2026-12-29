@@ -77,7 +77,7 @@ select is(public.phone_link_accept_v1((select first from made), pg_temp.id(72), 
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(71), 'Mac'), '{"error":"same_device"}', 'un aparato no se vincula consigo mismo');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(72), ' Galaxy S23 Ultra ', true) - 'id' - 'linkedAt',
   jsonb_build_object('computerKey', pg_temp.id(71), 'computerName', 'Mac del mesón', 'phoneKey', pg_temp.id(72),
-                     'phoneName', 'Galaxy S23 Ultra', 'opens', true, 'person', pg_temp.id(12), 'personName', 'persona12'), 'quedan vinculados');
+                     'phoneName', 'Galaxy S23 Ultra', 'opens', true, 'person', pg_temp.id(12), 'personName', 'persona12', 'rings', true), 'quedan vinculados');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(72), 'x') ->> 'phoneName', 'Galaxy S23 Ultra', 'leerlo dos veces no cambia nada');
 select is(public.phone_link_accept_v1((select code from made), pg_temp.id(73), 'Tablet'), '{"error":"code_expired"}', 'un código es para un solo celular');
 
@@ -146,6 +146,43 @@ select is(pg_temp.waits(73), null, 'una abierta ya no espera');
 update public.phone_handoffs set state = 'sent', created_at = now() - interval '11 minutes' where id = pg_temp.id(85);
 select is(pg_temp.waits(73), null, 'a los diez minutos ya nadie la espera');
 rollback to savepoint espera;
+
+-- ---------------------------------------------------------------------------
+-- Un celular que usa el ERP desde su navegador (20261230200000)
+-- ---------------------------------------------------------------------------
+savepoint navegador;
+create function pg_temp.offered(p_person integer) returns text language sql as $$
+  select phone ->> 'device' from jsonb_array_elements(public.phone_handoff_targets_v2()) phone where phone ->> 'userId' = pg_temp.id(p_person)::text
+$$;
+select pg_temp.as_person(11);
+create temporary table browser as select (public.phone_link_offer_v1(pg_temp.id(71), 'Mac del mesón') ->> 'id')::uuid as code;
+select pg_temp.as_person(13);
+select is(public.phone_link_accept_v1((select code from browser), pg_temp.id(74), 'iPhone', true, true) - 'id' - 'linkedAt',
+  jsonb_build_object('computerKey', pg_temp.id(71), 'computerName', 'Mac del mesón', 'phoneKey', pg_temp.id(74), 'phoneName', 'iPhone',
+                     'opens', false, 'person', pg_temp.id(13), 'personName', 'persona13', 'rings', false),
+  'un iPhone se vincula desde su navegador: es de quien lo vinculó, y no se abre solo');
+select pg_temp.as_person(11);
+select is(pg_temp.offered(13), null, 'sin avisos no está entre los que suenan');
+select is(public.phone_handoff_start_v2(pg_temp.id(87), p_bike_id => pg_temp.id(31), p_link_id => (select code from browser)) ->> 'toUser',
+  pg_temp.id(13)::text, 'pero se le manda igual: lo abre con el código');
+select pg_temp.as_person(13);
+select is(right(public.phone_handoff_waiting_v1(pg_temp.id(79)) ->> 'id', 2), '87', 'y al abrir el ERP lo encuentra, en Safari o en la pantalla de inicio');
+select pg_temp.as_person(12);
+select is(public.phone_handoff_waiting_v1(pg_temp.id(72)), null, 'otra persona no');
+insert into public.web_push_devices (endpoint, tenant_id, user_id, p256dh, auth, origin, device_key, phone_name)
+values ('https://web.push.apple.com/trece', pg_temp.id(1), pg_temp.id(13), 'B' || rpad('x', 86, 'x'), rpad('a', 22, 'a'), 'https://erp.example', pg_temp.id(79), 'iPhone');
+select pg_temp.as_person(11);
+select is((select link ->> 'rings' from jsonb_array_elements(public.phone_links_v1(pg_temp.id(71))) link where link ->> 'phoneName' = 'iPhone'), 'true',
+  'con los avisos activados en la pantalla de inicio le suena');
+select is(pg_temp.offered(13), 'iPhone', 'y se le puede mandar sin vincularlo');
+update public.web_push_devices set phone_name = null where endpoint = 'https://web.push.apple.com/trece';
+select is(pg_temp.offered(13), null, 'el navegador de un computador no se ofrece como celular');
+set local session_replication_role = replica;
+update public.user_profiles set is_active = false where user_id = pg_temp.id(13);
+set local session_replication_role = origin;
+select is(public.phone_handoff_start_v2(pg_temp.id(88), p_bike_id => pg_temp.id(31), p_link_id => (select code from browser)), '{"error":"no_phone"}',
+  'a quien ya no trabaja aquí, nada');
+rollback to savepoint navegador;
 
 -- Otra persona entra en ese celular: el vínculo es del aparato.
 update public.user_fcm_tokens set updated_at = now() - interval '1 hour' where device_key = pg_temp.id(72);

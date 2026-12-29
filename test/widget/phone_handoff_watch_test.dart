@@ -7,6 +7,7 @@ import 'package:vinabike_erp/modules/bikeshop/pages/phone_intake_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/phone_handoff_watch.dart';
+import 'package:vinabike_erp/shared/services/phone_links.dart';
 
 import '../support/fake_bike_intake.dart';
 import '../support/fake_phone_handoff.dart';
@@ -100,6 +101,28 @@ void main() {
     await leaveAndComeBack(tester);
     expect(opened, [task.route]);
   });
+
+  testWidgets('recién vinculado espera lo que el computador le está mandando',
+      (tester) async {
+    phoneJustLinked.value = null;
+    await openApp(tester);
+    phoneJustLinked.value = 'vinculo';
+    await tester.pump(const Duration(seconds: 3));
+    expect(opened, isEmpty);
+    final task = await send('gt');
+    await tester.pump(const Duration(seconds: 2));
+    expect(opened, [task.route]);
+    final asked = server.asked;
+    await tester.pump(const Duration(minutes: 1));
+    expect(server.asked, asked, reason: 'ya la encontró');
+
+    // Nadie mandó nada: deja de preguntar.
+    await server.move(task.id, 'done');
+    phoneJustLinked.value = 'otro';
+    await tester.pump(const Duration(minutes: 1));
+    expect(server.asked, lessThanOrEqualTo(asked + 10));
+    expect(opened, [task.route]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('un computador no pregunta', (tester) async {
     await send('gt');

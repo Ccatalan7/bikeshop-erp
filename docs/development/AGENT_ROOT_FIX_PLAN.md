@@ -3455,6 +3455,13 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-29 · **R-285: el iPhone no podía sacarle la foto a la bici.** El 26 de diciembre el taller empezó a usar el ERP en un iPhone,
+  por la página, y «Seguir en el celular» seguía hecho para la app. Eran cuatro cortes en fila, y arreglar el primero dejaba a la
+  persona en el siguiente: el código abría `vinabike://`, la página decía «Código vencido», el vínculo no tenía a dónde mandar y
+  poner la clave llevaba a Inicio. Quien lo intentó le preguntó al asistente, siguió los pasos y no pudo; dos bicis entraron sin
+  foto. → `20261230200000` y `DeviceIdentity.isPhone` ([contrato](../architecture/bike-photo-intake-contract.md)). Salió de mirar el
+  día del taller contra lo que el ERP anotó: un vínculo pedido dos veces y nunca aceptado. **Cuando entra un aparato nuevo se recorre
+  con él cada función que nombra un aparato**, no sólo si la página abre.
 - 2026-12-29 · **R-254: cuánto comprar salía del saldo y no de lo que el taller compra.** El dueño: «los datos del balance general no
   son fiables… tienes que basarte en el registro histórico de compras y qué porcentaje representan estas del ingreso total mes a
   mes». La cifra de «Disponible», de los pedidos y del asistente era lo más que se podía gastar por semana sin quedar bajo una semana

@@ -50,9 +50,10 @@ void main() {
   });
 
   Future<void> show(WidgetTester tester, Widget page,
-      {bool phone = false, Brightness brightness = Brightness.light}) async {
-    debugDefaultTargetPlatformOverride =
-        phone ? TargetPlatform.android : TargetPlatform.macOS;
+      {bool phone = false,
+      TargetPlatform on = TargetPlatform.android,
+      Brightness brightness = Brightness.light}) async {
+    debugDefaultTargetPlatformOverride = phone ? on : TargetPlatform.macOS;
     tester.view
       ..physicalSize = phone ? const Size(412, 892) : const Size(1200, 760)
       ..devicePixelRatio = 1;
@@ -252,6 +253,26 @@ void main() {
       await tester.tap(key('phone-link-opens'));
       await hear(tester);
       expect(links.changes, ['sola codigo-1 false']);
+      await finish(tester);
+    });
+
+    // Un iPhone entra por la página, sin la app (2026-12-29).
+    testWidgets('un iPhone se vincula, y lo que venía en camino se busca',
+        (tester) async {
+      await links.offer('mac', 'iMac del taller');
+      await show(tester, const PhoneLinkAcceptPage(linkId: 'codigo-1'),
+          phone: true, on: TargetPlatform.iOS);
+      expect(find.text('Código vencido'), findsNothing);
+      expect(find.text('iPhone'), findsOneWidget);
+      expect(key('phone-link-opens'), findsNothing,
+          reason: 'sólo Android abre una app sola');
+      await captureFrame('aceptar-vinculo-iphone');
+      phoneJustLinked.value = null;
+      await tester.tap(key('phone-link-accept'));
+      await hear(tester);
+      expect(find.text('Vinculado'), findsOneWidget);
+      expect(links.rows['codigo-1']!.opens, isFalse);
+      expect(phoneJustLinked.value, 'codigo-1');
       await finish(tester);
     });
 

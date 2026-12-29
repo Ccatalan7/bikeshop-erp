@@ -69,6 +69,7 @@ class _PhoneLinkAcceptPageState extends State<PhoneLinkAcceptPage> {
         _link = link;
         _stage = _Stage.linked;
       });
+      phoneJustLinked.value = link.id;
     } on StateError catch (error) {
       debugPrint('No se vinculó: $error');
       if (mounted) setState(() => _stage = _Stage.expired);

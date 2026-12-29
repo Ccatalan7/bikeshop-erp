@@ -374,6 +374,35 @@ dice «Falta guardar en el computador».
   se queda con el celular que sigue con una bici, le contesta cuando el trabajo se guarda
   y lo suelta si el ingreso se deja.
 
+### Desde el navegador del celular
+
+Un iPhone entra al ERP por la página web, sin la app (dueño, 2026-12-26). «Seguir en el celular»
+sólo conocía la app: el código abría `vinabike://`, que en un iPhone es un error; si la página
+llegaba a abrirse decía «Código vencido»; con el vínculo puesto no había a dónde mandar la tarea; y
+quien tenía que poner su clave terminaba en Inicio, no en la bici. El 2026-12-29 dos bicis entraron
+sin foto por eso. Desde ese día (20261230200000):
+
+- **Un celular es un celular con la app o en su navegador** (`DeviceIdentity.isPhone`). El
+  computador es el único al que no se le pasan tareas.
+- **La cámara es la del teléfono** (`BikeIntakeSession.shoot`): en el navegador no hay cuadros que
+  mirar para guiar. `BikeGuidedCameraPage.open` elige cuál; quien la abre no lo distingue. Un
+  navegador sólo la muestra en respuesta a un toque: por eso ahí ninguna pantalla la abre sola
+  (`opensAlone`) y la página del celular espera en «Fotografiar bici».
+- **El código abre la página directo** en un iPhone o un iPad (`web/app-open.html`,
+  `web/index.html` y su copia en `scripts/sync_seo_index.sh`); en los demás sigue probando la app.
+- **Poner la clave vuelve a lo que se había abierto** (`WorkspaceManager`), una sola vez.
+- **Un vínculo de navegador es de la persona, no del aparato** (`phone_links.in_browser`). Un iPhone
+  guarda aparte lo de Safari, donde abre un código leído con la cámara, y lo de la página de la
+  pantalla de inicio, donde llegan los avisos: son dos números de aparato distintos.
+- **Si no recibe avisos, el computador muestra el código al tiro** (`rings`), sin decir que algo no
+  llegó. Con «Recibir avisos» activado en la página de la pantalla de inicio suena como cualquiera, y
+  su dueño aparece entre los celulares aunque nadie lo haya vinculado (`web_push_devices.phone_name`).
+- **Recién vinculado, la página pregunta por la tarea durante veinte segundos** (`phoneJustLinked`):
+  quien vincula lo hace para seguir ahí.
+
+Probado el 2026-12-29 en Chrome haciéndose pasar por un iPhone, con una foto de 12 MP girada como las
+suyas: sale derecha y se prepara en unos 2 segundos. Safari no se ha probado con las manos.
+
 ### Vincular un celular
 
 El dueño (2026-12-22): «que al apretar pasarlo al celular, me abra solo la aplicación…
@@ -417,8 +446,8 @@ que después esas vinculaciones uno las pueda administrar en settings».
 |---|---|---|
 | `phone_link_offer_v1(computador, nombre)` | el computador | Un código nuevo. Dura diez minutos y bota el anterior que nadie leyó |
 | `phone_link_v1(id)` | los dos | El código, o el vínculo que ya es |
-| `phone_link_accept_v1(id, celular, nombre, si se abre sola)` | el celular | Los vincula. Leerlo dos veces no cambia nada; los mismos dos aparatos quedan una sola vez |
-| `phone_links_v1(aparato)` | los dos | Los suyos, con quién usa hoy cada celular. Sin nadie, no se le puede mandar |
+| `phone_link_accept_v1(id, celular, nombre, si se abre sola, si es un navegador)` | el celular | Los vincula. Leerlo dos veces no cambia nada; los mismos dos aparatos quedan una sola vez |
+| `phone_links_v1(aparato)` | los dos | Los suyos, con quién usa hoy cada celular y si le suena (`rings`). Sin nadie, no se le puede mandar |
 | `phone_link_change_v1(id, si se abre sola, desvincular)` | los dos | |
 | `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
 | `phone_handoff_start_v2(id, a quién, bici, cliente, si se puede revisar, bici del trabajo, vínculo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico. Con un vínculo, sólo a ese aparato. La `v1` es de las versiones que no saben de vínculos |

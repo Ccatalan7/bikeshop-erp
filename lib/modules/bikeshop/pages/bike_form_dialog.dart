@@ -659,7 +659,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         widget.startPhoto &&
         !_photoStarted &&
         BikeCameraSwitch.instance.on &&
-        BikeGuidedCameraPage.supported) {
+        BikeGuidedCameraPage.opensAlone) {
       _photoStarted = true;
       unawaited(_photographBike());
     }

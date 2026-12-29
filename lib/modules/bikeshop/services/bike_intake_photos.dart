@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show ImageProvider, NetworkImage;
 import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -267,6 +268,15 @@ class BikeIntakeSession extends ChangeNotifier {
     final choose = debugPick;
     if (choose != null) return choose();
     return (await ImageService.pickImage())?.bytes;
+  }
+
+  /// Una foto recién sacada con la cámara del teléfono, entera: achicarla pierde
+  /// las letras de las piezas.
+  static Future<Uint8List?> shoot() async {
+    final choose = debugPick;
+    if (choose != null) return choose();
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+    return photo?.readAsBytes();
   }
 
   final BikeIntakeGateway gateway;

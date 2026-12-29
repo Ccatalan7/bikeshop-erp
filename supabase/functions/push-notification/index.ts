@@ -101,6 +101,7 @@ import type {
 import { newPushIdentity } from "./browser_push.ts";
 import {
   expiresIn,
+  isPhone,
   type NoticeDevice,
   noticeDevices,
   noticeSeconds,
@@ -1490,7 +1491,7 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   const { data, error } = await supabase
     .from("phone_handoffs")
     .select(
-      "id, tenant_id, to_user, kind, bike_id, job_bike_id, state, created_at, customer:customers(name), link:phone_links(phone_key, opens, ended_at)",
+      "id, tenant_id, to_user, kind, bike_id, job_bike_id, state, created_at, customer:customers(name), link:phone_links(phone_key, opens, ended_at, in_browser)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -1745,9 +1746,7 @@ async function deliverStaffAlert(
     roles?: string[];
     recipientIds?: string[];
     /**
-     * Only the phones in a pocket, and only with an app that can open a task
-     * passed to it: that version is the one that writes its phone's name
-     * (20261222130000). A computer already shows it.
+     * Only the phones in a pocket (`isPhone`). A computer already shows it.
      */
     phonesOnly?: boolean;
     /** Only this installation of the app, at its newest address (20261222200000). */
@@ -1798,10 +1797,7 @@ async function deliverStaffAlert(
     return jsonResponse({ error: "Could not resolve devices" }, 500);
   }
   if (context.phonesOnly) {
-    devices = devices.filter((device) =>
-      device.kind === "app" && device.device_name != null &&
-      ["android", "ios"].includes(device.device_type ?? "")
-    );
+    devices = devices.filter(isPhone);
   }
   if (context.deviceKey) {
     devices = devices

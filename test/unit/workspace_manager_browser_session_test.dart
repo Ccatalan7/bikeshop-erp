@@ -213,6 +213,31 @@ void main() {
     expect(restored.activeWorkspace?.currentRoute, '/dashboard');
   });
 
+  test('quien abrió un enlace sin haber entrado llega a esa página al entrar',
+      () async {
+    const bike =
+        '/taller/bicicletas/celular/b1e40000-0000-4000-8000-000000000087';
+    final manager = WorkspaceManager(
+        initialBrowserUrl: 'https://erp.example$bike', inBrowser: true);
+    await manager.setSessionIdentity('staff-iphone');
+    expect(manager.activeWorkspace?.currentRoute, bike);
+
+    // Una vez: la cuenta que entra después parte en Inicio.
+    await manager.setSessionIdentity(null);
+    expect(manager.activeWorkspace?.currentRoute, '/dashboard');
+    await manager.setSessionIdentity('staff-otra');
+    expect(manager.activeWorkspace?.currentRoute, '/dashboard');
+
+    // Con la sesión abierta el enlace ya se usó al partir.
+    final known = WorkspaceManager(
+        initialBrowserUrl: 'https://erp.example$bike',
+        sessionIdentity: 'staff-iphone',
+        inBrowser: true);
+    expect(known.activeWorkspace?.currentRoute, bike);
+    await known.setSessionIdentity('staff-otra');
+    expect(known.activeWorkspace?.currentRoute, '/dashboard');
+  });
+
   test('rapid ERP user changes are applied in request order', () async {
     final manager = WorkspaceManager(sessionIdentity: 'staff-start');
     await manager.browserSessionReady;

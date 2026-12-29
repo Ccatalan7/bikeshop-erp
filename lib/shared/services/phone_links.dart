@@ -23,6 +23,7 @@ class PhoneLink {
     this.linkedAt,
     this.person,
     this.personName,
+    this.rings = true,
   });
 
   factory PhoneLink.fromJson(Map json) => PhoneLink(
@@ -33,7 +34,8 @@ class PhoneLink {
       opens: json['opens'] == true,
       linkedAt: DateTime.tryParse(json['linkedAt'] as String? ?? ''),
       person: json['person'] as String?,
-      personName: json['personName'] as String?);
+      personName: json['personName'] as String?,
+      rings: json['rings'] != false);
 
   final String id, computerName;
 
@@ -48,8 +50,16 @@ class PhoneLink {
   final String? person;
   final String? personName;
 
+  /// Le llega la notificación. A un iPhone que entra por la página sólo si activó los
+  /// avisos: si no, la tarea se abre leyendo su código (20261230200000).
+  final bool rings;
+
   bool get linked => linkedAt != null;
 }
+
+/// Este celular acaba de vincularse: lo que el computador estaba por mandarle viene en
+/// camino (`PhoneHandoffWatch`).
+final phoneJustLinked = ValueNotifier<String?>(null);
 
 abstract class PhoneLinksGateway {
   /// Los celulares de un computador, o los computadores de un celular.
@@ -100,8 +110,13 @@ class SupabasePhoneLinks implements PhoneLinksGateway {
   @override
   Future<PhoneLink> accept(String id,
           {required String phone, required String name, required bool opens}) =>
-      _call('phone_link_accept_v1',
-          {'p_id': id, 'p_phone': phone, 'p_name': name, 'p_opens': opens});
+      _call('phone_link_accept_v1', {
+        'p_id': id,
+        'p_phone': phone,
+        'p_name': name,
+        'p_opens': opens,
+        'p_browser': kIsWeb,
+      });
 
   @override
   Future<void> change(String id, {bool? opens, bool end = false}) => _call(

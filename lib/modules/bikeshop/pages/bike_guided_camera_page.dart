@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../shared/services/device_identity.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../services/bike_camera.dart';
 import '../services/bike_close_up.dart';
@@ -35,17 +36,29 @@ class BikeGuidedCameraPage extends StatefulWidget {
   /// Pregunta si en un acercamiento está la pieza.
   final PartLook look;
 
-  /// Si este equipo puede guiar. En el computador se elige un archivo.
-  static bool get supported => DeviceBikeCamera.supported;
+  /// Si este equipo saca la foto él mismo: un teléfono, con la app o desde su
+  /// navegador. En un computador la saca el celular.
+  static bool get supported => DeviceIdentity.isPhone;
 
+  /// Si se puede abrir sin que la persona la toque. Un navegador sólo muestra la
+  /// cámara en respuesta directa a un toque.
+  static bool get opensAlone => DeviceBikeCamera.supported;
+
+  /// En el navegador del teléfono no hay cuadros que mirar para guiar: abre la
+  /// cámara de siempre, y con esa foto se sigue igual.
   static Future<BikeCapture?> open(BuildContext context,
-          {BikeCamera? camera}) =>
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<BikeCapture>(
-          fullscreenDialog: true,
-          builder: (_) => BikeGuidedCameraPage(camera: camera),
-        ),
-      );
+      {BikeCamera? camera}) async {
+    if (camera == null && !DeviceBikeCamera.supported) {
+      final photo = await BikeIntakeSession.shoot();
+      return photo == null ? null : BikeCapture.single(photo);
+    }
+    return Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<BikeCapture>(
+        fullscreenDialog: true,
+        builder: (_) => BikeGuidedCameraPage(camera: camera),
+      ),
+    );
+  }
 
   @override
   State<BikeGuidedCameraPage> createState() => _BikeGuidedCameraPageState();

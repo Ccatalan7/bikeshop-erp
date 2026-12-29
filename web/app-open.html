@@ -26,9 +26,15 @@
           window.vinabikeHandoff = null;
           return;
         }
+        var agent = navigator.userAgent || '';
         window.vinabikeHandoff = {
           route: route,
           title: title || 'Viñabike ERP',
+          // Un iPhone o un iPad entra al ERP por la página: no tiene la app, y el
+          // esquema vinabike:// ahí es un error (2026-12-29). El iPad dice que es
+          // un Mac, pero con pantalla táctil.
+          pageOnly: /iPhone|iPad|iPod/.test(agent) ||
+            (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1),
           appUrl: 'vinabike://app/open?route=' + encodeURIComponent(route) +
             '&title=' + encodeURIComponent(title),
           webUrl: 'https://project-vinabike.web.app' + route
@@ -147,6 +153,15 @@
         }
         document.title = handoff.title + ' · Viñabike ERP';
         route.textContent = handoff.title;
+        if (handoff.pageOnly) {
+          lead.hidden = true;
+          web.href = handoff.webUrl;
+          web.textContent = 'Abrir';
+          web.className = 'button';
+          web.hidden = false;
+          window.location.replace(handoff.webUrl);
+          return;
+        }
         open.href = handoff.appUrl;
         open.hidden = false;
         web.href = handoff.webUrl;

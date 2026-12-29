@@ -784,9 +784,15 @@ class WorkspaceManager extends ChangeNotifier {
     return index == -1 ? null : _workspaces[index];
   }
 
+  /// La página que pidió quien abrió el ERP en el navegador sin haber entrado. Se
+  /// abre una vez, al entrar: leer el código de una bici con el iPhone y poner la
+  /// clave terminaba en Inicio (2026-12-29).
+  String? _askedSignedOut;
+
   WorkspaceManager({
     String? initialBrowserUrl,
     String? sessionIdentity,
+    @visibleForTesting bool inBrowser = kIsWeb,
   }) : _sessionIdentity = _normalizeSessionIdentity(sessionIdentity) {
     debugPrint(
         '🏗️ [WorkspaceManager] Constructor called, checking initial URL');
@@ -795,11 +801,12 @@ class WorkspaceManager extends ChangeNotifier {
     String initialRoute = '/dashboard';
     String initialTitle = 'Dashboard';
 
-    if (kIsWeb) {
+    if (inBrowser) {
       final resolvedRoute = resolveInitialWorkspaceRoute(
         initialBrowserUrl ?? getInitialBrowserUrl(),
       );
       if (resolvedRoute != null) {
+        if (_sessionIdentity == _signedOut) _askedSignedOut = resolvedRoute;
         initialRoute = resolvedRoute;
         initialTitle = getRouteTitle(resolvedRoute);
         debugPrint(
@@ -818,9 +825,11 @@ class WorkspaceManager extends ChangeNotifier {
     _browserSessionReady = _restoreBrowserSession(_sessionGeneration);
   }
 
+  static const _signedOut = 'anonymous';
+
   static String _normalizeSessionIdentity(String? value) {
     final normalized = value?.trim() ?? '';
-    return normalized.isEmpty ? 'anonymous' : normalized;
+    return normalized.isEmpty ? _signedOut : normalized;
   }
 
   String get _browserSessionStorageKey =>
@@ -1247,9 +1256,11 @@ class WorkspaceManager extends ChangeNotifier {
     _workspaces.clear();
     _workspaceStackOrderIds.clear();
     _activeIndex = 0;
+    final asked = _askedSignedOut;
+    _askedSignedOut = null;
     _addWorkspaceInternal(
-      title: 'Dashboard',
-      initialRoute: '/dashboard',
+      title: asked == null ? 'Dashboard' : getRouteTitle(asked),
+      initialRoute: asked ?? '/dashboard',
       activate: true,
     );
     super.notifyListeners();

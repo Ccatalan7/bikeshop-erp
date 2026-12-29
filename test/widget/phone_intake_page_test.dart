@@ -46,6 +46,7 @@ void main() {
       {bool canReview = true,
       bool canSign = false,
       FutureOr<BikeCapture?> capture,
+      bool inBrowser = false,
       Map<String, dynamic>? answer,
       String? jobBikeId}) async {
     screen(tester, const Size(400, 860));
@@ -84,7 +85,7 @@ void main() {
                 phone: PhoneHandoffSession(gateway: server),
                 intake:
                     BikeIntakeSession(gateway: photos, prepare: plainPhotos),
-                camera: (_) async => capture)),
+                camera: inBrowser ? null : (_) async => capture)),
         GoRoute(
             path: '/taller/pegas/firma/:id',
             builder: (_, state) =>
@@ -246,6 +247,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('la app'), findsOneWidget);
   });
+
+  // El iPhone entra por la página: su navegador sólo muestra la cámara cuando la
+  // persona la toca (2026-12-29).
+  testWidgets(
+      'en el navegador espera el toque, y la foto sigue el mismo camino',
+      (tester) async {
+    var shots = 0;
+    BikeIntakeSession.debugPick = () async {
+      shots++;
+      return photo;
+    };
+    addTearDown(() => BikeIntakeSession.debugPick = null);
+    final (server, photos, desk) = await phonePage(tester, inBrowser: true);
+    expect(shots, 0, reason: 'abrirla sola la dejaría bloqueada');
+    expect(find.text('Camila Rojas'), findsOneWidget);
+    await captureFrame('celular-navegador');
+    await tester.tap(find.text('Fotografiar bici'));
+    await tester.pumpAndSettle();
+    await settlePhoto(tester);
+    expect(shots, 1);
+    expect(find.text('Oxford Merak'), findsOneWidget);
+    expect(desk.current!.setId, photos.started.single);
+    expect(server.moves, ['open', 'photo']);
+    desk.close(saved: true);
+    await tester.pumpAndSettle();
+    // Donde no se puede guiar la foto es, para esta pantalla, lo mismo que un
+    // navegador.
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('traído de vuelta con la cámara abierta, esa foto no se manda',
       (tester) async {
