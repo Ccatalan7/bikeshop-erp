@@ -8,7 +8,8 @@
 // Con un `check_id` en vez de un `review_id` hace la otra mitad del trabajo:
 // volver a mirar lo que quedó pendiente cuando algo se movió
 // (../_shared/agent_open_check.ts). Con un `supplier_read_id` lee el chat con un
-// proveedor y dice qué quedó debiendo (../_shared/supplier_chat_read.ts).
+// proveedor y dice qué quedó debiendo y qué contestó a lo que se le pidió
+// (../_shared/supplier_chat_read.ts).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
@@ -86,15 +87,16 @@ serve(async (request) => {
         params as unknown as Parameters<typeof anthropic.messages.create>[0],
       ) as unknown as Promise<ChatReviewMessage>
     : null;
+  const downloadAttachment = async (bucket: string, path: string) => {
+    const { data, error } = await client.storage.from(bucket).download(path);
+    if (error || !data) return null;
+    return new Uint8Array(await data.arrayBuffer());
+  };
   const review = async () =>
     await runChatReview({
       rpc,
       createMessage,
-      downloadAttachment: async (bucket, path) => {
-        const { data, error } = await client.storage.from(bucket).download(path);
-        if (error || !data) return null;
-        return new Uint8Array(await data.arrayBuffer());
-      },
+      downloadAttachment,
       model: (await loadClaudeModels(rpc)).chat_review,
       effort: EFFORT,
     }, ticket!);
@@ -109,6 +111,7 @@ serve(async (request) => {
     await runSupplierChatRead({
       rpc,
       createMessage,
+      downloadAttachment,
       model: (await loadClaudeModels(rpc)).supplier_chat_read,
       effort: SUPPLIER_EFFORT,
     }, supplier!);
