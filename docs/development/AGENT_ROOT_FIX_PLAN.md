@@ -3439,6 +3439,10 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 
 ### Cerrado
 
+- 2026-12-29 · **R-246: un gasto no guardaba quién lo anotó.** La columna `created_by` existía y la llenaban la nómina y algunas funciones
+  del servidor; lo que se anota en «Gastos Rápidos» o en el formulario quedaba sin autor. Nadie lo había visto porque el aviso sí nombra a
+  la persona: la lee de la sesión en ese momento y no la guarda. → El mismo disparador que ya usan ventas y compras (`20261230090000`).
+  Lo anterior queda sin nombre: en el registro de cambios sólo se recuperaban ocho filas.
 - 2026-12-29 · **R-244: el manual del taller preguntaba lo que ya sabía y contaba caminos viejos.** En «Hoy», «Así se hace aquí»
   ofreció 37 cosas durante ocho días de taller y nadie contestó ninguna: 26 eran reglas de los registros esperando un «Así es» que no
   cambiaba nada, y de las 11 preguntas ocho se contestaban con los registros o con lo que ya está investigado. Doce reglas contaban
