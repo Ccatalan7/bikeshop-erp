@@ -7,6 +7,7 @@ import '../../bikeshop/models/job_parts.dart' show JobPart;
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
 import '../../inventory/models/stock_count.dart' show StockCountGroup;
+import '../../purchases/models/ali_sale.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'week_review.dart';
 
@@ -947,6 +948,7 @@ class AgentTodayTurn {
     required this.supplier,
     this.gone = 0,
     this.days,
+    this.sale,
   });
 
   final String supplierId;
@@ -958,6 +960,9 @@ class AgentTodayTurn {
   /// Hace cuánto fue la última compra.
   final int? days;
 
+  /// La campaña de cupones que está abierta, si se le compra con cupón.
+  final AliSale? sale;
+
   static AgentTodayTurn? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _text(raw['supplier_id']), name = _text(raw['supplier']);
@@ -967,6 +972,10 @@ class AgentTodayTurn {
       supplier: name,
       gone: _number(raw['gone'])?.toInt() ?? 0,
       days: _number(raw['days'])?.toInt(),
+      // Sólo llega mientras está abierta.
+      sale: raw['sale'] is Map
+          ? AliSale.fromMap({...raw['sale'] as Map, 'open': true})
+          : null,
     );
   }
 }

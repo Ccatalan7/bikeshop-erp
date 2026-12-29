@@ -20,11 +20,11 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "0972cfd0ad8fe9558511591788e5da11fb7323b6be20a11cece9c1fef2bd3b95"
+      "sha256": "df1e4dea19661f41591f7fca47cf1306b92aa934926c1ecb6d1a1c5cd1a4b023"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
-      "sha256": "03762c7b7412bc96b83e028e2976700a41ccd419e036c55966ac368b10e7d36a"
+      "sha256": "e4921c1ab970bd1c0ea5fddf91ad3bd292bd8776d1854b343c9329a5c1195a74"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",

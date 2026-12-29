@@ -23,6 +23,7 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_agent_today_service.dart';
 import '../support/fake_shop_manual_service.dart';
+import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
 /// «Hoy»: «una sección activa… con las acciones listas para simplemente
@@ -30,6 +31,7 @@ import '../support/real_fonts.dart';
 void main() {
   setUpAll(() async {
     await loadRealFonts();
+    await prepareFrameCapture();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
         url: 'http://127.0.0.1:54321', publishableKey: 'k');
@@ -852,6 +854,44 @@ void main() {
     expect(find.text('Por revisar'), findsNothing);
     expect(find.text('Nada pendiente'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('el pedido dice que hay cupón y abre su carro · $brightness',
+        (tester) async {
+      service.items = [
+        {
+          'key': 'stock:buy',
+          'kind': 'stock_buy',
+          'group': 'first',
+          'count': 7,
+          'net': 131000,
+          'payable': 156100,
+          'turn': {
+            'supplier_id': 'ali',
+            'supplier': 'AliExpress',
+            'days': 50,
+            'sale': {
+              'name': 'Inventada',
+              'starts_on': '2027-01-01',
+              'ends_on': '2027-01-07',
+              'off': 0.1,
+            },
+          },
+        },
+      ];
+      await pump(tester, panel: 372, brightness: brightness);
+      expect(find.text('Pedir a AliExpress'), findsOneWidget);
+      expect(find.text('Con cupón hasta el 7 ene'), findsOneWidget);
+      expect(find.text('7 cosas · última compra hace 50 días'), findsOneWidget,
+          reason: 'El cupón va aparte, no en el renglón gris');
+      expect(tester.takeException(), isNull);
+      await captureFrame('hoy-cupon-${brightness.name}',
+          of: find.byKey(const ValueKey('today-test-panel')));
+      await tester.tap(find.text('Ver pedido'));
+      await tester.pumpAndSettle();
+      expect(workspaces.opened, ['/purchases/cart/ali']);
+    });
+  }
 
   testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {
     service.items = [

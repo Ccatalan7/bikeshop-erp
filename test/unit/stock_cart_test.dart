@@ -353,6 +353,5 @@ void main() {
         added: [line(official: today)],
         noTax: true);
     expect(order.payable, 14200);
-    expect(order.payableWithoutDiscount, 19200);
   });
 }

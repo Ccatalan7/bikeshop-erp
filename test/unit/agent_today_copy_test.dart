@@ -1318,6 +1318,26 @@ void main() {
       expect(_facts(line),
           '7 cosas · !1 agotada · \$38.294 · última compra hace 46 días');
       expect(line.primary!.action, AgentTodayAction.openStockCart);
+      // Con la campaña de cupones abierta, hasta cuándo sirve.
+      String? coupon(Map<String, Object?> sale) => _line({
+            'kind': 'stock_buy',
+            'count': 7,
+            'turn': {
+              'supplier_id': 'p1',
+              'supplier': 'Tienda de afuera',
+              'sale': {
+                'name': 'Inventada',
+                'starts_on': '2027-01-01',
+                'ends_on': '2027-01-07',
+                'off': 0.1,
+                ...sale,
+              },
+            },
+          }).facts.where((fact) => fact.good).map((fact) => fact.text).join();
+      expect(coupon({}), 'con cupón hasta el 7 ene');
+      expect(coupon({'expected': true}), 'campaña esperada hasta el 7 ene');
+      expect(coupon({'ends_on': null}), isEmpty);
+      expect(line.facts.any((fact) => fact.good), isFalse);
       // Sin el costo de algo no se dice un total a medias.
       expect(
           _facts(_line({

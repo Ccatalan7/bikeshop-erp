@@ -70,7 +70,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- AliExpress se pide cuando hay cupón: sus códigos bajan todo el pedido y salen por " +
   "campaña, los primeros siete días de cada mes y casi siempre otra a mitad de mes. Su carro " +
   "espera la que viene si esperar cuesta menos que el cupón, y el total que muestra ya lo " +
-  "cuenta: comprado un día sin campaña sale cerca de 10 % más.\n" +
+  "cuenta: comprado un día sin campaña sale cerca de 10 % más. El carro dice cuándo es y, " +
+  "abierta, qué código sirve para ese total, con «Copiar», y cuánto falta para el que sigue. " +
+  "Desde la versión 1.23.0.\n" +
+  "- Pagar en AliExpress con el cupón: en su carro, «Comprar en AliExpress» (en el teléfono, " +
+  "«Comprar») abre cada publicación en el navegador del ERP, una por una. La franja de abajo " +
+  "dice qué opción elegir y cuántos paquetes; se agrega con el botón de AliExpress y se " +
+  "aprieta «Siguiente», o «Saltar». Al final queda el carro de AliExpress con el código para " +
+  "copiar y cuánto debería dar. Paga la persona. En la página web del ERP no hay navegador: " +
+  "ahí se abre cada una aparte. Desde la versión 1.23.0.\n" +
   "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
   "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
   "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +

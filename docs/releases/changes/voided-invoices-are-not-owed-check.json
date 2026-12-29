@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "voided-invoices-are-not-owed-check",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_invariants.sql",
+      "sha256": "4b200e61b90336c57c105c8ed40094f61196ee3b74998e6ff2364208906e51c6"
+    }
+  ]
+}

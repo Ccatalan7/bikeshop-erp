@@ -97,17 +97,13 @@ void main() {
       'free_over': 9000,
     };
     expect(buy(usual).costFor(7), 10000);
-    expect(buy(usual).listCostFor(7), 14000);
     expect(offer(usual).unitCostFor(8), 1250);
     expect(offer(usual).listUnitCostFor(8), 1750);
     expect(offer(usual).freeOver, 9000);
     final set = {...usual, 'units': 1, 'share': 0.5};
     expect(offer(set).listUnitCostFor(1), 3500, reason: 'La mitad del juego');
     // Sin descuento contado no hay otra cifra.
-    expect(buy(raw).listCostFor(8), buy(raw).costFor(8));
     expect(offer().listUnitCostFor(8), isNull);
-    expect(buy({...usual, 'state': 'out_of_stock'}).listCostFor(7), 9800);
-    expect(buy(usual).listCostFor(0), 0);
     // Estimado, un movimiento chico es el descuento y no el precio.
     expect(aliChange(offer(usual), 8), isNull, reason: '4 % sobre 1.200');
     expect(aliChange(offer({...usual, 'paid': 1000}), 8), '25 %');

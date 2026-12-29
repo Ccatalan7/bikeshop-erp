@@ -372,6 +372,44 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// Lo que hace que convenga ahora: un cupón, y hasta cuándo sirve.
+class _GoodChip extends StatelessWidget {
+  const _GoodChip({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VinabikeThemeRoles.of(context).shell;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(top: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: shell.positiveContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.confirmation_number_outlined,
+              size: 16, color: shell.positive),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: shell.positive,
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// El segundo renglón conserva el paso que falta, la plata y lo que apura.
 class AgentTodayFacts extends StatelessWidget {
   const AgentTodayFacts({
@@ -423,7 +461,12 @@ class AgentTodayFacts extends StatelessWidget {
                     )
                   : fact.urgent
                       ? TextStyle(color: ink, fontWeight: FontWeight.w600)
-                      : null,
+                      : fact.good
+                          ? TextStyle(
+                              color:
+                                  VinabikeThemeRoles.of(context).success.accent,
+                              fontWeight: FontWeight.w600)
+                          : null,
             ),
           ],
         ],
@@ -533,6 +576,7 @@ class AgentTodayLeadCard extends StatelessWidget {
         // El motivo, el monto y lo que se abre ya tienen su lugar.
         if (!fact.money &&
             !fact.inBody &&
+            !fact.good &&
             fact.text.toLowerCase() != line.label.toLowerCase())
           fact.text,
     ].join(' · ');
@@ -595,6 +639,8 @@ class AgentTodayLeadCard extends StatelessWidget {
                 style: TextStyle(fontSize: 13, height: 1.4, color: muted),
               ),
             ],
+            for (final fact in line.facts)
+              if (fact.good) _GoodChip(text: agentTodaySentence(fact.text)),
             if (change != null) ...[
               const SizedBox(height: 12),
               _ChangeBox(

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/ali_sale.dart';
+
 /// La cuenta con que el taller compra en AliExpress, autorizada para leer
 /// precios y pedidos por la vía oficial (20261228070000). La contraseña se
 /// escribe en AliExpress y no pasa por aquí.
@@ -15,6 +17,7 @@ class AliAccount {
     this.showsPrices = false,
     this.readAt,
     this.reading = false,
+    this.sale,
   });
 
   final AliAccountState state;
@@ -29,6 +32,9 @@ class AliAccount {
   /// Cuándo se leyeron los precios, y si se están leyendo ahora.
   final DateTime? readAt;
   final bool reading;
+
+  /// La campaña de cupones con que cuenta el total del carro.
+  final AliSale? sale;
 
   /// Con los mismos diez días con que avisa la campana.
   bool needsPerson(DateTime now) =>
@@ -49,6 +55,7 @@ class AliAccount {
       showsPrices: raw['prices'] == true,
       readAt: DateTime.tryParse(raw['read_at']?.toString() ?? ''),
       reading: raw['reading'] == true,
+      sale: AliSale.fromMap(raw['sale']),
     );
   }
 }

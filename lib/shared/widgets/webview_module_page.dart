@@ -30,6 +30,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../dev/agent_web_views.dart';
 import '../../modules/purchases/pages/supplier_box_page.dart';
 import '../../modules/purchases/services/ali_account_service.dart';
+import '../../modules/purchases/services/ali_purchase_tabs.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../../modules/purchases/services/supplier_box_service.dart';
 import '../../modules/purchases/services/supplier_credential_service.dart';
@@ -6018,7 +6019,11 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         _buildTopBar(context),
         _buildErrorBannerSlot(context),
         Expanded(child: child),
-        _listing.bar(aliListingIntent(context.read<Workspace?>())),
+        _listing.bar(
+          aliListingIntent(context.read<Workspace?>()),
+          run: aliPurchaseRun(context.read<Workspace?>()),
+          go: (uri) => unawaited(_loadUri(uri)),
+        ),
       ],
     );
   }

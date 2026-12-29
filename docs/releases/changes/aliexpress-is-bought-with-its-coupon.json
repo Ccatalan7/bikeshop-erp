@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "aliexpress-is-bought-with-its-coupon",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "AliExpress se compra con cupón, una publicación tras otra",
+  "summary": "El carro de AliExpress ya trae contado el cupón de la campaña, dice cuál es y acompaña la compra en la página hasta el total. Antes había que abrir cada publicación y buscar el código aparte.",
+  "items": [
+    "El carro dice cuándo hay cupones y cuánto saldría hoy sin ellos. Con la campaña abierta, el código que sirve y cuánto falta para el siguiente.",
+    "«Comprar en AliExpress» pasa por cada publicación con la opción y los paquetes a la vista. Agregar y pagar los hace la persona.",
+    "Al final, el carro de AliExpress con el código para copiar y cuánto debería dar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "df1e4dea19661f41591f7fca47cf1306b92aa934926c1ecb6d1a1c5cd1a4b023"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "e4921c1ab970bd1c0ea5fddf91ad3bd292bd8776d1854b343c9329a5c1195a74"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "8d878d093d91914193697e1e1ef873a25c575834d638f7ee18c051fd886ec853"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_purchase_run.dart",
+      "sha256": "c85ac812d61191f27807b108c37f42aa9ed7a6573fca1380e1795690cc5585f4"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_sale.dart",
+      "sha256": "08afe7b4f477e53d4656098e8c5bc4a3a8c04463dc7af4928d0b35ae3ffca103"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "0034bb5ac865812700260d33da5567f8f5f313b69e334689d9761f1947dc4277"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "f63bf6a51b0e2a679376fceefd958de8a4b48f2507c600fbe8ddd0554f5ec263"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "a003a871c09d57a89537407ecda07387121e58f5655cc3d7028b15deb583be42"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_purchase_tabs.dart",
+      "sha256": "5f52fab673709f6b0523266f1d15010c845c7650932768affb9ffefbd8eb0bb6"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "5dc3ee05bf233ef216a2b793be482f26d1046b99a996131a70dd9570b580fab3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_coupon_box.dart",
+      "sha256": "ac4434286331114e1a3737777b25050f0da7856e2696634ffda3e97bfe8fdde3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_purchase_strip.dart",
+      "sha256": "551ec45518332e3017b11e8eef202f9ccfd5a77c1076436d8eda4e3983a4d153"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "9476f722f4f17cca5c014599fb8f91089b339e858ec798e8e7e6f59ee38c325c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_photo.dart",
+      "sha256": "b11b10dc6e8f24978352913aa66189afe5838264f33a34d2c49f71d725931b6d"
+    },
+    {
+      "path": "lib/shared/services/aliexpress_listing.dart",
+      "sha256": "e973ee61db2a14cf2477eff229b204175f347afcdfffb7abdf9a5f194c9baede"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_bar.dart",
+      "sha256": "bd8fde72aaf1c0efc3e5f44c12d64bc1743f281acb86a886cd8cdc7d8d4c56bd"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_bridge.dart",
+      "sha256": "e25bb45ede081adab01fc79827359b4067d7b5672df6d150dc0929d22b8aaaac"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "c4da7a77ca406a78278a060565f178d8a707c1833b4bf6fa172c283894f61a13"
+    }
+  ]
+}

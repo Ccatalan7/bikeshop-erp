@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'aliexpress_daily_invoice_service.dart';
 import 'workspace_manager.dart';
@@ -107,6 +108,9 @@ Uri? _photo(String value) {
       ? uri
       : null;
 }
+
+/// Si es una foto de una publicación, que se lee con [aliProductPhoto].
+bool isAliPhoto(Uri? uri) => uri != null && _photo(uri.toString()) != null;
 
 /// No reenviar las cookies de la sesión ni aceptar redirecciones desde la
 /// CDN. Sólo las imágenes de producto que aparecieron en la publicación.
@@ -330,4 +334,30 @@ class AliExpressListing {
       },
     });
   }
+}
+
+/// Qué sabe el ERP de la opción que está abierta: si ya se compró, de qué
+/// producto es y su número en AliExpress.
+Future<Map<String, dynamic>> identifyAliListing(AliExpressListing page) async {
+  final raw =
+      await Supabase.instance.client.rpc('stock_cart_identify_v1', params: {
+    'p_item_id': page.itemId,
+    'p_variant_key': page.variantKey,
+    'p_title': page.title,
+    'p_variant': page.variant,
+  });
+  return Map<String, dynamic>.from(raw as Map);
+}
+
+/// Si la opción abierta es la que se vino a comprar. Con su número no hay cómo
+/// confundirse: la página la escribe de otra manera y casi nunca dice el
+/// número, pero la base lo sabe por el código de sus propiedades (`sku_id`,
+/// 20261229140000). Nulo mientras la base no contesta ([found] nulo).
+bool? aliOptionIsOpen(AliExpressListing page,
+    {required String variant, String? skuId, Map<String, dynamic>? found}) {
+  if (skuId == null) return variant == page.variant;
+  final open = found?['sku_id'] as String? ??
+      RegExp(r'^sku:(\d+)$').firstMatch(page.variantKey)?.group(1);
+  if (open == null && found == null && !page.incomplete) return null;
+  return open == skuId;
 }

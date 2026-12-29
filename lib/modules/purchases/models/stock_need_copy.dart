@@ -1,5 +1,6 @@
 import '../../../shared/utils/shop_time.dart';
 import 'ali_offer.dart';
+import 'ali_sale.dart';
 import 'stock_need.dart';
 
 // Cómo se lee «Lo que no puede faltar»: en qué grupo va cada cosa y con qué
@@ -130,6 +131,19 @@ String stockReadAt(DateTime at, {required DateTime now}) {
   return '${days == 1 ? 'ayer' : 'hoy'} ${two(read.hour)}:${two(read.minute)}';
 }
 
+/// Cuándo hay cupones: `hasta el 7 de enero` si ya partió, `1 al 7 de enero` si
+/// viene. Con [short], `hasta el 7 ene`.
+String aliSaleDays(AliSale sale, {bool short = false}) {
+  String day(DateTime date) => short
+      ? '${date.day} ${_months[date.month - 1]}'
+      : '${date.day} de ${_longMonths[date.month - 1]}';
+  final from = sale.startsOn, to = sale.endsOn;
+  if (sale.open) return 'hasta el ${day(to)}';
+  return from.month == to.month
+      ? '${from.day} al ${day(to)}'
+      : '${day(from)} al ${day(to)}';
+}
+
 /// Cómo viene: `2 paquetes de 4`, `Viene en juego`. Nada si es de a uno.
 String? aliPacks(AliOffer offer, int quantity) {
   if (offer.share < 1) return 'Viene en juego';
@@ -201,4 +215,9 @@ String stockMonth(DateTime day) => _months[day.month - 1];
 const _months = [
   'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
   'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+];
+
+const _longMonths = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', //
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];

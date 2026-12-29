@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,21 +8,27 @@ import '../../../shared/services/aliexpress_listing.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/ali_offer.dart';
+import '../models/ali_purchase_run.dart';
+import '../models/ali_sale.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/ali_account_service.dart';
+import '../services/ali_purchase_tabs.dart';
 import '../services/stock_needs_controller.dart';
 import 'ali_account_strip.dart';
+import 'ali_coupon_box.dart';
 import 'ali_purchase_dialog.dart';
 import 'stock_cart_add.dart';
 import 'stock_controls.dart';
 import 'stock_order_panel.dart';
+import 'stock_photo.dart';
 
 class StockCartView extends StatelessWidget {
   const StockCartView(
@@ -44,6 +49,33 @@ class StockCartView extends StatelessWidget {
 
   String get _total =>
       order.hasTotal ? _money(order.payable) : 'Faltan precios';
+
+  /// La campaña de cupones que ya está contada en ese total.
+  AliSale? get _sale => ali?.account?.sale;
+
+  /// Lo que se puede abrir y comprar hoy en AliExpress.
+  List<_Row> get _open => [
+        for (final row in _rows)
+          if (row.buyable) row
+      ];
+
+  /// Si el ERP puede llevar la compra en su navegador.
+  bool _guides(BuildContext context) =>
+      ali != null &&
+      _open.isNotEmpty &&
+      canGuideAliPurchase(context.read<WorkspaceManager?>());
+
+  /// Una publicación tras otra, con la opción y los paquetes de cada una.
+  void _buy(BuildContext context) {
+    final steps = [for (final row in _open) row.step];
+    final jobs = order.jobs.where((line) => line.included).length;
+    final opened = openAliPurchase(context.read<WorkspaceManager>(), steps,
+        sale: _sale, missing: _rows.length + jobs - steps.length);
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir AliExpress')));
+    }
+  }
 
   Future<void> _remove(BuildContext context, List<_Row> rows) async {
     final changed =
@@ -83,9 +115,16 @@ class StockCartView extends StatelessWidget {
       ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => switch (ali) {
+        null => _page(context),
+        final ali => ListenableBuilder(
+            listenable: ali, builder: (context, _) => _page(context)),
+      };
+
+  Widget _page(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hair = VinabikeThemeRoles.of(context).hairline;
+    final guides = _guides(context);
     final all = _rows;
     final carry = all.where((r) => !r.over).toList();
     final over = all.where((r) => r.over).toList();
@@ -165,7 +204,15 @@ class StockCartView extends StatelessWidget {
                         if (!phone)
                           Padding(
                               padding: pad.add(const EdgeInsets.only(top: 16)),
-                              child: _Columns(wide: wide)),
+                              child: _Columns(wide: wide))
+                        else if (_sale case final sale? when order.isNotEmpty)
+                          Padding(
+                              padding: pad.add(
+                                  const EdgeInsets.only(top: 12, bottom: 4)),
+                              child: AliCouponBox(
+                                  sale: sale,
+                                  total: order.hasTotal ? order.payable : null,
+                                  short: true)),
                         if (order.jobs.isNotEmpty) ...[
                           Padding(
                               padding: pad,
@@ -269,52 +316,80 @@ class StockCartView extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Row(children: [
                     Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                          Text(_total,
-                              style: const TextStyle(
-                                  fontSize: 20, fontWeight: FontWeight.bold)),
-                          Text(
-                              '${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
-                              style: TextStyle(color: scheme.onSurfaceVariant)),
-                        ])),
-                    VbButton(
-                        label: 'Este pedido',
-                        onPressed: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (_) => SingleChildScrollView(
-                                padding: const EdgeInsets.all(20),
-                                child: ListenableBuilder(
-                                    listenable: controller,
-                                    builder: (sheet, _) {
-                                      final fresh = controller.orders
-                                          .where((o) =>
-                                              o.supplierId == order.supplierId)
-                                          .firstOrNull;
-                                      if (fresh == null || fresh.isEmpty) {
-                                        return const Text('Carro vacío');
-                                      }
-                                      return StockCartView(
-                                          controller: controller,
-                                          order: fresh,
-                                          cashService: cashService,
-                                          ali: ali,
-                                          write: (o) {
-                                            Navigator.pop(sheet);
-                                            write(o);
-                                          },
-                                          ordered: (o) {
-                                            Navigator.pop(sheet);
-                                            ordered(o);
-                                          })._summary(context, phone: false);
-                                    })))),
+                        child: InkWell(
+                            onTap: guides ? () => _sheet(context) : null,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_total,
+                                      style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold)),
+                                  Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                            text: '${order.units} '
+                                                '${order.units == 1 ? 'unidad' : 'unidades'}'),
+                                        if (guides)
+                                          TextSpan(
+                                              text: '  Ver ›',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: scheme.primary)),
+                                      ]),
+                                      style: TextStyle(
+                                          color: scheme.onSurfaceVariant)),
+                                ]))),
+                    if (guides)
+                      VbButton(
+                          label: 'Comprar',
+                          variant: _buyLook,
+                          onPressed: () => _buy(context))
+                    else
+                      VbButton(
+                          label: 'Este pedido',
+                          onPressed: () => _sheet(context)),
                   ])),
           ]);
         })));
   }
+
+  /// Con el cupón por venir, comprar ahora se puede y no es lo que conviene.
+  VbButtonVariant get _buyLook => _sale?.open == false
+      ? VbButtonVariant.secondary
+      : VbButtonVariant.primary;
+
+  /// En el teléfono, lo que en escritorio va en la columna del lado.
+  Future<void> _sheet(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ListenableBuilder(
+              listenable: controller,
+              builder: (sheet, _) {
+                final fresh = controller.orders
+                    .where((o) => o.supplierId == order.supplierId)
+                    .firstOrNull;
+                if (fresh == null || fresh.isEmpty) {
+                  return const Text('Carro vacío');
+                }
+                return StockCartView(
+                    controller: controller,
+                    order: fresh,
+                    cashService: cashService,
+                    ali: ali,
+                    write: (o) {
+                      Navigator.pop(sheet);
+                      write(o);
+                    },
+                    ordered: (o) {
+                      Navigator.pop(sheet);
+                      ordered(o);
+                    })._summary(context, phone: false, sheet: true);
+              })));
 
   Widget _heading(BuildContext context, String title, int count,
       {Widget? action, double? subtotal}) {
@@ -347,20 +422,24 @@ class StockCartView extends StatelessWidget {
         ]));
   }
 
-  Widget _summary(BuildContext context, {required bool phone}) {
+  /// [sheet]: en el teléfono el cupón y comprar ya están en la pantalla que la
+  /// hoja deja debajo.
+  Widget _summary(BuildContext context,
+      {required bool phone, bool sheet = false}) {
     final scheme = Theme.of(context).colorScheme;
-    // Lo que se puede abrir y comprar hoy en AliExpress.
-    final open = [
-      for (final r in _rows)
-        if (r.link != null && r.offer?.buyable != false) r
-    ];
+    final open = _open, sale = _sale;
+    final guides = _guides(context);
     final from = [for (final r in open) r.arrivesFrom].nonNulls.toList()
       ..sort();
     final to = [for (final r in open) r.arrivesTo].nonNulls.toList()..sort();
+    // Las fechas son pagando hoy: si se espera el cupón, se corren con él.
+    final wait =
+        sale == null || sale.open ? 0 : _daysUntil(sale.startsOn).clamp(0, 60);
     final arrives =
         open.isEmpty || from.length < open.length || to.length < open.length
             ? null
-            : stockDays(from.first, to.last);
+            : stockDays(from.first.add(Duration(days: wait)),
+                to.last.add(Duration(days: wait)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!phone && order.isNotEmpty) ...[
         Text('Este pedido',
@@ -374,18 +453,11 @@ class StockCartView extends StatelessWidget {
         Text(
             '${order.count} ${order.count == 1 ? 'producto' : 'productos'} · ${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
             style: TextStyle(color: scheme.onSurfaceVariant)),
-        // El precio oficial no trae lo que AliExpress descuenta al pagar: el
-        // total ya cuenta con lo habitual, y aquí se ve cuánto pesa.
-        if (order.payableWithoutDiscount case final full? when order.hasTotal)
+        if (sale != null && !sheet)
           Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(children: [
-                const Expanded(child: Text('Sin el descuento habitual')),
-                Text(_money(full),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()])),
-              ])),
+              padding: const EdgeInsets.only(top: 14, bottom: 2),
+              child: AliCouponBox(
+                  sale: sale, total: order.hasTotal ? order.payable : null)),
         if (ali case final ali?)
           _PricesRead(controller: ali)
         else
@@ -397,11 +469,19 @@ class StockCartView extends StatelessWidget {
               service: cashService,
               onOpen: () => _openBudget(context)),
         if (arrives != null)
-          ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text('Llegada estimada'),
-              subtitle: Text(arrives)),
+          Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Row(children: [
+                Expanded(
+                    child: Text(
+                        wait > 0
+                            ? 'Llega, si se paga el '
+                                '${stockDay(sale!.startsOn, now: sale.startsOn)}'
+                            : 'Llega',
+                        style: TextStyle(color: scheme.onSurfaceVariant))),
+                Text(arrives,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ])),
       ],
       if (order.extras.isNotEmpty) ...[
         const SizedBox(height: 18),
@@ -434,8 +514,16 @@ class StockCartView extends StatelessWidget {
                         controller.setQuantity(e.need, e.quantity)),
               ])),
       ],
+      if (!phone && !sheet && guides) ...[
+        const SizedBox(height: 22),
+        VbButton(
+            label: 'Comprar en AliExpress',
+            expand: true,
+            variant: _buyLook,
+            onPressed: () => _buy(context)),
+      ],
       if (!phone && order.canOrder) ...[
-        const SizedBox(height: 24),
+        SizedBox(height: guides && !sheet ? 8 : 24),
         if (order.hasListings)
           const Padding(
               padding: EdgeInsets.only(bottom: 10),
@@ -456,7 +544,8 @@ class StockCartView extends StatelessWidget {
         if (ali case final ali?)
           _Follow(
               controller: ali, onPressed: () => unawaited(_follow(context))),
-      if (!phone && open.isNotEmpty) ...[
+      // Sin navegador propio (la web), cada publicación se abre aparte.
+      if (!phone && !guides && open.isNotEmpty) ...[
         const SizedBox(height: 20),
         const Text('Abrir en AliExpress',
             style: TextStyle(fontWeight: FontWeight.bold)),
@@ -466,13 +555,14 @@ class StockCartView extends StatelessWidget {
               dense: true,
               title:
                   Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: switch (r.line.variant ?? r.offer?.variant) {
+              subtitle: switch (
+                  r.instead?.variant ?? r.line.variant ?? r.offer?.variant) {
                 null => null,
                 final variant =>
                   Text(variant, maxLines: 1, overflow: TextOverflow.ellipsis),
               },
               trailing: const Icon(Icons.open_in_new, size: 16),
-              onTap: () => _open(context, r)),
+              onTap: () => _openListing(context, r, other: r.instead)),
       ],
     ]);
   }
@@ -480,8 +570,16 @@ class StockCartView extends StatelessWidget {
 
 String _money(double amount) => jobStepMoney(amount.roundToDouble());
 
+/// Días que faltan, contados en el calendario del taller.
+int _daysUntil(DateTime day) {
+  final today = shopTime(DateTime.now());
+  return DateTime.utc(day.year, day.month, day.day)
+      .difference(DateTime.utc(today.year, today.month, today.day))
+      .inDays;
+}
+
 /// La publicación de esa línea, o la otra donde conviene comprarla.
-Future<void> _open(BuildContext context, _Row row,
+Future<void> _openListing(BuildContext context, _Row row,
     {AliOtherListing? other}) async {
   final uri = other?.url ?? row.link;
   final opened = uri != null &&
@@ -521,10 +619,45 @@ class _Row {
   Uri? get link => line.isListing
       ? Uri.tryParse(line.listing?['url']?.toString() ?? '')
       : offer?.url;
+
+  /// La otra publicación, cuando la suya hoy no se puede comprar o nunca se
+  /// compró en AliExpress: es la única donde está.
+  AliOtherListing? get instead =>
+      link != null && offer?.buyable != false ? null : other;
+  bool get buyable =>
+      instead != null || (link != null && offer?.buyable != false);
+
   DateTime? get arrivesFrom =>
-      line.isListing ? line.arrivesFrom : offer?.arrivesFrom;
-  DateTime? get arrivesTo => line.isListing ? line.arrivesTo : offer?.arrivesTo;
+      instead?.arrivesFrom ??
+      (line.isListing ? line.arrivesFrom : offer?.arrivesFrom);
+  DateTime? get arrivesTo =>
+      instead?.arrivesTo ??
+      (line.isListing ? line.arrivesTo : offer?.arrivesTo);
   bool get over => need?.byEye == false && (need?.months ?? 0) > 12;
+
+  /// Lo mismo en la compra que acompaña el navegador del ERP. Sólo si es
+  /// [buyable].
+  AliPurchaseStep get step {
+    final instead = this.instead;
+    final each = instead?.units ?? line.packSize ?? offer?.units ?? 1;
+    final packs = (line.quantity / each).ceil();
+    final url = instead?.url ?? link!;
+    return AliPurchaseStep(
+      key: line.key,
+      title: title,
+      itemId: aliItemId(url) ?? '',
+      url: url,
+      skuId: instead?.skuId ?? offer?.skuId,
+      variant:
+          instead != null ? instead.variant : line.variant ?? offer?.variant,
+      units: packs * each,
+      packs: packs,
+      store:
+          instead?.store ?? offer?.store ?? line.listing?['store']?.toString(),
+      photoUrl: line.photoUrl ?? offer?.photoUrl,
+      paid: instead?.totalFor(line.quantity) ?? paid,
+    );
+  }
 
   /// Para cuántos meses alcanza lo que se lleva de algo que no se cuenta: una
   /// caja de cien son cien.
@@ -756,15 +889,10 @@ class _CartItem extends StatelessWidget {
                   border: Border.all(
                       color: VinabikeThemeRoles.of(context).hairline)),
               child: hasPhoto
-                  ? line.isListing
-                      ? _AliThumbnail(
-                          key: ValueKey(line.photoUrl),
-                          url: line.photoUrl!,
-                          fallback: thumb)
-                      : Image.network(line.photoUrl!,
-                          fit: BoxFit.cover,
-                          cacheWidth: 120,
-                          errorBuilder: (_, __, ___) => thumb)
+                  ? StockPhoto(
+                      key: ValueKey(line.photoUrl),
+                      url: line.photoUrl!,
+                      fallback: thumb)
                   : thumb),
           const SizedBox(width: 10),
           Expanded(
@@ -967,7 +1095,7 @@ class _CartItem extends StatelessWidget {
                       label: 'Abrir en AliExpress',
                       onPressed: () {
                         Navigator.pop(dialog);
-                        unawaited(_open(context, row));
+                        unawaited(_openListing(context, row));
                       }),
               ],
             ));
@@ -985,7 +1113,7 @@ class _CartItem extends StatelessWidget {
         if (offer.unitCostFor(row.line.quantity) case final today?)
           Text('Hoy ${each(today)}'),
         if (offer.listUnitCostFor(row.line.quantity) case final full?)
-          Text('Sin el descuento habitual ${each(full)}'),
+          Text('Sin descuentos ${each(full)}'),
         if (offer.shippingCost case final shipping?)
           Text(offer.freeOver != null
               ? 'Envío gratis desde ${jobStepMoney(offer.freeOver!)}'
@@ -1047,7 +1175,7 @@ class _Elsewhere extends StatelessWidget {
         child: InkWell(
             key: ValueKey('cart-other-${row.line.key}'),
             borderRadius: BorderRadius.circular(8),
-            onTap: () => unawaited(_open(context, row, other: other)),
+            onTap: () => unawaited(_openListing(context, row, other: other)),
             child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: phone ? 48 : 30),
                 child: Padding(
@@ -1145,28 +1273,4 @@ class _Author extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                         color: foreground))));
   }
-}
-
-/// La publicación pasa por el mismo lector de fotos que la franja del
-/// navegador, sin cookies, redirecciones ni descargas sin límite.
-class _AliThumbnail extends StatefulWidget {
-  const _AliThumbnail({super.key, required this.url, required this.fallback});
-  final String url;
-  final Widget fallback;
-  @override
-  State<_AliThumbnail> createState() => _AliThumbnailState();
-}
-
-class _AliThumbnailState extends State<_AliThumbnail> {
-  late final _image = aliProductPhoto(Uri.parse(widget.url));
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
-      future: _image,
-      builder: (_, s) {
-        if (s.data == null) return widget.fallback;
-        return Image.memory(s.data!,
-            cacheWidth: 120,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => widget.fallback);
-      });
 }

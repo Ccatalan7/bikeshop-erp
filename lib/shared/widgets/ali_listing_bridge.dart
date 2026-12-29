@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../modules/purchases/models/ali_purchase_run.dart';
+import '../../modules/purchases/widgets/ali_purchase_strip.dart';
 import '../services/aliexpress_daily_invoice_service.dart';
 import '../services/aliexpress_listing.dart';
 import 'ali_listing_bar.dart';
@@ -16,10 +18,11 @@ class AliListingBridge extends ChangeNotifier {
   static const _handler = 'VinabikeAliListingChanged';
   InAppWebViewController? _controller;
   AliExpressListing? _listing;
+  AliPurchaseRun? _run;
   Timer? _timer;
   String? _source, _item;
   int _version = 0;
-  bool _failed = false, _closed = false;
+  bool _failed = false, _closed = false, _leaving = false;
 
   void attach(InAppWebViewController controller) {
     if (_closed) return;
@@ -35,6 +38,7 @@ class AliListingBridge extends ChangeNotifier {
 
   void clear() {
     if (_closed) return;
+    _leaving = false;
     _version++;
     _timer?.cancel();
     _item = null;
@@ -47,6 +51,8 @@ class AliListingBridge extends ChangeNotifier {
   void loaded(Uri? uri) {
     if (_closed) return;
     final item = aliItemId(uri);
+    // Un aviso de la página que se está dejando no devuelve la compra atrás.
+    if (!_leaving) _run?.follow(item);
     if (item != _item) clear();
     _item = item;
     _schedule();
@@ -106,27 +112,43 @@ class AliListingBridge extends ChangeNotifier {
     return false;
   }
 
-  Widget bar(AliListingIntent? intent) => ListenableBuilder(
-        listenable: this,
-        builder: (context, _) {
-          if (_listing case final listing?) {
-            return AliListingBar(
-              key: ValueKey(listing.descriptionKey),
-              listing: listing,
-              intent: intent,
-              verify: _verify,
-            );
-          }
-          if (_failed) {
-            return TextButton.icon(
-              onPressed: _schedule,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Publicación sin leer'),
-            );
-          }
-          return const SizedBox.shrink();
-        },
-      );
+  /// Con una compra en curso ([run]) la franja la acompaña de una publicación a
+  /// otra ([go]); si no, mira la que está abierta.
+  Widget bar(AliListingIntent? intent,
+      {AliPurchaseRun? run, ValueChanged<Uri>? go}) {
+    _run = run;
+    return ListenableBuilder(
+      listenable: Listenable.merge([this, run]),
+      builder: (context, _) {
+        if (run != null && go != null && !run.ended) {
+          return AliPurchaseStrip(
+            run: run,
+            page: _listing,
+            go: (uri) {
+              _leaving = true;
+              go(uri);
+            },
+          );
+        }
+        if (_listing case final listing?) {
+          return AliListingBar(
+            key: ValueKey(listing.descriptionKey),
+            listing: listing,
+            intent: intent,
+            verify: _verify,
+          );
+        }
+        if (_failed) {
+          return TextButton.icon(
+            onPressed: _schedule,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Publicación sin leer'),
+          );
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
 
   @override
   void dispose() {

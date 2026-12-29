@@ -14,6 +14,7 @@ import '../../bikeshop/models/job_parts_copy.dart'
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../messaging/models/message_delivery_state.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
+import '../../purchases/models/stock_need_copy.dart' show aliSaleDays;
 import 'agent_today.dart';
 import 'week_review.dart';
 
@@ -106,10 +107,14 @@ class AgentTodayFact {
     this.urgent = false,
     this.money = false,
     this.inBody = false,
+    this.good = false,
   });
 
   final String text;
   final bool urgent;
+
+  /// Una razón para hacerlo ahora que no es un atraso: hay cupón.
+  final bool good;
 
   /// El paso pendiente encabeza la fila y ya es el motivo en la tarjeta.
   final bool step;
@@ -897,6 +902,11 @@ AgentTodayLine agentTodayLine(
               AgentTodayFact(jobStepMoney(paid), money: true),
             if (turn.days case final days?)
               AgentTodayFact('última compra hace $days días'),
+            if (turn.sale case final sale?)
+              AgentTodayFact(
+                  '${sale.expected ? 'campaña esperada' : 'con cupón'} '
+                  '${aliSaleDays(sale, short: true)}',
+                  good: true),
           ],
           money: item.payable,
           primary: const AgentTodayButton(

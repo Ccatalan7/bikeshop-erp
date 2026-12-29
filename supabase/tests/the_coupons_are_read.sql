@@ -1,4 +1,4 @@
--- Los cupones de AliExpress se leen solos (20261229210000).
+-- Los cupones de AliExpress se leen solos (20261229210000, 20261229220000).
 --   * Se pregunta seguido cuando está por empezar una campaña y una vez al día si no.
 --   * Lo que dice la página lo juzga la base: códigos, montos y fechas creíbles.
 --   * Con los códigos se sabe cuál alcanza y cuánto baja ese carro.
@@ -20,7 +20,7 @@ delete from public.aliexpress_connections;
 
 select ok(not exists (select from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
    where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'execute')
-     and p.proname in ('ask_aliexpress_coupons_internal', 'aliexpress_coupons_clean_internal', 'aliexpress_coupon_for_internal', 'aliexpress_sale_json_internal'))
+     and p.proname in ('ask_aliexpress_coupons_internal', 'aliexpress_coupons_clean_internal', 'aliexpress_coupon_for_internal', 'aliexpress_sale_json_internal', 'aliexpress_sale_counted_internal'))
   and not exists (select from pg_proc p cross join unnest(array['anon', 'authenticated']) r
    where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'execute') and p.proname in ('redeem_aliexpress_coupons', 'store_aliexpress_coupons'))
   and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r where has_table_privilege(r, 'public.aliexpress_coupon_reads', 'select,insert,update,delete')),
@@ -107,6 +107,21 @@ select is(public.aliexpress_sale_json_internal(pg_temp.hoy()) - 'starts_on' - 'e
 select is(public.aliexpress_sale_json_internal(pg_temp.hoy() + 6), null, 'pasada la última, nada');
 select is((select w.body from public.stock_order_notice_internal('AliExpress', 1, 1000, '[{"label":"Maza","suggest":1}]', 1, '{"open":true,"starts_on":"2027-01-01","ends_on":"2027-01-07","coupon":{"code":"INV13","over":98000,"off":13000}}') w),
   '1 cosa en el carro: Maza ×1. Última compra hace 1 día. Cupón INV13, −$13.000, hasta el 7 de enero.', 'el aviso dice cuál');
+-- El carro muestra la campaña que ya está contada en su total (20261229220000).
+create function pg_temp.carro() returns text language sql as $$
+  select concat_ws(' ', public.aliexpress_connection_v1() #>> '{sale,name}', 'cuenta ' || public.aliexpress_discount_internal(pg_temp.k(1))) $$;
+delete from public.aliexpress_sales;
+select pg_temp.soy('authenticated', 3);
+create or replace function public.stock_team_tenant_internal() returns uuid language sql stable as $$ select '0dc00000-0000-4000-8000-000000000001'::uuid $$;
+savepoint lejos;
+select pg_temp.campana(22, 28);
+select is(pg_temp.carro(), 'cuenta 0.00', 'una que falta para tres semanas no se resta ni se muestra');
+rollback to savepoint lejos;
+select pg_temp.campana(21, 28);
+select is(pg_temp.carro(), 'Inventada 21 cuenta 0.10', 'desde ahí, las dos cosas');
+rollback to savepoint lejos;
+select pg_temp.campana(-1, 5, 'seen', pg_temp.dos());
+select is(pg_temp.carro() || (public.aliexpress_connection_v1() #>> '{sale,coupons,0,code}'), 'Inventada -1 cuenta 0.10INV20', 'abierta, con sus códigos');
 select is((select count(*)::integer from public.workshop_backup_policy_issues_internal()), 0, 'y el respaldo no la echa de menos');
 
 select * from finish();

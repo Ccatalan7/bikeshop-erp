@@ -169,7 +169,33 @@ si estuviera siempre.
   - Si la página deja de servir, la campaña queda como esperada y nada se detiene.
 - **El precio que muestra el ERP** (`aliexpress_discount_internal`) es el oficial, menos lo que
   descuentan las tiendas (medido en las compras hechas con cupón), menos el cupón de la campaña
-  de hoy o de la que viene en menos de tres semanas.
+  de hoy o de la que viene en menos de tres semanas (`aliexpress_sale_counted_internal`). El
+  carro recibe sólo esa campaña (`sale` en `aliexpress_connection_v1`, `20261229220000`): con
+  otra, su «sin cupón» no correspondería.
+- **Qué código sirve para un carro** lo sabe la base para el aviso
+  (`aliexpress_coupon_for_internal`) y la app para lo que se está cambiando (`AliSale.couponFor`):
+  el que más baja de los que alcanza el total sin cupón y sin IVA. Las dos llevan los mismos
+  casos en sus pruebas.
+
+### Comprar con el cupón
+
+Como por la vía oficial no hay cupones, la compra se hace en la página, y el ERP la acorta
+(`AliPurchaseRun`, `AliPurchaseStrip`, 2026-12-29):
+
+- «Comprar en AliExpress» abre la primera publicación en el navegador del ERP. Abajo, una
+  franja dice qué cosa es, qué opción elegir y cuántos paquetes, y pasa a la siguiente.
+- **AliExpress abre la publicación en otra opción aunque la dirección pida una**: la franja la
+  compara por su número y avisa si es otra.
+- La persona agrega y paga con los botones de AliExpress. El ERP no los aprieta, no lee su
+  carro ni abre publicaciones solo: una tras otra sin nadie delante es lo que hace que la
+  página pida entrar de nuevo (2026-12-28, cinco veces la misma).
+- La página puede pedir «no soy un robot»: el 2026-12-29 salió en la segunda publicación, sin
+  sesión iniciada y desde fuera de Chile. Lo marca la persona y la compra sigue donde iba.
+- Lo que nunca se compró en AliExpress, o ya no se vende donde siempre, se abre en la otra
+  publicación que muestra su renglón, si hay una.
+- Termina en el carro de la página con el código, cuánto baja y cuánto debería dar. Si se
+  saltó algo, esa suma no lo cuenta.
+- Lo comprado entra solo, como cualquier otra compra de la cuenta («Lo comprado entra solo»).
 
 ### Lo que no hay
 
@@ -287,5 +313,6 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 `_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`,
 `aliexpress_search_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
 `test/widget/ali_account_strip_test.dart`, `ali_purchase_dialog_test.dart`,
-`ali_listing_bar_test.dart`, `stock_cart_page_test.dart`, `test/unit/ali_offer_test.dart`,
+`ali_listing_bar_test.dart`, `ali_purchase_strip_test.dart`, `stock_cart_page_test.dart`,
+`test/unit/ali_offer_test.dart`, `ali_sale_test.dart`, `ali_purchase_run_test.dart`,
 `stock_cart_test.dart`.

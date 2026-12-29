@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../modules/purchases/models/ali_offer.dart';
 import '../../modules/purchases/models/stock_cart.dart';
@@ -78,21 +77,16 @@ class _AliListingBarState extends State<AliListingBar> {
     return offer?.buyable == true ? offer : null;
   }
 
-  /// La opción que se vino a ver, si la página tiene abierta otra. Con su número
-  /// no hay cómo confundirse: la página la escribe de otra manera y casi nunca
-  /// dice el número, pero la base lo sabe por el código de sus propiedades
-  /// (`sku_id`, 20261229140000).
+  /// La opción que se vino a ver, si la página tiene abierta otra.
   String? get _pick {
     final target = widget.intent;
     final option = target?.itemId == _page.itemId ? target?.variant : null;
     if (option == null || option.isEmpty) return null;
-    final sku = target?.skuId;
-    if (sku == null) return option == _page.variant ? null : option;
-    final known = _match['sku_id'] as String? ??
-        RegExp(r'^sku:(\d+)$').firstMatch(_page.variantKey)?.group(1);
-    // Mientras la base no contesta no se manda a cambiar nada.
-    if (known == null && _match.isEmpty && !_page.incomplete) return null;
-    return known == sku ? null : option;
+    final open = aliOptionIsOpen(_page,
+        variant: option,
+        skuId: target?.skuId,
+        found: _match.isEmpty ? null : _match);
+    return open == false ? option : null;
   }
 
   int get _step => _pack ?? 1;
@@ -139,17 +133,6 @@ class _AliListingBarState extends State<AliListingBar> {
     if (mounted) setState(() {});
   }
 
-  Future<Map<String, dynamic>> _identify(AliExpressListing page) async {
-    final raw =
-        await Supabase.instance.client.rpc('stock_cart_identify_v1', params: {
-      'p_item_id': page.itemId,
-      'p_variant_key': page.variantKey,
-      'p_title': page.title,
-      'p_variant': page.variant,
-    });
-    return Map<String, dynamic>.from(raw as Map);
-  }
-
   Future<void> _load() async {
     final id = ++_request;
     setState(() {
@@ -162,7 +145,7 @@ class _AliListingBarState extends State<AliListingBar> {
       if (_cart.error != null || _cart.isStale) {
         throw StateError('sin conexión');
       }
-      final found = await (widget.identify ?? _identify)(_page);
+      final found = await (widget.identify ?? identifyAliListing)(_page);
       if (!mounted || id != _request) return;
       final candidates = _cart.suppliers.where((s) => s.ali).toList();
       _match = found;

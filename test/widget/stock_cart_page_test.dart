@@ -5,11 +5,13 @@ import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
+import 'package:vinabike_erp/modules/purchases/services/ali_purchase_tabs.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 
 import '../support/fake_ali_account_service.dart';
 import '../support/fake_cash_ahead_service.dart';
@@ -118,6 +120,7 @@ void main() {
       {bool phone = false,
       Brightness brightness = Brightness.light,
       bool elsewhere = false,
+      Map<String, Object?>? sale,
       WorkspaceManager? spaces}) async {
     tester.view
       ..physicalSize = phone ? const Size(412, 915) : const Size(1250, 760)
@@ -219,6 +222,7 @@ void main() {
       'can_connect': true,
       'prices': true,
       'read_at': DateTime.now().toUtc().toIso8601String(),
+      if (sale != null) 'sale': sale,
     });
     final app = MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -258,8 +262,6 @@ void main() {
           expect(find.textContaining('Viene en juego'), findsOneWidget);
           expect(find.textContaining('Precios de AliExpress · hoy '),
               findsOneWidget);
-          expect(find.text('Sin el descuento habitual'), findsOneWidget);
-          expect(find.text(r'$122.580'), findsOneWidget);
           // Se abre lo que hoy se puede comprar: ni lo agotado ni lo que
           // nunca se compró allá.
           expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
@@ -296,6 +298,153 @@ void main() {
       });
     }
   }
+
+  /// Fechas alrededor de hoy: el carro compara con el calendario del taller.
+  Map<String, Object?> campaign(
+          {int from = -2, int to = 4, bool codes = true}) =>
+      {
+        'name': 'Inventada',
+        'starts_on': _day(from),
+        'ends_on': _day(to),
+        'open': from <= 0,
+        'off': 0.1,
+        if (!codes) 'expected': true,
+        if (codes)
+          'coupons': [
+            {'code': 'INV13', 'over': 98000, 'off': 13000},
+            {'code': 'INV16', 'over': 120000, 'off': 16000},
+          ],
+      };
+
+  for (final phone in [false, true]) {
+    for (final brightness in Brightness.values) {
+      final name =
+          'carro-cupon-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
+      testWidgets(name, (tester) async {
+        final spaces = WorkspaceManager();
+        addTearDown(spaces.dispose);
+        final box = find.byKey(const ValueKey('ali-coupon'));
+        Finder inBox(String text) =>
+            find.descendant(of: box, matching: find.textContaining(text));
+
+        // Falta para la campaña: cuándo es, y cuánto saldría hoy.
+        await pumpToday(tester,
+            phone: phone,
+            brightness: brightness,
+            spaces: spaces,
+            sale: campaign(from: 3, to: 9, codes: false));
+        expect(box, findsOneWidget);
+        expect(inBox('Con cupón'), findsOneWidget);
+        expect(inBox('Hoy, sin cupón'), findsOneWidget);
+        expect(inBox(r'cerca de $128.200'), findsOneWidget);
+        expect(find.text('Copiar'), findsNothing);
+        expect(find.text(phone ? 'Comprar' : 'Comprar en AliExpress'),
+            findsOneWidget);
+        expect(find.byIcon(Icons.open_in_new), findsNothing);
+        if (!phone) {
+          expect(find.textContaining('Llega, si se paga el '), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+        await captureFrame('$name-espera');
+
+        // Abierta: el código, y cuánto falta para el que sigue.
+        await tester.pumpWidget(const SizedBox());
+        await pumpToday(tester,
+            phone: phone,
+            brightness: brightness,
+            spaces: spaces,
+            sale: campaign());
+        expect(inBox('INV13'), findsOneWidget);
+        expect(inBox(r'−$13.000'), findsOneWidget);
+        expect(inBox(r'El que sigue, −$16.000'), findsOneWidget);
+        expect(inBox('sin cupón'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await captureFrame(name);
+      });
+    }
+  }
+
+  testWidgets('la campaña partió y sus códigos todavía no se leen',
+      (tester) async {
+    await pumpToday(tester, sale: campaign(codes: false));
+    expect(find.text('Campaña esperada'), findsOneWidget);
+    expect(find.text('en la portada de AliExpress'), findsOneWidget);
+    expect(find.text(r'cerca de $128.200'), findsOneWidget);
+    await captureFrame('carro-cupon-sin-codigos');
+  });
+
+  testWidgets('sin campaña cerca no hay recuadro', (tester) async {
+    await pumpToday(tester);
+    expect(find.byKey(const ValueKey('ali-coupon')), findsNothing);
+  });
+
+  testWidgets('comprar lleva cada cosa con su opción y sus paquetes',
+      (tester) async {
+    final spaces = WorkspaceManager();
+    addTearDown(spaces.dispose);
+    await pumpToday(tester, spaces: spaces, sale: campaign());
+    await tester.tap(find.text('Comprar en AliExpress'));
+    await tester.pump();
+    final tab = spaces.workspaces.last;
+    final run = aliPurchaseRun(tab)!;
+    expect([
+      for (final step in run.steps)
+        (step.key, step.variant, step.packs, step.units, step.paid)
+    ], [
+      ('need:pastillas', 'Opción inventada', 2, 8, 11000),
+      ('need:disco', 'Opción inventada', 3, 6, 17400),
+      ('need:freno', 'Opción inventada', 1, 1, 41000),
+    ]);
+    // Lo agotado y lo que nunca se compró allá no tienen dónde.
+    expect(run.missing, 2);
+    expect(spaces.activeWorkspace, same(tab));
+    expect(run.sale?.open, isTrue);
+    expect(tab.initialRoute, contains('skuId%3D8'));
+  });
+
+  testWidgets('lo que sólo está en otra publicación se compra ahí',
+      (tester) async {
+    final spaces = WorkspaceManager();
+    addTearDown(spaces.dispose);
+    await pumpToday(tester, spaces: spaces, elsewhere: true, sale: campaign());
+    await tester.tap(find.text('Comprar en AliExpress'));
+    await tester.pump();
+    final run = aliPurchaseRun(spaces.workspaces.last)!;
+    expect(run.missing, 0);
+    expect([
+      for (final step in run.steps)
+        (step.key, step.store, step.skuId, step.packs, step.units, step.paid)
+    ], [
+      ('need:pastillas', 'Tienda inventada', '8', 2, 8, 11000),
+      // Conviene la otra, pero la del carro es la de siempre.
+      ('need:disco', 'Tienda inventada', '6', 3, 6, 17400),
+      ('need:freno', 'Tienda inventada', '1', 1, 1, 41000),
+      ('need:adaptador', 'Otra tienda inventada', '99', 1, 10, 3150),
+      ('need:maza', 'Otra tienda inventada', '99', 1, 1, 38500),
+    ]);
+  });
+
+  testWidgets('en el teléfono el total abre el detalle', (tester) async {
+    final spaces = WorkspaceManager();
+    addTearDown(spaces.dispose);
+    await pumpToday(tester, phone: true, spaces: spaces, sale: campaign());
+    await tester.tap(find.text(r'$115.380').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Este pedido'), findsWidgets);
+    expect(find.text('Ya lo pedí'), findsOneWidget);
+    // El cupón y comprar están en la pantalla de atrás.
+    expect(find.byKey(const ValueKey('ali-coupon')), findsOneWidget);
+    expect(find.text('Comprar en AliExpress'), findsNothing);
+    await captureFrame('carro-cupon-telefono-detalle');
+  });
+
+  testWidgets('en la web cada publicación se abre aparte', (tester) async {
+    final spaces = WorkspaceManager()..openPageOutside = (_) {};
+    addTearDown(spaces.dispose);
+    await pumpToday(tester, spaces: spaces, sale: campaign());
+    expect(find.text('Comprar en AliExpress'), findsNothing);
+    expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
+  });
 
   testWidgets(
       'la otra publicación se abre con su opción, y se calla si no conviene',
@@ -347,7 +496,7 @@ void main() {
           reason: fact);
     }
     expect(find.textContaining(r'Antes $1.200 c/u · 28 sep'), findsOneWidget);
-    expect(find.textContaining('Sin el descuento habitual '), findsNothing);
+    expect(find.textContaining('Sin descuentos '), findsNothing);
     await captureFrame('carro-hoy-detalle');
     expect(find.text('Abrir en AliExpress'), findsNWidgets(2));
     await tester.tap(find.text('Cerrar'));
@@ -356,7 +505,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final fact in [
       r'Hoy $2.900 c/u',
-      r'Sin el descuento habitual $4.100 c/u',
+      r'Sin descuentos $4.100 c/u',
       r'Envío gratis desde $9.000',
     ]) {
       expect(find.text(fact), findsOneWidget, reason: fact);
@@ -454,4 +603,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(shop.cart['need:otra']?.quantity, 2);
   });
+}
+
+String _day(int offset) {
+  final now = shopTime(DateTime.now());
+  return DateTime.utc(now.year, now.month, now.day + offset)
+      .toIso8601String()
+      .substring(0, 10);
 }
