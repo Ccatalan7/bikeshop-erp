@@ -281,13 +281,17 @@ void main() {
 
   testWidgets('on a phone every part of it is a 48 px target',
       (tester) async {
+    // The calendar opens on the month of this date. Three days from now was the
+    // next month from the 29th on, without today in it (2026-12-29).
+    final until = websiteScheduleShopInstant(
+        shopToday.year, shopToday.month, shopToday.day, 23, 59);
     await pumpInspector(
       tester,
       type: 'hero',
       data: {
         'title': 'Navidad',
         'subtitle': '',
-        'schedule': {'until': now.add(const Duration(days: 3)).toUtc().toIso8601String()},
+        'schedule': {'until': until.toUtc().toIso8601String()},
       },
       section: WebsiteBlockEditSection.layout,
       width: 390,
