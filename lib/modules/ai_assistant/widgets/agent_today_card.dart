@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../messaging/widgets/today_ask.dart';
 import '../../tasks/models/today_turn.dart';
@@ -365,7 +366,7 @@ class _Row extends StatelessWidget {
     final isLead = leadSurface != null && isMain;
     // «Sin respuesta desde hoy 11:00» ya dice «hoy 11:00».
     bool isWhy(AgentTodayFact fact) =>
-        isLead && line.label.toLowerCase().contains(fact.text.toLowerCase());
+        isLead && RowSearch(fact.text).matches([line.label]);
     final why = line.facts.where(isWhy).firstOrNull;
     final facts = [
       ...handlers.whoseFacts(item),
