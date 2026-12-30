@@ -7,10 +7,12 @@ import 'package:vinabike_erp/modules/ai_assistant/models/today_claude.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/today_claude_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_claude_quote.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_glance_service.dart';
+import 'package:vinabike_erp/modules/messaging/models/message_reply.dart';
 import 'package:vinabike_erp/modules/messaging/services/chat_reply_service.dart';
 import 'package:vinabike_erp/modules/tasks/services/today_handoff_service.dart';
 import 'package:vinabike_erp/modules/tasks/widgets/today_faces.dart';
 import 'package:vinabike_erp/shared/services/new_screens.dart';
+import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/whatsapp_send_receipt.dart';
 
 import '../support/agent_today_bar.dart';
@@ -280,6 +282,58 @@ void main() {
     expect(bar.toolbar.chats, ['conv-2']);
     expect(claude.sent, isEmpty);
     expect(claude.added, isEmpty);
+  });
+
+  testWidgets('lo que ya se estaba escribiendo en ese chat no se pierde',
+      (tester) async {
+    service.taken = [_ready];
+    await bar.pumpWorking(tester);
+    bar.chats.saveComposerDraft(
+        'conv-2', const ChatComposerDraft(text: 'Hola Pedro'),
+        session: bar.chats.composerSession);
+    await tester.tap(row(quote));
+    await _settle(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const ValueKey('agent-today-claude-ask')));
+      await _settle(tester);
+      expect(bar.chats.getComposerDraft('conv-2')?.text,
+          'Hola Pedro\n\n¿Tus discos son de 160 o de 180?');
+      bar.toolbar.openAssistant(tab: AssistantTab.item);
+      await _settle(tester);
+    }
+  });
+
+  testWidgets('si otra persona ya lo envió, dice enviado', (tester) async {
+    claude
+      ..total = 61900
+      ..answer = const JobQuoteSendResult.refused(
+          'El presupuesto salió hace un momento.',
+          reason: 'sent_just_now');
+    service.taken = [_ready];
+    await bar.pumpWorking(tester);
+    await tester.tap(row(quote));
+    await _settle(tester);
+    await tester.tap(AgentTodayBar.action);
+    await _settle(tester);
+    expect(find.text('Ya se había enviado'), findsOneWidget);
+    expect(find.textContaining('sin enviar'), findsNothing);
+    expect(find.text('Deshacer'), findsNothing);
+  });
+
+  testWidgets('si no se pudo deshacer, lo dice', (tester) async {
+    await bar.pump(tester, size: AgentTodayBar.phone);
+    await open(tester, 'Presupuesto para Pedro');
+    await tester.tap(give('claude'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    claude.error = StateError('sin red');
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('No se pudo deshacer'), findsOneWidget);
+    expect(claude.dropped, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await _settle(tester);
   });
 
   testWidgets('se le quita con «Nadie»', (tester) async {

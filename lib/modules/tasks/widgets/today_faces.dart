@@ -118,6 +118,15 @@ class TodayTeamStrip extends StatelessWidget {
                     detail: chip.details[level]));
         if (width <= constraints.maxWidth) return Row(children: at(level));
       }
+      // Con el mouse no se corre de lado: el último, que es quien mira, quedaba
+      // donde no se llega. Con el dedo sí.
+      if (!todayTouch(context) || !DeviceIdentity.isPhone) {
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (final chip in chips) chip.build(2)],
+        );
+      }
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: at(2)),
@@ -495,6 +504,7 @@ class TodayAssignPanel extends StatefulWidget {
     super.key,
     required this.cards,
     this.header,
+    this.onMore,
     this.onPassed,
     this.clock = DateTime.now,
   });
@@ -504,6 +514,9 @@ class TodayAssignPanel extends StatefulWidget {
   /// Qué se asigna. La nota se abre a su derecha: entre los nombres se caía
   /// sola a otra línea en el teléfono.
   final Widget? header;
+
+  /// Su ficha, con lo demás que se puede hacer.
+  final VoidCallback? onMore;
 
   /// Quedaron. Con varias, la elección termina ahí.
   final VoidCallback? onPassed;
@@ -656,6 +669,13 @@ class _TodayAssignPanelState extends State<TodayAssignPanel> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: header),
             if (_isOne && !_showsNote) _noteButton(),
+            if (widget.onMore case final more?)
+              _iconButton(
+                key: ValueKey('today-assign-more-${widget.cards.first.key}'),
+                icon: Icons.more_horiz,
+                label: 'Más opciones',
+                onTap: more,
+              ),
           ]),
         _faces(team, giver: giver, now: now),
         if (_isOne) ...[
@@ -823,17 +843,29 @@ class _TodayAssignPanelState extends State<TodayAssignPanel> {
     );
   }
 
-  Widget _noteButton() {
+  Widget _noteButton() => _iconButton(
+        key: const ValueKey('today-assign-note-open'),
+        icon: Icons.edit_note,
+        label: 'Agregar nota',
+        onTap: () => setState(() => _showsNote = true),
+      );
+
+  Widget _iconButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     final size = todayTouch(context) ? 48.0 : 32.0;
     return IconButton(
-      key: const ValueKey('today-assign-note-open'),
-      tooltip: 'Agregar nota',
-      onPressed: () => setState(() => _showsNote = true),
+      key: key,
+      tooltip: label,
+      onPressed: onTap,
       visualDensity: VisualDensity.standard,
       constraints: BoxConstraints.tightFor(width: size, height: size),
       padding: EdgeInsets.zero,
       icon: Icon(
-        Icons.edit_note,
+        icon,
         size: 21,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),

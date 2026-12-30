@@ -96,7 +96,7 @@ class FactoryResetService {
         .from('reset_configurations')
         .select()
         .eq('tenant_id', tenantId)
-        .order('name');
+        .order('name', ascending: true);
 
     return (response as List<dynamic>)
         .map(

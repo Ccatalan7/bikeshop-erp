@@ -424,6 +424,20 @@ void main() {
     expect(talks, findsNothing);
   });
 
+  test('avisarle no borra lo que ya estaba escrito para ese cliente', () {
+    final chats = RecordingChats();
+    addTearDown(chats.dispose);
+    chats.setConversationDraft('conv-1', 'Marta, una consulta');
+    for (var i = 0; i < 2; i++) {
+      chats.addConversationDraft('conv-1', 'La cadena llega mañana.',
+          title: 'Aviso al cliente');
+    }
+    final draft = chats.getConversationDraft('conv-1')!;
+    expect(draft.body, 'Marta, una consulta\n\nLa cadena llega mañana.');
+    expect(draft.title, 'Aviso al cliente');
+    expect(draft.subtitle, 'Sin enviar');
+  });
+
   test('lo que se le deja escrito al cliente', () {
     final items = {
       for (final item in AgentToday.fromMap(service.json)!.items) item.key: item

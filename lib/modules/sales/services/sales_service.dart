@@ -374,7 +374,7 @@ class SalesService extends ChangeNotifier {
             .eq('tenant_id', shop)
             .imatchRegex('invoice_number', RowSearch(term).patterns.single)
             .order('date', ascending: false)
-            .order('id')
+            .order('id', ascending: true)
             .limit(1);
     if (user != _tenantService.currentAuthUserId ||
         shop != await _tenantService.getTenantId() ||

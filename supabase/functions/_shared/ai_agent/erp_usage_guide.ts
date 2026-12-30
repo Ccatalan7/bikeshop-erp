@@ -356,6 +356,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Al cliente le pareció caro: «Ajustar», en ese panel. Se marca qué queda y qué puede " +
   "esperar, con el total al lado, y se manda de nuevo. Lo que sale queda guardado en la " +
   "bici y aparece al entregarla y cuando vuelve.\n" +
+  "- Lo que el cliente aceptó por el chat y nadie agregó: al terminar o entregar esa bici, " +
+  "el ERP lo muestra con su monto («Aceptó y falta agregar») y ofrece «Agregarlo», con las " +
+  "líneas ya puestas, o «Terminar sin agregarlo». No detiene nada. Desde la versión 1.27.0.\n" +
   "- Cobrar y entregar un trabajo: en ese panel, «Entrega». «Cobrar» trae puesto lo que " +
   "falta; se baja para un abono o para pagar con dos medios. «Entregar» se toca cuando la " +
   "bici sale por la puerta; si queda plata pregunta «Cobrar y entregar», «Entregar sin " +

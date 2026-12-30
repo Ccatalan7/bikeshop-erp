@@ -29,7 +29,7 @@ class PurchaseSupplierReturnService {
         )
         .inFilter('receipt_id', receiptIds)
         .gt('accepted_quantity', 0)
-        .order('source_line_index');
+        .order('source_line_index', ascending: true);
     if (rawLines.isEmpty) return const [];
 
     final lineIds =

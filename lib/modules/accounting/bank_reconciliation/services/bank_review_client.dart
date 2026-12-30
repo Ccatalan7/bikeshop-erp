@@ -237,7 +237,7 @@ class BankReviewClient {
         .select('id,pattern,account_id,created_at')
         .eq('tenant_id', tenant)
         .order('created_at', ascending: false)
-        .order('id');
+        .order('id', ascending: true);
     if (rows.isEmpty) return const [];
     final accounts = await db
         .from('accounts')

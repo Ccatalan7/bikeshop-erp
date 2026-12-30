@@ -288,7 +288,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
         .eq('tenant_id', tenantId)
         .lt('start_at', chileWeekEnd.toUtc().toIso8601String())
         .gt('end_at', chileWeekStart.toUtc().toIso8601String())
-        .order('start_at');
+        .order('start_at', ascending: true);
 
     return (response as List)
         .whereType<Map>()
@@ -313,8 +313,8 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
         ''')
         .eq('tenant_id', tenantId)
         .eq('is_active', true)
-        .order('day_of_week')
-        .order('start_time');
+        .order('day_of_week', ascending: true)
+        .order('start_time', ascending: true);
 
     return (response as List)
         .whereType<Map>()
@@ -357,8 +357,8 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
         .select('id, code, name, color')
         .eq('tenant_id', tenantId)
         .eq('is_active', true)
-        .order('sort_order')
-        .order('name');
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
 
     return (response as List)
         .whereType<Map>()

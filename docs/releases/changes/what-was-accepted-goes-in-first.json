@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "what-was-accepted-goes-in-first",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "a77e6c066eaa15b234bb3277b7b436d7abfab5b4f75446e9ab96ca97f387e553"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_accepted_question.dart",
+      "sha256": "d29207e91322a5e2e8866a1adb83c118b0a180da63399b4e05cd06ae2ad2f430"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "d6bfcb4b2ff4474da9fbd6a541fc05a86b2b6104f99664b8fcd60e555d91d6e0"
+    },
+    {
+      "path": "supabase/migrations/20261231219000_what_was_accepted_goes_in_first.sql",
+      "sha256": "70f371d6184d29107fac6f5ac68832a69f8ed02d6195d45f3378e26029bbde66"
+    }
+  ]
+}

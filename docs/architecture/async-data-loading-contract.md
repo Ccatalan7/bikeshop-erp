@@ -742,6 +742,31 @@ copia completa, aunque estuviera vacía. Abrir un documento suelto o una
 página no crea esa obligación. Cubren ambos casos
 `customer_directory_page_test.dart` y `list_reader_test.dart`.
 
+### Toda consulta que ordena dice su sentido (2026-12-30)
+
+En Dart, `.order('x')` sin `ascending` ordena de **mayor a menor**: al revés de
+SQL y de la misma librería en JavaScript, así que las funciones de Supabase no
+tienen este problema. Se escribía creyendo lo contrario: ese día eran 104
+lecturas y ninguna lo quería. Tres formas en que costó:
+
+- **La lista trae algo puesto.** El diálogo del reembolso parte con el primer
+  medio de pago, y le llegaba el último.
+- **La lista se corta.** Los clientes que se ofrecen a una tarea son los 60
+  primeros por nombre: eran los 60 últimos del abecedario.
+- **Lo leído se guarda en ese orden.** Las subcategorías que el editor agrega a
+  un menú de la tienda, y antes las bicis de un trabajo (R-310), quedaron
+  escritas al revés. Arreglar la lectura no arregla lo guardado.
+
+Un formulario que parte con «el primero» de una lista cambia cuando la lista se
+ordena bien: ese día un criterio contable nuevo habría pasado de «Servicios
+profesionales» a «Activo de capital». Lo que viene puesto se elige por su código,
+no por su lugar.
+
+Se escribe siempre `ascending: true` o `ascending: false`, también en el
+desempate por `id`. Cuida la regla `test/unit/order_says_its_direction_test.dart`.
+Una lista con algo puesto o con corte se prueba además por su resultado, con una
+base de mentira que obedece el orden pedido (`lists_come_in_their_order_test.dart`).
+
 ### Lo que se monta en el cromo o en una ficha ajena no arranca nada hasta tener sesión (2026-11-06)
 
 El correo nuevo sumó tres piezas a pantallas que no eran suyas: el número de

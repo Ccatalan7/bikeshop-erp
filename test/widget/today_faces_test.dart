@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_sheet.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_card.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 
@@ -119,6 +120,66 @@ void main() {
     expect(person('carla'), findsNothing);
     expect(find.byType(TodayHolderButton), findsWidgets);
     await captureFrame('hoy-caras-telefono');
+  });
+
+  testWidgets('la nota para varias se escribe con el teclado abierto',
+      (tester) async {
+    const height = 760.0 - 136, keyboard = 300.0;
+    await pump(tester, width: 360, height: height, textScale: 1.3);
+    await tester.longPress(find.byType(TodayHolderButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('today-assign-note-open')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final note = find.byKey(const ValueKey('today-assign-note'));
+    await tester.ensureVisible(note);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(height - keyboard));
+    await captureFrame('hoy-elegidas-teclado');
+  });
+
+  testWidgets('la primera dice una vez desde cuándo espera', (tester) async {
+    await pump(tester, width: 412, height: 1600);
+    final lead = find.byKey(const ValueKey('agent-today-lead-chat:c4:9'));
+    expect(
+        find.descendant(
+            of: lead,
+            matching:
+                find.text('Sin respuesta desde hoy 11:00', findRichText: true)),
+        findsOneWidget);
+  });
+
+  testWidgets('desde la cara se llega a «Después» y «No corresponde»',
+      (tester) async {
+    // Tocarla lleva directo a la caja, y mantenerla apretada elige varias.
+    const box = 'order:o7:enter';
+    service.items = [
+      ..._items(),
+      {
+        'key': box,
+        'thing': {'subject': 'order:o7', 'work': 'enter'},
+        'kind': 'order_enter',
+        'group': 'calm',
+        'order': {
+          'id': 'o7',
+          'supplier': 'Importadora Quillay',
+          'arrived_at': '2026-12-16T12:00:00Z',
+        },
+      },
+    ];
+    await pump(tester, width: 412, height: 1600);
+    await tester.tap(find.byWidgetPredicate((widget) =>
+        widget is TodayHolderButton && widget.about.contains('Quillay')));
+    await tester.pump();
+    await captureFrame('hoy-cara-mas-opciones');
+    await tester.tap(find.byKey(const ValueKey('today-assign-more-$box')));
+    await tester.pump();
+    expect(today.sheet.item?.key, box);
+    expect(today.sheet.step, AgentTodaySheetStep.more);
+    // Al volver, la fila está como estaba.
+    expect(find.byKey(const ValueKey('today-assign-more-$box')), findsNothing);
   });
 
   testWidgets('el texto de «N más» parte donde parte el de las filas',

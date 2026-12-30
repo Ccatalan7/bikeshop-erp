@@ -1212,8 +1212,8 @@ class BulkProductEditService {
         )
         .eq('tenant_id', tenantId)
         .inFilter('adjustment_type', ['manual', 'count_gain', 'count_loss'])
-        .order('created_by')
-        .order('created_at');
+        .order('created_by', ascending: true)
+        .order('created_at', ascending: true);
 
     final rows = (rawRows as List)
         .whereType<Map>()

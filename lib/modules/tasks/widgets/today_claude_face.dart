@@ -176,7 +176,7 @@ class _TodayClaudeChoiceState extends State<TodayClaudeChoice> {
           undo: () => unawaited(TodayClaudeService.shared
               .drop([for (final work in works) work.id]).then(
                   (_) => today.refresh(),
-                  onError: (_) {})),
+                  onError: (_) => say('No se pudo deshacer'))),
         );
         widget.onPassed?.call();
       }

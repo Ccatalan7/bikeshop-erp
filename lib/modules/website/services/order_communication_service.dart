@@ -32,7 +32,7 @@ class OrderCommunicationService {
         .from('transactional_email_provider_events')
         .select('id,outbox_id,event_type,occurred_at,received_at')
         .inFilter('outbox_id', messageIds)
-        .order('occurred_at');
+        .order('occurred_at', ascending: true);
 
     final eventsByMessage = <String, List<OrderCommunicationProviderEvent>>{};
     for (final row in List<Map<String, dynamic>>.from(rawEvents)) {

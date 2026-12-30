@@ -40,7 +40,7 @@ class PurchaseCreditNoteService {
         .from('purchase_credit_note_line_balance_view')
         .select()
         .eq('purchase_invoice_id', invoiceId)
-        .order('source_line_index');
+        .order('source_line_index', ascending: true);
     return rows
         .map((row) => PurchaseCreditNoteLineBalance.fromJson(
             Map<String, dynamic>.from(row)))
@@ -108,7 +108,7 @@ class PurchaseCreditNoteService {
           'tax_amount,total_amount,disposition',
         )
         .eq('purchase_credit_note_id', noteId)
-        .order('source_line_index');
+        .order('source_line_index', ascending: true);
     return rows
         .map(
           (row) => PurchaseCreditNoteLineRecord.fromJson(
@@ -137,7 +137,8 @@ class PurchaseCreditNoteService {
         .from('payment_methods')
         .select('id,name,requires_reference,usage_scope')
         .eq('is_active', true)
-        .inFilter('usage_scope', const ['inbound', 'both']).order('sort_order');
+        .inFilter('usage_scope', const ['inbound', 'both']).order('sort_order',
+            ascending: true);
     return rows
         .map((row) => PurchaseRefundPaymentMethod.fromJson(
             Map<String, dynamic>.from(row)))

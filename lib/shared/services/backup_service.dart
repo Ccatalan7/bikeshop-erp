@@ -197,7 +197,7 @@ class BackupService extends ChangeNotifier {
           .select('table_name')
           .eq('backup_id', backupId)
           .eq('tenant_id', tenantId)
-          .order('table_name');
+          .order('table_name', ascending: true);
       // Un respaldo anterior al 2026-12-20 guarda todo en `backup_data`.
       final response = await _client
           .from('database_backups')

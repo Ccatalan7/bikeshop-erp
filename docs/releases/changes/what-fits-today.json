@@ -17,11 +17,11 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
-      "sha256": "121315573a0fe6e67f7c53f7504c10776fbb04a3de3a55dfbcadc0f3f289a7fc"
+      "sha256": "42b21a651f390b7124bb3d01778a0fe1e10f1e471fa93061cec78e91516b9e1d"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
-      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+      "sha256": "29fdc63e7c717c9ae5064fb36d66e33a4d757bef43688954592f26ab480a08fb"
     },
     {
       "path": "lib/modules/tasks/models/today_day_fit.dart",
@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/tasks/widgets/today_person_day.dart",
-      "sha256": "c1e0fb692e4ef9bb2628f3635d4f6398ef375cebe8516ed2c8954962bfabc1ab"
+      "sha256": "b5c03440fb66cd78e0289106732baa089d769c0c615be6e4715dc8a4b3e840c8"
     },
     {
       "path": "supabase/migrations/20261231222000_how_many_bikes_fit_today.sql",

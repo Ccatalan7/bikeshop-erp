@@ -45,9 +45,9 @@ class PurchaseReceiptResolutionService {
           .select()
           .eq('tenant_id', tenantId)
           .eq(filterColumn, filterValue)
-          .order('created_at')
-          .order('source_line_index')
-          .order('discrepancy_kind');
+          .order('created_at', ascending: true)
+          .order('source_line_index', ascending: true)
+          .order('discrepancy_kind', ascending: true);
       if (rawCases.isEmpty) return const [];
 
       final caseIds =
@@ -57,7 +57,7 @@ class PurchaseReceiptResolutionService {
           .select()
           .eq('tenant_id', tenantId)
           .inFilter('case_id', caseIds)
-          .order('created_at');
+          .order('created_at', ascending: true);
       final allocationsByCase =
           <String, List<PurchaseReceiptResolutionAllocation>>{};
       for (final raw in rawAllocations) {

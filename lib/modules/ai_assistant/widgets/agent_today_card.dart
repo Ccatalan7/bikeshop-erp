@@ -363,8 +363,9 @@ class _Row extends StatelessWidget {
     final touch = handlers.touch;
     final primary = line.primary;
     final isLead = leadSurface != null && isMain;
+    // «Sin respuesta desde hoy 11:00» ya dice «hoy 11:00».
     bool isWhy(AgentTodayFact fact) =>
-        isLead && fact.text.toLowerCase() == line.label.toLowerCase();
+        isLead && line.label.toLowerCase().contains(fact.text.toLowerCase());
     final why = line.facts.where(isWhy).firstOrNull;
     final facts = [
       ...handlers.whoseFacts(item),
@@ -498,6 +499,13 @@ class _Row extends StatelessWidget {
                   key: ValueKey('today-assign-${card.key}'),
                   cards: [card],
                   clock: () => handlers.now,
+                  // Con el equipo, mantenerla apretada elige varias. En una que
+                  // se abre directo no quedaba cómo llegar a «Después» ni a «No
+                  // corresponde».
+                  onMore: () {
+                    handlers.onFace!(card);
+                    handlers.onMore(item);
+                  },
                   header: Padding(
                     padding: EdgeInsets.only(bottom: touch ? 1 : 6),
                     child: Column(

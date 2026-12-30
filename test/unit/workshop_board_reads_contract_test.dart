@@ -201,20 +201,6 @@ void main() {
     expect(jobBikes, contains('in _jobBikesChangedDuringLoad.take()'));
   });
 
-  test('en el taller, toda lectura ordenada dice en qué sentido', () {
-    // `.order('x')` es descendente en esta librería, y se lee como lo contrario.
-    final silent = <String>[
-      for (final file in Directory('lib/modules/bikeshop')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((file) => file.path.endsWith('.dart')))
-        if (RegExp(r"\.order\(\s*'[a-z_]+'\s*,?\s*\)")
-            .hasMatch(file.readAsStringSync()))
-          file.path,
-    ];
-    expect(silent, isEmpty);
-  });
-
   test('un comando con recibo relee su trabajo, no la lista entera', () {
     // 2026-12-06: en los 26 segundos que siguieron a una alta del sábado, el
     // Mac del taller pidió unas 66 veces garantías, insumos, trabajos y

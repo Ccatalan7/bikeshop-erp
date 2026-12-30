@@ -326,6 +326,27 @@ void main() {
     expect(tasks.accounts, everyElement(isNull));
   });
 
+  testWidgets('corregir la frase con el teclado abierto: cabe todo',
+      (tester) async {
+    reader.items = [
+      for (var n = 1; n <= 6; n++) TodaySaid(title: 'Cosa inventada número $n'),
+    ];
+    // Lo que deja un teléfono de 360 × 760 bajo su encabezado.
+    const height = 760.0 - 136, keyboard = 300.0;
+    await pump(tester, width: 360, height: height, textScale: 1.3);
+    await say(tester, 'seis cosas');
+    expect(find.text('Quedaría así'), findsOneWidget);
+    await tester.tap(at('text'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(at('text')).bottom,
+        lessThanOrEqualTo(height - keyboard));
+    // Lo que entendió se sigue leyendo, corriéndolo.
+    expect(at('save'), findsOneWidget);
+    await captureFrame('hoy-decir-teclado');
+  });
+
   testWidgets('cabe con letra grande y en oscuro', (tester) async {
     reader.items = const [
       TodaySaid(

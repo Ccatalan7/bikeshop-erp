@@ -114,14 +114,18 @@ pasó con poder asignarlos como tareas a otros usuarios…? lo dejaron todo igua
   color de la barra, es una fila más y no una tarjeta grande.
 - **El equipo va arriba, en una línea** (`TodayTeamStrip`): cara, nombre, cuántas tiene y, al lado, a qué
   hora llega o hasta cuándo está. Si no cabe pierde detalle antes que otra línea (`TodayPersonChip.widthOf`),
-  y después corre hacia el lado. Tocar a alguien deja sólo lo suyo. **Quien manda a distancia no sale**, ni
-  ahí ni al pasar algo (`TodayTeam.crew`; dueño: «sácame a mí de la lista»): mira y reparte.
+  y después corre hacia el lado; con el mouse, que no corre, pasa a otra línea: el último es quien mira.
+  Tocar a alguien deja sólo lo suyo. **Quien manda a distancia no sale**, ni ahí ni al pasar algo
+  (`TodayTeam.crew`; dueño: «sácame a mí de la lista»): mira y reparte.
 - **Cada fila lleva a la izquierda a quien la tiene** (`TodayHolderButton`); si no es de nadie, su ícono
   en un círculo a rayas. Tocarlo cambia **esa misma fila** por «Asignar a» y las personas
   (`TodayAssignPanel`); no se abre otro bloque. Tocar a una persona ya se la deja, con «Deshacer». La nota
   es un ícono a la derecha del título: entre los nombres se caía sola a otra línea en el teléfono.
 - **Apretar largo elige varias**; la barra que las pasa juntas ocupa el lugar de la caja de abajo, y dice
   «puede 1 de 2» si su cuenta no abre alguna.
+  Por eso el panel de la cara trae «⋯» al lado de la nota, que abre la ficha en «Más opciones»: en una fila
+  que se abre directo («Ingresar», «Contar») mantenerla apretada era lo único que llevaba a «Después» y «No
+  corresponde».
 - La cara de una persona es una sola en todo el ERP (`lib/shared/widgets/person_face.dart`). Con caras, los
   íconos y el texto de toda la lista parten en su columna (`agentTodayIndentOf`).
 

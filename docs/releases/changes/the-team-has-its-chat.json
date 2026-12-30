@@ -29,7 +29,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
-      "sha256": "121315573a0fe6e67f7c53f7504c10776fbb04a3de3a55dfbcadc0f3f289a7fc"
+      "sha256": "42b21a651f390b7124bb3d01778a0fe1e10f1e471fa93061cec78e91516b9e1d"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
-      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+      "sha256": "29fdc63e7c717c9ae5064fb36d66e33a4d757bef43688954592f26ab480a08fb"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_references.dart",
@@ -53,7 +53,7 @@
     },
     {
       "path": "lib/modules/messaging/providers/chat_provider.dart",
-      "sha256": "5054424245412b039c7aa3fe46ac13c3b118adfe7a117d3ad0438726339865f1"
+      "sha256": "7b72a987cea0e6e55451216d3c7115fd4132658a6889b3760a295ba72459ceab"
     },
     {
       "path": "lib/modules/messaging/services/team_cards.dart",
@@ -117,7 +117,7 @@
     },
     {
       "path": "lib/modules/messaging/widgets/today_ask.dart",
-      "sha256": "331f92eed12341c4d1d37b84647921933318b564d6066fe14401ee1317c9fbe1"
+      "sha256": "819189b9eb69ec5a318fee007b0e3b160d9aeba94775d7449ec9ea920fd9fa34"
     },
     {
       "path": "lib/modules/messaging/widgets/today_asks_me.dart",
@@ -133,11 +133,11 @@
     },
     {
       "path": "lib/modules/tasks/widgets/today_faces.dart",
-      "sha256": "c10f2f43006d2d062aa5cd4f783a59d76b7fe45e184be3d5262913e28903271b"
+      "sha256": "da2e7fc14c2384535e389403a1c4cb189cd28366cdc870e72efd9f6016a23db4"
     },
     {
       "path": "lib/modules/tasks/widgets/today_say_box.dart",
-      "sha256": "ae0b1a60837b7eaf76d231d626d484cde57edc8ee77bdaa909876e7719a1c54e"
+      "sha256": "b056e09bc09c79f4d27990606964ddd543e37700c561fdbc6751f9afd9b98729"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",

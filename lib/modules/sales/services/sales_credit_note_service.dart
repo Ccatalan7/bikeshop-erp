@@ -39,7 +39,7 @@ class SalesCreditNoteService {
         .from('sales_credit_note_line_balance_view')
         .select()
         .eq('sales_invoice_id', invoiceId)
-        .order('source_line_index');
+        .order('source_line_index', ascending: true);
     return rows
         .map((row) =>
             SalesCreditNoteLineBalance.fromJson(Map<String, dynamic>.from(row)))
@@ -115,8 +115,8 @@ class SalesCreditNoteService {
         .from('payment_methods')
         .select('id,name,requires_reference,usage_scope')
         .eq('is_active', true)
-        .inFilter(
-            'usage_scope', const ['outbound', 'both']).order('sort_order');
+        .inFilter('usage_scope', const ['outbound', 'both']).order('sort_order',
+            ascending: true);
     return rows
         .map((row) =>
             SalesRefundPaymentMethod.fromJson(Map<String, dynamic>.from(row)))

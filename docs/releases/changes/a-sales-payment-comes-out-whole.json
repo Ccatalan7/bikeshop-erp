@@ -34,7 +34,7 @@
     },
     {
       "path": "lib/modules/sales/services/sales_service.dart",
-      "sha256": "e12ac919d04dc9d218c39ae9f82ce0b036680803bd7596388269df2c114b61d1"
+      "sha256": "7a171ac41c95e2394eb8619f30c20bf511d06059bc1ab8d8ca9155fb37531e59"
     },
     {
       "path": "lib/modules/sales/widgets/sales_invoice_panel.dart",

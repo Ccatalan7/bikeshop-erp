@@ -471,6 +471,107 @@ void main() {
       expect(undo, findsNothing);
     });
 
+    group('en la lista de una persona', () {
+      const first = 'job:w2:job_workshop', second = 'job:w3:job_workshop';
+      Finder person(String id) => find.byKey(ValueKey('today-team-$id'));
+
+      /// Beto está en el taller y tiene [keys]; mira Ana.
+      void betoHas(Set<String> keys) {
+        final day = todayAt(0, 12).split('T').first;
+        service
+          ..team = {
+            'day': day,
+            'people': [
+              for (final (id, name) in [('ana', 'Ana'), ('beto', 'Beto')])
+                {
+                  'employee_id': id,
+                  'user_id': 'u-$id',
+                  'name': name,
+                  if (id == 'ana') 'me': true,
+                  'here': true,
+                  'day': day,
+                },
+            ],
+          }
+          ..items = [
+            for (final item in service.items)
+              if (keys.contains(item['key']))
+                {
+                  ...item,
+                  'assignee': {
+                    'id': 'a-${item['key']}',
+                    'employee_id': 'beto',
+                    'user_id': 'u-beto',
+                    'name': 'Beto',
+                    'work': 'fix',
+                  },
+                }
+              else
+                item,
+          ];
+      }
+
+      testWidgets('también se queda en su lugar y se deshace', (tester) async {
+        betoHas({first, second});
+        await bar.pump(tester, size: AgentTodayBar.phone);
+        await bar.tap(tester, person('beto'));
+        final before = tester.getTopLeft(row(first));
+        await tester.tap(AgentTodayBar.run(first));
+        await tester.pumpAndSettle();
+        expect(row(first), findsNothing);
+        expect(told('Javier · Marca Siete Costa'), findsOneWidget);
+        expect(told('En Curso'), findsOneWidget);
+        expect(tester.getTopLeft(receipt.first), before);
+        expect(row(second), findsOneWidget);
+        await captureFrame('b4-lista-resuelta-persona-telefono-light');
+
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(moves.log.where((line) => line != 'lee'),
+            ['pasa a s-cur', 'pasa a s-antes']);
+        expect(undo, findsNothing);
+        expect(tester.getTopLeft(row(first)), before);
+      });
+
+      testWidgets('si era lo único que tenía, no lo da por al día',
+          (tester) async {
+        betoHas({first});
+        await bar.pump(tester, size: AgentTodayBar.phone);
+        await bar.tap(tester, person('beto'));
+        await tester.tap(AgentTodayBar.run(first));
+        await tester.pumpAndSettle();
+        expect(undo, findsOneWidget);
+        expect(find.text('Beto, al día'), findsNothing);
+        await tester.pump(AgentTodayReceipt.lasts);
+        await tester.pumpAndSettle();
+        expect(undo, findsNothing);
+        expect(row(first), findsOneWidget);
+      });
+
+      testWidgets('lo que resolvió otra persona no sale en la suya',
+          (tester) async {
+        startsAtSight();
+        betoHas({second});
+        await bar.pump(tester, size: AgentTodayBar.phone);
+        await bar.tap(tester, AgentTodayBar.run(first));
+        expect(undo, findsOneWidget);
+        await bar.tap(tester, person('beto'));
+        expect(row(second), findsOneWidget);
+        expect(undo, findsNothing);
+      });
+
+      testWidgets('en su ficha, lo de al lado es lo suyo', (tester) async {
+        betoHas({first, second});
+        await bar.pump(tester, size: AgentTodayBar.phone);
+        await bar.tap(tester, person('beto'));
+        await tester.longPress(row(second));
+        await tester.pumpAndSettle();
+        final sheet = bar.today.sheet;
+        expect(sheet.neighbour(bar.today.today, -1)?.key, first);
+        expect(sheet.neighbour(bar.today.today, 1), isNull);
+      });
+    });
+
     testWidgets('dejar las respuestas para mañana lo dice donde estaban',
         (tester) async {
       service.items = [

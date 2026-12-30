@@ -130,9 +130,10 @@ void main() {
     );
 
     final view = query.indexOf('purchase_receipt_resolution_case_view');
-    final createdAt = query.indexOf(".order('created_at')");
-    final sourceLine = query.indexOf(".order('source_line_index')");
-    final kind = query.indexOf(".order('discrepancy_kind')");
+    final createdAt = query.indexOf(".order('created_at', ascending: true)");
+    final sourceLine =
+        query.indexOf(".order('source_line_index', ascending: true)");
+    final kind = query.indexOf(".order('discrepancy_kind', ascending: true)");
 
     expect(view, greaterThanOrEqualTo(0));
     expect(createdAt, greaterThan(view));

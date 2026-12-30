@@ -22,7 +22,7 @@ class BikeCatalogService {
         .ilike('brand', like(brand))
         .ilike('model_name', '${like(model)}%')
         .order('model_year', ascending: false)
-        .order('model_name')
+        .order('model_name', ascending: true)
         .limit(200);
     return [for (final row in rows) BikeCatalogEntry.fromJson(row)];
   }

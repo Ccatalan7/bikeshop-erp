@@ -43,6 +43,27 @@ class AIRowButton extends StatelessWidget {
         0.6,
       )!;
 
+  static double _side(bool touch) => touch ? 16 : 13;
+  static TextStyle? _letters(BuildContext context, bool touch) =>
+      aiButtonText(context, touch ? 13.5 : 13, FontWeight.w600);
+
+  /// Lo que mide de ancho con [label] entero, para saber si caben dos juntos.
+  static double widthOf(
+    BuildContext context,
+    String label, {
+    required bool touch,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _letters(context, touch)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble() + _side(touch) * 2;
+    painter.dispose();
+    return width;
+  }
+
   final String label;
   final bool busy;
   final bool touch;
@@ -92,16 +113,12 @@ class AIRowButton extends StatelessWidget {
               ? MaterialTapTargetSize.padded
               : MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.symmetric(
-            horizontal: column != null
-                ? 6
-                : touch
-                    ? 16
-                    : 13,
+            horizontal: column != null ? 6 : _side(touch),
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(touch ? 11 : 10),
           ),
-          textStyle: aiButtonText(context, touch ? 13.5 : 13, FontWeight.w600),
+          textStyle: _letters(context, touch),
         ).copyWith(
           side: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.focused)

@@ -31,11 +31,19 @@ import 'today_handoff_to.dart';
 /// Lo que ya está en la lista se pasa (`agent_today_assign_v1`); lo demás es una
 /// tarea nueva, con la ficha que se nombró. Una pregunta sigue en el asistente.
 class TodaySayBox extends StatefulWidget {
-  const TodaySayBox(
-      {super.key, required this.today, this.clock = DateTime.now});
+  const TodaySayBox({
+    super.key,
+    required this.today,
+    required this.room,
+    this.clock = DateTime.now,
+  });
 
   final AgentToday today;
   final DateTime Function() clock;
+
+  /// El alto que hay para la lista y para esto: con el teclado abierto es menos
+  /// que la pantalla.
+  final double room;
 
   @override
   State<TodaySayBox> createState() => _TodaySayBoxState();
@@ -338,8 +346,7 @@ class _TodaySayBoxState extends State<TodaySayBox>
           children: [
             if (items != null) ...[
               ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * .5),
+                constraints: BoxConstraints(maxHeight: widget.room * .5),
                 child: SingleChildScrollView(
                   reverse: true,
                   child: _understood(context, items),

@@ -28,8 +28,11 @@ class TodayPersonDay extends StatefulWidget {
     super.key,
     required this.today,
     required this.person,
+    required this.now,
+    required this.shop,
     required this.cards,
-    required this.handlers,
+    required this.handlersOf,
+    required this.receiptOf,
     required this.list,
   });
 
@@ -38,12 +41,26 @@ class TodayPersonDay extends StatefulWidget {
   /// Nulo mientras no se toca a nadie: sólo se averigua qué cabe.
   final TodayPerson? person;
 
+  final DateTime now;
+
+  /// Las del taller en su orden: la que tiene otra persona también ocupa el día.
+  final List<AgentTodayCard> shop;
+
   /// Lo que tiene esa persona.
   final List<AgentTodayCard> cards;
-  final AgentTodayHandlers handlers;
+
+  /// Lo que hace cada fila, y a cuál se pasa desde su ficha: en el orden en que
+  /// se ven.
+  final AgentTodayHandlers Function(Iterable<AgentTodayCard> order) handlersOf;
+
+  /// El aviso de la recién resuelta, que va en su lugar. Nulo: está por hacer.
+  final Widget? Function(AgentTodayCard card) receiptOf;
 
   /// Las filas de siempre: todo lo suyo, o lo que no es una bici por terminar.
-  final List<Widget> Function(List<AgentTodayCard> cards) list;
+  final List<Widget> Function(
+    List<AgentTodayCard> cards,
+    AgentTodayHandlers handlers,
+  ) list;
 
   @override
   State<TodayPersonDay> createState() => _TodayPersonDayState();
@@ -74,8 +91,7 @@ class _TodayPersonDayState extends State<TodayPersonDay>
   @override
   bool get wantKeepAlive => true;
 
-  AgentTodayHandlers get _handlers => widget.handlers;
-  DateTime get _now => _handlers.now;
+  DateTime get _now => widget.now;
 
   @override
   void initState() {
@@ -172,15 +188,7 @@ class _TodayPersonDayState extends State<TodayPersonDay>
         greeting: customer?.greeting ?? bike.customerFirstName,
         bike: bike.job?.bike,
       );
-      final before = chats.getConversationDraft(chatId)?.body.trim() ?? '';
-      if (!before.contains(text)) {
-        chats.setConversationDraft(
-          chatId,
-          before.isEmpty ? text : '$before\n\n$text',
-          title: 'Hoy no alcanza',
-          subtitle: 'Sin enviar',
-        );
-      }
+      chats.addConversationDraft(chatId, text, title: 'Hoy no alcanza');
       toolbar.openChat(chatId);
     } catch (error) {
       debugPrint('[TodayDay] chat: $error');
@@ -201,7 +209,8 @@ class _TodayPersonDayState extends State<TodayPersonDay>
     if (person == null) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _day(context, person) ?? widget.list(widget.cards),
+      children: _day(context, person) ??
+          widget.list(widget.cards, widget.handlersOf(widget.cards)),
     );
   }
 
@@ -212,19 +221,36 @@ class _TodayPersonDayState extends State<TodayPersonDay>
     if (fit == null || team == null || !person.isHere) return null;
     final left = todayLeftText(fit.closesAt, now: _now);
     if (left == null) return null;
-    final plan = WorkshopDayPlan.of(fit, widget.today.cards);
+    final plan = WorkshopDayPlan.of(fit, widget.shop);
     bool isTheirs(AgentTodayCard card) =>
         todayDoesBike(card, person: person, team: team);
     final fits = plan.fits.where(isTheirs).toList();
     final waits = plan.waits.where(isTheirs).toList();
-    if (fits.isEmpty && waits.isEmpty && _moved.isEmpty) return null;
+    // La que ya volvió a la lista es una fila como las demás.
+    final listed = {for (final card in widget.shop) card.key};
+    final moved = [
+      for (final one in _moved.values)
+        if (!listed.contains(one.card.key)) one,
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    if (fits.isEmpty && waits.isEmpty && moved.isEmpty) return null;
+
+    final rest = [
+      for (final card in widget.cards)
+        if (workshopBikeOf(card) == null) card,
+    ];
+    final handlers = widget.handlersOf([...fits, ...waits, ...rest]);
+
+    /// Cuántas quedan, sin la recién resuelta.
+    String? count(List<AgentTodayCard> cards) {
+      final left = cards.where((card) => widget.receiptOf(card) == null).length;
+      return left == 0 ? null : '$left';
+    }
 
     final next = todayNextDayLabel(fit, now: _now);
     // La que se acaba de dejar para otro día no se va de su lugar.
     final shown = <Object>[...waits];
-    for (final moved in _moved.values.toList()
-      ..sort((a, b) => a.at.compareTo(b.at))) {
-      shown.insert(moved.at.clamp(0, shown.length), moved);
+    for (final one in moved) {
+      shown.insert(one.at.clamp(0, shown.length), one);
     }
     final late = [
       for (final (index, row) in shown.indexed)
@@ -233,7 +259,7 @@ class _TodayPersonDayState extends State<TodayPersonDay>
             key: ValueKey('today-day-moved-${row.card.key}'),
             moved: row,
             when: next == 'Mañana' ? 'para mañana' : 'para el ${_lower(next)}',
-            handlers: _handlers,
+            handlers: handlers,
             onTell:
                 row.bike.conversationId == null && row.bike.customerId == null
                     ? null
@@ -241,26 +267,23 @@ class _TodayPersonDayState extends State<TodayPersonDay>
             onUndo: () => unawaited(_undo(row)),
           )
         else if (row is AgentTodayCard)
-          AgentTodayCardRows(
-            card: row,
-            handlers: _handlers,
-            buttonOf: (item) => item.kind != AgentTodayKind.jobWorkshop
-                ? null
-                : AIRowButton(
-                    key: ValueKey('today-day-wait-${row.key}'),
-                    label: next,
-                    busy: _handlers.isBusy(item.key),
-                    touch: _handlers.touch,
-                    width: _handlers.buttonWidth,
-                    semanticLabel: '$next: '
-                        '${agentTodayLine(item, now: _now).title}',
-                    onPressed: () => unawaited(_wait(row, item, index)),
-                  ),
-          ),
-    ];
-    final rest = [
-      for (final card in widget.cards)
-        if (workshopBikeOf(card) == null) card,
+          widget.receiptOf(row) ??
+              AgentTodayCardRows(
+                card: row,
+                handlers: handlers,
+                buttonOf: (item) => item.kind != AgentTodayKind.jobWorkshop
+                    ? null
+                    : AIRowButton(
+                        key: ValueKey('today-day-wait-${row.key}'),
+                        label: next,
+                        busy: handlers.isBusy(item.key),
+                        touch: handlers.touch,
+                        width: handlers.buttonWidth,
+                        semanticLabel: '$next: '
+                            '${agentTodayLine(item, now: _now).title}',
+                        onPressed: () => unawaited(_wait(row, item, index)),
+                      ),
+              ),
     ];
     return [
       AISurfaceTitle(title: plan.title, trailing: left),
@@ -269,13 +292,14 @@ class _TodayPersonDayState extends State<TodayPersonDay>
           key: const ValueKey('today-day-fits'),
           children: _ruled([
             for (final card in fits)
-              AgentTodayCardRows(card: card, handlers: _handlers),
+              widget.receiptOf(card) ??
+                  AgentTodayCardRows(card: card, handlers: handlers),
           ]),
         ),
       if (late.isNotEmpty) ...[
         AISurfaceTitle(
           title: 'No alcanzan hoy',
-          trailing: waits.isEmpty ? null : '${waits.length}',
+          trailing: count(waits),
         ),
         AISurface.rows(
           key: const ValueKey('today-day-waits'),
@@ -283,8 +307,8 @@ class _TodayPersonDayState extends State<TodayPersonDay>
         ),
       ],
       if (rest.isNotEmpty) ...[
-        AISurfaceTitle(title: 'Lo demás', trailing: '${rest.length}'),
-        ...widget.list(rest),
+        AISurfaceTitle(title: 'Lo demás', trailing: count(rest)),
+        ...widget.list(rest, handlers),
       ],
     ];
   }

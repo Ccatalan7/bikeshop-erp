@@ -28,8 +28,8 @@ class PaymentTerminalProfileService extends ChangeNotifier {
       final profileRows = await _database.supabase
           .from('payment_terminal_profiles')
           .select()
-          .order('provider_name')
-          .order('terminal_name');
+          .order('provider_name', ascending: true)
+          .order('terminal_name', ascending: true);
       final termRows = await _database.supabase
           .from('payment_terminal_terms')
           .select(

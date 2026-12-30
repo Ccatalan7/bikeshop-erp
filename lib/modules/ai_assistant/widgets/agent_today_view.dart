@@ -336,25 +336,27 @@ class _AgentTodayViewState extends State<AgentTodayView>
       for (final key in _chosen)
         if (cardsByKey.containsKey(key)) key,
     };
-    final handlers = _handlers(controller,
-        now: now,
-        // En la lista de alguien, lo suyo no dice de quién es.
-        viewerId: (team?.person(_whoseId) ?? turn.viewer)?.employeeId,
-        isShort: true,
-        passingKey: _passingKey,
-        onFace: team == null ? null : _toggleFace,
-        chosen: chosen,
-        onChoose: team == null ? null : _toggleChosen,
-        // En el orden en que se ve; después de las cinco se sigue con las demás.
-        among: _stops([
-          if (closing != null) ...AgentToday.cardsFor(closing.waiting),
-          if (closing != null) ...AgentToday.cardsFor(closing.other),
-          ...turn.mine,
-          if (lead != null) lead,
-          ...plan.shown,
-          ...plan.rest,
-          for (final other in turn.others) ...other.cards,
-        ]));
+    AgentTodayHandlers handlersOf(Iterable<AgentTodayCard> order) =>
+        _handlers(controller,
+            now: now,
+            // En la lista de alguien, lo suyo no dice de quién es.
+            viewerId: (team?.person(_whoseId) ?? turn.viewer)?.employeeId,
+            isShort: true,
+            passingKey: _passingKey,
+            onFace: team == null ? null : _toggleFace,
+            chosen: chosen,
+            onChoose: team == null ? null : _toggleChosen,
+            among: _stops(order));
+    // En el orden en que se ve; después de las cinco se sigue con las demás.
+    final handlers = handlersOf([
+      if (closing != null) ...AgentToday.cardsFor(closing.waiting),
+      if (closing != null) ...AgentToday.cardsFor(closing.other),
+      ...turn.mine,
+      if (lead != null) lead,
+      ...plan.shown,
+      ...plan.rest,
+      for (final other in turn.others) ...other.cards,
+    ]);
 
     final done = receipt == null
         ? null
@@ -477,6 +479,14 @@ class _AgentTodayViewState extends State<AgentTodayView>
           viewer: turn.viewer,
           viewerIsOwner: today.isOwner,
         );
+    // En la lista de una persona, lo recién resuelto también sigue en su lugar.
+    final cards = _withReceipt(receipt, today, read);
+    Widget? receiptOf(AgentTodayCard card) =>
+        card.key == receipt?.item.key ? done : null;
+    final hisCards = [
+      for (final card in cards)
+        if (card.item.claude?.isHis ?? false) card,
+    ];
     final list = RefreshIndicator(
       onRefresh: controller.refresh,
       child: ListView(
@@ -542,25 +552,27 @@ class _AgentTodayViewState extends State<AgentTodayView>
               key: const ValueKey('agent-today-day'),
               today: today,
               person: whose,
-              handlers: handlers,
+              now: now,
+              shop: cards,
               cards: [
-                for (final card in today.cards)
+                for (final card in cards)
                   if (whose != null && isOf(card, whose)) card,
               ],
-              list: (cards) => _whoseList(
+              handlersOf: handlersOf,
+              receiptOf: receiptOf,
+              list: (cards, handlers) => _whoseList(
                 cards,
                 whose!.isMe ? 'Lo tuyo, al día' : '${whose.name}, al día',
                 handlers,
+                receiptOf,
               ),
             ),
           if (showsHis)
             ..._whoseList(
-              [
-                for (final card in today.cards)
-                  if (card.item.claude?.isHis ?? false) card,
-              ],
+              hisCards,
               'Claude, al día',
-              handlers,
+              handlersOf(hisCards),
+              receiptOf,
             )
           else if (whose == null) ...[
             if (leaving > 0) ...[
@@ -625,24 +637,27 @@ class _AgentTodayViewState extends State<AgentTodayView>
     );
     if (team == null) return list;
     return TodayFaceColumn(
-      child: Column(children: [
-        Expanded(child: list),
-        // Abajo, lo que se dice; con varias elegidas, a quién pasárselas.
-        Offstage(
-          offstage: chosen.isNotEmpty,
-          child: TodaySayBox(
-            key: const ValueKey('agent-today-say'),
-            today: today,
-            clock: widget.clock,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(children: [
+          Expanded(child: list),
+          // Abajo, lo que se dice; con varias elegidas, a quién pasárselas.
+          Offstage(
+            offstage: chosen.isNotEmpty,
+            child: TodaySayBox(
+              key: const ValueKey('agent-today-say'),
+              today: today,
+              clock: widget.clock,
+              room: constraints.maxHeight,
+            ),
           ),
-        ),
-        if (chosen.isNotEmpty)
-          _ChosenBar(
-            cards: [for (final key in chosen) cardsByKey[key]!],
-            onClose: () => setState(_chosen.clear),
-            clock: widget.clock,
-          ),
-      ]),
+          if (chosen.isNotEmpty)
+            _ChosenBar(
+              cards: [for (final key in chosen) cardsByKey[key]!],
+              onClose: () => setState(_chosen.clear),
+              clock: widget.clock,
+            ),
+        ]),
+      ),
     );
   }
 
@@ -651,6 +666,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
     List<AgentTodayCard> cards,
     String empty,
     AgentTodayHandlers handlers,
+    Widget? Function(AgentTodayCard card) receiptOf,
   ) =>
       [
         if (cards.isEmpty)
@@ -660,10 +676,34 @@ class _AgentTodayViewState extends State<AgentTodayView>
             key: const ValueKey('agent-today-whose'),
             children: _ruled([
               for (final card in cards)
-                AgentTodayCardRows(card: card, handlers: handlers),
+                receiptOf(card) ??
+                    AgentTodayCardRows(card: card, handlers: handlers),
             ]),
           ),
       ];
+
+  static int _indexOf(List<AgentTodayCard> cards, String key) =>
+      cards.indexWhere((card) => card.items.any((item) => item.key == key));
+
+  /// Las de [today] con la recién resuelta todavía en su lugar, como era. Si
+  /// [read] la trae con su paso siguiente, ese lugar es el suyo; si no, va
+  /// después de la que tenía encima.
+  static List<AgentTodayCard> _withReceipt(
+    AgentTodayReceipt? receipt,
+    AgentToday today,
+    AgentToday read,
+  ) {
+    final cards = [...today.cards];
+    if (receipt == null) return cards;
+    var place = _indexOf(read.cards, receipt.item.key);
+    for (final key in receipt.before) {
+      if (place >= 0) break;
+      final above = _indexOf(cards, key);
+      if (above >= 0) place = above + 1;
+    }
+    return cards
+      ..insert(place.clamp(0, cards.length), AgentTodayCard(receipt.item));
+  }
 
   /// Después de cuántas de las que están a la vista, o de las demás, va lo recién
   /// resuelto. Los dos nulos: arriba de todo.
@@ -672,8 +712,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
     AgentTodayReceipt? receipt,
   ) {
     int? after(List<AgentTodayCard> cards, String key) {
-      final at =
-          cards.indexWhere((card) => card.items.any((item) => item.key == key));
+      final at = _indexOf(cards, key);
       return at < 0 ? null : at + 1;
     }
 

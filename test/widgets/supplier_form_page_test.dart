@@ -1663,6 +1663,48 @@ void main() {
     },
   );
 
+  // Antes salía de la casualidad: era la primera porque la lista llegaba de la
+  // Z a la A. Por orden alfabético partiría con «Activo de capital».
+  testWidgets(
+    'un criterio nuevo parte con «Servicios profesionales»',
+    (tester) async {
+      SupplierClassificationDefinition nature(String code, String label) =>
+          SupplierClassificationDefinition(
+            id: code,
+            tenantId: '10000000-0000-0000-0000-000000000001',
+            kind: SupplierClassificationDefinitionKind.operationalNature,
+            code: code,
+            label: label,
+          );
+      final base = _catalog();
+      await pumpEditor(
+        tester,
+        source: _FakeSupplierEditorDataSource(
+          catalog: SupplierClassificationCatalog(
+            roles: base.roles,
+            capabilities: base.capabilities,
+            tags: base.tags,
+            operationalNatures: [
+              nature('capital_assets', 'Activo de capital'),
+              nature('rent_lease', 'Arriendo'),
+              nature('professional_services', 'Servicios profesionales'),
+            ],
+          ),
+          profile: _profileWithAccountingContext(),
+        ),
+        editingSupplierId: supplierId,
+      );
+
+      final newPolicy = find.text('Nuevo criterio');
+      await tester.ensureVisible(newPolicy);
+      await tester.tap(newPolicy);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Servicios profesionales'), findsOneWidget);
+      expect(find.text('Activo de capital'), findsNothing);
+    },
+  );
+
   testWidgets(
     'respaldo general y ausencia de condiciones requieren confirmación',
     (tester) async {

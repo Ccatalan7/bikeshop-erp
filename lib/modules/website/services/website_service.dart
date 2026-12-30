@@ -1202,7 +1202,7 @@ class WebsiteService extends ChangeNotifier {
           .from('website_banners')
           .select()
           .eq('tenant_id', tenantId)
-          .order('order_index');
+          .order('order_index', ascending: true);
       if (!_ownsTenantScope(lease)) return;
 
       _banners = (response as List)
@@ -1655,7 +1655,7 @@ class WebsiteService extends ChangeNotifier {
           .from('featured_products')
           .select()
           .eq('tenant_id', tenantId)
-          .order('order_index');
+          .order('order_index', ascending: true);
       if (!_ownsTenantScope(lease)) return;
 
       _featuredProducts = (response as List)
@@ -1686,7 +1686,7 @@ class WebsiteService extends ChangeNotifier {
           .from('featured_products')
           .select()
           .eq('tenant_id', lease.tenantId)
-          .order('order_index');
+          .order('order_index', ascending: true);
       if (!_ownsTenantScope(lease)) return const [];
 
       final products = (response as List)

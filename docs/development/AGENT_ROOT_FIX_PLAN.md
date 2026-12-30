@@ -3434,15 +3434,6 @@ todos los demás se agregó algo por el camino.
   que el cierre de la noche lo resolviera. → Anular saca todo lo que entró y lo vendido queda debiendo, a la vista; una recepción anulada no mueve el costo; y la
   compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
   `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
-- 2026-12-29 · **R-295, abierta: un trabajo se puede terminar con un adicional aceptado sin agregar, y nada avisa.** Ni el paso de la app ni `job_move_*` miran
-  `chat_review_actions`: la factura sale sin lo que el cliente ya aceptó. Va en el camino común del siguiente paso: avisa, ofrece agregarlo, y se puede
-  terminar igual.
-
-- 2026-12-30 · **R-311, abierta: 105 lecturas de la app ordenan al revés de lo que dicen.** `.order('name')` es descendente en
-  `postgrest`, y se escribe creyendo lo contrario. En el taller costó la R-310. Fuera de él quedan 28 en la ficha del proveedor, 9 en
-  sueldos, 7 en tareas, 6 en categorías, 6 en el banco, 5 en turnos y 5 en gastos, y el resto de a una a tres. Muchas se reordenan
-  después en la app y no se notan. Arreglo: módulo por módulo, mirando qué muestra cada una (una lista puede estar bien así por
-  casualidad), y ampliar a `lib/` entero la guardia de `workshop_board_reads_contract_test.dart`.
 - 2026-12-30 · **R-312, abierta: las migraciones ya no se pueden aplicar en el orden de su número.**
   `20261231044000` usa `shop_people_here_internal`, que nace en `20261231160000`: entraron a producción al revés. La suite entera
   (`test_production_shape.sh --offline --all`) se cae al aplicarlas sobre una copia del 27-dic y no corre ninguna prueba. Producción está
@@ -3467,6 +3458,13 @@ todos los demás se agregó algo por el camino.
   veces?… la lista queda la chucha para abajo». → El equipo en una línea, asignar en la misma fila, la caja para decir algo abajo, y de
   cinco a ocho filas a la vista según el alto. **Lección:** cada función se probó sola y cada una agregó su bloque; nadie midió cuánto
   quedaba para lo que la pantalla muestra. Al juntar, se mide primero el lugar de la lista.
+- 2026-12-30 · **R-295: un trabajo se podía terminar con un adicional aceptado sin agregar, y nada avisaba** (`20261231219000`, con
+  `job_accepted_mode`). La factura salía sin lo que el cliente ya había aceptado por el chat. → El plan de cada trabajo trae `accepted`, y el
+  paso común (`runJobMove`) lo ofrece antes de terminar o entregar; se puede terminar igual. En 30 días hubo seis así.
+- 2026-12-30 · **R-327: aprobar un presupuesto armado por Claude no guardaba nada** si alguna línea no iba adelante ni atrás, o sea casi
+  cualquier servicio (`20261231220000`). `mechanic_job_items.location_key` no admite vacío: lo que no tiene lado es `none`. Estaba apagado y
+  nadie alcanzó a usarlo. **Lección:** la prueba sólo aprobaba una cámara trasera; lo vio el ensayo de la vuelta completa en producción, con
+  vuelta atrás. Antes de encender algo se hace entero una vez con datos reales, y no sólo cada pieza.
 - 2026-12-30 · **R-300: deshacer el pago de una venta dejaba cosas colgando** (`20261231205000`). Medido con los pagos vigentes,
   deshaciéndolos uno por uno con vuelta atrás: los que se habían corregido daban error (`sales_payment_edit_events` los sujeta), y ninguno
   de los calzados con el banco se podía volver a calzar. → El mecanismo de la R-298 (`sales_payment_undone`, con
@@ -3525,6 +3523,13 @@ todos los demás se agregó algo por el camino.
 - 2026-12-29 · **R-41: el reloj control releía empleados y presentes cada minuto.** → Se pone al día con el aviso de `attendances`
   (`staff_clock_v1`). El testigo de los cortes de VTR que hacía ese latido no se reemplazó: si hace falta, que lo dé la sonda de
   `connection_status`.
+- 2026-12-30 · **R-311: 104 lecturas de la app ordenaban de mayor a menor sin quererlo.** En Dart, `.order('x')` sin `ascending` es
+  descendente, al revés de SQL y de la misma librería en JavaScript. Tres hacían daño: el editor guardaba de la Z a la A las subcategorías
+  que agrega a un menú de la tienda, el reembolso de una nota de crédito traía puesto el último medio de pago, y los clientes que se
+  ofrecen a una tarea eran los 60 últimos del abecedario. → Las 104 dicen su sentido y `order_says_its_direction_test.dart` falla si
+  aparece otra muda, en `lib/` y `packages/`. Contrato: `async-data-loading-contract.md`, «Toda consulta que ordena dice su sentido».
+  **Lección:** ordenar bien una lista cambia lo que un formulario trae puesto si parte con «el primero». **Queda:** siete menús de la
+  tienda guardados al revés, que se ordenan en el editor.
 - 2026-12-30 · **R-310: guardar un trabajo de dos bicis las daba vuelta, y lo escrito antes de elegir la bici quedaba fuera de ella.**
   - `.order('order_index')` es descendente en `postgrest`: el trabajo se abría con la segunda bici primero y el guardado escribía ese
     orden, y con él la bici y el relato de la cabecera. De los cinco trabajos de dos bicis con guardados registrados, los cuatro con un

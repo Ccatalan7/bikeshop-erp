@@ -1,7 +1,7 @@
 -- Al terminar una bici se avisa si el cliente aceptó algo más y nadie lo agregó.
 --
 -- Claude lo lee en el chat y lo deja propuesto («Agregar pastillas y disco»), pero ni el paso de la app ni el del servidor lo miraban: la bici se
--- terminaba, la factura salía sin eso y el trabajo quedaba hecho gratis. El 30-dic-2026 había uno así por $22.000.
+-- terminaba, la factura salía sin eso y el trabajo quedaba hecho gratis. El 30-dic-2026 había uno así, por terminar.
 --
 -- El plan de cada trabajo trae ahora `accepted`: qué aceptó, cuánto es y con qué se agrega. La app lo pregunta antes de terminar o entregar; no
 -- detiene a nadie: «Terminar sin agregarlo» sigue igual y la propuesta queda en «Hoy».

@@ -1685,8 +1685,10 @@ class SupabaseLegacySupplierReadRepository
         .select(legacy.Supplier.secretFreeSelect)
         .eq('tenant_id', tenantId);
     if (activeOnly) query = query.eq('is_active', true);
-    final response =
-        await query.order('name').order('id').range(offset, offset + limit - 1);
+    final response = await query
+        .order('name', ascending: true)
+        .order('id', ascending: true)
+        .range(offset, offset + limit - 1);
     return _rows(response)
         .map(legacy.Supplier.fromJson)
         .toList(growable: false);
@@ -1825,8 +1827,8 @@ class SupabaseSupplierRelationshipRepository
         .eq('tenant_id', tenantId);
     if (activeOnly) query = query.eq('is_active', true);
     final response = await query
-        .order('display_name')
-        .order('supplier_id')
+        .order('display_name', ascending: true)
+        .order('supplier_id', ascending: true)
         .range(offset, offset + limit - 1);
     return _rows(response);
   }
@@ -1884,7 +1886,10 @@ class SupabaseSupplierRelationshipRepository
       dynamic query =
           _client.from(table).select(select).eq('tenant_id', tenantId);
       if (activeOnly) query = query.eq('is_active', true);
-      return query.order('label').order('id').range(from, to);
+      return query
+          .order('label', ascending: true)
+          .order('id', ascending: true)
+          .range(from, to);
     });
   }
 
@@ -1908,7 +1913,7 @@ class SupabaseSupplierRelationshipRepository
     if (supplierId != null) query = query.eq('supplier_id', supplierId);
     final response = await query
         .order('created_at', ascending: false)
-        .order('candidate_id')
+        .order('candidate_id', ascending: true)
         .range(offset, offset + limit - 1);
     return _rows(response);
   }
@@ -1925,7 +1930,7 @@ class SupabaseSupplierRelationshipRepository
           .eq('tenant_id', tenantId)
           .eq('party_id', partyId)
           .order('valid_from', ascending: false)
-          .order('id')
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -1942,7 +1947,7 @@ class SupabaseSupplierRelationshipRepository
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
           .order('valid_from', ascending: false)
-          .order('id')
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -1959,7 +1964,7 @@ class SupabaseSupplierRelationshipRepository
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
           .order('valid_from', ascending: false)
-          .order('id')
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -1981,8 +1986,8 @@ class SupabaseSupplierRelationshipRepository
           .eq('supplier_id', supplierId)
           .order('is_primary', ascending: false)
           .order('is_active', ascending: false)
-          .order('name')
-          .order('id')
+          .order('name', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -1999,7 +2004,7 @@ class SupabaseSupplierRelationshipRepository
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
           .order('valid_from', ascending: false)
-          .order('id')
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2015,8 +2020,8 @@ class SupabaseSupplierRelationshipRepository
           .select(engagementSelect)
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
-          .order('name')
-          .order('id')
+          .order('name', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2033,9 +2038,9 @@ class SupabaseSupplierRelationshipRepository
           .select(engagementVersionSelect)
           .eq('tenant_id', tenantId)
           .inFilter('engagement_id', engagementIds)
-          .order('engagement_id')
-          .order('version_number')
-          .order('id')
+          .order('engagement_id', ascending: true)
+          .order('version_number', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2052,8 +2057,8 @@ class SupabaseSupplierRelationshipRepository
           .select(siteSelect)
           .eq('tenant_id', tenantId)
           .inFilter('id', siteIds)
-          .order('name')
-          .order('id')
+          .order('name', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2067,8 +2072,8 @@ class SupabaseSupplierRelationshipRepository
           .from('active_business_site_read_model')
           .select(activeBusinessSiteSelect)
           .eq('tenant_id', tenantId)
-          .order('name')
-          .order('site_id')
+          .order('name', ascending: true)
+          .order('site_id', ascending: true)
           .range(from, to),
     );
   }
@@ -2084,8 +2089,8 @@ class SupabaseSupplierRelationshipRepository
           .select(policySelect)
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
-          .order('priority')
-          .order('id')
+          .order('priority', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2102,9 +2107,9 @@ class SupabaseSupplierRelationshipRepository
           .select(policyVersionSelect)
           .eq('tenant_id', tenantId)
           .inFilter('policy_id', policyIds)
-          .order('policy_id')
-          .order('version_number')
-          .order('id')
+          .order('policy_id', ascending: true)
+          .order('version_number', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2121,8 +2126,8 @@ class SupabaseSupplierRelationshipRepository
           .select(ruleSelect)
           .eq('tenant_id', tenantId)
           .inFilter('policy_version_id', policyVersionIds)
-          .order('priority')
-          .order('id')
+          .order('priority', ascending: true)
+          .order('id', ascending: true)
           .range(from, to),
     );
   }
@@ -2172,7 +2177,7 @@ class SupabaseSupplierRelationshipRepository
           .select(economicSummarySelect)
           .eq('tenant_id', tenantId)
           .eq('supplier_id', supplierId)
-          .order('currency_code')
+          .order('currency_code', ascending: true)
           .range(from, to),
     );
   }

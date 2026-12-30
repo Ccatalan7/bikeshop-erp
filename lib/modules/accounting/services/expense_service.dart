@@ -174,9 +174,9 @@ class ExpenseService extends ChangeNotifier {
           .from('expense_lines')
           .select()
           .inFilter('expense_id', chunk)
-          .order('expense_id')
-          .order('line_index')
-          .order('created_at') as List<dynamic>;
+          .order('expense_id', ascending: true)
+          .order('line_index', ascending: true)
+          .order('created_at', ascending: true) as List<dynamic>;
 
       results.addAll(
         rows.map(
@@ -199,8 +199,8 @@ class ExpenseService extends ChangeNotifier {
           .from('expense_lines')
           .select()
           .eq('expense_id', id)
-          .order('line_index')
-          .order('created_at'),
+          .order('line_index', ascending: true)
+          .order('created_at', ascending: true),
       _client
           .from('expense_payments')
           .select()

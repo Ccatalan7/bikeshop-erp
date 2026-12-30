@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-30 — corrección — [rutas y navegación](paginas/rutas-y-navegacion.md): las subcategorías que se agregan a un menú entran de la A a la Z (la lectura ordenaba al revés), y quedan siete menús guardados como antes. [Repo] [Prod]
 - 2026-12-28 — publicación — [SEO técnico](paginas/seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28): lo de las fotos
   y la página de 715IND, en vivo; diez páginas pedidas a Google entre las 21:50 y las 21:58 de Chile `[Prod 2026-12-28]`.
 - 2026-12-28 — corrección — [SEO técnico](paginas/seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28),

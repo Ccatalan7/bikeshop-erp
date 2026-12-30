@@ -1964,8 +1964,8 @@ class _ProductFormPageState extends State<ProductFormPage>
           )
           .or('tenant_id.is.null,tenant_id.eq.$resolvedTenantId')
           .eq('is_active', true)
-          .order('service_family')
-          .order('name');
+          .order('service_family', ascending: true)
+          .order('name', ascending: true);
 
       final rawTargets = await client
           .from('service_profile_targets')
@@ -2077,7 +2077,7 @@ class _ProductFormPageState extends State<ProductFormPage>
           .from('service_profile_questions')
           .select()
           .eq('service_profile_id', profileId)
-          .order('sort_order');
+          .order('sort_order', ascending: true);
 
       final fullProfile = ServiceWizardService.normalizeProfile(
         ServiceWizardProfile(

@@ -149,7 +149,7 @@ class HRService extends ChangeNotifier {
         query = query.eq('active', true);
       }
 
-      final response = await query.order('name');
+      final response = await query.order('name', ascending: true);
       final departments =
           (response as List).map((json) => Department.fromMap(json)).toList();
 
@@ -283,7 +283,9 @@ class HRService extends ChangeNotifier {
         query = query.eq('department_id', departmentId);
       }
 
-      final response = await query.order('last_name').order('first_name');
+      final response = await query
+          .order('last_name', ascending: true)
+          .order('first_name', ascending: true);
       final search = RowSearch(searchQuery);
       final employees = (response as List)
           .map((json) => Employee.fromMap(json))
@@ -424,7 +426,7 @@ class HRService extends ChangeNotifier {
           .from('accounts')
           .select('id, code, name')
           .like('code', '6101%')
-          .order('code');
+          .order('code', ascending: true);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       debugPrint('Error getting salary accounts: $e');
@@ -439,7 +441,8 @@ class HRService extends ChangeNotifier {
           .from('payment_methods')
           .select()
           .eq('is_active', true)
-          .inFilter('usage_scope', const ['outbound', 'both']).order('name');
+          .inFilter('usage_scope', const ['outbound', 'both']).order('name',
+              ascending: true);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       debugPrint('Error getting payment methods: $e');
@@ -453,8 +456,8 @@ class HRService extends ChangeNotifier {
           .from('planning_roles')
           .select('id, code, name, color')
           .eq('is_active', true)
-          .order('sort_order')
-          .order('name');
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true);
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       debugPrint('Error getting planning roles: $e');
@@ -483,8 +486,8 @@ class HRService extends ChangeNotifier {
           ''')
           .eq('employee_id', employeeId)
           .eq('is_active', true)
-          .order('day_of_week')
-          .order('start_time');
+          .order('day_of_week', ascending: true)
+          .order('start_time', ascending: true);
 
       return (response as List).whereType<Map>().map((row) {
         final map = Map<String, dynamic>.from(row);
@@ -656,7 +659,7 @@ class HRService extends ChangeNotifier {
               'check_out.not.is.null,check_out.gte.$startsAtUtc,'
               'check_out.lt.$endsAtUtc)',
             )
-            .order('check_in'),
+            .order('check_in', ascending: true),
         _client.from('employees').select().eq('tenant_id', tenantId),
       ]);
 

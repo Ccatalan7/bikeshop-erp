@@ -994,7 +994,7 @@ class IntelligentPurchasingService {
         .eq('plan_id', planId)
         .eq('tenant_id', tenantId)
         .eq('state', 'active')
-        .order('created_at');
+        .order('created_at', ascending: true);
     var lines = (rawLines as List)
         .whereType<Map>()
         .map((row) => PurchasePlanLine.fromJson(
@@ -1038,8 +1038,8 @@ class IntelligentPurchasingService {
         .from('purchase_plan_supplier_groups_v1')
         .select()
         .eq('plan_id', planId)
-        .order('supplier_name')
-        .order('currency_code');
+        .order('supplier_name', ascending: true)
+        .order('currency_code', ascending: true);
     final groups = (rawGroups as List)
         .whereType<Map>()
         .map((row) => PurchasePlanSupplierGroup.fromJson(

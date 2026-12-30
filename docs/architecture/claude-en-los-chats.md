@@ -1105,6 +1105,23 @@ del trabajo con «Agregar al trabajo», por el guardado de siempre:
   `transition_mechanic_job_quotation` con la cita como motivo) y, al guardar,
   el presupuesto vuelve a quedar aprobado.
 
+### Terminar sin lo que aceptó se pregunta antes (`20261231219000`)
+
+Hasta el 2026-12-30 nada miraba esa propuesta al terminar la bici: la factura salía sin lo aceptado. El
+plan de cada trabajo (`job_move_plans_internal_v1`) trae `accepted` si hay una con líneas o con un cambio
+de precio sin agregar: su id, qué es y cuánto suma. El paso común (`runJobMove`) la ofrece antes de dejar
+la bici en FINALIZADO o ENTREGADO, desde la tabla, la ficha, el chat o «Hoy» (`JobAcceptedQuestion`):
+
+- **«Agregarlo»** abre sus líneas con lo acordado ya puesto (`?tab=products&claude=<propuesta>`); si al
+  volver quedó agregado, el trabajo se termina solo. Si no, no se mueve.
+- **«Terminar sin agregarlo»** (o «Entregar») sigue igual y la propuesta queda en «Hoy». No detiene a
+  nadie, y cerrar el recuadro no hace nada.
+
+Va fuera de `missing`: una app anterior mostraría «Revisar» por una clave que no conoce. Interruptor:
+`company_settings.job_accepted_mode` = `on`; sin fila, apagado. En 30 días hubo seis: dos se agregaron,
+tres se descartaron y una seguía pendiente, en una bici por terminar. Prueba:
+`supabase/tests/what_was_accepted_goes_in_first.sql` y `test/widgets/job_table_next_step_runner_test.dart`.
+
 ### Lo que Claude sabe al empezar (20261203030000)
 
 `redeem_chat_review` entrega, junto a los últimos 60 mensajes (cada uno con

@@ -17,11 +17,11 @@
   "evidence": [
     {
       "path": "lib/modules/tasks/widgets/today_claude_face.dart",
-      "sha256": "172e006bb8918654b8b60a1f58533ce92758a0d6bc8ad185ff041fd062d61eda"
+      "sha256": "0c67ec970091b1d01624489d23f3da9233eeda1c11e592a4d48e6aad629d767a"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_claude_quote.dart",
-      "sha256": "815eb943994f98d19c970eb4cf84fd1421349f2794dc073abb2de599606d3150"
+      "sha256": "5dc08836d5a3b4f258346158572b4ec051f4967fc17e62b2c3e652cc5c1a2004"
     },
     {
       "path": "lib/modules/ai_assistant/models/today_claude_copy.dart",
@@ -58,6 +58,10 @@
     {
       "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
       "sha256": "d6bfcb4b2ff4474da9fbd6a541fc05a86b2b6104f99664b8fcd60e555d91d6e0"
+    },
+    {
+      "path": "supabase/migrations/20261231220000_a_quote_line_without_a_side.sql",
+      "sha256": "30f564a2096bb0be1ad63e53ff4510be7c48a7510145b5e20719584b5a979b71"
     }
   ]
 }

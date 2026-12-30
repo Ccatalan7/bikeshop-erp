@@ -81,6 +81,9 @@ void main() {
     expect(results.map((e) => e.id), ['chosen', 'first']);
     expect(calls, hasLength(2));
     expect(calls.first.queryParameters['limit'], '60');
+    expect(calls.first.queryParameters['order'], startsWith('name.asc'),
+        reason: 'son los 60 primeros por nombre: al revés eran los de la V a '
+            'la Y, y el resto no salía');
     expect(calls.last.queryParameters['id'], 'eq.chosen');
     expect(calls.last.queryParameters['limit'], '1');
     await service.fetchLinkTargets(TaskContextKind.customer,

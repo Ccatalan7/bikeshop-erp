@@ -94,9 +94,13 @@ class _AgentTodayClaudeQuoteState extends State<AgentTodayClaudeQuote> {
       if (!sends) return _finish('Quedó en el trabajo', detail, undoes: work);
       final sent =
           await service.sendQuote(work.jobId!, chatId: work.conversationId);
-      if (sent.sent) {
+      // Otra persona lo aprobó recién: ya salió, y no se deshace.
+      final wasSent = sent.reason == 'sent_just_now';
+      if (sent.sent || wasSent) {
         _today.settle(item);
-        return _finish('Enviado', detail);
+        return wasSent
+            ? _finish('Ya se había enviado', cashMoney(total))
+            : _finish('Enviado', detail);
       }
       _finish(
         sent.outcomeUnknown
@@ -169,13 +173,23 @@ class _AgentTodayClaudeQuoteState extends State<AgentTodayClaudeQuote> {
     if (_sheet.item?.key == widget.item.key) _sheet.showProblem(problem);
   }
 
-  /// La pregunta queda escrita en su chat: la manda una persona.
+  /// La pregunta queda escrita en su chat, después de lo que ya se estuviera
+  /// escribiendo: la manda una persona.
   void _ask(String question, BuildContext anchor) {
     final chat = _work.conversationId ?? widget.item.conversationId;
     if (chat == null) return;
     final chats = context.read<ChatProvider>();
-    chats.saveComposerDraft(chat, ChatComposerDraft(text: question),
-        session: chats.composerSession);
+    final before = chats.getComposerDraft(chat);
+    final typed = before?.text.trimRight() ?? '';
+    if (!typed.contains(question)) {
+      chats.saveComposerDraft(
+          chat,
+          ChatComposerDraft(
+            text: typed.isEmpty ? question : '$typed\n\n$question',
+            reply: before?.reply,
+          ),
+          session: chats.composerSession);
+    }
     widget.onRun(widget.item,
         const AgentTodayButton('Ver el chat', AgentTodayAction.reply), anchor);
   }

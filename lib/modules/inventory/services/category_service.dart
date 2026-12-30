@@ -391,8 +391,8 @@ class CategoryService extends ChangeNotifier {
           .select()
           .eq('tenant_id', tenantId)
           .eq('level', 0)
-          .order('sort_order')
-          .order('name');
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true);
 
       return (data as List)
           .map((json) =>
@@ -419,8 +419,8 @@ class CategoryService extends ChangeNotifier {
           .select()
           .eq('tenant_id', tenantId)
           .eq('parent_id', parentId)
-          .order('sort_order')
-          .order('name');
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true);
 
       return (data as List)
           .map((json) =>
@@ -594,8 +594,8 @@ class CategoryService extends ChangeNotifier {
           .eq('level', 0)
           .eq('show_on_website', true)
           .eq('is_active', true)
-          .order('sort_order')
-          .order('name');
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true);
 
       return (data as List)
           .map((json) =>

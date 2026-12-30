@@ -69,7 +69,7 @@ class MailWorkService {
         .select(
             'id, provider, address, is_active, last_synced_at, last_sync_error, backfilled_at')
         .eq('tenant_id', tenantId)
-        .order('address');
+        .order('address', ascending: true);
     return _mailboxes(rows as List);
   }
 

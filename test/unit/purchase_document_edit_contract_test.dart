@@ -280,7 +280,7 @@ void main() {
     for (final method in [
       'Future<Payment> registerPayment(',
       'Future<Payment> registerPaymentWithInvoiceTax(',
-      'Future<void> deletePayment(',
+      'Future<Invoice?> undoPayment(',
     ]) {
       expect(sales, contains(method));
     }

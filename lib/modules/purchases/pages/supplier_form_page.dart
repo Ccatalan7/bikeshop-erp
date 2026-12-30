@@ -3521,6 +3521,15 @@ class _AccountingDraft {
 
 enum _AccountingScope { engagement, supplierFallback }
 
+/// Con qué naturaleza parte un criterio nuevo. Va por su código: la primera de
+/// la lista depende de cómo se ordena, y ordenada por nombre sería «Activo de
+/// capital».
+SupplierClassificationDefinition _startingNature(
+  List<SupplierClassificationDefinition> natures,
+) =>
+    natures.where((item) => item.code == 'professional_services').firstOrNull ??
+    natures.first;
+
 class _AccountingRuleDraft {
   const _AccountingRuleDraft({
     required this.localId,
@@ -3724,7 +3733,7 @@ class _AccountingDialogState extends State<_AccountingDialog> {
           item.id == retained?.version.operationalNature.id ||
           item.id == version?.operationalNatureDefinitionId ||
           item.code == version?.operationalNatureCode,
-      orElse: () => widget.natures.first,
+      orElse: () => _startingNature(widget.natures),
     );
     _debitAccountId =
         retained?.version.debitAccountId ?? version?.debitAccountId;

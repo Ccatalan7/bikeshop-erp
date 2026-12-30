@@ -1495,6 +1495,25 @@ class ChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Suma [draft] a lo que ya estaba preparado para ese chat. Pedirlo otra vez no
+  /// lo escribe dos veces.
+  void addConversationDraft(
+    String conversationId,
+    String draft, {
+    required String title,
+    String subtitle = 'Sin enviar',
+  }) {
+    final text = draft.trim();
+    final before = _conversationDrafts[conversationId]?.body ?? '';
+    if (before.contains(text)) return;
+    setConversationDraft(
+      conversationId,
+      before.isEmpty ? text : '$before\n\n$text',
+      title: title,
+      subtitle: subtitle,
+    );
+  }
+
   ConversationDraft? getConversationDraft(String conversationId) {
     return _conversationDrafts[conversationId];
   }

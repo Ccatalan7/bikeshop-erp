@@ -61,7 +61,7 @@ class ShippingZonesService implements ShippingZonesStore {
         .select('id, name, full_path, level')
         .eq('tenant_id', tenantId)
         .eq('is_active', true)
-        .order('full_path');
+        .order('full_path', ascending: true);
     final Future<Object?> marked =
         _client.rpc('online_shipping_bike_categories_for_editor');
     final results = await Future.wait<Object?>([categories, marked]);

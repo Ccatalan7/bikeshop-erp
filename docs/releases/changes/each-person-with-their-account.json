@@ -33,7 +33,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
-      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+      "sha256": "29fdc63e7c717c9ae5064fb36d66e33a4d757bef43688954592f26ab480a08fb"
     },
     {
       "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
@@ -49,7 +49,7 @@
     },
     {
       "path": "lib/modules/messaging/providers/chat_provider.dart",
-      "sha256": "5054424245412b039c7aa3fe46ac13c3b118adfe7a117d3ad0438726339865f1"
+      "sha256": "7b72a987cea0e6e55451216d3c7115fd4132658a6889b3760a295ba72459ceab"
     },
     {
       "path": "lib/modules/pos/services/pos_service.dart",

@@ -908,7 +908,7 @@ class PublicInventoryService extends ChangeNotifier {
         query = query.or('name.ilike.%$searchQuery%,sku.ilike.%$searchQuery%');
       }
 
-      final response = await query.order('name');
+      final response = await query.order('name', ascending: true);
       return (response as List).map((json) => Product.fromJson(json)).toList();
     } catch (e) {
       debugPrint('[PublicInventoryService] Error fetching products: $e');
@@ -945,7 +945,7 @@ class PublicInventoryService extends ChangeNotifier {
           .from('categories')
           .select()
           .eq('tenant_id', tenantId)
-          .order('name');
+          .order('name', ascending: true);
 
       return (response as List).map((json) => Category.fromJson(json)).toList();
     } catch (e) {
@@ -967,7 +967,7 @@ class PublicInventoryService extends ChangeNotifier {
           .eq('is_active', true)
           .gt('inventory_qty', 0)
           .or('name.ilike.%$query%,sku.ilike.%$query%,description.ilike.%$query%')
-          .order('name')
+          .order('name', ascending: true)
           .limit(20);
 
       return (response as List).map((json) => Product.fromJson(json)).toList();

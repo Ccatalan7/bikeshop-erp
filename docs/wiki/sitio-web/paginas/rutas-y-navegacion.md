@@ -4,7 +4,7 @@ resumen: cada URL pública de vinabike.cl, cuáles indexa Google, las redireccio
 fuentes: [repositorio, google-search-central]
 archivos: [services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, lib/public_store/routes/public_store_router.dart, firebase.json, web/robots.txt, packages/vinabike_public_core/lib/public_store/utils/product_url.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/lib/public_store/seo/public_guide.dart, packages/vinabike_public_core/lib/public_store/services/public_page_publication.dart, services/storefront_html/lib/src/mega_menu_view.dart, services/storefront_html/lib/src/site_layout.dart, lib/public_store/widgets/mega_menu.dart, lib/public_store/widgets/store_layout/mobile_menu_drawer.dart, lib/modules/website/pages/navigation_management_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_icons.dart, packages/vinabike_public_core/lib/public_store/theme/header_menu_palette.dart, packages/vinabike_public_core/lib/public_store/models/header_menu_help.dart, lib/modules/inventory/utils/product_store_page.dart, packages/vinabike_public_core/lib/modules/website/models/website_menu_brands.dart, lib/modules/website/widgets/navigation_brand_picker.dart, lib/public_store/widgets/store_layout/header_geometry.dart, services/storefront_html/lib/src/storefront_css.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [website_navigation, website_pages, product_categories, product_url_aliases, product_brands]
-revisado: 2026-12-04
+revisado: 2026-12-30
 ---
 
 # Rutas, redirecciones y navegación
@@ -233,6 +233,11 @@ Flutter sólo podía imitar en el navegador:
   día el enlace con nombre siempre se crea y las marcadas van debajo de él;
   sólo sin nombre se agregan las marcadas solas, una al lado de otra, y el
   diálogo dice cuál de las dos pasará `[Repo]`.
+  Hasta el 2026-12-30 las subcategorías entraban de la Z a la A y así quedaban
+  guardadas; desde ese arreglo entran por su orden y después de la A a la Z
+  `[Repo]`. Siete menús del encabezado siguen como se guardaron en febrero:
+  Frenos, Cambios, Dirección, Volantes, Piñones, Tubeless y Motores
+  `[Prod 2026-12-30]`.
 - **Ítems de marca y menú de marcas (2026-11-21)** `[Repo]`: un ítem de
   «Navegación» puede ser de tipo **Marca** (`link_type = 'brand'`,
   `link_value` = el id de `product_brands`) y lleva a

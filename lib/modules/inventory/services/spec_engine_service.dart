@@ -412,7 +412,7 @@ class SpecEngineService {
         .select('id,tenant_id,key,name')
         .eq('is_active', true)
         .or('tenant_id.is.null,tenant_id.eq.$tenantId')
-        .order('id');
+        .order('id', ascending: true);
     return decodeFamilyLabels(rows, tenantId: tenantId);
   }
 

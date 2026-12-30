@@ -240,8 +240,8 @@ class F29Service extends ChangeNotifier {
           .eq('tenant_id', tenantId)
           .gte('period_year', startYear)
           .lte('period_year', endYear)
-          .order('period_year')
-          .order('period_month');
+          .order('period_year', ascending: true)
+          .order('period_month', ascending: true);
 
       return (response as List).cast<Map<String, dynamic>>();
     } catch (e) {

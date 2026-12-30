@@ -371,8 +371,8 @@ class TaskService extends ChangeNotifier {
           .select('id, tenant_id, task_id, file_name, mime_type, size_bytes, '
               'storage_path, created_at, version')
           .eq('tenant_id', lease.scope.tenantId)
-          .order('created_at')
-          .order('id')
+          .order('created_at', ascending: true)
+          .order('id', ascending: true)
           .range(offset, offset + pageSize - 1);
       _assertOwnedLease(lease);
       for (final row in (rows as List<dynamic>)) {
@@ -1796,7 +1796,7 @@ class TaskService extends ChangeNotifier {
             .select('id, tenant_id, name, contact_person, phone')
             .eq('tenant_id', lease.scope.tenantId)
             .eq('is_active', true)
-            .order('name')
+            .order('name', ascending: true)
             .range(from, to));
         return rows
             .map((row) => TaskContextTarget(
@@ -1898,8 +1898,8 @@ class TaskService extends ChangeNotifier {
               .select(columns)
               .eq('tenant_id', shop)
               .eq('is_active', true)
-              .order('name')
-              .order('id')
+              .order('name', ascending: true)
+              .order('id', ascending: true)
               .limit(limit);
         }
         return db.searchRows(table, search,
@@ -2086,7 +2086,7 @@ class TaskService extends ChangeNotifier {
           .eq('tenant_id', lease.scope.tenantId)
           .inFilter('job_id', jobIds)
           .inFilter('item_type', ['service', 'adhoc'])
-          .order('id')
+          .order('id', ascending: true)
           .range(from, from + pageSize - 1);
       _assertOwnedLease(lease);
       final page = rows as List<dynamic>;
@@ -2113,7 +2113,8 @@ class TaskService extends ChangeNotifier {
             'id, tenant_id, product_name, description, notes, item_type, job_bike_id')
         .eq('job_id', jobId)
         .eq('tenant_id', lease.scope.tenantId)
-        .inFilter('item_type', ['service', 'adhoc']).order('created_at');
+        .inFilter('item_type', ['service', 'adhoc']).order('created_at',
+            ascending: true);
     _assertOwnedLease(lease);
     final bikeRows = await _supabase
         .from('mechanic_job_bikes')

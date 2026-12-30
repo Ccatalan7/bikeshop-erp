@@ -180,6 +180,25 @@ select throws_ok($$select public.today_claude_quote_add_v1((pg_temp.obra(102)).i
 select public.today_claude_drop_v1(array[(pg_temp.obra(102)).id]);
 select is((select state from public.today_claude_work where id = (pg_temp.obra(102)).id), 'dropped', 'y se le puede quitar');
 
+-- Lo que no va adelante ni atrás también queda en el trabajo (20261231220000): un servicio, o algo de las dos ruedas.
+set local session_replication_role = replica;
+select pg_temp.trabajo(106, 'CENTRAR Y CAMBIAR LAS DOS CÁMARAS');
+set local session_replication_role = origin;
+select pg_temp.pide(106);
+select is(pg_temp.deja(106, jsonb_build_object('lineas', jsonb_build_array(pg_temp.linea(52, 1, 'none', false), pg_temp.linea(51, 2, 'both')))), 'ready', 'un servicio sin lado y dos cámaras');
+select is((public.today_claude_quote_add_v1((pg_temp.obra(106)).id)->>'count'), '2', 'se aprueban las dos');
+select is(pg_temp.lineas(106), 'Centrado de rueda 1 10000 10000 none service / Cámara 26 x 1.95 válvula auto 2 8000 16000 none product', 'sin lado, como las escribe el formulario');
+select is((public.today_claude_quote_undo_v1((pg_temp.obra(106)).id)->>'count'), '2', 'y también se deshacen');
+
+-- Uno que se cancela con la ficha abierta: ni líneas ni presupuesto al cliente.
+select ok((select live->>'state' from jsonb_array_elements(public.today_claude_works_internal(pg_temp.id(1))) live where live->>'key' = 'job:106') = 'ready', 'deshecho, sigue por aprobar');
+set local session_replication_role = replica;
+update public.mechanic_jobs set status_id = (select st.id from public.job_statuses st where st.tenant_id = pg_temp.id(1) and upper(st.code) = 'CANCELADO' limit 1) where id = pg_temp.id(106);
+set local session_replication_role = origin;
+select throws_ok($$select public.today_claude_quote_add_v1((pg_temp.obra(106)).id)$$, '55000', 'today_claude_changed', 'cancelado, ya no se aprueba');
+select public.today_claude_drop_v1(array[(pg_temp.obra(106)).id]);
+select is(pg_temp.negada(pg_temp.pide(106)), 'ya no se presupuesta', 'ni se le puede pasar otra vez');
+
 -- 8. La respuesta de un chat ---------------------------------------------------------------------------------------------------------------------------
 
 set local session_replication_role = replica;

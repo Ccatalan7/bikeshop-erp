@@ -125,37 +125,7 @@ class _TodayAskInListState extends State<TodayAskInList> with WatchesTodayAsks {
         // «Lo reviso» o «¿cuál?» todavía no la contestan.
         if (ask.answered) ...[
           const SizedBox(height: 8),
-          Row(children: [
-            if (ask.answer == null ? null : todayAskCustomer(widget.item)
-                case final customer?) ...[
-              Expanded(
-                flex: 3,
-                child: AIRowButton(
-                  key: const ValueKey('today-ask-tell'),
-                  label: 'Avisarle al cliente',
-                  busy: false,
-                  touch: widget.touch,
-                  background: Theme.of(context).colorScheme.onSurface,
-                  foreground: Theme.of(context).colorScheme.surface,
-                  semanticLabel: 'Avisarle a $customer',
-                  onPressed: () => unawaited(
-                      tellTodayAskCustomer(context, widget.item, ask)),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              flex: 2,
-              child: AIRowButton(
-                key: const ValueKey('today-ask-read'),
-                label: 'Entendido',
-                busy: _busy,
-                touch: widget.touch,
-                semanticLabel: 'Entendido: ${ask.words}',
-                onPressed: () => unawaited(_read(ask)),
-              ),
-            ),
-          ]),
+          _buttons(ask),
         ],
       ],
     );
@@ -176,6 +146,50 @@ class _TodayAskInListState extends State<TodayAskInList> with WatchesTodayAsks {
             ),
             child: talk,
           );
+  }
+
+  /// Juntos si caben enteros; con letra grande, uno sobre otro.
+  Widget _buttons(TodayAsk ask) {
+    const tellLabel = 'Avisarle al cliente', readLabel = 'Entendido';
+    final customer = ask.answer == null ? null : todayAskCustomer(widget.item);
+    final read = AIRowButton(
+      key: const ValueKey('today-ask-read'),
+      label: readLabel,
+      busy: _busy,
+      touch: widget.touch,
+      semanticLabel: '$readLabel: ${ask.words}',
+      onPressed: () => unawaited(_read(ask)),
+    );
+    if (customer == null) return Row(children: [Expanded(child: read)]);
+    final tell = AIRowButton(
+      key: const ValueKey('today-ask-tell'),
+      label: tellLabel,
+      busy: false,
+      touch: widget.touch,
+      background: Theme.of(context).colorScheme.onSurface,
+      foreground: Theme.of(context).colorScheme.surface,
+      semanticLabel: 'Avisarle a $customer',
+      onPressed: () =>
+          unawaited(tellTodayAskCustomer(context, widget.item, ask)),
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      const gap = 8.0;
+      final part = (constraints.maxWidth - gap) / 5;
+      bool fits(String label, int parts) =>
+          AIRowButton.widthOf(context, label, touch: widget.touch) <=
+          part * parts;
+      if (!fits(tellLabel, 3) || !fits(readLabel, 2)) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [tell, if (!widget.touch) const SizedBox(height: 6), read],
+        );
+      }
+      return Row(children: [
+        Expanded(flex: 3, child: tell),
+        const SizedBox(width: gap),
+        Expanded(flex: 2, child: read),
+      ]);
+    });
   }
 }
 
@@ -716,11 +730,10 @@ Future<void> tellTodayAskCustomer(
       contextType: 'job',
       contextId: item.job!.id,
     );
-    chats.setConversationDraft(
+    chats.addConversationDraft(
       chatId,
       todayAskCustomerMessage(item, ask),
       title: 'Aviso al cliente',
-      subtitle: 'Sin enviar',
     );
     toolbar.openChat(chatId);
   } catch (error) {

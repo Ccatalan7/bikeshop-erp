@@ -300,15 +300,17 @@ class _GuideAccess extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const icon = Icon(Icons.help_outline_rounded, size: 20);
+    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
     if (compact) {
-      return IconButton(tooltip: label, onPressed: onPressed, icon: icon);
+      return IconButton(
+          tooltip: label, onPressed: onPressed, color: quiet, icon: icon);
     }
     return TextButton.icon(
       onPressed: onPressed,
       icon: icon,
       label: Text(label),
       style: TextButton.styleFrom(
-        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        foregroundColor: quiet,
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

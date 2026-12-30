@@ -83,6 +83,13 @@ void main() {
   Finder inHeader(String text) => find.descendant(
       of: find.byType(AgentTodaySheetTitle), matching: find.text(text));
 
+  /// La primera, sobre el color de la barra: una fila más.
+  Finder leadRow(String key) => find
+      .descendant(
+          of: find.byKey(ValueKey('agent-today-lead-$key')),
+          matching: find.byType(InkWell))
+      .first;
+
   for (final (screen, size) in [
     ('computador', AgentTodayBar.desktop),
     ('telefono', AgentTodayBar.phone),
@@ -148,10 +155,7 @@ void main() {
           item,
     ];
     await bar.pump(tester);
-    expect(find.byKey(const ValueKey('agent-today-lead-job:job-2:reply:0')),
-        findsOneWidget);
-    await bar.tap(tester,
-        find.byKey(const ValueKey('agent-today-open-job:job-2:reply:0')));
+    await bar.tap(tester, leadRow('job:job-2:reply:0'));
     expect(find.textContaining('detiene 2 trabajos', findRichText: true),
         findsOneWidget);
     expect(find.textContaining('61', findRichText: true), findsNothing);
@@ -355,9 +359,10 @@ void main() {
       ...service.items,
     ];
     await bar.pump(tester);
-    // «Ingresar» ya lleva a la caja: su ficha sólo trae lo de a veces.
-    await bar.tap(
-        tester, find.byKey(const ValueKey('agent-today-more-order:o7:enter')));
+    // «Ingresar» ya lleva a la caja: su ficha sólo trae lo de a veces, y se
+    // abre apretando la fila largo.
+    await tester.longPress(leadRow('order:o7:enter'));
+    await tester.pumpAndSettle();
     expect(
         inHeader('Caja de Comercializadora del Norte Grande'), findsOneWidget);
     final title = find.descendant(

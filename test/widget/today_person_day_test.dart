@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_sheet.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/tasks/models/today_day_fit.dart';
@@ -241,6 +243,74 @@ void main() {
     await tap(tester, done('tell', 'j4'));
     expect(find.text('No se le puede escribir'), findsOneWidget);
     expect(toolbar.chats, isEmpty);
+  });
+
+  testWidgets('la que se resuelve se queda en su lugar, y las demás en el suyo',
+      (tester) async {
+    await open(tester, 'beto');
+    final today = tester
+        .element(find.byType(AgentTodayView))
+        .read<AgentTodayController>();
+    Finder row(String key) => find.byKey(ValueKey('agent-today-$key'));
+    final undo = find.byKey(const ValueKey('agent-today-receipt-undo'));
+
+    /// Quedó hecha y ya no viene en la lista releída.
+    Future<void> settle(String key, List<String> among) async {
+      final item = today.today!.items.firstWhere((item) => item.key == key);
+      service.items = [
+        for (final item in service.items)
+          if (item['key'] != key) item,
+      ];
+      today
+        ..settle(item)
+        ..sheet.settle(
+          item,
+          AgentTodayOutcome('Terminada', undo: () async => null),
+          among: among,
+        );
+      await tester.pumpAndSettle();
+    }
+
+    const j1 = 'job:j1:job_workshop', j2 = 'job:j2:job_workshop';
+    const j6 = 'job:j6:job_pickup';
+    final before = tester.getTopLeft(row(j1));
+    await settle(j1, [j1, j2]);
+    expect(undo, findsOneWidget);
+    expect(inside('fits', 'Terminada'), findsOneWidget);
+    expect(tester.getTopLeft(inside('fits', 'Marta')).dy,
+        greaterThanOrEqualTo(before.dy));
+    // La que no alcanzaba no sube mientras tanto.
+    expect(inside('fits', 'Diego'), findsOneWidget);
+    expect(inside('waits', 'Elena'), findsOneWidget);
+    expect(find.text('Hoy alcanzan 1 o 2 bicis'), findsOneWidget);
+
+    // Lo que no es una bici, en su parte.
+    await settle(j6, [j2, j6]);
+    expect(undo, findsOneWidget);
+    expect(find.text('Lo demás'), findsOneWidget);
+    expect(tester.getTopLeft(undo).dy,
+        greaterThan(tester.getTopLeft(find.text('Lo demás')).dy));
+  });
+
+  testWidgets('la que se dejó para mañana sale una vez cuando vuelve',
+      (tester) async {
+    await open(tester, 'beto');
+    await tap(tester, wait('j3'));
+    expect(find.text('Para mañana'), findsOneWidget);
+    // Pasó la noche con la lista abierta, u otra persona la trajo de vuelta.
+    final today = tester
+        .element(find.byType(AgentTodayView))
+        .read<AgentTodayController>();
+    await service.mark(
+        AgentToday.fromMap(FakeAgentTodayService(items: _items()).json)!
+            .items
+            .firstWhere((item) => item.key == 'job:j3:job_workshop'),
+        AgentTodayDecision.back);
+    await today.refresh();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Elena'), findsOneWidget);
+    expect(wait('j3'), findsOneWidget);
+    expect(find.text('Para mañana'), findsNothing);
   });
 
   testWidgets('sin bicis por terminar no se pregunta qué cabe', (tester) async {

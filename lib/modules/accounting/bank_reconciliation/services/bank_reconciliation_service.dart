@@ -256,7 +256,7 @@ class BankReconciliationService {
         .eq('tenant_id', tenantId)
         .eq('type', 'asset')
         .eq('is_active', true)
-        .order('code');
+        .order('code', ascending: true);
     final accounts = rows
         .map((raw) => Account.fromJson(Map<String, dynamic>.from(raw)))
         .toList(growable: false);
@@ -287,20 +287,21 @@ class BankReconciliationService {
         .select('id, code, name, type, category, is_active')
         .eq('tenant_id', tenantId)
         .eq('is_active', true)
-        .order('code');
+        .order('code', ascending: true);
     final methodRows = await _database.supabase
         .from('payment_methods')
         .select('id, code, name, account_id, is_active, usage_scope')
         .eq('tenant_id', tenantId)
         .eq('account_id', erpAccountId)
         .eq('is_active', true)
-        .inFilter('usage_scope', const ['outbound', 'both']).order('name');
+        .inFilter('usage_scope', const ['outbound', 'both']).order('name',
+            ascending: true);
     final supplierRows = await _database.supabase
         .from('suppliers')
         .select('id, name')
         .eq('tenant_id', tenantId)
         .eq('is_active', true)
-        .order('name');
+        .order('name', ascending: true);
 
     return BankReviewFacts.workspace(
         erpAccountId, accountRows, methodRows, supplierRows);
@@ -904,7 +905,7 @@ class BankReconciliationService {
         .eq('tenant_id', tenantId)
         .eq('erp_account_id', erpAccountId)
         .eq('session_id', sessionId)
-        .order('created_at');
+        .order('created_at', ascending: true);
     if (imports.isEmpty) {
       throw const BankReconciliationServiceException(
         'Esta conciliación no tiene cartolas guardadas.',
@@ -926,7 +927,7 @@ class BankReconciliationService {
           )
           .eq('tenant_id', tenantId)
           .inFilter('import_id', importIds)
-          .order('id')
+          .order('id', ascending: true)
           .range(from, from + page - 1);
       rows.addAll(batch.map(Map<String, dynamic>.from));
       if (batch.length < page) break;

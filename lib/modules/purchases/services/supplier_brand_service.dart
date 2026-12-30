@@ -83,7 +83,7 @@ class SupplierBrandService {
         .select('id,name')
         .eq('is_active', true)
         .or('tenant_id.is.null,tenant_id.eq.$tenantId')
-        .order('name');
+        .order('name', ascending: true);
     return [
       for (final row in rows as List)
         if (row is Map && !isPlaceholderBrandName(row['name']?.toString()))

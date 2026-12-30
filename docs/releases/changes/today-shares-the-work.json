@@ -134,7 +134,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
-      "sha256": "b189a2ab4cf78cc03a5a0ac2ef2696f1f9f1a8fb840df58c40a708d4ef827d3f"
+      "sha256": "b9f09738db03337cf6216cdffa33ee9cb35f43541d4e9b7dd7f9134c6b8266be"
     },
     {
       "path": "lib/modules/hr/models/wages_sheet.dart",
@@ -178,7 +178,7 @@
     },
     {
       "path": "lib/modules/tasks/widgets/today_faces.dart",
-      "sha256": "c10f2f43006d2d062aa5cd4f783a59d76b7fe45e184be3d5262913e28903271b"
+      "sha256": "da2e7fc14c2384535e389403a1c4cb189cd28366cdc870e72efd9f6016a23db4"
     },
     {
       "path": "lib/shared/services/new_screens.dart",
