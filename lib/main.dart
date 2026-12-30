@@ -1059,9 +1059,9 @@ class VinabikeApp extends StatelessWidget {
               // carga, que no trae sus colores: un aviso ya pendiente se caía.
               key: const ValueKey('authenticated-erp-app'),
               title: 'Vinabike',
-              // Canonical authenticated ERP theme owner. Public store and
-              // unauthenticated router hosts retain their separate theme
-              // boundaries.
+              // Canonical authenticated ERP theme owner. Signed out, the ERP
+              // carries the same one (`VinabikePublicRouterApp`); the public
+              // store keeps its own.
               theme: AppTheme.resolve(
                 preset: appearanceService.appearancePreset,
                 brightness: Brightness.light,

@@ -442,9 +442,11 @@ class PurchaseShop {
       ]);
     }
     if (path.endsWith('/journal_entries')) {
-      final reference = query['source_reference'] ?? '';
+      // El asiento es de su documento, no de un número que puede repetirse.
+      final owned = query['or'] ?? '';
       final one = purchases.values
-          .where((one) => one.posted && reference.contains(one.number))
+          .where(
+              (one) => one.posted && owned.contains('eq.${purchaseId(one.n)}'))
           .firstOrNull;
       return say([
         if (one != null)

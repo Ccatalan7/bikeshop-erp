@@ -3422,7 +3422,10 @@ todos los demás se agregó algo por el camino.
   no revelar quién tiene cuenta. Entrar sin internet decía «no se pudo comprobar la cuenta». Y una invitación abierta en el computador del taller, al
   cerrar la otra sesión, pedía la contraseña de una cuenta que no existía. → Un marco para las cinco (`SignInFrame`), los errores sobre los campos con
   `errorWords`, y si hay cuenta o no lo decide la base, sin preguntarlo. De paso, el nombre de un rol estaba copiado en cinco archivos y no coincidían
-  («Gerente», «Encargado»): `erpRoleLabel`.
+  («Gerente», «Encargado»): `erpRoleLabel`. **Al publicarla, la entrada decía «Algo salió mal» en todas partes:** sin sesión la app es otro `MaterialApp`
+  (`VinabikePublicRouterApp`) y se abría con un tema sin los colores del ERP, que un control compartido necesita. Las pruebas ponían el tema a mano y
+  pasaban; lo frenó `check_it_starts.py` en la compuerta. → Lleva el tema del ERP, salvo en la tienda, y `signed_out_app_test.dart` monta la app de
+  verdad. Lo que se ve sin sesión se prueba ahí.
 - 2026-12-30 · **R-115: el asiento de una compra se buscaba por el número de la factura** (abierta el 2026-12-17). La app acepta que dos proveedores
   traigan el mismo folio, y la base no: la segunda compra quedaba sin asiento, volver una a borrador se llevaba el de las dos con sus pagos, y corregir
   el número de una confirmada la dejaba con dos en el cambio siguiente. No alcanzó a pasar (97 compras, 97 asientos, ningún número repetido). → Crear,

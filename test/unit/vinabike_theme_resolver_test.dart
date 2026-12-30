@@ -302,8 +302,7 @@ void main() {
     });
   });
 
-  test('only the canonical authenticated ERP MaterialApp uses preset resolver',
-      () {
+  test('el ERP lleva su tema con sesión y sin ella, y la tienda el suyo', () {
     final source = File('lib/main.dart').readAsStringSync();
     final authenticatedApp = _between(
       source,
@@ -325,6 +324,12 @@ void main() {
     expect(authenticatedApp, contains('Brightness.dark'));
     expect(initializationApp, contains('AppTheme.lightTheme'));
     expect(initializationApp, contains('AppTheme.darkTheme'));
+
+    // Lo que se ve sin sesión, en `test/widget/signed_out_app_test.dart`.
+    final signedOut = File('lib/public_router_app.dart').readAsStringSync();
+    final erp = _between(signedOut, 'if (!widget.isPublicStoreHost) {', '}');
+    expect(erp, contains('AppTheme.resolve('));
+    expect(erp, contains('appearanceService.appearancePreset'));
   });
 }
 

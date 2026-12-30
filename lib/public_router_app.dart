@@ -53,12 +53,27 @@ class _VinabikePublicRouterAppState extends State<VinabikePublicRouterApp> {
     super.dispose();
   }
 
+  /// La tienda trae sus colores del editor del sitio. Lo demás que se ve sin
+  /// sesión (entrar, una invitación, el portal de un trabajador) es el ERP y
+  /// lleva su tema: sin él, un control compartido se cae.
+  ThemeData _theme(Brightness brightness) {
+    if (!widget.isPublicStoreHost) {
+      return AppTheme.resolve(
+        preset: widget.appearanceService.appearancePreset,
+        brightness: brightness,
+      );
+    }
+    return brightness == Brightness.dark
+        ? AppTheme.darkTheme
+        : AppTheme.lightTheme;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Vinabike',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
       themeMode: widget.appearanceService.themeMode,
       scrollBehavior: AppScrollBehavior(),
       routerConfig: _router,

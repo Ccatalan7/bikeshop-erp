@@ -2905,10 +2905,16 @@ read-back afirma que el cuerpo no tiene `exists`).
 
 ## Una lectura que hace veinte cosas (2026-12-30, R-333)
 
-«Hoy» llama a 298 funciones por lectura y ninguna era la culpable: la parte
-más cara, el stock, era el 22 %. Se buscó qué sobraba, sin guardar ninguna
-respuesta (`20261231330000`). Lo que sirvió, en este orden:
+«Hoy» llama a 298 funciones por lectura y ninguna es la culpable: la parte más
+cara, el stock, es el 22 %. Se le sacó todo lo que se calculaba dos veces, sin
+guardar ninguna respuesta. Contestaba igual en todo y **se descartó**: con los
+datos reales bajó de 853 a 605 ms (29 %), y la vara puesta de antemano era un
+tercio. Veinte funciones reescritas por un cuarto de segundo no se pagan. Lo
+que quedó sirve para la próxima:
 
+- **Cuánto tiene que bajar se dice antes de escribirlo, y se mide en
+  producción** (`ensayo.sh`, la vieja y la nueva en la misma vuelta). Con el
+  trabajo ya hecho, cualquier mejora parece bastante.
 - **Contar llamadas antes que milisegundos.** El perfil por función
   (`track_functions`) encuentra lo que sobra: la zona horaria del taller 1.707
   veces en una lectura, de qué parte es una línea 140, los pedidos a
@@ -2916,16 +2922,13 @@ respuesta (`20261231330000`). Lo que sirvió, en este orden:
   haciendo trabajo de verdad.
 - **Lo que se calcula y se bota.** Una función en un `left join lateral f(…)
   on <condición>` corre para cada fila; la condición sólo bota su respuesta.
-  Va antes: `from (select 1 where <condición>) x cross join lateral f(…)`. Y a
-  la que arma cinco tipos de fila para que quien llama se quede con tres se le
-  dice cuáles.
+  Va antes: `from (select 1 where <condición>) x cross join lateral f(…)`.
 - **Una regla por fila cuesta por compilar, no por mirar.** PostgreSQL guarda
   32 expresiones regulares compiladas por conexión y compilar una cuesta 60 a
   130 µs. Con más de 32 en la misma lectura se compilan todas cada vez, y la
   demora aparece en cualquier función, no en la que las trae. Lo que no
   necesita `\m` ni repeticiones se escribe `like any (array[…])`; lo que sí,
-  pregunta antes por una raíz (R-135). «De qué parte es una línea»: 128 → 8
-  µs en la copia local, con las 6.115 líneas reales iguales.
+  pregunta antes por una raíz (R-135).
 - **Una función `language sql` se planifica en cada ejecución de la consulta
   que la llama, y sin saber el valor.** Dentro de otra que corre 28 veces, 28
   planes: una regla va sin `set` para que se incruste. Y como el plan no
@@ -2937,21 +2940,13 @@ respuesta (`20261231330000`). Lo que sirvió, en este orden:
 - **La zona, el día o el taller, como subconsulta:** `x at time zone (select
   zona(…))` es una vez; la llamada escrita ahí, o en un `with` de una fila sin
   `materialized`, es una por fila.
-- **Lo que no sirvió:** guardar el plan de todas sus funciones (22 % menos, y
-  memoria en cada conexión, que es lo que falta) y elegir antes qué reglas de
-  un texto correr.
 
-**La forma vieja y la nueva, en la misma foto.** Dentro de `begin … rollback`
-se cargan las viejas en un esquema `antes` (`pg_get_functiondef` con
+**Comparar la forma vieja y la nueva en la misma foto.** Dentro de `begin …
+rollback` se cargan las viejas en un esquema `antes` (`pg_get_functiondef` con
 `public.<nombre>(` cambiado por `antes.<nombre>(` en las 295; las `language c`
 de las extensiones no se pueden copiar) y después la migración. Una sola
 consulta llama a las dos con el mismo `p_now`: así una diferencia es del
-cambio, y no de lo que alguien movió entremedio. El mismo esquema sirve en la
-carrera, `supabase/manual_checks/probes/today_reads_while_stock_moves.sql`.
-
-**Que no vuelva.** `today_calculates_each_thing_once.sql` siembra el triple de
-filas y exige las mismas lecturas de `tenants`, de donde sale la zona. Sobre lo
-de antes daba 1.243 contra 187.
+cambio, y no de lo que alguien movió entremedio.
 
 ## Un `timestamptz` sin zona se guarda corrido por la zona del equipo (2026-10-29)
 

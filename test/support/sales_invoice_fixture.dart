@@ -311,9 +311,10 @@ class InvoiceShop {
           }
       ].reversed.toList();
     } else if (path.endsWith('/journal_entries')) {
-      final reference = query['source_reference'] ?? '';
+      // El asiento es de su documento, no de un número que puede repetirse.
+      final owned = query['or'] ?? '';
       final fixture = invoices.values
-          .where((f) => reference.contains('FV-0${f.n}') && f.posted)
+          .where((f) => f.posted && owned.contains('eq.${invoiceId(f.n)}'))
           .firstOrNull;
       body = [
         if (fixture != null)

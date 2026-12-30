@@ -21,6 +21,10 @@
   ],
   "evidence": [
     {
+      "path": "lib/main.dart",
+      "sha256": "24861e2ba5be085430f2cc021c8be24fbde9628a3d87a3c023325045b5584a8b"
+    },
+    {
       "path": "lib/modules/auth/pages/accept_invitation_page.dart",
       "sha256": "1ed49658771c5b67b28e473ccfe27cba81eaafb003520ae7f80eaca6c8c91c0e"
     },
@@ -39,6 +43,10 @@
     {
       "path": "lib/modules/worker_portal/pages/worker_password_reset_page.dart",
       "sha256": "badca27d9635988a80d769ce6ef31b95f3811ba851a2c62c34bab822b42c7e91"
+    },
+    {
+      "path": "lib/public_router_app.dart",
+      "sha256": "fa2939774523dc415c4713fae92ab20a7335f5750b1a520ce7a703f4fb0373a4"
     },
     {
       "path": "lib/shared/access/erp_permissions.dart",

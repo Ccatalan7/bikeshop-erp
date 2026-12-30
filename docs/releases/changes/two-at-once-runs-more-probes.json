@@ -17,7 +17,7 @@
   "evidence": [
     {
       "path": "scripts/db/shape_suite.py",
-      "sha256": "a325ee7b46b02646a006e785243768fb92df472509bb38962140bac0c679054f"
+      "sha256": "324d4f5c7a53a5c967b867aeaef3c46e11aadfabe8b2a7327296811bf22c3c61"
     }
   ]
 }
