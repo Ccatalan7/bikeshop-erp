@@ -3528,8 +3528,8 @@ todos los demás se agregó algo por el camino.
   que agrega a un menú de la tienda, el reembolso de una nota de crédito traía puesto el último medio de pago, y los clientes que se
   ofrecen a una tarea eran los 60 últimos del abecedario. → Las 104 dicen su sentido y `order_says_its_direction_test.dart` falla si
   aparece otra muda, en `lib/` y `packages/`. Contrato: `async-data-loading-contract.md`, «Toda consulta que ordena dice su sentido».
-  **Lección:** ordenar bien una lista cambia lo que un formulario trae puesto si parte con «el primero». **Queda:** siete menús de la
-  tienda guardados al revés, que se ordenan en el editor.
+  **Lección:** ordenar bien una lista cambia lo que un formulario trae puesto si parte con «el primero». Los siete menús de la
+  tienda guardados al revés se ordenaron ese día en el editor, por lo que más se vende.
 - 2026-12-30 · **R-310: guardar un trabajo de dos bicis las daba vuelta, y lo escrito antes de elegir la bici quedaba fuera de ella.**
   - `.order('order_index')` es descendente en `postgrest`: el trabajo se abría con la segunda bici primero y el guardado escribía ese
     orden, y con él la bici y el relato de la cabecera. De los cinco trabajos de dos bicis con guardados registrados, los cuatro con un

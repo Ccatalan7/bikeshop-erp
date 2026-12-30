@@ -235,8 +235,12 @@ Flutter sólo podía imitar en el navegador:
   diálogo dice cuál de las dos pasará `[Repo]`.
   Hasta el 2026-12-30 las subcategorías entraban de la Z a la A y así quedaban
   guardadas; desde ese arreglo entran por su orden y después de la A a la Z
-  `[Repo]`. Siete menús del encabezado siguen como se guardaron en febrero:
-  Frenos, Cambios, Dirección, Volantes, Piñones, Tubeless y Motores
+  `[Repo]`. Los siete menús del encabezado que habían quedado así desde febrero
+  (Frenos, Cambios, Dirección, Volantes, Piñones, Tubeless y Motores), más
+  «Desviadores», van desde el 2026-12-30 por lo que más se vende en doce meses
+  y no por abecedario: «Pastillas» antes que «V-Brake», «Desviadores» antes que
+  «Shifters». Se ordenaron en `Menús`: «Seleccionar varios» en el orden que se
+  quiere y «Mover a…» el mismo menú. Se ve en la tienda al tiro, sin publicar
   `[Prod 2026-12-30]`.
 - **Ítems de marca y menú de marcas (2026-11-21)** `[Repo]`: un ítem de
   «Navegación» puede ser de tipo **Marca** (`link_type = 'brand'`,

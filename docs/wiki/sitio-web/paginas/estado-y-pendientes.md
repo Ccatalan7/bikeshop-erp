@@ -96,7 +96,6 @@ en [seo-de-referentes](seo-de-referentes.md); lo que sigue es la lista de trabaj
 
 | Desde | Qué | Página |
 |---|---|---|
-| 2026-12-30 | **Siete menús del encabezado salen de la Z a la A**: Frenos, Cambios, Dirección, Volantes, Piñones, Tubeless y Motores. El editor los guardó así en febrero y ya no lo hace; lo guardado se ordena en `Ajustes del sitio › Menús`, arrastrando, y se publica | [rutas y navegación](rutas-y-navegacion.md) |
 | 2026-12-28 | **Volver a medir las fotos en Google** el 18 y el 28 de enero, con las mismas seis búsquedas y las mismas dos tiendas: el 28-dic, 18 de 45 resultados nuestros con foto (40 %) y ninguna tira, contra 34 de 45 y cuatro. Si las fichas suben y los listados no, lo que falta no es la foto | [SEO técnico](seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28) |
 | 2026-12-28 | Evaluar si las tallas y los colores de un modelo deben señalar como canónica una sola página: Google lo recomienda para las tiendas con una dirección por variante, y hoy cada una se señala a sí misma. No es lo que frena las fotos, y cambia qué páginas compiten: se mide antes con las de 715IND y las rodilleras | [SEO técnico](seo-tecnico.md#canonical) |
 | 2026-12-28 | Páginas de otras marcas en Componentes (Shimano, SRAM, RockShox, KMC), con su texto y su guía, como la de 715IND: sólo las que la gente busca y con tres productos o más | [catálogo](catalogo-y-fichas.md#guía-páginas-por-medida-y-cifras-al-día-2026-10-23) |
