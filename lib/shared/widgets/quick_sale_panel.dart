@@ -2201,9 +2201,23 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
                   runSpacing: 6,
                   children: [
                     _quickAmountBtn('Exacto', _total, theme),
-                    if (_selectedPaymentMethod?.code == 'cash')
-                      for (final amount in _cashOver)
-                        _quickAmountBtn(_money(amount), amount, theme),
+                    if (_selectedPaymentMethod?.code == 'cash') ...[
+                      _quickAmountBtn(
+                        '\$${_roundUp(_total, 1000).toStringAsFixed(0)}',
+                        _roundUp(_total, 1000),
+                        theme,
+                      ),
+                      _quickAmountBtn(
+                        '\$${_roundUp(_total, 5000).toStringAsFixed(0)}',
+                        _roundUp(_total, 5000),
+                        theme,
+                      ),
+                      _quickAmountBtn(
+                        '\$${_roundUp(_total, 10000).toStringAsFixed(0)}',
+                        _roundUp(_total, 10000),
+                        theme,
+                      ),
+                    ],
                   ],
                 ),
                 if (changeAmount > 0) ...[
@@ -2365,13 +2379,6 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   double _roundUp(double value, double step) {
     return (value / step).ceil() * step;
   }
-
-  /// Con qué billetes se suele pagar un total. Cada monto una vez, y sin el que
-  /// ya dice «Exacto».
-  Set<double> get _cashOver => {
-        for (final step in const [1000.0, 5000.0, 10000.0, 20000.0])
-          if (_roundUp(_total, step) > _total) _roundUp(_total, step),
-      };
 
   // ═══════════════════════════════════════════════════════════════════
   // STEP 3 — Confirmation

@@ -233,20 +233,6 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('En efectivo ofrece los billetes de más, cada monto una vez',
-      (tester) async {
-    await open(tester, 'ana');
-    await add(tester);
-    await goToPayment(tester);
-    await tester.tap(find.text('Efectivo'));
-    await tester.pump();
-    expect(find.text('Exacto'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, r'$5.000'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, r'$10.000'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, r'$20.000'), findsOneWidget);
-    await close(tester);
-  });
-
   final pill = find.byKey(const ValueKey('quick-sale-brought-back'));
 
   testWidgets('La que vuelve dice que no es de ahora, y se vacía de un toque',

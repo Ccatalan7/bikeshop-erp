@@ -229,7 +229,7 @@
     },
     {
       "path": "lib/shared/widgets/quick_sale_panel.dart",
-      "sha256": "52f48215932b929772bd5d5028e14dd811f955d58d21815b1a92dc13c56d0607"
+      "sha256": "be9ddb8fe562a4fb4d67ef10e4f4bf21302eab83c17bb8b39b2b35b444d1ebfe"
     },
     {
       "path": "lib/shared/widgets/right_toolbar.dart",
