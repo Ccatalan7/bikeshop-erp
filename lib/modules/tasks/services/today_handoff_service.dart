@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../models/today_handoff.dart';
 
@@ -14,7 +17,10 @@ enum TodayHandoffSource {
   sheet('sheet'),
 
   /// Una sola cosa, desde su ficha.
-  row('row');
+  row('row'),
+
+  /// Dicho en una frase, y Claude la ordenó.
+  said('assistant');
 
   const TodayHandoffSource(this.code);
   final String code;
@@ -64,4 +70,43 @@ class TodayHandoffService {
   static String _date(DateTime day) => '${day.year.toString().padLeft(4, '0')}-'
       '${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
+}
+
+/// La llave de un traspaso mientras no se sabe si llegó. Mandar lo mismo después de
+/// un corte es el mismo, y «Deshacer» lo encuentra.
+class TodayHandoffTries {
+  final _unanswered = <String, String>{};
+
+  Future<TodayHandoffResult> assign({
+    required String employeeId,
+    required DateTime day,
+    required List<TodayHandoffItem> items,
+    required TodayHandoffSource source,
+    String? fromId,
+    DateTime? openedAt,
+  }) async {
+    final what = jsonEncode([
+      employeeId,
+      day.toIso8601String(),
+      for (final item in items) item.toMap(),
+    ]);
+    final TodayHandoffResult result;
+    try {
+      result = await TodayHandoffService.shared.assign(
+        handoffId: _unanswered[what] ??= const Uuid().v4(),
+        employeeId: employeeId,
+        day: day,
+        items: items,
+        source: source,
+        fromId: fromId,
+        openedAt: openedAt,
+      );
+    } on PostgrestException {
+      // La base contestó que no: lo que se mande después es otro.
+      _unanswered.remove(what);
+      rethrow;
+    }
+    _unanswered.remove(what);
+    return result;
+  }
 }

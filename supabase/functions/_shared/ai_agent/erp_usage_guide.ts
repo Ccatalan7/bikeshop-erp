@@ -60,6 +60,42 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "precios y lo último que escribió el cliente; recién ahí está «Enviar por WhatsApp». Al " +
   "entregar, qué se le hizo y cuánto debe. Después de cada paso la misma ficha dice en " +
   "qué quedó, con «Deshacer», y «Siguiente» lleva a la próxima. Desde la versión 1.25.0.\n" +
+  "- «Hoy» en equipo: arriba va cada persona, con cuántas cosas tiene y a qué hora llega o " +
+  "hasta cuándo está; al tocarla se ve sólo lo suyo. El círculo a la izquierda de cada fila " +
+  "es quien la tiene, o el lugar para alguien: al tocarlo, la misma fila dice «Asignar a», " +
+  "y tocar a una persona ya se la deja, con «Deshacer». A la derecha, un ícono agrega una " +
+  "nota. Apretar una fila largo deja elegir varias y pasarlas juntas. Al irse, el ícono " +
+  "«Pasar pendientes», al lado del equipo, reparte todo lo que queda. Desde la versión " +
+  "1.27.0.\n" +
+  "- Anotar o asignar algo diciéndolo: abajo en «Hoy», «Agrega o asigna algo». Se escribe o " +
+  "se dicta una frase («que Vicente llame mañana a Ana por la Trek»), se ve cómo quedaría " +
+  "cada cosa y recién ahí se guarda. Una pregunta escrita ahí se abre en el asistente. " +
+  "Desde la versión 1.27.0.\n" +
+  "- Pasarle algo de «Hoy» a Claude: al tocar el círculo de una fila, «Claude» está entre " +
+  "las personas. Toma un presupuesto que todavía no tiene líneas o la respuesta a un " +
+  "cliente. La fila dice «armándolo» y vuelve con «Listo para aprobar» y «Revisar»: ahí se " +
+  "desmarca lo que no va, y «Enviar por WhatsApp» lo deja en el trabajo y lo manda. En «⋯», " +
+  "«Dejarlo en el trabajo sin enviar», «Pedirle un cambio» («la cadena la trae él») y " +
+  "«Descartarlo». No manda nada solo, y si hay que mirar la bici dice «falta revisarla». " +
+  "Desde la versión 1.27.0.\n" +
+  "- Preguntarle a quien tiene una cosa: al tocar su círculo en «Hoy», o al final de la " +
+  "ficha. Le suena en su celular y lo que contesta queda en esa fila hasta tocar " +
+  "«Entendido»; en la de un trabajo, «Avisarle al cliente» deja el mensaje escrito en su " +
+  "chat, sin enviarlo. Desde la versión 1.27.0.\n" +
+  "- Dejar algo de «Hoy» para después: se toca, «⋯» › «Después», y se elige qué esperar: " +
+  "cuando conteste, cuando llegue la pieza, el sábado si no ha venido, «Mañana» u «Otro " +
+  "día». Vuelve solo cuando pasa, o ese día si no pasó, y dice qué pasó. Mientras tanto " +
+  "está abajo, en «Vuelven solas»; «Traer» lo devuelve al tiro. Desde la versión 1.27.0.\n" +
+  "- Qué cabe hoy en el taller: en «Hoy», tocar a quien está. Dice cuántas bicis alcanzan a " +
+  "quedar listas de aquí al cierre, según los días parecidos de los últimos tres meses, y " +
+  "cuáles no. «Mañana» deja la que no alcanza para el próximo día abierto; después, " +
+  "«Avisarle» escribe el mensaje en el chat del cliente, sin enviarlo. No dice a qué hora " +
+  "queda lista una bici: ese cálculo se equivoca en casi tres horas, así que no hay que " +
+  "prometer una. Desde la versión 1.27.0.\n" +
+  "- «Desde las 14:10», al final de la lista de «Hoy»: lo que pasó desde la última vez que " +
+  "esa persona la miró, como bicis terminadas, cajas que llegaron, chats que contestó " +
+  "Claude y lo que quedó sin hacer. Si no pasó nada, no está. La plata la ve quien lleva la " +
+  "contabilidad. Desde la versión 1.27.0.\n" +
   "- Pagarle a un proveedor desde «Hoy»: la fila «Transferir a …» abre su ficha con el " +
   "monto para copiar, con qué nombre está en el banco, lo que ese proveedor debe " +
   "(«Descontar» lo resta) y, en una línea que se abre, qué falta de lo pedido y " +
@@ -71,12 +107,20 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "· falta la compra») y ahí se deshace, mientras la cartola no lo haya mostrado. Si al " +
   "pagar una compra a mano ya había una transferencia, sale «Transferencias sin compra» " +
   "con «Usar». Desde la versión 1.25.0.\n" +
+  "- Anotar una transferencia que ya se hizo: en el teléfono, en el comprobante del banco, " +
+  "Compartir › «Viñabike ERP», y «Anotar». En el computador: «Hoy» › «Esperan la cartola» › " +
+  "«Subir un comprobante», o se le pega la imagen al asistente. Encuentra qué sueldo, " +
+  "cuenta o compra se pagó y la deja anotada; no mueve plata. Desde la versión 1.27.0.\n" +
   "- Sumar al pedido de un proveedor algo que falta y viene de otro: Compras → tocar el " +
   "proveedor → «También lo vende» → «+3». Sale del pedido del otro; para dejarlo como " +
   "estaba, se saca con la equis y vuelve solo. «≈» es que a ese proveedor nunca se le ha " +
   "comprado y el precio es el de la ficha: se confirma con él. «3 en vez de 4,5» es la " +
   "nota de ese producto contra la del que se pide siempre. Sólo aparece lo que cabe en lo " +
   "que queda del mes. Desde la versión 1.25.0.\n" +
+  "- De dónde sale un precio en el carro: se toca el producto y lo dice («Su archivo · " +
+  "hoy», «Su tienda», «Su cotización», «Última compra»), con lo que se pagó antes. «≈» es " +
+  "que nunca se le ha comprado a ese proveedor o hace más de un año: se confirma con él. " +
+  "«Hoy no tiene» es lo que dice el archivo de ese proveedor. Desde la versión 1.27.0.\n" +
   "- Lo que Claude hace solo en los chats: barra derecha → Asistente IA → el globo " +
   "«Acuerdos». Arriba va lo que hay que decidir, con un botón por fila; descartar, " +
   "deshacer, ver el chat y abrir el trabajo están en «⋯». «Hace solo N de 6» se abre y " +
@@ -119,11 +163,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "avisos» y después el aviso que llega, que es la prueba. En Configuración → " +
   "Notificaciones se manda otro de prueba. Si dice «Bloqueados», se permiten en los " +
   "ajustes del iPhone. Esos pasos, desde la versión 1.26.0.\n" +
-  "- Escribirle a alguien del equipo: Mensajes → el ícono de chat nuevo → «Internos» → la " +
-  "persona. Le llega a su cuenta y a su teléfono, no al WhatsApp del taller. Bajo su " +
-  "nombre dice si está en el taller y si le suena: ahora, a qué hora, o qué le falta a su " +
-  "teléfono; «Copiar enlace» copia los pasos para mandárselos. Lo que se escribe con el " +
-  "taller cerrado le suena al abrir, o cuando marque su entrada. Desde la versión 1.26.0.\n" +
+  "- Mensajes del equipo: «Equipo», en la barra derecha o en la primera pestaña de Mensajes " +
+  "del teléfono, tiene una fila por compañero y arriba lo que alguien espera que uno " +
+  "conteste. Le llega a su cuenta y a su teléfono, no al WhatsApp del taller; bajo su " +
+  "nombre dice si está y si le suena, o qué le falta a su teléfono («Copiar enlace» copia " +
+  "los pasos). Con «#» se dice de cuál bici se habla. «Espera respuesta» viene puesto si se " +
+  "pregunta algo; se ve si se le avisó y si lo vio. «Lo reviso» y «Estoy atendiendo» avisan " +
+  "sin contestar. Si un mensaje dice «hay que pedir…», «Anotar por pedir» lo deja en los " +
+  "repuestos de ese trabajo. Lo que se escribe con el taller cerrado le suena al abrir, o " +
+  "cuando marque su entrada. Desde la versión 1.27.0.\n" +
   "- Corregir un gasto: en Contabilidad › Gastos se abre y se edita. Si lo pagó un " +
   "movimiento del banco se cambia qué fue, el proveedor, la categoría y el documento; el " +
   "monto, la fecha y el medio son los del banco. Eliminarlo lo anula, y su movimiento " +
@@ -132,6 +180,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Marcar la entrada y la salida: Herramientas → Kiosko RRHH, también en el teléfono. " +
   "Cada uno se marca a sí mismo y a quien no tiene cuenta; quien administra personal marca " +
   "a todos. La hora la pone el sistema. Desde la versión 1.26.0.\n" +
+  "- Cada uno con su cuenta en el computador del taller: Configuración → Computador del " +
+  "taller, para quien administra usuarios. Con eso encendido se toca el nombre, se toca en " +
+  "el teléfono el número que muestra el computador y se pone la huella; después se vuelve " +
+  "con un toque en los nombres de arriba a la derecha. Al marcar la salida se pasa lo " +
+  "pendiente y se cambia a quien sigue. Sueldos, banco, contabilidad y usuarios piden la " +
+  "huella. Desde la versión 1.27.0.\n" +
   "- «Disponible», en Contabilidad, resta del total los pagos que ya vencieron y que la " +
   "última cartola todavía no puede traer: la línea «Falta que aparezcan…» se abre y dice " +
   "cuáles. Desde la versión 1.26.0.\n" +
@@ -241,6 +295,24 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "nota, en el chat, y también en la lista de chats, la campana y «Hoy». «Puede tener " +
   "errores» avisa que se entendió a medias: conviene escucharla. Las que manda el taller " +
   "no se escriben. Desde la versión 1.24.0.\n" +
+  "- En la página del ERP en un iPhone: «Dictar» abre el teclado y se dicta con su " +
+  "micrófono. «Imprimir» y «Compartir PDF» abren el menú del teléfono, con Imprimir, " +
+  "WhatsApp y Archivos. Desde la versión 1.27.0.\n" +
+  "- Volver atrás una compra que ya entró o tiene pagos: «Volver a borrador» y «Volver a " +
+  "enviada» muestran cuántas unidades salen del stock, de qué recepción y cuántos " +
+  "productos quedan bajo cero porque ya se vendió una parte, y qué pagos se deshacen; un " +
+  "botón lo saca todo y vuelve la compra, o no se mueve nada. Una pagada entera deshace " +
+  "primero su pago; una con nota de crédito, esa nota. Al recibirla de nuevo se propone el " +
+  "día en que llegó, y así ningún costo cambia. «Deshacer pago» sirve también con uno que " +
+  "se había corregido y con una compra pagada en parte; si estaba calzado con el banco, su " +
+  "movimiento vuelve a quedar por aclarar. Desde la versión 1.27.0.\n" +
+  "- Deshacer el pago de una venta: «Deshacer pago», en «⋯» de la factura o en su lista. " +
+  "Muestra cuál es el último, de cuánto y con qué se pagó; si estaba calzado con el banco, " +
+  "avisa que su movimiento vuelve a quedar por aclarar (un depósito de tarjetas arrastra " +
+  "los otros pagos que traía). Sirve también con uno que se había corregido. Con el medio " +
+  "equivocado, se deshace y se cobra de nuevo; quien tiene «Acceso contable» también puede " +
+  "cambiarlo en «Editar pago». El de un pedido web pagado se corrige en el pedido, con " +
+  "«Gestionar devolución». Desde la versión 1.27.0.\n" +
   "- Lo que un cliente pide cotizar en la web queda en Ventas → Cotizaciones. Si se compra " +
   "en AliExpress, el ERP lo busca solo en unos quince minutos: la línea trae el costo con " +
   "envío, lo que deja al precio de la tienda y el enlace; si la misma no aparece, lo dice. " +
@@ -256,6 +328,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- La foto original de una bici ingresada con la cámara: en su ficha, «Foto original» " +
   "la abre al lado de la imagen; en Trabajos, tocando la foto. La imagen sale limpia y " +
   "como nueva: para ver en qué estado llegó vale la original. Desde la versión 1.22.0.\n" +
+  "- Las tres fotos de una bici: al ingresarla, el teléfono pide la bici completa, el " +
+  "cambio trasero y la manilla derecha, también en un iPhone. Sólo la primera hace falta; " +
+  "con las otras dos se llenan solos la transmisión y los mandos. Tocando la foto de la " +
+  "bici se ven las tres juntas. Desde la versión 1.27.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles, la persona, «Editar rol y " +
   "permisos». «Acceso a POS» cobra y cuenta la caja. «Compras y gastos» compra, ingresa lo " +
@@ -269,6 +345,45 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +
   "aprobado después. «Deshacer» quita uno, el más nuevo, y el presupuesto vuelve a " +
   "pendiente cuando no queda ninguno. Para facturar no hace falta deshacer nada.\n" +
+  "- Mandar un presupuesto: Trabajos → tocar la etapa de esa bici → «Presupuesto» → " +
+  "«Enviar», y confirmar. Sale por WhatsApp con su PDF y dos botones, «Revisar y aprobar» y " +
+  "«Tengo una consulta»; si aprueba ahí, el trabajo pasa solo a «Aprobado». Si después " +
+  "cambia algo, «Reenviar». Sin respuesta, a los dos días sale solo un recordatorio, una " +
+  "vez.\n" +
+  "- Un sí dicho de palabra: en ese mismo panel, «En persona», «Por teléfono», «Por " +
+  "WhatsApp» o «Autoriza el taller». Queda con la hora y quién lo anotó. «No aceptó» lo " +
+  "deja sin aprobar.\n" +
+  "- Al cliente le pareció caro: «Ajustar», en ese panel. Se marca qué queda y qué puede " +
+  "esperar, con el total al lado, y se manda de nuevo. Lo que sale queda guardado en la " +
+  "bici y aparece al entregarla y cuando vuelve.\n" +
+  "- Cobrar y entregar un trabajo: en ese panel, «Entrega». «Cobrar» trae puesto lo que " +
+  "falta; se baja para un abono o para pagar con dos medios. «Entregar» se toca cuando la " +
+  "bici sale por la puerta; si queda plata pregunta «Cobrar y entregar», «Entregar sin " +
+  "cobrar» o «Sólo cobrar». Le llega solo el comprobante con su garantía. «Deshacer» lo " +
+  "vuelve atrás.\n" +
+  "- Avisos que salen solos al cliente: el presupuesto sin respuesta, a los dos días; «está " +
+  "lista», a los diez minutos de pasar a Terminado; el retiro pendiente, a los 3, 10 y 30 " +
+  "días; el comprobante, al entregar; la reseña, tres horas después, una vez al año. «Está " +
+  "lista» no se manda además a mano: le llega dos veces.\n" +
+  "- «WhatsApp: sólo mensajes autorizados» en un chat: pasaron más de 24 horas desde lo " +
+  "último que escribió el cliente. Igual se puede escribir: sale un saludo autorizado y el " +
+  "texto queda guardado en ese chat para mandarlo cuando conteste. Un PDF sí sale. El " +
+  "presupuesto, «está lista» y el comprobante salen siempre.\n" +
+  "- Venta Rápida, en la barra derecha: vender algo sin que haya una bici. Se busca, se " +
+  "toca lo que lleva, «Cobrar» y el medio. Con tarjeta queda puesto «Incluye IVA (19%)»; en " +
+  "efectivo se escribe con cuánto pagó y dice el vuelto. Queda a nombre de «Cliente " +
+  "Mostrador» y baja el stock. El precio se puede cambiar sólo para esa venta. Una venta a " +
+  "medias vuelve al abrir el panel, hasta 12 horas después (desde la versión 1.27.0).\n" +
+  "- La boleta: el ERP anota la venta y su IVA, pero no emite la boleta ni la factura del " +
+  "SII. Si el manual del taller no dice cómo se hace aquí, se le pregunta a quien está.\n" +
+  "- Buscar cualquier cosa: ⌘K (Ctrl+K en Windows) desde cualquier pantalla: un cliente por " +
+  "nombre o celular, una bici, un trabajo por su número, un producto. Aguanta letras mal " +
+  "puestas.\n" +
+  "- Sin internet: abajo sale «Sin conexión». Lo que se guarda queda en el equipo y se " +
+  "envía solo al volver; una venta no se anota dos veces. Lo que no se puede reenviar solo " +
+  "queda en «Cambios sin guardar», con «Reenviar» y «Descartar».\n" +
+  "- Avisar que algo falla: en el asistente, la bandera «Reportar un problema». Va con la " +
+  "pantalla donde estaba la persona; sirve pegar un pantallazo.\n" +
   "- Stock de un producto: cambia con compras, ventas, conteos o un ajuste (ícono azul " +
   "de «Stock actual», con motivo y asiento). Escribir el número encima no se puede, a " +
   "propósito.\n" +

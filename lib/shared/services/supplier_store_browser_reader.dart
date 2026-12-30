@@ -151,6 +151,7 @@ class SupplierStoreBrowserReader {
     Duration hardLimit = const Duration(seconds: 75),
     Duration portalSettle = const Duration(milliseconds: 2200),
     Duration pageSettle = const Duration(milliseconds: 1200),
+    Duration betweenPages = const Duration(seconds: 4),
   })  : _openPage = openPage,
         _portalProbe = portalProbe,
         _credentialResolver = credentialResolver,
@@ -162,7 +163,8 @@ class SupplierStoreBrowserReader {
         _loadAsset = loadAsset ?? rootBundle.loadString,
         _hardLimit = hardLimit,
         _portalSettle = portalSettle,
-        _pageSettle = pageSettle;
+        _pageSettle = pageSettle,
+        _betweenPages = betweenPages;
 
   final SupplierStorePageOpener _openPage;
   final SupplierPortalProbeLoader _portalProbe;
@@ -178,6 +180,9 @@ class SupplierStoreBrowserReader {
   final Duration _hardLimit;
   final Duration _portalSettle;
   final Duration _pageSettle;
+
+  /// Lo que se espera entre la portada y lo buscado en la lectura de cada día.
+  final Duration _betweenPages;
 
   static const String _readerAsset = 'assets/browser/supplier_store_reader.js';
   static const String _probeAsset = 'assets/browser/supplier_portal_probe.js';
@@ -217,6 +222,314 @@ class SupplierStoreBrowserReader {
         }
       });
 
+  /// Lee una sola cosa por el código con que ese proveedor la vende (R-301,
+  /// 2026-12-30). Es la lectura de cada día: nadie la está esperando, así que
+  /// pide lo menos posible.
+  ///
+  ///  - Una página de resultados, sin otros nombres ni más páginas. Donde el
+  ///    portal contesta por código con un error suyo, una más con [name].
+  ///  - **Nunca inicia una sesión.** Si el sitio la pide, lo dice y termina.
+  ///  - Al primer límite o verificación, `blocked`: no espera a que se vaya.
+  ///  - [stillQuiet] se pregunta antes de cada página. Si alguien volvió a usar
+  ///    el computador, se suelta y vuelve null.
+  ///
+  /// Trae a lo más una oferta, la de ese código.
+  Future<SupplierStoreBrowserReading?> readCode(
+    SupplierStoreBrowserTarget target,
+    String code, {
+    required String name,
+    required bool Function() stillQuiet,
+  }) =>
+      _queue.run(target.supplierId, () async {
+        try {
+          return await _readCode(
+            target,
+            code.trim(),
+            name.trim(),
+            // Si alguien pregunta por este proveedor, su lectura va primero.
+            () => stillQuiet() && !_queue.isWaitedFor(target.supplierId),
+          ).timeout(_hardLimit);
+        } on TimeoutException {
+          return const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreachable,
+          );
+        } catch (error) {
+          _trace('lectura por código interrumpida: ${error.runtimeType}');
+          return const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreadable,
+          );
+        }
+      });
+
+  Future<SupplierStoreBrowserReading?> _readCode(
+    SupplierStoreBrowserTarget target,
+    String code,
+    String name,
+    bool Function() stillQuiet,
+  ) async {
+    final origin = Uri.tryParse(target.origin);
+    if (code.length < 2 ||
+        origin == null ||
+        origin.scheme != 'https' ||
+        origin.host.isEmpty ||
+        origin.userInfo.isNotEmpty) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.unreadable,
+      );
+    }
+    final probe = await _portalProbe(target.supplierId);
+    if (!stillQuiet()) return null;
+    final page = await _openPage();
+    if (page == null) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.unreadable,
+      );
+    }
+    try {
+      final reading = probe != null && _isPortalTable(probe)
+          ? await _portalCode(page, probe, code, name, stillQuiet)
+          : await _storeCode(page, target, probe, code, stillQuiet);
+      final note = probe?.storeReading?.accountPriceNote;
+      return reading != null &&
+              note != null &&
+              reading.accountSession == SupplierAccountSession.signedIn &&
+              _probeSiteIs(probe!, target.origin)
+          ? reading.withDefaultPriceNote(note)
+          : reading;
+    } finally {
+      await page.close();
+    }
+  }
+
+  /// El portal cuya tabla de resultados está configurada (RBX).
+  bool _isPortalTable(SupplierPortalProbe probe) {
+    final adapter = probe.needSearchAdapter;
+    return adapter != null &&
+        probe.urlForNeedQuery('x') != null &&
+        adapter.resultSchema.columnAliases['name']?.isNotEmpty == true &&
+        adapter.resultSchema.columnAliases['code']?.isNotEmpty == true &&
+        !adapter.canReadCatalogApi;
+  }
+
+  static const SupplierStoreBrowserReading _blockedReading =
+      SupplierStoreBrowserReading.failed(SupplierStoreBrowserStatus.blocked);
+
+  /// «Muchas preguntas» o «prohibido»: la tienda no quiere.
+  static bool _turnedAway(int? httpStatus) =>
+      httpStatus == 429 || httpStatus == 403;
+
+  /// La oferta del código pedido, escrita con él.
+  static List<SupplierStoreBrowserOffer> _ofCode(
+    List<SupplierStoreBrowserOffer> offers,
+    String code,
+  ) =>
+      <SupplierStoreBrowserOffer>[
+        for (final offer in offers)
+          if (supplierStoreSameCode(offer.sku, code))
+            offer.copyWith(sku: code, partial: false),
+      ].take(1).toList(growable: false);
+
+  static SupplierStoreBrowserReading _withAccount(
+    String method,
+    List<SupplierStoreBrowserOffer> offers,
+  ) =>
+      SupplierStoreBrowserReading.read(method: method, offers: offers)
+          .withAccountSession(SupplierAccountSession.signedIn);
+
+  static SupplierStoreBrowserReading _asksForTheAccount() =>
+      const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.loginRequired,
+      ).withAccountSession(SupplierAccountSession.signedOut);
+
+  Future<SupplierStoreBrowserReading?> _portalCode(
+    SupplierStorePage page,
+    SupplierPortalProbe probe,
+    String code,
+    String name,
+    bool Function() stillQuiet,
+  ) async {
+    final adapter = probe.needSearchAdapter!;
+    final wordSearch = adapter.wordSearch;
+    final schema = jsonEncode(adapter.resultSchema.toProbeJson());
+    final byName = supplierPortalPrefixTerms(
+      name,
+      termLimit: wordSearch?.maxTermLength ?? probe.needSearchTermLimit,
+      enyeFirst: wordSearch?.latin1Terms == true,
+    );
+    final urls = <String?>[
+      if (probe.searchUrlTemplate.contains('{code}')) probe.urlForCode(code),
+      // Su buscador por código contestó con un error de su base el 2026-08-28
+      // para doce códigos que cinco días antes traía bien. El nombre de la
+      // ficha salió de su factura.
+      if (byName.isNotEmpty)
+        probe.urlForNeedQuery(
+          byName.first,
+          encoding: wordSearch?.latin1Terms == true ? latin1 : utf8,
+        ),
+    ];
+    for (final (index, url) in urls.nonNulls.indexed) {
+      if (index > 0) await page.settle(_betweenPages);
+      if (!stillQuiet()) return null;
+      page.takeAlert();
+      await page.load(url);
+      if (_turnedAway(page.lastHttpStatus)) return _blockedReading;
+      final answer = await _portalAnswer(page, code, schema, probe, adapter);
+      if (answer == null) continue;
+      if (answer.expired) return _asksForTheAccount();
+      final results = answer.report['results'];
+      final offers = <SupplierStoreBrowserOffer>[
+        if (results is List)
+          for (final row in results.whereType<Map>())
+            if (_portalRowOffer(row, adapter.resultSchema.priceBasis)
+                case final offer?)
+              offer,
+      ];
+      final found = _ofCode(offers, code);
+      if (found.isNotEmpty ||
+          answer.report['noResults'] == true ||
+          _saysNoResults(answer.alert, adapter.resultSchema.noResultPhrases)) {
+        return _withAccount(SupplierStoreBrowserMethod.portalTable, found);
+      }
+      // Sin filas ni un «no hay» es un error suyo, y otras filas no son la
+      // cosa: no se sabe.
+    }
+    return const SupplierStoreBrowserReading.failed(
+      SupplierStoreBrowserStatus.unreadable,
+    );
+  }
+
+  Future<SupplierStoreBrowserReading?> _storeCode(
+    SupplierStorePage page,
+    SupplierStoreBrowserTarget target,
+    SupplierPortalProbe? probe,
+    String code,
+    bool Function() stillQuiet,
+  ) async {
+    await page.load('${target.origin}/');
+    final answered = page.lastHttpStatus ?? 200;
+    if (_turnedAway(answered)) return _blockedReading;
+    if (answered >= 500) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.siteDown,
+      );
+    }
+    await page.settle(_pageSettle);
+    var detected = await _readerCall(page, 'detect()');
+    for (var wait = 0;
+        detected?['revealed'] == false &&
+            detected?['challenge'] != true &&
+            wait < _hiddenPageLooks;
+        wait += 1) {
+      await page.settle(_pageSettle);
+      detected = await _readerCall(page, 'detect()');
+    }
+    if (detected == null) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.unreadable,
+      );
+    }
+    if (detected['challenge'] == true) return _blockedReading;
+    if (detected['maintenance'] == true) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.siteDown,
+      );
+    }
+
+    // Sin la cuenta muestra el precio del público, que no sirve. Donde la
+    // portada es el ingreso y lo muestra igual con sesión, lo dice la página
+    // de resultados.
+    final declared = await _declaredSession(page, target, probe);
+    final platforms = detected['platforms'];
+    final unknown = declared == null &&
+        detected['sessionIsGuess'] == true &&
+        (platforms is! List || platforms.isEmpty);
+    var session = unknown ? null : declared ?? detected['session'];
+    if (session == SupplierAccountSession.signedOut) {
+      return _asksForTheAccount();
+    }
+
+    await page.settle(_betweenPages);
+    if (!stillQuiet()) return null;
+    for (final kind in _apiOrder(target, probe, detected, guess: false)) {
+      final answer = await _readApi(page, kind, code, byCode: true);
+      // Una conexión que esta tienda no tiene también contesta «prohibido»:
+      // de aquí sólo «son muchas» es un freno.
+      if (_status(answer) == 429) return _blockedReading;
+      if (answer?['outcome'] == 'login') return _asksForTheAccount();
+      if (answer?['outcome'] != 'read') continue;
+      final offers = _offers(answer?['offers']);
+      final found = _ofCode(offers, code);
+      if (found.isEmpty && offers.isNotEmpty) {
+        // No filtró por el código: lo que trajo es otra cosa.
+        return const SupplierStoreBrowserReading.failed(
+          SupplierStoreBrowserStatus.unreadable,
+        );
+      }
+      // Una tienda que no dice de quién es la sesión muestra precios que
+      // pueden ser los del público.
+      return session == SupplierAccountSession.signedIn
+          ? _withAccount(kind, found)
+          : _asksForTheAccount();
+    }
+
+    final url = _searchUrl(target, probe, detected, code);
+    if (url == null) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.unreadable,
+      );
+    }
+    final read = await _lookAtResults(page, url);
+    if (_turnedAway(page.lastHttpStatus)) return _blockedReading;
+    if ((page.lastHttpStatus ?? 200) >= 500) {
+      return const SupplierStoreBrowserReading.failed(
+        SupplierStoreBrowserStatus.siteDown,
+      );
+    }
+    if (read == null) return _unreadablePage(page);
+    if (_asksToSignIn(read)) return _asksForTheAccount();
+    session = await _declaredSession(page, target, probe) ??
+        read['session'] ??
+        session;
+    final offers = _offers(read['offers']);
+    if (offers.isEmpty && read['noResults'] != true) {
+      final after = await _readerCall(page, 'detect()');
+      return after?['challenge'] == true
+          ? _blockedReading
+          : await _unreadablePage(page);
+    }
+    if (session != SupplierAccountSession.signedIn) return _asksForTheAccount();
+    // Con un «no hay», la página no dice con qué se leyó: no había qué leer.
+    if (offers.isEmpty) {
+      return _withAccount(
+        SupplierStoreBrowserMethod.pageCards,
+        const <SupplierStoreBrowserOffer>[],
+      );
+    }
+    final method = read['method'];
+    if (method is! String || !SupplierStoreBrowserMethod.all.contains(method)) {
+      return _unreadablePage(page);
+    }
+    final found = _ofCode(offers, code);
+    if (found.isNotEmpty) return _withAccount(method, found);
+    // Una sola tarjeta, sin su código a la vista, para un código buscado: es
+    // ésa. Varias sin código no se sabe cuál es.
+    if (offers.length == 1 && offers.single.sku == null) {
+      return _withAccount(method, <SupplierStoreBrowserOffer>[
+        offers.single.copyWith(sku: code, partial: false),
+      ]);
+    }
+    return offers.every((offer) => offer.sku != null)
+        ? _withAccount(method, const <SupplierStoreBrowserOffer>[])
+        : const SupplierStoreBrowserReading.failed(
+            SupplierStoreBrowserStatus.unreadable,
+          );
+  }
+
+  static int? _status(Map<String, dynamic>? answer) {
+    final status = answer?['httpStatus'];
+    return status is num ? status.toInt() : null;
+  }
+
   Future<SupplierStoreBrowserReading> _read(
     SupplierStoreBrowserTarget target,
     String query,
@@ -253,15 +566,10 @@ class SupplierStoreBrowserReader {
       final account = _AccountTrack();
       final adapter = probe?.needSearchAdapter;
       final known = probe;
-      final isPortalTable = known != null &&
-          adapter != null &&
-          known.urlForNeedQuery('x') != null &&
-          adapter.resultSchema.columnAliases['name']?.isNotEmpty == true &&
-          adapter.resultSchema.columnAliases['code']?.isNotEmpty == true &&
-          !adapter.canReadCatalogApi;
-      Future<SupplierStoreBrowserReading> ask(String phrase) => isPortalTable
-          ? _readPortalTable(page, target, known, adapter, phrase, account)
-          : _readStore(page, target, probe, phrase, account);
+      Future<SupplierStoreBrowserReading> ask(String phrase) =>
+          known != null && adapter != null && _isPortalTable(known)
+              ? _readPortalTable(page, target, known, adapter, phrase, account)
+              : _readStore(page, target, probe, phrase, account);
       final spent = Stopwatch()..start();
       var reading = await ask(query);
       // Con un nombre que no se alcanzó a preguntar, o que el sitio no dejó
@@ -1345,12 +1653,13 @@ class SupplierStoreBrowserReader {
 
   /// En qué orden se prueban las conexiones de plataforma: la que ya sirvió,
   /// la configurada, las que la página delata, y sólo si la página no delata
-  /// ninguna, todas.
+  /// ninguna, todas. Con [guess] en falso no se tantea.
   List<String> _apiOrder(
     SupplierStoreBrowserTarget target,
     SupplierPortalProbe? probe,
-    Map<String, dynamic> detected,
-  ) {
+    Map<String, dynamic> detected, {
+    bool guess = true,
+  }) {
     final order = <String>[];
     void add(String? kind) {
       if (kind == null ||
@@ -1375,7 +1684,7 @@ class SupplierStoreBrowserReader {
         add(kind?.toString());
       }
     }
-    if (order.isEmpty) {
+    if (order.isEmpty && guess) {
       SupplierStoreBrowserMethod.platformApis.forEach(add);
     }
     return order;
@@ -1454,12 +1763,14 @@ class SupplierStoreBrowserReader {
     String kind,
     String query, {
     int? most,
+    bool byCode = false,
   }) async {
     await _injectReader(page);
     return SupplierPortalProbeService.decodeReport(
       await page.call(
         'return JSON.stringify('
-        'await globalThis.__vinabikeStoreReader.readApi(kind, query, most));',
+        'await globalThis.__vinabikeStoreReader.readApi(kind, query, most'
+        '${byCode ? ', true' : ''}));',
         <String, Object?>{'kind': kind, 'query': query, 'most': most},
       ),
     );

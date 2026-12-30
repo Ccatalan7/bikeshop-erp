@@ -90,7 +90,13 @@ void main() {
     expect(find.text('Foto original · lun 28'), findsOneWidget);
     expect(tester.getTopLeft(label).dx,
         greaterThan(tester.getTopLeft(find.text('Imagen')).dx + 600));
-    expect(gateway.opened, ['hoy/full']);
+    // Las tres a la vista, y la completa en grande.
+    expect(
+        gateway.opened.toSet(), {'hoy/full', 'hoy/drivetrain', 'hoy/cockpit'});
+    for (final shot in BikeShot.values) {
+      expect(find.byKey(ValueKey('bike-photo-${shot.file}')), findsOneWidget);
+    }
+    expect(find.textContaining('de 3 fotos'), findsNothing);
     await captureFrame('foto-original-escritorio');
   });
 
@@ -110,11 +116,26 @@ void main() {
     await tester.tap(find.text('Cambio'));
     await tester.pump();
     await tester.pump();
-    expect(gateway.opened, ['hoy/full', 'hoy/drivetrain']);
+    expect(
+        find.bySemanticsLabel('Foto original, cambio trasero'), findsOneWidget);
     await tester.tap(find.text('Completa'));
     await tester.pump();
     await tester.pump();
-    expect(gateway.opened, ['hoy/full', 'hoy/drivetrain']);
+    // Cada una se bajó una sola vez.
+    expect(gateway.opened, hasLength(3));
+  });
+
+  testWidgets('con una sola dice cuántas faltaron', (tester) async {
+    gateway.sets = [
+      BikePhotoSet(
+          id: 'hoy',
+          at: DateTime.utc(2026, 12, 28, 15),
+          shots: const [BikeShot.full]),
+    ];
+    await pump(tester);
+    expect(find.text('1 de 3 fotos'), findsOneWidget);
+    expect(find.text('Cambio'), findsNothing);
+    await captureFrame('foto-original-una');
   });
 
   testWidgets('si se fotografió dos veces, se elige cuál', (tester) async {
@@ -131,20 +152,22 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('14 sep'));
     await tester.pump();
-    expect(gateway.opened, ['hoy/full', 'hoy/cockpit', 'antes/full']);
+    expect(gateway.opened.last, 'antes/full');
     expect(find.text('Manilla'), findsNothing);
   });
 
   testWidgets('sin internet lo dice, y se reintenta ahí mismo', (tester) async {
     gateway.photoFailure = StateError('sin conexión');
     await pump(tester);
+    // Una sola vez en grande; las chicas llevan sólo la seña.
     expect(find.text('No se pudo abrir'), findsOneWidget);
     gateway.photoFailure = null;
     await tester.tap(find.text('Reintentar'));
     await tester.pump();
     await tester.pump();
     expect(find.text('No se pudo abrir'), findsNothing);
-    expect(gateway.opened, ['hoy/full', 'hoy/full']);
+    // Se piden las tres de nuevo, no sólo la grande.
+    expect(gateway.opened, hasLength(6));
   });
 
   testWidgets('sin fotos queda la imagen sola, y sin imagen la foto',

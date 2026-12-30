@@ -110,12 +110,11 @@ class _TodayBankState extends State<_TodayBank> {
           ),
           AISurface.rows(children: [
             for (final (index, item) in shown.indexed) ...[
-              if (index > 0)
-                const AISurfaceRule.inner(indent: agentTodayTextIndent),
+              if (index > 0) const AgentTodayRule(),
               _bankRow(context, item, widget.handlers, widget.client),
             ],
             if (shown.length < questions.length) ...[
-              const AISurfaceRule.inner(indent: agentTodayTextIndent),
+              const AgentTodayRule(),
               _More(
                 label: 'Ver ${questions.length - shown.length} más',
                 touch: widget.handlers.touch,
@@ -151,8 +150,7 @@ Widget _bankRow(BuildContext context, AgentTodayItem item,
       padding:
           const EdgeInsets.symmetric(horizontal: AISurface.inset, vertical: 10),
       child: Row(children: [
-        Icon(line.icon, size: 18, color: scheme.onSurfaceVariant),
-        const SizedBox(width: agentTodayTextIndent - 18),
+        AgentTodayLineIcon(line.icon),
         Expanded(
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

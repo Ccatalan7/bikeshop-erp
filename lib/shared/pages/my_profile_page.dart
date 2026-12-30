@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../../modules/shop_computer/widgets/my_sign_in_phones.dart';
 import '../access/erp_permissions.dart';
 import '../models/current_user_profile.dart';
 import '../models/employee_self_service.dart';
@@ -1627,6 +1628,7 @@ class _ProfileSelectedSection extends StatelessWidget {
               _SecurityDetails(profile: profile, service: service),
               span: _PanelSpan.main,
             ),
+            const _PanelSlot(MySignInPhones(), span: _PanelSpan.main),
           ],
         );
         break;

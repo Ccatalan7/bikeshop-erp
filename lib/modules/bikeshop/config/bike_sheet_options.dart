@@ -11,15 +11,17 @@ import '../models/bikeshop_models.dart';
 import 'brake_canonical_data.dart';
 import 'wheel_canonical_data.dart';
 
+/// En el taller «rígida» es la que no tiene suspensión atrás, aunque la horquilla
+/// se mueva (dueño, 2026-12-29). Aquí es la que no tiene ninguna, y lo dice.
 const Map<String, String> kBikeSuspensionLayoutOptions = {
-  'rigid': 'Rígida',
+  'rigid': 'Sin suspensión',
   'front_suspension': 'Suspensión delantera',
   'full_suspension': 'Doble suspensión',
   'unknown': 'Desconocido',
 };
 
 /// Las suspensiones posibles con el tipo de bici; `null` si el tipo no
-/// limita. Una hardtail no es doble suspensión y una BMX es rígida.
+/// limita. Una hardtail no es doble suspensión y una BMX no tiene ninguna.
 const List<String> kHardtailSuspensionLayouts = ['front_suspension', 'rigid'];
 const List<String> kBmxSuspensionLayouts = ['rigid'];
 

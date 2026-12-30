@@ -19,6 +19,9 @@ class FakeTodayHandoffService implements TodayHandoffService {
   final skips = <String, TodaySkipped>{};
   Object? error;
 
+  /// Llegó y quedó, y la respuesta se perdió.
+  Object? lost;
+
   @override
   Future<TodayHandoffResult> assign({
     required String handoffId,
@@ -39,6 +42,7 @@ class FakeTodayHandoffService implements TodayHandoffService {
       fromId: fromId,
       openedAt: openedAt,
     ));
+    if (lost case final lost?) throw lost;
     return TodayHandoffResult(
       handoffId: handoffId,
       left: [

@@ -59,6 +59,18 @@ class AgentTodayService {
     }
   }
 
+  /// La deja esperando que pase algo; la base la trae de vuelta cuando pasa, o
+  /// en su tope (20261231211000).
+  Future<void> waitFor(List<AgentTodayItem> items, AgentTodayWait wait) =>
+      _supabase.rpc('agent_today_wait_v1', params: {
+        'p_items': [
+          for (final item in items)
+            for (final key in item.allKeys)
+              {'key': key, 'kind': item.kind.code},
+        ],
+        'p_wait': wait.toMap(),
+      });
+
   /// Vuelve a abrir algo que se dio por hecho solo y no lo estaba. Claude no
   /// lo cierra otra vez.
   Future<void> reopen(String reopenId) =>

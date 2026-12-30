@@ -30,6 +30,16 @@ List<String> supplierOtherNames(Object? raw) => <String>[
           if (name.trim().length >= 2 && name.trim().length <= 120) name.trim(),
     ].take(2).toList(growable: false);
 
+/// Lee una sola cosa por su código, con la sesión que haya y sin iniciar una
+/// (`SupplierStoreBrowserReader.readCode`).
+typedef SupplierStoreBrowserCodeRead = Future<SupplierStoreBrowserReading?>
+    Function(
+  SupplierStoreBrowserTarget target,
+  String code, {
+  required String name,
+  required bool Function() stillQuiet,
+});
+
 typedef SupplierStoreBrowserRecord = Future<void> Function({
   required String requestId,
   required SupplierStoreBrowserTarget target,
@@ -178,7 +188,9 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     SupplierAccountOrigin? accountOrigin,
     SupplierSiteProbe? opensFromHere,
     SupplierUnreadablePageNote? notePage,
+    SupplierStoreBrowserCodeRead? readCode,
   })  : _read = read,
+        _readCode = readCode,
         _record = record,
         _registeredOrigin = registeredOrigin,
         _accountOrigin = accountOrigin,
@@ -198,6 +210,7 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
   final SupplierAccountOrigin? _accountOrigin;
   final SupplierSiteProbe _opensFromHere;
   final SupplierUnreadablePageNote? _notePage;
+  final SupplierStoreBrowserCodeRead? _readCode;
 
   @override
   Set<String> get tools => const <String>{toolName, accountSessionCapability};
@@ -274,6 +287,45 @@ class SupplierStoreBrowserClientTool implements AIAssistantClientToolRunner {
     if (!await claim()) return;
     final reading = await _read(site, query, otherNames: otherNames);
     await _write(requestId, site, query, reading);
+  }
+
+  /// La lectura del día de una cosa que falta (R-301). El mismo sitio que se
+  /// lee al preguntar —el de la ficha o el de la cuenta—, y no anota nada: lo
+  /// hace quien la pidió. Con la lectura nula, alguien volvió al computador.
+  Future<({SupplierStoreBrowserReading? reading, String origin})> readCode(
+    SupplierStoreBrowserTarget target,
+    String code, {
+    required String name,
+    required bool Function() stillQuiet,
+  }) async {
+    final read = _readCode;
+    final site = await _siteToRead(target);
+    if (read == null || site == null) {
+      return (
+        reading: const SupplierStoreBrowserReading.failed(
+          SupplierStoreBrowserStatus.unreadable,
+        ),
+        origin: target.origin,
+      );
+    }
+    if (!await _opensFromHere(site.origin)) {
+      return (
+        reading: const SupplierStoreBrowserReading.failed(
+          SupplierStoreBrowserStatus.unreachable,
+        ),
+        origin: site.origin,
+      );
+    }
+    final reading = await read(site, code, name: name, stillQuiet: stillQuiet);
+    final page = reading?.pageSample;
+    if (page != null) {
+      try {
+        await _notePage?.call(supplierId: site.supplierId, page: page);
+      } catch (_) {
+        // La muestra es para arreglar el lector.
+      }
+    }
+    return (reading: reading, origin: site.origin);
   }
 
   Future<void> _write(
@@ -402,6 +454,7 @@ SupplierStoreBrowserClientTool? buildSupplierStoreBrowserClientTool({
   );
   return SupplierStoreBrowserClientTool(
     read: reader.read,
+    readCode: reader.readCode,
     // El portal de la cuenta es dato de la credencial: lo ve sólo quien puede
     // administrarla, sin revelar usuario ni clave. Para los demás no hay
     // portal aparte, y tampoco habría con qué entrar.

@@ -93,7 +93,7 @@ void main() {
         await bar.pump(tester, size: size, brightness: brightness);
         for (final (name, title, heading) in [
           ('acordado', 'Agregar caliper', 'Agregar caliper'),
-          ('responder', 'Responder a Pedro', 'Responder a Pedro'),
+          ('responder', 'Responder a Pedro', 'Pedro Soto'),
           // La de un trabajo dice de quién es; la bici va adentro.
           ('retiro', 'Elena · Marca Tres', 'Elena Vidal'),
           ('taller', 'Marta · Marca Cuatro', 'Marta Díaz'),

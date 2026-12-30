@@ -9,6 +9,8 @@ import '../../modules/crm/models/crm_models.dart';
 import '../../modules/crm/services/customer_service.dart';
 import '../../modules/messaging/models/conversation.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
+import '../../modules/messaging/services/team_chats.dart';
+import '../../modules/messaging/utils/chat_inbox.dart';
 import '../../modules/messaging/utils/conversation_activity.dart';
 import '../../modules/messaging/utils/conversation_channel_presentation.dart';
 import '../../modules/messaging/utils/conversation_search.dart';
@@ -576,6 +578,8 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
                 padding: EdgeInsets.zero,
                 onSelected: _setFilter,
                 itemBuilder: (context) => _MessageFilter.values
+                    .where((filter) =>
+                        filter != _MessageFilter.team || !TeamChats.shared.on)
                     .map(
                       (filter) => PopupMenuItem<_MessageFilter>(
                         value: filter,
@@ -1133,7 +1137,7 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
     List<Conversation> conversations,
   ) {
     return conversations.where(
-      (conversation) => !conversation.isSupplierConversation,
+      (conversation) => chatInboxOf(conversation) == ToolbarTool.messages,
     );
   }
 

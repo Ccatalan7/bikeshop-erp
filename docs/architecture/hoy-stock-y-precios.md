@@ -734,8 +734,9 @@ pedido la ofrece en «También lo vende» y una persona la suma. `stock_order_of
   en cuatro de hacer falta en la espera, porque no están para reemplazar a la de siempre.
 - **Cuáles no.** Lo que no cumple (nota bajo 3) cuando lo de siempre sí, y lo que es peor y
   además cuesta más mientras quede alguna.
-- **A cuánto.** Al costo que muestra el carro. Si nunca se le ha comprado es el de la ficha,
-  que puede tener años: va con «≈» y «Por confirmar», y sigue así en el carro.
+- **A cuánto.** Al costo que muestra el carro («A cuánto sale hoy»). Si no se le conoce ningún
+  precio es el de la ficha, que puede tener años: va con «≈» y «Por confirmar», y sigue así en
+  el carro.
 - **Dentro del mes.** Se ofrece sólo si cabe en lo que queda para comprar junto con el pedido
   (`StockOrder.offersWithin`). Quien no ve el presupuesto las ve todas.
 - **Sumarla es moverla.** Sale del pedido del otro, y la pantalla lo avisa. Si se pide una
@@ -749,15 +750,114 @@ propio stock y desde diez fechas distintas: con casi la misma plata se pierden m
 estante pasa menos días vacío y salen menos pedidos. Ofrecer sólo lo que está en cero ayuda
 poco: cuando se acaba, el pedido ya salió.
 
-Límite conocido: lo que viene se cuenta como si llegara a tiempo. Si está atrasado, la oferta
-queda corta, nunca de más.
+Lo que viene cuenta como si llegara a tiempo hasta que se atrasa («A cuánto sale hoy»). Lo que
+el de siempre hoy no tiene, o ya debe, no va en su pedido: ahí la espera se cuenta de un mes.
 
 Pruebas en `supabase/tests/an_order_carries_what_ran_out.sql`,
 `test/unit/stock_offers_test.dart` y `test/widget/stock_offers_test.dart`.
 
+### A cuánto sale hoy (2026-12-30)
+
+La lista, el carro y los pedidos decidían con la línea de la última compra o, si nunca se compró,
+con el costo de la ficha. Un proveedor manda su archivo todos los días y nadie lo leía para
+comprar, el que descuenta al pie de su factura salía siempre caro, y una ficha no dice de cuándo
+es su costo. `20261231193000`; pgTAP `what_it_costs_today.sql`.
+
+- **Un solo dueño del costo.** `stock_costs_internal`: lo que AliExpress cobra hoy; si no, el
+  precio más nuevo entre su archivo, lo que mostró su tienda con la cuenta del taller, lo que
+  cotizó en su chat y la última compra; si no se le conoce ninguno, la ficha, sin fecha. Lo leen
+  la lista, el carro, los pedidos, lo que también vende otro, los repuestos de un trabajo, lo
+  pedido que se descuenta del mes y el asistente. Lo que necesite un costo para comprar lo pide
+  ahí; la verificación de la migración falla si otra función vuelve a poner el suyo.
+- **Con el descuento de siempre.** A la última compra y a lo de su tienda se les resta lo que ese
+  proveedor descuenta al pie: el del medio de sus últimas seis facturas. El de una sola vez no se
+  repite, y un recargo no es el precio de la cosa. Sobre 29 compras repetidas, la lista decía
+  2,9 % de más; así, 0,0 %.
+- **Dónde queda.** `refresh_stock_prices_internal` lo busca en la pasada de cada hora, aunque en
+  el taller no haya cambiado nada, y lo deja en `stock_need_products`: se lee muchas veces y
+  cambia pocas. Con otro proveedor que el de siempre, al momento.
+- **No le queda** (`gone`). Su archivo, de menos de tres días, dice cero. Se propone otra que
+  sirva para lo mismo; si no hay, sigue en «Falta», dice quién no tiene y no va sola en su pedido.
+- **Una caja atrasada no tapa lo que falta** (`late`). `stock_need_incoming_internal` es lo que
+  viene, por necesidad. Lo que pasó en una semana el plazo más largo de ese proveedor deja de
+  contar, y a quien lo debe no se le pide solo de nuevo. El plazo es el del pedido o, de lo que
+  sólo se pidió, lo más que ha demorado. Con menos de tres pedidos suyos no se sabe: al menos diez
+  días, y cuarenta y cinco lo que se pidió fuera del chat a quien nunca se le vio llegar nada. Lo
+  que ya está en el local sin ingresar no está atrasado: está.
+- **Pedirlo igual lo decide una persona.** Sacarlo después lo suelta; un cero guardado diría que
+  no se pide, y no volvería cuando al proveedor le llegue. «No viene» cierra el pedido entero
+  (`supplier_order_close_v1`) y se deshace; «Llegó» abre su caja.
+- **Parte en sombra.** `company_settings.stock_cost_today` y `stock_late_boxes`: sin fila deciden
+  lo de siempre, y una vez al día queda en `stock_fact_notes` qué cambiaría. `on` decide y `off`
+  ni decide ni anota. En cualquier momento, `stock_facts_compared_internal` da los dos lados.
+
+Un precio de hace más de un año, o de la ficha, va con «≈» en la lista y en el carro, esté la regla
+como esté: hay que confirmarlo.
+
+Pruebas también en `test/unit/stock_needs_test.dart` y `test/widget/stock_cost_today_test.dart`.
+
+### Lo que falta se lee en su tienda (2026-12-30)
+
+El precio de una tienda con la cuenta del taller se sabía sólo cuando alguien la buscaba. La mayor
+parte de lo que la lista propone es de tiendas así, sin archivo propio, y ninguna de esas cosas se
+había leído por su código. Ahora se leen una vez al día (`20261231236000`), apagado mientras
+`company_settings.supplier_store_daily` no sea `on`.
+
+- **La base decide; el computador obedece.** `supplier_store_next_read_v1` dice qué leer o cuánto
+  esperar, y `supplier_store_read_done_v1` recibe lo leído. El ERP abierto en un computador
+  (`SupplierStoreDailyReads`, que vive con el relevo de `supplier_store_read_relay.dart`) pregunta
+  cuando nadie lo usa, lee en su navegador sin ventana y suelta la lectura entre una página y otra
+  si alguien vuelve o pregunta por esa tienda. La app de prueba no lee: corre contra la misma base.
+- **Qué.** Lo que la lista propone (`suggest` mayor que cero), por el código del proveedor, de
+  tiendas donde el taller tiene cuenta. La que manda su archivo ya dijo su precio. AliExpress se lee
+  por su vía oficial, cada madrugada: nunca por aquí.
+- **Cuándo.** Con el taller cerrado, tras dos minutos sin uso; abierto, tras diez. De a una para todo
+  el taller, con un minuto y medio a dos y medio entre una y otra, alternando tiendas, cada cosa una
+  vez al día y hasta veinte por tienda (`supplier_store_daily_cap`).
+- **Cuándo no.** No inicia una sesión: `readCode` no toca la clave, aunque la búsqueda del asistente
+  sí la use. Si la tienda pide entrar, ese computador no le pregunta más ese día y otro puede tener
+  la sesión. Con una verificación, un «prohibido» o un «son muchas» (403 y 429), no le pregunta
+  ninguno: descansa un día, tres y después una semana. Una caída, hasta mañana. También dos páginas
+  seguidas que no se entienden sin haber leído ninguna ese día, o cuatro; al otro día, lo que no se
+  pudo leer va al final, para que las mismas no frenen siempre a la tienda.
+- **Un precio sin la cuenta es el del público** y no se guarda como precio, tampoco donde la página no
+  dice de quién es la sesión.
+- **Qué deja.** Lo leído entra por `assistant_record_supplier_store_reading_v1`, la misma puerta que
+  usa el asistente, con el código escrito como en la ficha: por él lo encuentra
+  `stock_costs_internal`. Un tropiezo queda sólo en el registro, para no hacer descansar al asistente
+  por algo que nadie preguntó.
+- **Lo que una tienda dice que no le queda** cuenta como un archivo que dice cero (`gone`), por tres
+  días. Que no muestre el código no es que no tenga: queda como `not_there` y no decide nada. Varias
+  tiendas no dicen cuántas quedan; ahí se sabe sólo el precio.
+- **El registro** es `supplier_store_daily_reads`: una fila por cosa y por intento, con el computador,
+  cómo terminó, lo que mostraba la vez anterior y el costo antes y después. Qué cambió en un día:
+
+  ```sql
+  select supplier.name, product.name, read.outcome, read.price_before, read.price,
+         read.cost_before, read.cost_on_before, read.cost_now, read.quantity
+    from public.supplier_store_daily_reads read
+    join public.suppliers supplier on supplier.id = read.supplier_id
+    join public.products product on product.id = read.product_id
+   where read.tenant_id = :tenant and read.day = :day
+   order by supplier.name, read.started_at;
+  ```
+
+  Lo que falta leer hoy, y qué tienda espera y por qué: `supplier_store_daily_plan_internal`.
+
+Trampa: el buscador por código de un portal contestó un día con un error de su base para códigos que
+la semana anterior traía bien, y la revisión de entonces lo guardó como «no lo tiene». Sin filas y sin
+su «no hay», la página no dijo nada: se pregunta una vez por el nombre de la ficha y, si tampoco, no
+se sabe.
+
+Pruebas en `supabase/tests/the_stores_are_read_once_a_day.sql`,
+`test/unit/supplier_store_daily_reads_test.dart` y `supplier_store_browser_reader_test.dart` («la
+lectura de cada día, por código»).
+
 | Tabla | Guarda |
 |---|---|
-| `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, y qué productos la cubren. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`) |
+| `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, qué productos la cubren y el precio más nuevo de cada uno con su proveedor. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`); los precios, siempre |
+| `supplier_store_daily_reads` | La lectura diaria en las tiendas de los proveedores: qué se leyó, desde qué computador, cómo terminó y qué cambió |
+| `stock_fact_notes` | Una fila por día con lo que cambiaría en la lista y en cada pedido una regla que todavía está en sombra. Se borra a los noventa días |
 | `stock_need_runs` | Cuándo se calculó, con cuánta plata y desde cuánto se pidió |
 | `stock_need_choices` | Lo que una persona decidió: si se repone o va a pedido, y un mínimo. Manda sobre el cálculo |
 | `stock_supplier_cycles` | Ciclo, demora, quién y cuándo por taller y proveedor |

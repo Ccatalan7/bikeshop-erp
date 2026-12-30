@@ -43,6 +43,7 @@ import '../services/sales_service.dart';
 import '../widgets/responsive_invoice_section_card.dart';
 import '../widgets/sales_corrections_menu.dart';
 import '../widgets/sales_invoice_panel.dart';
+import '../widgets/undo_sales_payment.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../../shared/services/form_drafts/document_draft_store.dart';
 import '../../../shared/widgets/draft_restored_pill.dart';
@@ -1399,81 +1400,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
   Future<void> _undoLastPayment() async {
     final invoiceId = _currentInvoiceId;
-    if (invoiceId == null) {
-      return;
-    }
-
-    // Ensure payments are loaded before checking
-    await _salesService.loadPayments(invoiceId: invoiceId, forceRefresh: true);
-
-    // Get all payments for this invoice
-    final payments = _salesService.getPaymentsForInvoice(invoiceId);
-    if (payments.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No hay pagos para deshacer'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
-      return;
-    }
-
-    // Get the last payment (most recent)
-    payments.sort((a, b) => b.date.compareTo(a.date));
-    final lastPayment = payments.first;
-
-    // Show confirmation dialog
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Deshacer pago'),
-        content: Text(
-          'Se eliminará el pago de ${ChileanUtils.formatCurrency(lastPayment.amount)} '
-          'y su asiento contable asociado. ¿Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
-            child: const Text('Eliminar pago'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) {
-      return;
-    }
-
-    try {
-      await _salesService.deletePayment(lastPayment.id!);
-      if (mounted) {
-        await _refreshInvoiceById(invoiceId);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pago eliminado correctamente'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al eliminar el pago: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+    if (invoiceId == null) return;
+    final updated = await undoLastSalesPayment(context,
+        sales: _salesService, invoiceId: invoiceId);
+    if (mounted && updated != null) _applyInvoice(updated);
   }
 
   double get _subtotal {

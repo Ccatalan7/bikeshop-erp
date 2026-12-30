@@ -161,7 +161,8 @@ class FakeStockNeedsService implements StockNeedsService {
   }
 
   /// Cada comando, en orden: `decide clave ritmo mínimo`, `check clave visto`,
-  /// `ask proveedor producto×cantidad chat`, `cancel id`.
+  /// `ask proveedor producto×cantidad chat`, `cancel id`, `close id`, `reopen
+  /// id`.
   final commands = <String>[];
 
   static const suppliers = [
@@ -191,6 +192,8 @@ class FakeStockNeedsService implements StockNeedsService {
     List<Map<String, Object?>> asks = const [],
     int? minUnits,
     String? note,
+    Map<String, Object?> costs = const {},
+    List<Map<String, Object?>> late = const [],
   }) {
     final name = product ?? 'Producto de $label';
     final supplierName =
@@ -224,6 +227,10 @@ class FakeStockNeedsService implements StockNeedsService {
         'bought_on': '2026-10-27',
         'supplier_id': supplier,
         'supplier': supplierName,
+        ...costs,
+        // Ya lo debe de un pedido atrasado.
+        if (late.any((order) => order['supplier'] == supplierName))
+          'late': true,
       },
       'products': [
         {
@@ -237,10 +244,12 @@ class FakeStockNeedsService implements StockNeedsService {
           'bought_on': '2026-10-27',
           'supplier_id': supplier,
           'supplier': supplierName,
+          ...costs,
         },
         ...others,
       ],
       'asks': asks,
+      'late': late,
     };
   }
 
@@ -549,6 +558,31 @@ class FakeStockNeedsService implements StockNeedsService {
         for (final ask in need['asks']! as List)
           if (!ids.contains((ask as Map)['id'])) ask,
       ];
+    }
+  }
+
+  /// Los pedidos cerrados, para volver a esperarlos.
+  final _closed = <String, (Map<String, Object?>, Map<String, Object?>)>{};
+
+  @override
+  Future<void> closeOrder(String orderId, {bool reopen = false}) async {
+    _write('${reopen ? 'reopen' : 'close'} $orderId');
+    if (reopen) {
+      final (need, order) = _closed.remove(orderId)!;
+      need['late'] = [order];
+      (need['buy']! as Map)['late'] = true;
+      return;
+    }
+    for (final need in needs) {
+      final late = (need['late']! as List).cast<Map<String, Object?>>();
+      for (final order in late.where((o) => o['order_id'] == orderId)) {
+        _closed[orderId] = (need, order);
+        need['late'] = [
+          for (final other in late)
+            if (other != order) other,
+        ];
+        (need['buy']! as Map).remove('late');
+      }
     }
   }
 }

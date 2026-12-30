@@ -56,7 +56,7 @@ La causa, medida ese día:
 | Aviso y bandeja en pantalla | `lib/shared/widgets/connection_status_prompt.dart` | El aviso abajo al centro y el panel «Cambios sin guardar» |
 | Píldora | `lib/shared/widgets/vb_status_pill.dart` | El control compartido de los dos avisos |
 | Borradores | `lib/shared/widgets/form_draft_scope.dart`, `lib/shared/services/form_drafts/form_draft_store.dart` | El salvado automático de un formulario |
-| Borrador de un documento | `lib/shared/services/form_drafts/document_draft_store.dart` | `DocumentDraftKeeper` (la venta manual entera, con sus líneas) y `DocumentDrafts.claim` (un lugar por documento abierto) |
+| Borrador de un documento | `lib/shared/services/form_drafts/document_draft_store.dart` | `DocumentDraftKeeper` (la venta manual entera, con sus líneas; la venta rápida) y `DocumentDrafts.claim` (un lugar por documento abierto) |
 | Aviso de recuperado | `lib/shared/widgets/draft_restored_pill.dart` | «Recuperamos… · hace 2 min · Deshacer», igual en los dos borradores |
 | Pregunta al salir | `lib/shared/routes/route_exit_guard.dart` | `RouteExitGuard`: la página con algo sin guardar responde antes de que una navegación saque su ruta (`onExit`); ver «Salir con algo sin guardar» |
 
@@ -260,6 +260,14 @@ trabajo no lo usan: las arma el trabajo.
   más de 3 s; el próximo «Guardar» igual la reconoce por su identidad.
 - Se suelta con la venta guardada, con «Deshacer», si ya había llegado y al
   cerrar el formulario vacío.
+
+**La venta rápida y el carro del punto de venta** (2026-12-30) usan el mismo
+borrador, uno por persona, porque hay un solo panel y un solo carro. Antes la
+venta rápida se perdía al cambiar de herramienta, y el carro seguía ahí para la
+persona que entrara después. Vuelven sin aviso, hasta 12 horas, con la misma llave
+de cobro: si el cobro anterior sí llegó, repetirlo devuelve esa misma venta. Se
+sueltan al cobrar. Quién ve qué al cambiar de cuenta está en
+[quien-usa-el-computador.md](quien-usa-el-computador.md).
 
 ## Salir con algo sin guardar
 

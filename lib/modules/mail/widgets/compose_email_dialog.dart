@@ -85,6 +85,9 @@ class _ComposeEmailDialogState extends State<ComposeEmailDialog>
   @override
   bool get holdsUnsavedWork => _hasDraftContent;
 
+  @override
+  String get lostToAnother => 'Correo sin enviar';
+
   final _formKey = GlobalKey<FormState>();
   final _toController = TextEditingController();
   final _ccController = TextEditingController();

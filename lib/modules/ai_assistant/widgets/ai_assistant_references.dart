@@ -7,6 +7,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/row_search.dart';
 import '../models/ai_assistant_reference.dart';
 import '../services/ai_assistant_reference_picker.dart';
+import '../utils/cited_records.dart';
 
 /// Citar registros en el asistente (dueño, 2026-12-22): la caja donde lo citado
 /// es una pieza del texto, la lista que se abre con «#» y la pieza misma.
@@ -51,39 +52,15 @@ class AIAssistantReferenceTextController extends TextEditingController {
     return found;
   }
 
-  /// Un número completo y la frase que sigue: «764 está», «PG-764 quedó». El
-  /// número se encuentra solo al mandar, así que ya no se está eligiendo. «700 x
-  /// 25» es una medida y se sigue buscando.
-  static final RegExp _numberThenPhrase = RegExp(
-    r'^(?:[A-Za-z]{2,4}[ -]?)?\d{3,}\s+(?![xX](?:\s|\d|$))\S',
-  );
-
-  /// Lo que hay entre un «#» y el cursor, y lo escrito antes de él; null si no
-  /// se está citando. El «#» abre una palabra: «C#» o «a#1» no cuentan.
+  /// Lo que se está buscando con «#» ([openCitationIn]); null si no se cita. Un
+  /// número con la frase que sigue se encuentra solo al mandar.
   ({int start, String query, String before})? get openCitation {
-    final caret = selection;
-    if (!caret.isValid || !caret.isCollapsed) return null;
-    final before = text.substring(0, caret.baseOffset);
-    final start = before.lastIndexOf('#');
-    if (start < 0) return null;
-    if (start > 0) {
-      final previous = before.codeUnitAt(start - 1);
-      final opensWord = _at(previous) != null ||
-          RegExp(r'[\s(¿¡"«]').hasMatch(String.fromCharCode(previous));
-      if (!opensWord) return null;
-    }
-    final query = before.substring(start + 1);
-    if (query.length > 40 ||
-        query.startsWith(' ') ||
-        query.contains('\n') ||
-        _numberThenPhrase.hasMatch(query) ||
-        query.codeUnits.any((unit) => _at(unit) != null)) {
-      return null;
-    }
+    final open = openCitationIn(value, isPiece: (unit) => _at(unit) != null);
+    if (open == null) return null;
     return (
-      start: start,
-      query: query,
-      before: readable(before.substring(math.max(0, start - 40), start)),
+      start: open.start,
+      query: open.query,
+      before: readable(open.before),
     );
   }
 

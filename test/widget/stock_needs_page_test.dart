@@ -220,7 +220,9 @@ void main() {
     expect(find.text('Sirven para lo mismo'), findsOneWidget);
     expect(find.text('Cámara Dos 27.5 × 1.95/2.25'), findsOneWidget);
     expect(find.text('Tienda de afuera · 3 jun 2025'), findsOneWidget);
-    expect(read('\$2.100 neto'), findsOneWidget);
+    // De hace más de un año: hay que confirmarlo.
+    expect(read('\$2.100 neto, por confirmar'), findsOneWidget);
+    expect(find.text('≈ \$2.100'), findsOneWidget);
     expect(find.text('Se pide'), findsOneWidget);
     // La que nunca se compró no tiene a quién pedírsela.
     expect(find.text('Pedir éste'), findsOneWidget);

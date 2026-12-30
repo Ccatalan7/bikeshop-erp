@@ -37,9 +37,9 @@ void main() {
     expect(viewer, contains('allowSharing: false'));
 
     // Al lado de «Nuevo trabajo», y en el teléfono al final de Filtros.
-    expect(jobs, contains('AppGuideButton('));
+    expect(jobs, contains('AppGuidesButton('));
     expect(jobs, contains('AppGuideTile('));
-    expect('AppGuide.bikeIntake'.allMatches(jobs), hasLength(2));
+    expect('AppGuide.workshop'.allMatches(jobs), hasLength(2));
     expect(jobs, isNot(contains('Manual de uso')));
     expect(website, contains(websiteAsset));
     expect(website, contains("tooltip: 'Manual de sitio web y ventas'"));

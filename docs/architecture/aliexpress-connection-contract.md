@@ -226,6 +226,10 @@ ese taller, sin publicar la app.
 - **El precio por unidad depende de cuántas se lleven**, porque el envío se reparte. La
   pantalla compara contra la última compra con la cantidad del carro
   (`AliOffer.changeFor`), y calla si se movió menos de 3 %.
+- **«Antes» es lo que se pagó, con el cupón de esa compra** (`20261231237000`). En una compra
+  registrada a mano el cupón está al pie de la factura y no en sus líneas: se resta con el factor de
+  esa misma factura (`private.purchase_invoice_cost_factor_v1`), no con el descuento habitual, porque
+  un cupón es de una vez. Lo que entra por la vía oficial ya lo trae repartido en sus líneas.
 - **Lo que no se puede volver a comprar no desaparece.** El renglón dice por qué (sin
   stock, ya no está esa opción, ya no se vende, no llega a Chile, sin precio de hoy) y
   conserva en gris lo que costó la última vez.
@@ -331,7 +335,7 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 
 ## Pruebas
 
-`supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`,
+`supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`, `before_counts_the_coupon.sql`,
 `todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
 `what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`,
 `what_the_web_asks_comes_with_its_cost.sql`;

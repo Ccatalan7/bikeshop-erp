@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../modules/messaging/services/team_chats.dart';
 import '../access/erp_access.dart';
 import '../models/current_user_profile.dart';
 import '../services/right_toolbar_service.dart';
@@ -35,6 +36,7 @@ class ToolbarToolPresentation {
     this.description,
     this.route,
     this.access,
+    this.isBeingTried = false,
   });
 
   final String title;
@@ -63,6 +65,10 @@ class ToolbarToolPresentation {
 
   /// El permiso que pide, o `null` si es de todo el equipo.
   final ErpAccess? access;
+
+  /// Tiene un interruptor y todavía no la ve nadie: el mapa del asistente no la
+  /// nombra. Al encenderla se saca, y se rehace el mapa.
+  final bool isBeingTried;
 
   bool get opensPanel => route == null;
 }
@@ -93,6 +99,13 @@ const Map<ToolbarTool, ToolbarToolPresentation> toolbarToolPresentationCatalog =
     description: 'Preguntarle al asistente',
     icon: Icons.auto_awesome,
     group: ToolbarToolGroup.communication,
+  ),
+  ToolbarTool.team: ToolbarToolPresentation(
+    title: 'Equipo',
+    description: 'Mensajes entre quienes trabajan aquí',
+    icon: Icons.groups_outlined,
+    group: ToolbarToolGroup.communication,
+    isBeingTried: true,
   ),
   ToolbarTool.messages: ToolbarToolPresentation(
     title: 'Mensajería',
@@ -193,6 +206,7 @@ List<ToolbarTool> resolveVisibleToolbarTools({
     if (tool == ToolbarTool.performance) {
       return performanceEnabled && performancePinned;
     }
+    if (tool == ToolbarTool.team) return TeamChats.shared.on;
     return toolbarToolReaches(tool, profile);
   }).toList(growable: false);
 }

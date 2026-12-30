@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "the-team-has-its-chat",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "5bdb3e6835e15c30a926a8673fd78cd0957f62059970f1dea88d701e20d04255"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_plan.dart",
+      "sha256": "71f98c0a244d4f99f44fe25c86cc615f4de5b1abe5e295589f8e8c90663deea8"
+    },
+    {
+      "path": "lib/modules/ai_assistant/utils/cited_records.dart",
+      "sha256": "99b422f194a69fa94814d2a3d485a560d02aecdc39211ce0e6c69a66e2b9cd6f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "121315573a0fe6e67f7c53f7504c10776fbb04a3de3a55dfbcadc0f3f289a7fc"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "0191db74c2975710619900dd4172f90671f65fcefd6a1ac1249f17040f648364"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_references.dart",
+      "sha256": "f869ecae09b6ccc17741316752d3e8ec50561e2236e15309e64c417d2b218540"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "55742d0b7aaff91a70edcf6cef9d4f48b7d09b966a5b118dac2a266c278b6a7d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "196ec3bad6e00343abb341674878c866c05fe2b78e48b9d182e37516ddb2bf60"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "5054424245412b039c7aa3fe46ac13c3b118adfe7a117d3ad0438726339865f1"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_cards.dart",
+      "sha256": "8a55b8dad98c334c369821c98e329e2c98438be16ee377663ae01073fa288fe3"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_chats.dart",
+      "sha256": "828db6d2c6d6fd7010a66c7ba9face822ebda38f172d80b0d744a008fa1edd7d"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_desk.dart",
+      "sha256": "ae24d0c73046c1cea944c2611951843700a49effd63f287d34efe305a1f0e850"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_people.dart",
+      "sha256": "bc54be627b9f4a3d7ee552e2673d01d977533f74c6810296b94f82c54c150860"
+    },
+    {
+      "path": "lib/modules/messaging/services/today_asks.dart",
+      "sha256": "e1719ed6b236a647843fe34fa5f424707caeb1b6c11c4c2818796565a01320b4"
+    },
+    {
+      "path": "lib/modules/messaging/services/today_since.dart",
+      "sha256": "021001148f755ef23a3f021f7f68e17b028b4af7c8bb0d26eb5af13ad293084d"
+    },
+    {
+      "path": "lib/modules/messaging/utils/chat_inbox.dart",
+      "sha256": "c80c3993c1f75986b3ea9e66c534df89b9417249ffe747e94416dbbed8f23de8"
+    },
+    {
+      "path": "lib/modules/messaging/utils/team_asks.dart",
+      "sha256": "3e3efe9f2db1f961e76e99abce3a53c8da2189f2464c6900c53b63b08c51d3bd"
+    },
+    {
+      "path": "lib/modules/messaging/utils/team_wants.dart",
+      "sha256": "b9a015d1089c2e30c1f7118321a90a7ce11424d1b32064bb3de65d1f62cd9d8a"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_message_quote.dart",
+      "sha256": "6a6e5367817f993ea468cf5dad3962a4f7593dbc0c8aa1b79dbcada92858f76c"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "285a268bd19ba9bc44d9950773b45f4b6ed946fd6967bebe122a0e810ff04088"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_about_card.dart",
+      "sha256": "0a22ee1e054c0b52656ce22075a0b2761cf4baec1ff539ad372f593dcfedc149"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_chat_parts.dart",
+      "sha256": "3321067513d2faeff05734a1fe43807a95a0bd3e94743d92498334f597938e7c"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_inbox_list.dart",
+      "sha256": "a6e5b2a43a294e4f745eaa13c1a3781c39869b799012a37f5e6118506c1e2b29"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_need.dart",
+      "sha256": "daecf766c890addc4861ba811abff9cef5820526bbd04c7b5cf77ee17700b9ea"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/today_ask.dart",
+      "sha256": "331f92eed12341c4d1d37b84647921933318b564d6066fe14401ee1317c9fbe1"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/today_asks_me.dart",
+      "sha256": "43cfdf9e191a3851256907aae7a156046bf318bfb55b78af24e476beb39e6e0a"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/today_since.dart",
+      "sha256": "3c890c385297f0481c83f75d76e22d51d71d104e63ba65c74128a41ea45bc4d4"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_turn.dart",
+      "sha256": "bce80f62a41afab57b1c01df9635c5e35c46e2cdb9c52c4cf791277916d5e2d4"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_faces.dart",
+      "sha256": "c10f2f43006d2d062aa5cd4f783a59d76b7fe45e184be3d5262913e28903271b"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_say_box.dart",
+      "sha256": "ae0b1a60837b7eaf76d231d626d484cde57edc8ee77bdaa909876e7719a1c54e"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "14c51677dd983d4ff8da68cedf8063564cf518d33c0a6126eda59a4aa348a1c1"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "9316ab6d1182d2873e13549e6001ffe97f4249d0fdb46a9ff4ea2af73716d6e5"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "be63e0c6be824a5464d545745abdb39ca38f0d9f83c4a3e48ea2911ffc5950d2"
+    },
+    {
+      "path": "lib/shared/utils/internal_chat_link.dart",
+      "sha256": "3660d61b0364a72ea78a33d13ce0edd6dfa3721869da029ac1de1999607f6454"
+    },
+    {
+      "path": "lib/shared/widgets/compact_messages_host.dart",
+      "sha256": "dd40922aaad6451072b9c04a24f70715687d32e36d097a19c53736a0324a8647"
+    },
+    {
+      "path": "lib/shared/widgets/compact_sheet_parts.dart",
+      "sha256": "2f4957a576895aa16167296275246eedfa8f748aa09aeac3567f9aa6825559ec"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "06ac87a826bb8f5f7d4191891a5aa17e3456aff598170f9aeae0eede26bb93c4"
+    },
+    {
+      "path": "lib/shared/widgets/quick_messages_panel.dart",
+      "sha256": "64cda38e23044518a10e6b104b2631da07630cc725471f2b596499d4fe8d9881"
+    },
+    {
+      "path": "lib/shared/widgets/quick_team_messages_panel.dart",
+      "sha256": "48e5772d283cf0a7a00a445901ef643511c352c8f2a0ca06c624e264cf6676c7"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "e93d1df4cbda9a13de063c0b4c51b6d91b6fe1a4dd599b9da7859f70d941704c"
+    },
+    {
+      "path": "lib/shared/widgets/toolbar_tool_presentation.dart",
+      "sha256": "b13398c08630524f5a64a40c094ba516798f81e6b722437369afdaff96e0190b"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "f339dc935736c4b8638761e69dbc6e16e6b0c8653415f9ad98418ba76b0ad82f"
+    },
+    {
+      "path": "supabase/functions/push-notification/team_message_push.ts",
+      "sha256": "7603be36018eabcc00e23e8224bcc3b682b87a2d92d543329b30ce48acc6f854"
+    },
+    {
+      "path": "supabase/migrations/20261231046000_a_question_to_a_teammate_waits_for_its_answer.sql",
+      "sha256": "5475b2b462eb69376359f61ff4dd8a7bcb9f09784aaf6f679da7294556b5e9ff"
+    },
+    {
+      "path": "supabase/migrations/20261231047000_a_question_said_aloud_waits_too.sql",
+      "sha256": "7805bcd0503ccd4abb091cab226f0d5eafff71b60dcfc6a1e129bb6993f37861"
+    },
+    {
+      "path": "supabase/migrations/20261231048000_what_a_message_says_to_order.sql",
+      "sha256": "f415583db49c8bcb775b85f0d7429f39429c5493ce6e091fae4ff787ef78c914"
+    },
+    {
+      "path": "supabase/migrations/20261231214000_the_test_app_tries_the_team_chat.sql",
+      "sha256": "4a2452d1287309f3aaaf7fdc8e878e553372da3917de1924b38e431bc560b01f"
+    },
+    {
+      "path": "supabase/migrations/20261231215000_a_row_asks_who_has_it.sql",
+      "sha256": "460caf5c65fd57e471e4eedd992d277c492ddf603d8b7351564e4d9fdad90919"
+    },
+    {
+      "path": "supabase/migrations/20261231216000_what_happened_since_you_looked.sql",
+      "sha256": "b80d851d679e1d00b375c016b741ecf2d890686cef5394f604b6b1b853319e51"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_face.dart",
+      "sha256": "3f9fa56fa94aa3a5e8531383149be34d34d9ddf9fd8bd3029925100745903b8c"
+    }
+  ]
+}

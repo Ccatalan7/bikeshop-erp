@@ -53,9 +53,12 @@ String aheadWhen(DateTime day, {required DateTime today}) {
   final days = day.difference(today).inDays;
   if (days == 0) return 'hoy';
   if (days == 1) return 'mañana';
-  if (days > 1 && days < 7) return '${_weekdays[day.weekday - 1]} ${day.day}';
+  if (days > 1 && days < 7) return aheadWeekday(day);
   return aheadDay(day, today: today);
 }
+
+/// `domingo 20`.
+String aheadWeekday(DateTime day) => '${_weekdays[day.weekday - 1]} ${day.day}';
 
 /// `$366 mil`, `$1.063 mil`: la etiqueta de una barra. Siempre en miles, para
 /// que se comparen de un vistazo.

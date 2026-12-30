@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../modules/messaging/providers/chat_provider.dart';
+import '../../modules/messaging/services/team_chats.dart';
+import '../../modules/messaging/services/team_people.dart';
+import '../../modules/messaging/utils/chat_inbox.dart';
 import '../../modules/messaging/widgets/compact_chat_route.dart';
 import '../services/right_toolbar_service.dart';
 import '../utils/responsive_viewport.dart';
 import 'compact_sheet_parts.dart';
 import 'quick_messages_panel.dart';
 import 'quick_supplier_messages_panel.dart';
+import 'quick_team_messages_panel.dart';
 
 /// La única pantalla de Mensajes del teléfono.
 ///
@@ -106,7 +110,8 @@ class CompactMessagesHost {
   }
 }
 
-/// Proveedores y Clientes con una pestaña cada uno.
+/// Clientes, Proveedores y, con `team_chat_mode`, el Equipo: una pestaña cada
+/// uno.
 ///
 /// Cada bandeja lleva su propio contador de no leídos: mezclarlas en un solo
 /// número escondía cuál de las dos estaba esperando respuesta.
@@ -128,8 +133,24 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
   /// se cerraba solo. Con el notifier sólo la cabecera escucha.
   final ValueNotifier<bool> _conversationOpen = ValueNotifier(false);
 
+  /// El equipo tiene su bandeja (`team_chat_mode`).
+  bool _team = TeamChats.shared.on;
+
+  @override
+  void initState() {
+    super.initState();
+    TeamPeople.shared.addListener(_onTeamChanged);
+  }
+
+  void _onTeamChanged() {
+    if (mounted && _team != TeamChats.shared.on) {
+      setState(() => _team = TeamChats.shared.on);
+    }
+  }
+
   @override
   void dispose() {
+    TeamPeople.shared.removeListener(_onTeamChanged);
     _conversationOpen.dispose();
     super.dispose();
   }
@@ -139,14 +160,23 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
     _conversationOpen.value = visible;
   }
 
-  static int _countFor(ChatProvider chat, {required bool suppliers}) =>
-      chat.conversations.fold(0, (sum, c) {
-        if (c.isSupplierConversation != suppliers) return sum;
-        if (c.type == 'support' && c.status == 'pending') {
-          return sum + (c.unreadCount > 0 ? c.unreadCount : 1);
-        }
-        return sum + c.unreadCount;
-      });
+  static String _label(ToolbarTool tab) => switch (tab) {
+        ToolbarTool.team => 'Equipo',
+        ToolbarTool.supplierMessages => 'Proveedores',
+        _ => 'Clientes',
+      };
+
+  static IconData _icon(ToolbarTool tab) => switch (tab) {
+        ToolbarTool.team => Icons.groups_outlined,
+        ToolbarTool.supplierMessages => Icons.local_shipping_outlined,
+        _ => Icons.person_outline_rounded,
+      };
+
+  static String _name(ToolbarTool tab) => switch (tab) {
+        ToolbarTool.team => 'team',
+        ToolbarTool.supplierMessages => 'suppliers',
+        _ => 'customers',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -166,13 +196,21 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
         if (mounted) CompactMessagesHost.yieldTo(navigator);
       });
     }
-    final tool = CompactMessagesHost.isMessagingTool(active)
+    // El equipo primero, como en el lienzo; sin su bandeja, las dos de siempre.
+    final tabs = _team
+        ? const [
+            ToolbarTool.team,
+            ToolbarTool.messages,
+            ToolbarTool.supplierMessages,
+          ]
+        : const [ToolbarTool.supplierMessages, ToolbarTool.messages];
+    final wanted = CompactMessagesHost.isMessagingTool(active)
         ? active!
         : CompactMessagesHost.lastTool;
+    final tool = tabs.contains(wanted) ? wanted : ToolbarTool.messages;
     CompactMessagesHost.lastTool = tool;
-    final counts = <ToolbarTool, int>{
-      ToolbarTool.supplierMessages: _countFor(chat, suppliers: true),
-      ToolbarTool.messages: _countFor(chat, suppliers: false),
+    final counts = {
+      for (final tab in tabs) tab: chatInboxCount(chat.conversations, tab)
     };
 
     final inbox = Column(
@@ -185,40 +223,34 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: CompactTabBar<ToolbarTool>(
               selected: tool,
-              values: const [
-                ToolbarTool.supplierMessages,
-                ToolbarTool.messages
-              ],
+              values: tabs,
               counts: counts,
               keyPrefix: 'compact-messages-tab',
-              labelOf: (tab) => tab == ToolbarTool.supplierMessages
-                  ? 'Proveedores'
-                  : 'Clientes',
-              iconOf: (tab) => tab == ToolbarTool.supplierMessages
-                  ? Icons.local_shipping_outlined
-                  : Icons.person_outline_rounded,
-              nameOf: (tab) => tab == ToolbarTool.supplierMessages
-                  ? 'suppliers'
-                  : 'customers',
+              labelOf: _label,
+              iconOf: _icon,
+              nameOf: _name,
               onChanged: (tab) =>
                   context.read<RightToolbarService>().openTool(tab),
             ),
           ),
         ),
         Expanded(
-          child: tool == ToolbarTool.supplierMessages
-              ? QuickSupplierMessagesPanel(
-                  key: const ValueKey('compact-messages-suppliers'),
-                  showTitle: false,
-                  onConversationVisibilityChanged:
-                      _handleConversationVisibility,
-                )
-              : QuickMessagesPanel(
-                  key: const ValueKey('compact-messages-customers'),
-                  showTitle: false,
-                  onConversationVisibilityChanged:
-                      _handleConversationVisibility,
-                ),
+          child: switch (tool) {
+            ToolbarTool.team => QuickTeamMessagesPanel(
+                key: const ValueKey('compact-messages-team'),
+                onConversationVisibilityChanged: _handleConversationVisibility,
+              ),
+            ToolbarTool.supplierMessages => QuickSupplierMessagesPanel(
+                key: const ValueKey('compact-messages-suppliers'),
+                showTitle: false,
+                onConversationVisibilityChanged: _handleConversationVisibility,
+              ),
+            _ => QuickMessagesPanel(
+                key: const ValueKey('compact-messages-customers'),
+                showTitle: false,
+                onConversationVisibilityChanged: _handleConversationVisibility,
+              ),
+          },
         ),
       ],
     );

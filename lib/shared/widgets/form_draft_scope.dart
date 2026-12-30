@@ -246,6 +246,10 @@ class FormDraftScopeState extends State<FormDraftScope>
   @override
   bool get holdsUnsavedWork => hasUnsavedChanges;
 
+  /// Queda en el equipo a nombre de quien lo escribió, y vuelve al abrir el formulario.
+  @override
+  String? get lostToAnother => null;
+
   /// Cuándo se guardó el borrador que se recuperó al abrir.
   DateTime? get restoredSavedAt => _draftSavedAt;
 

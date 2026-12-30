@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "two-more-guides-for-the-team",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "2e96efa533302b47dea7cb72a37cec9ebecf5bec3e3dfb7f64d00be39bf505ce"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "06f02cf1b9a0c926080bda2940fbf47d0c836a0f3e5e49ef95e5129aa871a9e6"
+    },
+    {
+      "path": "lib/shared/widgets/quick_sale_panel.dart",
+      "sha256": "3f75183db9953800eace588ffd62ede2589151bc16fa1d674ed82e1f67015a97"
+    },
+    {
+      "path": "scripts/guides/guide.mjs",
+      "sha256": "a4dd54ab1b738d49a515cc548f8bb2aebbf7a8e65b1ebe5242acaec0fa212a83"
+    },
+    {
+      "path": "docs/guides/del-presupuesto-a-la-entrega/fuente/historia.js",
+      "sha256": "afcdd6035de623d8b5d338f9eebe457cf8a1c9c1cea43c6a2cbca33f5a3d8fa1"
+    },
+    {
+      "path": "docs/guides/el-meson/fuente/historia.js",
+      "sha256": "3872e62f08302b57429a852a0e381683f780a2136930574012c52087db9c6d37"
+    },
+    {
+      "path": "test/widget/app_guide_test.dart",
+      "sha256": "78221a7ec6538f6bc39ec9dbf0d717d475e2b1d0b0f84fc96649525d088d8101"
+    },
+    {
+      "path": "test/unit/guides_stay_current_test.dart",
+      "sha256": "b7cf2ff4852cd185abed181b82d52bcce55cb3d0d4e159b24fde64e33dedaead"
+    }
+  ]
+}

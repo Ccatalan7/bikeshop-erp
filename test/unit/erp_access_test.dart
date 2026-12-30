@@ -23,6 +23,41 @@ void main() {
     'access_purchases': true,
   });
 
+  test('lo que en el computador del taller abre sólo quien se confirmó', () {
+    for (final private in [
+      '/hr/payroll',
+      '/hr/payroll/reconcile?x=1',
+      '/hr/employees/1',
+      '/hr/attendances',
+      '/accounting',
+      '/accounting/bank-reconciliation',
+      '/accounting/available',
+      '/accounting/reports/income-statement',
+      '/tax-reports/f29',
+      '/sales/reports',
+      '/settings/users',
+    ]) {
+      expect(erpIsPrivate(private), isTrue, reason: private);
+    }
+    // El trabajo del mesón no pide la huella de nadie.
+    for (final open in [
+      '/dashboard',
+      '/taller/pegas/1',
+      '/sales/invoices/1',
+      '/sales/payments',
+      '/pos',
+      '/accounting/cash',
+      '/accounting/cash/count',
+      '/accounting/expenses/new',
+      '/purchases/box',
+      '/hr/kiosk',
+      '/settings/payment-terminals',
+      '/settings/entrar/1',
+    ]) {
+      expect(erpIsPrivate(open), isFalse, reason: open);
+    }
+  });
+
   test('un mecánico trabaja en el taller y no ve lo sensible', () {
     for (final open in [
       '/dashboard',

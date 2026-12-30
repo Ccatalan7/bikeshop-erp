@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/accounting/models/cash_count_copy.dart'
+    show cashMoney;
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_transfer.dart';
 import 'package:vinabike_erp/modules/purchases/services/supplier_dues_service.dart';
 import 'package:vinabike_erp/modules/purchases/services/supplier_transfer_service.dart';
@@ -248,6 +250,30 @@ void main() {
     expect(gateway.noted.last['again'], isTrue);
     expect(find.text(r'Pago anotado · $84.760'), findsOneWidget);
   });
+
+  for (final (left, title, other) in [
+    (84000, 'No alcanza en el banco', 'Disponible en el banco'),
+    (340000, 'Disponible en el banco', 'No alcanza en el banco'),
+  ]) {
+    testWidgets('con $left en el banco: «$title», y se anota igual',
+        (tester) async {
+      gateway.sheetRow = {
+        ...supplierTransferSheet(now: now),
+        'funds': {'bank': left, 'cash': 120000},
+      };
+      await pump(tester);
+      await open(tester);
+      expect(inSheet(find.text(title)), findsOneWidget);
+      expect(inSheet(find.textContaining(cashMoney(left))), findsOneWidget);
+      expect(find.text(other), findsNothing);
+      expect(
+          tester
+              .widget<FilledButton>(inSheet(find.byType(FilledButton)))
+              .enabled,
+          isTrue);
+      if (left < 84760) await captureFrame('transferir-no-alcanza');
+    });
+  }
 
   testWidgets('el monto se corrige ahí mismo', (tester) async {
     await pump(tester);

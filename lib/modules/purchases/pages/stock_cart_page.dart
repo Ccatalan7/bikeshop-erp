@@ -19,11 +19,13 @@ class StockCartPage extends StatefulWidget {
       this.controller,
       this.cashService,
       this.aliAccount,
+      this.clock = DateTime.now,
       this.includeWorkspaceShell = true});
   final String supplierId;
   final StockNeedsController? controller;
   final CashAheadService? cashService;
   final AliAccountService? aliAccount;
+  final DateTime Function() clock;
   final bool includeWorkspaceShell;
 
   @override
@@ -101,6 +103,7 @@ class _StockCartPageState extends State<StockCartPage>
                         controller: stockNeeds,
                         cashService: widget.cashService,
                         ali: _ali,
+                        clock: widget.clock,
                         write: writeStockOrder,
                         ordered: markStockOrdered,
                       );

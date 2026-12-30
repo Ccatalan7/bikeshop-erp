@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/documents/store_document_style
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/file_download.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
@@ -216,7 +217,7 @@ class _DeliveryDocumentDialogState extends State<DeliveryDocumentDialog> {
 
   Future<void> _print(_LoadedDocument loaded) => _run(
         _Busy.print,
-        () => Printing.layoutPdf(
+        () => printPdf(
           onLayout: (_) async => loaded.bytes,
           name: loaded.input.fileName,
         ),
@@ -226,7 +227,7 @@ class _DeliveryDocumentDialogState extends State<DeliveryDocumentDialog> {
         _Busy.save,
         () async {
           if (share) {
-            await Printing.sharePdf(
+            await sharePdf(
               bytes: loaded.bytes,
               filename: loaded.input.fileName,
             );

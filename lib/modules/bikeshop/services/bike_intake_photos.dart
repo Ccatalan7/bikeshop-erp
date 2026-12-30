@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show ImageProvider, NetworkImage;
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/models/bike_catalog_models.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/utils/jpeg_bytes.dart';
 import 'bike_framing.dart';
 import 'bike_identity_draft.dart' show kBikeImagesBucket;
 import 'bike_photo_analysis.dart';
@@ -711,8 +711,8 @@ Future<BikePhotoFiles> bikePhotoFiles(BikeCapture capture) async {
   final jpegs = <String, Future<Uint8List>>{};
   // Comprimir va aparte y varias a la vez; dibujar los recortes, de a uno.
   Future<void> add(String name, ui.Image photo, ui.Rect from, int side) async {
-    final cut = await _cut(photo, from, side);
-    jpegs[name] = compute(_jpeg, cut);
+    final (rgba, width, height) = await _cut(photo, from, side);
+    jpegs[name] = jpegBytes(rgba, width, height);
   }
 
   final full = await _open(capture.full);
@@ -805,8 +805,3 @@ Future<(Uint8List, int, int)> _cut(
     cut.dispose();
   }
 }
-
-Uint8List _jpeg((Uint8List, int, int) cut) => img.encodeJpg(
-    img.Image.fromBytes(
-        width: cut.$2, height: cut.$3, bytes: cut.$1.buffer, numChannels: 4),
-    quality: 88);

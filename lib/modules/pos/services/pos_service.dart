@@ -6,6 +6,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/models/customer.dart';
 import '../../../shared/models/payment_method.dart' as pm;
 import '../../../shared/models/tax_treatment.dart';
+import '../../../shared/services/form_drafts/document_draft_store.dart';
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/services/number_generation_service.dart';
@@ -46,7 +47,57 @@ class POSService extends ChangeNotifier {
         _salesService = salesService,
         _paymentMethodService = paymentMethodService,
         _tenantService = tenantService {
-    UnsavedWork.watch(this, () => hasItemsInCart || _isProcessingSale);
+    UnsavedWork.watch(this, () => hasItemsInCart || _isProcessingSale,
+        lostAs: () => null);
+  }
+
+  // ---- El computador del taller cambia de persona. El carrito es de quien lo armó: vive
+  // en este servicio, que sigue ahí para la que entra.
+  static const _draftKey = 'venta:pos';
+  static const _staleAfter = Duration(hours: 12);
+
+  /// [userId] deja el computador: su carrito queda guardado a su nombre, y vacío aquí.
+  Future<void> keepFor(String userId) async {
+    final items = List.of(_cartItems);
+    if (items.isNotEmpty) {
+      await DocumentDrafts.store.write(DocumentDraft(
+        key: _draftKey,
+        userId: userId,
+        savedAt: DateTime.now(),
+        data: {
+          'items': [for (final item in items) item.toJson()],
+          'customer': _selectedCustomer?.toJson(),
+          'tax': _taxTreatment.name,
+          // El mismo cobro: si alcanzó a salir, no se repite.
+          'key': _checkoutIdempotencyKey,
+        },
+      ));
+    }
+    _linkedInvoice = null;
+    _selectedPaymentMethod = null;
+    clearCart();
+  }
+
+  /// [userId] entra de nuevo: vuelve lo que tenía.
+  Future<void> bringBack(String userId) async {
+    final draft = await DocumentDrafts.store.read(userId, _draftKey);
+    if (draft == null) return;
+    await DocumentDrafts.store.remove(userId, _draftKey);
+    if (_cartItems.isNotEmpty ||
+        DateTime.now().difference(draft.savedAt) >= _staleAfter) {
+      return;
+    }
+    final customer = draft.data['customer'];
+    _cartItems.addAll([
+      for (final item in draft.data['items'] as List)
+        POSCartItem.fromJson(Map<String, dynamic>.from(item as Map)),
+    ]);
+    _selectedCustomer = customer is Map
+        ? Customer.fromJson(Map<String, dynamic>.from(customer))
+        : null;
+    _taxTreatment = TaxTreatment.values.byName(draft.data['tax'] as String);
+    _checkoutIdempotencyKey = draft.data['key'] as String;
+    notifyListeners();
   }
 
   @override

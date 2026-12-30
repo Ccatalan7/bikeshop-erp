@@ -67,6 +67,10 @@ class BikePhotoFact {
   String get display => photoValueLabel(field, value);
 }
 
+/// El recorrido de una horquilla, en milímetros. Cero si no lo dice.
+double forkTravelOf(String value) =>
+    double.tryParse(value.trim().replaceAll(',', '.')) ?? 0;
+
 /// Un valor leído, como lo dice el taller.
 String photoValueLabel(PhotoField field, String value) => switch (field) {
       PhotoField.type => BikeType.fromDbValue(value)?.displayName ?? value,

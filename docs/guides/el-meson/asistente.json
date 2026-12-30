@@ -1,0 +1,38 @@
+{
+  "clave": "guia_meson",
+  "ajuste": "guide_counter",
+  "area": "caja",
+  "titulo": "Vender en el mesón y contar la caja",
+  "pasos": [
+    "1. «Venta Rápida», en la barra derecha. Se busca con las palabras del cliente, se mira cuántas quedan y se toca lo que lleva.",
+    "2. «Cobrar» y el medio. Con tarjeta, primero la máquina; el IVA queda puesto solo. En efectivo se escribe con cuánto pagó y dice el vuelto. Después, «Confirmar Pago».",
+    "3. Con dos medios no va por ahí: Ventas › «Nueva factura», y se cobra una parte y después el resto.",
+    "4. Si dice que hay y no está en el estante, Inventario › «Contar»: el grupo de esa pieza, con lo que hay de cada una.",
+    "5. Lo que sale de la caja (un flete, algo de aseo) se anota al tiro en «Gastos Rápidos», con «Efectivo».",
+    "6. «Contar la caja» sale en «Hoy» una vez por semana, cerca del cierre; también en Contabilidad › «Caja». Se pone cuántos billetes y monedas hay de cada uno.",
+    "7. Si no calza, propone qué puede ser y se corrige con un toque. «Guardar», aunque no calce. Un cobro con el medio equivocado: en su factura, «Deshacer pago» y se cobra de nuevo."
+  ],
+  "donde": "Con las pantallas de verdad, paso a paso: el ícono «Guía del mesón», arriba de Venta Rápida.",
+  "palabras": [
+    "vender",
+    "venta",
+    "mesón",
+    "producto",
+    "repuesto",
+    "cobrar",
+    "vuelto",
+    "efectivo",
+    "débito",
+    "tarjeta",
+    "iva",
+    "caja",
+    "contar",
+    "billetes",
+    "flete",
+    "gasto",
+    "falta plata",
+    "no calza",
+    "estante",
+    "guía"
+  ]
+}

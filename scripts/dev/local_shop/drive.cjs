@@ -4,25 +4,45 @@
 //   node scripts/dev/local_shop/drive.cjs '{"route":"/taller/pegas"}' \
 //     '[["tap","Hoy",{"exact":true}],["shot","hoy"],["read","Falta"]]'
 //
-// Opciones: route, width, height, touch, dark. Pasos: tap, type, key, click, wheel,
-// wait, back, forward, shot, read. «back» y «forward» son los del navegador (y el
-// gesto de volver del iPhone). Las fotos quedan en .tmp/local_shop/shots/.
+// Opciones: route, width, height, touch, dark, iphone (el navegador dice ser Safari de
+// un iPhone, en 390 x 844), icon (además, abierta desde la pantalla de inicio). Pasos: tap, type, key, click, wheel,
+// wait, back, forward, file, shot, read. «back» y «forward» son los del navegador (y el
+// gesto de volver del iPhone). «file» es la foto que entrega la cámara o la galería
+// desde ahí. Con iphone, lo que va al menú Compartir se muestra y no sale. Las fotos
+// quedan en .tmp/local_shop/shots/.
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../../..'), OUT = path.join(ROOT, '.tmp/local_shop'), SHOTS = path.join(OUT, 'shots');
 const { chromium } = require(path.join(ROOT, 'node_modules/playwright'));
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 
-async function open({ route = '/', width = 1440, height = 900, touch = false, dark = false } = {}) {
+const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1';
+
+async function open({ route = '/', iphone = false, icon = false, width = iphone ? 390 : 1440, height = iphone ? 844 : 900, touch = iphone, dark = false } = {}) {
   const session = JSON.parse(fs.readFileSync(path.join(OUT, 'session.json')));
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch, locale: 'es-CL', timezoneId: 'America/Santiago' });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch, locale: 'es-CL', timezoneId: 'America/Santiago', ...(iphone ? { userAgent: SAFARI, deviceScaleFactor: 3 } : {}) });
+  // Por estos tres Flutter y la app saben que es un iPhone; el motor sigue siendo Chrome.
+  if (iphone) await context.addInitScript((standalone) => {
+    for (const [name, value] of [['platform', 'iPhone'], ['vendor', 'Apple Computer, Inc.'], ['maxTouchPoints', 5], ['standalone', standalone]]) {
+      Object.defineProperty(Navigator.prototype, name, { get: () => value, configurable: true });
+    }
+    // El menú Compartir de Safari: archivos sí, y sólo desde un toque reciente.
+    Navigator.prototype.canShare = (data) => Boolean(data?.files?.length || data?.url || data?.text);
+    Navigator.prototype.share = async (data) => {
+      const what = (data.files ?? []).map((f) => `${f.name} ${f.type} ${f.size} B`).join(', ') || data.url || data.text;
+      if (!navigator.userActivation.isActive) { console.log('COMPARTIR sin toque: ' + what); throw new DOMException('sin toque', 'NotAllowedError'); }
+      console.log('COMPARTIR ' + what);
+    };
+  }, icon);
   await context.addInitScript(([s, night]) => {
     localStorage.setItem('sb-127-auth-token', JSON.stringify(s));
     if (night && !localStorage.getItem('flutter.theme_mode')) localStorage.setItem('flutter.theme_mode', JSON.stringify('dark'));
   }, [session, dark]);
   const page = await context.newPage(), calls = [], failures = [];
   page.on('pageerror', (e) => failures.push('error ' + e.message.slice(0, 200)));
+  page.on('console', (m) => { if (m.text().startsWith('COMPARTIR')) console.log(m.text()); });
+  page.on('download', (d) => console.log('descarga', d.suggestedFilename()));
   // Tiempo real: se contesta la suscripción y nunca llega nada.
   await page.routeWebSocket(/realtime\/v1\/websocket/, (ws) => ws.onMessage((raw) => {
     try {
@@ -57,7 +77,8 @@ async function open({ route = '/', width = 1440, height = 900, touch = false, da
   // Flutter entrega la semántica (el texto que se toca y se lee) al pedírsela.
   const gate = page.locator('flt-semantics-placeholder');
   await gate.waitFor({ state: 'attached', timeout: 90000 }); await page.waitForTimeout(6000);
-  await gate.evaluate((e) => e.click()).catch(() => {}); await page.waitForTimeout(3000);
+  // En un teléfono la entrega sólo si el toque cae justo al medio.
+  await gate.evaluate((e) => { const b = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); }).catch(() => {}); await page.waitForTimeout(3000);
   const nodes = () => page.evaluate(() => [...document.querySelectorAll('[id^="flt-semantic-node"]')].map((n) => {
     const b = n.getBoundingClientRect();
     return { text: (n.getAttribute('aria-label') || n.innerText || '').trim(), leaf: !n.querySelector('[id^="flt-semantic-node"]'), x: b.left, y: b.top, w: b.width, h: b.height };
@@ -76,10 +97,13 @@ async function open({ route = '/', width = 1440, height = 900, touch = false, da
 async function main() {
   const options = JSON.parse(process.argv[2] || '{}'), steps = JSON.parse(process.argv[3] || '[]');
   const v = await open(options);
+  let photo;
+  v.page.on('filechooser', (chooser) => photo && chooser.setFiles(photo));
   try {
     for (const [what, a, b] of steps) {
       if (what === 'tap') await v.tap(a, b);
       else if (what === 'shot') await v.shot(a);
+      else if (what === 'file') photo = path.resolve(ROOT, a);
       else if (what === 'wait') await v.page.waitForTimeout(a);
       else if (what === 'type') { await v.page.keyboard.type(a, { delay: 25 }); await v.page.waitForTimeout(700); }
       else if (what === 'key') { await v.page.keyboard.press(a); await v.page.waitForTimeout(500); }

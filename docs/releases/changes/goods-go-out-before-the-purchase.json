@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "id": "goods-go-out-before-the-purchase",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Una compra vuelve atrás entera, y el carro usa el precio de hoy",
+  "summary": "Si la mercadería ya entró o hay un pago, «Volver a borrador» lo saca todo junto. Y el carro usa el precio más nuevo que se le conoce a cada proveedor, no el de la última compra, que podía tener años.",
+  "items": [
+    "Volver a borrador una compra que ya entró o tiene pagos muestra qué hay, lo saca todo junto y vuelve. Antes sus unidades y sus pagos quedaban adentro.",
+    "Anular una recepción ya no falla si una parte se vendió, y un pago corregido se puede deshacer: su movimiento del banco vuelve a quedar por aclarar.",
+    "El carro usa lo último que cobra cada proveedor, con su descuento de siempre. Al tocar un producto dice de cuándo es el precio y cuánto se pagó antes."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/purchase_reading.dart",
+      "sha256": "cca68c80ec2e12dac7fa1ae86d6a4b54eb6b8c78b4a611586905bd23ef690f0e"
+    },
+    {
+      "path": "lib/modules/purchases/models/purchase_receipt.dart",
+      "sha256": "c3f66f2b5661ae71f5208e384c5eb48bbd067f04645f9f42a13f410f9e2cc872"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "ff2caed5ce46bcf04391ef0385b741b08a466b12949782de7cb59d66d6ad5907"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "0970edd92decb2b030fa63464fdb1bf1a7ef794cd9664e0fa1aea1549547c518"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_receiving_page.dart",
+      "sha256": "96ac97064b983f4b3d04c474bfd91669bd831e257d7af35285e578732b2eef97"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_receiving_service.dart",
+      "sha256": "27a87a4221e1d958072b76d8a45ee15f6ed44bc73889a525a5a3d1e8c951ceae"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_records.dart",
+      "sha256": "3cba9c9c12b5eccd995c74c313ce9c083b0763dbaa54e26553dd5e7fd4ac0eeb"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_service.dart",
+      "sha256": "473bae57a679afa9f818b5119566e16e3c8a8de0dfc488cb5a12b4b302807590"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_goods_first.dart",
+      "sha256": "c9a147f63d9e02537a6a482614ea3167a8ba8c53db41287d86fa44a6f57302a0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_panel.dart",
+      "sha256": "2ee7138a4ace3d034e57c01f137fbb809c0b1a50722e0fd0c9dbf4ce804ba244"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_receipt_history_panel.dart",
+      "sha256": "11825c33fbe6e6c981239168e9c9c3a36ec2b3904613f01b075ccb2cf88e19c5"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "14c51677dd983d4ff8da68cedf8063564cf518d33c0a6126eda59a4aa348a1c1"
+    },
+    {
+      "path": "supabase/migrations/20261231203000_the_goods_go_out_before_the_purchase.sql",
+      "sha256": "f8aa7854776e95fc44cea27e5618a0d8486281045035dd8f69c22f4a37656124"
+    },
+    {
+      "path": "supabase/migrations/20261231204000_a_payment_comes_out_before_its_purchase.sql",
+      "sha256": "0a3208043cbe1ddcfcecfd127a5726bc86f121c988c19e015067e5cac40af8dd"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "31bc064c66a9b0adf7b55818c3adfde727376b3cd816ab1d13ad84efe95e6faf"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "213c4c1ca527d53fb33e100fe6e074b36cb424ba8502ebfc930268325e0c8ca6"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "07762ee40d327ed2957f39c60daf6f7841b68b9c6819f0e38095e04d7cd7fa3f"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "d3e2ec6e2c325e8ec487c98c27e1cca46a0cf5c30f14e481325ceee7dfdb409b"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_cart_page.dart",
+      "sha256": "755eb2f324926bfabe633c23a1d9a94f2e46309b46058a539bcf3f67bff3b7d5"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "5ecbfd9868f03ff88eb5e21954c50f96cc2b61f04a01df021324c561dff19ea6"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "18cf48d0d917a6035d92a623eeab4d4ec0aa4cc06311f642c58b9ace982fd4c1"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "16202407ca2ebc5e3b445660b9561dcead699dc57162119c2712cbdad10e1719"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_offers.dart",
+      "sha256": "f49fdddbe7084a89d7e705a5dba892b621a5201bd642db036746ef1a623b6f8a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_buy.dart",
+      "sha256": "28903328b95aeb8b67173cc5a80673034105f69dbcaae1ef6f4f40b6fda0b99b"
+    },
+    {
+      "path": "supabase/migrations/20261231193000_what_it_costs_today.sql",
+      "sha256": "885460751483fcfcbe4eefe3bc704e36b080ebdbe1c555cf0c010a232581dded"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "8a6c924854e40874cc16b215b4f7cb86ddd2351fc7d482ab3facd7b29efb4362"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_ui_parts.dart",
+      "sha256": "40f385fbafe1c07a530e877b4ebb41286e48b8d9e1a127d8df8f3dfbeef975d1"
+    }
+  ]
+}

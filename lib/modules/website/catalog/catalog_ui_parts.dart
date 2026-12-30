@@ -329,6 +329,7 @@ void showCatalogMessage(BuildContext context, String message,
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(message),
+      persist: false,
       action: action,
       duration: Duration(seconds: action == null ? 4 : 8),
     ));

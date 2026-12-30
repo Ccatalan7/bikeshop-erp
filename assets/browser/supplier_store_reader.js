@@ -749,7 +749,7 @@
 
   const API = {
     woocommerce_store_api: {
-      path: (query, most) => `/wp-json/wc/store/v1/products?search=${encodeURIComponent(query)}&per_page=${most}`,
+      path: (query, most, byCode) => `/wp-json/wc/store/v1/products?${byCode ? 'sku' : 'search'}=${encodeURIComponent(query)}&per_page=${most}`,
       parse: wooOffers,
     },
     shopify_storefront: {
@@ -773,7 +773,8 @@
   //   absent  esa plataforma no es la de esta tienda
   //   login   pide iniciar sesion
   //   failed  no contesto o contesto algo ilegible
-  async function readApi(kind, query, most) {
+  // Con `byCode`, lo buscado es el codigo exacto de un producto.
+  async function readApi(kind, query, most, byCode) {
     const api = API[kind];
     const wanted = clean(query, 120);
     const count = Number.isInteger(most)
@@ -783,7 +784,7 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(api.path(wanted, count), {
+      const response = await fetch(api.path(wanted, count, byCode === true), {
         method: 'GET',
         credentials: 'include',
         // Sin cache: "revisa ahora" no contesta con una respuesta guardada,

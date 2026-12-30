@@ -87,6 +87,27 @@ ErpAccess? erpAccessOf(String location) {
   return null;
 }
 
+/// Lo que en el computador del taller abre sólo quien confirmó que es él: sueldos,
+/// banco, contabilidad, usuarios y con qué teléfonos se entra. Un toque en un nombre abre
+/// la cuenta, y con ella se trabaja; esto pide además su huella (`ShopPrivateGate`).
+///
+/// La caja, los pagos de una venta y las máquinas de tarjeta son trabajo del mesón, y el
+/// reloj control es de todos.
+bool erpIsPrivate(String location) {
+  final path = Uri.tryParse(location)?.path ?? location;
+  bool under(String route) => path == route || path.startsWith('$route/');
+  if (const [
+    '/hr/kiosk',
+    '/sales/payments',
+    '/settings/payment-terminals',
+  ].any(under)) {
+    return false;
+  }
+  return under('/settings/shop-computer') ||
+      const {ErpAccess.accounting, ErpAccess.people}
+          .contains(erpAccessOf(location));
+}
+
 /// Si [profile] tiene [access]. Sin perfil todavía se ofrece: la base decide.
 bool erpCan(CurrentUserProfile? profile, ErpAccess access) =>
     profile == null || access.isGrantedTo(profile);

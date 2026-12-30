@@ -40,6 +40,9 @@ void main() {
   for (final folder in folders) {
     final card = jsonDecode(File('${folder.path}/guia.json').readAsStringSync())
         as Map<String, dynamic>;
+    // Escrita y todavía sin publicar: no tiene enlace, y sin enlace no hay
+    // botón. Lo demás se le exige igual.
+    final waiting = card['publicada'] == null ? 'por publicar' : null;
     final story = File('${folder.path}/fuente/historia.js').readAsStringSync();
     final screens = {
       for (final file
@@ -87,7 +90,7 @@ void main() {
           reason: 'la guía cambió y falta publicarla y anotarlo: '
               'node scripts/guides/guide.mjs published '
               '${name(folder)} <versión>');
-    });
+    }, skip: waiting);
 
     test('${name(folder)}: el asistente la sabe como está publicada', () {
       expect(
@@ -99,7 +102,7 @@ void main() {
           },
           reason: 'la guía cambió: se revisa asistente.json y se le cuenta con '
               'node scripts/guides/guide.mjs assistant ${name(folder)}');
-    });
+    }, skip: waiting);
   }
 
   // El asistente averigua solo, con lo que la base explica de cada tabla y cada

@@ -123,6 +123,39 @@ la ficha:
   que se reparte: a quién, una nota y «Dejar a …» (`TodayHandoffOne`). Al volver, la ficha dice de
   quién es y con qué nota.
 
+### Lo que vuelve solo (`20261231211000`, apagado con `today_return_mode`)
+
+«Después» sabía sólo de fechas, y casi nada de lo que se deja espera una fecha: espera que alguien
+conteste, que llegue la pieza, que aparezca en el banco. Con esto prendido, «Después» ofrece en la
+ficha lo que esa fila puede esperar, lo más probable primero (`agent_today_ways_internal`), y al
+final «Otro día». Bajo la fila no va: al tocar el círculo se elige a quién, y nada más.
+
+| Qué espera | En qué filas | Cuándo vuelve | Tope |
+|---|---|---|---|
+| Cuando llegue la pieza | Un trabajo con un repuesto pedido o en camino | Llegó la caja, aunque falte ingresarla, o el repuesto ya está aquí o puesto | El día abierto después del último en que puede llegar; sin fecha, una semana |
+| El sábado, si no ha venido | Retiros, bicis sin retirar y quien quedó de venir | Es un día: si vino, la fila ya no está | Ese día. Un viernes, el sábado es mañana: se le da hasta el próximo día abierto |
+| Cuando conteste | El cliente, si el último mensaje es del taller; el proveedor de esa fila; y hasta dos proveedores con algo sin contestar hace menos de tres días | Escribió después de dejarla | Cliente: dos días. Proveedor: el próximo día abierto |
+| Cuando aparezca en el banco | Una cuenta y lo que se le paga a un proveedor o por un flete | La cartola llegó a tres días después de dejarla y la fila sigue: no estaba | Unas tres semanas |
+| Mañana, u otro día | Todas | Ese día | — |
+
+- **Siempre hay un tope.** Pasado ese día vuelve igual y dice «todavía no contesta», «todavía no
+  llega la cadena». Nada se pierde.
+- **Se mira al leer la lista** (`agent_today_wait_over_internal`): no hay reloj nuevo ni se escribe
+  nada cuando se cumple. La marca es la de siempre (`agent_today_marks`, `later`), con qué espera en
+  `waits_for`. Una versión instalada la lee como un «después» hasta el tope.
+- **Al volver dice qué pasó** («Contestó hace 5 min», «Llegó la cadena», «No ha venido») antes que sus
+  otros datos, en la fila y en su ficha (`agentTodayReturnedText`).
+- **Las que esperan van en una línea**, «Vuelven solas · 3», donde antes decía «3 para el próximo
+  día». Abierta dice qué espera cada una y trae «Traer». Lo que se dejó con una versión anterior
+  también está ahí, con su día.
+- Los topes son lo medido en 90 días: tras el último mensaje del taller, 75 % de los clientes que
+  contestan lo hacen en un día y 78 % en dos; los proveedores, 90 % en una hora.
+- Dos piezas de un mismo trabajo se esperan juntas: vuelve con la última.
+- Lo que falla al calcular qué puede esperar una fila no toca la lista: sale igual, sin opciones.
+
+Código: `agent_today_return.dart` en `models/` (qué espera y con qué palabras) y en `widgets/`. En la
+lista, la tarjeta y la ficha va sólo la línea que lo llama.
+
 ### Cuándo no se abre una ficha
 
 Una ficha se abre sólo si muestra algo que ayuda a decidir y que la fila no dice. Si no lo hay, tocar
@@ -283,16 +316,16 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 |---|---|---|---|---|
 | Transferir a un proveedor | «Ya transferí» la escondía | Qué nos debe, qué trae, a nombre de quién | La ficha de arriba | hecho |
 | Comprobante mandado por el chat, sin anotar | No había fila: se daba por pagada | Si de verdad era el comprobante | La imagen, y «Anotar» o «No es el comprobante» | hecho |
-| Sueldos de la semana | «Pagar» abre Nóminas | Cuánto a cada uno y sus adelantos | Cada monto para copiar y «Ya pagué» | pendiente |
-| IVA, contador, arriendo | «Ver» abre Disponible | De dónde sale la cifra | Cuánto, cuándo y «Ya se pagó» | pendiente |
-| Venció y no aparece pagado | «Ya se pagó» abre Disponible | Quién lo pagó | De dónde salió y cuándo | pendiente |
+| Sueldos de la semana | «Pagar» abre Nóminas | Cuánto a cada uno y sus adelantos | Cada monto para copiar y «Ya pagué» | hecho |
+| IVA, contador, arriendo | «Ver» abre Disponible | De dónde sale la cifra | Cuánto, cuándo y «Ya se pagó» | hecho |
+| Venció y no aparece pagado | «Ya se pagó» abre Disponible | Quién lo pagó | De dónde salió y cuándo | hecho |
 | Preguntas del banco | Se contestan en su tarjeta | — | Igual, y siguen con «Siguiente» | pendiente |
 | Pedir a un proveedor | «Ver pedido» abre su carro | Cuánto queda para comprar | Cantidades, lo que queda del mes y el pedido escrito | hecho |
-| Responder un chat | «Responder» abre el chat | Qué preguntó y qué hay de eso | Los mensajes, el stock y una respuesta que se cambia y se manda | pendiente |
+| Responder un chat | «Responder» abre el chat | Qué preguntó y qué hay de eso | Los mensajes, el stock y una respuesta que se cambia y se manda | hecho |
 | Presupuesto por enviar | «Enviar» lo mandaba al tiro | Qué lleva | Las líneas con su precio, lo que pidió y lo último que escribió | hecho |
 | Contar la caja, contar la bodega | «Contar» abre su página | — | Tocar la fila lleva a contar | hecho |
 | La semana y el mes que cerró | Una se abría ahí; el otro, su página | — | Las dos se leen en la ficha | pendiente |
-| Presupuesto por armar o completar | Abre el trabajo | Qué pide el diagnóstico | Lo que falta se agrega ahí | pendiente |
+| Presupuesto por armar o completar | Abre el trabajo | Qué pide el diagnóstico | Lo arma Claude si se le pasa ([repartir-y-traspaso.md](repartir-y-traspaso.md), «Claude, uno más») y se aprueba ahí; completarlo a mano, en el trabajo | en parte |
 | Acordado en el chat | Abre el trabajo | — | Las líneas se agregan ahí, con en cuánto queda | pendiente |
 | Retira su bici | «Cobrar» o «Entregar» | Qué se le hizo | Lo hecho, cuánto debe, y cobrar o entregar | hecho |
 | Pagó y no está entregada | — | Si se la llevó | «Se la llevó», o «Sigue aquí» | hecho |
@@ -310,7 +343,8 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 
 ## Pruebas
 
-`supabase/tests/a_transfer_is_noted_when_it_is_made.sql` y `a_photo_is_not_a_payment.sql`;
+`supabase/tests/a_transfer_is_noted_when_it_is_made.sql`, `a_photo_is_not_a_payment.sql`,
+`a_payment_is_noted_from_today.sql`, `a_chat_is_answered_from_today.sql` y `what_the_bank_has_left.sql`;
 `test/widget/agent_today_short_list_test.dart` (qué queda a la vista y lo recién resuelto),
 `agent_today_statement_list_test.dart` (lo que espera la cartola), `agent_today_sheet_test.dart`,
 `agent_today_job_test.dart`, `agent_today_buy_test.dart`, `agent_today_transfer_test.dart`,

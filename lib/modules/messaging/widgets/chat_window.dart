@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/device_identity.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/row_search.dart';
 import 'counterparty_avatar_image.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -17,6 +19,9 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../ai_assistant/models/ai_assistant_reference.dart';
+import '../../ai_assistant/services/ai_assistant_reference_picker.dart';
+import '../../ai_assistant/utils/cited_records.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/chat_review_service.dart';
@@ -65,6 +70,8 @@ import 'purchase_document_preview_dialog.dart';
 import '../providers/chat_provider.dart';
 import '../utils/message_parser.dart';
 import '../utils/message_side.dart';
+import '../utils/team_asks.dart';
+import '../utils/team_wants.dart';
 import '../utils/conversation_channel_presentation.dart';
 import '../utils/conversation_quote_route.dart';
 import 'assign_context_dialog.dart';
@@ -87,6 +94,9 @@ import '../models/conversation_context_hint.dart';
 import '../services/conversation_job_events.dart';
 import '../services/conversation_jobs_controller.dart';
 import '../services/conversation_jobs_service.dart';
+import '../services/team_cards.dart';
+import '../services/team_chats.dart';
+import '../services/team_desk.dart';
 import '../services/team_people.dart';
 import 'conversation_job_actions.dart';
 import 'conversation_job_event_line.dart';
@@ -94,7 +104,10 @@ import 'conversation_job_strip.dart';
 import 'supplier_advances_strip.dart';
 import 'supplier_dues_strip.dart';
 import 'supplier_quote_strip.dart';
+import 'team_about_card.dart';
+import 'team_chat_parts.dart';
 import 'team_face.dart';
+import 'team_need.dart';
 import 'team_ring_line.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
@@ -544,6 +557,231 @@ class _ChatWindowState extends State<ChatWindow> {
 
   final TextEditingController _messageController = TextEditingController();
   MessageReply? _replyToMessage;
+
+  // --- El chat directo con un compañero, con `team_chat_mode` encendido -----
+
+  VoidCallback? _stopWatchingTeam;
+
+  /// Lo que la persona decidió para lo que está escribiendo. Nulo: lo dice el
+  /// texto ([teamAsks]).
+  bool? _waitsChosen;
+
+  /// La pregunta que la caja está contestando sin que nadie la eligiera.
+  String? _quotedQuestion;
+
+  /// De qué se está hablando: se elige con «#», como en el asistente.
+  AIAssistantReference? _about;
+  AIAssistantReferencePicker? _aboutPicker;
+
+  /// El «#» cuya lista se cerró: ése quedó escrito como está.
+  int? _dismissedAbout;
+
+  /// Las que soltó con la ✕, y las que acaba de contestar.
+  final Set<String> _releasedQuestions = {};
+  final Set<String> _answeredQuestions = {};
+
+  /// A la que ya se le mandó «Lo reviso»: hasta que la base lo diga, otro toque
+  /// sería otro mensaje.
+  String? _quickAnswered;
+
+  /// La otra persona, si es un chat directo del equipo.
+  String? get _teammate => TeamChats.shared.on
+      ? TeamPeople.shared.mateOf(widget.conversation)
+      : null;
+
+  TeamChatState? get _teamChat => _teammate == null
+      ? null
+      : TeamChats.shared.of(widget.conversation.id) ?? const TeamChatState();
+
+  /// En este computador está la cuenta de alguien que ya salió: lo suyo no se
+  /// muestra ni cuenta como visto.
+  bool get _teamCovered => _teammate != null && TeamDesk.shared.away;
+
+  void _syncTeamChat() {
+    _stopWatchingTeam?.call();
+    _stopWatchingTeam = null;
+    _releasedQuestions.clear();
+    _answeredQuestions.clear();
+    _quotedQuestion = null;
+    _quickAnswered = null;
+    _waitsChosen = null;
+    _about = null;
+    _aboutPicker?.close();
+    _watchTeamChat();
+  }
+
+  /// Abre, actualiza o cierra la lista de lo que se puede citar, según dónde
+  /// está el cursor.
+  void _searchAbout() {
+    final open = openCitationIn(_messageController.value);
+    if (open == null || open.start == _dismissedAbout) {
+      if (open == null) _dismissedAbout = null;
+      _aboutPicker?.close();
+      return;
+    }
+    _dismissedAbout = null;
+    if (_aboutPicker == null) {
+      // La lista entra en la caja la primera vez que se cita.
+      setState(() => _aboutPicker = AIAssistantReferencePicker(
+            search: TeamCards.shared.findAny,
+          )..onPick = _pickAbout);
+    }
+    _aboutPicker!.show(
+      open.query,
+      open: _workspaces?.openRecords ?? const [],
+      before: open.before,
+    );
+  }
+
+  /// Fuera de la app de trabajo (una prueba, una vista suelta) no hay páginas.
+  WorkspaceManager? get _workspaces {
+    try {
+      return context.read<WorkspaceManager>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  void _dismissAboutList() {
+    _dismissedAbout = openCitationIn(_messageController.value)?.start;
+    _aboutPicker?.close();
+  }
+
+  /// Lo elegido sale del texto y queda sobre la caja, con su cara.
+  void _pickAbout(AIAssistantReferenceOption option) {
+    final open = openCitationIn(_messageController.value);
+    _aboutPicker?.close();
+    if (open != null) {
+      final text = _messageController.text;
+      final before = text.substring(0, open.start).trimRight();
+      final after =
+          text.substring(_messageController.selection.baseOffset).trimLeft();
+      _messageController.value = TextEditingValue(
+        text: [before, after].where((part) => part.isNotEmpty).join(' '),
+        selection: TextSelection.collapsed(offset: before.length),
+      );
+    }
+    setState(() => _about = option.reference);
+    _restoreComposerFocus();
+  }
+
+  /// Desde «Agregar al mensaje»: escribe el «#» y muestra lo reciente.
+  void _startCitation() {
+    _removeComposerMenuOverlay(notify: true);
+    final text = _messageController.text;
+    final at = _messageController.selection.isValid
+        ? _messageController.selection.end
+        : text.length;
+    final mark = at > 0 && text[at - 1].trim().isNotEmpty ? ' #' : '#';
+    _dismissedAbout = null;
+    _messageController.value = TextEditingValue(
+      text: text.replaceRange(at, at, mark),
+      selection: TextSelection.collapsed(offset: at + mark.length),
+    );
+    _restoreComposerFocus();
+  }
+
+  /// Lo que viaja en el mensaje: qué es, cuál y cómo se nombra.
+  Map<String, Object?>? get _aboutMetadata {
+    final about = _about;
+    if (about == null) return null;
+    return {
+      ...about.toWireJson(),
+      'label': TeamCards.shared.of(about)?.title ?? about.label,
+    };
+  }
+
+  void _watchTeamChat() {
+    if (_stopWatchingTeam != null || _teammate == null) return;
+    _stopWatchingTeam = TeamChats.shared.watch(widget.conversation.id);
+    unawaited(TeamDesk.shared.refresh());
+  }
+
+  void _onTeamChanged() {
+    if (!mounted) return;
+    _watchTeamChat();
+    setState(_quoteWhatWaits);
+  }
+
+  /// La caja viene contestando la más antigua de las que esperan a esta
+  /// persona.
+  void _quoteWhatWaits() {
+    final chat = _teamChat;
+    if (chat == null) return;
+    final quoted = _quotedQuestion;
+    if (quoted != null && !(chat.question(quoted)?.open ?? false)) {
+      if (_replyToMessage?.messageId == quoted) _replyToMessage = null;
+      _quotedQuestion = null;
+    }
+    // «¿Cuál?» o «Lo reviso» no la contestaron: sigue esperando.
+    _answeredQuestions.removeWhere((id) => chat.question(id)?.onItAt != null);
+    if (_replyToMessage != null || _isSendingMessage) return;
+    final mate = _teammate;
+    for (final question in chat.asksMe) {
+      if (_releasedQuestions.contains(question.id) ||
+          _answeredQuestions.contains(question.id)) {
+        continue;
+      }
+      _quotedQuestion = question.id;
+      _replyToMessage = MessageReply(
+        conversationId: widget.conversation.id,
+        messageId: question.id,
+        content: question.words,
+        senderId: mate,
+        senderName: TeamPeople.shared.of(mate)?.name,
+      );
+      return;
+    }
+  }
+
+  /// La cita se ve si no es lo último que se escribió: ahí ya está a la vista.
+  bool _showsComposerQuote(MessageReply reply) {
+    if (reply.messageId != _quotedQuestion || _quotedQuestion == null) {
+      return true;
+    }
+    final messages = _chatProvider?.messagesForConversation(
+          widget.conversation.id,
+        ) ??
+        const <Message>[];
+    return messages.isEmpty || messages.last.id != reply.messageId;
+  }
+
+  bool get _waitsForReply => _waitsChosen ?? teamAsks(_messageController.text);
+
+  /// Salió una respuesta: mientras la base no diga otra cosa, esa pregunta no
+  /// vuelve a la caja.
+  void _noteAnswered(MessageReply? reply) {
+    if (reply?.messageId case final id?) _answeredQuestions.add(id);
+    _quotedQuestion = null;
+    _waitsChosen = null;
+  }
+
+  Future<void> _sendTeamQuick(String text) async {
+    final reply = _replyToMessage;
+    if (reply == null || _quickAnswered == reply.messageId) return;
+    final chatId = widget.conversation.id;
+    setState(() => _quickAnswered = reply.messageId);
+    try {
+      await context.read<ChatProvider>().sendMessage(
+        text,
+        conversationId: chatId,
+        metadata: {
+          'reply_to': reply.toJson(),
+          'team_quick': 'on_it',
+          'awaits_reply': false,
+        },
+      );
+      TeamChats.shared.changed(chatId);
+    } catch (error) {
+      debugPrint('Quick reply not sent: ${error.runtimeType}');
+      if (!mounted) return;
+      if (_quickAnswered == reply.messageId) {
+        setState(() => _quickAnswered = null);
+      }
+      _showErrorSnackBar(context, 'No se pudo enviar «$text».');
+    }
+  }
+
   final ScrollController _scrollController = ScrollController();
   final ScrollController _threadScrollController = ScrollController();
   final ScrollController _emojiScrollController = ScrollController();
@@ -1259,6 +1497,7 @@ class _ChatWindowState extends State<ChatWindow> {
       _applyPendingDraft();
       _syncChatReviewNotes();
       _syncConversationJobs();
+      _syncTeamChat();
     } else if (oldWidget.initialThreadRootMessageId !=
         widget.initialThreadRootMessageId) {
       _activeThreadRootMessageId =
@@ -1286,6 +1525,10 @@ class _ChatWindowState extends State<ChatWindow> {
     _syncConversationJobs();
     JobNextStepService.shared.addListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
+    TeamChats.shared.addListener(_onTeamChanged);
+    TeamPeople.shared.addListener(_onTeamChanged);
+    TeamDesk.shared.addListener(_onTeamChanged);
+    _syncTeamChat();
   }
 
   ChatReviewNotesController? _chatReviewNotes;
@@ -1690,6 +1933,11 @@ class _ChatWindowState extends State<ChatWindow> {
       ..dispose();
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
+    TeamChats.shared.removeListener(_onTeamChanged);
+    TeamPeople.shared.removeListener(_onTeamChanged);
+    TeamDesk.shared.removeListener(_onTeamChanged);
+    _stopWatchingTeam?.call();
+    _aboutPicker?.dispose();
     _composerFocusTimer?.cancel();
     _saveComposerDraft(widget.conversation.id);
     _saveAttachmentDraft(widget.conversation.id);
@@ -1724,6 +1972,11 @@ class _ChatWindowState extends State<ChatWindow> {
 
     if (_focusNode.hasFocus && selection.isValid) {
       _lastComposerSelection = selection;
+    }
+
+    if (_teammate != null) {
+      _searchAbout();
+      return;
     }
 
     if (selection.baseOffset < 0) return;
@@ -2282,7 +2535,8 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
 
       final provider = context.read<ChatProvider>();
-      final visible = _isConversationHostVisible(context, listen: false);
+      final visible =
+          _isConversationHostVisible(context, listen: false) && !_teamCovered;
       provider.updateConversationView(
         owner: _conversationViewOwner,
         conversationId: widget.conversation.id,
@@ -2350,11 +2604,8 @@ class _ChatWindowState extends State<ChatWindow> {
     DateTime? previousDay;
 
     for (final message in messages) {
-      final day = DateTime(
-        message.createdAt.year,
-        message.createdAt.month,
-        message.createdAt.day,
-      );
+      final at = shopTime(message.createdAt);
+      final day = DateTime(at.year, at.month, at.day);
       if (previousDay == null || day != previousDay) {
         items.add(_TimelineDaySeparator(day));
         previousDay = day;
@@ -2489,7 +2740,11 @@ class _ChatWindowState extends State<ChatWindow> {
     _chatProvider?.saveComposerDraft(
         conversationId,
         ChatComposerDraft(
-            text: _messageController.text, reply: _replyToMessage),
+            text: _messageController.text,
+            reply: _quotedQuestion != null &&
+                    _replyToMessage?.messageId == _quotedQuestion
+                ? null
+                : _replyToMessage),
         session: _composerSession!);
   }
 
@@ -2537,9 +2792,14 @@ class _ChatWindowState extends State<ChatWindow> {
       key: composing ? const ValueKey('chat-reply-preview') : null,
       author: composing ? 'Responder a $author' : author,
       preview: reply.preview,
+      wide: composing && _teamChat != null,
       onCancel: composing
           ? () {
-              setState(() => _replyToMessage = null);
+              setState(() {
+                if (reply.messageId case final id?) _releasedQuestions.add(id);
+                _quotedQuestion = null;
+                _replyToMessage = null;
+              });
               _saveComposerDraft(widget.conversation.id);
             }
           : null,
@@ -2580,7 +2840,10 @@ class _ChatWindowState extends State<ChatWindow> {
     final reply = _replyToMessage;
     final pendingText = text;
     final threadRootMessageId = _activeThreadRootMessageId;
+    final toTeammate = _teammate != null && threadRootMessageId == null;
     final messageMetadata = <String, dynamic>{
+      if (toTeammate) 'awaits_reply': _waitsForReply,
+      if (toTeammate && _about != null) 'about': _aboutMetadata,
       ...?metadata,
       if (reply != null) 'reply_to': reply.toJson(),
       if (threadRootMessageId != null)
@@ -2628,7 +2891,10 @@ class _ChatWindowState extends State<ChatWindow> {
       }
     }
 
+    final about = _about;
     _replyToMessage = null;
+    _about = null;
+    _noteAnswered(reply);
     _messageController.clear();
     _restoreComposerFocus();
     setState(() {
@@ -2650,6 +2916,7 @@ class _ChatWindowState extends State<ChatWindow> {
         if (threadRootMessageId != null && _alsoSendThreadReplyToChannel) {
           setState(() => _alsoSendThreadReplyToChannel = false);
         }
+        if (toTeammate) TeamChats.shared.changed(conversationId);
         return;
       }
 
@@ -2753,6 +3020,8 @@ class _ChatWindowState extends State<ChatWindow> {
       ));
       return;
     } catch (e) {
+      _answeredQuestions.remove(reply?.messageId);
+      if (widget.conversation.id == conversationId) _about ??= about;
       _restoreFailedDraft(
           chatProvider, conversationId, pendingText, reply, composerSession);
       if (!mounted || widget.conversation.id != conversationId) return;
@@ -3199,12 +3468,23 @@ class _ChatWindowState extends State<ChatWindow> {
     );
   }
 
+  /// En el navegador, sólo el de un teléfono abre la cámara.
+  static bool get _hasCamera => !kIsWeb || DeviceIdentity.isPhone;
+
+  /// En la web no hay otro hilo: achicar una foto entera de un iPhone para que
+  /// quepa en WhatsApp congelaba la página varios segundos. La achica el
+  /// navegador al elegirla; una captura de pantalla pasa como está.
+  static double? get _browserPhotoSide =>
+      DeviceIdentity.isPhoneBrowser ? 2800 : null;
+  static int? get _browserPhotoQuality =>
+      DeviceIdentity.isPhoneBrowser ? 88 : null;
+
   void _showAttachmentOptions({GlobalKey? anchorKey}) {
     _toggleComposerMenu(
       name: 'attachments',
       anchorKey: anchorKey ?? _composerActionsButtonKey,
       width: 330,
-      estimatedHeight: kIsWeb ? 210 : 260,
+      estimatedHeight: _hasCamera ? 260 : 210,
       panelBuilder: (overlayContext) => _buildComposerPopoverPanel(
         context: overlayContext,
         icon: Icons.attach_file,
@@ -3221,7 +3501,7 @@ class _ChatWindowState extends State<ChatWindow> {
               _pickAndSendFile('gallery');
             },
           ),
-          if (!kIsWeb)
+          if (_hasCamera)
             _buildComposerPopoverAction(
               icon: Icons.camera_alt_outlined,
               color: const Color(0xFF059669),
@@ -3292,6 +3572,9 @@ class _ChatWindowState extends State<ChatWindow> {
         final picker = ImagePicker();
         final XFile? pickedFile = await picker.pickImage(
           source: ImageSource.camera,
+          maxWidth: _browserPhotoSide,
+          maxHeight: _browserPhotoSide,
+          imageQuality: _browserPhotoQuality,
         );
         if (pickedFile == null ||
             !_isCurrentComposer(conversationId, session)) {
@@ -3300,7 +3583,11 @@ class _ChatWindowState extends State<ChatWindow> {
         await _queueXFiles([pickedFile]);
       } else if (choice == 'gallery') {
         final picker = ImagePicker();
-        final pickedFiles = await picker.pickMultiImage();
+        final pickedFiles = await picker.pickMultiImage(
+          maxWidth: _browserPhotoSide,
+          maxHeight: _browserPhotoSide,
+          imageQuality: _browserPhotoQuality,
+        );
         if (pickedFiles.isEmpty ||
             !_isCurrentComposer(conversationId, session)) {
           return;
@@ -3721,6 +4008,12 @@ class _ChatWindowState extends State<ChatWindow> {
     _restoreComposerFocus();
   }
 
+  /// Enter. Con la lista de lo citado abierta elige la marcada; si no, envía.
+  void _submitComposer() {
+    if (_aboutPicker?.submit() ?? false) return _restoreComposerFocus();
+    unawaited(_sendComposer());
+  }
+
   Future<void> _sendComposer() async {
     if (_hasBlockingOutcomeUnknownAttachment) {
       _showPendingAttachmentMutationBlocked();
@@ -3897,6 +4190,10 @@ class _ChatWindowState extends State<ChatWindow> {
       );
     }
 
+    // Sin una decisión de la persona, la base mira el texto o lo que dice la
+    // nota de voz.
+    final waits = _teammate == null ? null : _waitsChosen;
+    final about = _teammate == null ? null : _aboutMetadata;
     final chatProvider = context.read<ChatProvider>();
     final composerSession = chatProvider.composerSession;
     final purchaseService = attachments.any((a) => a.purchaseInvoiceId != null)
@@ -3912,6 +4209,8 @@ class _ChatWindowState extends State<ChatWindow> {
       _pendingAttachments.clear();
       if (!keepsComposer) {
         _replyToMessage = null;
+        _about = null;
+        _noteAnswered(reply);
         _messageController.clear();
       }
     });
@@ -3925,6 +4224,7 @@ class _ChatWindowState extends State<ChatWindow> {
         chatProvider,
         attachment,
         caption: captionFor(i),
+        about: i == firstFreeIndex ? about : null,
       );
       if (optimisticId != null) optimisticIds[attachment.id] = optimisticId;
     }
@@ -3961,6 +4261,8 @@ class _ChatWindowState extends State<ChatWindow> {
         durationSeconds: attachment.durationSeconds,
         reply: attachment.reply,
         documentTemplateGreetingName: attachment.documentTemplateGreetingName,
+        waits: i == firstFreeIndex ? waits : null,
+        about: i == firstFreeIndex ? about : null,
       );
       switch (result.outcome) {
         case AttachmentDispatchOutcome.confirmed:
@@ -4088,6 +4390,7 @@ class _ChatWindowState extends State<ChatWindow> {
     ChatProvider chatProvider,
     PendingChatAttachment attachment, {
     String? caption,
+    Map<String, Object?>? about,
   }) {
     if (attachment.outcomeUnknown) return null;
     final MessagingAttachmentValidation validation;
@@ -4128,6 +4431,7 @@ class _ChatWindowState extends State<ChatWindow> {
         metadata: {
           'pending': true,
           if (attachment.reply != null) 'reply_to': attachment.reply!.toJson(),
+          if (about != null) 'about': about,
           'client_message_id': optimisticId,
           'local_media_key': attachment.id,
           'filename': attachment.fileName,
@@ -4178,6 +4482,8 @@ class _ChatWindowState extends State<ChatWindow> {
     Conversation? destination,
     bool Function()? forwardLease,
     String? documentTemplateGreetingName,
+    bool? waits,
+    Map<String, Object?>? about,
   }) async {
     if (!mounted || bytes.isEmpty) {
       return const AttachmentDispatchResult.rejected();
@@ -4390,7 +4696,7 @@ class _ChatWindowState extends State<ChatWindow> {
     }
 
     try {
-      await _messagingAttachmentService.publish(
+      final published = await _messagingAttachmentService.publish(
         reservation: reservation,
         caption: cleanCaption,
         threadRootMessageId: threadRootMessageId,
@@ -4403,6 +4709,13 @@ class _ChatWindowState extends State<ChatWindow> {
           'pending': false,
           'server_ack_durable': true,
         });
+      }
+      if (about != null) {
+        unawaited(TeamChats.shared.tellAbout(published.messageId, about));
+      }
+      if (waits != null) {
+        unawaited(TeamChats.shared
+            .act(conversationId, published.messageId, waits ? 'ask' : 'drop'));
       }
       return const AttachmentDispatchResult.confirmed();
     } on MessagingAttachmentPublishOutcomeUnknown {
@@ -4802,7 +5115,9 @@ class _ChatWindowState extends State<ChatWindow> {
         _buildMessageBubble(context, message, channelMessages),
         ..._buildChatReviewNotes(message),
         ..._buildConversationJobEventLines(message, channelMessages),
-        if (canOpenThread || replyCount > 0)
+        if ((canOpenThread && _teamChat == null) ||
+            replyCount > 0 ||
+            message.isThreadReply)
           Padding(
             padding: const EdgeInsets.only(left: 38, bottom: 4),
             child: Align(
@@ -5100,7 +5415,9 @@ class _ChatWindowState extends State<ChatWindow> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final chatProvider = context.watch<ChatProvider>();
-    final hostVisible = _isConversationHostVisible(context);
+    // Tapado no se ve: tampoco cuenta como leído.
+    final covered = _teamCovered;
+    final hostVisible = _isConversationHostVisible(context) && !covered;
     _reportConversationHostVisibility(chatProvider, hostVisible);
     if (hostVisible &&
         chatProvider.hasOfferedComposerAttachments(widget.conversation.id)) {
@@ -5196,7 +5513,9 @@ class _ChatWindowState extends State<ChatWindow> {
               streamError,
             ),
 
-          if (_showChatInfoPanel)
+          if (covered)
+            const Expanded(child: TeamCover())
+          else if (_showChatInfoPanel)
             Expanded(
               child: _buildChatInfoPanel(context, chatProvider, messages),
             )
@@ -5497,7 +5816,8 @@ class _ChatWindowState extends State<ChatWindow> {
     final hasContext = conversation.hasAnyContext;
     final hasSupportedContextPanel = conversation.hasSupportedContextPanel;
     final contextType = conversation.effectiveContextType;
-    final title = chatProvider.getChatTitle(conversation);
+    final teamName = TeamPeople.shared.of(_teammate)?.name;
+    final title = teamName ?? chatProvider.getChatTitle(conversation);
     final subtitle = _buildConversationSubtitle(conversation);
     final jobContextColor = _headerJobContextColor(conversation);
     final hasJobContext = conversation.effectiveContextType == 'job' &&
@@ -5530,7 +5850,11 @@ class _ChatWindowState extends State<ChatWindow> {
                     children: [
                       TeamFaceOr(
                         userId: teammate,
-                        size: widget.compact ? 34 : 40,
+                        size: teamName != null
+                            ? 42
+                            : widget.compact
+                                ? 34
+                                : 40,
                         otherwise: _ConversationHeaderAvatar(
                           conversation: conversation,
                           compact: widget.compact,
@@ -5547,6 +5871,7 @@ class _ChatWindowState extends State<ChatWindow> {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurface,
+                                fontSize: teamName == null ? null : 17,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -5580,15 +5905,16 @@ class _ChatWindowState extends State<ChatWindow> {
                         ),
                       ),
                       SizedBox(width: widget.compact ? 4 : 8),
-                      Icon(
-                        _showChatInfoPanel
-                            ? Icons.keyboard_arrow_up
-                            : Icons.info_outline,
-                        size: 18,
-                        color: _showChatInfoPanel
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
-                      ),
+                      if (teamName == null || _showChatInfoPanel)
+                        Icon(
+                          _showChatInfoPanel
+                              ? Icons.keyboard_arrow_up
+                              : Icons.info_outline,
+                          size: 18,
+                          color: _showChatInfoPanel
+                              ? colorScheme.primary
+                              : colorScheme.onSurfaceVariant,
+                        ),
                     ],
                   ),
                 ),
@@ -5637,7 +5963,10 @@ class _ChatWindowState extends State<ChatWindow> {
                     controller.isOpen ? controller.close() : controller.open(),
               ),
             ),
-          if (!widget.compact && !conversation.isSupplierConversation)
+          // Con un compañero se habla de todo: el chat no es de un trabajo.
+          if (!widget.compact &&
+              !conversation.isSupplierConversation &&
+              (teamName == null || hasContext))
             if (!conversation.isTaskThread)
               IconButton(
                 icon: Icon(
@@ -5690,6 +6019,7 @@ class _ChatWindowState extends State<ChatWindow> {
                   const PopupMenuItem(
                       value: 'context', child: Text('Mostrar detalles')),
                 if (conversationJob == null &&
+                    (teamName == null || hasContext) &&
                     !conversation.isSupplierConversation &&
                     !conversation.isTaskThread)
                   PopupMenuItem(
@@ -8343,13 +8673,33 @@ class _ChatWindowState extends State<ChatWindow> {
   Widget _buildTimelineDaySeparator(BuildContext context, DateTime day) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final now = DateTime.now();
+    final now = shopTime(DateTime.now());
     final today = DateTime(now.year, now.month, now.day);
     final label = day == today
         ? 'Hoy'
         : day == today.subtract(const Duration(days: 1))
             ? 'Ayer'
             : DateFormat('dd/MM/yyyy').format(day);
+
+    if (_teamChat != null) {
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -8430,7 +8780,7 @@ class _ChatWindowState extends State<ChatWindow> {
       );
     }
 
-    if (!hasMessages) return const SizedBox.shrink();
+    if (!hasMessages || _teamChat != null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Text(
@@ -11388,11 +11738,22 @@ class _ChatWindowState extends State<ChatWindow> {
     final colorScheme = theme.colorScheme;
     final hasBlockingOutcomeUnknownAttachment =
         _hasBlockingOutcomeUnknownAttachment;
+    // Con un compañero la caja es una píldora y los botones son redondos.
+    final team = _teamChat != null;
+    final fieldRadius = BorderRadius.circular(team ? 25 : 8);
+    final OutlinedBorder buttonShape = team
+        ? const CircleBorder()
+        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_replyToMessage != null)
-          _buildMessageQuote(_replyToMessage!, composing: true),
+        if (_replyToMessage case final reply?
+            when _showsComposerQuote(reply)) ...[
+          _buildMessageQuote(reply, composing: true),
+          if (team) const SizedBox(height: 8),
+        ],
+        if (team) ..._buildTeamAbout(),
+        if (team) _buildTeamBar(),
         if (_isWhatsAppConversation) ...[
           _buildWhatsAppServiceWindowGauge(context),
           const SizedBox(height: 8),
@@ -11440,6 +11801,7 @@ class _ChatWindowState extends State<ChatWindow> {
                     backgroundColor: colorScheme.surfaceContainerHighest,
                     // F-06: every composer action retains a 48 px touch target.
                     minimumSize: const Size.square(kMinInteractiveDimension),
+                    shape: team ? const CircleBorder() : null,
                   ),
                   icon: AnimatedRotation(
                     turns: _activeComposerMenuName == 'composer_actions' ||
@@ -11455,13 +11817,7 @@ class _ChatWindowState extends State<ChatWindow> {
               Expanded(
                 child: CompositedTransformTarget(
                   link: _layerLink,
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.enter): () =>
-                          unawaited(_sendComposer()),
-                      const SingleActivator(LogicalKeyboardKey.numpadEnter):
-                          () => unawaited(_sendComposer()),
-                    },
+                  child: _composerShortcuts(
                     child: TextField(
                       key: const ValueKey<String>('chat-message-composer'),
                       controller: _messageController,
@@ -11485,29 +11841,34 @@ class _ChatWindowState extends State<ChatWindow> {
                                     ? 'Mensaje'
                                     : 'Escribe un mensaje... (# para ref)',
                         filled: true,
-                        fillColor: colorScheme.surfaceContainerLowest,
+                        fillColor: team
+                            ? colorScheme.surfaceContainerHigh
+                            : colorScheme.surfaceContainerLowest,
+                        suffixIcon: team ? _buildTeamWaitsButton() : null,
                         // El texto de ayuda NO envuelve. En un teléfono angosto
                         // «Escribe un mensaje... (# para ref)» se partía en dos
                         // líneas y el campo vacío medía 66 px contra 44 de los
                         // botones: por eso se veía descuadrado. El campo sigue
                         // creciendo con texto real, hasta cinco líneas.
                         hintMaxLines: 1,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: team ? 18 : 14,
                           vertical: 12,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              BorderSide(color: colorScheme.outlineVariant),
+                          borderRadius: fieldRadius,
+                          borderSide: team
+                              ? BorderSide.none
+                              : BorderSide(color: colorScheme.outlineVariant),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              BorderSide(color: colorScheme.outlineVariant),
+                          borderRadius: fieldRadius,
+                          borderSide: team
+                              ? BorderSide.none
+                              : BorderSide(color: colorScheme.outlineVariant),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: fieldRadius,
                           borderSide: BorderSide(
                             color: colorScheme.primary,
                             width: 1.5,
@@ -11539,9 +11900,7 @@ class _ChatWindowState extends State<ChatWindow> {
                             maximumSize:
                                 const Size.square(kMinInteractiveDimension),
                             padding: EdgeInsets.zero,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                            shape: buttonShape,
                           ),
                           onPressed: hasBlockingOutcomeUnknownAttachment ||
                                   !composerEnabled
@@ -11564,9 +11923,7 @@ class _ChatWindowState extends State<ChatWindow> {
                           maximumSize:
                               const Size.square(kMinInteractiveDimension),
                           padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                          shape: buttonShape,
                         ),
                         onPressed: _isSendingPendingAttachments ||
                                 hasBlockingOutcomeUnknownAttachment ||
@@ -11590,6 +11947,123 @@ class _ChatWindowState extends State<ChatWindow> {
       ],
     );
   }
+
+  Widget _composerShortcuts({required Widget child}) {
+    final picker = _aboutPicker;
+    Widget keys(bool listed) => CallbackShortcuts(
+          bindings: {
+            if (listed && picker != null) ...{
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  picker.move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  picker.move(-1),
+              const SingleActivator(LogicalKeyboardKey.escape):
+                  _dismissAboutList,
+            },
+            const SingleActivator(LogicalKeyboardKey.enter): _submitComposer,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                _submitComposer,
+          },
+          child: child,
+        );
+    // Con lista o sin ella, lo mismo alrededor del campo: si cambia, el campo
+    // nace de nuevo, y se perdía lo escrito después del «#». En un iPhone,
+    // además, se cerraba el teclado.
+    return ListenableBuilder(
+      listenable: Listenable.merge([picker]),
+      builder: (context, _) => keys(picker?.isVisible ?? false),
+    );
+  }
+
+  /// La lista que se abre con «#» y, elegido, de qué se habla.
+  List<Widget> _buildTeamAbout() => [
+        if (_aboutPicker case final picker?)
+          TeamAboutList(
+            picker: picker,
+            touch: widget.compact,
+            onPick: _pickAbout,
+          ),
+        if (_about case final about?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TeamAboutCard(
+              about: about,
+              onRemove: () => setState(() => _about = null),
+            ),
+          ),
+      ];
+
+  /// Sobre la caja, con un compañero: «Lo reviso» si alguien espera respuesta,
+  /// y «Espera respuesta» si lo que sale la espera.
+  Widget _buildTeamBar() {
+    // Citado otro mensaje, lo que se conteste es para ése.
+    final asked = _teamChat?.question(_quotedQuestion ?? '');
+    final quick = asked != null &&
+        asked.onItAt == null &&
+        asked.id == _replyToMessage?.messageId &&
+        asked.id != _quickAnswered;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _messageController,
+      builder: (context, _, __) {
+        final waits = _waitsForReply;
+        return AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          alignment: Alignment.bottomLeft,
+          child: !quick && !waits
+              ? const SizedBox(width: double.infinity)
+              : Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (quick)
+                        TeamQuickReplies(
+                          onSend: _isSendingMessage
+                              ? null
+                              : (text) => unawaited(_sendTeamQuick(text)),
+                        ),
+                      if (waits)
+                        TeamWaitsSwitch(
+                          onChanged: (on) => setState(() => _waitsChosen = on),
+                        ),
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  /// Dentro de la caja: que el mensaje espere respuesta aunque no pregunte.
+  /// Puesto, lo dice la etiqueta de arriba y ahí mismo se saca.
+  Widget _buildTeamWaitsButton() => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _messageController,
+        builder: (context, _, __) {
+          final waits = _waitsForReply;
+          return IconButton(
+            key: const ValueKey('team-waits-button'),
+            tooltip: waits ? 'No espera respuesta' : 'Espera respuesta',
+            isSelected: waits,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              shape: const CircleBorder(),
+            ),
+            onPressed: () => setState(() => _waitsChosen = !waits),
+            icon: Icon(
+              Icons.schedule_rounded,
+              size: 21,
+              color: waits
+                  ? VinabikeThemeRoles.of(context).warning.accent
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          );
+        },
+      );
 
   void _showComposerActionsMenu(
     BuildContext parentContext, {
@@ -11632,6 +12106,14 @@ class _ChatWindowState extends State<ChatWindow> {
                 supplierId: purchaseSupplierId,
                 anchorKey: _composerActionsButtonKey,
               ),
+            ),
+          if (_teammate != null)
+            _buildComposerPopoverAction(
+              icon: Icons.pedal_bike_outlined,
+              color: const Color(0xFF0F766E),
+              title: 'Trabajo, bici o producto',
+              subtitle: 'También con #',
+              onTap: _startCitation,
             ),
           _buildComposerPopoverAction(
             icon: Icons.emoji_emotions_outlined,
@@ -12796,19 +13278,24 @@ class _ChatWindowState extends State<ChatWindow> {
     final onBubble = isMe
         ? roles?.onSelectionContainer ?? theme.colorScheme.onPrimaryContainer
         : theme.colorScheme.onSurface;
+    final textStyle = TextStyle(
+      color: onBubble,
+      fontSize: _teamChat == null
+          ? 14
+          : widget.compact
+              ? 16
+              : 15,
+      height: _teamChat == null ? null : 1.3,
+    );
     if (preview == null) {
       return ParsedMessageText(
         text: message.content,
         isMe: isMe,
         onReferenceTap: widget.onReferenceTap,
-        style: TextStyle(
-          color: onBubble,
-          fontSize: 14,
-        ),
+        style: textStyle,
       );
     }
 
-    final textStyle = TextStyle(color: onBubble, fontSize: 14);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -13279,11 +13766,67 @@ class _ChatWindowState extends State<ChatWindow> {
     }
   }
 
+  static bool _isJustAbove(
+    MessageReply quote,
+    Message message,
+    List<Message> messages,
+  ) {
+    final index = messages.indexWhere((one) => one.id == message.id);
+    return index > 0 && messages[index - 1].id == quote.messageId;
+  }
+
+  /// Con un compañero, lo mío va sobre el color de la marca: su tinta y la de
+  /// lo que lleva dentro (un archivo, una hora) salen del mismo tema.
+  ThemeData _onBrand(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final ink = scheme.onPrimary;
+    return theme.copyWith(
+      colorScheme: scheme.copyWith(
+        primary: ink,
+        onSurface: ink,
+        onSurfaceVariant: ink.withValues(alpha: 0.82),
+      ),
+      extensions: [
+        ...theme.extensions.values.where((one) => one is! VinabikeThemeRoles),
+        VinabikeThemeRoles.of(context).copyWith(
+          selectionContainer: scheme.primary,
+          onSelectionContainer: ink,
+        ),
+      ],
+    );
+  }
+
   Widget _buildMessageBubble(
     BuildContext context,
     Message msg,
     List<Message> messages,
   ) {
+    final outside = context;
+    final team = _teamChat;
+    final bubble = _buildMessageBubbleRow(outside, msg, messages, team);
+    return team != null && msg.isMe
+        ? Theme(data: _onBrand(Theme.of(context)), child: bubble)
+        : bubble;
+  }
+
+  Widget _buildMessageBubbleRow(
+    BuildContext outside,
+    Message msg,
+    List<Message> messages,
+    TeamChatState? team,
+  ) {
+    // El menú, las reacciones y lo que va bajo la burbuja usan el tema de
+    // siempre.
+    Widget plain(Widget child) =>
+        team == null ? child : Theme(data: Theme.of(outside), child: child);
+    final foot = team == null
+        ? null
+        : plain(TeamMessageFoot(
+            messageId: msg.id,
+            mine: msg.isMe,
+            chat: team,
+            mate: TeamPeople.shared.of(_teammate),
+          ));
     return LayoutBuilder(
       builder: (context, constraints) {
         // A la derecha va todo lo que escribió Viñabike, no sólo lo mío.
@@ -13411,8 +13954,62 @@ class _ChatWindowState extends State<ChatWindow> {
               );
             }
 
+            if (team != null) {
+              final about = teamAboutOf(msg);
+              final loose = teamLooseAboutOf(msg);
+              final needs = team.needsOf(msg.id);
+              final wanted = needs.isEmpty ? _wantedPart(msg) : null;
+              if (about != null ||
+                  loose != null ||
+                  needs.isNotEmpty ||
+                  wanted != null) {
+                contentWidget = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (about != null) ...[
+                      plain(TeamAboutCard(
+                        about: about,
+                        sunken: !contentIsMe,
+                        onOpen: () => _workspaces?.openRecord(about),
+                      )),
+                      const SizedBox(height: 7),
+                    ],
+                    if (loose != null)
+                      Text(
+                        loose,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    contentWidget,
+                    for (final need in needs) ...[
+                      const SizedBox(height: 8),
+                      plain(TeamNeedRow(
+                        need: need,
+                        sunken: !contentIsMe,
+                        onOpen: () => openTeamNeed(
+                            context, widget.conversation.id, need, _workspaces),
+                      )),
+                    ],
+                    if (wanted != null) ...[
+                      const SizedBox(height: 8),
+                      plain(TeamNeedOffer(
+                        wanted: wanted,
+                        sunken: !contentIsMe,
+                        onTap: () => _noteNeed(msg),
+                      )),
+                    ],
+                  ],
+                );
+              }
+            }
+
             final quote = MessageReply.fromMetadata(msg, messages);
-            if (quote != null) {
+            // Lo que se contesta está justo arriba: citarlo sería repetirlo.
+            if (quote != null &&
+                (team == null || !_isJustAbove(quote, msg, messages))) {
               contentWidget = Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -13425,7 +14022,7 @@ class _ChatWindowState extends State<ChatWindow> {
             }
 
             // Timestamp
-            final timeStr = DateFormat('HH:mm').format(msg.createdAt);
+            final timeStr = DateFormat('HH:mm').format(shopTime(msg.createdAt));
 
             if (isThreadReply) {
               return _buildTaskThreadReply(
@@ -13454,31 +14051,47 @@ class _ChatWindowState extends State<ChatWindow> {
             final bubbleColor = isMe
                 ? roles?.selectionContainer ??
                     theme.colorScheme.primaryContainer
-                : theme.colorScheme.surfaceContainerHigh;
+                : team != null
+                    ? theme.colorScheme.surface
+                    : theme.colorScheme.surfaceContainerHigh;
             final onBubbleColor = isMe
                 ? roles?.onSelectionContainer ??
                     theme.colorScheme.onPrimaryContainer
                 : theme.colorScheme.onSurface;
             final bubbleDecoration = BoxDecoration(
               color: bubbleColor,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(grouping.withPrevious ? 5 : 12),
-                topRight: Radius.circular(grouping.withPrevious ? 5 : 12),
-                bottomLeft: Radius.circular(
-                  grouping.withNext
-                      ? 5
-                      : isMe
-                          ? 12
-                          : 2,
-                ),
-                bottomRight: Radius.circular(
-                  grouping.withNext
-                      ? 5
-                      : isMe
-                          ? 2
-                          : 12,
-                ),
-              ),
+              border: team != null && !isMe
+                  ? Border.all(color: theme.colorScheme.outlineVariant)
+                  : null,
+              borderRadius: team != null
+                  ? BorderRadius.circular(20).copyWith(
+                      topLeft: !isMe && grouping.withPrevious
+                          ? const Radius.circular(7)
+                          : null,
+                      topRight: isMe && grouping.withPrevious
+                          ? const Radius.circular(7)
+                          : null,
+                      bottomLeft: isMe ? null : const Radius.circular(7),
+                      bottomRight: isMe ? const Radius.circular(7) : null,
+                    )
+                  : BorderRadius.only(
+                      topLeft: Radius.circular(grouping.withPrevious ? 5 : 12),
+                      topRight: Radius.circular(grouping.withPrevious ? 5 : 12),
+                      bottomLeft: Radius.circular(
+                        grouping.withNext
+                            ? 5
+                            : isMe
+                                ? 12
+                                : 2,
+                      ),
+                      bottomRight: Radius.circular(
+                        grouping.withNext
+                            ? 5
+                            : isMe
+                                ? 2
+                                : 12,
+                      ),
+                    ),
               boxShadow: [
                 BoxShadow(
                   // La sombra sale del rol, no de negro fijo: sobre un lienzo
@@ -13532,7 +14145,7 @@ class _ChatWindowState extends State<ChatWindow> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Builder(
+                            plain(Builder(
                               builder: (bubbleContext) => ChatMessageBubble(
                                 key: ValueKey(
                                     'chat-bubble-${msg.id}-$_composerSession'),
@@ -13552,8 +14165,9 @@ class _ChatWindowState extends State<ChatWindow> {
                                   contextActions: true,
                                 ),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: team == null ? 10 : 14,
+                                      vertical: team == null ? 6 : 9),
                                   constraints: BoxConstraints(
                                     maxWidth: bubbleMaxWidth,
                                   ),
@@ -13563,7 +14177,8 @@ class _ChatWindowState extends State<ChatWindow> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       // Sender Name (Colored)
-                                      if (!grouping.withPrevious) ...[
+                                      if (!grouping.withPrevious &&
+                                          team == null) ...[
                                         Text(
                                           senderName,
                                           style: TextStyle(
@@ -13578,27 +14193,42 @@ class _ChatWindowState extends State<ChatWindow> {
                                       contentWidget,
 
                                       // Timestamp
-                                      Align(
-                                        alignment: Alignment.bottomRight,
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                              top: 4, left: 8),
+                                      if (team != null)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 3),
                                           child: Text(
                                             timeStr,
                                             style: TextStyle(
-                                              color: onBubbleColor.withValues(
-                                                  alpha: 0.65),
-                                              fontSize: 10,
+                                              color: theme
+                                                  .colorScheme.onSurfaceVariant,
+                                              fontSize: 11.5,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Align(
+                                          alignment: Alignment.bottomRight,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                                top: 4, left: 8),
+                                            child: Text(
+                                              timeStr,
+                                              style: TextStyle(
+                                                color: onBubbleColor.withValues(
+                                                    alpha: 0.65),
+                                                fontSize: 10,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),
                               ),
-                            ),
-                            _buildReactionStrip(context, msg, isMe: false),
+                            )),
+                            _buildReactionStrip(outside, msg, isMe: false),
+                            if (foot != null) foot,
                           ],
                         ),
                       ),
@@ -13626,7 +14256,7 @@ class _ChatWindowState extends State<ChatWindow> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Builder(
+                          plain(Builder(
                             builder: (bubbleContext) => ChatMessageBubble(
                               key: ValueKey(
                                   'chat-bubble-${msg.id}-$_composerSession'),
@@ -13646,8 +14276,9 @@ class _ChatWindowState extends State<ChatWindow> {
                                 contextActions: true,
                               ),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: team == null ? 10 : 14,
+                                    vertical: team == null ? 6 : 9),
                                 constraints: BoxConstraints(
                                   maxWidth: bubbleMaxWidth,
                                 ),
@@ -13699,13 +14330,19 @@ class _ChatWindowState extends State<ChatWindow> {
                                     ],
                                     contentWidget,
                                     const SizedBox(height: 4),
-                                    _buildOutgoingMessageFooter(msg, timeStr),
+                                    _buildOutgoingMessageFooter(
+                                      msg,
+                                      timeStr,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      size: team == null ? 10 : 11.5,
+                                    ),
                                   ],
                                 ),
                               ),
                             ),
-                          ),
-                          _buildReactionStrip(context, msg, isMe: true),
+                          )),
+                          _buildReactionStrip(outside, msg, isMe: true),
+                          if (foot != null) foot,
                         ],
                       ),
                     ),
@@ -14033,6 +14670,13 @@ class _ChatWindowState extends State<ChatWindow> {
       items: [
         if (contextActions && _canQuoteMessage(msg))
           const PopupMenuItem<String>(value: 'reply', child: Text('Responder')),
+        if (contextActions && _teamQuestionAction(msg) != null)
+          PopupMenuItem<String>(
+              value: 'team_question',
+              child: Text(_teamQuestionAction(msg)!.label)),
+        if (contextActions && _canNoteNeed(msg))
+          const PopupMenuItem<String>(
+              value: 'team_need', child: Text('Anotar por pedir')),
         if (contextActions)
           const PopupMenuItem<String>(
               value: 'select', child: Text('Seleccionar mensaje')),
@@ -14120,6 +14764,17 @@ class _ChatWindowState extends State<ChatWindow> {
       _selectReply(msg);
       return;
     }
+    if (selected == 'team_need') return _noteNeed(msg);
+    if (selected == 'team_question') {
+      final action = _teamQuestionAction(msg);
+      if (action == null) return;
+      final done = await TeamChats.shared
+          .act(widget.conversation.id, msg.id, action.name);
+      if (!done && mounted) {
+        _showErrorSnackBar(context, 'No se pudo cambiar.');
+      }
+      return;
+    }
     if (selected == 'copy') {
       await Clipboard.setData(
           ClipboardData(text: msg.transcript ?? msg.content));
@@ -14131,6 +14786,38 @@ class _ChatWindowState extends State<ChatWindow> {
       return;
     }
     await _toggleReaction(msg, selected);
+  }
+
+  /// Lo que ese mensaje dice que hay que pedir, si es de estos días.
+  TeamWanted? _wantedPart(Message msg) =>
+      DateTime.now().difference(msg.createdAt) > const Duration(days: 3)
+          ? null
+          : teamWantsPart(teamWordsOf(msg));
+
+  bool _canNoteNeed(Message msg) =>
+      _teamChat != null &&
+      _canQuoteMessage(msg) &&
+      teamWordsOf(msg).trim().isNotEmpty;
+
+  Future<void> _noteNeed(Message msg) => showTeamNeed(
+        context,
+        chatId: widget.conversation.id,
+        messageId: msg.id,
+        about: teamAboutOf(msg),
+        wanted: teamWantsPart(teamWordsOf(msg)),
+      );
+
+  /// Lo que se puede cambiar de un mensaje propio a un compañero.
+  ({String name, String label})? _teamQuestionAction(Message msg) {
+    final chat = _teamChat;
+    if (chat == null || !msg.isMe || !_canQuoteMessage(msg)) return null;
+    final question = chat.question(msg.id);
+    if (question == null) {
+      return (name: 'ask', label: 'Que espere respuesta');
+    }
+    return question.open
+        ? (name: 'drop', label: 'Ya no espera respuesta')
+        : (name: 'again', label: 'Falta: que siga esperando');
   }
 
   Future<void> _toggleReaction(Message msg, String emoji) async {
@@ -14150,8 +14837,10 @@ class _ChatWindowState extends State<ChatWindow> {
 
   Widget _buildOutgoingMessageFooter(
     Message msg,
-    String timeStr,
-  ) {
+    String timeStr, {
+    Color? color,
+    double size = 10,
+  }) {
     final deliveryState = MessageDeliveryState.fromMessage(msg);
 
     return Row(
@@ -14160,8 +14849,8 @@ class _ChatWindowState extends State<ChatWindow> {
         Text(
           timeStr,
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 10,
+            color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: size,
           ),
         ),
         if (deliveryState.isVisible) ...[

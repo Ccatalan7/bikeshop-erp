@@ -33,8 +33,17 @@ class FakeAgentTodayService implements AgentTodayService {
   /// Los pagos que va a contestar la cartola, y hasta qué día llega la última.
   ({List<Map<String, Object?>> items, String through})? statement;
 
+  /// Las que vuelven solas. Nulo: apagado, sólo se cuentan.
+  List<Map<String, Object?>>? returns;
+
+  /// Lo que se dejó esperando: sus llaves y qué espera.
+  final waits = <({List<String> keys, AgentTodayWait wait})>[];
+
   /// Quién está y quién sigue. Nulo: repartir está apagado.
   Map<String, Object?>? team;
+
+  /// Lo que tiene Claude (`today_claude_work`). Nulo: no se le puede pasar nada.
+  List<Map<String, Object?>>? taken;
   DateTime? scheduledDay;
   final untilByKey = <String, DateTime?>{};
   int loads = 0;
@@ -188,6 +197,7 @@ class FakeAgentTodayService implements AgentTodayService {
         'next_transfer_at': nextTransferAt?.toIso8601String(),
         if (closing != null) 'closing': closing,
         if (team != null) 'team': team,
+        if (taken != null) 'taken': {'works': taken},
         if (statement case final waiting?)
           'waiting': {
             'through': waiting.through,
@@ -208,11 +218,31 @@ class FakeAgentTodayService implements AgentTodayService {
           if (manual?.today case final today?) today,
         ],
         'later': _hidden.length,
+        if (returns case final waiting?)
+          'returns': [
+            for (final item in waiting)
+              if (!_brought.contains(item['key'])) item,
+            for (final (:keys, :wait) in waits)
+              for (final item in items)
+                if (_hidden.contains(item['key']) &&
+                    keys.contains(item['key']) &&
+                    !waiting.any((other) => other['key'] == item['key']))
+                  {...item, 'wait': wait.toMap()},
+          ],
         'done': done,
         'claude': events,
       };
 
   final _hidden = <Object?>{};
+  final _brought = <Object?>{};
+
+  @override
+  Future<void> waitFor(List<AgentTodayItem> items, AgentTodayWait wait) async {
+    if (markError case final error?) throw error;
+    final keys = [for (final item in items) ...item.allKeys];
+    waits.add((keys: keys, wait: wait));
+    _hidden.addAll(keys);
+  }
 
   @override
   Future<AgentToday> load() async {
@@ -236,7 +266,10 @@ class FakeAgentTodayService implements AgentTodayService {
     if (note != null) notes[item.key] = note;
     if (decision == AgentTodayDecision.later) untilByKey[item.key] = until;
     if (decision.hidesItem) _hidden.add(item.key);
-    if (decision == AgentTodayDecision.back) _hidden.remove(item.key);
+    if (decision == AgentTodayDecision.back) {
+      _hidden.remove(item.key);
+      _brought.add(item.key);
+    }
   }
 
   /// Por qué no correspondía cada una.

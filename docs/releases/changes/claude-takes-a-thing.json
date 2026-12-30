@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "claude-takes-a-thing",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/tasks/widgets/today_claude_face.dart",
+      "sha256": "172e006bb8918654b8b60a1f58533ce92758a0d6bc8ad185ff041fd062d61eda"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_claude_quote.dart",
+      "sha256": "815eb943994f98d19c970eb4cf84fd1421349f2794dc073abb2de599606d3150"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/today_claude_copy.dart",
+      "sha256": "d770a846b0f45e9ea2a63f049c20dbc070443bf4bbe99e5d511825ffddb20572"
+    },
+    {
+      "path": "supabase/functions/_shared/today_prepare.ts",
+      "sha256": "cef2cee62252b5e3fea1039e0cb5e85148044b89c212f9eaa9aadbd83754382f"
+    },
+    {
+      "path": "supabase/migrations/20261231218000_claude_takes_a_thing.sql",
+      "sha256": "02d477b634b3e8de795a5c3e1c2d7e8dcfd483359c6d3a30dfbdaf4f579c91a2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/today_claude.dart",
+      "sha256": "32f886e67b33b2715df98c72a2749ff231ab7f26950f4f814c537ac90365785d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/today_claude_service.dart",
+      "sha256": "9bca5e9aa971e427d015a93402e62426c42ca8a55a9ed97366035f332b42b80d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_session_state.dart",
+      "sha256": "4ea72841688641b028e1a7b2eb61f012647bf37fa95d58d26953e82b037bb804"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "a77e6c066eaa15b234bb3277b7b436d7abfab5b4f75446e9ab96ca97f387e553"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_accepted_question.dart",
+      "sha256": "d29207e91322a5e2e8866a1adb83c118b0a180da63399b4e05cd06ae2ad2f430"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "d6bfcb4b2ff4474da9fbd6a541fc05a86b2b6104f99664b8fcd60e555d91d6e0"
+    }
+  ]
+}

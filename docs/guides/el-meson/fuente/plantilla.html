@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>El mesón</title>
+<meta name="claude:search" content="Visita guiada tipo cómic del mesón del taller Viñabike: vender un producto con Venta Rápida, cobrar con tarjeta o en efectivo con su vuelto, corregir el stock cuando algo no está, anotar un gasto pagado con la caja y contarla una vez por semana. Se avanza con Siguiente; alterna escenas dibujadas con las pantallas reales del programa y termina con los nueve pasos en una lámina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/*BASE*/
+/*MAS*/
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><small>Viñabike · taller · 30 de diciembre de 2026</small><strong>El mesón</strong></div>
+    <ol class="bar" id="bar" aria-label="Partes"></ol>
+    <button type="button" class="ref-btn" id="glance"><span class="wide">De un vistazo</span><span class="thin">Pasos</span></button>
+  </header>
+  <main>
+    <section class="screen cover" id="cover" aria-labelledby="cover-t">
+      <div class="cover-inner">
+        <div class="cover-text">
+          <p class="label">Viñabike · vender algo y contar la caja</p>
+          <h1 id="cover-t">El mesón</h1>
+          <p class="lead">Cuando nadie deja una bici: preguntan por algo, lo llevan y pagan. Y lo que mantiene la caja en orden: anotar lo que sale y contarla.</p>
+          <ol class="moments" id="moments" aria-label="Las partes"></ol>
+          <div class="rule" role="note"><strong>La idea, en una frase</strong><p>Todo lo que entra o sale de la caja se anota en el momento, desde la barra derecha.</p></div>
+        </div>
+        <div class="cover-art" id="cover-art"></div>
+      </div>
+    </section>
+    <section class="screen beat" id="beat" hidden>
+      <div class="stage" id="stage">
+        <div class="layer scene-layer" id="scene-layer"></div>
+        <div class="layer shot-layer" id="shot-layer" hidden>
+          <div class="canvas" id="canvas"><img id="shot" alt=""></div>
+          <div class="spot" id="spot"><span class="spot-tag" id="spot-tag"></span></div>
+          <span class="shot-badge">Pantalla real</span>
+          <button type="button" class="toggle" id="toggle">Ver toda la pantalla</button>
+        </div>
+        <div class="layer sheet" id="sheet-layer" hidden></div>
+      </div>
+      <div class="panel" id="panel" aria-live="polite">
+        <span class="kind" id="kind"></span>
+        <p class="label" id="step-label"></p>
+        <div class="dots" id="dots" aria-hidden="true"></div>
+        <h2 id="beat-title"></h2>
+        <p class="text" id="beat-text"></p>
+        <div class="extra" id="beat-extra"></div>
+      </div>
+    </section>
+  </main>
+  <nav class="navbar" aria-label="Avanzar">
+    <button type="button" class="btn" id="prev">Anterior</button>
+    <span class="count" id="count"></span>
+    <button type="button" class="btn primary" id="next">Empezar</button>
+  </nav>
+</div>
+<script>
+{
+  "use strict";
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  /* =================== Dibujos: piezas =================== */
+/*KIT*/
+/*ESCENAS*/
+/*HISTORIA*/
+/*PAGINA*/
+}
+</script>
+</body>
+</html>

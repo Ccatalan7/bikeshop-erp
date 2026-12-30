@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shared/services/device_identity.dart';
 import '../models/ai_assistant_image_attachment.dart';
 import 'ai_assistant_references.dart';
 import 'ai_assistant_surfaces.dart';
@@ -16,12 +17,9 @@ import 'ai_assistant_surfaces.dart';
 /// (`ai_chat_bubble.dart`) las arma y es dueño del estado.
 
 /// Si el panel se usa con el dedo: los botones miden 48 y el clip abre
-/// «Galería» y «Cámara» en vez del selector de archivos.
-bool aiAssistantTouchLayout() {
-  if (kIsWeb) return false;
-  return defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-}
+/// «Galería» y «Cámara» en vez del selector de archivos. También en el navegador
+/// de un teléfono: el iPhone de un mecánico mostraba «Ctrl+V para pegar».
+bool aiAssistantTouchLayout() => DeviceIdentity.isPhone;
 
 /// «⌘V» en Mac y «Ctrl+V» en lo demás; en el teléfono no se ofrece.
 String? aiAssistantPasteShortcutLabel() {
@@ -785,7 +783,7 @@ class AIAssistantDropOverlay extends StatelessWidget {
       container: true,
       label: 'Soltar para adjuntar',
       child: CustomPaint(
-        foregroundPainter: _DashedBorderPainter(color: scheme.primary),
+        foregroundPainter: AIDashedBorder(color: scheme.primary),
         child: Container(
           key: const ValueKey<String>('ai-assistant-drop-overlay'),
           decoration: BoxDecoration(
@@ -830,21 +828,24 @@ class AIAssistantDropOverlay extends StatelessWidget {
   }
 }
 
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color});
+/// El borde de una zona donde se suelta un archivo.
+class AIDashedBorder extends CustomPainter {
+  const AIDashedBorder({required this.color, this.radius = 16, this.width = 2});
 
   final Color color;
+  final double radius;
+  final double width;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+      ..strokeWidth = width;
     final path = Path()
       ..addRRect(RRect.fromRectAndRadius(
         Offset.zero & size,
-        const Radius.circular(16),
+        Radius.circular(radius),
       ));
     for (final metric in path.computeMetrics()) {
       var distance = 0.0;
@@ -856,7 +857,7 @@ class _DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+  bool shouldRepaint(covariant AIDashedBorder oldDelegate) =>
       oldDelegate.color != color;
 }
 

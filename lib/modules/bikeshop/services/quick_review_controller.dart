@@ -12,7 +12,8 @@ import 'quick_review_service.dart';
 /// y el siguiente sale con el valor visto en el recibo del anterior.
 class QuickReviewController extends ChangeNotifier {
   QuickReviewController(this.id, this.store) {
-    UnsavedWork.watch(this, () => saving || quoting);
+    // Va en camino: el cambio de persona lo espera.
+    UnsavedWork.watch(this, () => saving || quoting, lostAs: () => '');
   }
 
   final String id;

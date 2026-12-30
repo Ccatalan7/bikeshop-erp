@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "what-fits-today",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "121315573a0fe6e67f7c53f7504c10776fbb04a3de3a55dfbcadc0f3f289a7fc"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_day_fit.dart",
+      "sha256": "ad45f996c93d56b5f16936387c0555e8126e61068b417ae86b063dabadc2c43d"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_handoff.dart",
+      "sha256": "a02f8287dd235451ad2314a50599041f2ae2877648ba1cc3f44f0208c231309a"
+    },
+    {
+      "path": "lib/modules/tasks/services/today_day_fit_service.dart",
+      "sha256": "63ced44e864f820ab60b4d442fcedc2ad7b38fe8a811441e675ec083554e77a1"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_person_day.dart",
+      "sha256": "c1e0fb692e4ef9bb2628f3635d4f6398ef375cebe8516ed2c8954962bfabc1ab"
+    },
+    {
+      "path": "supabase/migrations/20261231222000_how_many_bikes_fit_today.sql",
+      "sha256": "8d0f7277d53ea01c2e96955475cd4b1d6cfa9257eabaee5cf5d9f475c1a57eeb"
+    }
+  ]
+}

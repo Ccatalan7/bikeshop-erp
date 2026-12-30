@@ -54,6 +54,9 @@ class _FakePage implements SupplierStorePage {
   final List<String> loads = <String>[];
   final List<String> apiCalls = <String>[];
 
+  /// Las conexiones a las que se les pidió un código exacto.
+  final List<String> byCode = <String>[];
+
   /// Cuántos productos se le pidieron a la conexión en cada llamada.
   final List<Object?> apiMost = <Object?>[];
   final List<String> submitted = <String>[];
@@ -149,6 +152,7 @@ class _FakePage implements SupplierStorePage {
   @override
   Future<Object?> call(String body, Map<String, Object?> arguments) async {
     final kind = arguments['kind']! as String;
+    if (body.contains('query, most, true)')) byCode.add(kind);
     apiCalls.add('$kind:${arguments['query']}');
     apiMost.add(arguments['most']);
     return jsonEncode(
@@ -278,6 +282,7 @@ SupplierStoreBrowserReader _reader(
       loadAsset: (asset) async => '/* $asset */',
       portalSettle: Duration.zero,
       pageSettle: Duration.zero,
+      betweenPages: Duration.zero,
     );
 
 /// La sonda de un portal mayorista con su tabla de resultados, como la de RBX:
@@ -2523,6 +2528,296 @@ void main() {
       expect(asks, isEmpty);
       expect(page.submitted, isEmpty);
       expect(reading.accountSession, SupplierAccountSession.signedOut);
+    });
+  });
+
+  group('la lectura de cada día, por código', () {
+    // Lo que una página de resultados de la tienda muestra para un código.
+    const code = 'ABC 12';
+    const found = '$_origin/buscar?tipo=producto&q=ABC+12';
+
+    Map<String, Object?> card(String name, {String? sku, num? price}) =>
+        <String, Object?>{..._offer(name, price: price ?? 2500), 'sku': sku};
+
+    _FakePage store({
+      List<Object?> offers = const <Object?>[],
+      bool noResults = false,
+      String? session = 'signed_in',
+      Map<String, int> httpStatus = const <String, int>{},
+      Object? detect,
+      bool asksToSignIn = false,
+    }) =>
+        _FakePage(
+          detect:
+              detect ?? _detected(session: 'signed_in', search: _searchForm),
+          httpStatus: httpStatus,
+          pages: <String, Map<String, Object?>>{
+            found: <String, Object?>{
+              // Sin ofertas, el lector no dice con qué método leyó.
+              'method': offers.isEmpty ? null : 'page_cards',
+              'offers': offers,
+              'noResults': noResults,
+              'hasLoginForm': asksToSignIn,
+              'asksToSignIn': asksToSignIn,
+              'session': session,
+            },
+          },
+        );
+
+    Future<SupplierStoreBrowserReading?> read(
+      _FakePage page, {
+      SupplierPortalProbe? probe,
+      String asked = code,
+      bool Function()? stillQuiet,
+      List<String>? credentialAsks,
+    }) =>
+        // Con la clave guardada a mano: igual no se usa.
+        _reader(
+          page,
+          probe: probe,
+          withCredential: true,
+          credentialAsks: credentialAsks,
+        ).readCode(
+          _accountTarget,
+          asked,
+          name: 'Cadena Neco 9v',
+          stillQuiet: stillQuiet ?? () => true,
+        );
+
+    test('trae sólo la de ese código, y con dos páginas', () async {
+      final page = store(offers: <Object?>[
+        card('Cadena 9v', sku: 'abc12', price: 4990),
+        card('Otra', sku: 'ABC 123'),
+      ]);
+      final reading = (await read(page))!;
+      expect(reading.status, SupplierStoreBrowserStatus.ok);
+      expect(reading.offers.single.price, 4990);
+      expect(reading.offers.single.sku, code);
+      expect(reading.accountSession, SupplierAccountSession.signedIn);
+      expect(page.loads, <String>['$_origin/', found]);
+      expect(page.closed, isTrue);
+    });
+
+    test('una sola tarjeta sin código a la vista es la que se buscó', () async {
+      final one = (await read(store(offers: <Object?>[card('Cadena 9v')])))!;
+      expect(one.offers.single.sku, code);
+
+      final two = (await read(store(offers: <Object?>[
+        card('Cadena 9v', price: 4990),
+        card('Cadena 10v', price: 5990),
+      ])))!;
+      expect(two.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('«no hay» es que no la muestra; una página callada no dice nada',
+        () async {
+      final none = (await read(store(noResults: true)))!;
+      expect(none.status, SupplierStoreBrowserStatus.noMatches);
+      expect(none.accountSession, SupplierAccountSession.signedIn);
+      expect(
+          (await read(store(offers: <Object?>[card('Otra', sku: 'XYZ')])))!
+              .status,
+          SupplierStoreBrowserStatus.noMatches);
+      expect(
+          (await read(store()))!.status, SupplierStoreBrowserStatus.unreadable);
+    });
+
+    test('nunca inicia una sesión: si la tienda la pide, termina', () async {
+      for (final page in <_FakePage>[
+        store(
+          detect: _detected(
+            session: 'signed_out',
+            search: _searchForm,
+            hasLoginForm: true,
+            loginUrl: '$_origin/login/',
+          ),
+        ),
+        store(asksToSignIn: true),
+        store(offers: <Object?>[card('x', sku: code)], session: 'signed_out'),
+      ]) {
+        final asks = <String>[];
+        final reading = (await read(page, credentialAsks: asks))!;
+        expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+        expect(reading.accountSession, SupplierAccountSession.signedOut);
+        expect(reading.offers, isEmpty);
+        expect(asks, isEmpty);
+        expect(page.submitted, isEmpty);
+      }
+    });
+
+    test('una sesión que nadie dice no es la de la cuenta', () async {
+      final reading = (await read(store(
+        offers: <Object?>[card('x', sku: code)],
+        session: null,
+        detect: _detected(
+          session: 'signed_out',
+          sessionIsGuess: true,
+          search: _searchForm,
+        ),
+      )))!;
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+    });
+
+    test('al primer límite o verificación, para', () async {
+      for (final page in <_FakePage>[
+        store(detect: _detected(challenge: true)),
+        store(httpStatus: const <String, int>{'$_origin/': 429}),
+        store(httpStatus: const <String, int>{'$_origin/': 403}),
+        store(httpStatus: const <String, int>{found: 429}),
+      ]) {
+        final reading = (await read(page))!;
+        expect(reading.status, SupplierStoreBrowserStatus.blocked);
+      }
+      final once = store(detect: _detected(challenge: true));
+      await read(once);
+      expect(once.loads, <String>['$_origin/']);
+      expect(
+        (await read(store(
+          httpStatus: const <String, int>{'$_origin/': 503},
+        )))!
+            .status,
+        SupplierStoreBrowserStatus.siteDown,
+      );
+    });
+
+    test('si alguien vuelve al computador, se suelta entre páginas', () async {
+      var asks = 0;
+      final page = store(offers: <Object?>[card('x', sku: code)]);
+      // Tranquilo al abrir; ya no después de la portada.
+      final reading = await read(page, stillQuiet: () => (asks += 1) < 2);
+      expect(reading, isNull);
+      expect(page.loads, <String>['$_origin/']);
+      expect(page.closed, isTrue);
+
+      final never = store();
+      expect(await read(never, stillQuiet: () => false), isNull);
+      expect(never.loads, isEmpty);
+    });
+
+    test('si alguien pregunta por esa tienda, le cede el turno', () async {
+      final queue = SupplierPortalNavigationQueue();
+      final opened = Completer<void>();
+      final page = store(offers: <Object?>[card('x', sku: code)]);
+      var pages = 0;
+      final reader = SupplierStoreBrowserReader(
+        openPage: () async {
+          if ((pages += 1) == 1) await opened.future;
+          return page;
+        },
+        portalProbe: (_) async => null,
+        navigationQueue: queue,
+        loadAsset: (asset) async => '',
+        portalSettle: Duration.zero,
+        pageSettle: Duration.zero,
+        betweenPages: Duration.zero,
+      );
+      final daily = reader.readCode(
+        _accountTarget,
+        code,
+        name: 'x',
+        stillQuiet: () => true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      final asked = queue.run(_supplierId, () async => 'la de la persona');
+      await Future<void>.delayed(Duration.zero);
+      opened.complete();
+      expect(await daily, isNull);
+      expect(await asked, 'la de la persona');
+      // Alcanzó a cargar la portada, y no pidió nada más.
+      expect(page.loads, <String>['$_origin/']);
+    });
+
+    test('a la conexión de la tienda le pide el código, no una frase',
+        () async {
+      const woo = SupplierStoreBrowserMethod.wooCommerce;
+      final page = _FakePage(
+        detect: _detected(
+          session: 'signed_in',
+          platforms: const <String>[woo],
+        ),
+        api: <String, Map<String, Object?>>{
+          woo: <String, Object?>{
+            'outcome': 'read',
+            'offers': <Object?>[card('Cadena', sku: code, price: 3900)],
+          },
+        },
+      );
+      final reading = (await read(page))!;
+      expect(reading.method, woo);
+      expect(reading.offers.single.price, 3900);
+      expect(page.byCode, <String>[woo]);
+      expect(page.apiCalls, <String>['$woo:$code']);
+      expect(page.loads, <String>['$_origin/']);
+
+      // Una tienda que ignora el filtro trae otras cosas: no es «no hay».
+      page.api = <String, Map<String, Object?>>{
+        woo: <String, Object?>{
+          'outcome': 'read',
+          'offers': <Object?>[card('Otra', sku: 'XYZ')],
+        },
+      };
+      expect((await read(page))!.status, SupplierStoreBrowserStatus.unreadable);
+      page.api = <String, Map<String, Object?>>{
+        woo: const <String, Object?>{'outcome': 'absent', 'httpStatus': 429},
+      };
+      expect((await read(page))!.status, SupplierStoreBrowserStatus.blocked);
+
+      // Una conexión que la tienda no tiene también dice «prohibido»: se mira
+      // su buscador, y no se la hace descansar.
+      final without = store(offers: <Object?>[card('Cadena', sku: code)])
+        ..detect = _detected(
+          session: 'signed_in',
+          platforms: const <String>[woo],
+          search: _searchForm,
+        )
+        ..api = <String, Map<String, Object?>>{
+          woo: const <String, Object?>{'outcome': 'absent', 'httpStatus': 403},
+        };
+      final searched = (await read(without))!;
+      expect(searched.status, SupplierStoreBrowserStatus.ok);
+      expect(searched.method, SupplierStoreBrowserMethod.pageCards);
+    });
+
+    test('un portal con tabla: por código, y si falla, por el nombre',
+        () async {
+      const byCode = 'http://portal.cl/cod.asp?c=9938';
+      const byName = 'http://portal.cl/catalogo.asp?q=cadena+neco+9v';
+      final page = _FakePage(portal: <String, Map<String, Object?>>{
+        byCode: _portalReport(<Map<String, Object?>>[
+          _row('9938', 'EJE SELLADO', price: 6061),
+        ]),
+      });
+      final direct = (await read(page, probe: _portalProbe(), asked: '9938'))!;
+      expect(direct.offers.single.price, 6061);
+      expect(direct.offers.single.priceNote, 'neto');
+      expect(direct.accountSession, SupplierAccountSession.signedIn);
+      expect(page.loads, <String>[byCode]);
+
+      // Su página por código contesta con un error de su base.
+      final broken = _FakePage(portal: <String, Map<String, Object?>>{
+        byCode: _portalReport(const <Map<String, Object?>>[]),
+        byName: _portalReport(<Map<String, Object?>>[
+          _row('99381', 'EJE PARECIDO', price: 1),
+          _row('9938', 'EJE SELLADO', price: 6061),
+        ]),
+      });
+      final other = (await read(broken, probe: _portalProbe(), asked: '9938'))!;
+      expect(other.offers.single.price, 6061);
+      expect(broken.loads, <String>[byCode, byName]);
+
+      final out = _FakePage(portal: <String, Map<String, Object?>>{
+        byCode: _portalReport(const <Map<String, Object?>>[], loggedOut: true),
+      });
+      final asks = <String>[];
+      final reading = (await read(
+        out,
+        probe: _portalProbe(),
+        asked: '9938',
+        credentialAsks: asks,
+      ))!;
+      expect(reading.status, SupplierStoreBrowserStatus.loginRequired);
+      expect(out.loads, <String>[byCode]);
+      expect(asks, isEmpty);
     });
   });
 }

@@ -21,6 +21,20 @@ enum AppGuide {
     code: 'bike_intake',
     folder: 'del-meson-al-celular',
     label: 'Guía de ingreso',
+  ),
+
+  /// «Del presupuesto a la entrega»: lo que viene después de recibirla.
+  jobDelivery(
+    code: 'job_delivery',
+    folder: 'del-presupuesto-a-la-entrega',
+    label: 'Guía de entrega',
+  ),
+
+  /// «El mesón»: vender algo sin que haya una bici, y contar la caja.
+  counter(
+    code: 'counter',
+    folder: 'el-meson',
+    label: 'Guía del mesón',
   );
 
   const AppGuide({
@@ -28,6 +42,9 @@ enum AppGuide {
     required this.folder,
     required this.label,
   });
+
+  /// Las de Trabajos, en el orden en que pasan.
+  static const workshop = [bikeIntake, jobDelivery];
 
   final String code;
   final String folder;
@@ -48,8 +65,14 @@ class AppGuideService extends ChangeNotifier {
   String? _tenantId;
   Future<void>? _loading;
 
-  Uri? link(AppGuide guide) =>
-      _tenantId == TenantService().currentTenantId ? _links[guide] : null;
+  /// Sin enlaces no se pregunta de qué taller es: el botón va en pantallas que
+  /// se prueban solas, sin sesión.
+  Uri? link(AppGuide guide) {
+    final link = _links[guide];
+    return link != null && _tenantId == TenantService().currentTenantId
+        ? link
+        : null;
+  }
 
   static Map<AppGuide, Uri> linksFromRows(Iterable<Map<String, dynamic>> rows) {
     final values = {for (final row in rows) row['key']: row['value']};
@@ -185,37 +208,113 @@ class _AppGuideButtonState extends State<AppGuideButton> {
           if (AppGuideService.shared.link(widget.guide) == null) {
             return const SizedBox.shrink();
           }
-          final scheme = Theme.of(context).colorScheme;
-          if (widget.compact) {
-            return Padding(
-              padding: widget.margin,
-              child: IconButton(
-                key: ValueKey('guide-${widget.guide.code}'),
-                tooltip: widget.guide.label,
-                onPressed: () => openAppGuide(context, widget.guide),
-                icon: const Icon(Icons.help_outline_rounded, size: 20),
-              ),
-            );
+          return Padding(
+            padding: widget.margin,
+            child: _GuideAccess(
+              key: ValueKey('guide-${widget.guide.code}'),
+              label: widget.guide.label,
+              compact: widget.compact,
+              onPressed: () => openAppGuide(context, widget.guide),
+            ),
+          );
+        },
+      );
+}
+
+/// Las guías de un mismo lugar en un solo botón: con una publicada es el suyo;
+/// con más, «Guías» las muestra al tocarlo.
+class AppGuidesButton extends StatefulWidget {
+  const AppGuidesButton(
+    this.guides, {
+    super.key,
+    this.margin = EdgeInsets.zero,
+    this.compact = false,
+  });
+
+  final List<AppGuide> guides;
+  final EdgeInsets margin;
+
+  /// Sólo el ícono, donde el nombre no cabe.
+  final bool compact;
+
+  @override
+  State<AppGuidesButton> createState() => _AppGuidesButtonState();
+}
+
+class _AppGuidesButtonState extends State<AppGuidesButton> {
+  @override
+  void initState() {
+    super.initState();
+    AppGuideService.shared.load();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AppGuideService.shared,
+        builder: (context, _) {
+          final published = [
+            for (final guide in widget.guides)
+              if (AppGuideService.shared.link(guide) != null) guide,
+          ];
+          if (published.isEmpty) return const SizedBox.shrink();
+          if (published.length == 1) {
+            return AppGuideButton(published.single,
+                margin: widget.margin, compact: widget.compact);
           }
           return Padding(
             padding: widget.margin,
-            child: TextButton.icon(
-              key: ValueKey('guide-${widget.guide.code}'),
-              onPressed: () => openAppGuide(context, widget.guide),
-              icon: const Icon(Icons.help_outline_rounded, size: 20),
-              label: Text(widget.guide.label),
-              style: TextButton.styleFrom(
-                foregroundColor: scheme.onSurfaceVariant,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+            child: MenuAnchor(
+              menuChildren: [
+                for (final guide in published)
+                  MenuItemButton(
+                    key: ValueKey('guide-menu-${guide.code}'),
+                    onPressed: () => openAppGuide(context, guide),
+                    child: Text(guide.label),
+                  ),
+              ],
+              builder: (context, menu, _) => _GuideAccess(
+                key: const ValueKey('guides'),
+                label: 'Guías',
+                compact: widget.compact,
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
               ),
             ),
           );
         },
       );
+}
+
+/// Cómo se ve: callado, con su nombre o sólo el ícono.
+class _GuideAccess extends StatelessWidget {
+  const _GuideAccess({
+    super.key,
+    required this.label,
+    required this.compact,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool compact;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.help_outline_rounded, size: 20);
+    if (compact) {
+      return IconButton(tooltip: label, onPressed: onPressed, icon: icon);
+    }
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: icon,
+      label: Text(label),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
 }
 
 /// La misma guía como una línea de una lista o de una hoja del teléfono.

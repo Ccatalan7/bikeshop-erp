@@ -2589,6 +2589,16 @@ de su plazo hacía caer la llamada del worker en producción. Se corrigió en
 horas fijas que llama a una función con reloj real pone ese plazo contra
 `clock_timestamp()`, y el caso «sin tiempo» se prueba aparte.
 
+**Dos hechos en una transacción llevan la misma hora (2026-12-29).** `now()` no
+avanza dentro de una transacción, y un pgTAP es una sola: una compra que entra al
+stock y después se deshace queda con dos movimientos de la misma `date` y el mismo
+`created_at`, y `product_cost_replay_v1`, que ordena por ellos, desempata por `id`,
+al azar. En producción son dos momentos. `the_goods_go_out_before_the_purchase.sql`
+pasó sola y falló en la tanda, con un costo que parecía un error de la función.
+Donde el orden importa, la prueba separa los hechos (`created_at - interval
+'1 hour'`), y una que compara un costo o un orden se corre varias veces antes de
+darla por buena.
+
 ## Una columna que no existe no falla: se muestra vacía (2026-09-25)
 
 Las páginas que leen una fila de Supabase como `Map<String, dynamic>` no

@@ -647,6 +647,11 @@ last step is production inside `begin … rollback`: reopen the rows of some wee
 let the engine close them, and the balance of every account may differ only by
 what stayed open.
 
+**A transfer noted from its receipt** (`20261231026000`, off by default) reaches the
+statement already written, dated the day it was made and carrying the name the bank
+prints, which joins the names of that operation (`transfer_receipt_names_internal`).
+`transfer-receipt-contract.md` owns it.
+
 ## Web orders paid by transfer (2026-12-21, live since 2026-12-23)
 
 Two mails can announce the payment, and both are only announcements:
@@ -813,6 +818,14 @@ left its movement reconciled with nothing.
   `expense_payments` (`bank_row_outlives_its_expense`) refuses a direct delete of
   what the bank created and releases the movement of anything else, whoever
   deletes it. Reverting the payment of an old payroll also left it loose.
+  The payment of a purchase (`purchase_payment_undone`, `20261231204000`) and of
+  a sale (`sales_payment_undone`, `20261231205000`) do the same, through
+  `bank_release_payment_internal`: undoing a matched one left its movement
+  reconciled with nothing and impossible to match again. A card deposit pays for
+  several sales: it comes back whole, with its commission reversed, and the other
+  payments wait to be matched again with it. **Correcting** a matched payment
+  does not release it: the movement stays and the workspace says «Cambió el
+  monto» (`target_changed`).
 - **What somebody corrected is what is proposed next month**: the account, the
   supplier and the text of the expense as it is today, not as it was born.
 - `expense_bank_v1(expense)` tells the sheet which movement paid it, what else

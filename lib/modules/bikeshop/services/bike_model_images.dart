@@ -90,8 +90,8 @@ class BikeModelImages {
           .eq('tenant_id', tenantId);
       if (modelId != null) query = query.eq('model_id', modelId);
       final batch = await query
-          .order('model_id')
-          .order('color_key')
+          .order('model_id', ascending: true)
+          .order('color_key', ascending: true)
           .range(rows.length, rows.length + page - 1);
       if (userId != client.auth.currentUser?.id) {
         throw StateError('Sesión distinta');

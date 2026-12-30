@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/file_share.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../settings/models/company_profile.dart';
 import '../../settings/services/appearance_service.dart';
@@ -196,7 +197,7 @@ class _ShippingLabelDialogState extends State<_ShippingLabelDialog> {
 
   Future<void> _print(_LabelSources sources) => _run(() async {
         final bytes = await _pdf(sources);
-        await Printing.layoutPdf(
+        await printPdf(
           name: _fileName,
           format: _paper == ShippingLabelPaper.label10x15
               ? shippingLabelFormat

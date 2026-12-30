@@ -120,10 +120,12 @@ void main() {
     expect(shell, contains("ValueKey('workspace-tab-bar-placement')"));
     expect(shell, contains('left: navigationWidth'));
     expect(shell, contains('height: topInset'));
-    expect(shell, contains('child: const WorkspaceTabBar()'));
+    expect(shell, contains('const WorkspaceTabBar(),'));
     expect(
       shell,
-      contains('const topInset = WorkspaceShellScope.workspaceBarHeight'),
+      // La franja de la cuenta de quien ya se fue también baja el contenido.
+      contains(
+          'topInset = WorkspaceShellScope.workspaceBarHeight + accountBand'),
     );
   });
 

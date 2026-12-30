@@ -12,6 +12,7 @@ import '../services/bike_close_up.dart';
 import '../services/bike_framing.dart';
 import '../services/bike_framing_eye.dart';
 import '../services/bike_intake_photos.dart';
+import 'bike_shots_page.dart';
 import '../services/bike_photo_luma.dart';
 import '../services/bike_wheels.dart';
 
@@ -45,12 +46,11 @@ class BikeGuidedCameraPage extends StatefulWidget {
   static bool get opensAlone => DeviceBikeCamera.supported;
 
   /// En el navegador del teléfono no hay cuadros que mirar para guiar: abre la
-  /// cámara de siempre, y con esa foto se sigue igual.
+  /// cámara de siempre, y pide las mismas tres una por una ([BikeShotsPage]).
   static Future<BikeCapture?> open(BuildContext context,
       {BikeCamera? camera}) async {
     if (camera == null && !DeviceBikeCamera.supported) {
-      final photo = await BikeIntakeSession.shoot();
-      return photo == null ? null : BikeCapture.single(photo);
+      return BikeShotsPage.open(context);
     }
     return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<BikeCapture>(

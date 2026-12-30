@@ -1429,6 +1429,15 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       }
       seen.remove(field.code);
     }
+    // Una horquilla con recorrido manda sobre lo que se supone por el tipo.
+    if (seen[PhotoField.forkTravel.code] case final travel?
+        when forkTravelOf(travel) > 0 &&
+            (values['suspensionLayout'] == null ||
+                sources['suspensionLayout'] == 'bike_type' &&
+                    confirmed['suspensionLayout'] != true)) {
+      write({'suspensionLayout': 'front_suspension'},
+          sheet: _intake.fromSheet.contains(PhotoField.forkTravel.code));
+    }
     for (final field in read) {
       sources[field.name] = _fromSheet.contains(field) ? 'catalog' : 'photo';
       confirmed[field.name] = false;
@@ -5764,7 +5773,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     String? suspensionLabel(String? raw) {
       switch (raw) {
         case 'rigid':
-          return 'Rígida';
+          return 'Sin suspensión';
         case 'front_suspension':
           return 'Suspensión delantera';
         case 'full_suspension':

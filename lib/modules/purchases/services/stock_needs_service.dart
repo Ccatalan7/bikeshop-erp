@@ -210,4 +210,12 @@ class StockNeedsService {
 
   Future<void> cancelAsks(List<String> ids) =>
       _supabase.rpc('stock_need_ask_cancel_v1', params: {'p_ids': ids});
+
+  /// Un pedido que no va a llegar deja de esperarse. Con [reopen], se espera de
+  /// nuevo.
+  Future<void> closeOrder(String orderId, {bool reopen = false}) =>
+      _supabase.rpc('supplier_order_close_v1', params: {
+        'p_order_id': orderId,
+        'p_reason': reopen ? null : 'not_coming',
+      });
 }

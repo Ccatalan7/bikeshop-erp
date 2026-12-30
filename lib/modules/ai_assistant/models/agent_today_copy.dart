@@ -16,6 +16,8 @@ import '../../messaging/models/message_delivery_state.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import '../../purchases/models/stock_need_copy.dart' show aliSaleDays;
 import 'agent_today.dart';
+import 'agent_today_pay_copy.dart';
+import 'today_claude_copy.dart';
 import 'week_review.dart';
 
 // Qué dice cada fila de «Hoy»: un título, sus datos, un monto y el botón. Son
@@ -244,6 +246,15 @@ AgentTodayLine agentTodayLine(
   required DateTime now,
   bool inCard = false,
   bool closing = false,
+}) =>
+    todayClaudeLine(
+        item, _line(item, now: now, inCard: inCard, closing: closing));
+
+AgentTodayLine _line(
+  AgentTodayItem item, {
+  required DateTime now,
+  required bool inCard,
+  required bool closing,
 }) {
   final job = item.job;
   final who = item.customerFirstName;
@@ -433,7 +444,9 @@ AgentTodayLine agentTodayLine(
           if (bike != null) AgentTodayFact(bike),
           if (said != null) AgentTodayFact(_saidFact(said, now)),
         ],
-        primary: _reply,
+        primary: agentTodayAnswersHere(item)
+            ? const AgentTodayButton('Responder', AgentTodayAction.openHere)
+            : _reply,
         secondary: job == null ? null : _openJob,
       );
 
@@ -1152,7 +1165,7 @@ AgentTodayLine agentTodayLine(
       final when = bill == null ? null : aheadWhen(bill.on, today: today);
       final wages = bill?.kind == CashBillKind.wages;
       // Vencido hace días y a la vista: lo más probable es que falte anotarlo.
-      // Un sueldo no: ése se paga en Nóminas.
+      // Un sueldo no: ése se debe hasta que alguien lo paga.
       final unclear = item.kind == AgentTodayKind.billUnclear ||
           (!wages && item.doubt?.what == AgentTodayDoubtKind.paid);
       // Nóminas deja pagar desde el último día de la semana, el de antes.
@@ -1161,7 +1174,12 @@ AgentTodayLine agentTodayLine(
       final missing = bill?.missing;
       return AgentTodayLine(
         icon: wages ? Icons.person_outline : Icons.receipt_long_outlined,
-        title: bill?.title ?? 'Un pago',
+        title: switch (bill) {
+          null => 'Un pago',
+          // Dos semanas sin pagar van en una sola fila, con su cuenta.
+          _ when item.same.isNotEmpty => bill.title,
+          _ => agentTodayWagesTitle(bill) ?? bill.title,
+        },
         label: unclear ? 'No aparece pagado' : 'Por pagar',
         facts: [
           if (bill != null) ...[
@@ -1189,7 +1207,10 @@ AgentTodayLine agentTodayLine(
               : unclear || missing != null
                   ? 'Ya se pagó'
                   : 'Ver',
-          AgentTodayAction.openBill,
+          // Se anota en su ficha. Lo demás se resuelve donde se paga.
+          agentTodayNotesBill(item) || agentTodayPaysWages(item)
+              ? AgentTodayAction.openHere
+              : AgentTodayAction.openBill,
           looks: !payable && !unclear && missing == null,
         ),
       );
@@ -1960,6 +1981,19 @@ String? _replyWindow(AgentTodayChat? chat, DateTime now) {
   if (left.inMinutes < 60) return 'quedan ${left.inMinutes} min';
   return 'quedan ${left.inHours} h';
 }
+
+/// Alguien espera que le contesten: se hace en su ficha, sin salir de «Hoy».
+bool agentTodayAnswersHere(AgentTodayItem item) =>
+    (item.kind == AgentTodayKind.jobReply ||
+        item.kind == AgentTodayKind.chatReply) &&
+    item.conversationId != null;
+
+/// `Para el lunes`, `Era para ayer`.
+String agentTodayDeadline(DateTime deadline, {required DateTime now}) =>
+    _deadline(deadline, now);
+
+/// Lo que Claude entendió que hay que contestar.
+String? agentTodayAskTitle(AgentTodayItem item) => _askTitle(item);
 
 /// El título que Claude escribió, sin el número del trabajo: en la fila ya se
 /// ve de quién es.

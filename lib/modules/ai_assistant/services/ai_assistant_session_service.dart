@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/models/current_user_profile.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../accounting/transfer_receipts/models/transfer_receipt_copy.dart';
+import '../../accounting/transfer_receipts/services/transfer_receipt_controller.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../crm/services/customer_service.dart';
 import '../../inventory/services/inventory_service.dart';
@@ -601,8 +603,33 @@ class AIAssistantSessionService extends ChangeNotifier {
     return Set<String>.unmodifiable(granted);
   }
 
+  /// El comprobante que se mostró en la conversación y el motor todavía no sabe:
+  /// no pasó por él.
+  TransferReceiptController? _shownProof;
+
+  /// Cuánto se espera a que se lea una imagen antes de seguir con la pregunta.
+  static const _proofPatience = Duration(seconds: 8);
+
+  /// Lo que se le manda al motor: si antes se mostró un comprobante, se le cuenta.
+  String _withShownProof(String text) {
+    final proof = _shownProof;
+    _shownProof = null;
+    final reading = proof?.reading;
+    if (proof == null || reading == null) return text;
+    final told = '${receiptForTheAssistant(
+      reading,
+      option: proof.option,
+      noted: proof.noted,
+    )}\n\n$text';
+    return utf8.encode(told).length > _maxUserMessageBytes ? text : told;
+  }
+
   /// Sends one turn. The transcript entry and the model input come from this
   /// single sequence, so they cannot diverge.
+  ///
+  /// [proof] is the only attached image, already being read: a transfer receipt
+  /// is answered with its own card, and the engine answers too only when the
+  /// message asks something.
   Future<void> send(
     String rawText, {
     required AIAssistantTurnServices services,
@@ -615,6 +642,7 @@ class AIAssistantSessionService extends ChangeNotifier {
         const <AIAssistantImageAttachment>[],
     List<AIAssistantReferenceMention> mentions =
         const <AIAssistantReferenceMention>[],
+    TransferReceiptController? proof,
   }) async {
     if (!canSend) return;
     final text = rawText.trim();
@@ -685,6 +713,34 @@ class AIAssistantSessionService extends ChangeNotifier {
     }
     notifyListeners();
 
+    if (proof != null) {
+      if (proof.stage == TransferReceiptStage.reading) {
+        _turnStatus = 'Leyendo la imagen…';
+        notifyListeners();
+      }
+      final isReceipt =
+          await proof.isReceipt.timeout(_proofPatience, onTimeout: () => false);
+      if (!_scope.owns(lease)) return;
+      if (isReceipt) {
+        _appendTranscript(AIAssistantTranscriptEntry.proof(proof));
+        _shownProof = proof;
+      }
+      if (isReceipt && !text.contains('?')) {
+        _turnStatus = null;
+        _isSending = false;
+        notifyListeners();
+        return;
+      }
+      _turnStatus = _thinkingStatus;
+      notifyListeners();
+    }
+
+    // Sólo imágenes: el turno igual lleva un texto, y dice cuántas.
+    final said = _withShownProof(text.isNotEmpty
+        ? text
+        : images.length == 1
+            ? 'Pantallazo adjunto.'
+            : '${images.length} pantallazos adjuntos.');
     AIAssistantResponse response;
     try {
       final engine = _engine ??= _engineFactory();
@@ -697,7 +753,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       response = references.isNotEmpty
           ? await (engine as AIAssistantReferenceTurnEngine)
               .sendMessageWithReferences(
-              text,
+              said,
               references: references,
               images: images,
               authority: turnAuthority,
@@ -711,12 +767,7 @@ class AIAssistantSessionService extends ChangeNotifier {
           : images.isNotEmpty
               ? await (engine as AIAssistantImageTurnEngine)
                   .sendMessageWithImages(
-                  // Sólo imágenes: el turno igual lleva un texto, y dice cuántas.
-                  text.isNotEmpty
-                      ? text
-                      : images.length == 1
-                          ? 'Pantallazo adjunto.'
-                          : '${images.length} pantallazos adjuntos.',
+                  said,
                   images: images,
                   authority: turnAuthority,
                   jobs: jobsContext.jobs,
@@ -728,7 +779,7 @@ class AIAssistantSessionService extends ChangeNotifier {
                   modelChoice: modelChoice,
                 )
               : await engine.sendMessage(
-                  text,
+                  said,
                   jobs: jobsContext.jobs,
                   customerService: services.customerService,
                   inventoryService: services.inventoryService,
@@ -1255,6 +1306,7 @@ class AIAssistantSessionService extends ChangeNotifier {
     _authorityPermissions = const <String>{};
     _resetUsage();
     _transcript.clear();
+    _shownProof = null;
     _forgetBeforeReport();
     _reportContext = null;
     _isSending = false;

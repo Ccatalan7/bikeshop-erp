@@ -328,6 +328,238 @@ void main() {
     });
   });
 
+  group('a cuánto sale hoy', () {
+    final now = DateTime.utc(2026, 12, 29, 23);
+    StockNeedBuy buy(Map<String, Object?> costs) => StockNeedBuy.fromMap({
+          'product_id': 'p',
+          'name': 'Cámara',
+          'cost': 3800,
+          'bought_on': '2026-10-30',
+          'supplier': 'Distribuidora Norte',
+          ...costs,
+        })!;
+
+    test('el precio dice de dónde y de cuándo es, y lo que se pagó antes', () {
+      final file = buy({
+        'cost_from': 'file',
+        'cost_on': '2026-12-29',
+        'paid': 3000,
+      });
+      expect(stockCostSource(file, now: now), 'Su archivo · hoy');
+      expect(file.paidBefore, 3000);
+      expect(stockChange(file.change), '27 %');
+      expect(
+          stockCostSource(buy({'cost_from': 'store', 'cost_on': '2026-12-28'}),
+              now: now),
+          'Su tienda · ayer');
+      expect(
+          stockCostSource(buy({'cost_from': 'quote', 'cost_on': '2026-12-22'}),
+              now: now),
+          'Su cotización · 22 dic');
+      // Sin nada más nuevo, manda la compra, y ella misma es lo de antes.
+      expect(stockCostSource(buy({}), now: now), 'Última compra · 30 oct');
+      expect(buy({}).paidBefore, 3800);
+      expect(buy({}).change, isNull);
+      expect(
+          stockCostSource(buy({'bought_on': null}), now: now), 'Por confirmar');
+      expect(buy({'bought_on': null}).paidBefore, isNull);
+    });
+
+    test('un cambio chico no se marca', () {
+      expect(stockChange(0.02), isNull);
+      expect(stockChange(-0.05), '5 %');
+      expect(stockChange(null), isNull);
+    });
+
+    test('de hace más de un año, o sin fecha, hay que confirmarlo', () {
+      expect(stockCostIsFresh(DateTime(2026, 2), now: now), isTrue);
+      expect(stockCostIsFresh(DateTime(2025, 6), now: now), isFalse);
+      expect(stockCostIsFresh(null, now: now), isFalse);
+      // Se compró hace dos años y su archivo dice cuánto es hoy.
+      final known = buy({
+        'bought_on': '2024-10-30',
+        'cost_from': 'file',
+        'cost_on': '2026-12-29',
+      });
+      expect(stockCostIsFresh(known.costOn, now: now), isTrue);
+    });
+
+    test('igual o mejor por menos cuenta con el precio de hoy, si lo tiene',
+        () {
+      Map<String, Object?> product(String id, double cost, String on,
+              [Map<String, Object?> costs = const {}]) =>
+          {
+            'id': id,
+            'name': id,
+            'cost': cost,
+            'bought_on': on,
+            'supplier_id': 'norte',
+            'brand_id': 'marca-$id',
+            'grade': {'value': 4},
+            ...costs,
+          };
+      Map<String, double> savings(Map<String, Object?> costs) {
+        final need = StockNeed.fromMap({
+          'key': 'k',
+          'label': 'K',
+          'buy': {'product_id': 'cara', 'name': 'cara', 'cost': 3000},
+          'products': [
+            product('cara', 3000, '2026-10-30'),
+            product('otra', 2000, '2024-01-10', costs),
+          ],
+        })!;
+        return stockSavings(need, need.buy, now: now);
+      }
+
+      expect(savings({}), isEmpty, reason: 'un costo de 2024 no compara');
+      const today = {'cost_from': 'file', 'cost_on': '2026-12-29'};
+      expect(savings(today), {'otra': 1000});
+      expect(savings({...today, 'gone': true}), isEmpty);
+    });
+  });
+
+  group('lo que su proveedor no tiene o ya debe', () {
+    const tube = 'camara:27.5:auto';
+    Future<void> put(Map<String, Object?> need) async {
+      // Una lectura que ya partió traería la lista de antes.
+      await pumpEventQueue();
+      service.needs = [need, ...service.needs.skip(1)];
+      await stock.load();
+    }
+
+    Map<String, Object?> missing(
+            {Map<String, Object?> costs = const {},
+            List<Map<String, Object?>> late = const [],
+            int suggest = 8,
+            int topup = 0}) =>
+        FakeStockNeedsService.need(tube, 'Cámara 27.5, válvula auto',
+            have: 0,
+            perMonth: 3.7,
+            suggest: suggest,
+            topup: topup,
+            costs: costs,
+            late: late);
+
+    List<String> inOrder(String supplier) => [
+          for (final order in stock.orders)
+            if (order.supplierId == supplier)
+              for (final line in order.lines) line.need.key,
+        ];
+    List<String> extras(String supplier) => [
+          for (final order in stock.orders)
+            if (order.supplierId == supplier)
+              for (final line in order.extras) line.need.key,
+        ];
+
+    test('sigue faltando y no va sola en su pedido', () async {
+      await put(missing(costs: {'gone': true}));
+      expect(stockGroupOf(need(tube)), StockNeedGroup.missing);
+      expect(stockHeld(need(tube)), 'Distribuidora Norte hoy no tiene');
+      expect(stock.quantityOf(need(tube)), 0);
+      expect(inOrder('norte'), ['camara:29:francesa']);
+      expect(extras('norte'), ['cadena:6-8'],
+          reason: 'ofrecérsela a quien no la tiene no sirve');
+      // Ni lo que todavía alcanza.
+      await put(missing(costs: {'gone': true}, suggest: 0, topup: 6));
+      expect(extras('norte'), ['cadena:6-8']);
+    });
+
+    test('pedírsela igual lo decide una persona, y sacarla la deja como estaba',
+        () async {
+      await put(missing(costs: {'gone': true}));
+      stock.toggle(need(tube));
+      await Future<void>.delayed(Duration.zero);
+      expect(stock.quantityOf(need(tube)), 8);
+      expect(inOrder('norte'), [tube, 'camara:29:francesa']);
+      stock.toggle(need(tube));
+      await Future<void>.delayed(Duration.zero);
+      // Un cero guardado diría que no se pide, y no volvería cuando le llegue.
+      expect(service.cart, isEmpty);
+      expect(stock.quantityOf(need(tube)), 0);
+      expect(stock.takeNotice(), isNull, reason: 'no estaba en ningún pedido');
+      await put(missing());
+      expect(inOrder('norte'), contains(tube));
+    });
+
+    test('otro que la vende la ofrece, y dice por qué', () async {
+      service.orderOffers = [
+        FakeStockNeedsService.offer(tube, 'Cámara Dos 27.5',
+            supplier: 'afuera',
+            usual: 'Distribuidora Norte',
+            sooner: 30,
+            units: 6),
+      ];
+      await put(missing(costs: {'gone': true}));
+      await Future<void>.delayed(Duration.zero);
+      StockOrder outside() =>
+          stock.orders.firstWhere((order) => order.supplierId == 'afuera');
+      final offered = outside().offers.single;
+      expect(stockOfferWhy(offered, named: true),
+          'Distribuidora Norte hoy no tiene');
+      await stock.take(offered);
+      expect(inOrder('afuera'), contains(tube));
+      expect(stock.takeNotice(), isNull,
+          reason: 'no sale de ningún otro pedido');
+      // Sacarla de ahí la vuelve a dejar como estaba.
+      final taken =
+          outside().lines.firstWhere((line) => line.need.key == tube).edit;
+      expect(await stock.editInOrder(taken, 0), isTrue);
+      expect(service.cart, isEmpty);
+      expect(stock.takeNotice(), isNull);
+      expect(outside().offers, hasLength(1));
+      // Si el de siempre la tiene, lo que importa es cuándo llega.
+      await put(missing());
+      expect(stockOfferWhy(outside().offers.single), 'llega 30 días antes');
+    });
+
+    test('una caja atrasada dice cuántas, de quién y desde cuándo', () async {
+      Map<String, Object?> late(String id, num units,
+              {String supplier = 'Distribuidora Norte',
+              String on = '2026-12-10'}) =>
+          {
+            'order_id': id,
+            'units': units,
+            'supplier': supplier,
+            'asked_on': on,
+            'due_on': '2026-12-17',
+          };
+      final now = DateTime.utc(2026, 12, 29, 23);
+      await put(missing(late: [late('pedido-1', 5), late('pedido-2', 3)]));
+      expect(need(tube).held, isTrue);
+      expect(stockHeld(need(tube), now: now),
+          '8 atrasadas · Distribuidora Norte · 10 dic');
+      expect(stockHeld(need(tube)), '8 atrasadas · Distribuidora Norte');
+      expect(stockLate(1, null, null), '1 atrasada');
+      expect(stock.quantityOf(need(tube)), 0,
+          reason: 'no se le pide solo de nuevo a quien la debe');
+      expect(need(tube).incoming, 0);
+      // Si la debe otro, a éste se le pide.
+      await put(
+          missing(late: [late('pedido-1', 5, supplier: 'Tienda de afuera')]));
+      expect(stockHeld(need(tube), now: now), isNull);
+      expect(stock.quantityOf(need(tube)), 8);
+    });
+
+    test('«No viene» la vuelve a pedir, y se puede deshacer', () async {
+      await put(missing(late: [
+        {
+          'order_id': 'pedido-1',
+          'units': 5,
+          'supplier': 'Distribuidora Norte',
+          'asked_on': '2026-12-10',
+        }
+      ]));
+      expect(await stock.closeOrder(tube, 'pedido-1'), isNull);
+      expect(need(tube).late, isEmpty);
+      expect(inOrder('norte'), contains(tube));
+      expect(await stock.closeOrder(tube, 'pedido-1', reopen: true), isNull);
+      expect(inOrder('norte'), isNot(contains(tube)));
+      expect(service.commands, ['close pedido-1', 'reopen pedido-1']);
+      service.writeError = StateError('sin red');
+      expect(await stock.closeOrder(tube, 'pedido-1'), isNotNull);
+    });
+  });
+
   test('lo que espera un trabajo va primero en el pedido a ese proveedor',
       () async {
     final parts = JobPartsService(

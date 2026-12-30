@@ -579,7 +579,8 @@ class _PreparedInlineManipulationArm {
 /// - Edit mode: Shows the side panel (isEditMode = true)
 class WebsiteEditModeProvider extends ChangeNotifier {
   WebsiteEditModeProvider() {
-    UnsavedWork.watch(this, () => hasUnsavedChanges);
+    UnsavedWork.watch(this, () => hasUnsavedChanges,
+        lostAs: () => 'Editor del sitio');
   }
 
   int _navigationStateRevision = 0;

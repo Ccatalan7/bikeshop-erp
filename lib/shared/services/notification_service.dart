@@ -218,6 +218,15 @@ String incomingMessageNotificationTitle({
 /// Una foto con texto decía sólo «Imagen adjunta» y escondía lo que el
 /// proveedor escribió («confírmame si es eso entonces…», 2026-10-08).
 String notificationBodyForMessage(Map<String, dynamic> row) {
+  final said = _saidInMessage(row);
+  // Un mensaje del equipo dice de cuál habla: «Crown verde · ¿Quedó lista?».
+  final metadata = row['metadata'];
+  final about = metadata is Map ? metadata['about'] : null;
+  final label = about is Map ? about['label']?.toString().trim() ?? '' : '';
+  return label.isEmpty ? said : '$label · $said';
+}
+
+String _saidInMessage(Map<String, dynamic> row) {
   String clean(Object? value) =>
       (value?.toString() ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
   final type = clean(row['type']);
@@ -1877,6 +1886,10 @@ class NotificationService {
     }
   }
 
+  /// Dice si quien tiene la sesión ya no está frente a este computador. Lo pone
+  /// la app al partir (`TeamDesk`).
+  Future<bool> Function()? teamMessagesAreElsewhere;
+
   /// Reads the signalled message under RLS and presents it when it comes
   /// from someone else. A row the current user cannot read returns null and
   /// stays silent, which keeps the postgres_changes semantics.
@@ -1918,6 +1931,13 @@ class NotificationService {
     // (2026-10-08, «genera como una dinámica de grupo»).
     if (conversationType == 'support' &&
         !await _isCustomerSideMessage(newMessage, currentUserId)) {
+      return;
+    }
+
+    // En este computador está abierta la cuenta de alguien que ya salió: lo que
+    // le escribe un compañero está en su celular, y aquí no se lee.
+    if (conversationType == 'internal' &&
+        (await teamMessagesAreElsewhere?.call() ?? false)) {
       return;
     }
 

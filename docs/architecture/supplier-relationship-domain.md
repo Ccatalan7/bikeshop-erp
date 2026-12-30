@@ -1296,6 +1296,10 @@ su sesión las 24 horas del domingo 13). Ahora ese equipo lee por él
    quien preguntó por `assistant_supplier_browser_readings_v1`, que en un
    pedido a otro equipo entrega sólo la del que lo tomó.
 
+Ese mismo equipo lee además, sin que nadie pregunte, lo que falta comprar: una
+vez al día, por el código del proveedor y sin usar la clave guardada
+(`hoy-stock-y-precios.md`, «Lo que falta se lee en su tienda», 2026-12-30).
+
 El asistente recibe `readFrom: other_device`; o `unreachable` con
 `otherDevice: none` si en 9 s nadie lo tomó, y entonces dice que no había otro
 computador abierto que pudiera. Un teléfono no lee para otros: no gasta datos

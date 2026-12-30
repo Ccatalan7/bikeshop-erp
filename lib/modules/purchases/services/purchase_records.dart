@@ -29,7 +29,8 @@ class PurchaseRecords {
   Future<List<PurchaseReceiptResolutionCase>> cases(String purchaseId) =>
       PurchaseReceiptResolutionService().getCasesForInvoice(purchaseId);
 
-  Future<void> voidReceipt(String receiptId, String reason) =>
+  /// Cuántos productos quedaron bajo cero.
+  Future<int> voidReceipt(String receiptId, String reason) =>
       PurchaseReceivingService().voidReceipt(
         receiptId: receiptId,
         reason: reason,

@@ -20,6 +20,7 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/spreadsheet_file_handoff_service.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/file_share.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../spreadsheets/services/spreadsheet_service.dart';
 import '../../spreadsheets/widgets/stored_spreadsheet_runner.dart';
 import '../models/app_stored_file.dart';
@@ -2209,7 +2210,7 @@ class _InlineStorageFileRunnerState extends State<_InlineStorageFileRunner> {
 
   Future<void> _printPdf(Uint8List bytes) async {
     try {
-      await Printing.layoutPdf(
+      await printPdf(
         onLayout: (_) async => bytes,
         name: _file.fileName,
         dynamicLayout: false,

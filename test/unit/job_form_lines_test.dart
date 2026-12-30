@@ -254,4 +254,52 @@ void main() {
       );
     });
   });
+
+  group('Lo escrito antes de elegir la bici', () {
+    JobPartItem line(String id, {bool service = false, Object? partChange}) =>
+        JobPartItem(
+          id: id,
+          name: id,
+          isServiceItem: service,
+          quantity: 1,
+          unitPrice: 1000,
+          partChange: partChange == null ? null : {'freehubType': partChange},
+        );
+    const paths = {
+      'cadena': 'Componentes / Transmisión / Cadenas',
+      'camara': 'Componentes / Ruedas / Cámaras',
+      'luz': 'Accesorios / Luces',
+      'puños': 'Accesorios / Puños',
+    };
+
+    test('el trabajo de la bici va en ella y lo comprado aparte, en General',
+        () {
+      final placed = placeStandaloneLines(
+        [
+          line('cadena'),
+          line('luz'),
+          line('limpieza', service: true),
+          line('puños'),
+          line('camara'),
+          line('sin categoría'),
+        ],
+        categoryPathOf: (item) => paths[item.id],
+      );
+
+      expect(
+          placed.bike.map((item) => item.id), ['cadena', 'limpieza', 'camara']);
+      expect(placed.general.map((item) => item.id),
+          ['luz', 'puños', 'sin categoría']);
+    });
+
+    test('la que pasa a la bici suelta lo confirmado sin ella', () {
+      final placed = placeStandaloneLines(
+        [line('cadena', partChange: 'shimano_hg')],
+        categoryPathOf: (item) => paths[item.id],
+      );
+
+      expect(placed.bike.single.id, 'cadena');
+      expect(placed.bike.single.partChange, isNull);
+    });
+  });
 }

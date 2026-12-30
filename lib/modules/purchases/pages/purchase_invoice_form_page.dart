@@ -50,6 +50,7 @@ import '../services/purchase_credit_note_service.dart';
 import '../services/purchase_receipt_resolution_service.dart';
 import '../services/purchase_supplier_return_service.dart';
 import '../services/purchase_service.dart';
+import '../widgets/purchase_goods_first.dart';
 import '../widgets/purchase_receipt_history_panel.dart';
 import '../widgets/stock_cart_proposals.dart';
 import '../widgets/purchase_receipt_resolution_register.dart';
@@ -2807,11 +2808,23 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
         }
       }
 
-      // Update status via service
-      final updated = await _purchaseService.updateInvoiceStatus(
-        widget.invoiceId!,
-        newStatus,
+      final step = await stepBackTakingGoodsOut(
+        context,
+        service: _purchaseService,
+        purchaseId: widget.invoiceId!,
+        from: _status,
+        to: newStatus,
       );
+      if (!mounted || (step != null && !step.isDone)) return;
+
+      // Update status via service
+      final updated = step != null
+          ? step.purchase
+          : await _purchaseService.updateInvoiceStatus(
+              widget.invoiceId!,
+              newStatus,
+            );
+      if (step != null) await _refreshAfterReceiptChange();
 
       if (!mounted) return;
 
@@ -2841,6 +2854,9 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
         default:
           message = 'Estado actualizado';
       }
+      if (step != null && step.text.isNotEmpty) {
+        message = '$message: ${step.text}';
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2851,7 +2867,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al actualizar estado: $e'),
+          content: Text('Error al actualizar estado: ${purchaseRefusal(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -2928,12 +2944,15 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
     setState(() => _isUpdatingStatus = true);
 
     try {
-      await _purchaseService.deletePurchaseInvoice(widget.invoiceId!);
+      final left =
+          await _purchaseService.deletePurchaseInvoice(widget.invoiceId!);
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Documento eliminado correctamente'),
+        SnackBar(
+          content: Text(left == null
+              ? 'Documento eliminado correctamente'
+              : purchaseDeletedText(left)),
         ),
       );
 
@@ -2975,89 +2994,39 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
   /// Undo last payment (similar to sales invoice)
   Future<void> _undoLastPayment() async {
     final invoiceId = widget.invoiceId;
-    if (invoiceId == null) {
-      return;
-    }
-
-    // Get all payments for this invoice
-    final payments = await _purchaseService.getPaymentsForInvoice(invoiceId);
-    if (!mounted) {
-      return;
-    }
-    if (payments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No hay pagos para deshacer'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
-
-    // Get the last payment (most recent)
-    payments.sort((a, b) => b.date.compareTo(a.date));
-    final lastPayment = payments.first;
-
-    // Show confirmation dialog
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Deshacer pago'),
-        content: Text(
-          'Se eliminará el pago de ${ChileanUtils.formatCurrency(lastPayment.amount)} '
-          'y su asiento contable asociado.\n\n'
-          'El estado del documento se revertirá automáticamente. ¿Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Eliminar pago'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) {
-      return;
-    }
-
+    if (invoiceId == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final danger = Theme.of(context).colorScheme.error;
     try {
-      await _purchaseService.deletePayment(lastPayment.id!);
+      final last = await askToUndoPurchasePayment(context,
+          service: _purchaseService, purchaseId: invoiceId);
+      if (last == null) return;
+      final updated = await _purchaseService.undoPayment(invoiceId, last.id!);
       if (!mounted) return;
-      await _refreshInvoiceById(invoiceId);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pago eliminado correctamente'),
+      if (updated != null) {
+        setState(() {
+          _status = updated.status;
+          _loadedInvoice = updated;
+        });
+      }
+      messenger.showSnackBar(const SnackBar(content: Text('Pago deshecho')));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('No se pudo deshacer el pago: ${purchaseRefusal(e)}'),
+          backgroundColor: danger,
         ),
       );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al eliminar el pago: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
     }
   }
 
   /// Refresh invoice after payment changes
   Future<void> _refreshInvoiceById(String invoiceId) async {
     try {
-      final invoices =
-          await _purchaseService.getPurchaseInvoices(forceRefresh: true);
-      final updated = invoices.firstWhere((inv) => inv.id == invoiceId);
+      final updated =
+          await _purchaseService.getPurchaseInvoice(invoiceId, refresh: true);
 
-      if (mounted) {
+      if (mounted && updated != null) {
         setState(() {
           _status = updated.status;
           _loadedInvoice = updated;

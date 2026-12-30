@@ -19,17 +19,29 @@ import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/pages/quick_review_page.dart' show openQuickReview;
 import '../../bikeshop/services/quick_review_service.dart'
     show QuickReviewTask, quickReviewDays;
+import '../../messaging/widgets/today_ask.dart';
+import '../../messaging/widgets/today_asks_me.dart';
+import '../../messaging/widgets/today_since.dart';
+import '../../tasks/models/today_handoff.dart';
+import '../../shop_computer/widgets/shop_mark_entry.dart';
 import '../../tasks/models/today_turn.dart';
+import '../../tasks/widgets/today_claude_face.dart';
+import '../../tasks/widgets/today_faces.dart';
+import '../../tasks/widgets/today_person_day.dart';
+import '../../tasks/widgets/today_say_box.dart';
 import '../../tasks/widgets/today_turn_sections.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../models/agent_today_plan.dart';
 import '../models/agent_today_sheet_copy.dart' show agentTodayShownLine;
+import '../models/today_claude.dart';
 import '../services/agent_today_controller.dart';
 import '../services/agent_today_sheet.dart';
 import 'agent_today_card.dart';
 import 'agent_today_closing.dart';
 import 'agent_today_manual.dart';
+import 'agent_today_proof.dart';
+import 'agent_today_return.dart';
 import 'agent_today_runner.dart';
 import 'agent_today_sheet_view.dart';
 import 'ai_assistant_surfaces.dart';
@@ -55,6 +67,7 @@ class AgentTodayView extends StatefulWidget {
     this.clock = DateTime.now,
     this.bankClient,
     this.open = false,
+    this.showsProof = false,
   });
 
   final BankReviewClient? bankClient;
@@ -63,6 +76,9 @@ class AgentTodayView extends StatefulWidget {
 
   /// Encima va la ficha de la cosa que se abrió.
   final bool open;
+
+  /// Encima va el comprobante que se está anotando.
+  final bool showsProof;
 
   @override
   State<AgentTodayView> createState() => _AgentTodayViewState();
@@ -143,9 +159,17 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
     String? viewerId,
     bool isShort = false,
     bool isQuiet = false,
+    String? passingKey,
+    ValueChanged<AgentTodayCard>? onFace,
+    Set<String> chosen = const {},
+    ValueChanged<AgentTodayCard>? onChoose,
   }) =>
       AgentTodayHandlers(
         now: now,
+        passingKey: passingKey,
+        onFace: onFace,
+        chosen: chosen,
+        onChoose: onChoose,
         isShort: isShort,
         isQuiet: isQuiet,
         viewerId: viewerId,
@@ -168,13 +192,29 @@ List<String> _stops(Iterable<AgentTodayCard> cards) => [
     ];
 
 class _AgentTodayViewState extends State<AgentTodayView>
-    with _TodayRows<AgentTodayView> {
+    with _TodayRows<AgentTodayView>, WatchesTodayAsks<AgentTodayView> {
   bool _showsRest = false;
   bool _showsPast = false;
   bool _showsCalm = false;
   bool _showsDone = false;
   bool _showsEvents = false;
   bool _showsStatement = false;
+  bool _showsReturns = false;
+
+  /// De quién se miran las cosas. Nulo: todas.
+  String? _whoseId;
+
+  /// La que tiene abierto a quién pasársela, y las elegidas para pasar juntas.
+  String? _passingKey;
+  final _chosen = <String>{};
+
+  void _toggleFace(AgentTodayCard card) =>
+      setState(() => _passingKey = _passingKey == card.key ? null : card.key);
+
+  void _toggleChosen(AgentTodayCard card) => setState(() {
+        _passingKey = null;
+        if (!_chosen.remove(card.key)) _chosen.add(card.key);
+      });
 
   /// Con cinco a la vista, o la de siempre, por partes. Nulo mientras no se
   /// sabe.
@@ -196,7 +236,9 @@ class _AgentTodayViewState extends State<AgentTodayView>
   Widget build(BuildContext context) {
     final controller = context.watch<AgentTodayController>();
     final today = _isShort == null ? null : controller.today;
-    final covered = widget.open && controller.sheet.item != null;
+    final proof = widget.showsProof ? controller.proof : null;
+    final hasSheet = widget.open && controller.sheet.item != null;
+    final covered = hasSheet || proof != null;
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Stack(fit: StackFit.expand, children: [
@@ -222,8 +264,16 @@ class _AgentTodayViewState extends State<AgentTodayView>
             ),
           ),
         ),
-        if (covered)
+        if (hasSheet)
           AgentTodaySheetView(now: widget.clock().toUtc(), onRun: _runInSheet),
+        if (proof != null)
+          AgentTodayProof(
+            proof: proof,
+            onClose: () {
+              context.read<RightToolbarService>().closeAssistantPage();
+              controller.closeProof();
+            },
+          ),
       ]),
     );
   }
@@ -242,9 +292,21 @@ class _AgentTodayViewState extends State<AgentTodayView>
     // siguiente justo bajo el dedo.
     final receipt = controller.sheet.receiptAt(now);
     final today = receipt == null ? read : read.without(receipt.item.key);
-    final turn = TodayTurn.of(today, phone: DeviceIdentity.isPhone, now: now);
+    final turn = TodayTurn.of(today,
+        phone: DeviceIdentity.isPhone, now: now, answered: todayAnswered);
     final plan = AgentTodayPlan.of(today,
-        turn: turn, now: now, reviews: controller.reviews);
+        turn: turn,
+        now: now,
+        reviews: controller.reviews,
+        answered: todayAnswered,
+        // Con el equipo en una línea sobra alto: es para la lista.
+        atSight: turn.team == null
+            ? AgentTodayPlan.atSight
+            : AgentTodayPlan.fitting(
+                MediaQuery.sizeOf(context).height,
+                touch: MediaQuery.sizeOf(context).width < 900,
+                scale: MediaQuery.textScalerOf(context).scale(1),
+              ));
     final next = turn.leavingTo(now: now);
     // Lo que quien sigue no puede abrir no se le ofrece.
     final leaving = next == null
@@ -260,10 +322,29 @@ class _AgentTodayViewState extends State<AgentTodayView>
       _ => null,
     };
     final lead = plan.lead;
+    final team = switch (turn.team) {
+      // Con alguien más a quien pasarle algo.
+      final team?
+          when team.crew
+              .any((person) => person.employeeId != turn.viewer?.employeeId) =>
+        team,
+      _ => null,
+    };
+    // Lo que ya no está en la lista se suelta solo.
+    final cardsByKey = {for (final card in today.cards) card.key: card};
+    final chosen = {
+      for (final key in _chosen)
+        if (cardsByKey.containsKey(key)) key,
+    };
     final handlers = _handlers(controller,
         now: now,
-        viewerId: turn.viewer?.employeeId,
+        // En la lista de alguien, lo suyo no dice de quién es.
+        viewerId: (team?.person(_whoseId) ?? turn.viewer)?.employeeId,
         isShort: true,
+        passingKey: _passingKey,
+        onFace: team == null ? null : _toggleFace,
+        chosen: chosen,
+        onChoose: team == null ? null : _toggleChosen,
         // En el orden en que se ve; después de las cinco se sigue con las demás.
         among: _stops([
           if (closing != null) ...AgentToday.cardsFor(closing.waiting),
@@ -340,7 +421,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
             handlers: handlers,
           ),
         ..._manual(today, touch: handlers.touch),
-        if (today.later > 0) _later(context, today.later),
+        if (today.later > 0 && today.returns == null)
+          _later(context, today.later),
       ],
     ];
     final past = today.done.isEmpty && today.events.isEmpty
@@ -352,94 +434,236 @@ class _AgentTodayViewState extends State<AgentTodayView>
         if (past.isNotEmpty) const AISurfaceRule(),
       ],
       ...past,
-      if (today.statement case final waiting?) ...[
+      // También la que se acaba de dejar, aunque su aviso siga en su lugar.
+      if (_returns(read, handlers) case final returns
+          when returns.isNotEmpty) ...[
         if (past.isNotEmpty || plan.splitsShop) const AISurfaceRule(),
-        ..._ruled([
-          _OpensLine(
-            key: const ValueKey('agent-today-statement'),
-            icon: Icons.account_balance_outlined,
-            title: agentTodayStatementTitle(waiting),
-            facts: [agentTodayStatementTotal(waiting)],
-            open: _showsStatement,
-            touch: handlers.touch,
-            onToggle: () => setState(() => _showsStatement = !_showsStatement),
-          ),
-          if (_showsStatement)
-            ..._statement(context, controller, waiting, now, isShort: true),
-        ]),
+        ...returns,
+      ],
+      if (today.statement case final waiting?) ...[
+        if (past.isNotEmpty ||
+            plan.splitsShop ||
+            (read.returns?.isNotEmpty ?? false))
+          const AISurfaceRule(),
+        AgentTodayProofDrop(
+          open: _showsStatement,
+          touch: handlers.touch,
+          rows: _ruled([
+            _OpensLine(
+              key: const ValueKey('agent-today-statement'),
+              icon: Icons.account_balance_outlined,
+              title: agentTodayStatementTitle(waiting),
+              facts: [agentTodayStatementTotal(waiting)],
+              open: _showsStatement,
+              touch: handlers.touch,
+              onToggle: () =>
+                  setState(() => _showsStatement = !_showsStatement),
+            ),
+            if (_showsStatement)
+              ..._statement(context, controller, waiting, now, isShort: true),
+          ]),
+        ),
       ],
     ];
 
-    return RefreshIndicator(
+    final canHandOff = leaving == 0 && turn.offersAnytime;
+    final whose = team?.person(_whoseId);
+    final his =
+        team == null ? const <TodayClaudeWork>[] : todayClaudeHas(today.cards);
+    final showsHis = _whoseId == todayClaudeId && his.isNotEmpty;
+    bool isOf(AgentTodayCard card, TodayPerson person) => todayBelongsTo(
+          card,
+          person: person,
+          viewer: turn.viewer,
+          viewerIsOwner: today.isOwner,
+        );
+    final list = RefreshIndicator(
       onRefresh: controller.refresh,
       child: ListView(
         key: const PageStorageKey('agent-today'),
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
-          _Header(
-            today: today,
-            now: now,
-            // En el computador del taller, quien está; no la cuenta abierta.
-            name: turn.viewer?.name ?? _name(controller, today),
-            reviews: controller.reviews.length,
-            showsProgress: false,
-            onHandOff: leaving > 0 || !turn.offersAnytime ? null : handOff,
-          ),
-          if (leaving > 0) ...[
-            TodayHandoffStrip(
-              viewer: turn.viewer!,
-              next: next!,
-              count: leaving,
-              onOpen: handOff,
+          if (team == null)
+            _Header(
+              today: today,
+              now: now,
+              // En el computador del taller, quien está; no la cuenta abierta.
+              name: turn.viewer?.name ?? _name(controller, today),
+              reviews: controller.reviews.length,
+              showsProgress: false,
+              onHandOff: canHandOff ? handOff : null,
+            )
+          else
+            // El equipo en una línea y la lista al tiro: el saludo y la fecha
+            // no resolvían nada y ocupaban su lugar.
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  0, handlers.touch ? 5 : 10, 0, handlers.touch ? 5 : 10),
+              child: Row(children: [
+                Expanded(
+                  child: TodayTeamStrip(
+                    key: const ValueKey('agent-today-team'),
+                    team: team,
+                    viewer: turn.viewer,
+                    selectedId: showsHis ? todayClaudeId : whose?.employeeId,
+                    claude: his,
+                    now: now,
+                    counts: {
+                      for (final person in team.crew)
+                        person.employeeId: today.cards
+                            .where((card) => isOf(card, person))
+                            .length,
+                    },
+                    onSelect: (id) => setState(() => _whoseId = id),
+                  ),
+                ),
+                if (canHandOff)
+                  IconButton(
+                    key: const ValueKey('today-handoff-link'),
+                    tooltip: 'Pasar pendientes',
+                    visualDensity: VisualDensity.standard,
+                    constraints: BoxConstraints.tightFor(
+                        width: handlers.touch ? 48 : 34,
+                        height: handlers.touch ? 48 : 34),
+                    padding: EdgeInsets.zero,
+                    onPressed: handOff,
+                    icon: Icon(Icons.swap_horiz,
+                        size: 21,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+              ]),
             ),
-            const SizedBox(height: 10),
-          ],
-          if (closing != null) ...[
-            AgentTodayClosingBlock(
-              closing: closing,
-              day: today.day,
+          const ShopMarkEntry(),
+          TodayAsksMe(touch: handlers.touch, clock: widget.clock),
+          // Está desde antes de tocar a alguien: así ya sabe qué cabe hoy.
+          if (team != null)
+            TodayPersonDay(
+              key: const ValueKey('agent-today-day'),
+              today: today,
+              person: whose,
               handlers: handlers,
+              cards: [
+                for (final card in today.cards)
+                  if (whose != null && isOf(card, whose)) card,
+              ],
+              list: (cards) => _whoseList(
+                cards,
+                whose!.isMe ? 'Lo tuyo, al día' : '${whose.name}, al día',
+                handlers,
+              ),
             ),
-            const SizedBox(height: 10),
-          ],
-          if (turn.mine.isNotEmpty) ...[
-            TodayMine(
-              key: const ValueKey('agent-today-mine'),
-              turn: turn,
-              handlers: handlers,
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (lead != null) ...[
-            if (done != null && shown == null && rest == null) ...[
-              AISurface(child: done),
+          if (showsHis)
+            ..._whoseList(
+              [
+                for (final card in today.cards)
+                  if (card.item.claude?.isHis ?? false) card,
+              ],
+              'Claude, al día',
+              handlers,
+            )
+          else if (whose == null) ...[
+            if (leaving > 0) ...[
+              TodayHandoffStrip(
+                viewer: turn.viewer!,
+                next: next!,
+                count: leaving,
+                onOpen: handOff,
+              ),
               const SizedBox(height: 10),
             ],
-            AgentTodayLeadCard(
-              key: ValueKey('agent-today-lead-${lead.key}'),
-              card: lead,
-              handlers: handlers,
+            if (closing != null) ...[
+              AgentTodayClosingBlock(
+                closing: closing,
+                day: today.day,
+                handlers: handlers,
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (turn.mine.isNotEmpty) ...[
+              TodayMine(
+                key: const ValueKey('agent-today-mine'),
+                turn: turn,
+                handlers: handlers,
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (lead != null) ...[
+              if (done != null && shown == null && rest == null) ...[
+                AISurface(child: done),
+                const SizedBox(height: 10),
+              ],
+              AgentTodayLeadCard(
+                key: ValueKey('agent-today-lead-${lead.key}'),
+                card: lead,
+                handlers: handlers,
+              ),
+              if (first.isNotEmpty) const SizedBox(height: 8),
+            ],
+            if (first.isNotEmpty) AISurface.rows(children: _ruled(first)),
+            if (today.cards.isEmpty &&
+                controller.reviews.isEmpty &&
+                !controller.reviewsFailed &&
+                done == null)
+              const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
+            if (plan.splitsShop && lead == null && first.isEmpty && !hasBank)
+              const _Empty(icon: Icons.done_all, title: 'Lo tuyo, al día'),
+            ...after,
+            if (last.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              AISurface.rows(children: last),
+            ],
+            // Lo que ya pasó, con lo que ya está hecho.
+            TodaySinceBlock(
+              touch: handlers.touch,
+              clock: widget.clock,
+              margin: const EdgeInsets.only(top: 10),
             ),
-            if (first.isNotEmpty) const SizedBox(height: 10),
-          ],
-          if (first.isNotEmpty) AISurface.rows(children: _ruled(first)),
-          if (today.cards.isEmpty &&
-              controller.reviews.isEmpty &&
-              !controller.reviewsFailed &&
-              done == null)
-            const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
-          if (plan.splitsShop && lead == null && first.isEmpty && !hasBank)
-            const _Empty(icon: Icons.done_all, title: 'Lo tuyo, al día'),
-          ...after,
-          if (last.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            AISurface.rows(children: last),
           ],
         ],
       ),
     );
+    if (team == null) return list;
+    return TodayFaceColumn(
+      child: Column(children: [
+        Expanded(child: list),
+        // Abajo, lo que se dice; con varias elegidas, a quién pasárselas.
+        Offstage(
+          offstage: chosen.isNotEmpty,
+          child: TodaySayBox(
+            key: const ValueKey('agent-today-say'),
+            today: today,
+            clock: widget.clock,
+          ),
+        ),
+        if (chosen.isNotEmpty)
+          _ChosenBar(
+            cards: [for (final key in chosen) cardsByKey[key]!],
+            onClose: () => setState(_chosen.clear),
+            clock: widget.clock,
+          ),
+      ]),
+    );
   }
+
+  /// Sólo lo de una persona.
+  List<Widget> _whoseList(
+    List<AgentTodayCard> cards,
+    String empty,
+    AgentTodayHandlers handlers,
+  ) =>
+      [
+        if (cards.isEmpty)
+          _Empty(icon: Icons.done_all, title: empty)
+        else
+          AISurface.rows(
+            key: const ValueKey('agent-today-whose'),
+            children: _ruled([
+              for (final card in cards)
+                AgentTodayCardRows(card: card, handlers: handlers),
+            ]),
+          ),
+      ];
 
   /// Después de cuántas de las que están a la vista, o de las demás, va lo recién
   /// resuelto. Los dos nulos: arriba de todo.
@@ -500,6 +724,32 @@ class _AgentTodayViewState extends State<AgentTodayView>
         ),
       );
 
+  /// Las que se dejaron y vuelven solas, con lo que espera cada una.
+  List<Widget> _returns(AgentToday today, AgentTodayHandlers handlers) {
+    final waiting = today.returnCards;
+    return [
+      if (waiting.isNotEmpty)
+        _OpensLine(
+          key: const ValueKey('agent-today-returns'),
+          icon: Icons.update,
+          title: 'Vuelven solas',
+          facts: ['${waiting.length}'],
+          open: _showsReturns,
+          touch: handlers.touch,
+          onToggle: () => setState(() => _showsReturns = !_showsReturns),
+        ),
+      if (waiting.isNotEmpty && _showsReturns) ...[
+        const AISurfaceRule(),
+        AgentTodayReturns(
+          cards: waiting,
+          now: handlers.now,
+          touch: handlers.touch,
+          onOpen: handlers.onOpen,
+        ),
+      ],
+    ];
+  }
+
   /// Los pagos que va a contestar la próxima cartola: no se preguntan ni
   /// cuentan. Tocar uno lleva a anotarlo a mano (dueño, 2026-12-29: «yo no tengo
   /// tiempo para hacer eso»).
@@ -520,8 +770,11 @@ class _AgentTodayViewState extends State<AgentTodayView>
         AgentTodayCardRows(card: AgentTodayCard(item), handlers: handlers),
       if (agentTodayStatementThrough(waiting) case final through?)
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AISurface.inset + agentTodayTextIndent, 10, AISurface.inset, 12),
+          padding: EdgeInsets.fromLTRB(
+              AISurface.inset + agentTodayIndentOf(context),
+              10,
+              AISurface.inset,
+              12),
           child: Text(
             through,
             style: TextStyle(
@@ -575,7 +828,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final now = widget.clock().toUtc();
     // Lo suyo va arriba, lo de un compañero que está queda en una línea, y
     // abajo sigue lo demás.
-    final turn = TodayTurn.of(today, phone: DeviceIdentity.isPhone, now: now);
+    final turn = TodayTurn.of(today,
+        phone: DeviceIdentity.isPhone, now: now, answered: todayAnswered);
     final open = turn.placedKeys
         .fold(today, (AgentToday list, key) => list.without(key));
     final next = turn.leavingTo(now: now);
@@ -678,6 +932,23 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final last = [
       if (today.done.isNotEmpty) _doneToday(context, today, now),
       if (today.events.isNotEmpty) _onItsOwn(context, today, now),
+      if (today.returnCards case final waiting when waiting.isNotEmpty)
+        _Disclosure(
+          key: const ValueKey('agent-today-returns'),
+          icon: Icons.update,
+          title: 'Vuelven solas',
+          trailing: '${waiting.length}',
+          open: _showsReturns,
+          onToggle: () => setState(() => _showsReturns = !_showsReturns),
+          children: [
+            AgentTodayReturns(
+              cards: waiting,
+              now: now,
+              touch: handlers.touch,
+              onOpen: handlers.onOpen,
+            ),
+          ],
+        ),
       if (today.statement case final waiting?)
         _Disclosure(
           key: const ValueKey('agent-today-statement'),
@@ -709,6 +980,9 @@ class _AgentTodayViewState extends State<AgentTodayView>
             reviews: controller.reviews.length,
             onHandOff: leaving > 0 || !turn.offersAnytime ? null : handOff,
           ),
+          TodaySinceBlock(touch: handlers.touch, clock: widget.clock),
+          const ShopMarkEntry(),
+          TodayAsksMe(touch: handlers.touch, clock: widget.clock),
           if (leaving > 0) ...[
             TodayHandoffStrip(
               viewer: turn.viewer!,
@@ -731,18 +1005,21 @@ class _AgentTodayViewState extends State<AgentTodayView>
               handlers: handlers,
             ),
           if (lead != null && leaving > 0) const SizedBox(height: 12),
-          if (lead != null)
+          if (lead != null) ...[
             AgentTodayLeadCard(
               key: ValueKey('agent-today-lead-${lead.key}'),
               card: lead,
               handlers: handlers,
             ),
+            TodayAskInList(
+                item: lead.item, now: now, touch: handlers.touch, boxed: true),
+          ],
           if (today.cards.isEmpty &&
               controller.reviews.isEmpty &&
               !controller.reviewsFailed)
             const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
           ...sections,
-          if (today.later > 0)
+          if (today.later > 0 && today.returns == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
               child: Text(
@@ -1224,8 +1501,8 @@ class _More extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.only(
-                left: AISurface.inset + agentTodayTextIndent,
+              padding: EdgeInsets.only(
+                left: AISurface.inset + agentTodayIndentOf(context),
                 right: AISurface.inset,
               ),
               child: Text(
@@ -1315,7 +1592,7 @@ class _Disclosure extends StatelessWidget {
         ),
         if (open) ...[
           for (final child in children) ...[
-            const AISurfaceRule.inner(indent: agentTodayTextIndent),
+            const AgentTodayRule(),
             child,
           ],
         ],
@@ -1373,13 +1650,20 @@ class _PastLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // En la línea del ícono que encabeza la parte.
-                  Container(
-                    width: 19,
-                    margin: const EdgeInsets.only(
-                      right: agentTodayTextIndent - 19,
+                  SizedBox(
+                    width: agentTodayIndentOf(context),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        width: 19,
+                        margin: EdgeInsets.only(
+                          left: TodayFaceColumn.of(context) ? 7.5 : 0,
+                        ),
+                        padding: const EdgeInsets.only(top: 1),
+                        child:
+                            Center(heightFactor: 1, child: ChangeSign(actor)),
+                      ),
                     ),
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Center(heightFactor: 1, child: ChangeSign(actor)),
                   ),
                   Expanded(
                     child: Column(
@@ -1481,6 +1765,60 @@ class _Empty extends StatelessWidget {
               OutlinedButton(onPressed: onAction, child: Text(action!)),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Las elegidas, y a quién pasárselas.
+class _ChosenBar extends StatelessWidget {
+  const _ChosenBar({
+    required this.cards,
+    required this.onClose,
+    required this.clock,
+  });
+
+  final List<AgentTodayCard> cards;
+  final VoidCallback onClose;
+  final DateTime Function() clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: const ValueKey('agent-today-chosen'),
+      color: scheme.surface,
+      elevation: 10,
+      shadowColor: scheme.shadow.withValues(alpha: .35),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  cards.length == 1 ? '1 elegida' : '${cards.length} elegidas',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('agent-today-chosen-close'),
+                tooltip: 'Soltar',
+                onPressed: onClose,
+                icon: const Icon(Icons.close),
+              ),
+            ]),
+            TodayAssignPanel(cards: cards, onPassed: onClose, clock: clock),
+          ]),
         ),
       ),
     );

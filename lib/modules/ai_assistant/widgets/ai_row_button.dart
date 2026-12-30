@@ -32,8 +32,9 @@ class AIRowButton extends StatelessWidget {
   static const double columnWidth = 106;
 
   /// El de «Hoy» con el mouse: la letra es más chica y el panel del costado
-  /// mide 330, así que lo que sobra se lo lleva el texto.
-  static const double mouseColumnWidth = 92;
+  /// mide 330, así que lo que sobra se lo lleva el texto. Cabe «Presupuestar»
+  /// sin achicarse: era el único botón con otra letra.
+  static const double mouseColumnWidth = 98;
 
   /// El relleno: se ve también sobre la fila con el mouse encima.
   static Color fillOf(ColorScheme scheme) => Color.lerp(

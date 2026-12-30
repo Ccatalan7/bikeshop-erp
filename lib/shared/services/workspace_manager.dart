@@ -27,6 +27,9 @@ const _reopenAfterUpdatePrefsKey = 'vinabike_reopen_after_update_v1';
 const _reopenAfterUpdateVersion = 1;
 const _reopenAfterUpdateWindow = Duration(minutes: 30);
 
+/// Quien marca su salida el sábado vuelve el lunes o el martes.
+const _reopenAfterShiftWindow = Duration(days: 7);
+
 const _browserBrandLabels = <String, String>{
   'aliexpress': 'AliExpress',
   'amazon': 'Amazon',
@@ -463,6 +466,7 @@ String getRouteTitle(String path) {
     '/settings/keyboard-scanner': 'Escáner USB',
     '/settings/remote-scanner': 'Escáner Remoto',
     '/settings/phones': 'Celulares vinculados',
+    '/settings/shop-computer': 'Computador del taller',
     '/settings/avisos': 'Avisos en este teléfono',
     '/settings/backup': 'Respaldos',
     '/settings/factory-reset': 'Reseteo de Fábrica',
@@ -529,6 +533,7 @@ String getRouteTitle(String path) {
     return 'Ficha de bicicleta';
   }
   if (cleanPath.startsWith('/settings/phones/')) return 'Vincular celular';
+  if (cleanPath.startsWith('/settings/entrar/')) return 'Entrar en el taller';
   // `/taller/pegas/:id` is canonical. Keep the former singular spelling in
   // this presentation helper so restored workspace history still gets a
   // useful title even though new navigation always emits the canonical route.
@@ -1051,7 +1056,15 @@ class WorkspaceManager extends ChangeNotifier {
   ///
   /// Sin esto, actualizar costaba perder lo que se tenía abierto, y un aviso
   /// que cuesta eso se deja para después.
-  Future<void> rememberForUpdate({DateTime? now}) async {
+  Future<void> rememberForUpdate({DateTime? now}) =>
+      _rememberTabs(now ?? DateTime.now(), _reopenAfterUpdateWindow);
+
+  /// Lo mismo cuando otra persona toma el computador del taller: las pestañas de
+  /// quien se va vuelven cuando entra de nuevo, hoy o el lunes.
+  Future<void> rememberForShift({DateTime? now}) =>
+      _rememberTabs(now ?? DateTime.now(), _reopenAfterShiftWindow);
+
+  Future<void> _rememberTabs(DateTime now, Duration window) async {
     if (_workspaces.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1059,7 +1072,8 @@ class WorkspaceManager extends ChangeNotifier {
         _reopenAfterUpdateStorageKey,
         jsonEncode({
           'version': _reopenAfterUpdateVersion,
-          'saved_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+          'saved_at': now.toUtc().toIso8601String(),
+          'minutes': window.inMinutes,
           'active': _activeIndex,
           'tabs': [
             for (final workspace in _workspaces)
@@ -1097,8 +1111,12 @@ class WorkspaceManager extends ChangeNotifier {
         return;
       }
       final savedAt = DateTime.tryParse(decoded['saved_at']?.toString() ?? '');
+      final minutes = decoded['minutes'];
+      final window = minutes is int
+          ? Duration(minutes: minutes)
+          : _reopenAfterUpdateWindow;
       if (savedAt == null ||
-          DateTime.now().difference(savedAt).abs() > _reopenAfterUpdateWindow) {
+          DateTime.now().difference(savedAt).abs() > window) {
         return;
       }
       final tabs = decoded['tabs'];

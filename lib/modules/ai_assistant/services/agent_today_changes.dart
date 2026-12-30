@@ -47,6 +47,8 @@ class AgentTodayChanges {
     // Quién tiene cada cosa, y quién entró o se fue (repartir-y-traspaso.md).
     'agent_today_assignments',
     'attendances',
+    // Lo que Claude terminó de armar (20261231218000).
+    'today_claude_work',
   };
 
   static const _tables = {

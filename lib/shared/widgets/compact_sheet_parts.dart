@@ -41,7 +41,8 @@ class CompactTabBar<T> extends StatelessWidget {
               child: _CompactTab(
                 tabKey: ValueKey('$keyPrefix-${nameOf(value)}'),
                 label: labelOf(value),
-                icon: iconOf(value),
+                // Con tres, «Proveedores» y su número no caben con el ícono.
+                icon: values.length < 3 ? iconOf(value) : null,
                 count: counts[value] ?? 0,
                 isSelected: value == selected,
                 onTap: () => onChanged(value),
@@ -65,7 +66,7 @@ class _CompactTab extends StatelessWidget {
 
   final Key tabKey;
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final int count;
   final bool isSelected;
   final VoidCallback onTap;
@@ -110,8 +111,10 @@ class _CompactTab extends StatelessWidget {
             // pestaña y se leía como una barra, no como un número.
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: 6),
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 6),
+              ],
               Flexible(
                 child: Text(
                   label,

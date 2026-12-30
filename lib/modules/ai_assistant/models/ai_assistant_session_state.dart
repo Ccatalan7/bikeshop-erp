@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../accounting/transfer_receipts/services/transfer_receipt_controller.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../services/ai_service.dart';
 import 'ai_assistant_image_attachment.dart';
@@ -83,10 +84,22 @@ class AIAssistantTranscriptEntry {
     this.runId,
     this.images = const <AIAssistantImageAttachment>[],
     this.mentions = const <AIAssistantReferenceMention>[],
+    this.proof,
   });
+
+  /// La respuesta a una imagen que resultó ser el comprobante de una
+  /// transferencia: su ficha, con el botón que deja el pago anotado.
+  const AIAssistantTranscriptEntry.proof(TransferReceiptController this.proof)
+      : role = AIAssistantTranscriptRole.assistant,
+        text = '',
+        cards = const <AIAssistantActionCard>[],
+        runId = null,
+        images = const <AIAssistantImageAttachment>[],
+        mentions = const <AIAssistantReferenceMention>[];
 
   const AIAssistantTranscriptEntry.notice(this.text)
       : role = AIAssistantTranscriptRole.notice,
+        proof = null,
         cards = const <AIAssistantActionCard>[],
         runId = null,
         images = const <AIAssistantImageAttachment>[],
@@ -95,6 +108,7 @@ class AIAssistantTranscriptEntry {
   final AIAssistantTranscriptRole role;
   final String text;
   final List<AIAssistantActionCard> cards;
+  final TransferReceiptController? proof;
 
   /// Los pantallazos que la persona adjuntó a este mensaje, ya reducidos. La
   /// conversación vive en memoria: se dibujan desde aquí, sin volver a

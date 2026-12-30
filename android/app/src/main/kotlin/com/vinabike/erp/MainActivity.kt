@@ -17,6 +17,7 @@ class MainActivity : FlutterActivity() {
     private val mediaCompressorChannelName = "com.vinabike.erp/media_compressor"
     private val publicDownloadsChannelName = "com.vinabike.erp/public_downloads"
     private val homeWidgetChannelName = "com.vinabike.erp/home_widget"
+    private val phoneLockChannelName = "com.vinabike.erp/phone_lock"
     private var videoCompressor: VideoCompressor? = null
     private var pendingInstallerPath: String? = null
     private var incomingShareChannel: MethodChannel? = null
@@ -37,6 +38,7 @@ class MainActivity : FlutterActivity() {
         configureMediaCompressor(flutterEngine)
         configurePublicDownloads(flutterEngine)
         configureHomeWidget(flutterEngine)
+        configurePhoneLock(flutterEngine)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -399,6 +401,37 @@ class MainActivity : FlutterActivity() {
 
                 "canPin" -> result.success(FinanceWidget.canPin(applicationContext))
                 "pin" -> result.success(FinanceWidget.pin(applicationContext))
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** Confirmar en este teléfono la entrada al computador del taller (PhoneLock.kt). */
+    private fun configurePhoneLock(flutterEngine: FlutterEngine) {
+        val lock = PhoneLock(this)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            phoneLockChannelName,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "kind" -> result.success(lock.kind())
+                "key" -> result.success(lock.key(call.argument<String>("user")!!))
+                "sign" -> lock.sign(
+                    user = call.argument<String>("user")!!,
+                    fresh = call.argument<Boolean>("new") == true,
+                    id = call.argument<String>("id")!!,
+                    challenge = call.argument<String>("challenge")!!,
+                    number = call.argument<Int>("number")!!,
+                    title = call.argument<String>("title")!!,
+                    subtitle = call.argument<String>("subtitle")!!,
+                    cancel = call.argument<String>("cancel")!!,
+                    answer = object : PhoneLock.Answer {
+                        override fun signed(proof: Map<String, String>) = result.success(proof)
+
+                        // Sin el motivo de Android: no le sirve a nadie y no se escribe.
+                        override fun failed(why: String) = result.error(why, null, null)
+                    },
+                )
                 else -> result.notImplemented()
             }
         }

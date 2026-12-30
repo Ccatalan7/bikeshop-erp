@@ -74,4 +74,10 @@ void main() {
     );
     expect(erp, contains(gateway));
   });
+
+  // El perfil local lleva todo en su archivo privado, nada en la línea.
+  test('the local web preview runs the same assistant', () {
+    final script = File('scripts/dev/web_preview.sh').readAsStringSync();
+    expect(script, contains("defines['AI_AGENT_GATEWAY_ENABLED'] = 'true'"));
+  });
 }

@@ -138,10 +138,10 @@ void main() {
     // Quien manda, a distancia, sí puede.
     service.team = _team(betoHere: false);
     await pump(tester);
-    expect(find.text('Pasar pendientes'), findsNothing);
+    expect(find.byTooltip('Pasar pendientes'), findsNothing);
     service.team = _team(viewer: 'carla', betoHere: false);
     await pump(tester);
-    expect(find.text('Pasar pendientes'), findsOneWidget);
+    expect(find.byTooltip('Pasar pendientes'), findsOneWidget);
   });
 
   testWidgets('se queda un rato más y se sigue ofreciendo', (tester) async {
@@ -225,19 +225,22 @@ void main() {
 
   testWidgets('se marca y se desmarca, y se elige otra persona y otro día',
       (tester) async {
+    service.team = _team(dora: true);
     await pump(tester, child: page);
     await tester.tap(box('job:j2:job_quote'));
     await tester.pump();
     expect(find.text('Pasar 3 a Beto'), findsOneWidget);
     // Quien sigue ya viene elegido: los demás salen al tocarlo.
-    expect(to('carla'), findsNothing);
+    expect(to('dora'), findsNothing);
     await tester.tap(change);
     await tester.pump();
-    await tester.tap(to('carla'));
+    // Quien manda a distancia no va en la lista.
+    expect(to('carla'), findsNothing);
+    await tester.tap(to('dora'));
     await tester.pump();
     // Ella sí compra: el pedido, que ya venía marcado, entra.
-    expect(find.text('Pasar 4 a Carla'), findsOneWidget);
-    // Carla nunca marca: no hay otro día que elegir.
+    expect(find.text('Pasar 4 a Dora'), findsOneWidget);
+    // Dora viene un solo día: no hay otro que elegir.
     expect(find.text('Hoy'), findsNothing);
     await tester.tap(to('beto'));
     await tester.pump();
@@ -376,8 +379,8 @@ void main() {
               find.byKey(const ValueKey('agent-today-stock:buy:s1:W51')))
           .dy),
     );
-    // Su saludo es el suyo, aunque no se sepa la cuenta.
-    expect(find.text('Buenas tardes, Beto'), findsOneWidget);
+    // Arriba va el equipo y la lista al tiro: sin saludo ni fecha.
+    expect(find.textContaining('Buenas tardes'), findsNothing);
     expect(today.urgentCount, 3);
     await pump(tester, width: 390, height: 844);
     await captureFrame('para-ti-telefono');
@@ -390,7 +393,6 @@ void main() {
     service.team = _team(desk: 'beto');
     await pump(tester);
     expect(find.text('Para Beto'), findsOneWidget);
-    expect(find.text('Buenas tardes, Beto'), findsOneWidget);
     // Su propio teléfono es de ella, esté quien esté en el taller.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await pump(tester);
@@ -530,6 +532,7 @@ void main() {
 
   testWidgets('una sola cosa, desde su ficha', (tester) async {
     TodayHandoffDone? done;
+    service.team = _team(dora: true);
     Widget one() => Builder(builder: (context) {
           final list = context.watch<AgentTodayController>().today;
           if (list == null) return const SizedBox();
@@ -548,7 +551,7 @@ void main() {
     await today.refresh();
     await tester.pump();
     // Beto no compra: parte en quien sí puede, y al abrir dice por qué.
-    expect(find.text('Pasar a Carla'), findsOneWidget);
+    expect(find.text('Pasar a Dora'), findsOneWidget);
     expect(find.text('no puede abrirla'), findsNothing);
     await captureFrame('pasar-una-panel');
     await tester.tap(change);
@@ -557,8 +560,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Pide también cámaras');
     await tester.tap(find.byKey(const ValueKey('today-handoff-one-send')));
     await tester.pump();
-    expect(done?.title, 'Para Carla');
-    expect(done?.detail, 'a distancia');
+    expect(done?.title, 'Para Dora');
+    expect(done?.detail, 'mañana 10:45');
     expect(handoffs.sent.single.source, TodayHandoffSource.row);
     expect(handoffs.sent.single.items.single.note, 'Pide también cámaras');
     expect(await done!.undo!(), isTrue);
@@ -721,13 +724,15 @@ List<Map<String, Object?>> _items({String? holder, String? note, String? day}) {
 Map<String, Object?> _item(String key, {String? holder}) =>
     _items(holder: holder).firstWhere((item) => item['key'] == key);
 
-/// Ana hasta las 14:00, Beto hasta las 19:00 y Carla, que nunca marca.
+/// Ana hasta las 14:00, Beto hasta las 19:00 y Carla, que manda a distancia y no
+/// recibe. Con [dora], alguien más, que viene mañana.
 Map<String, Object?> _team({
   String viewer = 'ana',
   String? desk,
   bool next = true,
   bool betoHere = true,
   String anaUntil = '2026-12-16T17:00:00Z',
+  bool dora = false,
 }) =>
     {
       'day': '2026-12-16',
@@ -782,5 +787,20 @@ Map<String, Object?> _team({
           'remote': true,
           'day': '2026-12-16',
         },
+        if (dora)
+          {
+            'employee_id': 'dora',
+            'user_id': 'u-dora',
+            'name': 'Dora',
+            'here': false,
+            'day': '2026-12-17',
+            'days': [
+              {
+                'day': '2026-12-17',
+                'from': '2026-12-17T13:45:00Z',
+                'until': '2026-12-17T22:00:00Z',
+              },
+            ],
+          },
       ],
     };

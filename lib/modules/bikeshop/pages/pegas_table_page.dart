@@ -17,6 +17,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/guides/app_guide.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/hover_zoom_image.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -3290,10 +3291,11 @@ class _PegasTablePageState extends State<PegasTablePage>
                               Navigator.pop(sheetContext);
                               _showMobileWorkloadSummary();
                             }),
-                        AppGuideTile(
-                          AppGuide.bikeIntake,
-                          onOpen: () => Navigator.pop(sheetContext),
-                        ),
+                        for (final guide in AppGuide.workshop)
+                          AppGuideTile(
+                            guide,
+                            onOpen: () => Navigator.pop(sheetContext),
+                          ),
                         ListTile(
                             title: const Text('Actualizar'),
                             onTap: () {
@@ -3892,8 +3894,8 @@ class _PegasTablePageState extends State<PegasTablePage>
               ),
               const SizedBox(width: 8),
               if (!isMobile)
-                AppGuideButton(
-                  AppGuide.bikeIntake,
+                AppGuidesButton(
+                  AppGuide.workshop,
                   margin: const EdgeInsets.only(right: 8),
                   compact: short,
                 ),
@@ -10025,7 +10027,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         await File(outputFile).writeAsBytes(artifact.bytes);
       }
     } else {
-      await Printing.sharePdf(
+      await sharePdf(
         bytes: artifact.bytes,
         filename: artifact.fileName,
       );

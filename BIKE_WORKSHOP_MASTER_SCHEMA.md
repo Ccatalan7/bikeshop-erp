@@ -803,7 +803,8 @@ Interruptor: `company_settings` `quote_kinds`.
 campos para apuntar a una pieza.
 
 Una línea de **General** no es de ninguna bici, tampoco cuando el trabajo tiene una sola: es lo que
-el cliente compró aparte. No toca la ficha ni la memoria.
+el cliente compró aparte. No toca la ficha ni la memoria. Lo que se escribe antes de elegir la bici
+se reparte al elegirla: servicios y componentes van a la bici, lo demás a General.
 
 Los servicios se agrupan por sistema, pieza y operación (`service_profiles`). El nombre comercial
 del servicio no decide nada técnico. Detalle: `docs/architecture/servicios-del-taller.md`.

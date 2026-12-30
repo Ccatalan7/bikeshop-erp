@@ -5,12 +5,26 @@ import '../utils/internal_chat_link.dart';
 import '../utils/notification_deep_link.dart';
 import 'screen_opens.dart';
 
+/// Lo que alguien dejó abierto en la barra ([RightToolbarService.takePlace]).
+class RightToolbarPlace {
+  const RightToolbarPlace._({
+    required this.tool,
+    required this.tab,
+    required this.sessions,
+  });
+
+  final ToolbarTool? tool;
+  final AssistantTab tab;
+  final Map<ToolbarTool, Object> sessions;
+}
+
 /// The tools available in the right toolbar.
 enum ToolbarTool {
   notifications,
   newJob,
   bikeFinder,
   aiAssistant,
+  team,
   messages,
   supplierMessages,
   storage,
@@ -23,9 +37,12 @@ enum ToolbarTool {
   calculator,
   performance;
 
-  /// Las dos bandejas de chat: clientes y equipo, y proveedores.
+  /// Las bandejas de chat: el equipo (con `team_chat_mode` encendido; apagado,
+  /// sus chats van con los de clientes), clientes y proveedores.
   bool get isInbox =>
-      this == ToolbarTool.messages || this == ToolbarTool.supplierMessages;
+      this == ToolbarTool.team ||
+      this == ToolbarTool.messages ||
+      this == ToolbarTool.supplierMessages;
 }
 
 /// Lo que muestra el Asistente IA de la barra: sus dos pestañas, y las páginas
@@ -47,10 +64,13 @@ enum AssistantTab {
   item,
 
   /// Pasarle a otra persona lo de «Hoy».
-  handoff;
+  handoff,
 
-  bool get isPage =>
-      this == settings || this == chats || this == item || this == handoff;
+  /// El comprobante de una transferencia, para dejar su pago anotado: cuál es lo
+  /// sabe `AgentTodayController`.
+  proof;
+
+  bool get isPage => this != today && this != conversation;
 }
 
 class RightToolbarService extends ChangeNotifier {
@@ -101,6 +121,10 @@ class RightToolbarService extends ChangeNotifier {
   /// no lo trae. Lo pone el armazón de la app.
   bool? Function(String conversationId)? isSupplierChat;
 
+  /// Si es un chat del equipo y el equipo tiene su bandeja. [said] es lo que
+  /// dice el enlace, para uno que la lista todavía no trae.
+  bool Function(String conversationId, {required bool said})? isTeamChat;
+
   /// La bandeja que se abre cuando el enlace no nombra un hilo: la que tiene
   /// mensajes por responder. La pone el armazón de la app.
   ToolbarTool Function()? inboxToOpen;
@@ -116,12 +140,17 @@ class RightToolbarService extends ChangeNotifier {
   void openChat(
     String conversationId, {
     bool? supplier,
+    bool team = false,
     String? threadRootMessageId,
   }) {
     final isSupplier =
         isSupplierChat?.call(conversationId) ?? supplier ?? false;
     openConversation(
-      tool: isSupplier ? ToolbarTool.supplierMessages : ToolbarTool.messages,
+      tool: isSupplier
+          ? ToolbarTool.supplierMessages
+          : isTeamChat?.call(conversationId, said: team) ?? false
+              ? ToolbarTool.team
+              : ToolbarTool.messages,
       conversationId: conversationId,
       threadRootMessageId: threadRootMessageId,
     );
@@ -140,6 +169,7 @@ class RightToolbarService extends ChangeNotifier {
       openChat(
         conversationId,
         supplier: link.supplier,
+        team: link.team,
         threadRootMessageId: link.threadRootMessageId,
       );
     }
@@ -320,5 +350,34 @@ class RightToolbarService extends ChangeNotifier {
   /// conversaciones y proveedores de un tenant y no debe cruzar el límite.
   void clearAllPanelSessions() {
     _panelSessions.clear();
+  }
+
+  /// El cambio de cuenta en el computador del taller: recoge lo que esta persona tenía
+  /// abierto aquí y deja la barra vacía para la que sigue.
+  RightToolbarPlace takePlace() {
+    final place = RightToolbarPlace._(
+      tool: _activeTool,
+      tab: _assistantTab,
+      sessions: Map.of(_panelSessions),
+    );
+    _activeTool = null;
+    _assistantPages.clear();
+    _assistantTab = AssistantTab.today;
+    _panelSessions.clear();
+    _pendingConversation = null;
+    assistantDraft.value = null;
+    notifyListeners();
+    return place;
+  }
+
+  /// Vuelve la misma persona: la barra queda donde la dejó.
+  void restorePlace(RightToolbarPlace place) {
+    _activeTool = place.tool;
+    _assistantPages.clear();
+    _assistantTab = place.tab;
+    _panelSessions
+      ..clear()
+      ..addAll(place.sessions);
+    notifyListeners();
   }
 }

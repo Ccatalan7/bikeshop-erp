@@ -460,7 +460,7 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           stockLeft(entry.need),
           // En medio: al final, «+$160 c/u» se partía en el signo.
           stockOfferPrice(entry.offer),
-          stockOfferSooner(entry.offer),
+          stockOfferWhy(entry),
         ].join(' · '),
         value: '${entry.offer.units}',
         valueDetail: cashMoney(entry.net.round()),

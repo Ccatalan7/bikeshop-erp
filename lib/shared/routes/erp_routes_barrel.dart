@@ -118,6 +118,8 @@ export '../../modules/settings/pages/remote_scanner_page.dart';
 export '../../modules/settings/pages/notices_here_page.dart';
 export '../../modules/settings/pages/phone_links_page.dart';
 export '../../modules/settings/pages/phone_link_accept_page.dart';
+export '../../modules/shop_computer/pages/phone_sign_in_page.dart';
+export '../../modules/shop_computer/pages/shop_computers_page.dart';
 export '../../modules/settings/pages/niimbot_settings_page.dart';
 export '../../modules/settings/pages/notification_settings_page.dart';
 export '../../modules/label_printer/label_printer_page.dart';

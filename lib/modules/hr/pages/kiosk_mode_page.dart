@@ -11,6 +11,8 @@ import '../services/hr_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
+import '../../shop_computer/services/shop_computer_controller.dart';
+import '../../shop_computer/widgets/shop_clock_panel.dart';
 import '../../tasks/widgets/today_check_out_dialog.dart';
 
 /// El reloj control: tocar a la persona marca su entrada o su salida.
@@ -93,6 +95,7 @@ class _KioskModePageState extends State<KioskModePage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(text),
+        persist: false,
         action: action,
         duration: Duration(seconds: action == null ? 3 : 8),
       ));
@@ -455,7 +458,11 @@ class _KioskModePageState extends State<KioskModePage> {
     final cardBgColor = isDark ? const Color(0xFF2C2C2C) : Colors.white;
     final borderColor = isDark ? const Color(0xFF383838) : Colors.grey[300]!;
 
-    final body = _buildBody(bgColor, cardBgColor, isDark);
+    // El computador del taller, cuando la cuenta cambia con el turno.
+    final shop = context.watch<ShopComputerController?>();
+    final body = shop != null && shop.works
+        ? ShopClockPanel(shop: shop)
+        : _buildBody(bgColor, cardBgColor, isDark);
 
     if (!widget.embedded) {
       return Scaffold(

@@ -848,7 +848,10 @@ class PurchaseService extends ChangeNotifier {
     }
   }
 
-  Future<void> deletePurchaseInvoice(String id) async {
+  /// Elimina un borrador. Uno que tuvo un pago corregido y deshecho no se borra: la
+  /// base lo deja anulado con esa historia, y aquí vuelve como quedó. Nulo si se
+  /// borró.
+  Future<PurchaseInvoice?> deletePurchaseInvoice(String id) async {
     debugPrint('🗑️ DELETE PURCHASE INVOICE CALLED - ID: $id');
 
     try {
@@ -867,7 +870,6 @@ class PurchaseService extends ChangeNotifier {
           .select(); // Request response to verify deletion
 
       debugPrint('📊 Delete response: $response');
-      debugPrint('✅ Purchase invoice deleted from database');
 
       // Clear cache and reload
       debugPrint('🔄 Clearing cache and refreshing invoice list...');
@@ -880,9 +882,11 @@ class PurchaseService extends ChangeNotifier {
       _invoiceCache = const []; // Clear cache
       _invoicesLoaded = false;
       await getPurchaseInvoices(forceRefresh: true);
+      final left =
+          response.isEmpty ? await getPurchaseInvoice(id, refresh: true) : null;
       debugPrint('🔔 Notifying listeners...');
       notifyListeners();
-      debugPrint('✅ DELETE COMPLETE!');
+      return left;
     } catch (e) {
       debugPrint('❌ DELETE ERROR: $e');
       rethrow;
@@ -926,36 +930,110 @@ class PurchaseService extends ChangeNotifier {
       final updated = PurchaseInvoice.fromJson(result);
 
       _upsertInvoice(updated);
-      _recordFinancialChange(
-        FinancialProjectionChangeKind.purchaseInvoice,
-        entityId: updated.id,
-        tenantId: updated.tenantId,
-      );
-
-      // The triggers post or delete the journal entry only when the document
-      // enters or leaves confirmed/received/paid. Draft ↔ sent touches no
-      // accounting, yet every transition waited here for the chart of
-      // accounts and a page of journal entries — two round trips that made
-      // «Volver a borrador» feel heavy. When the journal did change, the
-      // reload runs in the background: nothing on the document page reads
-      // it before the next frame.
-      if (_accountingService != null &&
-          (_postsAccounting(status) ||
-              previous == null ||
-              _postsAccounting(previous.status))) {
-        unawaited(_refreshAccountingProjection());
-      }
-
-      // Read the row back: AFTER triggers recalculate balances the RETURNING
-      // row does not carry yet.
-      final refreshed = await getPurchaseInvoice(invoiceId, refresh: true);
-
-      notifyListeners();
-      return refreshed ?? updated;
+      return await _afterStatusChange(
+            invoiceId,
+            tenantId: updated.tenantId,
+            // The triggers post or delete the journal entry only when the
+            // document enters or leaves confirmed/received/paid. Draft ↔ sent
+            // touches no accounting, yet every transition waited here for the
+            // chart of accounts and a page of journal entries — two round
+            // trips that made «Volver a borrador» feel heavy.
+            movesTheBooks: _postsAccounting(status) ||
+                previous == null ||
+                _postsAccounting(previous.status),
+          ) ??
+          updated;
     } catch (e) {
       debugPrint('PurchaseService.updateInvoiceStatus error: $e');
       rethrow;
     }
+  }
+
+  /// Una compra con mercadería o pagos adentro vuelve a borrador o a enviada: sale
+  /// todo y vuelve en una sola operación, o no se mueve nada
+  /// (`purchase_step_back_v1`, 20261231204000). [receiptIds] y [paymentIds] son lo
+  /// que la persona vio: si entretanto entró o se pagó algo, la base lo dice
+  /// (`purchase_goods_changed`) y no toca nada.
+  Future<PurchaseInvoice?> stepBackTakingGoodsOut(
+    String invoiceId,
+    PurchaseInvoiceStatus status, {
+    required List<String> receiptIds,
+    List<String> paymentIds = const [],
+  }) async {
+    try {
+      await _db.rpc('purchase_step_back_v1', params: {
+        'p_purchase_invoice_id': invoiceId,
+        'p_to': status.name,
+        'p_receipt_ids': receiptIds,
+        // Una base anterior no los conoce, y tampoco dice que hay.
+        if (paymentIds.isNotEmpty) 'p_payment_ids': paymentIds,
+      });
+      return await _afterPaymentsUndone(invoiceId, paymentIds);
+    } catch (e) {
+      debugPrint('PurchaseService.stepBackTakingGoodsOut error: $e');
+      rethrow;
+    }
+  }
+
+  /// Deshace un pago: la compra vuelve a deberlo y su asiento se borra. Uno que se
+  /// había corregido queda anulado con su historia, y el movimiento del banco que
+  /// lo explicaba vuelve a quedar por aclarar (20261231204000).
+  Future<PurchaseInvoice?> undoPayment(
+      String invoiceId, String paymentId) async {
+    try {
+      await _db.delete('purchase_payments', paymentId);
+      return await _afterPaymentsUndone(invoiceId, [paymentId]);
+    } catch (e) {
+      debugPrint('PurchaseService.undoPayment error: $e');
+      rethrow;
+    }
+  }
+
+  Future<PurchaseInvoice?> _afterPaymentsUndone(
+      String invoiceId, List<String> paymentIds) {
+    final tenantId = _tenantService.currentTenantId;
+    for (final id in paymentIds) {
+      _recordFinancialChange(
+        FinancialProjectionChangeKind.purchasePayment,
+        entityId: id,
+        tenantId: tenantId,
+      );
+    }
+    if (paymentIds.isNotEmpty) unawaited(_refreshPaymentsQuietly());
+    return _afterStatusChange(invoiceId,
+        tenantId: tenantId, movesTheBooks: true);
+  }
+
+  Future<PurchaseInvoice?> _afterStatusChange(
+    String invoiceId, {
+    required String? tenantId,
+    required bool movesTheBooks,
+  }) async {
+    _recordFinancialChange(
+      FinancialProjectionChangeKind.purchaseInvoice,
+      entityId: invoiceId,
+      tenantId: tenantId,
+    );
+
+    // When the journal did change, the reload runs in the background: nothing
+    // on the document page reads it before the next frame.
+    if (_accountingService != null && movesTheBooks) {
+      unawaited(_refreshAccountingProjection());
+    }
+
+    // Read the row back: AFTER triggers recalculate balances the RETURNING
+    // row does not carry yet. The change is already in the database: a read
+    // that fails here must not say it was not done, because doing it again on
+    // a payment would undo the next one.
+    PurchaseInvoice? refreshed;
+    try {
+      refreshed = await getPurchaseInvoice(invoiceId, refresh: true);
+    } catch (error) {
+      debugPrint('PurchaseService: changed, but not read back: $error');
+      invalidateInvoicesCache();
+    }
+    notifyListeners();
+    return refreshed;
   }
 
   /// **Un pedido a proveedor queda «Enviado» sólo con lo que salió.**
@@ -1476,25 +1554,6 @@ class PurchaseService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deletePayment(String paymentId) async {
-    try {
-      await _db.delete('purchase_payments', paymentId);
-      _recordFinancialChange(
-        FinancialProjectionChangeKind.purchasePayment,
-        entityId: paymentId,
-        tenantId: _tenantService.currentTenantId,
-      );
-
-      // Refresh caches
-      await getPurchasePayments(forceRefresh: true);
-      await getPurchaseInvoices(forceRefresh: true);
-
-      notifyListeners();
-    } catch (e) {
-      throw Exception('No se pudo eliminar el pago: $e');
-    }
-  }
-
   // =====================================================
   // 5-Status Workflow Methods
   // =====================================================
@@ -1699,64 +1758,6 @@ class PurchaseService extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       throw Exception('No se pudo revertir a pagada: $e');
-    }
-  }
-
-  /// Delete last payment and revert status
-  /// Deletes payment record and associated journal entry
-  Future<void> undoLastPayment(String invoiceId) async {
-    try {
-      final tenantId = await _requireTenantId();
-      // Get the invoice to check prepayment model
-      final invoiceData = await _supabase
-          .from('purchase_invoices')
-          .select('prepayment_model')
-          .eq('id', invoiceId)
-          .eq('tenant_id', tenantId)
-          .single();
-
-      final isPrepayment = invoiceData['prepayment_model'] == true;
-
-      // Get last payment
-      final payments = await _supabase
-          .from('purchase_payments')
-          .select()
-          .eq('invoice_id', invoiceId)
-          .eq('tenant_id', tenantId)
-          .order('date', ascending: false)
-          .limit(1);
-
-      if (payments.isEmpty) {
-        throw Exception('No hay pagos para deshacer');
-      }
-
-      final paymentId = payments.first['id'];
-      await _db.delete('purchase_payments', paymentId);
-
-      // Check if there are remaining payments
-      final remainingPayments = await _supabase
-          .from('purchase_payments')
-          .select()
-          .eq('invoice_id', invoiceId)
-          .eq('tenant_id', tenantId);
-
-      // If no payments left, revert status based on model
-      if (remainingPayments.isEmpty) {
-        final newStatus = isPrepayment ? 'confirmed' : 'received';
-        await _supabase
-            .from('purchase_invoices')
-            .update({'status': newStatus})
-            .eq('id', invoiceId)
-            .eq('tenant_id', tenantId);
-      }
-
-      // Refresh caches
-      await getPurchasePayments(forceRefresh: true);
-      await getPurchaseInvoices(forceRefresh: true);
-
-      notifyListeners();
-    } catch (e) {
-      throw Exception('No se pudo deshacer el pago: $e');
     }
   }
 

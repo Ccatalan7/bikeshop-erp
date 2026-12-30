@@ -36,7 +36,7 @@ void main() {
       ],
       technicalLines: const [
         'Plataforma: MTB hardtail',
-        'Suspension: Suspension delantera',
+        'Suspensión: Suspensión delantera',
         'Frenos: Disco hidraulico',
         'Transmision: 1x12',
         'Valvula: Presta',
@@ -206,7 +206,7 @@ void main() {
           findsNothing,
         );
         expect(find.text('Plataforma: MTB hardtail'), findsOneWidget);
-        expect(find.text('Suspension: Suspension delantera'), findsOneWidget);
+        expect(find.text('Suspensión: Suspensión delantera'), findsOneWidget);
         expect(find.text('Frenos: Disco hidraulico'), findsOneWidget);
         expect(find.text('Transmision: 1x12'), findsOneWidget);
         expect(find.text('Valvula: Presta'), findsOneWidget);

@@ -166,6 +166,26 @@ class _StockNeedsViewState extends State<StockNeedsView>
       _tellIfFailed(await _controller.cancelAsks(need.key, [ask.id]));
 
   @override
+  void openLate(StockLateOrder order) =>
+      unawaited(_push('/purchases/box/${order.id}'));
+
+  /// Se cierra el pedido entero, no sólo lo de esta fila: el aviso lo nombra.
+  @override
+  Future<void> closeLate(StockNeed need, StockLateOrder order) async {
+    final error = await _controller.closeOrder(need.key, order.id);
+    if (error != null) return _tellIfFailed(error);
+    stockToast(
+      ['Pedido cerrado', if (order.supplier != null) order.supplier!]
+          .join(' · '),
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () async => _tellIfFailed(
+            await _controller.closeOrder(need.key, order.id, reopen: true)),
+      ),
+    );
+  }
+
+  @override
   Future<bool> grade(
     StockNeed need,
     StockNeedProduct product, {

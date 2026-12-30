@@ -29,6 +29,10 @@ abstract interface class StockNeedActions {
   void openProduct(String productId);
   void cancelAsk(StockNeed need, StockAsk ask);
 
+  /// Un pedido atrasado: lo que trae la caja si llegó, o que no viene.
+  void openLate(StockLateOrder order);
+  void closeLate(StockNeed need, StockLateOrder order);
+
   /// La nota de calidad de esa marca en este tipo de pieza o, con [own], de
   /// esa ficha sola. Sin [value] vuelve a la que propuso Claude. Dice si quedó.
   Future<bool> grade(
@@ -104,8 +108,12 @@ class StockNeedRow extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final scheme = Theme.of(context).colorScheme;
     final lasts = stockLasts(need.months);
-    // Abierta, lo dice la tabla.
-    final better = open ? null : _betterOf(need, actions);
+    // Abierta, las dos cosas las dice su detalle.
+    final held =
+        !open && need.suggest + need.topup > 0 && actions.quantityOf(need) == 0
+            ? stockHeld(need, now: actions.now)
+            : null;
+    final better = open || held != null ? null : _betterOf(need, actions);
     final spoken = [
       need.label,
       'se vende ${stockPace(need.perMonth)}',
@@ -114,6 +122,7 @@ class StockNeedRow extends StatelessWidget {
       if (!need.byEye && lasts != null && need.have + need.incoming > 0)
         'alcanza $lasts',
       if (need.byEye) need.seen?.label ?? 'sin mirar',
+      if (held != null) held,
       if (better != null)
         '${better.product.brand ?? better.product.name}, nota '
             '${partGradeText(better.product.grade!.value)}, '
@@ -137,8 +146,8 @@ class StockNeedRow extends StatelessWidget {
                 ),
               ),
               wide
-                  ? _buildWide(context, better)
-                  : _buildNarrow(context, better),
+                  ? _buildWide(context, held, better)
+                  : _buildNarrow(context, held, better),
             ],
           ),
           if (open)
@@ -157,9 +166,19 @@ class StockNeedRow extends StatelessWidget {
     );
   }
 
-  Widget _buildWide(BuildContext context, StockBetter? better) {
+  /// Bajo el nombre: por qué no va en el pedido, o con qué conviene cambiarla.
+  static Widget? _below(String? held, StockBetter? better, double size,
+          {int lines = 1}) =>
+      held != null
+          ? _HeldLine(held, fontSize: size, lines: lines)
+          : better == null
+              ? null
+              : _BetterLine(better: better, fontSize: size);
+
+  Widget _buildWide(BuildContext context, String? held, StockBetter? better) {
     final scheme = Theme.of(context).colorScheme;
     final quiet = stockCell(context, color: scheme.onSurfaceVariant);
+    final below = _below(held, better, 12);
     return SizedBox(
       height: 46,
       child: Padding(
@@ -169,15 +188,12 @@ class StockNeedRow extends StatelessWidget {
           children: [
             Expanded(
               child: IgnorePointer(
-                child: better == null
+                child: below == null
                     ? _name(context, 14)
                     : Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _name(context, 14),
-                          _BetterLine(better: better),
-                        ],
+                        children: [_name(context, 14), below],
                       ),
               ),
             ),
@@ -279,9 +295,10 @@ class StockNeedRow extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrow(BuildContext context, StockBetter? better) {
+  Widget _buildNarrow(BuildContext context, String? held, StockBetter? better) {
     final scheme = Theme.of(context).colorScheme;
     final lasts = stockLasts(need.months);
+    final below = _below(held, better, 13, lines: 2);
     final facts = _capital([
       if (!need.byEye) need.have == 0 ? 'No queda' : 'Quedan ${need.have}',
       if (need.byEye && need.seen != null && need.seenAt != null)
@@ -324,10 +341,10 @@ class StockNeedRow extends StatelessWidget {
                               : null,
                         ),
                       ),
-                      if (better != null)
+                      if (below != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: _BetterLine(better: better, fontSize: 13),
+                          child: below,
                         ),
                     ],
                   ),
@@ -385,10 +402,34 @@ class StockNeedRow extends StatelessWidget {
   }
 }
 
+/// «Distribuidora Norte hoy no tiene», «5 atrasadas · Distribuidora Norte · 10
+/// dic».
+class _HeldLine extends StatelessWidget {
+  const _HeldLine(this.text, {required this.fontSize, required this.lines});
+
+  final String text;
+  final double fontSize;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: fontSize,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: stockUrgentInk(context),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+}
+
 /// «Vittoria ★ 4,5 · Andes Industrial · −$547»: con qué se cambia, a quién se
 /// le compra y cuánto baja cada una.
 class _BetterLine extends StatelessWidget {
-  const _BetterLine({required this.better, this.fontSize = 12});
+  const _BetterLine({required this.better, required this.fontSize});
 
   final StockBetter better;
   final double fontSize;
@@ -453,6 +494,10 @@ class StockNeedDetail extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final gutter = StockNeedColumns.gutterOf(wide: wide);
     final buy = actions.buyOf(need);
+    final now = actions.now;
+    final free = !actions.isBusy(need);
+    final asked = {for (final ask in need.asks) ask.id};
+    final owed = {for (final order in need.late) order.id};
     return Container(
       padding: EdgeInsets.fromLTRB(gutter, 2, gutter, 18),
       decoration: BoxDecoration(
@@ -462,19 +507,41 @@ class StockNeedDetail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (forecast != null) forecast!,
-          if (need.asks.isNotEmpty || need.onSite > 0) ...[
+          if (need.asks.isNotEmpty ||
+              need.late.isNotEmpty ||
+              need.onSite > 0) ...[
+            for (final order in need.late)
+              if (!asked.contains(order.id))
+                _Fact(
+                  icon: Icons.schedule,
+                  text: stockLate(order.units, order.supplier, order.askedOn,
+                      now: now),
+                  late: true,
+                  actions: {
+                    'Llegó': () => actions.openLate(order),
+                    'No viene':
+                        free ? () => actions.closeLate(need, order) : null,
+                  },
+                ),
             for (final ask in need.asks)
               _Fact(
-                icon: Icons.local_shipping_outlined,
-                text: [
-                  '${ask.quantity} pedidas',
-                  if (ask.supplier != null) ask.supplier!,
-                  stockDay(ask.askedAt, now: actions.now),
-                ].join(' · '),
-                action: 'No viene',
-                onPressed: actions.isBusy(need)
-                    ? null
-                    : () => actions.cancelAsk(need, ask),
+                icon: owed.contains(ask.id)
+                    ? Icons.schedule
+                    : Icons.local_shipping_outlined,
+                text: owed.contains(ask.id)
+                    ? stockLate(ask.quantity, ask.supplier, ask.askedAt,
+                        now: now)
+                    : [
+                        ask.quantity == 1
+                            ? '1 pedida'
+                            : '${ask.quantity} pedidas',
+                        if (ask.supplier != null) ask.supplier!,
+                        stockDay(ask.askedAt, now: now),
+                      ].join(' · '),
+                late: owed.contains(ask.id),
+                actions: {
+                  'No viene': free ? () => actions.cancelAsk(need, ask) : null,
+                },
               ),
             if (need.onSite > 0)
               _Fact(
@@ -599,33 +666,40 @@ class _Fact extends StatelessWidget {
   const _Fact({
     required this.icon,
     required this.text,
-    this.action,
-    this.onPressed,
+    this.late = false,
+    this.actions = const {},
   });
 
   final IconData icon;
   final String text;
-  final String? action;
-  final VoidCallback? onPressed;
+  final bool late;
+
+  /// Lo que se puede hacer con ella, por su nombre.
+  final Map<String, VoidCallback?> actions;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final urgent = stockUrgentInk(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 34),
       child: Row(
         children: [
-          Icon(icon, size: 17, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 17, color: late ? urgent : scheme.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 13.2, color: scheme.onSurface),
+              style: TextStyle(
+                fontSize: 13.2,
+                fontWeight: late ? FontWeight.w600 : null,
+                color: late ? urgent : scheme.onSurface,
+              ),
             ),
           ),
-          if (action != null)
+          for (final MapEntry(key: label, value: onPressed) in actions.entries)
             StockLink(
-              label: action!,
+              label: label,
               touch: MediaQuery.sizeOf(context).width < 900,
               onPressed: onPressed,
             ),
@@ -706,7 +780,9 @@ class _ProductTableState extends State<_ProductTable> {
               key: ValueKey('stock-product-${product.id}'),
               product: product,
               byEye: need.byEye,
-              picked: buy?.productId == product.id,
+              // Lo que no va en el pedido no «se pide»: se puede sumar.
+              picked:
+                  buy?.productId == product.id && actions.quantityOf(need) > 0,
               saves: savings[product.id],
               wide: wide,
               roomy: roomy,
@@ -776,16 +852,25 @@ class _ProductLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final sure = product.ali != null ||
+        stockCostIsFresh(product.costOn, now: actions.now);
+    final about = sure ? '' : '≈ ';
     final money = product.cost > 0
         ? '${jobStepMoney(product.cost)}'
             '${actions.hasNoTax(product.supplierId) ? '' : ' neto'}'
         : null;
-    final bought = [
-      if (product.supplier != null) product.supplier!,
-      if (product.boughtOn != null)
-        stockDay(product.boughtOn!, now: actions.now),
-      if (!roomy && money != null) money,
-    ].join(' · ');
+    // Quién la vende, de cuándo es el precio y, si no cabe al lado, cuánto.
+    final seller = [
+      if (product.supplier case final name?) TextSpan(text: name),
+      if (product.gone)
+        TextSpan(
+            text: 'hoy no tiene',
+            style: TextStyle(
+                fontWeight: FontWeight.w600, color: stockUrgentInk(context)))
+      else if (product.costOn case final on?)
+        TextSpan(text: stockPriceDay(on, now: actions.now)),
+      if (!roomy && money != null) TextSpan(text: '$about$money'),
+    ];
     final less = saves == null ? null : '−${jobStepMoney(saves!)}';
     final good = TextStyle(
       fontSize: 12.4,
@@ -812,12 +897,15 @@ class _ProductLine extends StatelessWidget {
                 color: scheme.onSurface,
               ),
             ),
-            if (bought.isNotEmpty)
+            if (seller.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 1),
                 child: Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: bought),
+                    for (final (index, part) in seller.indexed) ...[
+                      if (index > 0) const TextSpan(text: ' · '),
+                      part,
+                    ],
                     if (!roomy && less != null)
                       TextSpan(text: '  $less', style: good),
                   ]),
@@ -913,8 +1001,8 @@ class _ProductLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   if (money != null)
-                    Text(jobStepMoney(product.cost),
-                        semanticsLabel: money,
+                    Text('$about${jobStepMoney(product.cost)}',
+                        semanticsLabel: sure ? money : '$money, por confirmar',
                         style: stockCell(context, color: scheme.onSurface)),
                   if (less != null) Text(less, style: good),
                 ],

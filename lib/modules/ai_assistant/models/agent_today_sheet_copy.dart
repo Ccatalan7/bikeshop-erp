@@ -4,6 +4,8 @@ import '../../bikeshop/models/job_next_step.dart'
 import 'agent_today.dart';
 import 'agent_today_copy.dart';
 import 'agent_today_job_copy.dart';
+import 'agent_today_pay_copy.dart';
+import 'today_claude_copy.dart';
 
 // Las opciones de una ficha de «Hoy»: para cuándo se deja y por qué no
 // corresponde. Pocas, a la vista, y con palabras del taller.
@@ -33,6 +35,7 @@ bool agentTodayTapOpensSheet(AgentTodayItem item, AgentTodayLine line) =>
 
 bool _saysMore(AgentTodayItem item) =>
     AgentTodayJobView.of(item) != null ||
+    agentTodayAnswersHere(item) ||
     agentTodayMessages(item).isNotEmpty ||
     agentTodayLack(item) != null ||
     item.ask?.detail != null ||
@@ -51,6 +54,7 @@ bool _saysMore(AgentTodayItem item) =>
   AgentToday? today, {
   required DateTime now,
 }) {
+  if (todayClaudeHeading(item) case final heading?) return heading;
   if ((AgentTodayJobView.of(item), item.customerName?.trim())
       case (_?, final who?) when who.isNotEmpty) {
     return (
@@ -58,6 +62,20 @@ bool _saysMore(AgentTodayItem item) =>
           ? 'Presupuesto para'
           : agentTodayShownLine(item, today, now: now).label,
       title: who,
+    );
+  }
+  if (agentTodayAnswersHere(item)) {
+    return (
+      over: 'Responder a',
+      title: item.customerName?.trim() ?? 'Un cliente',
+    );
+  }
+  if (agentTodayNotesBill(item) || agentTodayPaysWages(item)) {
+    final line = agentTodayShownLine(item, today, now: now);
+    return (
+      over: line.label,
+      // Dos semanas van juntas en la fila; la ficha paga una, la más vieja.
+      title: agentTodayWagesTitle(item.bill!) ?? line.title,
     );
   }
   return switch ((item.kind, item.order?.supplier ?? item.turn?.supplier)) {
@@ -180,6 +198,10 @@ List<AgentTodayLater> agentTodayLaterOptions(
 /// lista, se descarta en su chat.
 const agentTodayNotBuying = 'No lo vamos a comprar';
 
+/// Una cuenta que no hay que pagar: además de salir de la lista, deja de
+/// contarse por pagar en «Disponible».
+const agentTodayNotOwed = 'No se debe';
+
 /// La imagen que se le mandó a un proveedor era otra cosa. La base la descarta
 /// por estas mismas palabras y vuelve «Transferir a …»
 /// (`supplier_proof_internal`, 20261231042000).
@@ -206,10 +228,18 @@ List<String> agentTodayDismissReasons(AgentTodayItem item) =>
           'Ahora no compramos',
           'Todavía hay',
         ],
+      // Que ya se pagó, o fue por otro monto, se anota: no es una razón para
+      // sacarlo de la lista.
       AgentTodayKind.billDue ||
-      AgentTodayKind.billUnclear ||
-      AgentTodayKind.freightPay =>
-        const ['Ya estaba pagado', 'El monto es otro', 'No se debe'],
+      AgentTodayKind.billUnclear =>
+        agentTodayPaysWages(item)
+            ? const ['La semana está mal', 'Se paga en otro momento']
+            : const [agentTodayNotOwed, 'Está mal calculado'],
+      AgentTodayKind.freightPay => const [
+          'Ya estaba pagado',
+          'El monto es otro',
+          'No se debe'
+        ],
       AgentTodayKind.jobReply ||
       AgentTodayKind.chatReply ||
       AgentTodayKind.jobNoAnswer ||

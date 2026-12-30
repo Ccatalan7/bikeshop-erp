@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:printing/printing.dart';
 import 'package:vinabike_public_core/public_store/documents/quote_offer_pdf.dart';
 
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/utils/store_document_logo.dart';
 
 /// La oferta en PDF, dibujada por el núcleo compartido ([buildQuoteOfferPdf])
@@ -50,6 +50,6 @@ Future<String?> saveOrShareQuoteOfferPdf(QuoteOfferPdfInput quote) async {
     await File(path).writeAsBytes(bytes);
     return path;
   }
-  await Printing.sharePdf(bytes: bytes, filename: quote.fileName);
+  await sharePdf(bytes: bytes, filename: quote.fileName);
   return null;
 }

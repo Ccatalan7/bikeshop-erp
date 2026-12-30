@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/services/aliexpress_listing.dart';
+import '../../../shared/services/device_identity.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -106,8 +107,8 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
   }
 
   void _snack(String text, {SnackBarAction? action}) {
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(text), action: action));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(text), persist: false, action: action));
   }
 
   Future<void> _editLine(CustomerQuoteOfferLine line) async {
@@ -296,8 +297,18 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
   Future<void> _copyLink(CustomerQuoteDetail quote) async {
     try {
       final url = await _service.issueLink(quote.id);
-      await Clipboard.setData(ClipboardData(text: url));
-      _snack('Enlace del cliente copiado');
+      Future<void> copy() async {
+        await Clipboard.setData(ClipboardData(text: url));
+        _snack('Enlace del cliente copiado');
+      }
+
+      try {
+        await copy();
+      } on PlatformException {
+        // Safari sólo copia desde el toque, y el enlace se pidió después.
+        _snack('El enlace está listo',
+            action: SnackBarAction(label: 'Copiar', onPressed: copy));
+      }
     } catch (error) {
       _snack(CustomerQuoteService.describeError(error));
     }
@@ -339,10 +350,17 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
         _ => 'Hola $first, tu cotización ${quote.number} está lista. '
             'La puedes ver y responder aquí: $url',
       };
-      await launchUrl(
-        Uri.https('wa.me', '/$digits', {'text': text}),
-        mode: LaunchMode.externalApplication,
-      );
+      Future<bool> open() => launchUrl(
+            Uri.https('wa.me', '/$digits', {'text': text}),
+            mode: LaunchMode.externalApplication,
+          );
+      if (DeviceIdentity.isPhoneBrowser) {
+        // Safari bloquea sin avisar lo que se abre después de una espera.
+        _snack('El mensaje está listo',
+            action: SnackBarAction(label: 'Abrir WhatsApp', onPressed: open));
+      } else {
+        await open();
+      }
     } catch (error) {
       _snack(CustomerQuoteService.describeError(error));
     }

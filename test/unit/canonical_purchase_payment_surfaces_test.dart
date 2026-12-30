@@ -208,8 +208,8 @@ void main() {
       contains('PurchasePaymentReceiptPdfGenerator.fileName('),
     );
     expect(detailView, contains('await downloadFile('));
-    expect(detailView, contains('await Printing.sharePdf('));
-    expect(detailView, contains('await Printing.layoutPdf('));
+    expect(detailView, contains('await sharePdf('));
+    expect(detailView, contains('await printPdf('));
     expect(detailView, contains("label: 'Compartir'"));
     expect(detailView, contains("label: 'Descargar PDF'"));
     expect(detailView, contains("label: 'Imprimir'"));

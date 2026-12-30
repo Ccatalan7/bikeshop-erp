@@ -514,6 +514,13 @@ verify_jwt = true
 # the caller belongs to the tenant and sees finances before Claude is asked.
 verify_jwt = true
 
+[functions.today-say]
+# A phrase said in «Hoy» becomes things with a person and a day. Called with the
+# person's session: the gateway verifies the JWT, and the function asks
+# global_search_v1 with that same session whether the caller belongs to the
+# tenant before Claude is asked. It stores nothing.
+verify_jwt = true
+
 [functions.admin-user-management]
 # Account administration is an authenticated ERP-only surface. The function
 # also revalidates tenant-scoped administrative permission before any mutation.
@@ -566,6 +573,12 @@ verify_jwt = false
 # AliExpress posts the order notices here with its own HMAC signature in the
 # Authorization header, which is not a Supabase JWT. Nothing happens without
 # it, and only the order number is used.
+verify_jwt = false
+
+[functions.shift-session]
+# Entering the shop's computer with a phone (20261231090000). The phone sends
+# its own session, which the function checks with Auth; the computer has none
+# yet and proves itself with its secret and the request's.
 verify_jwt = false
 
 [functions.push-notification]
@@ -652,6 +665,12 @@ verify_jwt = true
 # camera is on (bike_camera_shop_v1). The frame is looked at and never stored.
 verify_jwt = true
 
+[functions.transfer-receipt-read]
+# Staff JWT required. The person's own session decides whether they may record a payment
+# from its receipt (transfer_receipt_open_v1). The image is read once and never stored, and
+# no RUT or account number is returned or logged.
+verify_jwt = true
+
 [functions.bike-portrait]
 # The database asks for each picture with a one-time ticket (dispatch_bike_portraits);
 # the function redeems it before it spends anything.
@@ -660,6 +679,11 @@ verify_jwt = false
 [functions.product-sheet-read]
 # The database asks for each reading with a one-time ticket
 # (dispatch_product_sheet_reads); the function redeems it before it spends anything.
+verify_jwt = false
+
+[functions.today-prepare]
+# The database asks for each quote with a one-time ticket (today_claude_take_v1);
+# the function redeems it before it spends anything.
 verify_jwt = false
 
 [functions.message-transcribe]

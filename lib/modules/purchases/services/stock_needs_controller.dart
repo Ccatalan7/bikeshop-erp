@@ -569,7 +569,7 @@ class StockNeedsController extends ChangeNotifier {
           if (offer.buy.supplierId == supplierId)
             if (needFor(offer.needKey) case final need?
                 when needLine(need) == null &&
-                    quantityOf(need) > 0 &&
+                    _uncovered(need) > 0 &&
                     buyOf(need)?.supplierId != supplierId)
               StockOrderOffer(need: need, offer: offer),
       ];
@@ -579,7 +579,8 @@ class StockNeedsController extends ChangeNotifier {
   Future<void> take(StockOrderOffer entry) async {
     final saved =
         await _changeNeed(entry.need, entry.offer.buy, entry.offer.units);
-    if (_disposed || !saved) return;
+    // Lo que el de siempre no tiene o ya debe no estaba en su pedido.
+    if (_disposed || !saved || entry.need.held) return;
     if (entry.offer.usualSupplier case final name?) {
       _notices.add('Sale del pedido a $name');
       _notify();
@@ -587,7 +588,8 @@ class StockNeedsController extends ChangeNotifier {
   }
 
   /// Un cambio hecho desde el pedido de un proveedor. Sacar de ahí lo que era de
-  /// otro lo devuelve al suyo: sigue faltando.
+  /// otro lo devuelve al suyo: sigue faltando. Lo que no iba solo vuelve a estar
+  /// así: un cero sería decidir que no se pide, y no volvería cuando le llegue.
   Future<bool> editInOrder(StockCartLine line, int quantity) async {
     final need =
         quantity == 0 && line.kind == 'need' ? needFor(line.needKey) : null;
@@ -595,7 +597,7 @@ class StockNeedsController extends ChangeNotifier {
     if (need == null ||
         need.suggest <= 0 ||
         usual?.supplierId == null ||
-        usual!.supplierId == line.supplierId) {
+        (usual!.supplierId == line.supplierId && !usual.held)) {
       return editLine(line, quantity);
     }
     // Una cantidad que todavía se guarda va primero: después se suelta.
@@ -605,7 +607,8 @@ class StockNeedsController extends ChangeNotifier {
       return false;
     }
     _pending[line.key] = saved.edit(units: 0);
-    final released = _writing[line.key] = _release(saved, usual.supplier);
+    final released = _writing[line.key] =
+        _release(saved, usual.held ? null : usual.supplier);
     _notify();
     return released;
   }
@@ -665,11 +668,14 @@ class StockNeedsController extends ChangeNotifier {
     return editLine(change, quantity);
   }
 
-  /// Si ya se eligió una publicación o una ficha aparte, su cantidad
-  /// cubre la propuesta viva. Otra decisión explícita se conserva aparte.
-  int quantityOf(StockNeed need) {
-    final choice = needLine(need);
-    if (choice != null) return choice.quantity;
+  /// Cuántas van en el pedido. Lo que su proveedor hoy no tiene, o ya debe, no
+  /// va solo: pedírselo igual lo decide una persona.
+  int quantityOf(StockNeed need) =>
+      needLine(need)?.quantity ?? (need.held ? 0 : _uncovered(need));
+
+  /// Lo que falta y nadie ha decidido. Si ya se eligió una publicación o una
+  /// ficha aparte, su cantidad cubre la propuesta viva.
+  int _uncovered(StockNeed need) {
     var proposed = need.suggest;
     if (proposed <= 0) return 0;
     for (final l in _lines) {
@@ -690,8 +696,12 @@ class StockNeedsController extends ChangeNotifier {
           ? need.topup
           : 1;
 
-  void setQuantity(StockNeed need, int quantity) =>
-      unawaited(_changeNeed(need, buyOf(need), quantity));
+  void setQuantity(StockNeed need, int quantity) {
+    final line = needLine(need);
+    unawaited(quantity <= 0 && need.held && line != null
+        ? editInOrder(line, 0)
+        : _changeNeed(need, buyOf(need), quantity));
+  }
 
   /// Entra al pedido con lo que conviene, o sale.
   void toggle(StockNeed need) =>
@@ -737,9 +747,11 @@ class StockNeedsController extends ChangeNotifier {
     for (final need in needs.needs) {
       final supplierId = buyOf(need)?.supplierId;
       if (supplierId == null) continue;
-      // No volver a ofrecer como extra algo ya cubierto por otra ficha
-      // o por una publicación confirmada.
-      if (quantityOf(need) <= 0 && needLine(need) == null && need.suggest > 0) {
+      // No volver a ofrecer como extra algo ya cubierto por otra ficha o por
+      // una publicación confirmada, ni lo que su proveedor no tiene o ya debe.
+      if (quantityOf(need) <= 0 &&
+          needLine(need) == null &&
+          (need.suggest > 0 || need.held)) {
         continue;
       }
       if (quantityOf(need) <= 0 && need.topup <= 0 && need.suggest <= 0) {
@@ -955,6 +967,15 @@ class StockNeedsController extends ChangeNotifier {
   Future<Object?> cancelAsks(String busyKey, List<String> ids) =>
       _run(busyKey, () async {
         await _service.cancelAsks(ids);
+        await _read();
+      });
+
+  /// Un pedido atrasado que no va a llegar: lo que traía vuelve a pedirse. Con
+  /// [reopen], se espera de nuevo.
+  Future<Object?> closeOrder(String busyKey, String orderId,
+          {bool reopen = false}) =>
+      _run(busyKey, () async {
+        await _service.closeOrder(orderId, reopen: reopen);
         await _read();
       });
 

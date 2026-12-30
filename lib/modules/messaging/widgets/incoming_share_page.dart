@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../../shared/services/incoming_share_service.dart';
 import '../../../shared/services/media_compressor.dart';
@@ -12,6 +13,9 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_notice.dart';
+import '../../accounting/transfer_receipts/models/transfer_receipt.dart';
+import '../../accounting/transfer_receipts/services/transfer_receipt_controller.dart';
+import '../../accounting/transfer_receipts/widgets/transfer_receipt_view.dart';
 import '../../storage/models/app_stored_file.dart';
 import '../../storage/services/app_file_storage_service.dart';
 import '../models/chat_attachment_draft.dart';
@@ -21,6 +25,7 @@ import '../utils/conversation_channel_presentation.dart';
 import '../utils/incoming_share_intake.dart';
 import '../utils/share_destinations.dart';
 import 'share_destination_sliver.dart';
+import 'transfer_receipt_chat.dart';
 
 /// Lo que se abre al elegir «WhatsApp ERP» o «Viñabike ERP» en el menú
 /// Compartir del teléfono.
@@ -34,6 +39,10 @@ import 'share_destination_sliver.dart';
 /// el compositor de ese chat, donde el operador los revisa, les escribe un
 /// texto y aprieta enviar; es la misma regla del reenvío y de todo borrador
 /// preparado fuera del chat.
+///
+/// Mientras se elige, «Viñabike ERP» lee la imagen: si es el comprobante de una
+/// transferencia ya hecha, ofrece anotar ese pago ([TransferReceiptView]) y el
+/// menú queda en su «⋯». Quien ya tocó otra opción sigue en la suya.
 ///
 /// Una foto o un video que pasa el tope de WhatsApp se comprime solo al abrir
 /// la pantalla ([MediaCompressor]); Archivos guarda siempre el original.
@@ -78,6 +87,14 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
   bool _handedOff = false;
   String? _error;
 
+  /// El comprobante de una transferencia, si lo compartido es uno.
+  TransferReceiptController? _receipt;
+
+  bool get _showsReceipt =>
+      !_choosingChat &&
+      const {TransferReceiptStage.ready, TransferReceiptStage.noted}
+          .contains(_receipt?.stage);
+
   List<int> get _sendableIndexes => [
         for (var index = 0; index < _items.length; index++)
           if (_items[index].canSendByWhatsApp) index,
@@ -89,6 +106,21 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
   void initState() {
     super.initState();
     if (_choosingChat) _startCompression();
+    if (widget.batch.target == IncomingShareTarget.hub && _canReadWithOcr) {
+      final file = _originals.single.file;
+      final receipt = _receipt = TransferReceiptController(
+        load: () async => (
+          bytes: await XFile(file.path).readAsBytes(),
+          name: file.name,
+          mimeType: file.mimeType,
+        ),
+      )..addListener(_showReceipt);
+      unawaited(receipt.start());
+    }
+  }
+
+  void _showReceipt() {
+    if (mounted) setState(() {});
   }
 
   /// Sólo cuando el destino es WhatsApp: Archivos y el OCR usan el original.
@@ -163,8 +195,40 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
     }
   }
 
+  void _openPayroll() {
+    final workspaces = context.read<WorkspaceManager>();
+    _handedOff = true;
+    Navigator.of(context).pop();
+    workspaces.navigateActiveWorkspace('/hr/payroll');
+  }
+
+  Future<void> _sendReceipt(NotedReceipt receipt) async {
+    final image = _receipt?.image;
+    if (_busy || image == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final chat = context.read<ChatProvider>();
+    final toolbar = context.read<RightToolbarService>();
+    final navigator = Navigator.of(context);
+    final isOpen = await openTransferReceiptChat(
+        chat: chat, toolbar: toolbar, receipt: receipt, image: image);
+    if (!mounted) return;
+    if (isOpen) {
+      _handedOff = true;
+      navigator.pop();
+      return;
+    }
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir ese chat')),
+    );
+  }
+
   @override
   void dispose() {
+    _receipt?.dispose();
     final video = _activeVideoId;
     if (video != null) unawaited(_compressor.cancel(video));
     // Cerrar sin elegir descarta la copia del teléfono; un envío o un guardado
@@ -378,11 +442,13 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
         _compressionLine(index),
     ];
     final fromHub = widget.batch.target == IncomingShareTarget.hub;
+    final showsReceipt = _showsReceipt;
 
     return PopScope(
-      canPop: !_busy,
+      canPop: !_busy && !(_receipt?.isBusy ?? false),
       child: Scaffold(
-        backgroundColor: scheme.surface,
+        backgroundColor:
+            showsReceipt ? theme.scaffoldBackgroundColor : scheme.surface,
         appBar: AppBar(
           // El AppBar del tema es navy con tinta blanca; esta pantalla es
           // clara. Sin esto, la X y los iconos del sistema quedaban blancos
@@ -414,15 +480,20 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _choosingChat ? 'Enviar por WhatsApp' : 'Viñabike ERP',
+                _choosingChat
+                    ? 'Enviar por WhatsApp'
+                    : showsReceipt
+                        ? 'Comprobante'
+                        : 'Viñabike ERP',
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
-              Text(
-                fileCount == 1 ? '1 archivo' : '$fileCount archivos',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
+              if (!showsReceipt)
+                Text(
+                  fileCount == 1 ? '1 archivo' : '$fileCount archivos',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
             ],
           ),
           actions: [
@@ -457,89 +528,129 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
         ),
         body: SafeArea(
           top: false,
-          child: CustomScrollView(
-            slivers: !_choosingChat
-                ? _hubSlivers(context)
-                : [
-                    if (_items.isNotEmpty)
-                      SliverToBoxAdapter(
-                        child: _SharedFilesStrip(
-                          items: _items,
-                          progress: _progress,
-                          compressed: _compressed,
-                        ),
-                      ),
-                    if (_error != null)
-                      _noticeSliver(
-                        VbNotice(
-                          tone: VbNoticeTone.danger,
-                          title: 'No se completó',
-                          body: _error,
-                        ),
-                      ),
-                    if (shrinking.isNotEmpty)
-                      _noticeSliver(
-                        VbNotice(
-                          key: const ValueKey('incoming-share-compression'),
-                          tone: VbNoticeTone.info,
-                          title: _compressing
-                              ? 'Comprimiendo para WhatsApp'
-                              : 'Comprimidos para WhatsApp',
-                          body: shrinking.join('\n'),
-                        ),
-                      ),
-                    if (rejected.isNotEmpty || widget.batch.skipped.isNotEmpty)
-                      _noticeSliver(
-                        VbNotice(
-                          tone: VbNoticeTone.warning,
-                          title: canSend || _compressing
-                              ? 'Algunos archivos no van por WhatsApp'
-                              : 'Estos archivos no van por WhatsApp',
-                          body: [
-                            for (final item in rejected)
-                              '${item.file.name}: ${item.whatsAppProblem}',
-                            for (final skip in widget.batch.skipped)
-                              '${skip.name}: ${skip.explanation}',
-                          ].join('\n'),
-                        ),
-                      ),
-                    if (canSend || _compressing) ...[
-                      // Mientras se comprime no se puede elegir: el chat
-                      // recibiría el original que WhatsApp rechaza.
-                      ShareDestinationSliver(
-                        keyPrefix: 'incoming-share',
-                        enabled: !_busy && !_compressing,
-                        directoryLoader: widget.directoryLoader,
-                        onChoose: _sendTo,
-                      ),
-                    ] else
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Puedes guardarlos en Archivos del ERP.',
-                                style: theme.textTheme.bodyMedium
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
+          // El comprobante trae su barra, que llega hasta el borde.
+          bottom: !showsReceipt,
+          child: showsReceipt
+              ? _receiptView(context)
+              : CustomScrollView(
+                  slivers: !_choosingChat
+                      ? _hubSlivers(context)
+                      : [
+                          if (_items.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: _SharedFilesStrip(
+                                items: _items,
+                                progress: _progress,
+                                compressed: _compressed,
                               ),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: _busy ? null : _saveToFiles,
-                                icon: const Icon(Icons.folder_outlined),
-                                label: const Text('Guardar en Archivos'),
+                            ),
+                          if (_error != null)
+                            _noticeSliver(
+                              VbNotice(
+                                tone: VbNoticeTone.danger,
+                                title: 'No se completó',
+                                body: _error,
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-          ),
+                            ),
+                          if (shrinking.isNotEmpty)
+                            _noticeSliver(
+                              VbNotice(
+                                key: const ValueKey(
+                                    'incoming-share-compression'),
+                                tone: VbNoticeTone.info,
+                                title: _compressing
+                                    ? 'Comprimiendo para WhatsApp'
+                                    : 'Comprimidos para WhatsApp',
+                                body: shrinking.join('\n'),
+                              ),
+                            ),
+                          if (rejected.isNotEmpty ||
+                              widget.batch.skipped.isNotEmpty)
+                            _noticeSliver(
+                              VbNotice(
+                                tone: VbNoticeTone.warning,
+                                title: canSend || _compressing
+                                    ? 'Algunos archivos no van por WhatsApp'
+                                    : 'Estos archivos no van por WhatsApp',
+                                body: [
+                                  for (final item in rejected)
+                                    '${item.file.name}: ${item.whatsAppProblem}',
+                                  for (final skip in widget.batch.skipped)
+                                    '${skip.name}: ${skip.explanation}',
+                                ].join('\n'),
+                              ),
+                            ),
+                          if (canSend || _compressing) ...[
+                            // Mientras se comprime no se puede elegir: el chat
+                            // recibiría el original que WhatsApp rechaza.
+                            ShareDestinationSliver(
+                              keyPrefix: 'incoming-share',
+                              enabled: !_busy && !_compressing,
+                              directoryLoader: widget.directoryLoader,
+                              onChoose: _sendTo,
+                            ),
+                          ] else
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Puedes guardarlos en Archivos del ERP.',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                              color: scheme.onSurfaceVariant),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: _busy ? null : _saveToFiles,
+                                      icon: const Icon(Icons.folder_outlined),
+                                      label: const Text('Guardar en Archivos'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                ),
         ),
       ),
     );
   }
+
+  Widget _receiptView(BuildContext context) => TransferReceiptView(
+        controller: _receipt!,
+        viewerId: Supabase.instance.client.auth.currentUser?.id,
+        onClose: () => Navigator.of(context).maybePop(),
+        onOpenPayroll: _openPayroll,
+        onExpenseForm: () => _sendToOcr(OcrFileHandoffTarget.quickExpense),
+        onSend: _sendReceipt,
+        menu: [
+          (
+            label: 'Enviar por WhatsApp',
+            icon: ConversationChannelPresentation.platformIconForChannel(
+                'whatsapp'),
+            onSelected: _chooseWhatsApp,
+          ),
+          (
+            label: 'Guardar en Archivos',
+            icon: Icons.folder_outlined,
+            onSelected: _saveToFiles,
+          ),
+          (
+            label: 'Registrar un gasto',
+            icon: Icons.receipt_long_outlined,
+            onSelected: () => _sendToOcr(OcrFileHandoffTarget.quickExpense),
+          ),
+          (
+            label: 'Factura de compra',
+            icon: Icons.document_scanner_outlined,
+            onSelected: () => _sendToOcr(OcrFileHandoffTarget.purchaseInvoice),
+          ),
+        ],
+      );
 
   /// «Viñabike ERP»: qué hacer con lo compartido.
   List<Widget> _hubSlivers(BuildContext context) {
@@ -555,6 +666,12 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
             compressed: const {},
             // Acá todavía no hay destino: nada está «rechazado».
             neutral: true,
+            beside: switch (_receipt?.stage) {
+              TransferReceiptStage.reading => const ReceiptReading(),
+              TransferReceiptStage.unread =>
+                ReceiptUnread(onRetry: _receipt!.read),
+              _ => null,
+            },
           ),
         ),
       if (_error != null)
@@ -666,6 +783,7 @@ class _SharedFilesStrip extends StatelessWidget {
     required this.progress,
     required this.compressed,
     this.neutral = false,
+    this.beside,
   });
 
   final List<IncomingShareItem> items;
@@ -675,8 +793,24 @@ class _SharedFilesStrip extends StatelessWidget {
   /// Sin destino elegido: no se marca lo que WhatsApp no acepta.
   final bool neutral;
 
+  /// Al lado de la única miniatura: lo que se está leyendo de ella.
+  final Widget? beside;
+
   @override
   Widget build(BuildContext context) {
+    if (beside case final beside? when items.length == 1) {
+      return SizedBox(
+        height: 132,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _SharedFileCard(item: items.single, neutral: neutral),
+            const SizedBox(width: 16),
+            Expanded(child: SizedBox(height: 88, child: Center(child: beside))),
+          ]),
+        ),
+      );
+    }
     return SizedBox(
       height: 132,
       child: ListView.separated(

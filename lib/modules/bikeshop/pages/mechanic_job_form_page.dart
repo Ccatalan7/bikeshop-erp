@@ -3643,24 +3643,36 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     _selectedServiceIndex = null;
   }
 
-  /// A physical bicycle uses its own diagnosis tab, while unassigned
-  /// products/services belong to the General tab. This is called whenever the
-  /// first bicycle is added so Quote/Component -> Service cannot strand lines
-  /// in the legacy standalone collection that the save path would ignore.
-  void _moveStandaloneLinesToGeneralTab() {
+  /// Al elegir la primera bici, lo que se escribió antes toma su lugar: lo que
+  /// es trabajo de la bici va en ella y lo que el cliente compra aparte, en
+  /// General ([standaloneLineIsForTheBike]). Hasta el 2026-12-30 iba todo a
+  /// General: de las líneas que quedaron ahí en trabajos de una sola bici desde
+  /// octubre, las ocho eran de la bici, y su ficha y su historia no lo sabían.
+  /// Ninguna línea se queda en la lista sin bici, que el guardado no lee; si ya
+  /// había otra bici ([bikeTab] nula), no se sabe de cuál es y va a General.
+  void _placeStandaloneLines(_BikeTabData? bikeTab) {
     if (_partItems.isEmpty) return;
     final generalTab = _bikeTabs.where((tab) => tab.isGeneralTab).firstOrNull;
     if (generalTab == null) return;
-    final preserved = preserveMechanicJobModeLines<JobPartItem>(
-      collections: <Iterable<JobPartItem>>[
-        generalTab.partItems,
-        _partItems,
-      ],
-      stableIdOf: (item) => item.id,
-    );
-    generalTab.partItems
-      ..clear()
-      ..addAll(preserved);
+    final placed = bikeTab == null
+        ? (bike: const <JobPartItem>[], general: _partItems)
+        : placeStandaloneLines(
+            _partItems,
+            categoryPathOf: (item) =>
+                _categoryPathById[item.product?.categoryId],
+          );
+    for (final (tab, lines) in [
+      if (bikeTab != null) (bikeTab, placed.bike),
+      (generalTab, placed.general),
+    ]) {
+      final preserved = preserveMechanicJobModeLines<JobPartItem>(
+        collections: <Iterable<JobPartItem>>[tab.partItems, lines],
+        stableIdOf: (item) => item.id,
+      );
+      tab.partItems
+        ..clear()
+        ..addAll(preserved);
+    }
     _partItems.clear();
     _selectedServiceIndex = null;
   }
@@ -3801,7 +3813,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         _selectedBikeTabIndex = _bikeTabs.length - 2;
       }
 
-      _moveStandaloneLinesToGeneralTab();
+      _placeStandaloneLines(isFirstPhysicalBike ? newTab : null);
 
       // Also set legacy single bike (for backward compat)
       _selectedBike = bike;
@@ -19751,7 +19763,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               isGeneralTab: true,
               tabId: 'general_tab',
             ));
-          _moveStandaloneLinesToGeneralTab();
+          _placeStandaloneLines(warrantyTab);
           _selectedBike = sourceBike;
           _selectedBikeTabIndex = 0;
           _isLoadingWarrantySourceObject = false;

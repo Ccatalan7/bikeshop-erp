@@ -32,6 +32,8 @@ class AgentTodayPlan {
     required TodayTurn turn,
     required DateTime now,
     List<QuickReviewTask> reviews = const [],
+    Set<String> answered = const {},
+    int atSight = atSight,
   }) {
     final placed = turn.placedKeys;
     final closing = today.closing;
@@ -70,6 +72,15 @@ class AgentTodayPlan {
     // La base ya marcó las que no esperan. Las demás siguen por lo que pesan:
     // sin títulos que las separen, el orden es uno solo.
     if (today.byWeight) queue = _sorted(queue, _byWeight);
+    // Lo que alguien del equipo contestó y quien mira no ha leído va primero.
+    bool isAnswered(AgentTodayCard card) =>
+        answered.contains(card.item.thing?.subject);
+    if (answered.isNotEmpty) {
+      queue = [
+        ...queue.where(isAnswered),
+        ...queue.where((card) => !isAnswered(card)),
+      ];
+    }
 
     final jobs = {
       for (final card in today.cards)
@@ -90,12 +101,13 @@ class AgentTodayPlan {
             : 0);
     final room = max(0, atSight - above);
     if (splitsShop) {
-      final his = queue.where(_isOwners).toList();
+      bool isHis(AgentTodayCard card) => _isOwners(card) || isAnswered(card);
+      final his = queue.where(isHis).toList();
       return AgentTodayPlan._(
         lead: lead,
         shown: [...down, ...his.take(room)],
         reviews: const [],
-        rest: [...his.skip(room), ...queue.where((card) => !_isOwners(card))],
+        rest: [...his.skip(room), ...queue.where((card) => !isHis(card))],
         restReviews: bikes,
         bank: bank,
         others: turn.others.fold(0, (sum, one) => sum + one.cards.length),
@@ -123,8 +135,19 @@ class AgentTodayPlan {
     );
   }
 
+  /// Las que se ven sin abrir nada. En una pantalla alta caben más
+  /// ([fitting]).
   static const atSight = 5;
   static const _few = 2;
+
+  /// Cuántas caben en una pantalla de este [height]: el lugar que sobra es para la
+  /// lista (dueño, 2026-12-29: «mostrando apenas 3 opciones»), hasta ocho.
+  static int fitting(double height, {required bool touch, double scale = 1}) =>
+      // Lo que no es lista: la barra, las pestañas, el equipo, las dos líneas
+      // cerradas y la caja de abajo.
+      ((height - (touch ? 420 : 320)) / ((touch ? 76 : 64) * scale))
+          .floor()
+          .clamp(atSight, 8);
 
   /// La primera, en la tarjeta oscura.
   final AgentTodayCard? lead;

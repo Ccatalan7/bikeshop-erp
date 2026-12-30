@@ -610,6 +610,40 @@ bool isAtomicCheckoutUnavailable(Object error) =>
     error is PostgrestException &&
     const {'PGRST202', 'PGRST205', '42883'}.contains(error.code);
 
+/// El último pago de una venta, antes de deshacerlo.
+class SalesPaymentToUndo {
+  const SalesPaymentToUndo({
+    required this.id,
+    required this.amount,
+    required this.date,
+    this.method = 'Pago',
+    this.inBank = false,
+    this.together = 0,
+  });
+
+  factory SalesPaymentToUndo.fromJson(Map<String, dynamic> json) =>
+      SalesPaymentToUndo(
+        id: '${json['id']}',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0,
+        date: DateTime.parse('${json['date']}'),
+        method: '${json['method'] ?? 'Pago'}',
+        inBank: json['bank'] == true,
+        together: (json['together'] as num?)?.round() ?? 0,
+      );
+
+  final String id;
+  final double amount;
+  final DateTime date;
+  final String method;
+
+  /// Un movimiento del banco lo explica, y al deshacerlo vuelve a quedar por
+  /// aclarar.
+  final bool inBank;
+
+  /// Cuántos pagos más explica ese movimiento: quedan sin calzar con él.
+  final int together;
+}
+
 /// Sales payment model matching sales_payments table in core_schema.sql
 /// CRITICAL: Uses payment_method_id (uuid) to reference payment_methods table
 class Payment {

@@ -15,7 +15,11 @@ teléfono, abre en el navegador «Del mesón al celular»: cómo se recibe una b
 paso a paso y con las pantallas de verdad (dueño, 2026-12-23). El enlace vive en
 `company_settings.guide_bike_intake`: sin él no hay botón. Quien cambie «Recibir»,
 la cámara guiada o el Diagnóstico rápido actualiza la guía en la misma tarea
-(`docs/guides/README.md`). El manual en PDF que abría el «?» era de julio, contaba otra tabla y se
+(`docs/guides/README.md`). Con «Del
+presupuesto a la entrega» publicada, los dos lugares ofrecen las dos: en el computador
+el botón pasa a decir «Guías» y las muestra al tocarlo; en el teléfono van una debajo
+de la otra. Quien cambie «Pasos del trabajo», «Sigue», «Ajustar presupuesto», el cobro
+o la entrega actualiza ésa. El manual en PDF que abría el «?» era de julio, contaba otra tabla y se
 sacó (R-99).
 
 ### Responsive Jobs workspace (2026-07-26)

@@ -5,11 +5,18 @@ import 'package:flutter/material.dart';
 /// typography and colours come from the application theme.
 class ChatMessageQuote extends StatelessWidget {
   const ChatMessageQuote(
-      {super.key, required this.author, required this.preview, this.onCancel});
+      {super.key,
+      required this.author,
+      required this.preview,
+      this.onCancel,
+      this.wide = false});
 
   final String author;
   final String preview;
   final VoidCallback? onCancel;
+
+  /// De lado a lado, con la ✕ al final.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -24,27 +31,29 @@ class ChatMessageQuote extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(
+            fit: wide ? FlexFit.tight : FlexFit.loose,
             child: Semantics(
-          label: onCancel == null
-              ? 'Respuesta a $author: $preview'
-              : '$author: $preview',
-          excludeSemantics: true,
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.primary, fontWeight: FontWeight.w600)),
-                Text(preview,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
-              ]),
-        )),
+              label: onCancel == null
+                  ? 'Respuesta a $author: $preview'
+                  : '$author: $preview',
+              excludeSemantics: true,
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600)),
+                    Text(preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                  ]),
+            )),
         if (onCancel != null)
           IconButton(
               tooltip: 'Cancelar respuesta',

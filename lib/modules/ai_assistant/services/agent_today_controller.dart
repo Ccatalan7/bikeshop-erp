@@ -10,6 +10,8 @@ import '../../../shared/services/device_identity.dart';
 import '../../../shared/services/new_screens.dart';
 import '../../accounting/bank_reconciliation/services/bank_review_client.dart';
 import '../../accounting/services/cash_count_service.dart';
+import '../../accounting/transfer_receipts/services/transfer_receipt_controller.dart';
+import '../../accounting/transfer_receipts/services/transfer_receipt_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_glance_service.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
@@ -64,12 +66,29 @@ class AgentTodayController extends ChangeNotifier {
     SupplierBoxService.changes,
     ShopManualService.changes,
     BankReviewClient.changes,
+    TransferReceiptService.changes,
   ]);
 
   /// La cosa abierta en su ficha. Vive aquí: el panel se desmonta al abrir un
   /// chat, y al volver se está en la misma.
   late final AgentTodaySheet sheet = AgentTodaySheet(now: _now)
     ..addListener(notifyListeners);
+
+  /// El comprobante que se está anotando. Vive aquí por lo mismo que la ficha.
+  TransferReceiptController? get proof => _proof;
+  TransferReceiptController? _proof;
+
+  void readProof(ReceiptImage image) {
+    closeProof();
+    unawaited(
+        (_proof = TransferReceiptController(load: () async => image)).start());
+    notifyListeners();
+  }
+
+  void closeProof() {
+    _proof?.dispose();
+    _proof = null;
+  }
 
   static const _safety = Duration(minutes: 15);
   static const _iconAge = Duration(minutes: 5);
@@ -279,6 +298,7 @@ class AgentTodayController extends ChangeNotifier {
       _loadError = null;
       _welcomeName = null;
       sheet.clear();
+      closeProof();
       JobGlanceService.shared.clear();
       _timer?.cancel();
       _due = null;
@@ -696,10 +716,37 @@ class AgentTodayController extends ChangeNotifier {
     AgentTodayDecision decision, {
     DateTime? until,
     String? note,
+  }) {
+    final actor = scope?.call();
+    return _decide(
+      items,
+      hides: decision.hidesItem,
+      rereads: decision != AgentTodayDecision.acted,
+      () async {
+        for (final item in items) {
+          if (actor != scope?.call()) {
+            throw const AuthorityScopeChangedException();
+          }
+          await _service.mark(item, decision, until: until, note: note);
+        }
+      },
+    );
+  }
+
+  /// Todo lo de una tarjeta queda esperando que pase algo y vuelve solo.
+  Future<Object?> waitFor(List<AgentTodayItem> items, AgentTodayWait wait) =>
+      _decide(items, () => _service.waitFor(items, wait));
+
+  /// Las saca al tiro y guarda atrás; si no se pudo, vuelven.
+  Future<Object?> _decide(
+    List<AgentTodayItem> items,
+    Future<void> Function() save, {
+    bool hides = true,
+    bool rereads = true,
   }) async {
     final before = today;
     final actor = scope?.call();
-    if (decision.hidesItem) {
+    if (hides) {
       _revision++;
       for (final item in items) {
         _today = _today?.without(item.key);
@@ -707,21 +754,14 @@ class AgentTodayController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      for (final item in items) {
-        if (actor != scope?.call()) {
-          throw const AuthorityScopeChangedException();
-        }
-        await _service.mark(item, decision, until: until, note: note);
-      }
+      await save();
       _revision++;
-      if (decision != AgentTodayDecision.acted) {
-        refreshSoon(const Duration(milliseconds: 250));
-      }
+      if (rereads) refreshSoon(const Duration(milliseconds: 250));
       return null;
     } catch (error) {
       debugPrint('[AgentToday] mark failed: $error');
       _revision++;
-      if (!_disposed && decision.hidesItem && actor == scope?.call()) {
+      if (!_disposed && hides && actor == scope?.call()) {
         _today = before;
         notifyListeners();
         refreshSoon();
@@ -816,6 +856,7 @@ class AgentTodayController extends ChangeNotifier {
     _disposed = true;
     _stop();
     sheet.dispose();
+    closeProof();
     super.dispose();
   }
 }

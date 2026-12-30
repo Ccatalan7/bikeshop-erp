@@ -7,7 +7,7 @@ import '../../../shared/services/unsaved_work.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
 import '../services/agent_today_controller.dart';
-import 'agent_today_card.dart' show agentTodayTextIndent;
+import 'agent_today_card.dart' show AgentTodayLineIcon, agentTodayIndentOf;
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
@@ -151,19 +151,9 @@ class _AgentTodayManualState extends State<AgentTodayManual>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: agentTodayTextIndent,
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(
-                        Icons.menu_book_outlined,
-                        size: 19,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: AgentTodayLineIcon(Icons.menu_book_outlined),
                 ),
                 Expanded(
                   child: Text(
@@ -183,7 +173,7 @@ class _AgentTodayManualState extends State<AgentTodayManual>
           Padding(
             padding: EdgeInsets.only(
               // En el teléfono el texto usa todo el ancho.
-              left: widget.touch ? 0 : agentTodayTextIndent,
+              left: widget.touch ? 0 : agentTodayIndentOf(context),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

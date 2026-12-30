@@ -277,7 +277,10 @@ void main() {
     );
     expect(form, contains('_confirmModeSwitchRemovesBikeContext('));
     expect(form, contains('_moveBikeTabLinesToStandalone();'));
-    expect(form, contains('_moveStandaloneLinesToGeneralTab();'));
+    expect(
+        form,
+        contains(
+            '_placeStandaloneLines(isFirstPhysicalBike ? newTab : null);'));
     expect(form, contains('if (job.convertedAt != null) {'));
     expect(form, contains('mechanicJobConvertedBikeNarrativeValue('));
     expect(

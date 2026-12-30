@@ -267,6 +267,69 @@ void main() {
     expect(workshop.totals, [14000, 21000]);
   });
 
+  // Lo que aceptó por el chat y nadie agregó (20261231219000).
+  const accepted = {
+    'id': 'a-1',
+    'names': ['Pastillas de freno', 'Disco 160'],
+    'amount': 22000,
+  };
+
+  testWidgets('antes de terminar ofrece agregar lo que aceptó, sin detener',
+      (tester) async {
+    await mount(tester);
+    final result =
+        run({...inProgressJson(), 'missing': [], 'accepted': accepted});
+    await tester.pumpAndSettle();
+    expect(workshop.commands, isEmpty);
+    expect(find.text(r'Aceptó y falta agregar · $22.000'), findsOneWidget);
+    expect(find.text('Pastillas de freno + Disco 160'), findsOneWidget);
+    await choose(tester, 'Terminar sin agregarlo');
+    expect(await result, isTrue);
+    expect(workshop.commands.single.step, 'finish');
+    expect(routes, isEmpty);
+  });
+
+  testWidgets('agregarlo abre sus líneas y, ya agregado, termina solo',
+      (tester) async {
+    await mount(tester);
+    afterPayment = {...inProgressJson(), 'missing': [], 'total': 31000};
+    final result =
+        run({...inProgressJson(), 'missing': [], 'accepted': accepted});
+    await tester.pumpAndSettle();
+    await choose(tester, 'Agregarlo');
+    expect(routes, ['/taller/pegas/job-1?tab=products&claude=a-1']);
+    expect(await result, isTrue);
+    expect(workshop.commands.single.step, 'finish');
+  });
+
+  testWidgets('si vuelve sin agregarlo, el trabajo no se termina solo',
+      (tester) async {
+    await mount(tester);
+    afterPayment = {
+      ...inProgressJson(),
+      'missing': [],
+      'accepted': accepted,
+    };
+    final result =
+        run({...inProgressJson(), 'missing': [], 'accepted': accepted});
+    await tester.pumpAndSettle();
+    await choose(tester, 'Agregarlo');
+    expect(await result, isFalse);
+    expect(workshop.commands, isEmpty);
+  });
+
+  testWidgets('empezar una bici no pregunta por lo que aceptó', (tester) async {
+    await mount(tester);
+    final result = run({
+      ...jobPhasePlanJson(code: 'COMENZAR', stage: 'taller', steps: ['start']),
+      'missing': [],
+      'accepted': accepted,
+    });
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('job-accepted-question')), findsNothing);
+    expect(await result, isTrue);
+  });
+
   testWidgets('Sin plan, el menú aún puede mover por la bandeja anterior',
       (tester) async {
     await mount(tester);

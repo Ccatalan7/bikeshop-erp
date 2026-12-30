@@ -24,6 +24,7 @@ import '../utils/responsive_viewport.dart';
 import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/settings/services/appearance_service.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
+import '../../modules/messaging/utils/chat_inbox.dart';
 import '../../modules/mail/providers/mail_account_manager.dart';
 import '../../modules/mail/work/mail_mode.dart';
 import '../../modules/mail/work/mail_today_badge.dart';
@@ -2438,22 +2439,10 @@ class _CompactWorkspaceToolsSheetState
         return notificationCount;
       case ToolbarTool.aiAssistant:
         return context.read<AgentTodayController?>()?.urgentCount ?? 0;
+      case ToolbarTool.team:
       case ToolbarTool.messages:
-        return chat.conversations.fold(0, (sum, c) {
-          if (c.isSupplierConversation) return sum;
-          if (c.type == 'support' && c.status == 'pending') {
-            return sum + (c.unreadCount > 0 ? c.unreadCount : 1);
-          }
-          return sum + c.unreadCount;
-        });
       case ToolbarTool.supplierMessages:
-        return chat.conversations.fold(0, (sum, c) {
-          if (!c.isSupplierConversation) return sum;
-          if (c.type == 'support' && c.status == 'pending') {
-            return sum + (c.unreadCount > 0 ? c.unreadCount : 1);
-          }
-          return sum + c.unreadCount;
-        });
+        return chatInboxCount(chat.conversations, tool);
       default:
         return 0;
     }

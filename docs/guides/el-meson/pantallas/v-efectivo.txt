@@ -1,0 +1,18 @@
+Cobrar
+Total a cobrar
+$6.000
+Método de pago
+Efectivo
+Transferencia
+Tarjeta de débito
+Tarjeta de crédito
+Incluye IVA (19%)
+Monto recibido
+[10000]
+$
+Exacto
+$6000
+$10000
+Vuelto
+$4.000
+Confirmar Pago

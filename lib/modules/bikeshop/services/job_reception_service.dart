@@ -185,8 +185,8 @@ class SupabaseJobReceptionStore implements JobReceptionStore {
           .select('bike_id, bikes(brand, model)')
           .eq('tenant_id', tenantId)
           .eq('job_id', jobId)
-          .order('order_index')
-          .order('created_at'),
+          .order('order_index', ascending: true)
+          .order('created_at', ascending: true),
       _client
           .from('mechanic_job_arrivals')
           .select('bike_id, marks, stays')

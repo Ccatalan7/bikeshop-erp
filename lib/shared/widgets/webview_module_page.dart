@@ -36,6 +36,7 @@ import '../../modules/purchases/services/supplier_box_service.dart';
 import '../../modules/purchases/services/supplier_credential_service.dart';
 import '../../modules/storage/models/app_stored_file.dart';
 import '../../modules/storage/services/app_file_storage_service.dart';
+import '../services/app_activity.dart';
 import '../services/auth_service.dart';
 import '../services/aliexpress_daily_invoice_service.dart';
 import '../services/stock_cart_purchase.dart';
@@ -5456,6 +5457,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
                 }
               },
               onLoadStart: (controller, url) {
+                AppActivity.instance.noteBrowsing();
                 if (!mounted) return;
                 final loadingUrl = url?.toString() ?? '';
                 _listing.clear();

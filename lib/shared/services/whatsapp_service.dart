@@ -1324,9 +1324,28 @@ class WhatsAppService {
           return await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       }
+      if (!context.mounted) return false;
+
+      // El visor es de la app: en un navegador se caía al abrirse. Y Safari
+      // bloquea la pestaña que se abre después de una espera: se abre con otro
+      // toque, y mientras tanto el mensaje sigue sin salir.
+      if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: const Duration(seconds: 8),
+            content: const Text('No salió desde el ERP'),
+            action: SnackBarAction(
+              label: 'Abrir WhatsApp',
+              onPressed: () =>
+                  launchUrl(uri, mode: LaunchMode.externalApplication),
+            ),
+          ),
+        );
+        return false;
+      }
 
       // Open WhatsApp Web in WebView (desktop) or app (mobile)
-      if (!context.mounted) return false;
       await Navigator.push(
         context,
         MaterialPageRoute(

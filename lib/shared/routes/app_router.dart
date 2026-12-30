@@ -147,6 +147,8 @@ import 'erp_routes_barrel.dart' deferred as erp
         PurchasePaymentsListPage,
         PurchaseReceiptDetailPage,
         PhoneLinkAcceptPage,
+        PhoneSignInPage,
+        ShopComputersPage,
         PhoneLinksPage,
         RemoteScannerPage,
         ResetPasswordScreen,
@@ -215,6 +217,7 @@ import '../../public_store/widgets/public_store_layout.dart';
 import '../../public_store/utils/product_url.dart';
 import '../../public_store/services/public_inventory_service.dart';
 import '../../public_store/services/public_store_scroll_state.dart';
+import '../../modules/shop_computer/widgets/shop_private_gate.dart';
 import '../../modules/website/services/website_service.dart';
 import '../../modules/website/widgets/website_editor_navigation_guard.dart';
 import '../utils/mercadopago_reference.dart';
@@ -3034,6 +3037,30 @@ class AppRouter {
             ),
           ),
         ),
+        // Qué equipos son del taller y con qué teléfonos se entra. Quien no maneja al
+        // equipo ve ahí los suyos: no pide permiso.
+        GoRoute(
+          path: '/settings/shop-computer',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => MainLayout(child: erp.ShopComputersPage()),
+          ),
+        ),
+        // El computador del taller espera que alguien se confirme en este teléfono. Lo
+        // abren el aviso, el código de la pantalla y la propia app; no pide permiso:
+        // es de quien lo recibe.
+        GoRoute(
+          path: '/settings/entrar/:signInId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.PhoneSignInPage(
+              key: ValueKey(state.pathParameters['signInId']),
+              signInId: state.pathParameters['signInId']!,
+            ),
+          ),
+        ),
         // Lo que abre el código que muestra un computador (`phone_links`).
         GoRoute(
           path: '/settings/phones/:linkId',
@@ -3602,12 +3629,17 @@ class AppRouter {
           }
           if (snapshot.connectionState == ConnectionState.done) {
             // Una zona con permiso pregunta antes de construir su pantalla.
-            final access = erpAccessOf(state.uri.path);
+            final path = state.uri.path;
+            final access = erpAccessOf(path);
             if (access == null) return widgetBuilder();
-            return ErpRouteGate(
+            final page = ErpRouteGate(
               access: access,
               builder: (_) => widgetBuilder(),
             );
+            // Y en el computador del taller, lo delicado lo abre su dueño.
+            return erpIsPrivate(path)
+                ? ShopPrivateGate(location: path, builder: (_) => page)
+                : page;
           }
           // Use MainLayout as skeleton to preserve sidebar during load
           return const MainLayout(

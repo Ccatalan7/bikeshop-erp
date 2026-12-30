@@ -118,7 +118,9 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), action: action));
+      // Con una acción, Flutter lo deja pegado si no se le dice que no.
+      ..showSnackBar(
+          SnackBar(content: Text(message), action: action, persist: false));
   }
 
   /// Cómo se saluda a su vendedor, como lo dice su ficha.

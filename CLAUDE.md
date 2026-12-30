@@ -36,6 +36,9 @@ before the first command of a task, not to restate it.
 | **AliExpress por la vía oficial** (autorizar la cuenta, renovarla, leer precio, stock, envío y pedidos) | `docs/architecture/aliexpress-connection-contract.md` |
 | **El repuesto que espera un trabajo** (por pedir, pedido, en camino, llegó; qué se le dijo al cliente; REPUESTOS) | `docs/architecture/job-parts-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
+| **«Hoy» y el trabajo en equipo** (de quién es cada cosa, asignar, pasar pendientes, lo que Claude toma, lo que vuelve solo) | `docs/architecture/repartir-y-traspaso.md` y `docs/architecture/hoy-cada-fila.md`; los mensajes del equipo, en `docs/architecture/mensajes-del-equipo.md` |
+| **Quién hizo cada cambio** (persona, Claude, cliente, proveedor o solo; la marca, la historia, «Deshacer») | `docs/architecture/quien-hizo-cada-cambio.md` |
+| **Quién usa el computador del taller** (reloj control, entrar con el teléfono, cambio de turno, lo que pide la huella) | `docs/architecture/quien-usa-el-computador.md` |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 
 ## El diseño del ERP: sin reglas de aspecto (dueño, 2026-12-06)
@@ -115,6 +118,14 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   el mismo lugar, desde tres opciones, y nunca es el único camino a algo que se
   usa seguido. Lo que se abre dice qué trae adentro («3 de 7 incompletos»). Una
   marca o un chip que sale en todas las filas no informa: sobra.
+- **Lo que la pantalla muestra manda sobre lo que la rodea** (dueño,
+  2026-12-29, por «Hoy»: «está súper mal aprovechado el espacio… esos blocks
+  gigantes de cada usuario que ocupan mucho espacio, se pueden tirar toda la
+  info lateralmente… ¿Y por qué están como 5 veces?… la lista queda la chucha
+  para abajo mostrando apenas 3 opciones»). Una persona es una cara con su dato
+  al lado, no un bloque. Nada sale dos veces en la misma pantalla. Para elegir
+  a alguien se cambia la fila, no se abre otro bloque debajo. Al juntar partes
+  hechas por separado se mide cuánto le queda a la lista.
 - **Todo el ancho, sin máximo** (dueño, 2026-12-18: «Me carga cuando dejan
   como un máximo de ancho. Se ve terrible esa guay al medio»). Ninguna
   pantalla lleva ancho máximo de página ni márgenes que la centren. Lo que

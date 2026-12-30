@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 // import 'package:flutter/foundation.dart' show kIsWeb; // Unused
 // Conditional import for web-only features
 // import 'dart:html' as html; // Removed - causes issues on native platforms
@@ -37,6 +36,7 @@ import '../widgets/payment_form.dart' show PaymentForm;
 import '../widgets/sales_corrections_menu.dart';
 import '../widgets/sales_invoice_list_view.dart';
 import '../widgets/sales_invoice_panel.dart';
+import '../widgets/undo_sales_payment.dart';
 import 'invoice_payment_page.dart' show InvoiceChargeLayout;
 
 final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
@@ -2664,7 +2664,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         resolvedBikeNames,
         diagnosisNarratives: diagnosisNarratives,
       );
-      await Printing.layoutPdf(
+      await printPdf(
         onLayout: (PdfPageFormat format) async => pdf.save(),
         name: mode.documentNameFor(freshInvoice.invoiceNumber),
       );
@@ -2737,14 +2737,14 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               try {
                 final salesService = context.read<SalesService>();
 
-                await salesService.deleteInvoice(invoice.id!);
+                final left = await salesService.deleteInvoice(invoice.id!);
                 if (mounted) _closeSelectedInvoice();
 
                 if (mounted) {
                   messenger.showSnackBar(
-                    const SnackBar(
-                      content: Text('Factura eliminada correctamente'),
-                      backgroundColor: Colors.green,
+                    SnackBar(
+                      content: Text(salesDeletedText(left)),
+                      backgroundColor: left == null ? Colors.green : null,
                     ),
                   );
                 }
@@ -3402,73 +3402,13 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
 
   Future<void> _undoLastPayment(Invoice invoice) async {
     if (invoice.id == null) return;
-    final salesService = context.read<SalesService>();
-    final messenger = ScaffoldMessenger.of(context);
-    await salesService.loadPayments(forceRefresh: true);
-    final payments = salesService.getPaymentsForInvoice(invoice.id!);
-
-    if (payments.isEmpty) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('No hay pagos para deshacer')),
-      );
-      return;
-    }
-
-    final lastPayment = payments.first;
-
-    if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Deshacer pago'),
-        content: Text(
-          'Se eliminará el pago de ${ChileanUtils.formatCurrency(lastPayment.amount)} '
-          'y su asiento contable asociado. ¿Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Eliminar pago'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await salesService.deletePayment(lastPayment.id!);
-      // Refresh to get updated balance/status
-      final updated =
-          await salesService.fetchInvoice(invoice.id!, refresh: true);
-      if (!mounted) return;
-      if (updated != null) {
-        setState(() {
-          _selectedInvoice = updated;
-          _primeAccountingContext(updated);
-        });
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Pago eliminado correctamente'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('No se pudo eliminar el pago: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+    final updated = await undoLastSalesPayment(context,
+        sales: context.read<SalesService>(), invoiceId: invoice.id!);
+    if (!mounted || updated == null) return;
+    setState(() {
+      _selectedInvoice = updated;
+      _primeAccountingContext(updated);
+    });
   }
 
   Future<void> _openPaymentForm(Invoice invoice) async {

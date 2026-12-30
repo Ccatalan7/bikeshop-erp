@@ -9,6 +9,7 @@ import 'browser_workspace_favicon.dart';
 import 'vb_anchored_popover.dart';
 import 'vb_shell_icon_button.dart';
 
+import '../../modules/shop_computer/widgets/shop_people_pill.dart';
 import '../services/workspace_launch_options.dart';
 import '../services/workspace_manager.dart';
 import 'quick_ui_settings_button.dart';
@@ -528,6 +529,8 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar>
               ),
             ),
           ),
+          // Quién está en el computador del taller. En otro equipo no ocupa nada.
+          const ShopPeoplePill(),
           // `A-02` sobre shell: los iconos son la unidad, no una píldora que
           // los encierra. La píldora exterior con borde + la píldora interior
           // de navegación daban dos marcos anidados y tres alturas distintas

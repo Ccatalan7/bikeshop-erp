@@ -1,0 +1,18 @@
+Cobrar
+Total a cobrar
+$6.000
+Neto
+$5.042
+IVA (19%)
+$958
+Método de pago
+Efectivo
+Transferencia
+Tarjeta de débito
+Tarjeta de crédito
+Incluye IVA (19%)
+Monto recibido
+[6000]
+$
+Exacto
+Confirmar Pago

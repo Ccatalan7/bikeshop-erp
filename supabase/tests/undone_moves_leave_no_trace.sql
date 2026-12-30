@@ -136,6 +136,7 @@ select is(
       and p.proname !~ '(backup|restore)'), -- el respaldo nombra todas las tablas
   array[
     'capture_mechanic_job_status_transition',     -- lo escribe
+    'chat_reply_jobs_internal',                   -- en qué estado estaba en un momento pasado: ahí deshacer es otra fila
     'chat_review_job_card_internal',              -- muestra la historia tal cual
     'mechanic_job_unfollow_step_internal',        -- mira sólo la última fila
     'normalize_mechanic_job_lifecycle_timestamps',-- lee la fila que se deshace

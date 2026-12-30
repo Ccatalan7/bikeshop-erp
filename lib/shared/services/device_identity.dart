@@ -17,6 +17,11 @@ class DeviceIdentity {
   static bool get isPhone => const [TargetPlatform.android, TargetPlatform.iOS]
       .contains(defaultTargetPlatform);
 
+  /// El ERP en el navegador de un teléfono: el iPhone de un mecánico.
+  static bool get isPhoneBrowser => debugIsPhoneBrowser ?? (kIsWeb && isPhone);
+  @visibleForTesting
+  static bool? debugIsPhoneBrowser;
+
   /// Sólo Android deja que una app se abra por sí misma. Un navegador, nunca.
   static bool get opensByItself =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

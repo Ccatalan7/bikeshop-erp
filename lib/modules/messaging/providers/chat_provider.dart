@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
+import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/realtime_health.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../../../shared/services/user_management_service.dart';
@@ -12,6 +13,7 @@ import '../models/conversation.dart';
 import '../models/conversation_context_hint.dart';
 import '../models/message.dart';
 import '../models/message_reaction.dart';
+import '../services/team_chats.dart';
 import '../services/conversation_context_hint_cache.dart';
 import '../services/conversation_history_store.dart';
 import '../services/meta_messaging_service.dart';
@@ -151,6 +153,14 @@ class ChatProvider extends ChangeNotifier {
   final Map<String, ConversationDraft> _conversationDrafts = {};
   final Map<String, ChatComposerDraft> _composerDrafts = {};
   final Map<String, List<PendingChatAttachment>> _composerAttachments = {};
+
+  /// Lo que dejó a medio escribir cada persona que salió del computador del taller.
+  final Map<
+      String,
+      ({
+        Map<String, ChatComposerDraft> texts,
+        Map<String, List<PendingChatAttachment>> files,
+      })> _composersOf = {};
   final Map<String, List<PendingChatAttachment>> _offeredComposerAttachments =
       {};
   final Map<String, String> _offeredComposerText = {};
@@ -605,8 +615,22 @@ class ChatProvider extends ChangeNotifier {
   }
 
   void _invalidateSessionState({required String? nextUserId}) {
+    final previous = _sessionUserId;
+    if (AuthService.changingShift &&
+        previous != null &&
+        previous != nextUserId &&
+        (_composerDrafts.isNotEmpty || _composerAttachments.isNotEmpty)) {
+      _composersOf[previous] = (
+        texts: Map.of(_composerDrafts),
+        files: Map.of(_composerAttachments),
+      );
+    }
     _composerDrafts.clear();
     _composerAttachments.clear();
+    if (_composersOf.remove(nextUserId) case final kept?) {
+      _composerDrafts.addAll(kept.texts);
+      _composerAttachments.addAll(kept.files);
+    }
     _offeredComposerAttachments.clear();
     _offeredComposerText.clear();
     _sessionEpoch += 1;
@@ -884,6 +908,7 @@ class ChatProvider extends ChangeNotifier {
     _debugInboxSync('resync', details: {'reason': reason});
     unawaited(_replayPendingWhatsAppSends(_sessionEpoch));
     _scheduleConversationRefresh(const Duration(milliseconds: 80));
+    if (TeamChats.shared.on) unawaited(TeamChats.shared.start());
     final activeId = _activeConversationId;
     if (activeId != null) {
       // Un stream nuevo lee el timeline entero antes de escuchar.
@@ -1180,6 +1205,12 @@ class ChatProvider extends ChangeNotifier {
   /// Use one bounded window so a busy conversation cannot starve another.
   void conversationChanged(String id) {
     if (!_sessionReady || _disposed) return;
+    // Un chat del equipo trae además sus vistos y sus preguntas. Uno que la
+    // lista todavía no conoce puede ser del equipo.
+    if (_conversations.where((chat) => chat.id == id).firstOrNull
+        case Conversation(isInternal: true) || null when id.isNotEmpty) {
+      TeamChats.shared.changed(id);
+    }
     if (id.isEmpty || inboxTransport != ChatInboxTransport.tenantBroadcast) {
       _scheduleConversationRefresh();
       return;
@@ -2848,32 +2879,55 @@ class ChatProvider extends ChangeNotifier {
     String conversationId,
     List<Message> messages,
   ) {
-    if (_activeConversationId != conversationId ||
-        !isConversationVisible(conversationId) ||
-        messages.isEmpty) {
-      return;
-    }
+    if (!_isOpenHere(conversationId) || messages.isEmpty) return;
 
     final latestVisibleMessage =
         _latestVisibleMessageFromAnotherSender(messages);
-    if (latestVisibleMessage == null) return;
-
-    final lastSync = _lastReadSyncByConversation[conversationId];
-    if (lastSync != null) {
-      final latestAt = latestVisibleMessage.createdAt;
-      final alreadySyncedExactMessage =
-          _lastReadSyncMessageIdByConversation[conversationId] ==
-              latestVisibleMessage.id;
-      if (latestAt.isBefore(lastSync) ||
-          (latestAt.isAtSameMomentAs(lastSync) && alreadySyncedExactMessage)) {
-        return;
-      }
+    if (latestVisibleMessage == null ||
+        _isReadThrough(conversationId, latestVisibleMessage)) {
+      return;
     }
 
-    _markConversationReadAndRefresh(
-      conversationId,
-      readThroughMessage: latestVisibleMessage,
-    );
+    // En el computador del taller, con la cuenta de quien ya salió, un chat del
+    // equipo abierto no es alguien leyéndolo: quedaría «Visto» y su celular
+    // soltaría el aviso.
+    final isTeam = _conversations
+        .any((chat) => chat.id == conversationId && chat.isInternal);
+    final areElsewhere =
+        isTeam ? NotificationService().teamMessagesAreElsewhere : null;
+    if (areElsewhere == null) {
+      _markConversationReadAndRefresh(
+        conversationId,
+        readThroughMessage: latestVisibleMessage,
+      );
+      return;
+    }
+    final operationEpoch = _sessionEpoch;
+    unawaited(areElsewhere().then((elsewhere) {
+      if (elsewhere ||
+          !_isCurrentSession(operationEpoch) ||
+          !_isOpenHere(conversationId) ||
+          _isReadThrough(conversationId, latestVisibleMessage)) {
+        return;
+      }
+      _markConversationReadAndRefresh(
+        conversationId,
+        readThroughMessage: latestVisibleMessage,
+      );
+    }));
+  }
+
+  bool _isOpenHere(String conversationId) =>
+      _activeConversationId == conversationId &&
+      isConversationVisible(conversationId);
+
+  /// Ya se avisó que se leyó hasta [message], o hasta uno posterior.
+  bool _isReadThrough(String conversationId, Message message) {
+    final lastSync = _lastReadSyncByConversation[conversationId];
+    if (lastSync == null) return false;
+    return message.createdAt.isBefore(lastSync) ||
+        (message.createdAt.isAtSameMomentAs(lastSync) &&
+            _lastReadSyncMessageIdByConversation[conversationId] == message.id);
   }
 
   /// The newest message the reader can mark as read: one from the other side.

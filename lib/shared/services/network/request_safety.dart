@@ -198,6 +198,16 @@ const Set<String> _readsWithoutReadName = {
   'agent_today_v1',
   // Quién tiene abierta cada fila de «Hoy» (20261231010000).
   'agent_today_marks_v1',
+  // Qué cabe hoy en el taller (20261231222000).
+  'workshop_day_fit_v1',
+  // Lo que dice la ficha de un pago y la de los sueldos de una semana antes de
+  // anotarlos (20261231126000).
+  'bill_sheet_v1',
+  'wages_sheet_v1',
+  // Lo que se conversó y la respuesta que escribe Claude (20261231128000): pedirla
+  // otra vez devuelve la misma, y no cambia nada de la persona.
+  'chat_reply_sheet_v1',
+  'chat_reply_propose_v1',
   'chat_review_overview_v1',
   'chat_review_notes_v1',
   'product_merge_preview_v1',
@@ -275,6 +285,7 @@ const Set<String> _readsWithoutReadName = {
   'product_model_candidates_v1',
   'product_model_for_product_v1',
   'product_set_conversion_preview_v1',
+  'purchase_goods_inside_v1',
   'purchase_order_supplier_chat_v1',
   'purchase_priority_feed_v1',
   'purchase_supplier_evidence_v1',
@@ -316,7 +327,12 @@ const Set<String> _readsWithoutReadName = {
   'supplier_dues_v1',
   'supplier_for_origin_v1',
   'supplier_last_availability_v1',
+  'team_cards_v1',
+  'team_chat_v1',
+  'team_inbox_v1',
   'team_people_v1',
+  'today_asks_v1',
+  'today_since_v1',
   'supplier_last_need_portal_search_v1',
   'supplier_legacy_transport_for_origin_v1',
   'supplier_need_portal_search_by_operation_key_v1',
@@ -327,6 +343,12 @@ const Set<String> _readsWithoutReadName = {
   'supplier_transfer_sheet_v1',
   'supply_need_stock_candidates_v1',
   'table_changes_since_v1',
+  // Qué pago de una venta se va a deshacer (20261231205000).
+  'sales_payment_to_undo_v1',
+  // Si se puede anotar un pago con su comprobante, y a qué corresponde
+  // (20261231026000).
+  'transfer_receipt_open_v1',
+  'transfer_receipt_sheet_v1',
   'user_tenant_id',
   'web_presence_terms_v1',
   'workshop_calendar_v1',
@@ -342,6 +364,13 @@ const Set<String> _readsWithoutReadName = {
   'home_preferences_v1',
   'home_queues_v1',
   'purchase_budget_v1',
+  // Quién usa el computador del taller y en qué va una entrada pedida al
+  // teléfono (20261231090000). Preguntar pone al día lo vencido.
+  'shop_computer_v1',
+  'shop_computer_email_v1',
+  'shop_computers_v1',
+  'shop_sign_in_state_v1',
+  'shop_sign_in_v1',
   // Quién hizo cada cambio (20261231180000) y quién está en el taller.
   'change_history_v1',
   'change_marks_v1',
@@ -386,10 +415,30 @@ const Set<String> _notChangeRpcs = {
   'phone_link_offer_v1',
   'phone_link_accept_v1',
   'phone_link_change_v1',
+  // Entrar en el computador del taller, cerrarlo y a quién le toca (20261231090000):
+  // vale en ese momento. Mandado después de un corte abriría la cuenta de otro rato.
+  'shop_computer_add_v1',
+  'shop_computer_close_v1',
+  'shop_computer_confirmed_v1',
+  'shop_computer_entered_v1',
+  'shop_computer_out_v1',
+  'shop_sign_in_ask_v1',
+  'shop_sign_in_refuse_v1',
+  // El reloj control: la hora la pone la base al llegar, y mandado después quedaría con
+  // otra. La pantalla dice que no se registró, con su «Reintentar».
+  'shop_clock_v1',
+  'staff_clock_mark_v1',
   // La recepción: dejar lista la versión que se muestra no cambia nada de la
   // persona, y un envío que no salió se ve en la misma pantalla, con su botón.
   'open_job_reception_v1',
   'send_job_reception_v1',
+  // Lo que se hace en un chat del equipo: la pantalla dice que no salió y deja lo
+  // escrito para mandarlo de nuevo; el mismo envío no queda dos veces.
+  'team_about_v1',
+  'team_need_v1',
+  'team_question_v1',
+  'today_ask_read_v1',
+  'today_ask_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
 };
@@ -456,6 +505,7 @@ const Map<String, String> _rpcLabels = {
   'record_cash_count_v1': 'Conteo de caja',
   'stock_count_save_v1': 'Conteo de la bodega',
   'supplier_order_receive_v1': 'Caja de un proveedor',
+  'supplier_order_close_v1': 'Pedido que no viene',
   'supplier_due_close_v1': 'Lo que debe un proveedor',
   'supplier_quote_drop_v1': 'Cotización de un proveedor',
   'supplier_transfer_note_v1': 'Transferencia a un proveedor',
@@ -474,6 +524,14 @@ const Map<String, String> _rpcLabels = {
   'save_planned_bill_v1': 'Pago que viene',
   'settle_bill_v1': 'Pago hecho',
   'undo_bill_settlement_v1': 'Pago deshecho',
+  'wages_paid_v1': 'Sueldos pagados',
+  'wages_unpaid_v1': 'Sueldos pagados',
+  // Lo que se le pasa a Claude en «Hoy» y lo que se aprueba de él
+  // (20261231218000).
+  'today_claude_take_v1': 'Encargo a Claude',
+  'today_claude_drop_v1': 'Encargo a Claude',
+  'today_claude_quote_add_v1': 'Presupuesto de Claude',
+  'today_claude_quote_undo_v1': 'Presupuesto de Claude',
   'undo_change_v1': 'Cambio deshecho',
 };
 

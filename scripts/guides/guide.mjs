@@ -40,6 +40,26 @@ function page() {
   return `${html}\n`;
 }
 
+// Una escena que pide un dibujo que no existe deja su paso en blanco, y no se
+// nota hasta llegar a él. Se dibujan todas antes de armar la página.
+function everyStepDraws() {
+  const sources = ["kit.js", "escenas.js", "historia.js"].map((name) => readFileSync(join(home, "fuente", name), "utf8"));
+  const { SCENES, SHEETS, BEATS, IMG } = new Function("esc", `${sources.join("\n")}\nreturn { SCENES, SHEETS, BEATS, IMG };`)(String);
+  for (const step of BEATS) {
+    const what = step.scene ?? step.sheet ?? step.img;
+    if (step.img) {
+      if (!IMG[step.img] || !step.hs) stop(`«${step.title}»: falta la pantalla ${what} o qué parte se marca.`);
+      continue;
+    }
+    try {
+      const drawn = (step.scene ? SCENES : SHEETS)[what]();
+      if (/\b(undefined|NaN)\b/.test(drawn)) throw new Error("le falta una medida o un texto");
+    } catch (problem) {
+      stop(`«${step.title}» queda en blanco (${what}): ${problem.message}`);
+    }
+  }
+}
+
 // Una sola huella para todo lo que se escribe a mano: la prueba
 // `guides_stay_current_test.dart` la calcula igual.
 function fingerprint() {
@@ -109,6 +129,7 @@ if (command === "screens") {
   }
   console.log(`Imágenes en ${images}. Falta mirarlas y corregir lo que dice la guía.`);
 } else if (command === "build") {
+  everyStepDraws();
   const file = join(dirname(images), "index.html");
   writeFileSync(file, page());
   console.log(file);

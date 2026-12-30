@@ -354,6 +354,49 @@ las propuestas anticiparon 7 de 12 líneas (58 %, contra 39 % de la línea base)
 diez que hizo se presupuestaron. Lo que no vio suma $38.000 de $104.000. Son cinco
 presupuestos: sirve para saber que anda, no para comparar. Se repite a fines de enero.
 
+### Qué cabe hoy (2026-12-29, apagado)
+
+Se pidió ver «el día por hora» de cada persona. Se midió antes de dibujarlo, con
+las 137 bicis que quedaron listas en 90 días y las 82 con su «En curso» en 150:
+
+- **Una hora no se puede decir.** Aun sabiendo cuándo parte un trabajo, el
+  cálculo se equivoca en 2,9 horas de mediana, y 16 de 82 caen dentro de una.
+  Ni la mano de obra ni las horas de la gente lo explican (0,31 y 0,19 de
+  correlación por día). La colación no se marca, así que tampoco se conoce.
+- **Tampoco cuál sale.** Que una bici esté en la lista de la mañana casi no dice
+  si se termina ese día: 32 % contra 22 %.
+- **Tampoco por persona.** Hasta el 26 de diciembre todas las «lista» las marcó
+  la misma cuenta, y ningún trabajo tenía a alguien asignado.
+- **Cuántas, sí.** Desde una hora hasta cerrar, con cuánta gente hay, el número
+  se repite. Aprendido con 50 días y probado en los 24 siguientes: «cabe»
+  acertó 83 de cada 100, y «no cabe», 90.
+- **El tamaño manda cuando queda poco.** Con menos de cinco horas por delante,
+  un trabajo del quinto con más mano de obra, o de ocho líneas o más, quedó
+  listo el mismo día en 6 de 27.
+
+`workshop_day_fit_internal(taller, hora)` (`20261231222000`) mira los días
+abiertos de los últimos tres meses en el momento en que les quedaba lo mismo que
+a hoy, y cuenta cuántas quedaron listas de ahí al cierre: con una persona o con
+dos o más, y con todos los días si hay menos de 15 así. Se calcula al leerlo, así
+que aprende solo. Cuenta sólo la primera vez que un trabajo quedó listo; un día
+en que nadie marcó no cuenta.
+
+La app no muestra porcentajes ni horas por trabajo. Al tocar a quien está, en el
+equipo de «Hoy», dice cuántas alcanzan («1 o 2»: las que salen en 60 de cada 100
+días así, y hasta las que salen en más de 20), y parte la lista en las que
+alcanzan y las que no, en el orden de «Hoy». La cuenta es del taller entero: la
+que tiene otra persona también ocupa el día. La que no alcanza se deja para el
+próximo día abierto, y al cliente se le deja escrito el aviso sin fecha: lo manda
+una persona.
+
+Lo prende `company_settings.today_day_fit_mode` = `on`. Pruebas:
+`how_many_bikes_fit_today.sql`, `today_day_fit_test.dart` y
+`today_person_day_test.dart`.
+
+**Para poder decir una hora** faltan dos datos que hoy no existen: quién hace
+cada trabajo (desde el 26 de diciembre «Hoy» ya lo reparte) y desde y hasta
+cuándo lo tuvo en las manos. Con unas semanas de lo primero se vuelve a medir.
+
 ## 3. Conceptos de gestión de operaciones que se usan aquí
 
 - **Tiempo de entrega al cliente** (*lead time*): de la recepción a «lista
@@ -582,6 +625,9 @@ hora parte el 22 de julio, y lo anterior va a «Sin hora» (`business_cut_intern
   primer presupuesto enviado. Revisado con GPT antes de construirlo: separar
   la decisión de la línea, congelar las entradas y las líneas reales, contar
   los fallos y elegir la hoja de una transacción anterior. Nada se muestra.
+
+- 2026-12-29 · Qué cabe hoy (`20261231222000`, sección 2): se midió si se podía
+  decir a qué hora queda lista una bici, y no; cuántas alcanzan, sí. Apagado.
 
 <!-- Vino del Master Schema el 2026-12-22. -->
 

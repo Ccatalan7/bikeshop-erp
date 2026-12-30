@@ -127,7 +127,7 @@ void main() {
     test('the service reads the saved row back and re-reads the list', () {
       final save = service.substring(
         service.indexOf('Future<PurchaseInvoice> savePurchaseInvoice('),
-        service.indexOf('Future<void> deletePurchaseInvoice('),
+        service.indexOf('Future<PurchaseInvoice?> deletePurchaseInvoice('),
       );
       expect(
         save,

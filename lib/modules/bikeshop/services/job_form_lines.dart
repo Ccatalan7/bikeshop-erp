@@ -306,6 +306,40 @@ double? parseJobLineQuantity(String text) {
   return double.parse(normalized);
 }
 
+/// Si una línea escrita antes de elegir la bici es trabajo de esa bici.
+///
+/// Lo es un servicio y lo que la tienda guarda en «Componentes» o «Servicio».
+/// Lo demás
+/// —accesorios, lo escrito a mano, un repuesto cuya categoría no se leyó— queda
+/// en General, que es lo que el cliente compra aparte (dueño, 2026-10-01). Es
+/// el mismo reparto con que se corrigieron los trabajos de entonces.
+bool standaloneLineIsForTheBike(JobPartItem item, {String? categoryPath}) {
+  if (item.isServiceItem) return true;
+  final root = (categoryPath ?? '').split('/').first.trim().toLowerCase();
+  return root == 'componentes' || root == 'servicio';
+}
+
+/// Reparte entre la bici recién elegida y General lo que se escribió sin bici.
+/// Cada línea sigue siendo la misma y ninguna se pierde. La que va a la bici
+/// suelta lo confirmado para la ficha: se vio sin bici, y se confirma en ella.
+({List<JobPartItem> bike, List<JobPartItem> general}) placeStandaloneLines(
+  List<JobPartItem> lines, {
+  required String? Function(JobPartItem item) categoryPathOf,
+}) {
+  final bike = <JobPartItem>[];
+  final general = <JobPartItem>[];
+  for (final line in lines) {
+    if (standaloneLineIsForTheBike(line, categoryPath: categoryPathOf(line))) {
+      bike.add(line.partChange == null
+          ? line
+          : line.copyWith(clearPartChange: true));
+    } else {
+      general.add(line);
+    }
+  }
+  return (bike: bike, general: general);
+}
+
 /// Pasa una línea de una pestaña a otra —de General a una bici, de una bici
 /// a otra, o a General—: la misma línea —mismo id, producto, cantidad,
 /// precio, descripción y respuestas de «Configurar»—, sin duplicarla; sólo

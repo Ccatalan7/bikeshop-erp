@@ -23,7 +23,7 @@ void main() {
     );
     expect(
       mainSource,
-      contains('padding: const EdgeInsets.only(top: topInset)'),
+      contains('padding: EdgeInsets.only(top: topInset)'),
     );
     expect(
       mainSource,
@@ -36,7 +36,8 @@ void main() {
     );
     expect(
       mainSource,
-      contains('const topInset = WorkspaceShellScope.workspaceBarHeight'),
+      contains(
+          'topInset = WorkspaceShellScope.workspaceBarHeight + accountBand'),
     );
     expect(registry, contains('Right toolbar shell'));
     expect(registry, contains('stretch the hosting row vertically'));

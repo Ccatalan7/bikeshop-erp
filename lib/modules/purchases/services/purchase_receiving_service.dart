@@ -280,7 +280,7 @@ class PurchaseReceivingService {
         )
         .eq('receipt_id', receiptId)
         .eq('tenant_id', tenantId)
-        .order('source_line_index');
+        .order('source_line_index', ascending: true);
 
     final lineIds = rawLines
         .map((line) => line['id']?.toString())
@@ -368,16 +368,51 @@ class PurchaseReceivingService {
     );
   }
 
-  Future<void> voidReceipt({
+  /// Lo que ya entró de una compra. Contra una base que todavía no lo sabe decir
+  /// (20261231203000), nada: se vuelve atrás como antes.
+  Future<PurchaseGoodsInside> goodsInside(String invoiceId) async {
+    try {
+      final said = await _client.rpc('purchase_goods_inside_v1',
+          params: {'p_purchase_invoice_id': invoiceId});
+      return PurchaseGoodsInside.fromJson(
+          Map<String, dynamic>.from(said as Map));
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST202') return const PurchaseGoodsInside();
+      rethrow;
+    }
+  }
+
+  /// Cuándo había llegado lo que se sacó para corregir la compra
+  /// (`purchase_step_back_v1`): la caja llegó ese día, aunque se anote de nuevo.
+  Future<DateTime?> arrivedBeforeStepBack(String invoiceId) async {
+    final tenantId = await _requireTenantId();
+    final rows = await _client
+        .from('purchase_receipts')
+        .select('received_at')
+        .eq('tenant_id', tenantId)
+        .eq('purchase_invoice_id', invoiceId)
+        .eq('status', 'voided')
+        .like('void_idempotency_key', 'step-back:%')
+        .order('received_at', ascending: true)
+        .limit(1);
+    return rows.isEmpty
+        ? null
+        : DateTime.tryParse('${rows.first['received_at']}');
+  }
+
+  /// Saca del stock todo lo que entró. Devuelve cuántos productos quedaron bajo
+  /// cero: de ésos ya se vendió una parte.
+  Future<int> voidReceipt({
     required String receiptId,
     required String reason,
     required String idempotencyKey,
   }) async {
-    await _client.rpc('void_purchase_goods_receipt', params: {
+    final said = await _client.rpc('void_purchase_goods_receipt', params: {
       'p_receipt_id': receiptId,
       'p_reason': reason.trim(),
       'p_idempotency_key': idempotencyKey,
     });
+    return said is Map ? (said['below_zero'] as num?)?.round() ?? 0 : 0;
   }
 
   Future<PurchaseReceiptResult> createReceipt({

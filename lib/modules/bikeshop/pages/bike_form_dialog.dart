@@ -918,10 +918,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         );
       case BikeType.road:
       case BikeType.gravel:
-      case BikeType.hybrid:
       case BikeType.folding:
-      case BikeType.cruiser:
-      case BikeType.paseo:
         return const _BikeTypeKernelDefaults(
           suspensionLayout: 'rigid',
         );
@@ -932,6 +929,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           drivetrainConfig: 'singlespeed',
           freehubType: 'bmx_driver',
         );
+      // Una híbrida o una de paseo viene de las dos formas: no se supone.
+      case BikeType.hybrid:
+      case BikeType.cruiser:
+      case BikeType.paseo:
       case BikeType.electric:
       case BikeType.fixie:
       case BikeType.child:
@@ -2192,6 +2193,15 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _legacyDrivetrainConfig = null;
           _legacyDrivetrainSpeeds = null;
           _setDrivetrainTechnicalSource(source, confirmed: false);
+        case PhotoField.forkTravel:
+          _intake.observe(fact);
+          // Una horquilla con recorrido manda sobre lo que se supone por el tipo.
+          if (forkTravelOf(text) > 0 &&
+              _canReplaceBikeTypeSuggestion(
+                  'suspensionLayout', _suspensionLayout ?? '')) {
+            _suspensionLayout = 'front_suspension';
+            origin('suspensionLayout');
+          }
         default:
           _intake.observe(fact);
       }

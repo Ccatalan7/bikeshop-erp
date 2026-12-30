@@ -189,6 +189,12 @@ anterior.
   debe bloquear el checkout hasta ser clasificado.
 - Un pedido pagado no se cancela directamente. Debe usar devolución, corrección
   o nota de crédito y reembolso, preservando el documento original.
+- Su pago tampoco se deshace desde la venta ERP: el pedido seguiría «pagado» y la
+  venta, debiendo (`sales_payment_undone`, 2026-12-30). La base lo dice con el
+  número del pedido y se corrige con **Gestionar devolución**. Un pedido de
+  prueba sí se suelta. Vale para Mercado Pago (`online_orders.payment_status`
+  pagado o devuelto) y para la transferencia que alguien confirmó
+  (`manual_payment_id`).
 
 ### Reserva autoritativa de inventario
 

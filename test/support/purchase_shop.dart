@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -52,6 +53,22 @@ typedef Bought = ({String name, double many, double cost});
 Bought bought(String name, double many, double cost) =>
     (name: name, many: many, cost: cost);
 
+/// Una entrega que se recibió.
+class Arrival {
+  Arrival(this.id, this.number, this.at, this.units);
+
+  final String id;
+  final String number;
+  final DateTime at;
+  final int units;
+
+  /// Por qué se anuló.
+  String? voided;
+
+  /// Salió para que la compra volviera atrás.
+  bool steppedBack = false;
+}
+
 class FixturePurchase {
   FixturePurchase(
     this.n, {
@@ -61,8 +78,9 @@ class FixturePurchase {
     required this.items,
     this.status = 'paid',
     this.paid = const [],
-    this.received,
-    this.accepted,
+    DateTime? received,
+    int? accepted,
+    (DateTime, int)? later,
     this.isOld = false,
     this.disputed = 0,
     this.prepaid = true,
@@ -75,7 +93,15 @@ class FixturePurchase {
     this.workflow = 'ordered_purchase',
     this.dueOn,
     this.reference,
-  });
+  }) {
+    if (received != null && !isOld) {
+      arrivals.add(Arrival('rec-$n', 'REC-0$n', received,
+          accepted ?? expected - (later?.$2 ?? 0)));
+    }
+    if (later case (final at, final units)?) {
+      arrivals.add(Arrival('rec-$n-2', 'REC-0$n-2', at, units));
+    }
+  }
 
   final int n;
   final String supplier;
@@ -86,17 +112,13 @@ class FixturePurchase {
 
   /// Con qué, cuánto (nulo: todo) y cuándo.
   final List<(String, double?, DateTime)> paid;
-  DateTime? received;
 
-  /// Cuántas entraron: nulo, todas.
-  int? accepted;
+  /// Los pagos que se deshicieron, por su lugar en [paid].
+  final Set<int> undone = {};
+  final List<Arrival> arrivals = [];
 
   /// Recibida cuando no se anotaba qué llegó: no tiene recepción.
   final bool isOld;
-
-  /// Por qué se anuló su recepción, y cuándo había llegado.
-  String? voided;
-  DateTime? voidedAt;
   int disputed;
   final bool prepaid;
   final bool iva;
@@ -112,12 +134,30 @@ class FixturePurchase {
   double get net => items.fold(0, (sum, item) => sum + item.many * item.cost);
   double get total => iva ? (net * 1.19).roundToDouble() : net;
   bool get posted => const {'confirmed', 'received', 'paid'}.contains(status);
+
+  /// Los pagos vigentes.
+  List<({String id, String method, double amount, DateTime on})> get payments =>
+      [
+        for (final (index, payment) in paid.indexed)
+          if (!undone.contains(index))
+            (
+              id: 'pago-$index',
+              method: payment.$1,
+              amount: payment.$2 ?? total,
+              on: payment.$3,
+            )
+      ];
   double get paidAmount =>
-      paid.fold(0, (sum, payment) => sum + (payment.$2 ?? total));
+      payments.fold(0, (sum, payment) => sum + payment.amount);
+  void undo(String payment) =>
+      undone.add(int.parse(payment.replaceFirst('pago-', '')));
   int get expected => items.fold(0, (sum, item) => sum + item.many.round());
+  List<Arrival> get inside =>
+      [...arrivals.where((arrival) => arrival.voided == null)];
+  int get entered =>
+      isOld ? expected : inside.fold(0, (sum, arrival) => sum + arrival.units);
 
   Map<String, dynamic> get row {
-    final entered = received == null ? 0 : accepted ?? expected;
     final missing = expected - entered;
     return {
       'id': purchaseId(n),
@@ -154,7 +194,7 @@ class FixturePurchase {
             'unit_cost': item.cost,
           },
       ],
-      'receipt_state': received == null
+      'receipt_state': entered == 0
           ? 'none'
           : missing == 0
               ? 'complete'
@@ -165,9 +205,9 @@ class FixturePurchase {
       'receipt_unresolved_difference_quantity': disputed,
       'receipt_physical_remaining_quantity': missing,
       'receipt_remaining_quantity': missing,
-      'receipt_count': received == null || isOld ? 0 : 1,
+      'receipt_count': inside.length,
       'receipt_latest_received_at':
-          isOld ? null : received?.toUtc().toIso8601String(),
+          inside.lastOrNull?.at.toUtc().toIso8601String(),
       'receipt_legacy_received': isOld,
       'transport_carriers': [if (carrier case final one?) one.$1],
       'freight_in_invoice': false,
@@ -273,7 +313,6 @@ List<FixturePurchase> _purchases() => [
             bought('Rayos de acero 262 mm\nC/U', 1, 4150),
           ],
           paid: [('Transferencia', null, _day(6, 10))],
-          received: _day(6, 12),
           isOld: true),
     ];
 
@@ -322,6 +361,22 @@ class PurchaseShop {
   /// Lo que no contesta: el final de su dirección, o «lista».
   final Set<String> down = {};
 
+  /// Las recepciones que la base no deja anular, y lo que contesta.
+  final Map<String, String> stays = {};
+
+  /// Cuántos productos quedan bajo cero al sacar lo que entró.
+  int shortAfter = 0;
+
+  /// La mercadería y los pagos salen antes que la compra; nulo, una base que no lo
+  /// sabe decir.
+  bool? goodsFirst = true;
+
+  /// Los pagos que un movimiento del banco ya explica.
+  final Set<String> inBank = {};
+
+  /// Los borradores que tuvieron un pago corregido: eliminarlos los deja anulados.
+  final Set<int> withHistory = {};
+
   FixturePurchase? byId(String id) =>
       purchases.values.where((one) => purchaseId(one.n) == id).firstOrNull;
 
@@ -359,12 +414,12 @@ class PurchaseShop {
     if (path.endsWith('/purchase_payments')) {
       final one = asked('invoice_id');
       return say([
-        for (final (index, payment) in (one?.paid ?? const []).indexed)
+        for (final (index, payment) in [...?one?.payments].indexed)
           {
             'id': _id('f0000000', one!.n * 10 + index),
-            'date': payment.$3.toIso8601String(),
-            'amount': payment.$2 ?? one.total,
-            'payment_methods': {'name': payment.$1},
+            'date': payment.on.toIso8601String(),
+            'amount': payment.amount,
+            'payment_methods': {'name': payment.method},
           }
       ]);
     }
@@ -415,40 +470,73 @@ class PurchaseShop {
     if (path.endsWith('/rpc/void_purchase_goods_receipt')) {
       final asked = jsonDecode(request.body) as Map;
       final receipt = '${asked['p_receipt_id']}';
-      final one = purchases[int.parse(receipt.split('-').last)]!;
+      if (stays[receipt] case final why?) {
+        return say({'message': why, 'code': 'P0001'}, 400);
+      }
       sent.add('anula $receipt: ${asked['p_reason']}');
-      one
-        ..voided = '${asked['p_reason']}'
-        ..voidedAt = one.received
-        ..received = null;
-      return say({'receipt_id': receipt, 'replayed': false});
+      purchases.values
+          .expand((one) => one.arrivals)
+          .firstWhere((arrival) => arrival.id == receipt)
+          .voided = '${asked['p_reason']}';
+      return say({
+        'receipt_id': receipt,
+        'replayed': false,
+        'below_zero': shortAfter,
+      });
+    }
+    if (path.endsWith('/rpc/purchase_goods_inside_v1')) {
+      final one = byId('${(jsonDecode(request.body) as Map).values.single}');
+      final first = goodsFirst;
+      if (first == null) {
+        return say({'message': 'no existe', 'code': 'PGRST202'}, 404);
+      }
+      return say({
+        'first': first,
+        'below_zero': shortAfter,
+        'receipts': [
+          for (final arrival in [...?one?.inside.reversed])
+            {
+              'id': arrival.id,
+              'number': arrival.number,
+              'received_at': arrival.at.toIso8601String(),
+              'units': arrival.units,
+            }
+        ],
+        'payments': [
+          if (first)
+            for (final payment in [...?one?.payments.reversed])
+              {
+                'id': payment.id,
+                'amount': payment.amount,
+                'date': payment.on.toIso8601String(),
+                'method': payment.method,
+                'bank': inBank.contains(payment.id),
+                'advance': payment.method == 'Transferido antes',
+              }
+        ],
+      });
+    }
+    if (path.endsWith('/purchase_receipts') &&
+        query.containsKey('void_idempotency_key')) {
+      return say([
+        for (final arrival in [...?asked('purchase_invoice_id')?.arrivals])
+          if (arrival.steppedBack) {'received_at': arrival.at.toIso8601String()}
+      ]);
     }
     if (path.endsWith('/purchase_receipts')) {
       final one = asked('purchase_invoice_id');
-      if (one?.voided case final why?) {
-        return say([
-          {
-            'id': 'rec-${one!.n}',
-            'receipt_number': 'REC-0${one.n}',
-            'status': 'voided',
-            'received_at': one.voidedAt!.toIso8601String(),
-            'void_reason': why,
-            'purchase_receipt_lines': const [],
-          }
-        ]);
-      }
-      if (one?.isOld ?? false) return say(const []);
       return say([
-        if (one?.received case final at?)
+        for (final arrival in [...?one?.arrivals.reversed])
           {
-            'id': 'rec-${one!.n}',
-            'receipt_number': 'REC-0${one.n}',
-            'status': 'posted',
-            'received_at': at.toIso8601String(),
+            'id': arrival.id,
+            'receipt_number': arrival.number,
+            'status': arrival.voided == null ? 'posted' : 'voided',
+            'received_at': arrival.at.toIso8601String(),
+            'void_reason': arrival.voided,
             'purchase_receipt_lines': [
               {
-                'accepted_quantity': one.accepted ?? one.expected,
-                'shortage_quantity': one.disputed,
+                'accepted_quantity': arrival.units,
+                'shortage_quantity': one!.disputed,
               }
             ],
           }
@@ -456,9 +544,9 @@ class PurchaseShop {
     }
     if (path.endsWith('/purchase_receipt_lines')) {
       final one = asked('purchase_invoice_id');
-      var left = one?.accepted ?? one?.expected ?? 0;
+      var left = one?.entered ?? 0;
       return say([
-        if (one?.received != null && !one!.isOld)
+        if (one != null && one.inside.isNotEmpty)
           for (final (index, item) in one.items.indexed)
             {
               'purchase_invoice_id': purchaseId(one.n),
@@ -528,6 +616,11 @@ class _Purchases extends ChangeNotifier implements PurchaseService {
           {bool forceRefresh = false, bool activeOnly = false}) async =>
       const [];
 
+  @override
+  Future<List<PurchaseSourceDocumentKind>> getSourceDocumentKinds(
+          {bool forceRefresh = false}) async =>
+      const [];
+
   /// La factura guardada no trae lo que llegó ni quién la trajo.
   @override
   Future<PurchaseInvoice?> getPurchaseInvoice(String id,
@@ -552,37 +645,113 @@ class _Purchases extends ChangeNotifier implements PurchaseService {
           {bool refresh = false}) =>
       getPurchaseInvoice(id, refresh: refresh);
 
+  /// Como la base: con mercadería o pagos adentro no vuelve atrás.
   @override
   Future<PurchaseInvoice?> updateInvoiceStatus(
       String id, PurchaseInvoiceStatus status) async {
+    final one = shop.byId(id)!;
+    if (one.posted &&
+        shop.goodsFirst == true &&
+        const {'draft', 'sent', 'cancelled'}.contains(status.name)) {
+      if (one.inside.isNotEmpty) {
+        throw PostgrestException(
+            message: 'La mercadería de esta compra ya entró: primero se anula '
+                'su recepción '
+                '(${one.inside.map((one) => one.number).join(', ')}).',
+            code: '23514',
+            hint: 'purchase_receipt_still_posted');
+      }
+      if (one.payments.isNotEmpty) throw _stillPaid;
+    }
     shop.sent.add('estado ${status.name}');
-    shop.byId(id)!.status = status.name;
+    one.status = status.name;
+    notifyListeners();
+    return getPurchaseInvoice(id);
+  }
+
+  static const _stillPaid = PostgrestException(
+      message: 'Esta compra tiene un pago: primero se deshace.',
+      code: '23514',
+      hint: 'purchase_payment_still_posted');
+
+  /// Como la base: sale todo lo que la persona vio y la compra vuelve, o no se
+  /// mueve nada.
+  @override
+  Future<PurchaseInvoice?> stepBackTakingGoodsOut(
+      String id, PurchaseInvoiceStatus status,
+      {required List<String> receiptIds,
+      List<String> paymentIds = const []}) async {
+    final one = shop.byId(id)!;
+    final paid = {for (final payment in one.payments) payment.id};
+    if (!setEquals({for (final arrival in one.inside) arrival.id},
+            receiptIds.toSet()) ||
+        (paymentIds.isNotEmpty && !setEquals(paid, paymentIds.toSet()))) {
+      throw const PostgrestException(
+          message: 'Cambió lo que entró de esta compra.',
+          code: 'P0001',
+          hint: 'purchase_goods_changed');
+    }
+    if (paymentIds.isEmpty && paid.isNotEmpty) throw _stillPaid;
+    for (final thing in [...receiptIds, ...paymentIds]) {
+      if (shop.stays[thing] case final why?) {
+        throw PostgrestException(message: why, code: 'P0001');
+      }
+    }
+    shop.sent.add([
+      'saca ${receiptIds.join(', ')}',
+      if (paymentIds.isNotEmpty) 'deshace ${paymentIds.join(', ')}',
+      'queda ${status.name}',
+    ].join(' y '));
+    for (final arrival in one.inside) {
+      arrival
+        ..voided = 'La compra vuelve atrás'
+        ..steppedBack = true;
+    }
+    paymentIds.forEach(one.undo);
+    one.status = status.name;
     notifyListeners();
     return getPurchaseInvoice(id);
   }
 
   @override
-  Future<List<PurchasePayment>> getPaymentsForInvoice(String id) async => [
-        for (final (index, paid) in shop.byId(id)!.paid.indexed)
-          PurchasePayment(
-            id: 'pago-$index',
-            tenantId: purchaseTenant,
-            invoiceId: id,
-            paymentMethodId: paid.$1,
-            amount: paid.$2 ?? shop.byId(id)!.total,
-            date: paid.$3,
-          ),
-      ];
+  Future<List<PurchasePayment>> getPaymentsForInvoice(String id) async {
+    if (shop.down.contains('/purchase_payments')) {
+      throw Exception('No se pudieron cargar los pagos de la factura: sin red');
+    }
+    return [
+      for (final payment in shop.byId(id)!.payments)
+        PurchasePayment(
+          id: payment.id,
+          tenantId: purchaseTenant,
+          invoiceId: id,
+          paymentMethodId: payment.method,
+          amount: payment.amount,
+          date: payment.on,
+        ),
+    ];
+  }
+
+  /// Como la base: la compra vuelve a deberlo.
+  @override
+  Future<PurchaseInvoice?> undoPayment(String id, String payment) async {
+    if (shop.stays[payment] case final why?) {
+      throw PostgrestException(message: why, code: '23514');
+    }
+    shop.sent.add('deshace $payment');
+    final one = shop.byId(id)!..undo(payment);
+    if (one.status == 'paid') one.status = 'confirmed';
+    notifyListeners();
+    return getPurchaseInvoice(id);
+  }
 
   @override
-  Future<void> deletePayment(String id) async => shop.sent.add('borra $id');
-
-  @override
-  Future<void> deletePurchaseInvoice(String id) async {
+  Future<PurchaseInvoice?> deletePurchaseInvoice(String id) async {
     final one = shop.byId(id)!;
     shop.sent.add('elimina ${one.n}');
-    shop.purchases.remove(one.n);
+    final stays = shop.withHistory.contains(one.n);
+    stays ? one.status = 'cancelled' : shop.purchases.remove(one.n);
     notifyListeners();
+    return stays ? getPurchaseInvoice(id) : null;
   }
 
   @override
@@ -592,6 +761,22 @@ class _Purchases extends ChangeNotifier implements PurchaseService {
 class _Inventory extends ChangeNotifier implements InventoryService {
   @override
   List<Product> get products => const [];
+
+  @override
+  bool get hasLoaded => false;
+
+  @override
+  int get loadedPreviewPageCount => 0;
+
+  @override
+  Future<List<Product>> loadProductPreviewPage(
+          {required int page, int pageSize = 80, bool reset = false}) async =>
+      const [];
+
+  @override
+  Future<List<Product>> getProductsByIds(Iterable<String> productIds,
+          {bool forceRefresh = false}) async =>
+      const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -650,7 +835,7 @@ Future<void> loadPurchaseShopLetters() async {
 }
 
 /// Abre la página de verdad en [location]: la nueva o, con [asBefore], la de
-/// siempre.
+/// siempre, que en la app vive dentro de un marco.
 Future<PurchaseShop> openPurchaseShop(
   WidgetTester tester,
   String location, {
@@ -684,7 +869,7 @@ Future<PurchaseShop> openPurchaseShop(
       GoRoute(
           path: '/purchases',
           builder: (_, __) => asBefore
-              ? const PurchaseInvoiceListPage()
+              ? const Scaffold(body: PurchaseInvoiceListPage())
               : PurchasesPage(clock: clock)),
       for (final path in const [
         '/purchases/new',
@@ -704,7 +889,7 @@ Future<PurchaseShop> openPurchaseShop(
               return other(context, state);
             }
             return asBefore
-                ? PurchaseInvoiceFormPage(invoiceId: id)
+                ? Scaffold(body: PurchaseInvoiceFormPage(invoiceId: id))
                 : PurchasePage(purchaseId: id, clock: clock);
           }),
     ],

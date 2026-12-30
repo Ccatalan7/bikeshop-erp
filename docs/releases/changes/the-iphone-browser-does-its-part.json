@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "id": "the-iphone-browser-does-its-part",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "web"
+  ],
+  "module": "messaging",
+  "title": "En el iPhone: dictar, imprimir y oír",
+  "summary": "En la página del iPhone, dictar fallaba siempre, «Imprimir» no hacía nada y las notas de voz podían correr sin sonido.",
+  "items": [
+    "«Dictar» abre el teclado, que trae su micrófono, en «Hoy» y en el asistente.",
+    "Imprimir o compartir un PDF abre el menú del teléfono, con Imprimir, WhatsApp y Archivos.",
+    "Las notas de voz suenan, «Adjuntar» trae la cámara y las fotos con que se ingresa una bici se preparan más rápido."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "5bdb3e6835e15c30a926a8673fd78cd0957f62059970f1dea88d701e20d04255"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_attachments.dart",
+      "sha256": "603c0099549877028e939f5352cec6b7be00574a92f2980ed39b23097c952b0c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "55742d0b7aaff91a70edcf6cef9d4f48b7d09b966a5b118dac2a266c278b6a7d"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_shots_page.dart",
+      "sha256": "ad3dc94a13eae04795e16bcf3e719fb9dcc3e5490911ba11a6b51c0fb79ebb35"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "06f02cf1b9a0c926080bda2940fbf47d0c836a0f3e5e49ef95e5129aa871a9e6"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "fc26700f1b61e832e7135d30f3ed9fed0783fecaae7c639593ba601a9b9b27b9"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/delivery_document_dialog.dart",
+      "sha256": "030ff7de66e8ed471e6b85607b1b37fd73f774bea8b705e79b5b77aa6997a7d8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/smart_job_details_editor.dart",
+      "sha256": "5dff6088bdfcf2f80497f6a50dd1452417069a0d0f05eea8eab2e1730abafdf4"
+    },
+    {
+      "path": "lib/modules/messaging/services/voice_note_player.dart",
+      "sha256": "d160464240fff9f6b0b34a8db9ac181398f160fba143864249b779c28c6484eb"
+    },
+    {
+      "path": "lib/modules/messaging/services/voice_note_player_io.dart",
+      "sha256": "aa80b949993a5097c6cf867815ac74a6ed070ea47921ed0957cac883aed0fe14"
+    },
+    {
+      "path": "lib/modules/messaging/services/voice_note_player_web.dart",
+      "sha256": "519b25342f6e7a7e2c047099ad2bf8c26ddc222c17a69d081e2fa4f0f193033c"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_attachment_viewer.dart",
+      "sha256": "82220c35bbcc7c72e5f5fa551ba6dde5218179c0dd4f21cca35da31e287eb92b"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_audio_message.dart",
+      "sha256": "dc2cf7b8614d0a497f744620519730d2617450989154b2c42b02586d830a1fae"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "285a268bd19ba9bc44d9950773b45f4b6ed946fd6967bebe122a0e810ff04088"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_payment_detail_view.dart",
+      "sha256": "27bd9afe15113caaffc62c4c13702c10496071b39917e5f7698a457af076b6f3"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "5e46af1d498e83261064efb3cc206c4811ad9b1867220339e8c0d20a80810257"
+    },
+    {
+      "path": "lib/modules/sales/services/customer_quote_offer_pdf.dart",
+      "sha256": "0dab311b792354f2a28b0905f8b0521323d27f1e995fdd78cc1c4e9f3f2d7a38"
+    },
+    {
+      "path": "lib/modules/sales/widgets/customer_quote_detail_view.dart",
+      "sha256": "e6c8fed1c0e34c2e71558a8192f06e0d4713c20b9a1990a92704dda5a2c54800"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_detail_view.dart",
+      "sha256": "8fc42156eca49f8852cba4145369c73e8ca9acda3d1d404735d0f2da7cfc8504"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_panel.dart",
+      "sha256": "358233ac8ed4e9c6078608afa92c435d4133bf85ba612e07d005243bcf8c7fab"
+    },
+    {
+      "path": "lib/modules/storage/widgets/app_files_panel.dart",
+      "sha256": "533a4eaeae00e2feea0470cfe641d2fa3cfa673172e6dabd2d2c207d8e925121"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_say_box.dart",
+      "sha256": "ae0b1a60837b7eaf76d231d626d484cde57edc8ee77bdaa909876e7719a1c54e"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_shipping_label_dialog.dart",
+      "sha256": "444fa38a8f79f7043ed069d88dc33d9c77c3e3746de22b269e48701b3a33056f"
+    },
+    {
+      "path": "lib/shared/services/device_identity.dart",
+      "sha256": "1fd991ddc50fb5745434f988d8b39c8f2022df887dee2c85a571b2f616626d20"
+    },
+    {
+      "path": "lib/shared/services/voice_dictation.dart",
+      "sha256": "5911241bf71aad86ab352d82fa5ab6e18a6768f55d7c4852f7f000c8c6467db1"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "5a757e7062d369688e721dfb6b8118fdefb44852190b16b74a2c58cc3068f924"
+    },
+    {
+      "path": "lib/shared/utils/file_share.dart",
+      "sha256": "91d7b529667a77d64631f4632870a0acbb2db449dac79d44e71519fa814344db"
+    },
+    {
+      "path": "lib/shared/utils/file_share_web.dart",
+      "sha256": "6ac7e9f547c1a15c8bedf1739d64b9723b0df41af04c1f391c5cb02c2b769f7b"
+    },
+    {
+      "path": "lib/shared/utils/jpeg_bytes.dart",
+      "sha256": "b0ca6ef3d4f106cfbf90bf2de2185bdbfaffe1a58d6216a6f6eebb151ef3f7b9"
+    },
+    {
+      "path": "lib/shared/utils/jpeg_bytes_stub.dart",
+      "sha256": "42b320b6a845d612bd1650c9f5ea8ef4234c3ba03df0c0ecf39c803a921731de"
+    },
+    {
+      "path": "lib/shared/utils/jpeg_bytes_web.dart",
+      "sha256": "cf1ff68d16282fcf1b6852a93708361628d0c29cbacadd273471ee98fd91ce88"
+    },
+    {
+      "path": "lib/shared/utils/pdf_save.dart",
+      "sha256": "2250d7e3b020cfcc6344a0bda6ad7da3b441210f62ac41999c295f3bbdb038d4"
+    },
+    {
+      "path": "lib/shared/utils/web_bold_letters.dart",
+      "sha256": "10ce89a8925a40b42603134b89b0db8dc5134deb7f0b884c77fedfa18df01546"
+    },
+    {
+      "path": "lib/shared/utils/web_bold_letters_stub.dart",
+      "sha256": "365de41fd5bb962882530f257caca158ac60066e9be342bf70f3c019f99aa7f0"
+    },
+    {
+      "path": "lib/shared/utils/web_bold_letters_web.dart",
+      "sha256": "7fe0d273332b3f5bf2b998a1068a0537255893d27f9c3ece812f07df2c3a0d53"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "7c20a6e0d1027587221c50558105ebd6d12370f1cdd86d7b3740dc065f046a40"
+    },
+    {
+      "path": "scripts/dev/web_preview.sh",
+      "sha256": "770f68e9b116a094655e4a6c411a2c3f0bb48abc707a60e303a594f25d3f3c40"
+    },
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "2fdee2e2a0c1d7525463eca3932116447638d4b733dececf0e598784444b742f"
+    },
+    {
+      "path": "scripts/dev/local_shop/drive.cjs",
+      "sha256": "8c3c10971bd224507f321361a00bc7470b097b1c974350af229732916c4a5bd0"
+    }
+  ]
+}

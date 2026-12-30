@@ -1,0 +1,20 @@
+Cobrar
+FV-00941 · Camila Rojas
+Total
+[5.000]
+$
+Queda debiendo $4.000
+Todo
+Débito
+Efectivo
+Transferencia
+Crédito
+Otro medio
+Fecha de hoy · sin IVA
+Cobrar $5.000
+Regulación de freno trasero
+$4.000
+Limpieza del sistema de transmisión
+$5.000
+Total
+$9.000

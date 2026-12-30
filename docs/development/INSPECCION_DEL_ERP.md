@@ -1628,8 +1628,64 @@ ninguna trae saldo; las 7 que deben siguen igual. El chequeo de cuadres da lo mi
 Pruebas: 13 archivos de la base en verde con la migración, y la del repaso de chats cae sin ella. De los 139 archivos de la app
 cayó uno, `workshop_mobile_jobs_surface_test.dart`, que fijaba el texto de la resta vieja: corregido, y pasó solo.
 
-La app quedó commiteada en `main`, sin empujar: esa noche ya había salido una versión y otra sesión tenía un commit esperando
+La app quedó en `main` dentro de `9c101ef42`, un commit de otra sesión que se llevó lo preparado aquí, y sin empujar: esa noche ya había salido una versión y otra sesión tenía un commit esperando
 la siguiente.
 
 Propuesta:
 1. **Sacar `create_mechanic_job_journal_entry`** junto con las dos funciones sin uso que propuso la noche anterior.
+
+### 2026-12-30 · Taller · bicicletas del trabajo (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:42 de Chile: 716 trabajos vivos, 649 bicis de trabajos, 19 trabajos con dos bicis.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite de la base no corrió con su comando: la copia local es del 27-dic y dos migraciones del 31 dependen una de otra al
+  revés de su número (R-312). Con las migraciones en el orden en que se aplicaron, una vez y sólo a la hora
+  real: 677 de 683 archivos en verde. Los seis rojos:
+  - cuatro eran listas o datos de la prueba sin actualizar desde el 29-dic (`auth_tenant_provisioning_hardening`,
+    `claude_models_in_one_place`, `policies_ask_once`, `undone_moves_leave_no_trace`). **Corregidas**, y pasan. La primera avisaba de
+    siete funciones del computador del taller que se llaman sin sesión: se leyeron, y piden el secreto del equipo.
+  - `a_job_has_one_status` sólo necesitaba su migración, que ese orden se salta: con ella, 9 de 9.
+  - `google_oauth_tenant_scope` es la de la R-37, que va en su propia copia.
+  - No se corrió a las 21:30 ni a fin de mes.
+- Disco: 11 GB libres de 460 al empezar y 7 al terminar, con otras sesiones trabajando.
+
+Lo que calza:
+- Ninguna bici de un trabajo es de otro cliente, ninguna está repetida, y la de la cabecera siempre está entre las del trabajo.
+- El subtotal de cada bici calza con sus líneas en todas.
+- «En el taller» da las mismas bicis en la app y en la base.
+- Los repuestos que son una parte de la bici llegan todos a su memoria: ninguno queda fuera por no reconocerse. La memoria se calcula
+  al abrir la bici desde el 22-dic (R-173), y las cuatro tablas viejas no reciben nada desde ese día.
+
+Encontrado:
+- **Guardar un trabajo de dos bicis las daba vuelta** (R-310), y con ellas la bici principal y lo que pidió el cliente en la
+  cabecera. PG-00484 y PG-00638 quedaron con la otra; están entregados y no se tocaron. **Arreglado** en la app.
+- **Lo escrito antes de elegir la bici quedaba en General** (R-310): ocho líneas desde octubre, ninguna un accesorio. La ficha de esas
+  bicis no sabía de la cadena, la cámara ni las pastillas nuevas. **Arreglado** en la app, y las cuatro líneas vigentes, corregidas.
+- **Siete bicis de trabajos entregados decían «Comenzar» o «Esperando aprobación»** (R-43). **Arreglado:** dicen lo de su trabajo.
+- **Los trabajos y sus bicis se leían en un solo pedido, con un tope de mil filas** que no avisa. Al ritmo de hoy se cruzaba a mediados
+  de 2027. **Arreglado:** se leen todas.
+- **El mismo orden al revés sigue en 105 lecturas de otros módulos** (R-311).
+- **El recordatorio de mantención no ve la segunda bici:** mira sólo la de la cabecera, así que 16 bicis entregadas no lo tendrían. Y
+  deja de considerar «en el taller» a la que lleva más de 90 días: hoy hay una, sin retirar desde junio, a la que se le avisaría. No se
+  ha mandado ninguno. No se tocó porque decide qué recibe el cliente.
+- **Siguen como el 2026-12-09:** 53 trabajos con la bici sólo en la cabecera (R-44), ninguno nuevo desde el 3-dic.
+
+Base: `20261231310000`, ensayada en `begin … rollback` y releída en producción. Cambian cuatro líneas y diez bicis; quedan idénticos
+trabajos, facturas, asientos, stock, fichas, tareas y avisos, y el chequeo de cuadres da lo mismo.
+
+Pruebas de la app: 818 en verde, entre las del formulario, las del servicio y las 51 que lo usan. No se corrió la suite completa ni
+se miró en la app: la sesión de prueba la estaba usando otro chat.
+
+La app quedó en `main` dentro de `9c101ef42`, un commit de otra sesión que se llevó lo preparado aquí, y sin empujar: otras sesiones tienen commits esperando la 1.27.0, y sale con ella.
+
+Propuestas:
+1. **Que el recordatorio de mantención mire todas las bicis del trabajo y la misma regla de «en el taller» que la app.** Nace de las
+   16 segundas bicis y de la que espera desde junio. Conviene antes de que salga el primero.
+2. **Retirar las cuatro tablas viejas de la memoria de la bici** (R-173). La condición era que ningún equipo tuviera una versión anterior
+   a la 1.4.0: los tres que se usan están en la 1.24.0 o más, y queda un Mac con la 1.0.120 que no se conecta desde el 16-dic. Es un
+   borrado: espera el sí del dueño.
+

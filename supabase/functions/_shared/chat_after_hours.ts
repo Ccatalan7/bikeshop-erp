@@ -11,7 +11,11 @@
 // respuesta (horas, precios, proveedores, enlaces) y decide: en sombra la
 // guarda; prendida la manda por WhatsApp (la bandeja) o devuelve el envío de
 // Instagram preparado para entregarlo a Meta.
+//
+// Cuando la pide una persona desde «Hoy» (`para`: «equipo»), escribe un borrador
+// para ella con otra instrucción (chat_team_reply.ts), y la base sólo lo guarda.
 
+import { chatTeamReplySystemPrompt } from "./chat_team_reply.ts";
 import { splitAskedModel } from "./claude_models.ts";
 import { claudeCostMicrousd } from "./claude_pricing.ts";
 import { type ClaudeCallError, claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
@@ -410,6 +414,7 @@ export async function runChatAfterHours(
   const storeUrl = typeof taller.web === "string" && taller.web.startsWith("https://")
     ? taller.web
     : null;
+  const system = context.para === "equipo" ? chatTeamReplySystemPrompt : chatAfterHoursSystemPrompt;
   const now = deps.now ?? (() => Date.now());
   const startedAt = now();
 
@@ -484,7 +489,7 @@ export async function runChatAfterHours(
       message = await deps.createMessage({
         model,
         max_tokens: CHAT_AFTER_HOURS_MAX_TOKENS,
-        system: chatAfterHoursSystemPrompt,
+        system,
         tools: chatAfterHoursTools,
         messages,
         output_config: {

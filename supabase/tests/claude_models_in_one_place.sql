@@ -48,6 +48,7 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
 -- ---------------------------------------------------------------------------
 -- Las filas con que partió la migración. La copia de producción trae la forma
 -- sin filas, y las de producción cambian solas cuando pasa un modelo nuevo.
+delete from public.claude_exam_fixtures;
 delete from public.claude_model_trials;
 delete from public.claude_model_changes;
 delete from public.claude_model_routes where follows is not null;

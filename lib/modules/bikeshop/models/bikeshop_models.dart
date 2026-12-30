@@ -526,9 +526,9 @@ const Map<String, String> _bikeProfileFreehubTypeLabels = {
 };
 
 const Map<String, String> _bikeProfileSuspensionLayoutLabels = {
-  'rigid': 'Rigida',
-  'front_suspension': 'Suspension delantera',
-  'full_suspension': 'Doble suspension',
+  'rigid': 'Sin suspensión',
+  'front_suspension': 'Suspensión delantera',
+  'full_suspension': 'Doble suspensión',
   'unknown': 'Desconocido',
 };
 
@@ -730,7 +730,7 @@ class BikeProfileSummaryBuilder {
       highlights.add('Plataforma: ${bike.bikeType!.displayName}');
     }
     if (suspensionLayout != null) {
-      highlights.add('Suspension: $suspensionLayout');
+      highlights.add('Suspensión: $suspensionLayout');
     }
 
     if (brake != null) {

@@ -13,6 +13,7 @@ import '../../storage/models/app_stored_file.dart';
 import '../../storage/services/app_file_storage_service.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/file_share.dart';
+import '../../../shared/utils/pdf_save.dart';
 
 class ChatAttachmentViewer extends StatefulWidget {
   final String url;
@@ -378,7 +379,7 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
 
     setState(() => _isPrinting = true);
     try {
-      final printed = await Printing.layoutPdf(
+      final printed = await printPdf(
         onLayout: (format) => _buildPrintDocument(format, payload),
         name: _safeFileName(widget.fileName),
         dynamicLayout: false,

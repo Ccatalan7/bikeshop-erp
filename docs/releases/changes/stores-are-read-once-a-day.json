@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "stores-are-read-once-a-day",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_supplier_store_browser_tool.dart",
+      "sha256": "9de1556249f47b8e9fcabd4d2ef8c1652e92c7057e8ec6d2c5419dd5fa5be1ce"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/supplier_store_daily_reads.dart",
+      "sha256": "9fda681c12ae0696e2d40e71d6726dc72f185f19e03a76a99d21a30bf12ba368"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/supplier_store_read_relay.dart",
+      "sha256": "b13ae2b8da1a004835cff92b49e85e896cc694d9eb75bd6e505ed1c814c2f499"
+    },
+    {
+      "path": "lib/shared/services/app_activity.dart",
+      "sha256": "9c01501a1b62a864f99bc3094304f0506e63780f6d3b03a9dc5011e52de35556"
+    },
+    {
+      "path": "lib/shared/services/supplier_portal_navigation_queue.dart",
+      "sha256": "acd989548715d5ae81236d1266a5f21a00436591685b5e1609a9be15c1633370"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reader.dart",
+      "sha256": "af60daa5e35cce4858b11ff5ac78a1336ab873e5236e729f55cab9a3ba079e4d"
+    },
+    {
+      "path": "lib/shared/services/supplier_store_browser_reading.dart",
+      "sha256": "f668bb05b3c872707767da08a4393ec8039b9462243767e7625e83ff2d27da1f"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "154d29d74486dd72f268430b5125441ce3a62afa2c87d4e67e473cc0019c2d15"
+    },
+    {
+      "path": "assets/browser/supplier_store_reader.js",
+      "sha256": "6faa20f524d1fa203d95e7c8750f02538a13a0a960e0a8f896be7d2bb35d2e02"
+    }
+  ]
+}

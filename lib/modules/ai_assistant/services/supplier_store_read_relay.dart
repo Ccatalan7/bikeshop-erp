@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/services/app_activity.dart';
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/services/device_identity.dart';
 import '../../../shared/services/supplier_store_browser_reader.dart';
 import '../../../shared/services/supplier_store_browser_reading.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 import 'ai_supplier_store_browser_tool.dart';
+import 'supplier_store_daily_reads.dart';
 
 /// Un pedido de otro equipo de la tienda: qué proveedor y qué buscar. El sitio
 /// sale de la ficha del proveedor, nunca del pedido.
@@ -170,9 +173,16 @@ class SupplierStoreReadRelay {
 class SupplierStoreReadRelayService {
   SupplierStoreReadRelayService({
     required CurrentUserProfileService profileService,
-  }) : _profileService = profileService;
+    bool readsEveryDay = kReleaseMode,
+  })  : _profileService = profileService,
+        _readsEveryDay = readsEveryDay;
 
   final CurrentUserProfileService _profileService;
+
+  /// La lectura del día es de la app instalada: una de prueba corre contra la
+  /// misma base y le abriría las tiendas al proveedor por su cuenta.
+  final bool _readsEveryDay;
+  SupplierStoreDailyReads? _daily;
   String? _boundTo;
   int _generation = 0;
   SupplierStoreReadRelay? _relay;
@@ -204,6 +214,8 @@ class SupplierStoreReadRelayService {
     final generation = _generation += 1;
     _relay?.close();
     _relay = null;
+    _daily?.close();
+    _daily = null;
     final previous = _subscription;
     _subscription = null;
     try {
@@ -216,6 +228,15 @@ class SupplierStoreReadRelayService {
       profileService: _profileService,
     );
     if (tool == null) return;
+    if (_readsEveryDay) {
+      AppActivity.instance.attach();
+      _daily = buildSupplierStoreDailyReads(
+        tenantId: tenantId,
+        tool: tool,
+        device: DeviceIdentity.key,
+        idleFor: () => AppActivity.instance.quietFor,
+      )..start();
+    }
     final client = Supabase.instance.client;
     final relay = SupplierStoreReadRelay(
       tenantId: tenantId,

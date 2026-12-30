@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_saver/file_saver.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../models/bikeshop_models.dart';
 import '../../sales/models/sales_models.dart';
 import '../../settings/services/appearance_service.dart';
@@ -1555,7 +1555,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
           }
         }
       } else {
-        await Printing.sharePdf(bytes: bytes, filename: fileName);
+        await sharePdf(bytes: bytes, filename: fileName);
       }
     } catch (e) {
       if (context.mounted) {

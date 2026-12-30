@@ -111,8 +111,13 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
                 ),
               // Debajo de la ficha de una de sus cosas, la lista sigue donde
               // estaba: al volver se está en la misma fila.
-              if (tab == AssistantTab.today || tab == AssistantTab.item)
-                AgentTodayView(open: tab == AssistantTab.item),
+              if (tab == AssistantTab.today ||
+                  tab == AssistantTab.item ||
+                  tab == AssistantTab.proof)
+                AgentTodayView(
+                  open: tab == AssistantTab.item,
+                  showsProof: tab == AssistantTab.proof,
+                ),
               if (tab == AssistantTab.settings)
                 AIAssistantSettingsView(onOpenChats: _openChats),
               if (tab == AssistantTab.handoff) const TodayHandoffPage(),

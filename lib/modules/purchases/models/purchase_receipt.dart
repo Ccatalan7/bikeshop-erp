@@ -330,6 +330,67 @@ class PurchaseReceiptRecord {
   bool get canVoid => status == 'posted';
 }
 
+/// Lo que hay que sacar de una compra antes de volverla atrás: lo que entró al
+/// stock y lo que se pagó. Vacío si no hay nada, o si el taller no lo exige
+/// (`company_settings.purchase_step_back_guard`).
+class PurchaseGoodsInside {
+  const PurchaseGoodsInside({
+    this.receipts = const [],
+    this.belowZero = 0,
+    this.payments = const [],
+  });
+
+  factory PurchaseGoodsInside.fromJson(Map<String, dynamic> json) =>
+      PurchaseGoodsInside(
+        receipts: [
+          if (json['first'] == true)
+            for (final raw in (json['receipts'] as List?) ?? const [])
+              (
+                id: '${(raw as Map)['id']}',
+                number: '${raw['number'] ?? ''}',
+                receivedAt: DateTime.parse('${raw['received_at']}'),
+                units: (raw['units'] as num?)?.round() ?? 0,
+              ),
+        ],
+        belowZero: (json['below_zero'] as num?)?.round() ?? 0,
+        payments: [
+          for (final raw in (json['payments'] as List?) ?? const [])
+            (
+              id: '${(raw as Map)['id']}',
+              amount: (raw['amount'] as num?)?.toDouble() ?? 0,
+              date: DateTime.parse('${raw['date']}'),
+              method: '${raw['method'] ?? 'Pago'}',
+              inBank: raw['bank'] == true,
+              inFavor: raw['advance'] == true,
+            ),
+        ],
+      );
+
+  /// Lo último que llegó, primero.
+  final List<({String id, String number, DateTime receivedAt, int units})>
+      receipts;
+
+  /// Los productos que quedarían bajo cero: de ellos ya se vendió una parte.
+  final int belowZero;
+
+  /// El último, primero. [inBank]: un movimiento del banco lo explica, y al
+  /// deshacerlo vuelve a quedar por aclarar. [inFavor]: se transfirió antes de
+  /// tener la compra, y vuelve a quedar a favor.
+  final List<
+      ({
+        String id,
+        double amount,
+        DateTime date,
+        String method,
+        bool inBank,
+        bool inFavor
+      })> payments;
+
+  bool get isEmpty => receipts.isEmpty && payments.isEmpty;
+
+  int get units => receipts.fold(0, (sum, receipt) => sum + receipt.units);
+}
+
 class PurchaseReceiptDetailRecord {
   const PurchaseReceiptDetailRecord({
     required this.id,

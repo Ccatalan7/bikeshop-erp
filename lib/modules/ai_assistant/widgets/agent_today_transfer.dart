@@ -674,7 +674,7 @@ class _AgentTodayTransferState extends State<AgentTodayTransfer>
             if (bankName != null)
               Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: 'En tu banco: ', style: muted),
+                  TextSpan(text: 'En el banco: ', style: muted),
                   TextSpan(
                     text: bankName,
                     style: muted.copyWith(
@@ -692,7 +692,7 @@ class _AgentTodayTransferState extends State<AgentTodayTransfer>
         AgentTodaySheetRow(
           title: 'No alcanza en el banco',
           warns: true,
-          value: cashMoney(funds),
+          value: 'hay ${cashMoney(funds)}',
         ),
       // Cambió, o nunca se le ha transferido: sus datos van a la vista.
       if (account != null && (account.isChanged || bankName == null))
@@ -834,7 +834,8 @@ class _AgentTodayTransferState extends State<AgentTodayTransfer>
           ].join(' · '),
         ),
       if (funds != null && funds >= _amount)
-        AgentTodaySheetRow(title: 'Hay en el banco', value: cashMoney(funds)),
+        AgentTodaySheetRow(
+            title: 'Disponible en el banco', value: cashMoney(funds)),
       if (account != null && !account.isChanged && sheet.bankName != null)
         _accountFold(account),
       if (sheet.chatId != null || widget.item.conversationId != null)

@@ -6,6 +6,7 @@ import {
   teamMessageDevices,
   tellWhoHeard,
   voiceNoteWords,
+  withWhatItIsAbout,
 } from "./team_message_push.ts";
 import { messagePushBody } from "./recipient_policy.ts";
 
@@ -48,8 +49,8 @@ Deno.test("lo que esperaba llega junto y abre su chat", () => {
     title: waited.title,
     body: waited.body,
     type: "text",
-    route: waited.route,
-    counterparty_type: "",
+    route: `${waited.route}&counterparty=internal`,
+    counterparty_type: "internal",
     click_action: "FLUTTER_NOTIFICATION_CLICK",
   });
 });
@@ -111,20 +112,14 @@ Deno.test("a quien no le llegó, le espera", async () => {
 /** Lo que contesta la base cada vez que se le pregunta; la última se repite. */
 function listens(...answers: ({ state: string; text?: string } | null)[]) {
   let asked = 0;
-  return {
-    asked: () => asked,
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: () =>
-            Promise.resolve({
-              data: answers[Math.min(asked++, answers.length - 1)],
-              error: null,
-            }),
-        }),
+  return Object.assign(
+    () =>
+      Promise.resolve({
+        data: answers[Math.min(asked++, answers.length - 1)],
+        error: null,
       }),
-    }),
-  };
+    { asked: () => asked },
+  );
 }
 const atOnce = () => Promise.resolve();
 
@@ -182,4 +177,15 @@ Deno.test("un mensaje dictado va casi entero, y el de un cliente como siempre", 
   assertEquals(team.endsWith("…"), true);
   assertEquals(messagePushBody(long).length, 120);
   assertEquals(messagePushBody({ ...long, content: "Listo" }, 500), "Listo");
+});
+
+Deno.test("el aviso dice de cuál bici habla", () => {
+  const about = { kind: "workshopJob", id: "x", label: " Crown  verde " };
+  assertEquals(
+    withWhatItIsAbout("¿Quedó lista?", { about }),
+    "Crown verde · ¿Quedó lista?",
+  );
+  for (const none of [null, {}, { about: null }, { about: { label: 3 } }]) {
+    assertEquals(withWhatItIsAbout("Listo", none), "Listo");
+  }
 });

@@ -252,7 +252,8 @@ class SupplierTransferSheet {
   /// Los datos de su cuenta como los mandó por el chat.
   final SupplierBankAccount? account;
 
-  /// Lo que hay para pagar, y de cuándo es el saldo del banco.
+  /// Lo que queda en el banco: «Disponible» sin la caja (20261231129000). Y de
+  /// cuándo es la última cartola.
   final int? bankFunds;
   final DateTime? bankFundsAt;
   final int? cashFunds;

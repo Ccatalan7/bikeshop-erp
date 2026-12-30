@@ -25,7 +25,9 @@ void main() {
           if (char == ')') depth--;
         }
         final block = source.substring(start.start, end);
-        if (block.contains('SnackBarAction(') && !block.contains('persist:')) {
+        // La acción puede llegar en una variable: basta con que haya una.
+        if (block.contains(RegExp(r'\baction:')) &&
+            !block.contains('persist:')) {
           silent.update(file.path, (many) => many + 1, ifAbsent: () => 1);
         }
       }

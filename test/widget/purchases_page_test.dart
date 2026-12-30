@@ -319,10 +319,10 @@ void main() {
         'Crear tarea', 'PDF', 'Devolver al proveedor', 'Nota de crédito', //
         'Deshacer pago', 'Anular recepción',
       ]);
-      // Con lo suyo en el stock no vuelve a borrador: antes se anula su recepción.
+      // Con lo suyo en el stock y un pago también: ahí mismo ofrece sacarlos.
       await offers(7, [
         'Crear tarea', 'PDF', 'Devolver al proveedor', 'Nota de crédito', //
-        'Anular recepción',
+        'Volver a enviada', 'Deshacer pago', 'Anular recepción',
       ]);
       await offers(10, [
         'Crear tarea', 'PDF', 'Devolver al proveedor', 'Nota de crédito', //
@@ -351,7 +351,25 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('purchase-accept')));
       await settlePurchaseShop(tester);
       expect(shop.sent, ['elimina 8']);
+      expect(find.text('Borrador eliminado'), findsOneWidget);
       expect(find.text('Noviembre'), findsOneWidget, reason: 'y vuelve');
+      await closePurchaseShop(tester);
+    });
+
+    testWidgets(
+        'un borrador que tuvo un pago corregido queda anulado, y se dice',
+        (tester) async {
+      final shop = await openPurchaseShop(tester, _page(8),
+          shop: PurchaseShop()..withHistory.add(8));
+      await _more(tester);
+      await _choose(tester, 'Eliminar borrador');
+      await tester.tap(find.byKey(const ValueKey('purchase-accept')));
+      await settlePurchaseShop(tester);
+      expect(shop.sent, ['elimina 8']);
+      expect(find.text('Quedó anulada, con la historia de su pago'),
+          findsOneWidget);
+      expect(find.text('Borrador eliminado'), findsNothing);
+      expect(find.text('Anulada'), findsWidgets, reason: 'sigue a la vista');
       await closePurchaseShop(tester);
     });
 
@@ -400,11 +418,13 @@ void main() {
       final shop = await openPurchaseShop(tester, _page(1));
       await _more(tester);
       await _choose(tester, 'Deshacer pago');
-      expect(find.text(r'Se borran el pago de $65.593 (ayer) y su asiento.'),
-          findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('purchase-accept')));
+      expect(find.text('Transferencia, ayer'), findsOneWidget);
+      expect(find.text(r'$65.593'), findsWidgets);
+      expect(find.text('Se borra'), findsOneWidget);
+      expect(find.text('Su movimiento del banco'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('undo-payment')));
       await settlePurchaseShop(tester);
-      expect(shop.sent, ['borra pago-0']);
+      expect(shop.sent, ['deshace pago-0']);
       await closePurchaseShop(tester);
     });
 

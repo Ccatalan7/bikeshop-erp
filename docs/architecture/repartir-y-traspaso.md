@@ -80,7 +80,7 @@ Todo vive en `lib/modules/tasks/`; en «Hoy» hay sólo los enganches.
 | Dónde | Qué se ve |
 |---|---|
 | «Hoy», desde 20 minutos antes de su hora | Una línea: «Turno hasta 14:00 · Quedan 7 · sigue …» y «Pasar» (`TodayHandoffStrip`) |
-| Arriba de «Hoy», a cualquier hora | «Pasar pendientes», sólo si hay a quién: otra persona en el taller, o quien manda a distancia. Nunca junto con la línea |
+| Al lado del equipo, a cualquier hora | El ícono «Pasar pendientes», sólo si hay a quién: otra persona en el taller, o quien manda a distancia. Nunca junto con la línea |
 | La hoja (`TodayHandoffPage`) | Lo que está a medias primero, con la nota abierta; lo de hoy ya marcado; a quién y para qué día, en una línea que se abre; **un** botón: «Pasar 7 a …» |
 | Reloj control, al marcar la salida (`TodayCheckOutDialog`) | Primero queda registrada la salida; en la misma ventana, la hoja. Si no hay a quién o ya no queda nada, sólo confirma |
 | La ficha de una fila, «⋯» › «Pasar a alguien» (`TodayHandoffOne`) | A quién, su nota y el botón |
@@ -101,6 +101,79 @@ Todo vive en `lib/modules/tasks/`; en «Hoy» hay sólo los enganches.
 - **Lo que uno no puede abrir no se le ofrece**: la línea cuenta sólo lo que quien sigue sí puede. Es la
   misma regla con que la lista le muestra cosas (`agent_today_kind_reaches_internal`; una prueba compara
   las dos, rol por rol).
+
+## A la vista en «Hoy»
+
+El dueño, 2026-12-29, sobre la lista ordenada en grupos: «lo único que hiciste fue categorizarla… ¿qué
+pasó con poder asignarlos como tareas a otros usuarios…? lo dejaron todo igual». Pasar algo existía, en
+«⋯», y por eso para él no existía.
+
+- **La lista manda** (dueño, 2026-12-29: «esos blocks gigantes de cada usuario… se pueden tirar toda la
+  info lateralmente. ¿Y por qué están como 5 veces?… la lista queda la chucha para abajo mostrando apenas
+  3 opciones»). Se ven de cinco a ocho filas según el alto (`AgentTodayPlan.fitting`); la primera, sobre el
+  color de la barra, es una fila más y no una tarjeta grande.
+- **El equipo va arriba, en una línea** (`TodayTeamStrip`): cara, nombre, cuántas tiene y, al lado, a qué
+  hora llega o hasta cuándo está. Si no cabe pierde detalle antes que otra línea (`TodayPersonChip.widthOf`),
+  y después corre hacia el lado. Tocar a alguien deja sólo lo suyo. **Quien manda a distancia no sale**, ni
+  ahí ni al pasar algo (`TodayTeam.crew`; dueño: «sácame a mí de la lista»): mira y reparte.
+- **Cada fila lleva a la izquierda a quien la tiene** (`TodayHolderButton`); si no es de nadie, su ícono
+  en un círculo a rayas. Tocarlo cambia **esa misma fila** por «Asignar a» y las personas
+  (`TodayAssignPanel`); no se abre otro bloque. Tocar a una persona ya se la deja, con «Deshacer». La nota
+  es un ícono a la derecha del título: entre los nombres se caía sola a otra línea en el teléfono.
+- **Apretar largo elige varias**; la barra que las pasa juntas ocupa el lugar de la caja de abajo, y dice
+  «puede 1 de 2» si su cuenta no abre alguna.
+- La cara de una persona es una sola en todo el ERP (`lib/shared/widgets/person_face.dart`). Con caras, los
+  íconos y el texto de toda la lista parten en su columna (`agentTodayIndentOf`).
+
+### Decirlo
+
+`TodaySayBox`, fija abajo; lo leído se abre encima de ella: una frase escrita o dictada («que Beto llame mañana a Ana por la Trek y que
+alguien pida la cadena») se lee como cosas con persona, día, hora y nota. **Antes de guardar se ve cómo
+quedaría cada una**, y ahí se cambia o se saca. La lee `today-say` (Claude Haiku, ruta `today_say`), que no
+guarda nada.
+
+- Lo que ya está en la lista se reconoce por su llave y se pasa (`agent_today_assign_v1`, origen
+  `assistant`); lo demás es una tarea nueva (`smart_task_create_v1`), con la ficha que se nombró.
+- La ficha se enlaza sólo si se nombró con dos palabras o un folio, si el buscador trae una sola y si no la
+  encontró corrigiendo una letra: «las cámaras donde Rodrigo» enlazaba el trabajo de un cliente que se
+  llama igual.
+- Sin día dicho, el próximo en que viene esa persona. Un día en que no viene se avisa y se puede guardar.
+- Una pregunta no deja nada en la lista: sigue en el asistente, escrita y sin mandar.
+- «Deshacer» devuelve lo pasado y cancela las tareas creadas.
+
+### Claude, uno más (`20261231218000`)
+
+En `TodayAssignPanel` va entre las personas, con su estrella y no con una cara (`TodayClaudeChoice`,
+`ClaudeFace`): se sabe de una mirada qué hizo él. Aparece sólo en lo que puede armar, un presupuesto sin
+líneas o la respuesta a un cliente (`todayClaudeAsk`), y lee la misma nota que leería una persona.
+
+- La fila queda en su lugar: «Claude · armándolo», con su botón ocupado para que nadie lo haga dos veces.
+  Lista, dice «Listo para aprobar», en cuánto quedó y cuántas cosas lleva, con «Revisar». Si no pudo vuelve
+  como estaba y dice por qué en tres palabras («falta revisarla»). En la franja del equipo: «Claude · 3 / 2
+  por aprobar».
+- **Nada sale ni queda en el trabajo sin que una persona lo apruebe.** El presupuesto se aprueba en su
+  ficha (`AgentTodayClaudeQuote`): se saca lo que no va, y «Enviar por WhatsApp» deja las líneas en el
+  trabajo y lo manda por el camino de siempre (`send_job_quote_v1`). En «⋯», dejarlo en el trabajo sin
+  enviar, que se deshace mientras nadie lo toque, y «Pedirle un cambio»: se escribe qué cambia y lo arma de
+  nuevo con esa nota. La respuesta se aprueba donde se contesta el chat.
+- **El precio lo pone la base.** `today-prepare` (Claude Opus, ruta `today_prepare`) elige entre los
+  servicios del taller y los repuestos que calzan con esa bici, mirando cómo se cobraron trabajos
+  parecidos; un id que no se le ofreció se bota.
+- Lo que le faltó saber va en la ficha. Si lo sabe el cliente, «Preguntarle» deja la pregunta escrita en su
+  chat, sin mandarla.
+- Lo que necesita mirar la bici no lo toma: un «diagnóstico completo» se rechaza, salvo que la nota diga
+  qué hacer.
+- `today_claude_take_v1` contesta con **todo** lo que Claude tiene, no sólo con lo recién pasado: la app se
+  queda con lo suyo (`TodayClaudeTaken.fromMap`), o «Deshacer» le quitaría lo que ya estaba armando.
+- `company_settings.today_claude_mode` = `on`; sin fila, apagado. Encendido, también propone las respuestas
+  de los chats en sus fichas. Cuesta unos US$ 0,04 cada presupuesto y tarda de 4 a 7 segundos.
+
+Medido antes de encender, con 56 pedidos claros de 75 días contra lo que se cobró: 31 iguales, 20 con un
+cambio chico, 4 malos y uno que no pudo. Lo que más cambia es quién pone el repuesto cuando el cliente
+escribe «instalación de…»: por eso ahora lo pregunta.
+
+Los recordatorios de retiro no se mandan desde aquí: ya salen solos a los 3, 10 y 30 días de «lista»
+(`pickup_reminder`), y se saltan si el cliente está conversando.
 
 ## Encender, apagar y medir
 
@@ -131,5 +204,6 @@ Donde se detenga, ahí está lo que hay que arreglar.
   `leaves`, o desaparecía justo cuando se iba.
 
 Pruebas: `supabase/tests/who_has_each_thing_in_today.sql`, `one_notice_per_handoff.sql`,
-`whoever_has_the_task_can_finish_it.sql`; `test/widget/today_handoff_test.dart`,
+`whoever_has_the_task_can_finish_it.sql`, `claude_takes_a_thing.sql`; `test/widget/today_handoff_test.dart`,
+`today_claude_test.dart`, `today_faces_test.dart`,
 `kiosk_opens_today_test.dart`, `quick_task_panel_tray_test.dart`; `today_handoff_push_test.ts`.

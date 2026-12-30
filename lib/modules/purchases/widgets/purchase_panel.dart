@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/services/inventory_service.dart';
@@ -31,6 +30,7 @@ import '../services/purchase_credit_note_service.dart';
 import '../services/purchase_records.dart';
 import '../services/purchase_service.dart';
 import '../services/purchase_supplier_return_service.dart';
+import 'purchase_goods_first.dart';
 import 'purchase_sheet_view.dart';
 
 /// El logo que un proveedor tiene en su ficha, si ya se leyó.
@@ -92,6 +92,9 @@ class _PurchasePanelState extends State<PurchasePanel> {
       (receives: false, credits: false);
   int _ask = 0;
   bool _busy = false;
+
+  /// Hay una pregunta abierta: mientras la persona contesta no anda nada.
+  bool _asking = false;
   bool _receiving = false;
 
   /// La factura no se pudo leer, o ya no está.
@@ -258,38 +261,45 @@ class _PurchasePanelState extends State<PurchasePanel> {
       await command();
     } catch (error) {
       debugPrint('[Purchase] $failed: $error');
-      // La base explica por qué no deja; sin el nombre del error adelante.
-      _say('$failed: ${error is PostgrestException ? error.message : error}',
-          failed: true);
+      _say('$failed: ${purchaseRefusal(error)}', failed: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<T> _waitFor<T>(Future<T> Function() answer) async {
+    setState(() => _asking = true);
+    try {
+      return await answer();
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
+
   Future<bool> _asks(String title, String text, String accept,
           {bool danger = false}) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            VbButton(
-              label: 'Cancelar',
-              variant: VbButtonVariant.text,
-              onPressed: () => Navigator.of(context).pop(false),
+      await _waitFor<bool?>(() => showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(title),
+              content: Text(text),
+              actions: [
+                VbButton(
+                  label: 'Cancelar',
+                  variant: VbButtonVariant.text,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+                VbButton(
+                  key: const ValueKey('purchase-accept'),
+                  label: accept,
+                  variant: danger
+                      ? VbButtonVariant.destructive
+                      : VbButtonVariant.primary,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ],
             ),
-            VbButton(
-              key: const ValueKey('purchase-accept'),
-              label: accept,
-              variant: danger
-                  ? VbButtonVariant.destructive
-                  : VbButtonVariant.primary,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-          ],
-        ),
-      ) ??
+          )) ??
       false;
 
   Future<void> _setStatus(PurchaseInvoiceStatus next, String done) =>
@@ -302,21 +312,41 @@ class _PurchasePanelState extends State<PurchasePanel> {
         _say(done);
       }, failed: 'No se pudo cambiar el estado');
 
-  /// Volver atrás una que ya se contabilizó o entró al stock pregunta primero.
-  Future<void> _back(PurchaseInvoiceStatus next, String to) async {
-    final purchase = _shown!;
-    final undoes = switch ((purchase.status, next)) {
-      (PurchaseInvoiceStatus.received, _) => 'Lo que entró sale del stock.',
-      (PurchaseInvoiceStatus.confirmed, _) => 'Se borra su asiento contable.',
-      _ => null,
-    };
-    if (undoes != null &&
-        !await _asks('¿Volver a $to?', undoes, 'Volver a $to')) {
-      return;
-    }
-    if (!mounted) return;
-    await _setStatus(next, 'Volvió a $to');
-  }
+  /// Volver atrás una que ya se contabilizó o entró al stock pregunta primero; con
+  /// mercadería o pagos adentro, ofrece sacarlos y vuelve en la misma operación.
+  Future<void> _back(PurchaseInvoiceStatus next, String to) => _run(() async {
+        final from = _shown!.status;
+        final step = await _waitFor(() => stepBackTakingGoodsOut(context,
+            service: _service,
+            purchaseId: widget.purchaseId,
+            from: from,
+            to: next,
+            clock: widget.clock));
+        if (!mounted) return;
+        if (step != null) {
+          if (!step.isDone) return;
+          await _refresh();
+          _say(
+              ['Volvió a $to', if (step.text.isNotEmpty) step.text].join(': '));
+          return;
+        }
+        final undoes = switch (from) {
+          PurchaseInvoiceStatus.received => 'Lo que entró sale del stock.',
+          PurchaseInvoiceStatus.confirmed => 'Se borra su asiento contable.',
+          _ => null,
+        };
+        if (undoes != null &&
+            !await _asks('¿Volver a $to?', undoes, 'Volver a $to')) {
+          return;
+        }
+        if (!mounted) return;
+        final whole =
+            await _service.updateInvoiceStatus(widget.purchaseId, next);
+        if (!mounted) return;
+        if (whole != null) setState(() => _whole = whole);
+        await _refresh();
+        _say('Volvió a $to');
+      }, failed: 'No se pudo volver a $to');
 
   Future<void> _pay() async {
     final paid = await context
@@ -423,23 +453,12 @@ class _PurchasePanelState extends State<PurchasePanel> {
   }
 
   Future<void> _undoPayment() => _run(() async {
-        final payments = [
-          ...await _service.getPaymentsForInvoice(widget.purchaseId)
-        ]..sort((a, b) => b.date.compareTo(a.date));
-        if (!mounted) return;
-        if (payments.isEmpty) {
-          _say('No hay pagos para deshacer');
-          return;
-        }
-        final last = payments.first;
-        final yes = await _asks(
-            '¿Deshacer el pago?',
-            'Se borran el pago de ${jobStepMoney(last.amount)} '
-                '(${invoiceDay(last.date, now: widget.clock())}) y su asiento.',
-            'Deshacer pago',
-            danger: true);
-        if (!yes || !mounted) return;
-        await _service.deletePayment(last.id!);
+        final last = await _waitFor(() => askToUndoPurchasePayment(context,
+            service: _service,
+            purchaseId: widget.purchaseId,
+            clock: widget.clock));
+        if (last == null || !mounted) return;
+        await _service.undoPayment(widget.purchaseId, last.id!);
         if (!mounted) return;
         await _refresh();
         _say('Pago deshecho');
@@ -457,20 +476,21 @@ class _PurchasePanelState extends State<PurchasePanel> {
           _say('No hay recepciones para anular');
           return;
         }
-        final reason = await showDialog<String>(
-          context: context,
-          builder: (_) => _WhyDialog(
-            title: '¿Anular la recepción?',
-            text: 'Salen del stock ${purchaseUnits(last.acceptedQuantity)} '
-                'que entraron (${invoiceDay(last.receivedAt, now: widget.clock())}).',
-            accept: 'Anular recepción',
-          ),
-        );
+        final reason = await _waitFor(() => showDialog<String>(
+              context: context,
+              builder: (_) => _WhyDialog(
+                title: '¿Anular la recepción?',
+                text: 'Salen del stock ${purchaseUnits(last.acceptedQuantity)} '
+                    'que entraron (${invoiceDay(last.receivedAt, now: widget.clock())}).',
+                accept: 'Anular recepción',
+              ),
+            ));
         if (reason == null || !mounted) return;
-        await widget.records.voidReceipt(last.id, reason);
+        final below = await widget.records.voidReceipt(last.id, reason);
         if (!mounted) return;
         await _refresh();
-        _say('Recepción anulada: salió del stock');
+        _say(
+            'Recepción anulada: ${goodsOutText(last.acceptedQuantity, below)}');
       }, failed: 'No se pudo anular la recepción');
 
   Future<void> _delete() async {
@@ -483,9 +503,9 @@ class _PurchasePanelState extends State<PurchasePanel> {
         danger: true);
     if (!yes) return;
     await _run(() async {
-      await _service.deletePurchaseInvoice(widget.purchaseId);
-      _say('Borrador eliminado');
-      widget.onDeleted?.call();
+      final left = await _service.deletePurchaseInvoice(widget.purchaseId);
+      _say(purchaseDeletedText(left));
+      left == null ? widget.onDeleted?.call() : await _refresh();
     }, failed: 'No se pudo eliminar el borrador');
   }
 
@@ -599,7 +619,7 @@ class _PurchasePanelState extends State<PurchasePanel> {
       costsBefore: purchaseCostsBefore(purchase, service.listInvoices),
       logo: purchaseSupplierLogo(service,
           id: supplier, name: purchase.supplierName),
-      busy: _busy,
+      busy: _busy && !_asking,
       onBack: widget.onBack,
       onClose: widget.onClose,
       onSupplier: supplier.isEmpty

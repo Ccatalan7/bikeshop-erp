@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:super_clipboard/super_clipboard.dart' as clip;
 
+import '../../../shared/services/voice_dictation.dart';
 import '../../../shared/services/whatsapp_service.dart';
+import '../../accounting/transfer_receipts/services/transfer_receipt_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -37,17 +39,13 @@ import '../services/ai_assistant_document_index.dart';
 import '../services/ai_assistant_reference_picker.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
+import '../utils/cited_records.dart';
+import 'agent_today_proof.dart';
 import 'ai_assistant_action_cards.dart';
 import 'ai_assistant_answer_body.dart';
 import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_attachments.dart';
 import 'ai_assistant_references.dart';
-
-/// La app Debug se abrió con `open` y pide sus propios permisos de macOS
-/// (`--dart-define=VINABIKE_OWN_PERMISSIONS=true`, 2026-12-04).
-const bool _ownsItsPermissions = bool.fromEnvironment(
-  'VINABIKE_OWN_PERMISSIONS',
-);
 
 class AIAssistantButton extends StatelessWidget {
   final List<MechanicJob> jobs;
@@ -134,6 +132,10 @@ class _AIChatPanelState extends State<AIChatPanel> {
   bool _dictating = false;
   String? _speechLocaleId;
 
+  /// Se pidió dictar y lo hace el teclado, mientras la caja siga abierta
+  /// ([VoiceDictation.byKeyboard]).
+  bool _keyboardDictates = false;
+
   /// Los pantallazos del mensaje que se está escribiendo (20261213010000),
   /// ya reducidos. Se van con el envío; un envío que no sale no los pierde.
   final List<AIAssistantImageAttachment> _pendingImages =
@@ -141,6 +143,24 @@ class _AIChatPanelState extends State<AIChatPanel> {
 
   /// Cuántas imágenes se están reduciendo: la caja muestra su lugar.
   int _preparingImages = 0;
+
+  /// La única imagen adjunta, que se va leyendo mientras la persona escribe: si
+  /// es el comprobante de una transferencia, se contesta con su ficha.
+  TransferReceiptController? _proof;
+
+  void _readProof() {
+    final image = _pendingImages.length == 1 ? _pendingImages.single : null;
+    _proof = image == null
+        ? null
+        : TransferReceiptController(
+            load: () async => (
+              bytes: image.bytes,
+              name: 'comprobante.jpg',
+              mimeType: image.mediaType,
+            ),
+          );
+    unawaited(_proof?.start());
+  }
 
   /// En el teléfono, el clip abre «Galería» y «Cámara» dentro de la caja.
   bool _attachOptionsOpen = false;
@@ -151,27 +171,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// En la web, ⌘V no pasa por el campo: llega como evento del navegador.
   clip.ClipboardEvents? _webPasteEvents;
 
-  String? get _voiceInputBlockedReason {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
-      return 'El dictado por voz no está soportado en Linux con este plugin.';
-    }
-
-    // Una app Debug lanzada por `flutter run` (VS Code, un terminal) es hija
-    // de quien la lanzó, y macOS le pide los permisos a ese proceso: sin sus
-    // textos de permiso, cierra la app al pedir el micrófono. La sesión de
-    // prueba canónica la abre con `open` (scripts/dev/native_session.sh), así
-    // la app pide sus propios permisos, y la compila con esta marca.
-    if (!kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.macOS &&
-        kDebugMode &&
-        !_ownsItsPermissions) {
-      return 'En macOS, una sesión Debug lanzada por VS Code o un terminal '
-          'no puede pedir permisos de voz. Ábrela con '
-          'scripts/dev/native_session.sh start.';
-    }
-
-    return null;
-  }
+  String? get _voiceInputBlockedReason => VoiceDictation.blockedReason;
 
   // Opening the assistant performs no work against the server. It used to
   // kick off an embeddings backfill on mount, against an RPC that does not
@@ -209,25 +209,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _dismissedCitation = null;
     final session = context.read<AIAssistantSessionService>();
     if (!session.canSend || !session.canCiteRecords) return _picker.close();
-    _picker.show(open.query, open: _openRecords(), before: open.before);
-  }
-
-  /// Los registros abiertos: el que se está mirando (la ficha dentro de la
-  /// página primero) y después los de las otras pestañas.
-  List<AIAssistantReference> _openRecords() {
-    final manager = context.read<WorkspaceManager>();
-    final found = <AIAssistantReference>[];
-    for (final workspace in [
-      if (manager.activeWorkspace case final active?) active,
-      ...manager.workspaces,
-    ]) {
-      for (final route in workspace.shownRoutes) {
-        final record = AIAssistantReference.fromRoute(route);
-        if (record != null && !found.any(record.sameRecord)) found.add(record);
-        if (found.length == 6) return found;
-      }
-    }
-    return found;
+    _picker.show(
+      open.query,
+      open: context.read<WorkspaceManager>().openRecords,
+      before: open.before,
+    );
   }
 
   /// Las flechas mueven la marca, y el lector de pantalla dice en cuál quedó.
@@ -240,6 +226,13 @@ class _AIChatPanelState extends State<AIChatPanel> {
       _picker.options[index].reference.label,
       Directionality.of(context),
     ));
+  }
+
+  void _onInputFocus() {
+    if (_keyboardDictates && !_inputFocus.hasFocus && mounted) {
+      setState(() => _keyboardDictates = false);
+    }
+    _syncPicker();
   }
 
   void _dismissPicker() {
@@ -290,24 +283,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
     unawaited(_sendMessage());
   }
 
-  /// Abre lo citado encima de lo que se está viendo. Si ya es lo que está en
-  /// pantalla —lo que más se cita es lo que está abierto— no se abre otra vez:
-  /// dos fichas del mismo registro, una sobre otra, se pisan al guardar. En el
-  /// teléfono, donde el asistente la tapa, se destapa.
-  void _openReference(AIAssistantReference reference) {
-    final workspaces = context.read<WorkspaceManager>();
-    final shown = workspaces.activeWorkspace?.shownRoutes ?? const <String>[];
-    // Un pedido web se abre dentro de su lista, y la ruta guarda el primero que
-    // se abrió: ése puede no ser el que se ve.
-    if (reference.kind != AIAssistantReferenceKind.onlineOrder &&
-        shown.any((route) =>
-            AIAssistantReference.fromRoute(route)?.sameRecord(reference) ??
-            false)) {
-      workspaces.uncoverWorkspace?.call();
-      return;
-    }
-    unawaited(workspaces.pushActiveWorkspace(reference.route));
-  }
+  void _openReference(AIAssistantReference reference) =>
+      context.read<WorkspaceManager>().openRecord(reference);
 
   /// Lo citado es de una cuenta y un taller: si dejan de ser los mismos, se va.
   AIAssistantSessionService? _watchedSession;
@@ -339,7 +316,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void initState() {
     super.initState();
     _controller.addListener(_onDraftChanged);
-    _inputFocus.addListener(_syncPicker);
+    _inputFocus.addListener(_onInputFocus);
     _picker.onPick = _cite;
     _watchedSession = context.read<AIAssistantSessionService>()
       ..addListener(_onSessionChanged);
@@ -404,6 +381,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
         }
       });
     }
+    _readProof();
     if (unreadable > 0) {
       _showComposerNotice(unreadable == 1
           ? 'Ese archivo no es una imagen PNG o JPG.'
@@ -627,6 +605,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void _removePendingImage(int index) {
     if (index < 0 || index >= _pendingImages.length) return;
     setState(() => _pendingImages.removeAt(index));
+    _readProof();
   }
 
   void _openImage(AIAssistantImageAttachment image, String title) {
@@ -942,6 +921,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
         ? List<AIAssistantImageAttachment>.of(_pendingImages)
         : const <AIAssistantImageAttachment>[];
     if (text.isEmpty && images.isEmpty) return;
+    final proof = fromComposer && !session.isReporting ? _proof : null;
     // Antes de vaciar la caja: el servidor no recibe más, y lo escrito se
     // perdería.
     if (fromComposer &&
@@ -958,6 +938,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
         _pendingImages.clear();
         _attachOptionsOpen = false;
       });
+      _proof = null;
     }
     _followNextQuestion();
 
@@ -983,6 +964,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
       allowJobCacheFallback: widget.allowJobCacheFallback,
       images: images,
       mentions: composed.mentions,
+      proof: proof,
     );
 
     if (mounted) {
@@ -1024,7 +1006,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     String? localeId;
     if (available) {
       final locales = await _speechToText.locales();
-      localeId = _pickPreferredLocale(locales);
+      localeId = VoiceDictation.pickLocale(locales);
     }
 
     if (mounted) {
@@ -1045,6 +1027,13 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
 
     if (!context.read<AIAssistantSessionService>().canSend) {
+      return;
+    }
+
+    if (VoiceDictation.byKeyboard) {
+      // Desde el toque mismo: Safari no abre el teclado después de una espera.
+      _inputFocus.requestFocus();
+      setState(() => _keyboardDictates = true);
       return;
     }
 
@@ -1087,7 +1076,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
           cancelOnError: true,
         ),
       );
-    } on ListenFailedException {
+    } catch (_) {
+      // El navegador tira su propio error, no un [ListenFailedException].
       _dictating = false;
       if (mounted) _showVoiceMessage('No pude iniciar la grabación por voz.');
       return;
@@ -1148,15 +1138,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
       });
     }
 
-    if (error.permanent) {
-      _showVoiceMessage(
-        'El reconocimiento de voz fue bloqueado o no está disponible.',
-      );
-      return;
-    }
-
-    _showVoiceMessage(
-        'Hubo un problema al escuchar tu audio. Intenta de nuevo.');
+    _showVoiceMessage(VoiceDictation.problemOf(error));
   }
 
   void _handleSpeechResult(SpeechRecognitionResult result) {
@@ -1187,32 +1169,6 @@ class _AIChatPanelState extends State<AIChatPanel> {
     unawaited(_sendMessage());
   }
 
-  String? _pickPreferredLocale(List<LocaleName> locales) {
-    const preferredLocales = [
-      'es_CL',
-      'es-CL',
-      'es_ES',
-      'es-ES',
-      'es_MX',
-      'es-MX',
-      'es_US',
-      'es-US',
-      'es',
-      'en_US',
-      'en-US',
-    ];
-
-    for (final preferred in preferredLocales) {
-      for (final locale in locales) {
-        if (locale.localeId == preferred) {
-          return locale.localeId;
-        }
-      }
-    }
-
-    return locales.isNotEmpty ? locales.first.localeId : null;
-  }
-
   void _showVoiceMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1225,7 +1181,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _handedDraft?.removeListener(_takeHandedDraft);
     _webPasteEvents?.unregisterPasteEventListener(_onWebPaste);
     _controller.removeListener(_onDraftChanged);
-    _inputFocus.removeListener(_syncPicker);
+    _inputFocus.removeListener(_onInputFocus);
     _watchedSession?.removeListener(_onSessionChanged);
     _picker.dispose();
     _documents.dispose();
@@ -1406,6 +1362,14 @@ class _AIChatPanelState extends State<AIChatPanel> {
                             return index == lastQuestion
                                 ? KeyedSubtree(key: _questionKey, child: turn)
                                 : turn;
+                          }
+                          if (msg.proof case final proof?) {
+                            return Padding(
+                              key: ObjectKey(proof),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child:
+                                  AgentTodayProof(proof: proof, compact: true),
+                            );
                           }
                           final byline = session.runMetaFor(msg.runId)?.byline;
                           final reply =
@@ -1604,9 +1568,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
                       canSend: canSendDraft,
                       hintText: !session.canSend
                           ? _composerBlockedHint(session.status)
-                          : pasteShortcut != null && canAttach
-                              ? 'Mensaje o $pasteShortcut para pegar'
-                              : 'Mensaje',
+                          : _keyboardDictates
+                              ? VoiceDictation.keyboardHint
+                              : pasteShortcut != null && canAttach
+                                  ? 'Mensaje o $pasteShortcut para pegar'
+                                  : 'Mensaje',
                       images: List<AIAssistantImageAttachment>.unmodifiable(
                           _pendingImages),
                       canAttach: canAttach,
@@ -1664,6 +1630,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
     // que lleva imágenes.
     if (touch || !canAttach) return panel;
     return DropTarget(
+      // Con «Hoy» encima, la conversación sigue montada debajo y se quedaba con
+      // lo que se soltaba ahí.
+      enable: TickerMode.of(context),
       onDragEntered: (_) => setState(() => _dragging = true),
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: (details) => unawaited(_onFilesDropped(details)),

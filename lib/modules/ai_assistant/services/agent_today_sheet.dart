@@ -270,7 +270,9 @@ class AgentTodaySheet extends ChangeNotifier {
 
   Map<String, AgentTodayItem> _openIn(AgentToday? today) => {
         for (final item in today?.everything ?? const <AgentTodayItem>[])
-          if (!_outcomes.containsKey(item.key)) item.key: item,
+          // La que espera que pase algo no se ofrece: vuelve sola.
+          if (item.wait == null && !_outcomes.containsKey(item.key))
+            item.key: item,
       };
 
   /// Lo último que se sabe de ella: si la lista la trajo de nuevo, manda ésa.

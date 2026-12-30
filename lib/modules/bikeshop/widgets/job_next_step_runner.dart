@@ -27,6 +27,7 @@ import '../services/job_quote_versions_service.dart';
 import '../services/job_status_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import 'bike_fact_problems_snackbar.dart';
+import 'job_accepted_question.dart';
 import 'job_approval_block.dart' show showJobReasonDialog;
 import 'job_completion_blocked_dialog.dart';
 import 'job_quote_adjust_sheet.dart';
@@ -90,6 +91,47 @@ Future<JobStatusChange?> runJobMove(
   final payment = step == JobStepCode.collect;
   if (payment && !confirmNewBalance) {
     answers = answers.answer('payment', 'collect');
+  }
+  // Aceptó algo más y nadie lo agregó: se ofrece antes de terminar, sin detener
+  // a quien sigue.
+  if (plan.accepted case final extra?
+      when code != plan.statusCode &&
+          const {'FINALIZADO', 'ENTREGADO'}.contains(code)) {
+    final reply = await presentJobMove(
+      context,
+      (done) => JobAcceptedQuestion(
+        extra: extra,
+        delivers: code == 'ENTREGADO',
+        onDone: done,
+      ),
+      anchorContext: anchorContext,
+      presenter: presenter,
+    );
+    if (reply == null || !context.mounted) return null;
+    if (reply.amount == 'lines') {
+      presenter?.close();
+      await navigate('/taller/pegas/$jobId?tab=products&claude=${extra.id}');
+      await plans.loadJobs([jobId]);
+      final fresh = plans.planFor(jobId);
+      // Volvió sin agregarlo, o alguien lo movió: no se termina solo.
+      if (!context.mounted ||
+          fresh == null ||
+          fresh.accepted != null ||
+          fresh.statusId != plan.statusId) {
+        return null;
+      }
+      return runJobMove(context,
+          jobId: jobId,
+          navigate: navigate,
+          target: target,
+          plan: fresh,
+          option: option,
+          anchorContext: anchorContext,
+          reason: reason,
+          initial: initial,
+          confirmNewBalance: confirmNewBalance,
+          onBikeFactProblems: onBikeFactProblems);
+    }
   }
   final standalone =
       const {JobStepCode.receive, JobStepCode.toSale}.contains(step);

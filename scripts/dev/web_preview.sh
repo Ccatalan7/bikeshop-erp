@@ -432,6 +432,8 @@ if target == 'erp-local':
     if not re.fullmatch(r'http://(127\.0\.0\.1|localhost):[0-9]{2,5}', storefront):
         fail('refusing a non-local VINABIKE_LOCAL_STOREFRONT_HTML_ORIGIN')
     defines['STOREFRONT_HTML_ORIGIN'] = storefront
+    # Como la web publicada: sin esto «Hoy» y el asistente son otros.
+    defines['AI_AGENT_GATEWAY_ENABLED'] = 'true'
 descriptor = os.open(os.path.join(directory, 'defines.json'),
                      os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 with os.fdopen(descriptor, 'w') as defines_file:

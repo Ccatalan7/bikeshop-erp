@@ -274,6 +274,54 @@ void main() {
   String? numberOf(String jobId) =>
       service.cachedJobs.firstWhere((job) => job.id == jobId).jobNumber;
 
+  test('las bicis de un trabajo llegan en su orden, no al revés', () async {
+    // `.order()` ordena de mayor a menor si no se le dice: el trabajo de dos
+    // bicis se abría con la segunda primero, y cada guardado las daba vuelta
+    // y cambiaba la bici de la cabecera (2026-12-30).
+    String? asked;
+    _bikesOfOneJob = (jobId, request) {
+      asked = request.url.queryParameters['order'];
+      return _json([_jobBike(_jobBikeA, _jobA, _bikeA)], request);
+    };
+    await service.getJobBikes(_jobA, forceRefresh: true);
+    expect(asked, startsWith('order_index.asc'));
+
+    _allJobBikes = (request) {
+      asked = request.url.queryParameters['order'];
+      return _allJobBikesNow(request);
+    };
+    await service.getAllJobBikes(forceRefresh: true);
+    expect(asked, startsWith('order_index.asc'));
+    expect(asked, contains(',id.asc'), reason: 'sin empates entre páginas');
+  });
+
+  test('las listas del taller siguen después de las mil filas', () async {
+    // La base no entrega más de mil por pedido y no avisa de las que faltan.
+    http.Response page(
+      http.Request request,
+      Map<String, dynamic> Function(int index) row,
+    ) {
+      final query = request.url.queryParameters;
+      final from = int.parse(query['offset'] ?? '0');
+      final limit = int.parse(query['limit'] ?? '1000').clamp(0, 1000);
+      return _json([
+        for (var i = from; i < 1003 && i < from + limit; i++) row(i),
+      ], request);
+    }
+
+    String id(int index) =>
+        'b0a2d000-0000-4000-9000-${index.toString().padLeft(12, '0')}';
+    _allJobBikes =
+        (request) => page(request, (i) => _jobBike(id(i), id(i), _bikeA));
+    _allJobs = (request) =>
+        page(request, (i) => _job(_jobA, number: 'T-$i')..['id'] = id(i));
+
+    final bikes = await service.getAllJobBikes(forceRefresh: true);
+    expect(bikes, hasLength(1003));
+    final jobs = await service.getJobs(forceRefresh: true);
+    expect(jobs.map((job) => job.id).toSet(), hasLength(1003));
+  });
+
   test('seis avisos del mismo trabajo son dos lecturas, no seis', () async {
     final gates = <Completer<void>>[];
     var version = 0;

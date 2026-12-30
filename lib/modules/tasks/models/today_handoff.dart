@@ -132,6 +132,7 @@ class TodayPerson {
     this.isMe = false,
     this.isHere = false,
     this.isRemote = false,
+    this.isMechanic = false,
     this.until,
     this.leavesAt,
     this.day,
@@ -154,6 +155,9 @@ class TodayPerson {
 
   /// Nunca marca (quien manda, a distancia).
   final bool isRemote;
+
+  /// Repara: las bicis que no tiene nadie son suyas.
+  final bool isMechanic;
 
   /// Hasta qué hora se cuenta con que esté hoy, si está.
   final DateTime? until;
@@ -192,6 +196,7 @@ class TodayPerson {
       isMe: raw['me'] == true,
       isHere: raw['here'] == true,
       isRemote: raw['remote'] == true,
+      isMechanic: raw['mechanic'] == true,
       until: _instant(raw['until']),
       leavesAt: _instant(raw['leaves']),
       day: _day(raw['day']),
@@ -225,6 +230,14 @@ class TodayTeam {
 
   final DateTime day;
   final List<TodayPerson> people;
+
+  /// A quienes se les puede pasar algo: los del taller. Quien manda a distancia
+  /// mira y reparte, pero no va en la lista (dueño, 2026-12-29: «sácame a mí de
+  /// la lista»).
+  List<TodayPerson> get crew => [
+        for (final person in people)
+          if (!person.isRemote) person,
+      ];
 
   /// Quién está frente al computador del taller, que no siempre es de quien es
   /// la cuenta (`shop_person_at_internal`).

@@ -103,6 +103,19 @@ test('un portal que escribe sus precios sin signo, con la lista dos veces', asyn
   assert.equal(reading.offers[0].url, `${SITE}/Ficha/25153/producto`);
 });
 
+test('lo que trae un codigo: una sola ficha, y se sabe cual es', async () => {
+  // La lectura de cada dia (R-301) busca por codigo: la pagina trae una ficha.
+  const reading = await read(`
+    <div id="grilla">${gridCard(PRODUCTS[0])}</div>
+    <div id="lista" style="display:none">${listRow(PRODUCTS[0])}</div>`,
+  '/Buscar?txtBuscar=25153');
+  assert.equal(reading.method, 'page_cards');
+  assert.deepEqual(short(reading), ['Cadena 1 Velocidad 1/2x3/32 | 25153 | 2250 | + IVA']);
+  // Un codigo que la tienda no tiene: dice que no hay, y no con que se leyo.
+  const none = await read('<p>No se encontraron productos</p>', '/Buscar?txtBuscar=99999');
+  assert.deepEqual([none.method, none.noResults, none.offers], [null, true, []]);
+});
+
 test('una lista larga se lee entera: lo que calza puede ir al final', async () => {
   const many = Array.from({ length: 120 }, (_, index) => ({
     id: 30000 + index,
@@ -274,6 +287,35 @@ test('a la conexion de una tienda se le pide la lista corta o la completa', asyn
     }
     assert.deepEqual(asked, ['20', '100', '100', '1']);
     assert.deepEqual(counts, [20, 63, 63, 1]);
+  } finally {
+    await page.close();
+  }
+});
+
+test('por codigo se pide ese producto y nada mas', async () => {
+  // La lectura de cada dia (R-301): una sola cosa, con su codigo exacto.
+  const page = await browser.newPage();
+  try {
+    const asked = [];
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/') {
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>Tienda</body>' });
+      }
+      if (url.pathname !== '/wp-json/wc/store/v1/products') return route.abort();
+      asked.push([url.searchParams.get('sku'), url.searchParams.get('search')]);
+      return route.fulfill({ contentType: 'application/json', body: '[]' });
+    });
+    await page.goto(`${SITE}/`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(source);
+    for (const byCode of [true, undefined]) {
+      const answer = await page.evaluate(
+        (value) => globalThis.__vinabikeStoreReader.readApi('woocommerce_store_api', '118910-10 JA21001', undefined, value),
+        byCode,
+      );
+      assert.equal(answer.outcome, 'read');
+    }
+    assert.deepEqual(asked, [['118910-10 JA21001', null], [null, '118910-10 JA21001']]);
   } finally {
     await page.close();
   }

@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "today-comes-back",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "supabase/migrations/20261231211000_today_comes_back_when_it_happens.sql",
+      "sha256": "46134896a56c270fbddcc951ac0bcd5df4615bc7773f520cb71e390da01b9dd7"
+    },
+    {
+      "path": "supabase/tests/today_comes_back_when_it_happens.sql",
+      "sha256": "694d050cecb768bae898ee1d53eb766bb0d8a21d9744357491b0cd933f399960"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_return.dart",
+      "sha256": "7f9a223016bec5678d96a2cbca92bdf2e3bee938faea16e546ba0e5a94148d97"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_return.dart",
+      "sha256": "4a6ca2ce88d1477bc5fb056787f0175cbd02dbd1f263e7b2ea399d4bfe03347a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "0191db74c2975710619900dd4172f90671f65fcefd6a1ac1249f17040f648364"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "4a7b59c08c1216219f9ceae18bf7f902c130908c6af58f3192df2b3195941d19"
+    },
+    {
+      "path": "docs/architecture/hoy-cada-fila.md",
+      "sha256": "2345f214cff2eb5e2331b92c8c2cdf089109a2172bde771255c49becde15af6e"
+    }
+  ]
+}

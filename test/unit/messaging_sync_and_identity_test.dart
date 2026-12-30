@@ -211,6 +211,19 @@ void main() {
       );
     });
 
+    test('un mensaje del equipo dice de cuál bici habla', () {
+      expect(
+        notificationBodyForMessage({
+          'type': 'text',
+          'content': '¿Quedó lista?',
+          'metadata': {
+            'about': {'kind': 'workshopJob', 'id': 'x', 'label': 'Crown verde'}
+          },
+        }),
+        'Crown verde · ¿Quedó lista?',
+      );
+    });
+
     // Instagram y Messenger mandan sólo una etiqueta con código en el mensaje;
     // el nombre que entrega Meta queda en el título de la conversación. El
     // aviso seguía diciendo «Instagram • 1B5849» (2026-11-09).

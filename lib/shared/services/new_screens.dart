@@ -10,6 +10,10 @@ import 'tenant_service.dart';
 /// comas («cobrar,gastos»); vacío, todos siguen con la de siempre. Se enciende y
 /// se apaga sin publicar la app. En la app de prueba salen todas: ahí las mira.
 ///
+/// `company_settings.new_things_for` nombra las cuentas que las ven todas antes
+/// que el equipo, desde la app de siempre: el dueño prueba un día en su teléfono
+/// (20261231231000, que hace lo mismo con lo que se apaga en la base).
+///
 /// Cuando una queda, se borran su nombre de aquí y la pantalla vieja.
 class NewScreens {
   NewScreens._();
@@ -21,6 +25,9 @@ class NewScreens {
   String? _tenantId;
   DateTime? _readAt;
   Set<String> _on = const {};
+
+  /// Las cuentas que ven todo lo nuevo.
+  Set<String> _first = const {};
 
   @visibleForTesting
   static Set<String> parse(String? value) => {
@@ -39,8 +46,13 @@ class NewScreens {
       : kDebugMode
           ? false
           : tenantIdMatches
-              ? _on.contains(name)
+              ? _has(name)
               : null;
+
+  bool _has(String name) => _on.contains(name) || _first.contains(_accountId);
+
+  static String? get _accountId =>
+      Supabase.instance.client.auth.currentUser?.id.toLowerCase();
 
   bool seemsOn(String name) => known(name) ?? false;
 
@@ -55,20 +67,23 @@ class NewScreens {
       if (tenantId != _tenantId ||
           readAt == null ||
           DateTime.now().difference(readAt) > _freshFor) {
-        final row = await Supabase.instance.client
+        final rows = await Supabase.instance.client
             .from('company_settings')
-            .select('value')
+            .select('key, value')
             .eq('tenant_id', tenantId)
-            .eq('key', 'new_screens')
-            .maybeSingle();
+            .inFilter('key', ['new_screens', 'new_things_for']);
+        String? valueOf(String key) =>
+            rows.where((row) => row['key'] == key).firstOrNull?['value']
+                as String?;
         _tenantId = tenantId;
         _readAt = DateTime.now();
-        _on = parse(row?['value'] as String?);
+        _on = parse(valueOf('new_screens'));
+        _first = parse(valueOf('new_things_for')?.toLowerCase());
       }
-      return _on.contains(name);
+      return _has(name);
     } catch (error) {
       debugPrint('new screens read failed: $error');
-      return tenantIdMatches && _on.contains(name);
+      return tenantIdMatches && _has(name);
     }
   }
 

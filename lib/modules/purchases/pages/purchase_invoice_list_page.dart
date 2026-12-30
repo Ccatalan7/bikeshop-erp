@@ -27,6 +27,7 @@ import '../services/purchase_receipt_resolution_service.dart';
 import '../services/purchase_receiving_service.dart';
 import '../services/purchase_supplier_return_service.dart';
 import '../services/purchase_service.dart';
+import '../widgets/purchase_goods_first.dart';
 import '../widgets/purchase_invoice_evidence_dropdown.dart';
 import '../widgets/purchase_list_empty.dart';
 import '../widgets/purchase_receipt_resolution_register.dart';
@@ -1802,7 +1803,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     if (confirmed == true && mounted) {
       try {
         final purchaseService = context.read<PurchaseService>();
-        await purchaseService.deletePurchaseInvoice(invoice.id!);
+        final left = await purchaseService.deletePurchaseInvoice(invoice.id!);
 
         // Clear selection if this invoice was selected
         if (_selectedInvoice?.id == invoice.id) {
@@ -1823,8 +1824,10 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Documento "${invoice.invoiceNumber}" eliminado'),
-              backgroundColor: Colors.green,
+              content: Text(left == null
+                  ? 'Documento "${invoice.invoiceNumber}" eliminado'
+                  : purchaseDeletedText(left)),
+              backgroundColor: left == null ? Colors.green : null,
             ),
           );
         }
@@ -2103,10 +2106,22 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final updated = await purchaseService.updateInvoiceStatus(
-        invoice.id!,
-        newStatus,
+      final step = await stepBackTakingGoodsOut(
+        context,
+        service: purchaseService,
+        purchaseId: invoice.id!,
+        from: invoice.status,
+        to: newStatus,
       );
+      if (!mounted || (step != null && !step.isDone)) return;
+
+      final updated = step != null
+          ? step.purchase
+          : await purchaseService.updateInvoiceStatus(
+              invoice.id!,
+              newStatus,
+            );
+      if (step != null) await _refreshSelectedInvoiceResolutionContext();
 
       if (!mounted) return;
 
@@ -2136,6 +2151,9 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         default:
           message = 'Estado actualizado';
       }
+      if (step != null && step.text.isNotEmpty) {
+        message = '$message: ${step.text}';
+      }
 
       messenger.showSnackBar(
         SnackBar(content: Text(message), backgroundColor: Colors.green),
@@ -2144,7 +2162,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-            content: Text('Error al actualizar estado: $e'),
+            content: Text('Error al actualizar estado: ${purchaseRefusal(e)}'),
             backgroundColor: Colors.red),
       );
     }
@@ -2456,81 +2474,31 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
 
   Future<void> _undoLastPayment(PurchaseInvoice invoice) async {
     if (invoice.id == null) return;
-
     final purchaseService = context.read<PurchaseService>();
     final messenger = ScaffoldMessenger.of(context);
-
-    // Get all payments for this invoice
-    final payments = await purchaseService.getPaymentsForInvoice(invoice.id!);
-    if (payments.isEmpty) {
-      if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-              content: Text('No hay pagos para deshacer'),
-              backgroundColor: Colors.orange),
-        );
-      }
-      return;
-    }
-
-    // Get the last payment
-    payments.sort((a, b) => b.date.compareTo(a.date));
-    final lastPayment = payments.first;
-
-    if (!mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Deshacer pago'),
-        content: Text(
-          'Se eliminará el pago de ${ChileanUtils.formatCurrency(lastPayment.amount)} '
-          'y su asiento contable asociado.\n\n'
-          'Este cambio se reflejará instantáneamente. ¿Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Eliminar pago'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
     try {
-      await purchaseService.deletePayment(lastPayment.id!);
+      final last = await askToUndoPurchasePayment(context,
+          service: purchaseService, purchaseId: invoice.id!);
+      if (last == null) return;
+      final updated =
+          await purchaseService.undoPayment(invoice.id!, last.id!) ?? invoice;
       if (!mounted) return;
-
-      final updated = await purchaseService.getPurchaseInvoice(invoice.id!);
-
-      if (!mounted) return;
-
       setState(() {
-        final refreshedInvoice = updated ?? invoice;
-        _selectedInvoice = refreshedInvoice;
-        _primeAccountingContext(refreshedInvoice);
+        _selectedInvoice = updated;
+        _primeAccountingContext(updated);
       });
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Pago eliminado correctamente'),
+          content: Text('Pago deshecho'),
           backgroundColor: Colors.green,
         ),
       );
     } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-              content: Text('Error al eliminar el pago: $e'),
-              backgroundColor: Colors.red),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(
+            content: Text('No se pudo deshacer el pago: ${purchaseRefusal(e)}'),
+            backgroundColor: Colors.red),
+      );
     }
   }
 

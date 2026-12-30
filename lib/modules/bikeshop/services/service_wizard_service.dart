@@ -234,7 +234,7 @@ class ServiceWizardService {
             .from('service_profile_questions_resolved_v1')
             .select()
             .inFilter('service_profile_id', profileIds)
-            .order('sort_order'),
+            .order('sort_order', ascending: true),
       ]);
 
       final targetsByProfileId = <String, List<Map<String, dynamic>>>{};

@@ -17,6 +17,7 @@ import 'package:vinabike_erp/modules/messaging/widgets/chat_message_interactions
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/whatsapp_service.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 final _original = Message(
@@ -216,7 +217,8 @@ void main() {
             content: 'OK',
             type: 'text',
             metadata: const {},
-            createdAt: DateTime(2026, 9, 4, 12, 34),
+            // En el reloj del taller, esté donde esté quien mira.
+            createdAt: shopClockToUtc(2026, 9, 4, 12, 34),
             isMe: true)
       ];
     await pump(tester, chats, ValueNotifier('chat-a'), width: 272);

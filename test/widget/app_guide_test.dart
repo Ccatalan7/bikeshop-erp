@@ -116,6 +116,29 @@ void main() {
     expect(tabs.activeWorkspace, guideTab);
   });
 
+  testWidgets('varias en un solo botón; con una publicada, el suyo',
+      (tester) async {
+    await show(tester, const AppGuidesButton(AppGuide.workshop));
+    expect(tester.getSize(find.byType(AppGuidesButton)), Size.zero);
+
+    AppGuideService.shared.debugSet({guide: link});
+    await tester.pump();
+    expect(find.text('Guía de ingreso'), findsOneWidget);
+    expect(find.text('Guías'), findsNothing);
+
+    final other = Uri.parse('https://example.com/entrega');
+    AppGuideService.shared.debugSet({guide: link, AppGuide.jobDelivery: other});
+    await tester.pump();
+    expect(find.text('Guía de ingreso'), findsNothing);
+    await tester.tap(find.text('Guías'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guía de ingreso'), findsOneWidget);
+    await tester.tap(find.text('Guía de entrega'));
+    await tester.pumpAndSettle();
+    expect(openGuides(), ['$other']);
+    expect(find.text('Guía de entrega'), findsNothing, reason: 'se cerró');
+  });
+
   testWidgets('en el teléfono cierra la hoja y la abre encima, para volver',
       (tester) async {
     AppGuideService.shared.debugSet({guide: link});

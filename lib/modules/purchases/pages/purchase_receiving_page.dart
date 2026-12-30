@@ -194,9 +194,11 @@ class _PurchaseReceivingWorkspaceState
               ? Future<Map<int, int>>.value(const {})
               : _receivingService.getNonPhysicalResolutionsByLine(invoiceId);
       final imagesFuture = _loadProductImages(productIds);
+      final arrivedFuture = _loadArrival(invoiceId);
       final previous = await previousFuture;
       final resolutions = await resolutionsFuture;
       final productImages = await imagesFuture;
+      final arrived = await arrivedFuture;
       final lines = <PurchaseReceiptLineDraft>[];
       for (var index = 0; index < widget.invoice.items.length; index++) {
         final item = widget.invoice.items[index];
@@ -231,6 +233,9 @@ class _PurchaseReceivingWorkspaceState
       if (!mounted) return;
       setState(() {
         _lines = lines;
+        if (arrived != null && previous.isEmpty) {
+          _receivedAt = arrived.toLocal();
+        }
         _loading = false;
       });
     } catch (error) {
@@ -239,6 +244,18 @@ class _PurchaseReceivingWorkspaceState
         _loadError = error.toString();
         _loading = false;
       });
+    }
+  }
+
+  /// Una compra que se corrigió y se recibe de nuevo llegó el día en que llegó: con
+  /// esa fecha, lo vendido desde entonces toma su costo. Sin saberlo, hoy.
+  Future<DateTime?> _loadArrival(String invoiceId) async {
+    if (widget.previousLoader != null) return null;
+    try {
+      return await _receivingService.arrivedBeforeStepBack(invoiceId);
+    } catch (error) {
+      debugPrint('No se pudo leer cuándo había llegado: $error');
+      return null;
     }
   }
 

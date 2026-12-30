@@ -1985,3 +1985,13 @@ los acentos salen rotos:
 printf '%s' "$(cat prompt.txt)" | \
   __CF_USER_TEXT_ENCODING=0x1F6:0x8000100:0x8000100 pbcopy
 ```
+
+## Lo que está apagado se prueba igual (2026-12-29)
+
+- **Interruptor de la app** (`NewScreens`): la de prueba lo ve prendido siempre.
+- **Interruptor de la base** (`today_handoff_mode` y los que se sumen): la app de prueba manda `x-vinabike-trying: on` y la base se lo
+  muestra sólo a ella, si la cuenta administra el taller (`trying_new_things_internal`, `20261231209000`). Para sumar otro, su función de
+  interruptor pregunta también por ésa.
+- **Lo que se hace ahí queda en producción.** Pasarle una cosa a alguien desde la app de prueba la anota de verdad, pero no suena ni la ve
+  nadie más mientras siga apagado. Se deshace antes de cerrar la ronda.
+

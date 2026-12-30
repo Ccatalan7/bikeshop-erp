@@ -207,10 +207,17 @@ void main() {
       var shop = await openInvoiceShop(tester, _page(1318));
       await _more(tester);
       await _choose(tester, 'Deshacer el último pago');
-      expect(find.textContaining(r'$28.000'), findsWidgets);
+      expect(find.text('¿Deshacer el pago?'), findsOneWidget);
+      expect(find.text('Tarjeta de crédito, ayer, 17:16'), findsOneWidget,
+          reason: 'cuál es');
+      expect(find.text(r'$28.000'), findsWidgets);
+      expect(find.text('Su movimiento del banco'), findsNothing);
       expect(shop.sent, isEmpty);
       await _choose(tester, 'Deshacer pago');
-      expect(shop.sent, ['borra pago-1']);
+      expect(shop.sent, ['deshace pago-1']);
+      expect(find.text('Pago deshecho'), findsOneWidget);
+      expect(find.textContaining('Cobrar'), findsWidgets,
+          reason: 'la venta vuelve a deberlo');
       await closeInvoiceShop(tester);
 
       shop = await openInvoiceShop(tester, _page(1312));
@@ -219,6 +226,54 @@ void main() {
       expect(shop.sent, isEmpty);
       await _choose(tester, 'Eliminar borrador');
       expect(shop.sent, ['elimina 1312']);
+      expect(find.text('Borrador eliminado'), findsOneWidget);
+      await closeInvoiceShop(tester);
+    });
+
+    testWidgets('uno que el banco explica lo dice, con los que van con él',
+        (tester) async {
+      final shop = await openInvoiceShop(tester, _page(1318),
+          prepare: (shop) => shop.inBank['pago-1'] = 2);
+      await _more(tester);
+      await _choose(tester, 'Deshacer el último pago');
+      expect(find.text('Su movimiento del banco'), findsOneWidget);
+      expect(find.text('Por aclarar'), findsOneWidget);
+      expect(find.text('También explica otros 2 pagos'), findsOneWidget);
+      await _choose(tester, 'Cancelar');
+      expect(shop.sent, isEmpty, reason: 'y se puede dejar como está');
+      await closeInvoiceShop(tester);
+    });
+
+    testWidgets('si la base no deja dice por qué, y no cambia nada',
+        (tester) async {
+      final shop = await openInvoiceShop(tester, _page(1319),
+          prepare: (shop) => shop.stays['pago-0'] =
+              'Este pago es del pedido web WEB-26-00031: se corrige en el '
+                  'pedido.');
+      await _more(tester);
+      await _choose(tester, 'Deshacer pago');
+      await _choose(tester, 'Deshacer pago');
+      expect(
+          find.text('No se pudo deshacer el pago: Este pago es del pedido web '
+              'WEB-26-00031: se corrige en el pedido.'),
+          findsOneWidget);
+      expect(shop.sent, isEmpty);
+      expect(find.textContaining('Cobrar'), findsNothing);
+      await closeInvoiceShop(tester);
+    });
+
+    testWidgets(
+        'un borrador que tuvo un pago corregido queda anulado, y se dice',
+        (tester) async {
+      final shop = await openInvoiceShop(tester, _page(1312),
+          prepare: (shop) => shop.withHistory.add(1312));
+      await _more(tester);
+      await _choose(tester, 'Eliminar borrador');
+      await _choose(tester, 'Eliminar borrador');
+      expect(shop.sent, ['elimina 1312']);
+      expect(find.text('Quedó anulada, con la historia de su pago'),
+          findsOneWidget);
+      expect(find.text('Anulada'), findsWidgets, reason: 'sigue a la vista');
       await closeInvoiceShop(tester);
     });
 
@@ -368,7 +423,9 @@ void main() {
           Future<void> shot(String what, String location,
               [Future<void> Function()? then]) async {
             await openInvoiceShop(tester, location,
-                size: size, brightness: brightness);
+                size: size,
+                brightness: brightness,
+                prepare: (shop) => shop.inBank['pago-1'] = 2);
             await then?.call();
             await captureFrame('$look-$what-$name-${brightness.name}');
             await closeInvoiceShop(tester);
@@ -382,6 +439,10 @@ void main() {
           await shot('facturas-mas', '/sales/invoices',
               () => _more(tester, 'invoice-list-more'));
           await shot('factura-dos-bicis', _page(1318));
+          await shot('deshacer-pago', _page(1318), () async {
+            await _more(tester);
+            await _choose(tester, 'Deshacer el último pago');
+          });
           if (size == _phone) return;
           await shot('facturas-al-lado', '/sales/invoices', () async {
             await tester.tap(find.text('Tomás Leiva'));

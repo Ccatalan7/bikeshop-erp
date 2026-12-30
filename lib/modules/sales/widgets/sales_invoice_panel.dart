@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,7 +13,6 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
 import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/widgets/change_mark.dart';
-import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../inventory/widgets/product_detail_sheet.dart';
 import '../../inventory/widgets/product_editor_dialog.dart';
 import '../../messaging/widgets/entity_chat_sidebar.dart';
@@ -22,6 +20,7 @@ import '../models/sales_invoice_reading.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import 'sales_invoice_view.dart';
+import 'undo_sales_payment.dart';
 
 /// Una factura que se mira, con sus comandos: la misma en su página, en el panel
 /// de la lista y en el teléfono.
@@ -302,27 +301,11 @@ class _SalesInvoicePanelState extends State<SalesInvoicePanel> {
   }
 
   Future<void> _undoPayment() => _run(() async {
-        final sales = context.read<SalesService>();
-        final id = _invoice.id!;
-        await sales.loadPayments(invoiceId: id, forceRefresh: true);
-        final payments = [...sales.getPaymentsForInvoice(id)]
-          ..sort((a, b) => b.date.compareTo(a.date));
-        if (!mounted) return;
-        if (payments.isEmpty) {
-          _say('No hay pagos para deshacer');
-          return;
-        }
-        final last = payments.first;
-        final yes = await _ask2(
-            '¿Deshacer el pago?',
-            'Se borran el pago de ${jobStepMoney(last.amount)} '
-                '(${invoiceMoment(last.date, now: widget.clock())}) y su asiento.',
-            'Deshacer pago',
-            danger: true);
-        if (!yes || !mounted) return;
-        await sales.deletePayment(last.id!);
-        await _refresh();
-        _say('Pago deshecho');
+        final updated = await undoLastSalesPayment(context,
+            sales: context.read<SalesService>(),
+            invoiceId: _invoice.id!,
+            clock: widget.clock);
+        if (mounted && updated != null) widget.onChanged(updated);
       }, failed: 'No se pudo deshacer el pago');
 
   Future<void> _delete() async {
@@ -333,15 +316,15 @@ class _SalesInvoicePanelState extends State<SalesInvoicePanel> {
     await _run(() async {
       final sales = context.read<SalesService>();
       final messenger = ScaffoldMessenger.of(context);
+      final Invoice? left;
       try {
-        await sales.deleteInvoice(_invoice.id!);
+        left = await sales.deleteInvoice(_invoice.id!);
       } on SalesInvoiceDeletionException catch (error) {
         _say(error.message, failed: true);
         return;
       }
-      widget.onDeleted?.call();
-      messenger
-          .showSnackBar(const SnackBar(content: Text('Borrador eliminado')));
+      left == null ? widget.onDeleted?.call() : widget.onChanged(left);
+      messenger.showSnackBar(SnackBar(content: Text(salesDeletedText(left))));
     }, failed: 'No se pudo eliminar el borrador');
   }
 
@@ -368,7 +351,7 @@ class _SalesInvoicePanelState extends State<SalesInvoicePanel> {
             context, fresh, bikes,
             diagnosisNarratives: diagnosis);
         if (print) {
-          await Printing.layoutPdf(
+          await printPdf(
             onLayout: (PdfPageFormat format) async => pdf.save(),
             name: mode.documentNameFor(fresh.invoiceNumber),
           );

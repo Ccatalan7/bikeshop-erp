@@ -165,12 +165,43 @@ String? stockComing(StockNeed need) => switch (need.coming) {
       final units => 'vienen ${stockNumber(units)}',
     };
 
+/// `5 atrasadas · Distribuidora Norte · 10 dic`: cuántas, de quién y cuándo se
+/// pidieron. Sin [now] no dice cuándo.
+String stockLate(num units, String? supplier, DateTime? askedOn,
+        {DateTime? now}) =>
+    [
+      units == 1 ? '1 atrasada' : '${stockNumber(units.toDouble())} atrasadas',
+      if (supplier != null) supplier,
+      if (askedOn != null && now != null) stockDay(askedOn, now: now),
+    ].join(' · ');
+
+/// Por qué algo que falta no va solo en el pedido de quien lo vende siempre:
+/// `Distribuidora Norte hoy no tiene`, o lo que ya le debe.
+String? stockHeld(StockNeed need, {DateTime? now}) {
+  final buy = need.buy;
+  if (buy == null || !buy.held) return null;
+  if (buy.gone) return '${buy.supplier ?? 'El de siempre'} hoy no tiene';
+  final owed = [
+    for (final order in need.late)
+      if (order.supplier == buy.supplier) order,
+  ];
+  if (owed.isEmpty) return 'Pedido atrasado · ${buy.supplier}';
+  return stockLate(owed.fold(0.0, (sum, order) => sum + order.units),
+      buy.supplier, owed.first.askedOn,
+      now: now);
+}
+
 /// `llega 15 días antes`. Con [named], `llega 15 días antes que Distribuidora
 /// Norte`.
 String stockOfferSooner(StockOffer offer, {bool named = false}) => [
       'llega ${offer.sooner} días antes',
       if (named && offer.usualSupplier != null) 'que ${offer.usualSupplier}',
     ].join(' ');
+
+/// Por qué conviene pedírselo a éste: cuánto antes llega o, si el de siempre no
+/// lo tiene o ya lo debe, eso.
+String stockOfferWhy(StockOrderOffer entry, {bool named = false}) =>
+    stockHeld(entry.need) ?? stockOfferSooner(entry.offer, named: named);
 
 /// Su nota: `3`, o `3 en vez de 4,5` si la de siempre tiene otra.
 String? stockOfferGrade(StockOffer offer) => switch (offer.grade?.value) {
@@ -212,13 +243,44 @@ String? stockDays(DateTime? from, DateTime? to) {
 
 /// `hoy 07:50`, `ayer 19:05`, `22 dic`.
 String stockReadAt(DateTime at, {required DateTime now}) {
-  final read = shopTime(at), today = shopTime(now);
-  final days = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(read.year, read.month, read.day))
-      .inDays;
+  final read = shopTime(at);
+  final days = _daysSince(read, now: now);
   if (days > 1) return stockDay(at, now: now);
   String two(int value) => value.toString().padLeft(2, '0');
   return '${days == 1 ? 'ayer' : 'hoy'} ${two(read.hour)}:${two(read.minute)}';
+}
+
+/// De cuándo es un precio: `hoy`, `ayer`, `22 dic`.
+String stockPriceDay(DateTime on, {required DateTime now}) =>
+    switch (_daysSince(on, now: now)) {
+      <= 0 => 'hoy',
+      1 => 'ayer',
+      _ => stockDay(on, now: now),
+    };
+
+/// Días del calendario del taller desde ese día.
+int _daysSince(DateTime day, {required DateTime now}) {
+  final today = shopTime(now);
+  return DateTime.utc(today.year, today.month, today.day)
+      .difference(DateTime.utc(day.year, day.month, day.day))
+      .inDays;
+}
+
+/// De dónde sale el precio de cada una: `Su archivo · hoy`, `Su tienda · 22
+/// dic`, `Última compra · 3 mar 2025`. De lo que nunca se le ha comprado, `Por
+/// confirmar`.
+String stockCostSource(StockNeedBuy buy, {required DateTime now}) {
+  final on = buy.costOn;
+  if (on == null) return 'Por confirmar';
+  return [
+    switch (buy.today?.from) {
+      StockCostFrom.file => 'Su archivo',
+      StockCostFrom.store => 'Su tienda',
+      StockCostFrom.quote => 'Su cotización',
+      null => 'Última compra',
+    },
+    stockPriceDay(on, now: now),
+  ].join(' · ');
 }
 
 /// Cuándo hay cupones: `hasta el 7 de enero` si ya partió, `1 al 7 de enero` si
@@ -260,26 +322,23 @@ String aliOtherFacts(AliOtherListing other, int quantity) {
 /// `14 %`: cuánto subió o bajó desde la última compra. Nada si casi no se
 /// movió, y con un descuento estimado eso es menos de 15 %: el de cada compra se
 /// mueve así de por sí. Hacia dónde lo dice la flecha.
-String? aliChange(AliOffer offer, int quantity) {
-  final change = offer.changeFor(quantity);
-  final still = offer.listCost == null ? 0.03 : 0.15;
-  if (change == null || change.abs() < still) return null;
-  return '${(change.abs() * 100).round()} %';
-}
+String? aliChange(AliOffer offer, int quantity) =>
+    stockChange(offer.changeFor(quantity),
+        still: offer.listCost == null ? 0.03 : 0.15);
+
+/// Lo mismo de cualquier proveedor. Bajo [still] no se movió.
+String? stockChange(double? change, {double still = 0.03}) =>
+    change == null || change.abs() < still
+        ? null
+        : '${(change.abs() * 100).round()} %';
 
 /// `visto hoy`, `visto hace 3 días`.
-String stockSeenAgo(DateTime at, {required DateTime now}) {
-  final seen = shopTime(at);
-  final today = shopTime(now);
-  final days = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(seen.year, seen.month, seen.day))
-      .inDays;
-  return switch (days) {
-    <= 0 => 'visto hoy',
-    1 => 'visto ayer',
-    _ => 'visto hace $days días',
-  };
-}
+String stockSeenAgo(DateTime at, {required DateTime now}) =>
+    switch (_daysSince(shopTime(at), now: now)) {
+      <= 0 => 'visto hoy',
+      1 => 'visto ayer',
+      final days => 'visto hace $days días',
+    };
 
 /// Un nombre del catálogo en mayúsculas grita en una lista: se baja a
 /// minúsculas con su primera letra grande, sin tocar medidas ni modelos.

@@ -162,6 +162,7 @@ class RecordingToolbar extends RightToolbarService {
   void openChat(
     String conversationId, {
     bool? supplier,
+    bool team = false,
     String? threadRootMessageId,
   }) =>
       chats

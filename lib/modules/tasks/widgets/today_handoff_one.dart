@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/device_identity.dart';
 import '../../ai_assistant/models/agent_today.dart';
@@ -45,6 +44,7 @@ class TodayHandoffOne extends StatefulWidget {
   static bool isAvailable(AgentToday? today, AgentTodayCard card) =>
       today?.team != null &&
       today!.team!.people.length > 1 &&
+      today.team!.crew.isNotEmpty &&
       TodayTurn.canHand(card);
 
   @override
@@ -54,6 +54,7 @@ class TodayHandoffOne extends StatefulWidget {
 class _TodayHandoffOneState extends State<TodayHandoffOne> {
   late final DateTime _openedAt = widget.clock();
   late final _note = TextEditingController(text: todayNoteOf(widget.card.item));
+  final _tries = TodayHandoffTries();
   TodayHandoffTo? _to;
   bool _busy = false;
 
@@ -83,8 +84,7 @@ class _TodayHandoffOneState extends State<TodayHandoffOne> {
         widget.onDone(const TodayHandoffDone(title: 'De todos'));
       } else {
         final note = _note.text.trim();
-        final result = await TodayHandoffService.shared.assign(
-          handoffId: const Uuid().v4(),
+        final result = await _tries.assign(
           employeeId: person.employeeId,
           day: to.day!,
           items: todayHandoffItems(

@@ -251,7 +251,8 @@ void main() {
     expect(line.title, 'Responder a Camila');
     expect(_facts(line), '!ayer 13:55 · quedan 3 h · Marca Modelo');
     expect(line.label, 'Sin respuesta desde ayer 13:55');
-    expect(line.primary!.action, AgentTodayAction.reply);
+    // Se contesta en su ficha, sin salir de la lista.
+    expect(line.primary!.action, AgentTodayAction.openHere);
     expect(line.secondary!.action, AgentTodayAction.openJob);
   });
 
@@ -1263,7 +1264,8 @@ void main() {
       expect(_facts(line), '\$120.000 · estimado · vence el domingo 20');
       expect(line.money, 120000);
       expect(line.primary!.label, 'Ver');
-      expect(line.primary!.action, AgentTodayAction.openBill);
+      // Se anota en su ficha, sin salir de la lista.
+      expect(line.primary!.action, AgentTodayAction.openHere);
       expect(
           _facts(bill('2026-12-17')), '\$120.000 · estimado · !vence mañana');
       expect(_facts(bill('2026-12-16')), '\$120.000 · estimado · !vence hoy');
@@ -1273,13 +1275,16 @@ void main() {
 
     test('los sueldos de la semana se pagan en Nóminas', () {
       AgentTodayLine wages(
-              {String on = '2026-12-21', bool estimated = false}) =>
+              {String on = '2026-12-21',
+              bool estimated = false,
+              String key = 'wages:2026-12-14',
+              Map<String, Object?> more = const {}}) =>
           _line({
             'kind': 'bill_due',
             'group': 'calm',
             'audience': 'owner',
             'bill': {
-              'key': 'wages:2026-12-14',
+              'key': key,
               'kind': 'wages',
               'title': 'Sueldos de la semana',
               'amount': 200000,
@@ -1287,16 +1292,42 @@ void main() {
               if (estimated) 'estimated': true,
               if (!estimated) 'ref': 'v1',
             },
+            ...more,
           });
-      expect(wages().title, 'Sueldos de la semana');
+      // Dos semanas sin pagar traían el mismo nombre: ahora dice cuál es.
+      expect(wages().title, 'Sueldos del 14 al 20 dic');
+      expect(
+          wages(key: 'wages:2026-12-28').title, 'Sueldos del 28 dic al 3 ene');
       expect(_facts(wages()), '\$200.000 · vence el lunes 21');
       expect(wages().primary!.label, 'Ver',
           reason: 'la semana sigue corriendo: Nóminas todavía no deja pagar');
       expect(wages(on: '2026-12-17').primary!.label, 'Pagar');
       expect(wages(on: '2026-12-14').primary!.label, 'Pagar');
-      expect(wages().primary!.action, AgentTodayAction.openBill);
+      expect(wages().primary!.action, AgentTodayAction.openHere);
       expect(_facts(wages(estimated: true)),
           '\$200.000 · estimado · vence el lunes 21');
+      expect(wages(estimated: true).primary!.action, AgentTodayAction.openBill,
+          reason: 'sin nómina guardada, primero se arma');
+      // Juntas en una fila, dice cuántas y lo de todas.
+      expect(
+          wages(more: {
+            'bill': {
+              'key': 'wages:2026-12-14',
+              'kind': 'wages',
+              'title': 'Sueldos de 2 semanas',
+              'amount': 350000,
+              'on': '2026-12-14',
+              'ref': 'v1',
+            },
+            'same': [
+              {
+                'key': 'bill:wages:2026-12-21',
+                'on': '2026-12-21',
+                'amount': 150000
+              },
+            ],
+          }).title,
+          'Sueldos de 2 semanas');
     });
 
     test('uno que no aparece pagado se anota desde la fila', () {

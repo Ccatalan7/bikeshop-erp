@@ -30,6 +30,7 @@ import '../../modules/purchases/services/purchase_service.dart';
 import '../models/payment_method.dart';
 import '../models/supplier.dart' as shared_supplier;
 import '../services/current_user_profile_service.dart';
+import '../services/device_identity.dart';
 import '../services/form_drafts/form_draft_store.dart';
 import '../services/new_screens.dart';
 import '../services/number_generation_service.dart';
@@ -2795,10 +2796,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
 
   // ───────────── La forma nueva ─────────────
 
-  static bool get _hasCamera =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android);
+  static bool get _hasCamera => DeviceIdentity.isPhone;
 
   /// En el teléfono, la boleta que se tiene en la mano; en el computador, un
   /// archivo.

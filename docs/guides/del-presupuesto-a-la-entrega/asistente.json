@@ -1,0 +1,39 @@
+{
+  "clave": "guia_entrega",
+  "ajuste": "guide_job_delivery",
+  "area": "taller",
+  "titulo": "Del presupuesto a la entrega, paso por paso",
+  "pasos": [
+    "1. En Trabajos se toca el estado de esa bici: «Pasos del trabajo». En el presupuesto, «Enviar»: sale por WhatsApp con su PDF y dos botones. A los dos días sin respuesta le llega solo un recordatorio.",
+    "2. Si aprueba con el botón, pasa solo a la cola del taller. Si lo dijo de palabra, ahí mismo se anota cómo: «En persona», «Por teléfono» o «Por WhatsApp».",
+    "3. Si le pareció caro, «Ajustar presupuesto»: se deja lo esencial, se ve el total nuevo y se envía. Lo que espera queda guardado en su bici.",
+    "4. En la tabla, la flecha pasa a lo que sigue: empezar y, ya probada, terminar. Con eso se hace la factura, bajan los repuestos y a los diez minutos le llega que está lista. No hay que escribirle además.",
+    "5. Al venir, «Cobrar»: el medio y «Cobrar». Con dos medios se cambia el monto y se cobra de nuevo lo que falta. Una transferencia se mira en el banco: el comprobante no basta.",
+    "6. «Entregar», cuando sale por la puerta. Le llega su comprobante con la garantía y, a las tres horas, el pedido de reseña, una vez al año.",
+    "Si se la lleva sin pagar, «Entregar sin cobrar» deja la deuda en su factura. Un estado equivocado se vuelve con «Deshacer», o después con «Volver al taller». Un medio de pago equivocado: en su factura, «Deshacer pago» y se cobra de nuevo."
+  ],
+  "donde": "Con las pantallas de verdad, paso a paso: Taller › Trabajos, «Guía de entrega», al lado de «Nuevo trabajo».",
+  "palabras": [
+    "presupuesto",
+    "enviar",
+    "aprobar",
+    "aprobó",
+    "teléfono",
+    "caro",
+    "ajustar",
+    "terminar",
+    "lista",
+    "aviso",
+    "cobrar",
+    "abono",
+    "dos medios",
+    "transferencia",
+    "entregar",
+    "retiro",
+    "garantía",
+    "comprobante",
+    "reseña",
+    "deshacer",
+    "guía"
+  ]
+}

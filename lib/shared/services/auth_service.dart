@@ -82,6 +82,11 @@ class AuthService extends ChangeNotifier {
   }) =>
       authEventIsSignificant(event) || wasInitializing;
 
+  /// El cambio de cuenta en el computador del taller (`ShopComputerGate`). El
+  /// navegador de adentro es de ese equipo: borrarlo en cada turno sacaba a los
+  /// dos de los portales de los proveedores.
+  static bool changingShift = false;
+
   AuthService() {
     _preserveInitialRecoveryUntilConsumed = _capturedRecoveryIntent;
     _initialRecoveryCode = _capturedRecoveryCode;
@@ -129,7 +134,9 @@ class AuthService extends ChangeNotifier {
 
       // Check access profiles on sign in
       if (data.event == AuthChangeEvent.signedIn && _currentUser != null) {
-        if (previousUserId != null && previousUserId != _currentUser!.id) {
+        if (previousUserId != null &&
+            previousUserId != _currentUser!.id &&
+            !changingShift) {
           await BrowserProfileService.clearWebsiteData(
             userId: previousUserId,
           );
@@ -206,6 +213,11 @@ class AuthService extends ChangeNotifier {
   Map<String, dynamic>? _workerProfile;
   bool _isStaffProfileLoaded = false;
   bool _isWorkerProfileLoaded = false;
+  String? _profilesOf;
+
+  /// La sesión es de [userId] y ya se leyó qué puede hacer.
+  bool isReadyFor(String userId) =>
+      _currentUser?.id == userId && _profilesOf == userId;
 
   SupabaseClient get client => _client;
   Session? get currentSession => _session;
@@ -417,8 +429,10 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _loadAccessProfiles() async {
+    final userId = _currentUser?.id;
     await _loadStaffProfile(notify: false);
     await _loadWorkerProfile(notify: false);
+    _profilesOf = userId;
     notifyListeners();
   }
 

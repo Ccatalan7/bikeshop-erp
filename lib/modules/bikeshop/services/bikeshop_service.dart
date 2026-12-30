@@ -702,7 +702,7 @@ class BikeshopService extends ChangeNotifier {
           .select('bike_id, values:technical_profile->values, '
               'photo:technical_profile->photoObservations')
           .eq('tenant_id', tenantId)
-          .order('bike_id')
+          .order('bike_id', ascending: true)
           .range(from, from + page - 1);
       for (final row in rows) {
         final found = bikeSearchFacts(row['values'], row['photo']);
@@ -1261,7 +1261,7 @@ class BikeshopService extends ChangeNotifier {
           ''')
           .eq('tenant_id', lease.scope.tenantId)
           .eq('job_id', jobId)
-          .order('order_index');
+          .order('order_index', ascending: true);
       if (!_cacheScope.owns(lease)) return;
 
       final jobBikes = [
@@ -1578,8 +1578,9 @@ class BikeshopService extends ChangeNotifier {
       if (brandId != null && brandId.isNotEmpty) {
         query = query.eq('brand_id', brandId);
       }
-      final batch =
-          await query.order('id').range(rows.length, rows.length + page - 1);
+      final batch = await query
+          .order('id', ascending: true)
+          .range(rows.length, rows.length + page - 1);
       if (!_cacheScope.owns(lease)) {
         throw const AuthorityScopeChangedException();
       }
@@ -1791,6 +1792,22 @@ class BikeshopService extends ChangeNotifier {
     return load;
   }
 
+  /// Todas las filas de una lectura, de a mil: la base no entrega más por
+  /// pedido y lo que sobra no llega ni avisa. Al 2026-12-30 el taller iba en 736
+  /// trabajos y 664 bicis de trabajos, unas 60 más al mes. [read] ordena por
+  /// una clave única, para que ninguna fila se repita ni se salte entre páginas.
+  static Future<List<Map<String, dynamic>>> _readEveryPage(
+    Future<List<Map<String, dynamic>>> Function(int from, int to) read,
+  ) async {
+    const page = 1000;
+    final rows = <Map<String, dynamic>>[];
+    while (true) {
+      final batch = await read(rows.length, rows.length + page - 1);
+      rows.addAll(batch);
+      if (batch.length < page) return rows;
+    }
+  }
+
   Future<List<MechanicJob>> _loadJobs({
     String? customerId,
     String? bikeId,
@@ -1829,11 +1846,10 @@ class BikeshopService extends ChangeNotifier {
         query = query.not('status', 'in', '(FINALIZADO,ENTREGADO,CANCELADO)');
       }
 
-      final data = await query as List<dynamic>;
+      final data = await _readEveryPage(
+          (from, to) => query.order('id', ascending: true).range(from, to));
 
-      var jobs = data
-          .map((json) => MechanicJob.fromJson(json as Map<String, dynamic>))
-          .toList();
+      var jobs = data.map(MechanicJob.fromJson).toList();
       if (jobs.any((job) => job.tenantId != expectedTenantId)) {
         throw StateError(
           'Mechanic job query returned data outside the authority tenant',
@@ -3085,7 +3101,7 @@ class BikeshopService extends ChangeNotifier {
           ''')
           .eq('tenant_id', lease.scope.tenantId)
           .eq('job_id', jobId)
-          .order('order_index');
+          .order('order_index', ascending: true);
 
       if (!_cacheScope.owns(lease)) {
         throw const AuthorityScopeChangedException();
@@ -3129,19 +3145,21 @@ class BikeshopService extends ChangeNotifier {
         load: (lease) async {
           began = true;
           _jobBikesChangedDuringLoad.begin();
-          final data = await Supabase.instance.client
-              .from('mechanic_job_bikes')
-              .select('''
+          final data = await _readEveryPage(
+            (from, to) => Supabase.instance.client
+                .from('mechanic_job_bikes')
+                .select('''
                 *,
                 bike:bikes(*),
                 status:job_statuses(*)
               ''')
-              .eq('tenant_id', lease.scope.tenantId)
-              .order('order_index');
+                .eq('tenant_id', lease.scope.tenantId)
+                .order('order_index', ascending: true)
+                .order('id', ascending: true)
+                .range(from, to),
+          );
 
-          final allJobBikes = (data as List)
-              .map((json) => MechanicJobBike.fromJson(json))
-              .toList();
+          final allJobBikes = data.map(MechanicJobBike.fromJson).toList();
           if (allJobBikes.any(
             (jobBike) => jobBike.tenantId != lease.scope.tenantId,
           )) {
@@ -4172,9 +4190,9 @@ class BikeshopService extends ChangeNotifier {
           .select()
           .eq('tenant_id', tenantId)
           .eq('is_active', true)
-          .order('category')
-          .order('sort_order')
-          .order('name') as List<dynamic>;
+          .order('category', ascending: true)
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true) as List<dynamic>;
       _cachedSubjects = data
           .map((j) => JobSubject.fromJson(j as Map<String, dynamic>))
           .toList();
@@ -4193,9 +4211,9 @@ class BikeshopService extends ChangeNotifier {
           .from('job_subjects')
           .select()
           .eq('tenant_id', tenantId)
-          .order('category')
-          .order('sort_order')
-          .order('name') as List<dynamic>;
+          .order('category', ascending: true)
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true) as List<dynamic>;
       return data
           .map((j) => JobSubject.fromJson(j as Map<String, dynamic>))
           .toList();

@@ -19,6 +19,7 @@ class InternalChatLink {
   const InternalChatLink({
     this.conversationId,
     this.supplier,
+    this.team = false,
     this.threadRootMessageId,
   });
 
@@ -28,6 +29,9 @@ class InternalChatLink {
   /// Si el enlace dice de qué bandeja es el hilo: `true` de proveedores. Nulo
   /// cuando no lo dice: lo decide la lista de chats.
   final bool? supplier;
+
+  /// El enlace dice que es un chat del equipo (el aviso de un mensaje interno).
+  final bool team;
 
   /// El mensaje raíz del hilo de respuestas que hay que abrir.
   final String? threadRootMessageId;
@@ -65,6 +69,7 @@ class InternalChatLink {
     return InternalChatLink(
       conversationId: thread,
       supplier: counterparty == null ? null : counterparty == 'supplier',
+      team: counterparty == 'internal',
       threadRootMessageId: _text(query['thread_root']),
     );
   }

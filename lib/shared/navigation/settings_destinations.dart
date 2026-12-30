@@ -111,10 +111,17 @@ const List<SettingsSection> kSettingsSections = <SettingsSection>[
   ),
   SettingsSection(
     title: 'Operación y dispositivos',
-    description: 'Celulares, lectores e impresora',
+    description: 'Computador, celulares, lectores e impresora',
     icon: Icons.qr_code_scanner_rounded,
     tone: ModuleStartTone.c,
     pages: <SettingsDestination>[
+      SettingsDestination(
+        title: 'Computador del taller',
+        description: 'Cada persona con su cuenta y su teléfono',
+        icon: Icons.desktop_mac_outlined,
+        route: '/settings/shop-computer',
+        managersOnly: true,
+      ),
       SettingsDestination(
         title: 'Celulares vinculados',
         phoneTitle: 'Computadores vinculados',

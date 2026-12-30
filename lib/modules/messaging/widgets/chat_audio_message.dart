@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/message.dart';
 import '../services/chat_media_cache.dart';
+import '../services/voice_note_player.dart';
 
 /// A voice note or audio file in the timeline: play/pause, a scrubber, the
 /// elapsed and total time, and underneath what it says. The bytes come from
@@ -46,12 +46,12 @@ class ChatAudioMessage extends StatefulWidget {
 class _ChatAudioMessageState extends State<ChatAudioMessage> {
   static _ChatAudioMessageState? _playing;
 
-  final AudioPlayer _player = AudioPlayer();
+  final VoiceNotePlayer _player = VoiceNotePlayer();
   final ChatMediaCache _cache = ChatMediaCache.instance;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<void>? _completeSub;
-  StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<bool>? _stateSub;
 
   Duration _position = Duration.zero;
   Duration? _duration;
@@ -63,22 +63,21 @@ class _ChatAudioMessageState extends State<ChatAudioMessage> {
   @override
   void initState() {
     super.initState();
-    _durationSub = _player.onDurationChanged.listen((value) {
+    _durationSub = _player.onDuration.listen((value) {
       if (mounted && value > Duration.zero) setState(() => _duration = value);
     });
-    _positionSub = _player.onPositionChanged.listen((value) {
+    _positionSub = _player.onPosition.listen((value) {
       if (mounted) setState(() => _position = value);
     });
-    _completeSub = _player.onPlayerComplete.listen((_) {
+    _completeSub = _player.onComplete.listen((_) {
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
         _position = Duration.zero;
       });
     });
-    _stateSub = _player.onPlayerStateChanged.listen((state) {
-      if (!mounted) return;
-      setState(() => _isPlaying = state == PlayerState.playing);
+    _stateSub = _player.onPlaying.listen((playing) {
+      if (mounted) setState(() => _isPlaying = playing);
     });
     final seconds = _declaredSeconds();
     if (seconds != null) _duration = Duration(seconds: seconds);
@@ -149,12 +148,11 @@ class _ChatAudioMessageState extends State<ChatAudioMessage> {
         }
         return false;
       }
-      final path = kIsWeb ? null : await _cache.filePath(playbackKey);
-      if (path != null) {
-        await _player.setSource(DeviceFileSource(path));
-      } else {
-        await _player.setSource(BytesSource(bytes));
-      }
+      await _player.setSource(
+        path: kIsWeb ? null : await _cache.filePath(playbackKey),
+        bytes: bytes,
+        mimeType: playbackKey == key ? _mimeType() : 'audio/wav',
+      );
       _sourceReady = true;
       if (mounted) setState(() => _loading = false);
       return true;
@@ -176,23 +174,38 @@ class _ChatAudioMessageState extends State<ChatAudioMessage> {
     return 'path:${path.trim()}';
   }
 
-  /// An OGG/Opus note: the kind that gets a WAV twin.
-  bool _isVoiceNote() {
+  String? _declaredType() {
     final metadata = widget.message.metadata;
-    final type = (metadata['content_type'] ?? metadata['contentType'])
+    return (metadata['content_type'] ?? metadata['contentType'])
         ?.toString()
         .split(';')
         .first
         .trim()
         .toLowerCase();
-    return type == 'audio/ogg' || _extension()?.toLowerCase() == 'ogg';
   }
+
+  /// Un navegador no adivina el tipo de lo que se le entrega.
+  String _mimeType() {
+    final declared = _declaredType();
+    if (declared != null && declared.startsWith('audio/')) return declared;
+    return switch (_extension()?.toLowerCase()) {
+      'm4a' || 'mp4' || 'aac' => 'audio/mp4',
+      'ogg' || 'opus' => 'audio/ogg',
+      'wav' => 'audio/wav',
+      _ => 'audio/mpeg',
+    };
+  }
+
+  /// An OGG/Opus note: the kind that gets a WAV twin.
+  bool _isVoiceNote() =>
+      _declaredType() == 'audio/ogg' || _extension()?.toLowerCase() == 'ogg';
 
   Future<void> _toggle() async {
     if (_isPlaying) {
       await _player.pause();
       return;
     }
+    _player.allow();
     final ready = await _prepareSource();
     if (!ready || !mounted) return;
     final other = _playing;
@@ -200,7 +213,12 @@ class _ChatAudioMessageState extends State<ChatAudioMessage> {
       await other._player.pause();
     }
     _playing = this;
-    await _player.resume();
+    try {
+      await _player.resume();
+    } catch (error) {
+      // Queda lista: el próximo toque parte al tiro.
+      debugPrint('ChatAudioMessage: no partió: $error');
+    }
   }
 
   Future<void> _seek(double fraction) async {

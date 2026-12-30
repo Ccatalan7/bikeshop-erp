@@ -47,6 +47,7 @@ import 'shared/widgets/main_layout.dart';
 import 'shared/widgets/workspace_tab_bar.dart';
 import 'shared/widgets/workspace_shell_scope.dart';
 import 'shared/utils/internal_chat_link.dart';
+import 'shared/utils/web_bold_letters.dart';
 import 'shared/utils/web_url.dart';
 import 'shared/utils/shop_clock_process.dart';
 import 'shared/utils/notification_deep_link.dart';
@@ -69,6 +70,11 @@ import 'modules/purchases/services/purchase_service.dart';
 import 'modules/purchases/services/supplier_relationship_service.dart';
 import 'modules/sales/services/sales_service.dart';
 import 'modules/settings/services/appearance_service.dart';
+import 'modules/shop_computer/pages/phone_sign_in_page.dart';
+import 'modules/shop_computer/services/shop_computer_controller.dart';
+import 'modules/shop_computer/widgets/phone_sign_in_watch.dart';
+import 'modules/shop_computer/widgets/shop_computer_gate.dart';
+import 'modules/shop_computer/widgets/shop_people_pill.dart';
 import 'modules/bikeshop/pages/phone_intake_page.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
 import 'modules/bikeshop/services/chat_after_hours_controller.dart';
@@ -92,6 +98,9 @@ import 'public_store/providers/cart_provider.dart';
 import 'public_store/providers/public_store_tenant_provider.dart';
 import 'modules/messaging/providers/chat_provider.dart';
 import 'modules/messaging/services/messaging_service.dart';
+import 'modules/messaging/services/team_chats.dart';
+import 'modules/messaging/services/team_desk.dart';
+import 'modules/messaging/utils/chat_inbox.dart';
 import 'modules/messaging/utils/conversation_channel_presentation.dart';
 import 'modules/mail/providers/email_provider.dart';
 import 'modules/mail/providers/mail_account_manager.dart';
@@ -320,6 +329,8 @@ Future<void> main() async {
       url: SupabaseConfig.url,
       anonKey: SupabaseConfig.anonKey,
       httpClient: erpHttpClient,
+      // La app de prueba ve lo que en el taller sigue apagado (20261231209000).
+      headers: kDebugMode && !kIsWeb ? const {'x-vinabike-trying': 'on'} : null,
       authOptions: const FlutterAuthClientOptions(
         autoRefreshToken: true,
       ),
@@ -413,6 +424,7 @@ Future<void> main() async {
     );
     runApp(const VinabikeApp());
     _logTiming('RUN_APP');
+    if (kIsWeb && !isPublicStoreHost) unawaited(loadWebBoldLetters());
 
     // Hide the HTML loading screen after Flutter starts
     if (kIsWeb) {
@@ -859,12 +871,18 @@ class VinabikeApp extends StatelessWidget {
         // Data preload service - preloads critical data after authentication
         ChangeNotifierProvider(create: (_) => DataPreloadService()),
 
+        // Quién está usando el computador del taller. Nulo en cualquier otro
+        // aparato; en un Mac no hace nada si no es del taller.
+        ChangeNotifierProvider<ShopComputerController?>(
+          create: (_) => ShopComputerController.ofThisDevice(),
+        ),
+
         // Scanner Services
         ChangeNotifierProvider(create: (_) => BarcodeScannerService()),
         Provider(create: (_) => RemoteScannerService()),
       ],
-      child: Builder(
-        builder: (context) {
+      child: ShopComputerGate(
+        child: (context) {
           // Initialize purchase service dependency
           final accountingService =
               Provider.of<AccountingService>(context, listen: false);
@@ -1149,6 +1167,8 @@ class VinabikeApp extends StatelessWidget {
                             const IncomingSharePrompt(),
                             // Lo que el computador mandó a este celular.
                             const PhoneHandoffWatch(),
+                            // El computador del taller espera a esta persona.
+                            const PhoneSignInWatch(),
                           ],
                         )),
                       ),
@@ -1915,11 +1935,16 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
             .trim()
             .toLowerCase();
     var chatIcon = ConversationChannelPresentation.iconForChannel(channel);
+    var said = content;
     for (final conversation in chatProvider.conversations) {
       if (conversation.id == conversationId) {
         title = chatProvider.getChatTitle(conversation);
         channel = conversation.channel;
         chatIcon = ConversationChannelPresentation.icon(conversation);
+        // De un compañero, lo mismo que en su celular: de cuál bici habla.
+        if (conversation.isInternal) {
+          said = data['body']?.toString().trim() ?? content;
+        }
         break;
       }
     }
@@ -1937,7 +1962,7 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     ).toString();
     _showWorkspaceAlert(
       title: title,
-      body: content.isEmpty ? 'Nuevo mensaje recibido' : content,
+      body: said.isEmpty ? 'Nuevo mensaje recibido' : said,
       icon: chatIcon,
       route: chatRoute,
       category: NotificationCategory.message,
@@ -2229,15 +2254,30 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
       }
       return null;
     };
+    toolbar.isTeamChat = (conversationId, {required said}) {
+      if (!TeamChats.shared.on) return false;
+      for (final conversation in chats.conversations) {
+        if (conversation.id == conversationId) return conversation.isInternal;
+      }
+      return said;
+    };
     toolbar.inboxToOpen = () {
-      final waiting = chats.conversations.where((conversation) =>
-          conversation.unreadCount > 0 ||
-          (conversation.type == 'support' && conversation.status == 'pending'));
-      return waiting.isNotEmpty &&
-              waiting
-                  .every((conversation) => conversation.isSupplierConversation)
-          ? ToolbarTool.supplierMessages
-          : ToolbarTool.messages;
+      final waiting = {
+        for (final conversation in chats.conversations)
+          if (conversation.unreadCount > 0 ||
+              (conversation.type == 'support' &&
+                  conversation.status == 'pending'))
+            chatInboxOf(conversation)
+      };
+      return waiting.length == 1 ? waiting.single : ToolbarTool.messages;
+    };
+    // Si el equipo tiene su bandeja, y lo que espera en ella.
+    unawaited(TeamChats.shared.start(freshFor: const Duration(minutes: 5)));
+    NotificationService().teamMessagesAreElsewhere = () async {
+      if (!TeamChats.shared.on) return false;
+      // Entre salir y el primer mensaje puede pasar menos de un minuto.
+      await TeamDesk.shared.refresh(freshFor: const Duration(seconds: 10));
+      return TeamDesk.shared.away;
     };
     context.read<WorkspaceManager>()
       ..openOutsideWorkspace = toolbar.openLink
@@ -2306,6 +2346,8 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
     final appearanceService = context.watch<AppearanceService>();
     final activeTool = context.watch<RightToolbarService>().activeTool;
     final navigationService = context.watch<NavigationService>();
+    // La franja de la cuenta de quien ya se fue baja lo de más abajo.
+    final accountBand = ShopAccountBand.heightOf(context);
     final workspaceManager = context.watch<WorkspaceManager>();
     final theme = Theme.of(context);
     final chrome = WorkspaceChromeTheme.resolveFromTheme(
@@ -2346,7 +2388,7 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
             );
           }
 
-          const topInset = WorkspaceShellScope.workspaceBarHeight;
+          final topInset = WorkspaceShellScope.workspaceBarHeight + accountBand;
           final navigationWidth = _activeNavigationWidth(
             navigationService,
             workspaceManager,
@@ -2355,7 +2397,7 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
               workspaceManager.activeWorkspace?.isResizingDrawer ??
                   navigationService.isResizing;
           final toolbar = Padding(
-            padding: const EdgeInsets.only(top: topInset),
+            padding: EdgeInsets.only(top: topInset),
             child: RightToolbar(key: _toolbarKey),
           );
           final workspaceStack = _buildWorkspaceStack(topInset: topInset);
@@ -2406,7 +2448,10 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
                   top: 0,
                   right: 0,
                   height: topInset,
-                  child: const WorkspaceTabBar(),
+                  child: Column(children: [
+                    const WorkspaceTabBar(),
+                    if (accountBand > 0) const ShopAccountBand(),
+                  ]),
                 ),
               ],
             ),
@@ -2495,6 +2540,9 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
         if (route.startsWith(phoneHandoffRoutePrefix) &&
             PhoneIntakePage.showing(
                 route.substring(phoneHandoffRoutePrefix.length))) {
+          return;
+        }
+        if (route.startsWith(shopSignInRoutePrefix) && PhoneSignInPage.isOpen) {
           return;
         }
         unawaited(

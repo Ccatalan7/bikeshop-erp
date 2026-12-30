@@ -7,22 +7,30 @@ import '../../../shared/services/device_identity.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../../messaging/widgets/today_ask.dart';
 import '../../tasks/models/today_turn.dart';
 import '../../tasks/widgets/today_handoff_one.dart';
 import '../../tasks/widgets/today_handoff_parts.dart' show TodayNote;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../models/agent_today_job_copy.dart';
+import '../models/agent_today_pay_copy.dart';
 import '../models/agent_today_sheet_copy.dart';
+import '../models/today_claude_copy.dart';
 import '../services/agent_today_controller.dart';
 import '../services/agent_today_sheet.dart';
+import 'agent_today_bill.dart';
 import 'agent_today_buy.dart';
 import 'agent_today_card.dart';
+import 'agent_today_claude_quote.dart';
 import 'agent_today_job.dart';
 import 'agent_today_pending.dart';
+import 'agent_today_reply.dart';
+import 'agent_today_return.dart';
 import 'agent_today_sheet_parts.dart';
 import 'agent_today_stock.dart';
 import 'agent_today_transfer.dart';
+import 'agent_today_wages.dart';
 import 'agent_today_week.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
@@ -80,6 +88,18 @@ class AgentTodaySheetView extends StatelessWidget {
           // fila: ésa abre la lista de «Compras».
           AgentTodayKind.stockBuy when item.turn != null =>
             AgentTodayBuy(item: item, now: now),
+          _ when todayClaudeQuote(item) != null => AgentTodayClaudeQuote(
+              item: item,
+              work: todayClaudeQuote(item)!,
+              now: now,
+              onRun: onRun,
+            ),
+          _ when agentTodayNotesBill(item) =>
+            AgentTodayBill(item: item, now: now),
+          _ when agentTodayPaysWages(item) =>
+            AgentTodayWages(item: item, now: now),
+          _ when agentTodayAnswersHere(item) =>
+            AgentTodayReply(item: item, now: now, onRun: onRun),
           _ when jobView != null => AgentTodayJobSheet(
               item: item, view: jobView, now: now, onRun: onRun),
           _ => _PlainSheet(item: item, now: now, onRun: onRun),
@@ -242,6 +262,8 @@ class AgentTodaySheetFrame extends StatefulWidget {
     this.options = const [],
     this.after = const [],
     this.onDismissed,
+    this.composer,
+    this.startsAtEnd = false,
   });
 
   final AgentTodayItem item;
@@ -249,6 +271,13 @@ class AgentTodaySheetFrame extends StatefulWidget {
 
   /// Lo que se lee, una tarjeta debajo de la otra.
   final List<Widget> children;
+
+  /// Lo que se escribe antes de apretar el botón, pegado a él.
+  final Widget? composer;
+
+  /// Una conversación se abre en lo último que se dijo. Si cabe entera, parte de
+  /// arriba como las demás.
+  final bool startsAtEnd;
 
   /// Nulo si aquí no hay nada que apretar: se mira y se sigue.
   final AgentTodaySheetAction? action;
@@ -294,6 +323,7 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
     String? detail,
     DateTime? until,
     String? note,
+    AgentTodayWait? wait,
   }) async {
     final today = _today;
     final sheet = today.sheet;
@@ -317,8 +347,9 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
       await today.refresh(quiet: true);
       return null;
     }));
-    final error =
-        await today.markAll(items, decision, until: until, note: note);
+    final error = wait == null
+        ? await today.markAll(items, decision, until: until, note: note)
+        : await today.waitFor(items, wait);
     if (error != null) {
       sheet.takeBack(item.key);
       if (sheet.item?.key == item.key) sheet.showProblem('No se pudo guardar');
@@ -366,10 +397,15 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ListView(
-              // Cada paso parte de arriba.
-              key: ValueKey((widget.item.key, outcome != null, sheet.step)),
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: _content(
+              // Cada paso parte de arriba; lo que se conversa no se mueve
+              // porque se abra «⋯».
+              key: ValueKey((
+                widget.item.key,
+                outcome != null,
+                widget.startsAtEnd ? null : sheet.step,
+              )),
+              fromEnd: widget.startsAtEnd && outcome == null,
               children: outcome == null
                   ? [
                       if (sheet.step != AgentTodaySheetStep.note) ...[
@@ -380,8 +416,22 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
                             onDismiss: () =>
                                 sheet.showStep(AgentTodaySheetStep.dismiss),
                           ),
+                        TodayAskBox(
+                          item: widget.item,
+                          now: widget.now,
+                          place: TodayAskPlace.talk,
+                          canWrite: !widget.startsAtEnd,
+                        ),
                       ],
                       ...widget.children,
+                      if (!widget.startsAtEnd &&
+                          sheet.step != AgentTodaySheetStep.note &&
+                          sheet.step != AgentTodaySheetStep.handoff)
+                        TodayAskBox(
+                          item: widget.item,
+                          now: widget.now,
+                          place: TodayAskPlace.ask,
+                        ),
                     ]
                   : [
                       _Receipt(
@@ -422,6 +472,21 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
     );
   }
 
+  Widget _content({
+    required Key key,
+    required bool fromEnd,
+    required List<Widget> children,
+  }) {
+    final list = ListView(
+      key: key,
+      reverse: fromEnd,
+      shrinkWrap: fromEnd,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      children: fromEnd ? children.reversed.toList() : children,
+    );
+    return fromEnd ? Align(alignment: Alignment.topCenter, child: list) : list;
+  }
+
   /// La tarjeta entera si es la de un trabajo; suelta, sólo ella.
   AgentTodayCard _card(AgentTodayController controller) =>
       controller.today?.cards
@@ -459,7 +524,7 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
           AgentTodaySheetStep.more => _more(controller),
           AgentTodaySheetStep.later => _later(controller),
           AgentTodaySheetStep.dismiss => _why(),
-          _ => const SizedBox.shrink(),
+          _ => widget.composer ?? const SizedBox.shrink(),
         },
         Row(children: [
           Expanded(
@@ -557,7 +622,21 @@ class _AgentTodaySheetFrameState extends State<AgentTodaySheetFrame> {
   String _nextLabel(AgentTodayItem next) => 'Siguiente: '
       '${agentTodayShownLine(next, _today.today, now: widget.now).title}';
 
-  Widget _later(AgentTodayController controller) => _Options(
+  Widget _later(AgentTodayController controller) {
+    if (widget.item.ways.isEmpty) return _untilWhen(controller);
+    return AgentTodayReturnWays(
+      ways: widget.item.ways,
+      now: widget.now,
+      onChoose: (wait) => unawaited(_mark(
+        AgentTodayDecision.later,
+        said: agentTodayWaitSaid(wait, now: widget.now),
+        detail: agentTodayWaitLimit(wait, now: widget.now),
+        wait: wait,
+      )),
+    );
+  }
+
+  Widget _untilWhen(AgentTodayController controller) => _Options(
         title: 'Para cuándo',
         children: [
           for (final option
@@ -852,6 +931,13 @@ class _Whose extends StatelessWidget {
     final viewerId =
         today?.team?.viewer(phone: DeviceIdentity.isPhone)?.employeeId;
     final lines = [
+      if (item.wait case final wait?)
+        [
+          agentTodayWaitSaid(wait, now: now),
+          if (agentTodayWaitLimit(wait, now: now) case final limit?) limit,
+        ].join(' · '),
+      if (item.returned case final returned?)
+        if (agentTodayReturnedText(returned, now: now) case final text?) text,
       if (doing != null) agentTodayDoingText(doing, now: now),
       if (todayGivenBy(item, viewerId: viewerId, now: now) case final by?) by,
       for (final fact in todayHolderFacts(item, viewerId: viewerId, now: now))
@@ -1094,20 +1180,7 @@ class _PlainSheet extends StatelessWidget {
         if (item.kind == AgentTodayKind.stockShort)
           card(AgentTodayShortList(needs: item.needs)),
         if (week != null) card(AgentTodayWeek(week: week)),
-        if (item.same.isNotEmpty)
-          AgentTodaySheetCard(title: 'También', children: [
-            for (final other in item.same)
-              AgentTodaySheetRow(
-                title: other.number ??
-                    switch (other.on) {
-                      final on? =>
-                        'Del ${agentTodayDate(on).split(' ').skip(1).join(' ')}',
-                      null => 'Otra igual',
-                    },
-                value:
-                    other.amount == null ? null : jobStepMoney(other.amount!),
-              ),
-          ]),
+        if (item.same.isNotEmpty) AgentTodaySheetAlso(item: item),
         if (line.secondary case final secondary?)
           AgentTodaySheetCard(children: [
             Builder(
@@ -1134,6 +1207,28 @@ class _PlainSheet extends StatelessWidget {
         AgentTodayAction.openTask => 'Abrir la tarea',
         _ => button.label,
       };
+}
+
+/// Lo demás igual que va junto en la misma fila.
+class AgentTodaySheetAlso extends StatelessWidget {
+  const AgentTodaySheetAlso({super.key, required this.item});
+
+  final AgentTodayItem item;
+
+  @override
+  Widget build(BuildContext context) =>
+      AgentTodaySheetCard(title: 'También', children: [
+        for (final other in item.same)
+          AgentTodaySheetRow(
+            title: other.number ??
+                switch (other.on) {
+                  final on? =>
+                    'Del ${agentTodayDate(on).split(' ').skip(1).join(' ')}',
+                  null => 'Otra igual',
+                },
+            value: other.amount == null ? null : jobStepMoney(other.amount!),
+          ),
+      ]);
 }
 
 /// Por qué está en la lista, con su plata.

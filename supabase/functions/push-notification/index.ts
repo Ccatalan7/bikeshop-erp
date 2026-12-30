@@ -96,11 +96,20 @@ import {
   buildTeamMessagesPush,
   isVoiceNote,
   TEAM_MESSAGE_LENGTH,
+  teamChatRoute,
   teamMessageDevices,
   type TeamMessagesRecord,
   tellWhoHeard,
   voiceNoteWords,
+  withWhatItIsAbout,
 } from "./team_message_push.ts";
+import {
+  buildShopAccountPush,
+  buildShopSignInPush,
+  SHOP_ACCOUNT_NOTICE_TYPES,
+  SHOP_SIGN_IN_TTL_SECONDS,
+  type ShopSignInRow,
+} from "./shop_sign_in_push.ts";
 import {
   buildFinanceWidgetMessage,
   FINANCE_WIDGET_SEEN_DAYS,
@@ -223,6 +232,14 @@ interface ErpNoticePayload {
 interface PhoneHandoffPayload {
   type: "PHONE_HANDOFF";
   table: "phone_handoffs";
+  record: { id?: string; tenant_id?: string };
+  schema: "public";
+}
+
+/** The shop's computer waits for someone (20261231090000): ring their phone. */
+interface ShopSignInPayload {
+  type: "SHOP_SIGN_IN";
+  table: "shop_sign_ins";
   record: { id?: string; tenant_id?: string };
   schema: "public";
 }
@@ -375,6 +392,7 @@ Deno.serve(async (req) => {
     | DatabaseStrainPayload
     | ErpNoticePayload
     | PhoneHandoffPayload
+    | ShopSignInPayload
     | FinanceWidgetPayload
     | WebPushIdentityPayload
     | WebPushConfirmPayload
@@ -420,6 +438,9 @@ Deno.serve(async (req) => {
   }
   if (payload.type === "PHONE_HANDOFF" && payload.table === "phone_handoffs") {
     return await handlePhoneHandoff(payload);
+  }
+  if (payload.type === "SHOP_SIGN_IN" && payload.table === "shop_sign_ins") {
+    return await handleShopSignIn(payload);
   }
   if (
     payload.type === "FINANCE_WIDGET" &&
@@ -599,12 +620,24 @@ Deno.serve(async (req) => {
     customerNamesByUserId,
   });
   const words = betweenTeammates && isVoiceNote(record)
-    ? await voiceNoteWords(supabase, record.id)
+    ? await voiceNoteWords(
+      (id) =>
+        supabase.from("message_transcripts").select("state, text")
+          .eq("message_id", id).maybeSingle(),
+      record.id,
+    )
+    : null;
+  const metadataNow = words
+    ? (await supabase.from("messages").select("metadata").eq("id", record.id)
+      .maybeSingle()).data?.metadata
     : null;
   const body = betweenTeammates
-    ? messagePushBody(
-      words ? { ...record, type: "text", content: `🎤 ${words}` } : record,
-      TEAM_MESSAGE_LENGTH,
+    ? withWhatItIsAbout(
+      messagePushBody(
+        words ? { ...record, type: "text", content: `🎤 ${words}` } : record,
+        TEAM_MESSAGE_LENGTH,
+      ),
+      metadataNow ?? record.metadata,
     )
     : messagePushBody(record);
   const data = buildMessagingPushData(
@@ -620,7 +653,9 @@ Deno.serve(async (req) => {
     recipients: recipientIds.length,
     title: senderName,
     body,
-    route: `/chat?conversation=${record.conversation_id}`,
+    route: betweenTeammates
+      ? teamChatRoute(record.conversation_id)
+      : `/chat?conversation=${record.conversation_id}`,
     tag: record.conversation_id,
     heard,
     app: (expires) =>
@@ -1633,6 +1668,82 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   return rang;
 }
 
+/**
+ * Someone stands at the shop's computer and asked to enter with their phone
+ * (20261231090000). The database says whose phones and whether it still waits.
+ * They asked for it themselves, so it rings with the shop closed too.
+ */
+async function handleShopSignIn(payload: ShopSignInPayload) {
+  const id = payload.record?.id;
+  if (!id) return jsonResponse({ error: "Sign-in id is required" }, 400);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data, error } = await supabase.rpc("shop_sign_in_push_v1", {
+    p_id: id,
+  });
+  if (error) {
+    console.error("Shop sign-in lookup failed", error);
+    return jsonResponse({ error: "Could not resolve sign-in" }, 500);
+  }
+  const asked = data as ShopSignInRow | null;
+  const push = buildShopSignInPush(asked);
+  if (!asked || !push) {
+    return jsonResponse({ message: "Ignored sign-in that is not news", id });
+  }
+  const phones = asked.devices.filter(isPhone);
+  const rang = phones.length === 0
+    ? jsonResponse({ message: "No phone to ring", delivered: 0 })
+    : await ringDevices(supabase, phones, {
+      subject: "Shop sign-in",
+      ids: { sign_in_id: asked.id },
+      title: push.title,
+      body: push.body,
+      route: push.route,
+      tag: push.tag,
+      urgency: "high",
+      ttlSeconds: SHOP_SIGN_IN_TTL_SECONDS,
+      app: (expires) => ({
+        data: push.data,
+        android: {
+          priority: "high",
+          collapse_key: push.tag,
+          ...expires.android,
+          notification: {
+            title: push.title,
+            body: push.body,
+            channel_id: "chat_messages",
+            tag: push.tag,
+          },
+        },
+        apns: {
+          headers: { "apns-collapse-id": push.tag, ...expires.apns },
+          payload: {
+            aps: {
+              alert: { title: push.title, body: push.body },
+              sound: "default",
+              threadId: push.tag,
+            },
+          },
+        },
+      }),
+    });
+  // The computer says «Sonó en su teléfono» only once one got it, and points
+  // at the QR code when none did.
+  const { delivered } = await rang.clone().json() as { delivered?: number };
+  const { error: noteError } = await supabase.rpc("shop_sign_in_rang_v1", {
+    p_id: asked.id,
+    p_phones: delivered ?? 0,
+  });
+  if (noteError) console.error("Shop sign-in delivery not noted", noteError);
+  return rang;
+}
+
 async function handleFinanceWidget(payload: FinanceWidgetPayload) {
   const tenantId = payload.record?.tenant_id;
   if (!tenantId) return jsonResponse({ error: "Tenant id is required" }, 400);
@@ -1804,6 +1915,22 @@ async function handleErpNotice(payload: ErpNoticePayload) {
       recipientIds: [notice.recipient_user_id],
     });
   }
+  // Abrieron su cuenta sin confirmarla, u otro teléfono puede entrar con ella.
+  if (SHOP_ACCOUNT_NOTICE_TYPES.includes(notice.type ?? "")) {
+    const account = buildShopAccountPush(notice, new Date());
+    if (account == null || !notice.recipient_user_id) {
+      return jsonResponse({
+        message: "Ignored account notice that is not news",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, account, {
+      subject: "Shop account",
+      ids: { notice_id: notice.id },
+      recipientIds: [notice.recipient_user_id],
+      phonesOnly: true,
+    });
+  }
   // El taller contó la caja: suena en el teléfono de quien manda.
   if (notice.type === CASH_COUNTED_NOTICE_TYPE) {
     const counted = cashCountedNoticeIsNews(notice, new Date())
@@ -1866,6 +1993,7 @@ async function deliverStaffAlert(
       | "Day closed"
       | "Purchase"
       | "Phone handoff"
+      | "Shop account"
       | "Today handoff";
     ids: Record<string, string>;
     roles?: string[];

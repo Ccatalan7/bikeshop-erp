@@ -14,6 +14,11 @@ y ninguna se arregla sola.
 1. **Corregir una factura de compra revivía lo vendido.** Deshacerla topaba el
    stock en cero y volver a ingresarla lo sumaba entero. Cerrado en
    `20261218014500`: la resta se hace completa, y si queda bajo cero se ve.
+   Anular una recepción se negaba en vez de topar, y como un repuesto se vende el
+   mismo día, casi ninguna se podía anular. Desde `20261231203000` sale todo lo que
+   entró, de donde está hoy. Por eso la mercadería puede salir antes que la compra: con
+   una recepción vigente no vuelve a borrador
+   (`docs/inventory-accounting/purchase-receiving-credit-notes-standard.md`).
 2. **Se vende una marca y se anota otra.** Una ficha queda bajo cero y otra dice
    tener lo que ya salió. La suma de las dos está bien; cada una está mal.
 3. **Salió sin anotarse**: se usó en el taller, se perdió, se regaló.

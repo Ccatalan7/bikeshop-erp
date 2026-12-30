@@ -52,16 +52,10 @@ export async function tellWhoHeard(
 /** Lo que cabe de un mensaje del equipo: el dueño los dicta, y son largos. */
 export const TEAM_MESSAGE_LENGTH = 500;
 
-/** Lo que se usa para leer la transcripción de una nota de voz. */
-interface Transcripts {
-  from(table: "message_transcripts"): {
-    select(columns: string): {
-      eq(column: string, value: string): {
-        maybeSingle(): PromiseLike<{ data: unknown; error: unknown }>;
-      };
-    };
-  };
-}
+/** Lee la transcripción de una nota de voz: `state` y `text`. */
+export type ReadTranscript = (
+  messageId: string,
+) => PromiseLike<{ data: unknown; error: unknown }>;
 
 const heardEvery = 1500;
 
@@ -71,15 +65,14 @@ const heardEvery = 1500;
  * ponerla a sonar. `null` si no se pide, no se entendió o se demora.
  */
 export async function voiceNoteWords(
-  supabase: Transcripts,
+  read: ReadTranscript,
   messageId: string,
   wait: (ms: number) => Promise<unknown> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<string | null> {
   for (let waited = 0; waited <= 15_000; waited += heardEvery) {
     if (waited > 0) await wait(heardEvery);
-    const { data, error } = await supabase.from("message_transcripts")
-      .select("state, text").eq("message_id", messageId).maybeSingle();
+    const { data, error } = await read(messageId);
     if (error) return null;
     const heard = data as { state?: string; text?: string | null } | null;
     if (heard?.state === "done") return heard.text?.trim() || null;
@@ -88,6 +81,19 @@ export async function voiceNoteWords(
     if (heard == null && waited >= 4 * heardEvery) return null;
   }
   return null;
+}
+
+/**
+ * «Crown verde · ¿Quedó lista?»: el aviso dice de cuál se habla, como la lista
+ * de mensajes. A una nota de voz se le anota apenas sale, así que se vuelve a
+ * leer ([metadataNow]) después de oírla.
+ */
+export function withWhatItIsAbout(said: string, metadata: unknown): string {
+  const about = (metadata as { about?: { label?: unknown } } | null)?.about;
+  const label = typeof about?.label === "string"
+    ? about.label.replaceAll(/\s+/g, " ").trim().slice(0, 80)
+    : "";
+  return label ? `${label} · ${said}` : said;
 }
 
 export function isVoiceNote(record: {
@@ -122,6 +128,10 @@ export interface TeamMessagesPush {
 
 const chatRoute = "/chat?conversation=";
 
+/** Ese chat, en la bandeja del equipo aunque la app todavía no tenga la lista. */
+export const teamChatRoute = (conversationId: string) =>
+  `${chatRoute}${conversationId}&counterparty=internal`;
+
 /** Lo que esperaba, en un aviso. `null` si no viene completo. */
 export function buildTeamMessagesPush(
   record: TeamMessagesRecord | undefined,
@@ -140,7 +150,7 @@ export function buildTeamMessagesPush(
     messageIds: message_ids,
     title,
     body,
-    route,
+    route: teamChatRoute(tag),
     tag,
     // La app lo muestra y lo abre como cualquier mensaje de ese chat.
     data: {
@@ -152,8 +162,8 @@ export function buildTeamMessagesPush(
       title,
       body,
       type: "text",
-      route,
-      counterparty_type: "",
+      route: teamChatRoute(tag),
+      counterparty_type: "internal",
       click_action: "FLUTTER_NOTIFICATION_CLICK",
     },
   };

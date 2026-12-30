@@ -1,7 +1,16 @@
+import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_image_attachment.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_turn_engine.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_usage_repository.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
+import 'package:vinabike_erp/modules/crm/services/customer_service.dart';
+import 'package:vinabike_erp/modules/inventory/services/inventory_service.dart';
+import 'package:vinabike_erp/modules/purchases/services/purchase_service.dart';
+import 'package:vinabike_erp/modules/sales/services/sales_service.dart';
+import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/models/current_user_profile.dart';
 
 /// A coherent ERP profile for one user and one taller.
@@ -98,4 +107,47 @@ class SilentAIAssistantUsageRepository implements AIAssistantUsageRepository {
   @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async =>
       const <AIAssistantRunMeta>[];
+}
+
+/// Un motor que lleva imágenes y anota lo que le llega.
+class RecordingAiEngine extends AIAssistantService
+    implements AIAssistantImageTurnEngine {
+  final said = <String>[];
+
+  @override
+  Future<AIAssistantResponse> sendMessageWithImages(
+    String message, {
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    List<MechanicJob>? jobs,
+    bool jobsAreCurrentView = false,
+    bool visibleJobsSourceUnavailable = false,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  }) async {
+    said.add(message);
+    return const AIAssistantResponse(text: 'Respuesta.');
+  }
+
+  @override
+  Future<AIAssistantResponse> sendMessage(
+    String message, {
+    List<MechanicJob>? jobs,
+    CustomerService? customerService,
+    InventoryService? inventoryService,
+    BikeshopService? bikeshopService,
+    bool jobsAreCurrentView = false,
+    String? jobSummaryScopeLabel,
+    PurchaseService? purchaseService,
+    SalesService? salesService,
+    bool allowJobCacheFallback = true,
+    bool visibleJobsSourceUnavailable = false,
+    TaskService? taskService,
+    required AIAssistantTurnAuthority authority,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  }) async {
+    said.add(message);
+    return const AIAssistantResponse(text: 'Respuesta.');
+  }
 }

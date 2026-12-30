@@ -25,6 +25,22 @@ class AppActivity {
 
   Duration get idleFor => _now().difference(_lastInputAt);
 
+  DateTime? _lastBrowsedAt;
+
+  /// Una pestaña del navegador del ERP cargó una página. Lo que se aprieta
+  /// dentro de ella no siempre le llega a la app.
+  void noteBrowsing() => _lastBrowsedAt = _now();
+
+  /// Hace cuánto que nadie usa la app ni navega en ella. Una página que se
+  /// recarga sola cuenta como uso: sirve para no estorbar, no para saber si
+  /// hay una persona.
+  Duration get quietFor {
+    final browsed = _lastBrowsedAt;
+    final sinceBrowsing =
+        browsed == null ? idleFor : _now().difference(browsed);
+    return sinceBrowsing < idleFor ? sinceBrowsing : idleFor;
+  }
+
   /// Si alguien apretó o escribió algo desde que se abrió.
   bool get touched => _touched;
 

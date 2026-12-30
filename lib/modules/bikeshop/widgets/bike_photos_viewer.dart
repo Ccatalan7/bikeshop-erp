@@ -102,8 +102,53 @@ class _BikePhotosViewerState extends State<BikePhotosViewer> {
     }
   }
 
-  Future<Uint8List> _photo(BikePhotoSet set) =>
-      _photos['${set.id}/${_shot.file}'] ??= _gateway.photo(set.id, _shot);
+  Future<Uint8List> _photo(BikePhotoSet set, BikeShot shot) =>
+      _photos['${set.id}/${shot.file}'] ??= _gateway.photo(set.id, shot);
+
+  /// Las que no se pudieron bajar: «Reintentar» las pide todas de nuevo.
+  final _failed = <String>{};
+
+  /// En grande dice qué pasó; en chico basta con la seña.
+  Widget _drawn(BikePhotoSet set, BikeShot shot, {bool small = false}) =>
+      FutureBuilder<Uint8List>(
+        future: _photo(set, shot),
+        builder: (context, answer) {
+          if (answer.hasData) {
+            return Image.memory(answer.data!,
+                fit: small ? BoxFit.cover : BoxFit.contain);
+          }
+          if (!answer.hasError) return const _Waiting();
+          _failed.add('${set.id}/${shot.file}');
+          if (small) {
+            return Icon(Icons.image_not_supported_outlined,
+                color: Theme.of(context).colorScheme.onSurfaceVariant);
+          }
+          return _Missing(
+            onRetry: () => setState(() {
+              _photos.removeWhere((key, _) => _failed.contains(key));
+              _failed.clear();
+            }),
+          );
+        },
+      );
+
+  /// Las otras fotos de esa vez, todas a la vista: tocar una la deja en grande
+  /// (dueño, 2026-12-29: «que en la parte derecha aparezcan las 3 fotos»).
+  Widget _others(BikePhotoSet set) => Row(children: [
+        for (final (index, shot) in set.shots.indexed) ...[
+          if (index > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _Thumb(
+              key: ValueKey('bike-photo-${shot.file}'),
+              label: shot.short,
+              name: shot.label,
+              selected: shot == _shot,
+              onTap: () => setState(() => _shot = shot),
+              child: _drawn(set, shot, small: true),
+            ),
+          ),
+        ],
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -131,14 +176,11 @@ class _BikePhotosViewerState extends State<BikePhotosViewer> {
             key: ValueKey('${set.id}/${_shot.file}'),
             label: 'Foto original · ${jobPartShortDay(set.at, now: now)}',
             semanticLabel: 'Foto original, ${_shot.label.toLowerCase()}',
-            shot: set.shots.length < 2
-                ? null
-                : _choices<BikeShot>(
-                    name: 'Foto',
-                    value: _shot,
-                    options: {for (final shot in set.shots) shot: shot.short},
-                    onChanged: (shot) => setState(() => _shot = shot),
-                  ),
+            // Una sola: se dice, porque el cambio y la manilla se leen de cerca.
+            count: set.shots.length < 2
+                ? '${set.shots.length} de ${BikeShot.values.length} fotos'
+                : null,
+            others: set.shots.length < 2 ? null : _others(set),
             day: _sets.length < 2
                 ? null
                 : _choices<int>(
@@ -155,20 +197,7 @@ class _BikePhotosViewerState extends State<BikePhotosViewer> {
                       }
                     }),
                   ),
-            child: FutureBuilder<Uint8List>(
-              future: _photo(set),
-              builder: (context, answer) {
-                if (answer.hasData) {
-                  return Image.memory(answer.data!, fit: BoxFit.contain);
-                }
-                if (!answer.hasError) return const _Waiting();
-                return _Missing(
-                  onRetry: () => setState(() {
-                    _photos.remove('${set.id}/${_shot.file}');
-                  }),
-                );
-              },
-            ),
+            child: _drawn(set, _shot),
           );
     return ColoredBox(
       color: scheme.surface,
@@ -256,7 +285,8 @@ class _Pane extends StatelessWidget {
     required this.label,
     required this.semanticLabel,
     required this.child,
-    this.shot,
+    this.count,
+    this.others,
     this.day,
   });
 
@@ -264,8 +294,9 @@ class _Pane extends StatelessWidget {
   final String semanticLabel;
   final Widget child;
 
-  /// Cuál de sus fotos, y de qué vez.
-  final Widget? shot;
+  /// Cuántas se sacaron, las demás y de qué vez.
+  final String? count;
+  final Widget? others;
   final Widget? day;
 
   @override
@@ -290,7 +321,15 @@ class _Pane extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (shot case final shot?) shot,
+                if (count case final count?)
+                  Text(
+                    count,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -315,7 +354,86 @@ class _Pane extends StatelessWidget {
             ),
           ),
         ),
+        if (others case final others?)
+          LayoutBuilder(
+            builder: (context, box) => SizedBox(
+              // Lo justo para reconocerlas, sin quitarle el lugar a la grande.
+              height: (box.maxWidth * .24).clamp(92.0, 190.0),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: others,
+              ),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// Una foto chica con su nombre encima.
+class _Thumb extends StatelessWidget {
+  const _Thumb({
+    super.key,
+    required this.label,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected ? scheme.onSurface : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(fit: StackFit.expand, children: [
+            IgnorePointer(child: child),
+            Align(
+              alignment: Alignment.bottomLeft,
+              child: Container(
+                margin: const EdgeInsets.all(6),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

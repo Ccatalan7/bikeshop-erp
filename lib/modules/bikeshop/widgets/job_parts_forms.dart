@@ -323,6 +323,9 @@ class _JobPartsElsewhereState extends State<JobPartsElsewhere> {
   }
 }
 
+/// Busca en el catálogo lo que falta.
+typedef JobPartsSearch = Future<List<SupplierBoxProduct>> Function(String text);
+
 /// Cuál falta: algo que ya lleva el trabajo o, si no, del catálogo. Lo que no está
 /// en el catálogo se anota con sus palabras.
 class JobPartsNote extends StatefulWidget {
@@ -335,6 +338,9 @@ class JobPartsNote extends StatefulWidget {
     this.job,
     this.changeLabel = 'Cambiar estado',
     this.onChangeStatus,
+    this.initialText = '',
+    this.initialQuantity = 1,
+    this.actionLabel = 'Falta',
     this.onSearch,
     this.onSave,
   });
@@ -342,6 +348,13 @@ class JobPartsNote extends StatefulWidget {
   final String jobId;
   final String? jobBikeId;
   final JobParts? job;
+
+  /// Lo que ya se dijo en otra parte: parte buscando eso.
+  final String initialText;
+  final int initialQuantity;
+
+  /// Lo que dice el botón de cada fila.
+  final String actionLabel;
   final bool touch;
   final Future<void> Function() onNoted;
 
@@ -350,7 +363,7 @@ class JobPartsNote extends StatefulWidget {
   final String changeLabel;
 
   /// Costuras de prueba.
-  final Future<List<SupplierBoxProduct>> Function(String text)? onSearch;
+  final JobPartsSearch? onSearch;
   final Future<void> Function(String name, String? productId, double quantity)?
       onSave;
 
@@ -361,17 +374,24 @@ class JobPartsNote extends StatefulWidget {
 class _JobPartsNoteState extends State<JobPartsNote> {
   static const Duration _pause = Duration(milliseconds: 280);
 
-  final TextEditingController _text = TextEditingController();
+  late final TextEditingController _text =
+      TextEditingController(text: widget.initialText);
   Timer? _waiting;
   int _asking = 0;
   List<SupplierBoxProduct>? _found;
-  int _quantity = 1;
+  late int _quantity = widget.initialQuantity;
 
   /// El que se está guardando.
   String? _saving;
   bool _failed = false;
 
   String get _query => _text.text.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
 
   @override
   void dispose() {
@@ -381,9 +401,18 @@ class _JobPartsNoteState extends State<JobPartsNote> {
   }
 
   void _typed(String _) {
+    _look();
+    setState(() {});
+  }
+
+  /// Busca lo escrito al parar de escribir.
+  void _look() {
     _waiting?.cancel();
     final asking = ++_asking;
-    if (_query.length < 2) return setState(() => _found = null);
+    if (_query.length < 2) {
+      _found = null;
+      return;
+    }
     _waiting = Timer(_pause, () async {
       var found = const <SupplierBoxProduct>[];
       try {
@@ -395,7 +424,6 @@ class _JobPartsNoteState extends State<JobPartsNote> {
       }
       if (mounted && asking == _asking) setState(() => _found = found);
     });
-    setState(() {});
   }
 
   Future<void> _save(String name, String? productId, double quantity) async {
@@ -496,6 +524,7 @@ class _JobPartsNoteState extends State<JobPartsNote> {
                 name: product.name,
                 imageUrl: product.imageUrl,
                 detail: _inStock(product.stock),
+                action: widget.actionLabel,
                 busy: _saving == product.id,
                 enabled: _saving == null,
                 touch: widget.touch,
@@ -506,6 +535,7 @@ class _JobPartsNoteState extends State<JobPartsNote> {
               key: const ValueKey('job-part-choice-words'),
               name: _query,
               detail: 'No está en el catálogo',
+              action: widget.actionLabel,
               icon: Icons.edit_outlined,
               busy: _saving == _query,
               enabled: _saving == null,
@@ -522,6 +552,7 @@ class _JobPartsNoteState extends State<JobPartsNote> {
               imageUrl: line.imageUrl,
               // El número que no calza: por eso hay que decirlo.
               detail: _inStock(line.stock),
+              action: widget.actionLabel,
               busy: _saving == line.productId,
               enabled: _saving == null,
               touch: widget.touch,
@@ -582,6 +613,7 @@ class _Choice extends StatelessWidget {
     super.key,
     required this.name,
     required this.detail,
+    required this.action,
     required this.busy,
     required this.enabled,
     required this.touch,
@@ -592,6 +624,7 @@ class _Choice extends StatelessWidget {
 
   final String name;
   final String detail;
+  final String action;
   final String? imageUrl;
   final IconData? icon;
   final bool busy;
@@ -651,8 +684,8 @@ class _Choice extends StatelessWidget {
                     ),
                   )
                 : StockQuietButton(
-                    label: 'Falta',
-                    semanticLabel: 'Falta ${stockProductName(name)}',
+                    label: action,
+                    semanticLabel: '$action ${stockProductName(name)}',
                     touch: touch,
                     onPressed: enabled ? onPressed : null,
                   ),

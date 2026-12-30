@@ -11,9 +11,12 @@ import '../../inventory/models/stock_count.dart' show StockCountGroup;
 import '../../purchases/models/ali_sale.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import '../../tasks/models/today_handoff.dart';
+import 'agent_today_return.dart';
 import 'agent_today_weight.dart';
+import 'today_claude.dart';
 import 'week_review.dart';
 
+export 'agent_today_return.dart';
 export 'agent_today_weight.dart';
 
 // «Hoy» (`agent_today_v1`, 20261216150000): lo que toca hacer en el taller,
@@ -1122,7 +1125,11 @@ class AgentTodayItem {
     this.same = const [],
     this.thing,
     this.assignee,
+    this.ways = const [],
+    this.wait,
+    this.returned,
     this.leftBy,
+    this.claude,
   });
 
   /// La identidad de la cosa en la base. Un mensaje más del mismo cliente es
@@ -1232,8 +1239,19 @@ class AgentTodayItem {
   /// Quién la tiene durante este turno, o el responsable de una tarea.
   final TodayHolder? assignee;
 
+  /// Qué puede esperar para volver sola, lo más probable primero. Vacío mientras
+  /// esté apagado.
+  final List<AgentTodayWait> ways;
+
+  /// Qué espera ahora, y qué pasó para que volviera.
+  final AgentTodayWait? wait;
+  final AgentTodayReturned? returned;
+
   /// De quién quedó: terminó su turno sin alcanzar a hacerla.
   final TodayHolder? leftBy;
+
+  /// Lo que Claude tiene de ella, y en qué va.
+  final TodayClaudeWork? claude;
 
   /// La llave de ésta y las de las que lleva dentro: lo que se decide de una
   /// vale para todas.
@@ -1245,7 +1263,11 @@ class AgentTodayItem {
   }
 
   /// [byWeight]: la base ya decidió la parte de cada una.
-  static AgentTodayItem? fromMap(Object? raw, {bool byWeight = false}) {
+  static AgentTodayItem? fromMap(
+    Object? raw, {
+    bool byWeight = false,
+    Map<String, TodayClaudeWork>? claude,
+  }) {
     if (raw is! Map) return null;
     final key = _text(raw['key']);
     final kind = AgentTodayKind.fromCode(raw['kind']);
@@ -1329,7 +1351,11 @@ class AgentTodayItem {
       ],
       thing: TodayThing.fromMap(raw['thing']),
       assignee: TodayHolder.fromMap(raw['assignee']),
+      ways: AgentTodayWait.listFrom(raw['ways']),
+      wait: AgentTodayWait.fromMap(raw['wait']),
+      returned: AgentTodayReturned.fromMap(raw['returned']),
       leftBy: TodayHolder.fromMap(raw['left']),
+      claude: claude?[key],
     );
   }
 }
@@ -1561,14 +1587,19 @@ class AgentTodayClosing {
         ],
       );
 
-  static AgentTodayClosing? fromMap(Object? raw, List<AgentTodayItem> items) {
+  static AgentTodayClosing? fromMap(
+    Object? raw,
+    List<AgentTodayItem> items, {
+    Map<String, TodayClaudeWork>? claude,
+  }) {
     if (raw is! Map) return null;
     final closes = _instant(raw['closes_at']);
     if (closes == null) return null;
     final rows = {
       if (raw['extras'] case final List extras)
         for (final extra in extras)
-          if (AgentTodayItem.fromMap(extra) case final item?) item.key: item,
+          if (AgentTodayItem.fromMap(extra, claude: claude) case final item?)
+            item.key: item,
       for (final item in items) item.key: item,
     };
     List<AgentTodayItem> read(String key) => [
@@ -1654,9 +1685,11 @@ class AgentToday {
     this.items = const [],
     this.statement,
     this.later = 0,
+    this.returns,
     this.done = const [],
     this.events = const [],
     this.team,
+    this.hasClaude = false,
   });
 
   /// El día del taller, sin hora.
@@ -1690,11 +1723,18 @@ class AgentToday {
 
   /// Cuántas dejó el equipo para después.
   final int later;
+
+  /// Las que se dejaron y vuelven solas, con lo que espera cada una. Nulo
+  /// mientras esté apagado: ahí sólo se cuentan.
+  final List<AgentTodayItem>? returns;
   final List<AgentTodayDone> done;
   final List<AgentTodayEvent> events;
 
   /// Quién está y quién sigue. Nulo mientras repartir esté apagado.
   final TodayTeam? team;
+
+  /// Se le puede pasar algo a Claude.
+  final bool hasClaude;
 
   List<AgentTodayItem> of(AgentTodayGroup group) => [
         for (final item in items)
@@ -1723,7 +1763,7 @@ class AgentToday {
   /// Todo lo que se puede abrir: también lo que sólo trae el cierre y lo que
   /// espera la cartola.
   Iterable<AgentTodayItem> get everything =>
-      [..._visibleItems, ...?statement?.items];
+      [..._visibleItems, ...?statement?.items, ...?returns];
 
   /// ¿Lo va a contestar la cartola? No se deja para después: ya espera.
   bool waitsStatement(String key) =>
@@ -1771,6 +1811,9 @@ class AgentToday {
           if (card.group == group) card
       ];
 
+  /// Las que esperan, cada trabajo una sola vez.
+  List<AgentTodayCard> get returnCards => cardsFor(returns ?? const []);
+
   static bool _counts(AgentTodayGroup? group) =>
       group == AgentTodayGroup.first ||
       group == AgentTodayGroup.pickup ||
@@ -1810,9 +1853,16 @@ class AgentToday {
         ],
         statement: statement?.without(key),
         later: later,
+        returns: returns == null
+            ? null
+            : [
+                for (final item in returns!)
+                  if (item.key != key) item,
+              ],
         done: done,
         events: events,
         team: team,
+        hasClaude: hasClaude,
       );
 
   /// Sólo se adelanta el contador tras recibir el comprobante. Esperar una
@@ -1848,8 +1898,11 @@ class AgentToday {
               if (parse(entry) case final T parsed) parsed,
         ];
     final byWeight = raw['by_weight'] == true;
-    final items = list(raw['items'],
-        (item) => AgentTodayItem.fromMap(item, byWeight: byWeight));
+    final claude = TodayClaudeWork.byKey(raw['taken']);
+    final items = list(
+        raw['items'],
+        (item) =>
+            AgentTodayItem.fromMap(item, byWeight: byWeight, claude: claude));
     return AgentToday(
       day: day,
       readAt: readAt,
@@ -1863,12 +1916,17 @@ class AgentToday {
           rhythm is Map ? _number(rhythm['quiet_until'])?.toInt() : null,
       busiest: rhythm is Map ? _number(rhythm['busiest'])?.toInt() : null,
       items: items,
-      closing: AgentTodayClosing.fromMap(raw['closing'], items),
+      closing: AgentTodayClosing.fromMap(raw['closing'], items, claude: claude),
       statement: AgentTodayStatementWait.fromMap(raw['waiting']),
       later: _number(raw['later'])?.toInt() ?? 0,
+      returns: raw['returns'] is List
+          ? list(raw['returns'],
+              (item) => AgentTodayItem.fromMap(item, byWeight: byWeight))
+          : null,
       done: list(raw['done'], AgentTodayDone.fromMap),
       events: list(raw['claude'], AgentTodayEvent.fromMap),
       team: TodayTeam.fromMap(raw['team']),
+      hasClaude: claude != null,
     );
   }
 }

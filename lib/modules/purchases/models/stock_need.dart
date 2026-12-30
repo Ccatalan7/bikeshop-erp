@@ -136,6 +136,34 @@ class StockAsk {
   }
 }
 
+/// Un pedido que ya pasó en una semana lo más que ese proveedor ha demorado: dejó
+/// de contar como que viene (`needs[].late`, 20261231193000).
+@immutable
+class StockLateOrder {
+  const StockLateOrder({
+    required this.id,
+    required this.units,
+    this.supplier,
+    this.askedOn,
+  });
+
+  /// El de un pedido o, si se le pidió por mensaje, el de ese [StockAsk].
+  final String id;
+  final double units;
+  final String? supplier;
+  final DateTime? askedOn;
+
+  static StockLateOrder? fromMap(Object? raw) {
+    if (raw is! Map || raw['order_id'] == null) return null;
+    return StockLateOrder(
+      id: raw['order_id'].toString(),
+      units: _double(raw['units']) ?? 0,
+      supplier: raw['supplier'] == null ? null : _oneLine(raw['supplier']),
+      askedOn: DateTime.tryParse(raw['asked_on']?.toString() ?? ''),
+    );
+  }
+}
+
 /// Una necesidad de stock: las fichas que sirven para lo mismo, sin mirar marca
 /// ni proveedor (dueño, 2026-12-16: «el concepto detrás es si tenemos ejes
 /// perforados… más allá de qué proveedor se compra»). Todo lo calcula la base
@@ -169,6 +197,7 @@ class StockNeed {
     this.buy,
     this.products = const [],
     this.asks = const [],
+    this.late = const [],
   });
 
   final String key;
@@ -222,7 +251,13 @@ class StockNeed {
   /// Lo pedido por mensaje que todavía no aparece en otra parte.
   final List<StockAsk> asks;
 
+  /// Lo que ya debía haber llegado. No está en [coming].
+  final List<StockLateOrder> late;
+
   double get incoming => onSite + coming;
+
+  /// Falta y no va solo en el pedido de su proveedor ([StockNeedBuy.held]).
+  bool get held => buy?.held ?? false;
 
   /// Se propone sola cuando hace falta. Un insumo, sólo si se usa seguido.
   bool get restocks =>
@@ -281,6 +316,7 @@ class StockNeed {
         buy: buy,
         products: products,
         asks: asks,
+        late: late,
       );
 
   static StockNeed? fromMap(Object? raw) {
@@ -322,6 +358,11 @@ class StockNeed {
         if (raw['asks'] case final List list)
           for (final entry in list)
             if (StockAsk.fromMap(entry) case final ask?) ask,
+      ],
+      late: [
+        if (raw['late'] case final List list)
+          for (final entry in list)
+            if (StockLateOrder.fromMap(entry) case final order?) order,
       ],
     );
   }
@@ -381,6 +422,51 @@ enum StockNeedState {
       );
 }
 
+/// De dónde sale un precio más nuevo que el de la última compra.
+enum StockCostFrom {
+  /// El archivo que el proveedor manda todos los días.
+  file('file'),
+
+  /// Lo que mostró su tienda con la cuenta del taller.
+  store('store'),
+
+  /// Lo que cotizó por su chat.
+  quote('quote');
+
+  const StockCostFrom(this.code);
+
+  final String code;
+}
+
+/// Lo que ese proveedor cobra ahora, cuando se sabe algo más nuevo que la última
+/// compra (`stock_costs_internal`, 20261231193000).
+@immutable
+class StockCostToday {
+  const StockCostToday({required this.from, this.on, this.before});
+
+  final StockCostFrom from;
+  final DateTime? on;
+
+  /// Lo que se pagó por cada una la última vez.
+  final double? before;
+
+  static StockCostToday? fromMap(Map raw) {
+    for (final from in StockCostFrom.values) {
+      if (from.code != raw['cost_from']) continue;
+      return StockCostToday(
+        from: from,
+        on: DateTime.tryParse(raw['cost_on']?.toString() ?? ''),
+        before: _double(raw['paid']),
+      );
+    }
+    return null;
+  }
+}
+
+/// Un precio de hace más de un año, o sin fecha, no dice cuánto sale hoy.
+bool stockCostIsFresh(DateTime? on, {required DateTime now}) =>
+    on != null && now.difference(on).inDays <= 365;
+
 /// Lo que se propone comprar para esa necesidad y a quién.
 @immutable
 class StockNeedBuy {
@@ -398,6 +484,9 @@ class StockNeedBuy {
     this.ali,
     this.other,
     this.contents = 1,
+    this.today,
+    this.gone = false,
+    this.late = false,
   });
 
   final String productId;
@@ -406,12 +495,28 @@ class StockNeedBuy {
   final String name;
   final String? sku;
 
-  /// Por unidad y neto: el de la última factura, o el de hoy si se conoce.
+  /// Por unidad y neto: el más nuevo que se le conoce a ese proveedor o, si no
+  /// se conoce ninguno, el de la ficha.
   final double cost;
   final double price;
   final DateTime? boughtOn;
   final String? supplierId;
   final String? supplier;
+
+  /// De dónde sale [cost] cuando no es el de la última compra.
+  final StockCostToday? today;
+
+  /// Su archivo dice que hoy no le queda.
+  final bool gone;
+
+  /// Ya lo debe de un pedido atrasado.
+  final bool late;
+
+  /// Falta igual, pero no va solo en su pedido: eso lo decide una persona.
+  bool get held => gone || late;
+
+  /// De cuándo es [cost]. Nulo si nunca se le ha comprado: es el de la ficha.
+  DateTime? get costOn => today?.on ?? boughtOn;
 
   /// Lo que AliExpress cobra hoy por lo mismo.
   final AliOffer? ali;
@@ -424,9 +529,19 @@ class StockNeedBuy {
   final int contents;
 
   /// Lo que costó cada una la última vez, con todo. Con el precio de hoy en
-  /// [cost], lo pagado queda en la oferta.
-  double? get paidBefore =>
-      ali != null ? ali!.paid : (boughtOn != null && cost > 0 ? cost : null);
+  /// [cost], lo pagado queda aparte.
+  double? get paidBefore => switch ((ali, today)) {
+        (final ali?, _) => ali.paid,
+        (_, final today?) => today.before,
+        _ => boughtOn != null && cost > 0 ? cost : null,
+      };
+
+  /// Cuánto subió cada una desde la última compra: `0.14` es 14 % más. De
+  /// AliExpress depende de cuántas se lleven ([AliOffer.changeFor]).
+  double? get change => switch (today?.before) {
+        final before? when before > 0 && cost > 0 => cost / before - 1,
+        _ => null,
+      };
 
   /// Lo que cuesta traer esas unidades. Cero si no se sabe. De un juego se
   /// paga entero, también con el precio de la última compra.
@@ -449,6 +564,9 @@ class StockNeedBuy {
       ali: AliOffer.fromMap(raw['ali']),
       other: _other(raw['ali']),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
+      today: StockCostToday.fromMap(raw),
+      gone: raw['gone'] == true,
+      late: raw['late'] == true,
     );
   }
 }
@@ -473,6 +591,8 @@ class StockNeedProduct {
     this.ali,
     this.other,
     this.contents = 1,
+    this.today,
+    this.gone = false,
     this.brandId,
     this.brand,
     this.brandLogo,
@@ -503,6 +623,11 @@ class StockNeedProduct {
   final AliOffer? ali;
   final AliOtherListing? other;
 
+  /// Como en [StockNeedBuy].
+  final StockCostToday? today;
+  final bool gone;
+  DateTime? get costOn => today?.on ?? boughtOn;
+
   /// Para pedir éste en vez del que se propone. Sin proveedor no se puede.
   StockNeedBuy? get asBuy => supplierId == null
       ? null
@@ -518,6 +643,8 @@ class StockNeedProduct {
           ali: ali,
           other: other,
           contents: contents,
+          today: today,
+          gone: gone,
         );
 
   static StockNeedProduct? fromMap(Object? raw) {
@@ -536,6 +663,8 @@ class StockNeedProduct {
       ali: AliOffer.fromMap(raw['ali']),
       other: _other(raw['ali']),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
+      today: StockCostToday.fromMap(raw),
+      gone: raw['gone'] == true,
       brandId: raw['brand_id']?.toString(),
       brand: raw['brand'] == null ? null : _oneLine(raw['brand']),
       brandLogo: raw['brand_logo']?.toString(),
@@ -581,9 +710,8 @@ Map<String, double> stockSavings(
           (product.brandId != picked.brandId ||
               (product.grade!.own && grade.own)) &&
           buy.cost - product.cost >= least &&
-          (product.ali?.buyable ??
-              (product.boughtOn != null &&
-                  now.difference(product.boughtOn!).inDays <= 365)))
+          !product.gone &&
+          (product.ali?.buyable ?? stockCostIsFresh(product.costOn, now: now)))
         product.id: buy.cost - product.cost,
   };
 }

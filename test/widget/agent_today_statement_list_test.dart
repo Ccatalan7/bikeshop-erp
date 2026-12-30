@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/accounting/models/cash_ahead_copy.dart';
+import 'package:vinabike_erp/modules/accounting/services/bill_sheet_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_bill.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_sheet_view.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 import 'package:vinabike_erp/shared/services/new_screens.dart';
@@ -10,6 +12,7 @@ import 'package:vinabike_erp/shared/utils/shop_time.dart';
 
 import '../support/agent_today_bar.dart';
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_bill_sheet_service.dart';
 import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 import '../support/today_jobs_fixture.dart' show todayAt;
@@ -85,7 +88,9 @@ void main() {
         ],
       );
     bar = AgentTodayBar(service);
+    BillSheetService.shared = FakeBillSheetService();
   });
+  tearDown(() => BillSheetService.shared = BillSheetService());
 
   final line = find.byKey(const ValueKey('agent-today-statement'));
   Finder inLine(String text) =>
@@ -153,8 +158,10 @@ void main() {
         await bar.pump(tester, size: const Size(412, 3000));
         await open(tester);
         await bar.tap(tester, row('planned:1'));
-        expect(
-            bar.workspaces.opened, ['/accounting/available?bill=planned%3A1']);
+        expect(find.byType(AgentTodayBill), findsOneWidget);
+        expect(find.text('Ya se pagó'), findsOneWidget);
+        expect(find.text('Ya no está pendiente'), findsNothing);
+        expect(bar.workspaces.opened, isEmpty);
       });
 
       testWidgets('su ficha no lo da por resuelto, y sacarlo se deshace',

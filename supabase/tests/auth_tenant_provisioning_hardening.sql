@@ -1026,7 +1026,17 @@ select ok(
         -- caracteres propia de ese aparato, guardada como huella, y deja de
         -- valer si su dueño pierde el acceso.
         'public.finance_widget_read_v1(text)'::regprocedure,
-        'public.finance_widget_unlink_v1(text)'::regprocedure
+        'public.finance_widget_unlink_v1(text)'::regprocedure,
+        -- El computador del taller (20261231090000), revisado el 2026-12-30: se
+        -- usa antes de que alguien entre. Todas piden el secreto de ese equipo,
+        -- guardado como huella, y no contestan con el interruptor apagado.
+        'public.shop_computer_v1(uuid,text)'::regprocedure,
+        'public.shop_computer_close_v1(uuid,text)'::regprocedure,
+        'public.shop_computer_out_v1(uuid,text,uuid)'::regprocedure,
+        'public.shop_computer_email_v1(uuid,text,uuid)'::regprocedure,
+        'public.shop_sign_in_ask_v1(uuid,text,uuid,text,text)'::regprocedure,
+        'public.shop_sign_in_state_v1(uuid,text,uuid)'::regprocedure,
+        'public.shop_clock_v1(uuid,text,uuid,text)'::regprocedure
       )
   ),
   'anonymous SECURITY DEFINER execution is limited to the explicit public allowlist'
@@ -1366,6 +1376,9 @@ select ok(
         lower(pg_get_functiondef(routine.oid)) like '%request.jwt%'
         or lower(pg_get_functiondef(routine.oid)) like '%auth.jwt()%'
       )
+      -- Quién es sale de auth.uid(); del pase lee qué sesión es y si se entró con
+      -- clave hace un rato, que no están en otra parte (revisada el 2026-12-30).
+      and routine.oid <> 'public.shop_computer_entered_v1(uuid,text,text,uuid)'::regprocedure
   ),
   'authenticated SECURITY DEFINER routines do not authorize from JWT payload claims'
 );

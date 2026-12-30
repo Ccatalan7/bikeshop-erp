@@ -6,11 +6,14 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../services/form_drafts/document_draft_store.dart';
 import '../services/network/operation_identity.dart';
+import '../services/unsaved_work.dart';
 
 import '../models/product.dart';
 import '../models/payment_method.dart' as pm;
 import '../models/tax_treatment.dart';
+import '../guides/app_guide.dart';
 import '../services/inventory_service.dart';
 import '../services/number_generation_service.dart';
 import '../services/payment_method_service.dart';
@@ -25,10 +28,10 @@ import 'save_failure_feedback.dart';
 // ─── Cart item model ─────────────────────────────────────────────────
 class _CartItem {
   final Product product;
-  int quantity = 1;
+  int quantity;
   double unitPrice;
 
-  _CartItem({required this.product, double? unitPrice})
+  _CartItem({required this.product, double? unitPrice, this.quantity = 1})
       : unitPrice = unitPrice ?? product.price;
 
   double get lineTotal => quantity * unitPrice;
@@ -41,6 +44,11 @@ enum _QuickSaleStep { cart, payment, confirmation }
 
 class QuickSalePanel extends StatefulWidget {
   const QuickSalePanel({super.key});
+
+  static int _charging = 0;
+
+  /// Se está cobrando una: la cuenta del computador no cambia a la mitad.
+  static bool get isCharging => _charging > 0;
 
   @override
   State<QuickSalePanel> createState() => _QuickSalePanelState();
@@ -74,6 +82,20 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   bool _isProcessing = false;
   String _paymentIdempotencyKey = const Uuid().v4();
 
+  /// La venta a medias queda en el equipo, a nombre de quien la arma: vuelve al abrir
+  /// otra vez el panel, si la app se cerró, o cuando esa persona entra de nuevo al
+  /// computador del taller.
+  late final _unfinished = DocumentDraftKeeper(
+    draftKey: 'venta:rapida',
+    capture: _capture,
+  );
+
+  /// Con qué se iba a pagar la venta que volvió, mientras no se elija otra cosa.
+  String? _methodLeft;
+
+  /// Más vieja que esto ya no es la venta de nadie.
+  static const _staleAfter = Duration(hours: 12);
+
   // Confirmation state
   String? _invoiceNumber;
   double _totalPaid = 0;
@@ -99,11 +121,70 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   void initState() {
     super.initState();
     StableOperationKeys.hold(_paymentIdempotencyKey);
+    UnsavedWork.watch(this, () => _isProcessing || _capture() != null,
+        lostAs: () => null);
     // Ensure payment methods are loaded — required for the payment step
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<PaymentMethodService>().loadPaymentMethods();
+      if (!mounted) return;
+      context.read<PaymentMethodService>().loadPaymentMethods();
+      unawaited(_bringBack());
+    });
+  }
+
+  Map<String, Object?>? _capture() =>
+      _cart.isEmpty || _step == _QuickSaleStep.confirmation
+          ? null
+          : {
+              'lines': [
+                for (final item in _cart)
+                  {
+                    'product': item.product.toJson(),
+                    'quantity': item.quantity,
+                    'price': item.unitPrice,
+                  },
+              ],
+              'paying': _step == _QuickSaleStep.payment,
+              'method': _selectedPaymentMethod?.id ?? _methodLeft,
+              'tax': _taxTreatment.name,
+              'received': _amountController.text,
+              // El mismo cobro: si alcanzó a salir, no se repite.
+              'key': _paymentIdempotencyKey,
+            };
+
+  Future<void> _bringBack() async {
+    final draft = await _unfinished.read();
+    if (!mounted) return;
+    if (draft != null &&
+        _cart.isEmpty &&
+        DateTime.now().difference(draft.savedAt) < _staleAfter) {
+      try {
+        _restore(draft.data);
+      } catch (error) {
+        debugPrint('La venta a medias no se pudo leer: ${error.runtimeType}');
       }
+    }
+    _unfinished.start();
+  }
+
+  void _restore(Map<String, Object?> data) {
+    final lines = [
+      for (final line in data['lines'] as List)
+        _CartItem(
+          product: Product.fromJson(
+              Map<String, dynamic>.from((line as Map)['product'] as Map)),
+          quantity: (line['quantity'] as num).toInt(),
+          unitPrice: (line['price'] as num).toDouble(),
+        ),
+    ];
+    setState(() {
+      _cart.addAll(lines);
+      _taxTreatment = TaxTreatment.values.byName(data['tax'] as String);
+      _amountController.text = data['received'] as String? ?? '';
+      _methodLeft = data['method'] as String?;
+      StableOperationKeys.release(_paymentIdempotencyKey);
+      _paymentIdempotencyKey = data['key'] as String;
+      StableOperationKeys.hold(_paymentIdempotencyKey);
+      if (data['paying'] == true) _step = _QuickSaleStep.payment;
     });
   }
 
@@ -117,6 +198,8 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
 
   @override
   void dispose() {
+    _unfinished.stop();
+    UnsavedWork.release(this);
     StableOperationKeys.release(_paymentIdempotencyKey);
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -485,6 +568,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     }
 
     setState(() => _isProcessing = true);
+    QuickSalePanel._charging++;
 
     try {
       final tenantId = await tenantService.getTenantId();
@@ -529,6 +613,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
           ],
           customerName: 'Cliente Mostrador',
         );
+        unawaited(_unfinished.clear());
         if (mounted) {
           setState(() {
             _invoiceNumber = saved.invoiceNumber;
@@ -598,6 +683,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         date: DateTime.now(),
       );
       await salesService.registerPayment(payment);
+      unawaited(_unfinished.clear());
 
       if (mounted) {
         setState(() {
@@ -614,6 +700,8 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         setState(() => _isProcessing = false);
         showSaveFailure(context, e, failed: 'No se pudo cobrar');
       }
+    } finally {
+      QuickSalePanel._charging--;
     }
   }
 
@@ -623,6 +711,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       _searchController.clear();
       _searchResults = [];
       _selectedPaymentMethod = null;
+      _methodLeft = null;
       _taxTreatment = TaxTreatment.noTax; // reset to default for next sale
       _amountController.clear();
       _invoiceNumber = null;
@@ -632,6 +721,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       _renewPaymentKey();
       _step = _QuickSaleStep.cart;
     });
+    _unfinished.start();
     _searchFocusNode.requestFocus();
   }
 
@@ -763,6 +853,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
             isDark: isDark,
           ),
           const Spacer(),
+          const AppGuideButton(AppGuide.counter, compact: true),
           // View mode toggle
           _ActionToggle(
             icon: _cardView ? Icons.view_list_rounded : Icons.grid_view_rounded,
@@ -1855,7 +1946,9 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     if (_selectedPaymentMethod == null && methods.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _selectedPaymentMethod == null) {
-          setState(() => _selectedPaymentMethod = methods.first);
+          setState(() => _selectedPaymentMethod =
+              methods.where((m) => m.id == _methodLeft).firstOrNull ??
+                  methods.first);
         }
       });
     }

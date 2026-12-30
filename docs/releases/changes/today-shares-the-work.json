@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "id": "today-shares-the-work",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "«Hoy» reparte el trabajo entre el equipo",
+  "summary": "Cada pendiente se le pasa a alguien en su misma fila, a una persona o a Claude, y se ve quién tiene qué. Antes había una sola lista para todos.",
+  "items": [
+    "Se toca el círculo de una fila y se elige a quién. Al irse, «Pasar pendientes» reparte lo que queda; «Agrega o asigna algo» entiende una frase.",
+    "A quien la tiene se le pregunta ahí mismo y contesta en su celular. Lo que se deja para después vuelve solo cuando pasa lo que se esperaba.",
+    "Cuentas, sueldos, transferencias y chats se resuelven sin salir de la lista, y un pago recién anotado se puede deshacer."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_bill.dart",
+      "sha256": "997d6a70b1ce499a8231660f5688ebba935f47f3c3e131ca9a405c4f6cfce64b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_wages.dart",
+      "sha256": "1018c76fac7f9fe0c5357e27dfb0bb33e982845885f2677c33ff04becef838b2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_reply.dart",
+      "sha256": "8119a7e685a9f23358dce108b4ca0bcee08fd6e8775e58216b8d99c4061f93d4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_transfer.dart",
+      "sha256": "96825e8bc9c188cd39abb91e110432fc5b70696285f7039e518cdb0817d9f572"
+    },
+    {
+      "path": "supabase/migrations/20261231126000_a_payment_is_noted_from_today.sql",
+      "sha256": "c75897eaef50ae999193c656484f17bcd4c6c101c43ee6d896d39cfb60b2c9f3"
+    },
+    {
+      "path": "supabase/migrations/20261231128000_a_chat_is_answered_from_today.sql",
+      "sha256": "f36e99eab7463399ff00b55be36629fd434d2c3133bd23fb7449fa732cec72b4"
+    },
+    {
+      "path": "supabase/migrations/20261231129000_what_the_bank_has_left.sql",
+      "sha256": "c7975bb2d8e5180d0ed8cf45bc3b5a43633a5acdbc23c1c322e75b4c420b0d32"
+    },
+    {
+      "path": "lib/modules/accounting/models/bill_sheet.dart",
+      "sha256": "58988ca5fd38fb76863573d875a06b7cde773c1e3e654cc71720e600ee6b2d4e"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "d2b696e0d3ede4a03b8d4db052c5a4186911b05105ac0bdd3b5e9a93f74597bc"
+    },
+    {
+      "path": "lib/modules/accounting/services/bill_sheet_service.dart",
+      "sha256": "c6486d7b5aaba8fcfedff9297d848f555dd5a4c6c7bce5e14fab7ed7b8c729e1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "a9c7e95e6c597c22cca1b296a1c5ecc5add9db151760073d373246e14b5f101f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "6e479d315f949bdc4b2eda5146bfeb073ca5efb1353e285a6f036af70ef61b5f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_pay_copy.dart",
+      "sha256": "07965bfd53e67f62c40ca41e02257e3c2bbd82ada63ac97e8c57b720875a724d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_reply_copy.dart",
+      "sha256": "3a854a37f9345f755f5a442601b538501da4bb6cf36a01995d522bcf08219fe5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_sheet_copy.dart",
+      "sha256": "647435183c76504645cc41f26a683ed86ff4c23de29b16bf9d6c63edd8fc87b2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "84ae4ca4979b26804e0daa3bc76f57b8d72056e2f76478861ccd17b631405b86"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "1790a5669622d8b24d4cd8fee402a7587c209c4483434f2b841122e6452f0d45"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_sheet.dart",
+      "sha256": "d00cfd2539bab361375800678624d0410635c68f2de4baad206f50ccbfccf312"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_bank.dart",
+      "sha256": "054b403a0a3e1efe655496fe6cebf561bbf867cf1a73990be1aef36f47212ead"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_closing.dart",
+      "sha256": "6933816f8b811b88b2a47883e0f5dd7af672a43203f39f2369758085d8f2c892"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_lines.dart",
+      "sha256": "53a8bfb258c8d6e524e651bc40661d02eb832109487950420ef83c0b4ea88787"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_manual.dart",
+      "sha256": "2d4d6da486bc276102e87867a6504f325c8ddf0ac02a0a673f9fdcd582d2d72d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_media.dart",
+      "sha256": "2255d6f65f8bfe873cd0f98431e43627fc6716d511f0dba2e54810dbc1f02e42"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_pay_parts.dart",
+      "sha256": "9aa8e587aba4ee487800c5f91e83936e979e6ef0e5bc6629ab931187d4595298"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_reply_parts.dart",
+      "sha256": "19179f441f0d210f9ce0cf155b642e920f2d52556e647b1e483a77c2ec1c9b0f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_parts.dart",
+      "sha256": "f65e3477ef366b03189b7a315aac9f2349fbd1949d6675a61e4b7b60e1f5c604"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_transfer_parts.dart",
+      "sha256": "9116d9c1e8573a0e0882eac1b916d5eb730ad01410a8d6a84e6357e8b2c5e7d8"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",
+      "sha256": "1920e156f9c115aa98f4dfc2718ae4bcbcdfcd831408d1132994aca11ae5b83d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
+      "sha256": "b189a2ab4cf78cc03a5a0ac2ef2696f1f9f1a8fb840df58c40a708d4ef827d3f"
+    },
+    {
+      "path": "lib/modules/hr/models/wages_sheet.dart",
+      "sha256": "c52356358f0f636d3dc3596d26ebf31b2f045532333af015de08b533f1b11dd3"
+    },
+    {
+      "path": "lib/modules/hr/services/wages_sheet_service.dart",
+      "sha256": "aba618ed78ade83114f949b77cb61a8249f7a27668cc3b8525295697a000f4b9"
+    },
+    {
+      "path": "lib/modules/messaging/models/chat_reply_sheet.dart",
+      "sha256": "b01d20b33c37c640d99797c1599eeb04638fa711248a3d62c29659de6b43a5ca"
+    },
+    {
+      "path": "lib/modules/messaging/services/chat_reply_service.dart",
+      "sha256": "98f4c3eb5ddb44586676232263d3f84c661db436fe19e0609ebb7f1175ea792b"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_transfer.dart",
+      "sha256": "e8e3b247d5bcc8ce67d68ef9ed50bde4ba8dedebef665308697bd9f83bf2a8a0"
+    },
+    {
+      "path": "lib/modules/tasks/services/today_handoff_service.dart",
+      "sha256": "3287e51d9999cf6461fd72574effd3231bdeb86f7068a9fb6c77bc6b23d7eeb5"
+    },
+    {
+      "path": "lib/modules/tasks/services/today_say_service.dart",
+      "sha256": "280d72c50afc3aaadbff8fe3e8f313eb78cd6944a27f72aaa3ac6888f3928cd1"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_one.dart",
+      "sha256": "b9ced8f24a6c3bbf89e2fbcb76367e2649d888c542c52660fef694f6c4d7e6c6"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_to.dart",
+      "sha256": "0fcf4c3b1d5e9662052b14a4547e94dc572d55fc1c98c17386a3b9694dc30ffa"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_turn_sections.dart",
+      "sha256": "3ad1cd7c95a22f704c003a60d7efad8b42a1a42a66b80dfb7b3eacd2e47f6d46"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_faces.dart",
+      "sha256": "c10f2f43006d2d062aa5cd4f783a59d76b7fe45e184be3d5262913e28903271b"
+    },
+    {
+      "path": "lib/shared/services/new_screens.dart",
+      "sha256": "12fad69b85652d4ae555bbb89aff2daf7a36447c6f2d30abd1b98beeee6f8ee6"
+    },
+    {
+      "path": "lib/shared/widgets/person_face.dart",
+      "sha256": "64be24073c88a5d91a628aa3642241f92124530f548ce10aa6a7a0f578a9256f"
+    }
+  ]
+}

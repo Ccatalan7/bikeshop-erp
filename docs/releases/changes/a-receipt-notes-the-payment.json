@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "a-receipt-notes-the-payment",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "supabase/migrations/20261231026000_a_receipt_notes_the_payment.sql",
+      "sha256": "c1f6fb5325e2f22bfa93fb0bc6d7437aa4d789f3b41bba159446634b248af295"
+    },
+    {
+      "path": "supabase/migrations/20261231210000_the_test_app_notes_a_receipt.sql",
+      "sha256": "fd9acef9287f2d5f42ad5da616e58fd4b7e884b6f86f09e1423cf65561cb4ddf"
+    },
+    {
+      "path": "supabase/tests/a_receipt_notes_the_payment.sql",
+      "sha256": "58348bdbcb8578a47338a9a868d37649949e44dcb46884590697fc9f07b38f85"
+    },
+    {
+      "path": "supabase/functions/transfer-receipt-read/index.ts",
+      "sha256": "02e9a547b8b1300102c9a728b706c9b8256aa6ad77f1053a0155b765a3f266c8"
+    },
+    {
+      "path": "supabase/functions/_shared/transfer_receipt_read.ts",
+      "sha256": "96e7a9ca3cf9704d8e97f4a2129e8cf612fe1d88fb473a3eeb6397c4413f82fa"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/services/transfer_receipt_matcher.dart",
+      "sha256": "c6f547ba9d8681d6cb0151d5874e9641e75366e5322e7f50d1213af1ce2dbccf"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/services/transfer_receipt_service.dart",
+      "sha256": "c4b6aaa4a9615db6b9cc4cdfc2b56fc9bf4dcc1e386c7dcb933bee54effac024"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/services/transfer_receipt_controller.dart",
+      "sha256": "177bd6b957b4a3393fe660b05e64da8c4515128a544c987e45ea2797713df57d"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/widgets/transfer_receipt_view.dart",
+      "sha256": "aecfce40a34574fa77b80e7b7fb72bd2e7d2e2d5789f5609db3f5828391057d7"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/incoming_share_page.dart",
+      "sha256": "6df7d09a134a15aad852d6b030b9dc64358198a0c883c999fe1b9b6dc77fdc05"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_proof.dart",
+      "sha256": "473059a872556f45c1087d9e6ca7df5c39492eca48e7a1cd839f23f160fb1951"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "7a6f26cbc9a2ce875948d85c43da35fdde8738d605e22d9e22496b2926b9e7d8"
+    },
+    {
+      "path": "docs/architecture/transfer-receipt-contract.md",
+      "sha256": "e7f31fd0ae7c1566046d3aab4416277831aa68f318e98fac5b4c069d8de2ceca"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/models/receipt_option.dart",
+      "sha256": "0c3f4c2aec84df189becfa4914a3897346f608231d587c1e21d97e647145e898"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/models/transfer_receipt.dart",
+      "sha256": "cb3b74a78098438c07371a48d9bb49530b4ec07087f1737b02bbaa87c59848ec"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/models/transfer_receipt_copy.dart",
+      "sha256": "b8d4c198834cef7648d60369549dccb4142198b3564776d3c89288980bb9c459"
+    },
+    {
+      "path": "lib/modules/accounting/transfer_receipts/services/receipt_image_source.dart",
+      "sha256": "ef5602db60e22653ce184f71c3de303e46987da0a5cacd61db80aa9ff4bb73d7"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/transfer_receipt_chat.dart",
+      "sha256": "2917d873924dd8ba38a5701ae758ef003a7385a89f0615b316db65b71550363d"
+    }
+  ]
+}

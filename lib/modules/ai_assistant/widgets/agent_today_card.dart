@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../../messaging/widgets/today_ask.dart';
 import '../../tasks/models/today_turn.dart';
-import '../../tasks/widgets/today_handoff_parts.dart' show TodayNote;
+import '../../tasks/widgets/today_faces.dart';
+import '../../tasks/widgets/today_handoff_parts.dart'
+    show TodayCheck, TodayNote;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../models/agent_today_sheet_copy.dart'
@@ -36,6 +39,10 @@ class AgentTodayHandlers {
     this.doingOf,
     this.isShort = false,
     this.isQuiet = false,
+    this.passingKey,
+    this.onFace,
+    this.chosen = const {},
+    this.onChoose,
   });
 
   final DateTime now;
@@ -48,6 +55,10 @@ class AgentTodayHandlers {
 
   /// Lo que se lee antes que sus datos: si todavía va, y quién la tiene.
   List<AgentTodayFact> whoseFacts(AgentTodayItem item) => [
+        if (item.returned case final returned?)
+          if (agentTodayReturnedText(returned, now: now) case final text?)
+            AgentTodayFact(text,
+                step: true, good: returned.came == AgentTodayCame.reply),
         if (agentTodayAsksIfStands(item))
           const AgentTodayFact('¿sigue pendiente?', urgent: true),
         if (doingOf?.call(item) case final doing?)
@@ -61,6 +72,17 @@ class AgentTodayHandlers {
 
   /// Nada que apurar: sin íconos ni botones, la fila entera lleva a lo suyo.
   final bool isQuiet;
+
+  /// La que tiene abierto a quién pasársela.
+  final String? passingKey;
+
+  /// Tocar la cara de quien la tiene. Nulo: no se dice quién tiene cada una.
+  final ValueChanged<AgentTodayCard>? onFace;
+
+  /// Las elegidas para pasarlas juntas, y elegir o soltar una.
+  final Set<String> chosen;
+  final ValueChanged<AgentTodayCard>? onChoose;
+  bool get isChoosing => chosen.isNotEmpty;
 
   /// Se usa con el dedo: botones de 48.
   final bool touch;
@@ -106,6 +128,46 @@ double agentTodayButtonWidth({required bool touch}) =>
 /// ícono.
 const double agentTodayTextIndent = 32;
 
+/// Lo mismo cuando a la izquierda van caras, que son más anchas que un ícono.
+double agentTodayIndentOf(BuildContext context) =>
+    TodayFaceColumn.of(context) ? todayFaceIndent : agentTodayTextIndent;
+
+/// La raya entre dos filas de lo mismo: parte donde parte su texto.
+class AgentTodayRule extends StatelessWidget {
+  const AgentTodayRule({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      AISurfaceRule.inner(indent: agentTodayIndentOf(context));
+}
+
+/// El ícono que encabeza una línea, en la columna de los íconos o de las caras.
+class AgentTodayLineIcon extends StatelessWidget {
+  const AgentTodayLineIcon(this.icon, {super.key, this.color});
+
+  final IconData? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: agentTodayIndentOf(context),
+        child: icon == null
+            ? null
+            : Padding(
+                // Con caras, los íconos van al centro de su columna.
+                padding: EdgeInsets.only(
+                    left: TodayFaceColumn.of(context) ? 7.5 : 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(icon,
+                      size: 19,
+                      color: color ??
+                          Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+              ),
+      );
+}
+
 /// Las filas de una tarjeta. Las de un mismo trabajo van juntas: el ícono y de
 /// quién es, una sola vez.
 class AgentTodayCardRows extends StatelessWidget {
@@ -114,22 +176,33 @@ class AgentTodayCardRows extends StatelessWidget {
     required this.card,
     required this.handlers,
     this.closing = false,
+    this.leadSurface,
+    this.buttonOf,
   });
 
   final AgentTodayCard card;
   final AgentTodayHandlers handlers;
   final bool closing;
 
+  /// Es la que toca ahora: va sobre este color, con su botón en claro.
+  final Color? leadSurface;
+
+  /// Otro botón en vez del suyo. Nulo, o que devuelve nulo: el de siempre.
+  final Widget? Function(AgentTodayItem item)? buttonOf;
+
   @override
   Widget build(BuildContext context) {
+    final hasFace = handlers.onFace != null && TodayTurn.canHand(card);
+    final indent = agentTodayIndentOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, item) in card.items.indexed) ...[
-          if (index > 0)
-            const AISurfaceRule.inner(indent: agentTodayTextIndent),
+          if (index > 0) const AgentTodayRule(),
           _Row(
             key: ValueKey('agent-today-${item.key}'),
+            card: card,
+            hasFace: hasFace,
             item: item,
             line: agentTodayLine(item,
                 now: handlers.now, inCard: index > 0, closing: closing),
@@ -138,12 +211,15 @@ class AgentTodayCardRows extends StatelessWidget {
                 item.kind.isPendingTransfer,
             handlers: handlers,
             first: index == 0,
+            leadSurface: leadSurface,
+            isMain: item.key == card.item.key,
+            button: buttonOf?.call(item),
           ),
           // Lo que dejó dicho quien la tenía.
           if (todayNoteOf(item) case final note?)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AISurface.inset + agentTodayTextIndent,
+              padding: EdgeInsets.fromLTRB(
+                AISurface.inset + indent,
                 0,
                 AISurface.inset,
                 12,
@@ -151,6 +227,11 @@ class AgentTodayCardRows extends StatelessWidget {
               child: TodayNote(note),
             ),
         ],
+        TodayAskInList(
+            item: card.item,
+            now: handlers.now,
+            touch: handlers.touch,
+            last: handlers.lastKey == card.item.key),
       ],
     );
   }
@@ -170,9 +251,10 @@ Widget agentTodayRow(
   Color? iconColor,
   int factLines = 2,
   bool isArrow = false,
+  Widget? leading,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  const iconSize = 19.0;
+  final indent = agentTodayIndentOf(context);
   // Con letra grande caben los mismos datos, en más renglones.
   final isLarge = MediaQuery.textScalerOf(context).scale(100) > 115;
   final label = Column(
@@ -205,14 +287,10 @@ Widget agentTodayRow(
   );
   Widget row({bool stack = false}) => Row(
         children: [
-          SizedBox(
-            width: iconSize,
-            child: icon != null
-                ? Icon(icon,
-                    size: iconSize, color: iconColor ?? scheme.onSurfaceVariant)
-                : null,
-          ),
-          const SizedBox(width: agentTodayTextIndent - iconSize),
+          if (leading != null)
+            SizedBox(width: indent, child: leading)
+          else
+            AgentTodayLineIcon(icon, color: iconColor),
           Expanded(child: label),
           if (button != null && !stack) ...[
             const SizedBox(width: 12),
@@ -232,7 +310,7 @@ Widget agentTodayRow(
               // Con letra grande, o con la barra al mínimo, el botón baja antes
               // de que el texto quede de a una palabra por renglón.
               final text = showAllText || isLarge ? 148 : 110;
-              final minimum = agentTodayTextIndent +
+              final minimum = indent +
                   12 +
                   MediaQuery.textScalerOf(context)
                       .scale(agentTodayButtonWidth(touch: touch) + text);
@@ -253,13 +331,27 @@ Widget agentTodayRow(
 class _Row extends StatelessWidget {
   const _Row({
     super.key,
+    required this.card,
+    required this.hasFace,
     required this.item,
     required this.line,
     required this.handlers,
     required this.first,
     required this.showAllText,
+    required this.isMain,
+    this.leadSurface,
+    this.button,
   });
 
+  final AgentTodayCard card;
+  final Widget? button;
+
+  /// La que toca ahora va sobre este color. [isMain]: de sus pasos, el primero.
+  final Color? leadSurface;
+  final bool isMain;
+
+  /// A la izquierda va quién la tiene.
+  final bool hasFace;
   final AgentTodayItem item;
   final AgentTodayLine line;
   final AgentTodayHandlers handlers;
@@ -270,51 +362,218 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final touch = handlers.touch;
     final primary = line.primary;
-    final facts = [...handlers.whoseFacts(item), ...line.facts];
-    final isArrow = agentTodayHasSheet(item) &&
+    final isLead = leadSurface != null && isMain;
+    bool isWhy(AgentTodayFact fact) =>
+        isLead && fact.text.toLowerCase() == line.label.toLowerCase();
+    final why = line.facts.where(isWhy).firstOrNull;
+    final facts = [
+      ...handlers.whoseFacts(item),
+      // La primera parte diciendo por qué es la primera.
+      if (isLead)
+        AgentTodayFact(
+          line.label,
+          step: true,
+          urgent: why?.urgent ?? false,
+          good: why?.good ?? false,
+        ),
+      for (final fact in line.facts)
+        if (!isWhy(fact)) fact,
+    ];
+    final isArrow = button == null &&
+        !isLead &&
+        agentTodayHasSheet(item) &&
         (handlers.isQuiet || handlers.isShort && (primary?.looks ?? false));
+    if (first && hasFace && handlers.passingKey == card.key) {
+      return _passing(context);
+    }
     final content = agentTodayRow(
       context,
       icon: first && !handlers.isQuiet ? line.icon : null,
-      title: line.title,
+      title: isLead ? line.heading ?? line.title : line.title,
       facts: facts,
       touch: touch,
       showAllText: showAllText,
       // Con cinco a la vista, cada una puede decir todo lo suyo.
       factLines: handlers.isShort ? 3 : 2,
       isArrow: isArrow,
-      button: primary == null
+      leading: !first || !hasFace
+          ? null
+          : handlers.isChoosing
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 5),
+                    child: TodayCheck(on: handlers.chosen.contains(card.key)),
+                  ),
+                )
+              : TodayHolderButton(
+                  holder: item.assignee,
+                  claude: item.claude,
+                  icon: line.icon,
+                  about: line.title,
+                  open: false,
+                  onDark: leadSurface == null
+                      ? null
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  onTap: () => handlers.onFace!(card),
+                ),
+      button: primary == null || handlers.isChoosing
           ? null
           : isArrow
               ? const _Arrow()
-              : Builder(
-                  builder: (anchor) => AIRowButton(
-                    key: ValueKey('agent-today-run-${item.key}'),
-                    label: primary.label,
-                    busy: handlers.isBusy(item.key),
-                    touch: touch,
-                    width: handlers.buttonWidth,
-                    semanticLabel: '${primary.label}: ${line.title}',
-                    onPressed: () => handlers.onRun(item, primary, anchor),
+              : button ??
+                  Builder(
+                    builder: (anchor) => AIRowButton(
+                      key: ValueKey('agent-today-run-${item.key}'),
+                      label: primary.label,
+                      // Mientras Claude lo arma, nadie lo hace dos veces; la
+                      // fila se abre igual.
+                      busy: handlers.isBusy(item.key) ||
+                          (item.claude?.isWorking ?? false),
+                      touch: touch,
+                      width: handlers.buttonWidth,
+                      background: isLead
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                      foreground: isLead ? leadSurface : null,
+                      semanticLabel: '${primary.label}: ${line.title}',
+                      onPressed: () => handlers.onRun(item, primary, anchor),
+                    ),
                   ),
-                ),
     );
     if (!agentTodayHasSheet(item)) return content;
     final last = handlers.lastKey == item.key;
+    final choose = hasFace ? handlers.onChoose : null;
     return Ink(
       color: last ? Theme.of(context).colorScheme.surfaceContainerLow : null,
       child: Semantics(
         button: true,
-        onLongPressHint: 'Más opciones',
+        onLongPressHint: choose == null ? 'Más opciones' : 'Elegir varias',
+        checked:
+            handlers.isChoosing ? handlers.chosen.contains(card.key) : null,
         child: InkWell(
-          onTap: handlers.tapOf(item, line, context),
-          onLongPress: () => handlers.onMore(item),
+          onTap: handlers.isChoosing
+              ? choose == null
+                  ? null
+                  : () => choose(card)
+              : handlers.tapOf(item, line, context),
+          onLongPress: () =>
+              choose == null ? handlers.onMore(item) : choose(card),
           onSecondaryTap: () => handlers.onMore(item),
           child: content,
         ),
       ),
     );
   }
+
+  /// Mientras se elige a quién: las personas van en la misma fila, donde estaban
+  /// sus datos y su botón. Abrir otro bloque debajo repetía los nombres y corría
+  /// la lista (dueño, 2026-12-29). Tocarla de nuevo la deja como estaba.
+  Widget _passing(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final touch = handlers.touch;
+    return InkWell(
+      onTap: () => handlers.onFace!(card),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            AISurface.inset, touch ? 8 : 11, AISurface.inset, touch ? 6 : 11),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: agentTodayIndentOf(context),
+            child: TodayHolderButton(
+              holder: item.assignee,
+              claude: item.claude,
+              icon: line.icon,
+              about: line.title,
+              open: true,
+              onDark: leadSurface == null ? null : scheme.onSurfaceVariant,
+              onTap: () => handlers.onFace!(card),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TodayAssignPanel(
+                  key: ValueKey('today-assign-${card.key}'),
+                  cards: [card],
+                  clock: () => handlers.now,
+                  header: Padding(
+                    padding: EdgeInsets.only(bottom: touch ? 1 : 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          line.title,
+                          style: TextStyle(
+                            fontSize: touch ? 15 : 14.5,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.1,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Asignar a',
+                          style: TextStyle(
+                            fontSize: 12.8,
+                            height: 1.4,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                TodayAskBox(
+                  item: card.item,
+                  now: handlers.now,
+                  place: TodayAskPlace.holder,
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Los colores de una fila puesta sobre el color del marco de la app.
+ThemeData _onShell(BuildContext context, Color surface) {
+  final theme = Theme.of(context);
+  final roles = VinabikeThemeRoles.of(context);
+  final shell = roles.shell;
+  Color over(double amount) =>
+      Color.lerp(surface, shell.mutedForeground, amount)!;
+  VinabikeSemanticTone light(VinabikeSemanticTone tone) => VinabikeSemanticTone(
+        accent: Color.lerp(tone.accent, shell.foreground, .5)!,
+        onAccent: tone.onAccent,
+        container: tone.container,
+        onContainer: tone.onContainer,
+        border: tone.border,
+      );
+  return theme.copyWith(
+    colorScheme: theme.colorScheme.copyWith(
+      brightness: Brightness.dark,
+      surface: over(.1),
+      onSurface: shell.foreground,
+      onSurfaceVariant: shell.mutedForeground,
+      outlineVariant: over(.34),
+      surfaceContainerLow: over(.12),
+      surfaceContainerHigh: over(.24),
+      surfaceContainerHighest: over(.32),
+    ),
+    extensions: [
+      for (final extension in theme.extensions.values)
+        if (extension is! VinabikeThemeRoles) extension,
+      roles.copyWith(
+        warning: light(roles.warning),
+        success: light(roles.success),
+      ),
+    ],
+  );
 }
 
 /// La fila entera se toca: a la derecha termina donde los botones.
@@ -597,6 +856,48 @@ class AgentTodayLeadCard extends StatelessWidget {
     ].join(' · ');
     final messages = agentTodayMessages(item);
     final lack = agentTodayLack(item);
+    if (handlers.isShort) {
+      // Una fila más, destacada: lo suyo entero está en su ficha, a un toque.
+      return Material(
+        color: surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: dark ? BorderSide(color: shell.edge) : BorderSide.none,
+        ),
+        child: Theme(
+          data: _onShell(context, surface),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AgentTodayCardRows(
+                card: card,
+                handlers: handlers,
+                leadSurface: surface,
+              ),
+              // Quien la retira está en el mesón: es ahora o no se le ofrece.
+              if (lack != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AISurface.inset, 0, AISurface.inset, 12),
+                  child: AgentTodayPendingBox(
+                    lack: lack,
+                    limit: 4,
+                    background: box,
+                    foreground: shell.foreground,
+                    muted: muted,
+                    linkColor: shell.foreground,
+                    touch: handlers.touch,
+                    onAdd: handlers.isBusy(item.key)
+                        ? null
+                        : (button) => handlers.onRun(item, button, context),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return Material(
       color: surface,
       clipBehavior: Clip.antiAlias,
@@ -660,7 +961,9 @@ class AgentTodayLeadCard extends StatelessWidget {
                 ),
               ],
               for (final fact in line.facts)
-                if (fact.good) _GoodChip(text: agentTodaySentence(fact.text)),
+                if (fact.good &&
+                    fact.text.toLowerCase() != line.label.toLowerCase())
+                  _GoodChip(text: agentTodaySentence(fact.text)),
               if (note != null) ...[
                 const SizedBox(height: 10),
                 TodayNote(note, foreground: shell.foreground),
@@ -781,7 +1084,7 @@ class AgentTodayLeadCard extends StatelessWidget {
     final shell = VinabikeThemeRoles.of(context).shell;
     final item = card.item;
     final touch = handlers.touch;
-    final busy = handlers.isBusy(item.key);
+    final busy = handlers.isBusy(item.key) || (item.claude?.isWorking ?? false);
     final height = touch ? 48.0 : 36.0;
     final text = aiButtonText(context, touch ? 15 : 14, FontWeight.w700);
     final shape = RoundedRectangleBorder(
@@ -843,6 +1146,15 @@ class AgentTodayLeadCard extends StatelessWidget {
             ],
           ),
         ),
+        if (handlers.onFace case final onFace? when TodayTurn.canHand(card))
+          TodayHolderButton(
+            holder: item.assignee,
+            claude: item.claude,
+            about: line.title,
+            open: handlers.passingKey == card.key,
+            onDark: muted,
+            onTap: () => onFace(card),
+          ),
         // Todo lo suyo, con «Después» y «No corresponde». Si no hay nada más que
         // leer, sólo eso.
         if (agentTodayHasSheet(item))

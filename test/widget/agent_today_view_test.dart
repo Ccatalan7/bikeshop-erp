@@ -8,11 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/accounting/services/bill_sheet_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_wages.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
+import 'package:vinabike_erp/modules/hr/services/wages_sheet_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/stock_count_service.dart';
+import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
+import 'package:vinabike_erp/modules/messaging/services/chat_reply_service.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/services/new_screens.dart';
@@ -22,9 +27,13 @@ import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/agent_today_bar.dart' show RecordingChats;
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_bill_sheet_service.dart';
 import '../support/fake_change_history_service.dart';
+import '../support/fake_chat_reply_service.dart';
 import '../support/fake_shop_manual_service.dart';
+import '../support/fake_wages_sheet_service.dart';
 import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
@@ -51,7 +60,10 @@ void main() {
     service = FakeAgentTodayService();
     tasks = _Tasks();
     now = FakeAgentTodayService.now;
+    // Una base sin la lectura del chat: la ficha muestra lo que la fila sabe.
+    ChatReplyService.shared = FakeChatReplyService({});
   });
+  tearDown(() => ChatReplyService.shared = ChatReplyService());
 
   Future<void> pump(
     WidgetTester tester, {
@@ -84,6 +96,7 @@ void main() {
           ChangeNotifierProvider.value(value: toolbar),
           ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
           ChangeNotifierProvider<TaskService>.value(value: tasks),
+          ChangeNotifierProvider<ChatProvider>(create: (_) => RecordingChats()),
         ],
         child: MaterialApp(
           theme: AppTheme.resolve(
@@ -151,8 +164,10 @@ void main() {
     ];
     await pump(tester, width: 390, panel: 390, textScale: 1.3);
     expect(today.urgentCount, 3);
-    expect(find.text('Confirmar stock'), findsOneWidget);
-    expect(find.text('Pedido web de Sol'), findsOneWidget);
+    expect(find.textContaining('Confirmar stock', findRichText: true),
+        findsOneWidget);
+    expect(find.textContaining('Pedido web de Sol', findRichText: true),
+        findsOneWidget);
     expect(find.text('Pedido web · transferencia sin llegar'), findsOneWidget);
     expect(find.text('Pedido web · revisar comprobante'), findsOneWidget);
     expect(find.textContaining('Cadena 9v + 2 × Cámara 29', findRichText: true),
@@ -284,12 +299,16 @@ void main() {
               .height,
           greaterThanOrEqualTo(48));
       toolbar.openAssistant(tab: AssistantTab.today);
+      // Se contestan uno tras otro, sin volver a la lista.
       await tester.tap(find.text('Responder'));
-      await tester.pump();
-      final opened = toolbar.takePendingConversation(ToolbarTool.messages);
-      expect(opened?.conversationId, 'chat-1');
-      expect(opened?.returnTo, ToolbarTool.aiAssistant);
+      await tester.pumpAndSettle();
+      expect(toolbar.assistantTab, AssistantTab.item);
+      expect(today.sheet.item?.conversationId, 'chat-1');
+      expect(today.sheet.neighbour(today.today, 1)?.conversationId,
+          count > 1 ? 'chat-2' : isNull);
       expect(workspaces.opened, isEmpty);
+      toolbar.closeAssistantPage();
+      await tester.pumpAndSettle();
       if (count > 5) {
         await tester.tap(find.text('y 3 más'));
         await tester.pump();
@@ -684,13 +703,20 @@ void main() {
     await pump(tester);
     final lead =
         find.byKey(const ValueKey('agent-today-lead-job:job-3:job_pickup'));
-    expect(find.descendant(of: lead, matching: find.text('Viene a las 17:00')),
+    expect(
+        find.descendant(
+            of: lead,
+            matching:
+                find.textContaining('Viene a las 17:00', findRichText: true)),
         findsOneWidget);
     expect(
         find.descendant(
             of: lead, matching: find.text('Elena retira su Marca Tres')),
         findsOneWidget);
-    expect(find.descendant(of: lead, matching: find.text('\$52.000')),
+    expect(
+        find.descendant(
+            of: lead,
+            matching: find.textContaining('\$52.000', findRichText: true)),
         findsOneWidget);
   });
 
@@ -718,7 +744,7 @@ void main() {
   testWidgets('las flechas miran las de al lado sin resolver ninguna',
       (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('agent-today-open-ask:a1')));
+    await tester.tap(find.byKey(const ValueKey('agent-today-ask:a1')));
     await tester.pump();
     final sheet = today.sheet;
     expect(sheet.item?.key, 'ask:a1', reason: 'la portada también se abre');
@@ -795,7 +821,7 @@ void main() {
   testWidgets('si no se guardó, sigue por hacer y se dice', (tester) async {
     await pump(tester);
     service.markError = StateError('sin red');
-    await tester.tap(find.byKey(const ValueKey('agent-today-open-ask:a1')));
+    await tester.tap(find.byKey(const ValueKey('agent-today-ask:a1')));
     await tester.pumpAndSettle();
     await tester.tap(more);
     await tester.pumpAndSettle();
@@ -827,11 +853,17 @@ void main() {
     expect(more, findsNothing);
   });
 
-  testWidgets('«Responder» abre el chat en la barra y vuelve a la lista',
+  testWidgets('«Responder» es aquí; su chat se abre en la barra y vuelve',
       (tester) async {
     await pump(tester);
     toolbar.openAssistant(tab: AssistantTab.today);
     await tester.tap(run('job:job-2:reply:0'));
+    await tester.pumpAndSettle();
+    expect(toolbar.assistantTab, AssistantTab.item);
+    expect(service.marks, isEmpty, reason: 'abrirla no es haberla tomado');
+    await tester.tap(more);
+    await tester.pump();
+    await tester.tap(find.text('Ver el chat'));
     await tester.pump();
     expect(toolbar.activeTool, ToolbarTool.messages);
     final opened = toolbar.takePendingConversation(ToolbarTool.messages);
@@ -1001,8 +1033,8 @@ void main() {
     await pump(tester);
     expect(find.byKey(const ValueKey('agent-today-review-a')), findsNothing);
     // Está en su ficha.
-    await tester.tap(
-        find.byKey(const ValueKey('agent-today-open-job:job-7:job_diagnose')));
+    await tester
+        .tap(find.byKey(const ValueKey('agent-today-job:job-7:job_diagnose')));
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('agent-today-job-review-a'));
     expect(find.descendant(of: row, matching: find.text('faltan 2 de 6')),
@@ -1109,9 +1141,13 @@ void main() {
       ];
       await pump(tester, panel: 372, brightness: brightness);
       expect(find.text('Pedir a AliExpress'), findsOneWidget);
-      expect(find.text('Con cupón hasta el 7 ene'), findsOneWidget);
-      expect(find.text('7 cosas · última compra hace 50 días'), findsOneWidget,
-          reason: 'El cupón va aparte, no en el renglón gris');
+      expect(
+          find.textContaining('con cupón hasta el 7 ene', findRichText: true),
+          findsOneWidget);
+      expect(
+          find.textContaining('7 cosas · última compra hace 50 días',
+              findRichText: true),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
       await captureFrame('hoy-cupon-${brightness.name}',
           of: find.byKey(const ValueKey('today-test-panel')));
@@ -1122,7 +1158,10 @@ void main() {
     });
   }
 
-  testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {
+  testWidgets('un pago se anota en su ficha, sin salir de «Hoy»',
+      (tester) async {
+    BillSheetService.shared = FakeBillSheetService();
+    addTearDown(() => BillSheetService.shared = BillSheetService());
     service.items = [
       {
         'key': 'bill:vat:2026-10',
@@ -1143,13 +1182,15 @@ void main() {
     expect(find.text('IVA de octubre'), findsOneWidget);
     await tester.tap(find.text('Ya se pagó'));
     await tester.pumpAndSettle();
-    expect(workspaces.opened, ['/accounting/available?bill=vat%3A2026-10']);
-    expect(find.text('IVA de octubre'), findsOneWidget,
-        reason: 'abrirlo no es haberlo pagado');
+    expect(toolbar.assistantTab, AssistantTab.item);
+    expect(workspaces.opened, isEmpty);
+    expect(service.marks, isEmpty, reason: 'abrirlo no es haberlo pagado');
   });
 
-  testWidgets('los sueldos se pagan en la nómina de esa semana',
+  testWidgets('los sueldos se anotan en su ficha, con la semana que es',
       (tester) async {
+    WagesSheetService.shared = FakeWagesSheetService({});
+    addTearDown(() => WagesSheetService.shared = WagesSheetService());
     service.items = [
       {
         'key': 'bill:wages:2026-12-14',
@@ -1167,10 +1208,12 @@ void main() {
       },
     ];
     await pump(tester);
-    expect(find.text('Sueldos de la semana'), findsOneWidget);
+    expect(find.text('Sueldos del 14 al 20 dic'), findsOneWidget);
     await tester.tap(find.text('Pagar'));
     await tester.pumpAndSettle();
-    expect(workspaces.opened, ['/hr/payroll?voucher=v1']);
+    expect(toolbar.assistantTab, AssistantTab.item);
+    expect(find.byType(AgentTodayWages), findsOneWidget);
+    expect(workspaces.opened, isEmpty);
   });
 
   testWidgets('tocar el mes que cerró lo abre y lo saca de la lista',
@@ -1416,10 +1459,12 @@ void main() {
     expect(tester.takeException(), isNull);
     final lead = find.byKey(const ValueKey('agent-today-lead-ask:e1'));
     Finder inLead(Finder finder) => find.descendant(of: lead, matching: finder);
-    expect(inLead(find.text('Le pareció caro')), findsOneWidget);
-    expect(inLead(find.text('Sin limpieza de transmisión y cadena')),
+    // Qué se saca está en su ficha; aquí, cuánto baja y en cuánto queda.
+    expect(inLead(find.textContaining('Le pareció caro', findRichText: true)),
         findsOneWidget);
-    expect(inLead(find.textContaining('31.000')), findsOneWidget);
+    expect(
+        inLead(find.textContaining(r'$104.000 → $73.000', findRichText: true)),
+        findsOneWidget);
     expect(inLead(find.textContaining(r'$73.000', findRichText: true)),
         findsOneWidget);
     expect(inLead(find.text('Ajustar')), findsOneWidget);
@@ -1873,7 +1918,8 @@ void main() {
         findsOneWidget,
       );
       expect(inBox(find.textContaining(r'$')), findsNothing);
-      expect(find.text('Salió incompleto'), findsOneWidget);
+      expect(find.textContaining('Salió incompleto', findRichText: true),
+          findsOneWidget);
       expect(
           find.byKey(const ValueKey('agent-today-add-pending')), findsNothing,
           reason: '«Completar» ya lleva al mismo lugar');

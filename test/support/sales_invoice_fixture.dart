@@ -275,6 +275,15 @@ class InvoiceShop {
   final sent = <String>[];
   final opened = <String>[];
 
+  /// Los pagos que un movimiento del banco ya explica, y cuántos más explica.
+  final Map<String, int> inBank = {};
+
+  /// Los pagos que la base no deja deshacer, y lo que contesta.
+  final Map<String, String> stays = {};
+
+  /// Los borradores que tuvieron un pago corregido: eliminarlos los deja anulados.
+  final Set<int> withHistory = {};
+
   FixtureInvoice? byId(String id) =>
       invoices.values.where((f) => invoiceId(f.n) == id).firstOrNull;
 
@@ -513,11 +522,40 @@ class _Sales extends ChangeNotifier implements SalesService {
   }
 
   @override
-  Future<void> deletePayment(String id) async => shop.sent.add('borra $id');
+  Future<SalesPaymentToUndo?> paymentToUndo(String invoiceId) async {
+    final paid = shop.byId(invoiceId)!.paid;
+    if (paid.isEmpty) return null;
+    final id = 'pago-${paid.length - 1}';
+    return SalesPaymentToUndo(
+      id: id,
+      amount: paid.last.$2,
+      date: paid.last.$3,
+      method: paid.last.$1,
+      inBank: shop.inBank.containsKey(id),
+      together: shop.inBank[id] ?? 0,
+    );
+  }
 
   @override
-  Future<void> deleteInvoice(String id) async =>
-      shop.sent.add('elimina ${shop.byId(id)!.n}');
+  Future<Invoice?> undoPayment(String invoiceId, String paymentId) async {
+    if (shop.stays[paymentId] case final why?) {
+      throw PostgrestException(message: why, code: '23514');
+    }
+    shop.sent.add('deshace $paymentId');
+    final one = shop.byId(invoiceId)!;
+    return one.invoice.copyWith(
+        status: InvoiceStatus.confirmed,
+        paidAmount: one.received - one.paid.last.$2);
+  }
+
+  @override
+  Future<Invoice?> deleteInvoice(String id) async {
+    final one = shop.byId(id)!;
+    shop.sent.add('elimina ${one.n}');
+    return shop.withHistory.contains(one.n)
+        ? one.invoice.copyWith(status: InvoiceStatus.cancelled)
+        : null;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -692,12 +730,14 @@ Future<InvoiceShop> openInvoiceShop(
   String location, {
   Size size = const Size(1360, 860),
   Brightness brightness = Brightness.light,
+  void Function(InvoiceShop shop)? prepare,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final shop = _shop = InvoiceShop();
+  prepare?.call(shop);
   final manager = WorkspaceManager(sessionIdentity: 'invoice-shop');
   final workspace = manager.activeWorkspace!
     ..isPinned = true

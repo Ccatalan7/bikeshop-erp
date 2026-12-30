@@ -34,7 +34,7 @@ revisado: 2026-10-02
 
 ## En Vinabike
 
-- **Bici:** `suspensionLayout` (rígida, hardtail, doble) decide si existen los
+- **Bici:** `suspensionLayout` (sin suspensión, delantera, doble; en el taller «rígida» es la que no tiene atrás) decide si existen los
   campos de horquilla y amortiguador; `bikeType` (una BMX o fixie no muestra
   suspensión).
 - **Producto:** horquillas `fork_kind`, `fork_travel_mm`/`travel_mm`,

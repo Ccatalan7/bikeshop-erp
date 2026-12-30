@@ -39,16 +39,7 @@ class _OpensLine extends StatelessWidget {
               vertical: 6,
             ),
             child: Row(children: [
-              SizedBox(
-                width: agentTodayTextIndent,
-                child: icon == null
-                    ? null
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: Icon(icon,
-                            size: 19, color: tone ?? scheme.onSurfaceVariant),
-                      ),
-              ),
+              AgentTodayLineIcon(icon, color: tone),
               Expanded(
                 child: AgentTodayWhole(
                   maxLines: 1,

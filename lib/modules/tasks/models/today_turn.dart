@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../ai_assistant/models/agent_today.dart';
 import '../../ai_assistant/models/agent_today_copy.dart';
+import '../../ai_assistant/models/today_claude_copy.dart';
 import 'today_handoff.dart';
 
 /// La lista de «Hoy» partida por persona: lo de quien mira va primero, lo de un
@@ -24,6 +25,7 @@ class TodayTurn {
     AgentToday today, {
     required bool phone,
     required DateTime now,
+    Set<String> answered = const {},
   }) {
     final team = today.team;
     if (team == null) return const TodayTurn._();
@@ -46,6 +48,8 @@ class TodayTurn {
           person.isHere &&
           isNow &&
           isTheirs &&
+          // Contestó lo que quien mira le preguntó: queda a la vista.
+          !answered.contains(card.item.thing?.subject) &&
           !isDue(card, now: now)) {
         others.putIfAbsent(person.employeeId, () => []).add(card);
       }
@@ -229,6 +233,24 @@ String todayPersonWhen(
   ].join(' ');
 }
 
+/// Lo mismo en lo justo, al lado de su nombre: a qué hora llega, hasta cuándo está
+/// o qué día viene.
+String todayPersonSoon(
+  TodayPerson person, {
+  required DateTime day,
+  required DateTime now,
+}) {
+  if (person.isRemote) return 'a distancia';
+  if (_daysTo(day, now) != 0) return todayDayName(day, now: now);
+  if (person.isHere) {
+    final until = person.until;
+    return until == null ? 'está' : 'hasta ${agentTodayClock(until)}';
+  }
+  final from =
+      person.shifts.where((shift) => shift.day == day).firstOrNull?.from;
+  return from == null ? 'hoy' : agentTodayClock(from);
+}
+
 /// Los datos de una fila para decidir si se pasa: primero qué falta, si el
 /// título no lo dice, y la plata sólo donde de eso se trata.
 List<AgentTodayFact> todayHandFacts(
@@ -255,6 +277,7 @@ List<AgentTodayFact> todayHolderFacts(
   required String? viewerId,
   required DateTime now,
 }) {
+  if (todayClaudeFact(item) case final his?) return [his];
   if (item.assignee case final holder?) {
     if (viewerId != null && holder.employeeId == viewerId) return const [];
     final day = holder.day;

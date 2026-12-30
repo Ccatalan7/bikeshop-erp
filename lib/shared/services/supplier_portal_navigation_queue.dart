@@ -32,6 +32,12 @@ class SupplierPortalNavigationQueue {
   /// Cuántos proveedores tienen turno vivo. Sólo para pruebas y diagnóstico.
   int get pendingSuppliers => _tails.length;
 
+  final Map<String, int> _waiting = <String, int>{};
+
+  /// Si alguien espera que termine la navegación que hay en [supplierId]. Lo
+  /// que nadie está esperando (la lectura de cada día) le cede el turno.
+  bool isWaitedFor(String supplierId) => (_waiting[supplierId.trim()] ?? 0) > 0;
+
   /// Corre [body] cuando le toque el turno de [supplierId].
   Future<T> run<T>(String supplierId, Future<T> Function() body) async {
     final key = supplierId.trim();
@@ -49,10 +55,14 @@ class SupplierPortalNavigationQueue {
     final gate = Completer<void>();
     _tails[key] = gate.future;
     if (previous != null) {
+      _waiting[key] = (_waiting[key] ?? 0) + 1;
       try {
         await previous;
       } catch (_) {
         // Que la navegación anterior fallara no le quita el turno a ésta.
+      } finally {
+        final left = _waiting[key]! - 1;
+        left > 0 ? _waiting[key] = left : _waiting.remove(key);
       }
     }
     try {

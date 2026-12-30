@@ -161,12 +161,18 @@ class TeamPeople extends ChangeNotifier {
   final DateTime Function() _clock;
 
   List<TeamPerson> _people = const [];
+  bool _chats = false;
   String? _owner;
   DateTime? _at;
   Future<void>? _reading;
 
   /// En el orden en que se muestran: primero quien está en el taller.
   List<TeamPerson> get people => _owner == _me() ? _people : const [];
+
+  /// Si el equipo tiene su bandeja y sus preguntas (`team_chat_mode`).
+  bool get chats => _chats && _owner == _me();
+
+  String? get me => _me();
 
   TeamPerson? of(String? userId) {
     if (userId == null) return null;
@@ -211,18 +217,24 @@ class TeamPeople extends ChangeNotifier {
   Future<void> _load(String me) async {
     try {
       final answer = await _read();
-      if (_me() != me) return;
-      final rows = answer is Map ? answer['people'] : null;
-      _people = [
-        if (rows is List)
-          for (final row in rows)
-            if (row is Map) TeamPerson.fromJson(Map<String, dynamic>.from(row))
-      ];
-      _owner = me;
-      _at = _clock();
-      notifyListeners();
+      if (_me() == me && answer is Map) take(answer);
     } catch (error) {
       debugPrint('ℹ️ Team people unavailable: ${error.runtimeType}');
     }
+  }
+
+  /// Lo que contestó la base, aquí o en `team_inbox_v1`, que trae las mismas
+  /// personas.
+  void take(Map<dynamic, dynamic> answer) {
+    final rows = answer['people'];
+    _people = [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map) TeamPerson.fromJson(Map<String, dynamic>.from(row))
+    ];
+    _chats = answer['chat'] == true;
+    _owner = _me();
+    _at = _clock();
+    notifyListeners();
   }
 }

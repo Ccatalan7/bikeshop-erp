@@ -772,7 +772,7 @@ void main() {
     );
     expect(
       artifactBuilder,
-      isNot(contains('Printing.sharePdf')),
+      isNot(contains('sharePdf(')),
       reason: 'Preparing an inline preview must not trigger sharing.',
     );
 
@@ -782,7 +782,7 @@ void main() {
       'Future<void> _convertToService',
     );
     expect(exporter, contains('FilePicker.platform.saveFile'));
-    expect(exporter, contains('Printing.sharePdf'));
+    expect(exporter, contains('sharePdf('));
   });
 
   test('compact and routed job entry points keep their canonical owners', () {

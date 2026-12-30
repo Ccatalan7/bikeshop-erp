@@ -159,7 +159,7 @@ class _TodayOthersState extends State<TodayOthers> {
               _person(context, other.person, other.cards.length),
               if (_open.contains(other.person.employeeId))
                 for (final card in other.cards) ...[
-                  const AISurfaceRule.inner(indent: agentTodayTextIndent),
+                  const AgentTodayRule(),
                   AgentTodayCardRows(card: card, handlers: widget.handlers),
                 ],
             ],

@@ -157,4 +157,22 @@ void main() {
 
     expect(overlap.maxInside, 1);
   });
+
+  test('sabe si alguien espera su turno, para que lo de fondo lo ceda',
+      () async {
+    final queue = SupplierPortalNavigationQueue();
+    final hold = Completer<void>();
+    final daily = queue.run('rbx', () => hold.future);
+    await Future<void>.delayed(Duration.zero);
+    expect(queue.isWaitedFor('rbx'), isFalse);
+    final asked = queue.run('rbx', () async {});
+    final other = queue.run('andes', () async {});
+    await Future<void>.delayed(Duration.zero);
+    expect(queue.isWaitedFor(' rbx '), isTrue);
+    expect(queue.isWaitedFor('andes'), isFalse);
+    hold.complete();
+    await Future.wait(<Future<void>>[daily, asked, other]);
+    expect(queue.isWaitedFor('rbx'), isFalse);
+    expect(queue.pendingSuppliers, 0);
+  });
 }

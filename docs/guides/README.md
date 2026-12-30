@@ -6,7 +6,7 @@ procesos sean actualizados en esos helpers, para que la ayuda quede al día»).
 
 | Dónde | Qué |
 |---|---|
-| `lib/shared/guides/app_guide.dart` | El botón (`AppGuideButton`, o `AppGuideTile` en una hoja del teléfono) y la lista, `AppGuide` |
+| `lib/shared/guides/app_guide.dart` | El botón (`AppGuideButton`; `AppGuidesButton` si en ese lugar hay varias, o `AppGuideTile` en una hoja del teléfono) y la lista, `AppGuide` |
 | `company_settings`, `guide_<código>` | El enlace. Sin él no hay botón: se cambia o se esconde sin publicar la app |
 | `docs/guides/<carpeta>/fuente/` | Lo que dice. El texto está en `historia.js`: cada paso, su pantalla y qué parte se marca |
 | `docs/guides/<carpeta>/pantallas/` | Lo que dice cada pantalla que la guía muestra. Lo escribe la prueba |
@@ -27,7 +27,9 @@ misma tarea:
 2. Se corrige `fuente/historia.js`: lo que el paso explica y, si algo se movió, `hs`
    (la parte que se marca, en % de la imagen: izquierda, arriba, ancho y alto).
 3. `node scripts/guides/guide.mjs build <carpeta>` y se recorre en el navegador, en
-   el ancho de un computador y en el de un teléfono.
+   el ancho de un computador y en el de un teléfono. Antes de armarla dibuja todas las
+   escenas: una que pide un dibujo que no existe dejaba su paso en blanco y sólo se
+   notaba al llegar a él (2026-12-30).
 4. Se publica **en el mismo enlace** (`publish_files` con su `slug`, `index.html` y
    las imágenes que cambiaron) y se anota:
    `node scripts/guides/guide.mjs published <carpeta> <versión>`.
@@ -48,3 +50,19 @@ Una línea en `AppGuide`, su carpeta con las mismas partes (se copia la de otra)
 prueba y sus ocho renglones para el asistente. El ejemplo es una historia corta con una persona inventada, y la bici se ve
 con su foto, no con una silueta. Se escribe para quien trabaja en el mesón: un paso
 por pantalla, qué se aprieta, qué pasa solo y qué hacer si algo no sale.
+
+Mientras no se publica, `publicada` y `asistente` van en `null`: no hay enlace, no hay
+botón, y sus dos comprobaciones de publicación salen como «por publicar». Todo lo
+demás se le exige igual. Para publicarla la primera vez:
+
+1. `publish_files` con `index.html` y sus imágenes, y ese enlace en `guia.json`.
+2. El mismo enlace en `company_settings`, `guide_<código>`: ahí aparece el botón.
+3. `guide.mjs published <carpeta> <versión>` y `guide.mjs assistant <carpeta>`.
+
+Las que hay:
+
+| Guía | Dónde está su botón | Qué enseña |
+|---|---|---|
+| `del-meson-al-celular` | Trabajos | Recibir una bici |
+| `del-presupuesto-a-la-entrega` | Trabajos | Mandar el presupuesto, anotar el sí, ajustarlo, reparar, cobrar y entregar |
+| `el-meson` | Venta Rápida | Vender algo sin bici, corregir el stock, anotar lo que sale de la caja y contarla |

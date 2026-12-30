@@ -37,7 +37,7 @@ class _Why extends StatelessWidget {
               text: [
             '',
             if (stockComing(entry.need) case final coming?) coming,
-            stockOfferSooner(entry.offer, named: named),
+            stockOfferWhy(entry, named: named),
           ].join(' · ')),
         ]),
         maxLines: 2,

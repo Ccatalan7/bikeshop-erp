@@ -103,9 +103,10 @@ String _screens() {
     ..add(
       'Barra derecha: ${[
         for (final tool in toolbarToolPresentationCatalog.values)
-          tool.description == null
-              ? tool.title
-              : withDescription(tool.title, tool.description!),
+          if (!tool.isBeingTried)
+            tool.description == null
+                ? tool.title
+                : withDescription(tool.title, tool.description!),
       ].join(' · ')}',
     );
   return lines.join('\n');

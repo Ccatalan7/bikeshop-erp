@@ -39,6 +39,12 @@ import {
   runGlobalSearchInterpret,
 } from "../_shared/global_search_interpret.ts";
 import {
+  runTodaySay,
+  type SayMessage,
+  type SayRequest,
+  TODAY_SAY_DEFAULT_EFFORT,
+} from "../_shared/today_say.ts";
+import {
   claudeResponseToGemini,
   geminiRequestToClaude,
   wantsJson,
@@ -52,6 +58,27 @@ type Json = Record<string, unknown>;
 /// Lo mismo que espera el asistente de verdad.
 const ANSWER_BUDGET_MS = 90_000;
 const NOBODY = "00000000-0000-4000-8000-000000000000";
+
+/// Un taller inventado para probar cómo se lee una frase dicha en «Hoy».
+const sayTeam = [
+  { id: "00000000-0000-4000-8000-0000000000a1", name: "Ana Soto" },
+  { id: "00000000-0000-4000-8000-0000000000b1", name: "Beto Rojas" },
+];
+const sayExample = (text: string): SayRequest => ({
+  tenantId: NOBODY,
+  text,
+  team: sayTeam,
+  me: sayTeam[0].id,
+  rows: [
+    {
+      key: "job:1:job_quote",
+      title: "Presupuesto para Elena Vidal",
+      detail: "Trek Marlin 5 · PG-1",
+    },
+    { key: "job:2:job_workshop", title: "Diego Paz · Giant Talon", detail: "Por reanudar · PG-2" },
+    { key: "stock:3:stock_buy", title: "Pedir a Proveedor Uno", detail: "14 productos" },
+  ],
+});
 
 export interface ExamTicket {
   answerId: string;
@@ -378,6 +405,29 @@ async function answerSample(
       );
       const read = isRecord(result.body.interpretation) ? result.body.interpretation : null;
       output = { ...read, nothing: read === null };
+      error = result.failure;
+      break;
+    }
+    case "today_say": {
+      const result = await runTodaySay(
+        {
+          createMessage: ask as unknown as (params: Json) => Promise<SayMessage>,
+          model: asked.model,
+          effort: TODAY_SAY_DEFAULT_EFFORT,
+          today: String(asked.input.hoy ?? chileToday()),
+          find: () => Promise.resolve(null),
+        },
+        sayExample(String(asked.input.frase ?? "")),
+      );
+      const items = Array.isArray(result.body.items) ? result.body.items as Json[] : [];
+      output = {
+        question: result.body.question === true,
+        count: items.length,
+        rows: items.map((item) => item.key ?? "nueva").join(","),
+        people: items.map((item) => sayTeam.find((one) => one.id === item.person)?.name ?? "nadie")
+          .join(","),
+        days: items.map((item) => item.day ?? "sin día").join(","),
+      };
       error = result.failure;
       break;
     }

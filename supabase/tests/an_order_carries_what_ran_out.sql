@@ -151,11 +151,13 @@ insert into public.supplier_catalog_feed_items (tenant_id, feed_id, supplier_id,
   ('0ffe0000-0000-4000-8000-000000000001', '0ffe0000-0000-4000-8000-000000000051', '0ffe0000-0000-4000-8000-000000000032', 'OTRA', 'Otra', 'x', 0, 2600, true),
   ('0ffe0000-0000-4000-8000-000000000001', '0ffe0000-0000-4000-8000-000000000051', '0ffe0000-0000-4000-8000-000000000032', 'MEJOR', 'Mejor', 'y', 9, 2000, true);
 set local session_replication_role = origin;
+select public.refresh_stock_prices_internal('0ffe0000-0000-4000-8000-000000000001');
 select is((select concat_ws(' ', buy->>'name', (buy->>'cost')::numeric::integer, coalesce(cost_on::text, 'sin fecha')) from public.stock_order_offers_internal('0ffe0000-0000-4000-8000-000000000001')),
   'Cámara Mejor 29x2.1 FV48 2450 sin fecha', 'la que tiene, al costo que mostrará el carro');
 set local session_replication_role = replica;
 delete from public.supplier_catalog_feed_items where tenant_id = '0ffe0000-0000-4000-8000-000000000001';
 delete from public.supplier_catalog_feeds where tenant_id = '0ffe0000-0000-4000-8000-000000000001';
+select public.refresh_stock_prices_internal('0ffe0000-0000-4000-8000-000000000001');
 
 -- 5. Dijo que no le quedaba: tres semanas sin volver a ofrecerla.
 insert into public.stock_need_asks (tenant_id, supplier_id, product_id, need_key, quantity, offered, asked_at, answered_at, cancelled_at) values

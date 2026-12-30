@@ -265,8 +265,14 @@ void main() {
     await captureFrame('celular-navegador');
     await tester.tap(find.text('Fotografiar bici'));
     await tester.pumpAndSettle();
-    await settlePhoto(tester);
     expect(shots, 1);
+    // El cambio y el mando, cada uno con su toque, y «Listo».
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('bike-shots-next')));
+      await tester.pumpAndSettle();
+    }
+    await settlePhoto(tester);
+    expect(shots, 3);
     expect(find.text('Oxford Merak'), findsOneWidget);
     expect(desk.current!.setId, photos.started.single);
     expect(server.moves, ['open', 'photo']);

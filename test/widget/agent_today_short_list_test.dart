@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/agent_today_plan.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_sheet.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_glance_service.dart';
@@ -159,6 +160,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('en una pantalla más alta se ven más, hasta ocho', () {
+    expect(AgentTodayPlan.fitting(640, touch: true), 5);
+    expect(AgentTodayPlan.fitting(892, touch: true), 6);
+    expect(AgentTodayPlan.fitting(788, touch: false), 7);
+    expect(AgentTodayPlan.fitting(1400, touch: false), 8);
+    expect(AgentTodayPlan.fitting(892, touch: true, scale: 1.6), 5);
+  });
+
   testWidgets('cinco a la vista, y una línea dice cuántas más y de qué',
       (tester) async {
     await bar.pump(tester, size: AgentTodayBar.phone);
@@ -189,6 +198,8 @@ void main() {
     // Por lo que pesan, sin volver a empezar en cada parte.
     expect(
         order(tester, [for (final item in service.items) '${item['key']}']), [
+      // La primera es una fila más, destacada.
+      'job:q1:job_quote',
       ...four,
       'job:d1:job_diagnose',
       'job:w2:job_workshop',
@@ -440,8 +451,7 @@ void main() {
     testWidgets('si era la de arriba, queda sobre la que la sigue',
         (tester) async {
       await bar.pump(tester, size: AgentTodayBar.phone);
-      await tester
-          .tap(find.byKey(const ValueKey('agent-today-open-job:q1:job_quote')));
+      await tester.tap(row('job:q1:job_quote'));
       await tester.pumpAndSettle();
       await bar.tap(tester, AgentTodayBar.more);
       await bar.tap(tester, find.text('Después'));
@@ -455,8 +465,7 @@ void main() {
           lessThan(tester.getTopLeft(lead).dy));
       await captureFrame('b4-lista-resuelta-arriba-telefono-light');
       // Abrir otra cosa la deja ir.
-      await tester.tap(find.descendant(
-          of: lead, matching: find.byIcon(Icons.chevron_right)));
+      await tester.tap(row('job:q2:job_quote'));
       await tester.pumpAndSettle();
       await bar.tap(tester, find.byTooltip('Volver'));
       expect(undo, findsNothing);

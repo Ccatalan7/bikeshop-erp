@@ -1,0 +1,21 @@
+{
+  "titulo": "Del presupuesto a la entrega",
+  "enlace": "https://claude.ai/artifact/5tanJ6mmdyM47cRLLK1NcL",
+  "imagenes": "~/Dev/plan-del-taller/comic/del-presupuesto-a-la-entrega/img",
+  "fotos": "~/Dev/plan-del-taller/comic/refs",
+  "dichos": [
+    "Del mesón al celular",
+    "está lista",
+    "Esencial"
+  ],
+  "publicada": {
+    "version": "1798626123-a166",
+    "dia": "2026-12-30",
+    "huella": "73d6ac79f8c305a0f5109388703ca144ac3db6d6acaeb8e461ebe8fbde797cde"
+  },
+  "asistente": {
+    "version": "1798626123-a166",
+    "dia": "2026-12-30",
+    "huella": "63f64c8b86f5b1d163956f4b78b568e9aa8bdef6d6e680d4219535c1d2a2bc10"
+  }
+}

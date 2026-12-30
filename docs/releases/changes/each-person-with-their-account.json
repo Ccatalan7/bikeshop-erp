@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "id": "each-person-with-their-account",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "a8a8f88a89e0d87d7ed53fbadc99def3f3df01da797d384cbcb49c77cd37ca02"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "8fe34ee327c0c13a12b8041d4e2d95c41a194c958b8c3e8562235af5cd6ea5f0"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/PhoneLock.kt",
+      "sha256": "f94d2fbf026d0dc900985da2a558f1cb26f31a3cde7b2444b91aedc1a4a6528f"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "5bdb3e6835e15c30a926a8673fd78cd0957f62059970f1dea88d701e20d04255"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "4f199dbe8b6158abb3cc1b707155f634a9aedaef8a22c53a7cd51ca413d31802"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
+      "sha256": "a4993ba7b44038f8a714ba682b4c9b85e628e18b37468d0e08a7790f9e50185c"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "9a252155c1d29ba39566d700254d9fdbfc28e4e337d53868c12905bb4b714855"
+    },
+    {
+      "path": "lib/modules/mail/widgets/compose_email_dialog.dart",
+      "sha256": "89482fbe3e84ed0ae4e67395cc88179c35a0c12bb98785fda4a0735afdeffbeb"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "5054424245412b039c7aa3fe46ac13c3b118adfe7a117d3ad0438726339865f1"
+    },
+    {
+      "path": "lib/modules/pos/services/pos_service.dart",
+      "sha256": "818d748bdffe1e7e7b07d1620719d83730eb2b3813a6fbcd59aff3ea17220292"
+    },
+    {
+      "path": "lib/modules/shop_computer/models/shop_computer.dart",
+      "sha256": "db883de931289509617c5b308d4fbad3b55e1af6b5785960b743d3742ca72543"
+    },
+    {
+      "path": "lib/modules/shop_computer/models/shop_computer_copy.dart",
+      "sha256": "c7cc82d6070790f3ec83730ec457fa2354a78a6e632a7c3571756ee9f73e3708"
+    },
+    {
+      "path": "lib/modules/shop_computer/pages/phone_sign_in_page.dart",
+      "sha256": "b317c7e878d103cd206ab1bc81cd2c6e05b79de523bbbb95735980a5729b4da7"
+    },
+    {
+      "path": "lib/modules/shop_computer/pages/shop_computers_page.dart",
+      "sha256": "55a904627889c1f8426265565a1e2a66a8f4010530982b87d2ba08171372e31d"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/phone_lock/phone_lock.dart",
+      "sha256": "45f70dd80b318f95994b1ee32d4051b1cc33f8d0ffdbc33c5bb2d7a189af2882"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/phone_lock/phone_lock_io.dart",
+      "sha256": "580f22f7afd4fc2dcbc08ce2c0070e44aed0597f542a2ae5f27705daab504c30"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/phone_lock/phone_lock_web.dart",
+      "sha256": "f4e46f743cfe10760244271eba6fd2b41f8ddc11c7b445d43cacaf95595ddeff"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/phone_sign_in_gateway.dart",
+      "sha256": "8a83d3a57942e38cdcc3d067b96dc1871544ef944b949cee67e1203a9ee488d2"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_computer_controller.dart",
+      "sha256": "ce36131a0b942f5e1af8524b47b33841293f69d467fcdf78b46536a37f1fb6bd"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_computer_gateway.dart",
+      "sha256": "25064feca1ccf576f1af7eefd7b45b3e5f95550d267912df728a9abec6c7fefc"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_computer_vault.dart",
+      "sha256": "72b7679c2e77ac85a549bac5e459736d1cddbe50b00e4898a6c28851e81853e6"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_handover.dart",
+      "sha256": "b78b50a976d742ba7e8bd8082f3b25b53f67753e93f7bab839da4fe9057b3915"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_sessions.dart",
+      "sha256": "683e822d0e9d06634e3707d830abf3094b0bdf075893c7092867bc747f3409d2"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/my_sign_in_phones.dart",
+      "sha256": "25d8d22aeff33946764a420d7ccd8892b282a748af312dda17308f56f4586844"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/phone_sign_in_watch.dart",
+      "sha256": "fb74e4ac9b61e12b19773030fc6bc25ba8acb051e7b441ee598424164f9c281e"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_buttons.dart",
+      "sha256": "978376f5feb0bfc35e113445f952daa5c7e09acbd89d63c1bf88194a6f4a95db"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_clock_list.dart",
+      "sha256": "48032ac2af708e20b763708dde77a05583c9d046971ee2f55d18a6a0cc1f5f08"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_clock_panel.dart",
+      "sha256": "3ebe6205b6733f881b04823aba0822b6f64e6878e17e201569f430b90ccafab9"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_computer_gate.dart",
+      "sha256": "3ef187be7cb63d555c863aac2bdde51cf2bbfe970c8cc84e4471b3c36166139f"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_device_rows.dart",
+      "sha256": "a59784f877450d37e659b7d034a33abcd65b043ed6f3312f0436f2326eda5f93"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_entering_view.dart",
+      "sha256": "3ed791a5046344ba1e0922f94b797439ebb6c7f77ee67538aba2363a2e0573d7"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_face.dart",
+      "sha256": "1811f3727272bc526560d4bcf614d560ff10dbe997fe2f74ab3a5d8053b8d78c"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_glyphs.dart",
+      "sha256": "be1f8c3c54d8df48d3f7ed7965ebfe48eeff19b946ee2c5d54c4cfbc4e848a23"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_lock_screen.dart",
+      "sha256": "2f789296bc06c43df4afbf46b843b4e6b618fd40198b983f50c0c956739cfda1"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_mark_entry.dart",
+      "sha256": "48ef492e533e7a1e8b38dd6b07eee8a9446740f3023a85761a8dbc51c2984744"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_people_pill.dart",
+      "sha256": "67d900c0888f5996da534cb91c00c32acf7dfdb1d621e7ced28ceac728d65820"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_private_gate.dart",
+      "sha256": "f14a96e7c09c05739f41fb5ca778adced8c178c5148e02f1c37e0417d5a27f40"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_check_out_dialog.dart",
+      "sha256": "fb7de67ccdbd1ce1e127c58e125cff39bc35195d59b4e02723d229c00d8c76a7"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_handoff_page.dart",
+      "sha256": "d6044d1b01b30a77611a47158c30a27024132acc7e0aeeff45a73369e43f8131"
+    },
+    {
+      "path": "lib/modules/website/providers/website_edit_mode_provider.dart",
+      "sha256": "dd9ece5af2daf1abfc1cc2d5778b7edde69c814553468560de3131f7eec486d6"
+    },
+    {
+      "path": "lib/shared/access/erp_access.dart",
+      "sha256": "255d42cd90247b4d6662ada48758f007d2cbd2e004a3a4f29850b21c8d912390"
+    },
+    {
+      "path": "lib/shared/navigation/settings_destinations.dart",
+      "sha256": "1367793a55fe358fcf139755c3f5387ecc6419d50f0e25d4b1dea805211890e3"
+    },
+    {
+      "path": "lib/shared/pages/my_profile_page.dart",
+      "sha256": "6ee51d190650e21c7c66cecc68771b1a139afe0d52488a040331236686954a7f"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "15cf37184157fa086d34373fd17edcd4839e33c1023e72145ad77cdd6637dd97"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "dcb6ee72ced1ce59b2654b6c71d2e87deb99c88af0cfe38562a9c6c020a66941"
+    },
+    {
+      "path": "lib/shared/services/auth_service.dart",
+      "sha256": "48126eddc5fb2f4e084880989fd38d7e8101b30199cab330b337e51e46697cf8"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_destination_names.dart",
+      "sha256": "d3b7b2e1fa4663b968249710eb08236266da7c50710ea09848ac5b37101fab67"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "14c51677dd983d4ff8da68cedf8063564cf518d33c0a6126eda59a4aa348a1c1"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "be63e0c6be824a5464d545745abdb39ca38f0d9f83c4a3e48ea2911ffc5950d2"
+    },
+    {
+      "path": "lib/shared/services/unsaved_work.dart",
+      "sha256": "292391a7da9daad74c60f844f86acd4b08f1f334426fb48d2b119e11e69aa3b6"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "709efcd73c49af8f997f8fb88a3e5781c598febc55bfd685073428d21399def8"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "7d0cfddd4d4300cd357288e135e0f82bec8377a76b32a07d48478e7ccb67677e"
+    },
+    {
+      "path": "lib/shared/widgets/form_draft_scope.dart",
+      "sha256": "5a64c14d33a43bb2c0505f119a780235ac8c57bc1a97de87bea4bb06bfb4b734"
+    },
+    {
+      "path": "lib/shared/widgets/quick_sale_panel.dart",
+      "sha256": "3f75183db9953800eace588ffd62ede2589151bc16fa1d674ed82e1f67015a97"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "e93d1df4cbda9a13de063c0b4c51b6d91b6fe1a4dd599b9da7859f70d941704c"
+    },
+    {
+      "path": "lib/shared/widgets/workspace_tab_bar.dart",
+      "sha256": "75d59a729b756016f9c381f2a7f42b0e16fcd11f5c2ebd570537a3532325b27a"
+    },
+    {
+      "path": "supabase/config.toml",
+      "sha256": "05ae607f5beb8019ac304e12353fc30908c7af0fa01802a532191bc1afabefe1"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/erp_screens.ts",
+      "sha256": "17461dfc9de218ceb22bb118e296cc5931f8833f8d2b118cf96000a7d7792ed7"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "f339dc935736c4b8638761e69dbc6e16e6b0c8653415f9ad98418ba76b0ad82f"
+    },
+    {
+      "path": "supabase/functions/push-notification/shop_sign_in_push.ts",
+      "sha256": "f5780d54bd8d34783979ddd40fe706ac3639c8345a8fdc4af0403a2df16228ea"
+    },
+    {
+      "path": "supabase/functions/push-notification/shop_sign_in_push_test.ts",
+      "sha256": "1655eda70f4eee84fb2a149c3f6d5cc23d0056887dc99c45aad9da350074be70"
+    },
+    {
+      "path": "supabase/functions/shift-session/index.ts",
+      "sha256": "b28563e2434d13ba0088327a465b40fbb3c1d7d9ebf615dbf2be9953b5107651"
+    },
+    {
+      "path": "supabase/functions/shift-session/index_test.ts",
+      "sha256": "a199b5ea07351293db59d9dba4ae9a061ca1c5102c3156e669f1f02095aa9093"
+    },
+    {
+      "path": "supabase/functions/shift-session/phone_proof.ts",
+      "sha256": "1107a3c652e6d1d541c3beaebb91ca9846dae63132bb69d7f58404025778b938"
+    },
+    {
+      "path": "supabase/functions/shift-session/phone_proof_test.ts",
+      "sha256": "21755dd4a849b364b1082b9867d6abeebca43e66d72fae1ffde010b7cb6b1527"
+    },
+    {
+      "path": "supabase/manual_checks/recovery/rollback_20261231090000_the_shop_computer_knows_who_uses_it.sql",
+      "sha256": "21513f0318f8d03c0ea384d5aaddeb9333c0155f98260b67def3b96052da75a6"
+    },
+    {
+      "path": "supabase/manual_checks/recovery/rollback_20261231226000_the_shift_change_is_turned_on_from_settings.sql",
+      "sha256": "cd7cb568dcdef72534037af16a66b1596bf74c3d8c07c21f6aa08418ac319ee6"
+    },
+    {
+      "path": "supabase/migrations/20261231090000_the_shop_computer_knows_who_uses_it.sql",
+      "sha256": "d4ca50c5c7de35397db0a9bb29c668b9eb2da5f3a2a6a297ab29a1387e5068a6"
+    },
+    {
+      "path": "supabase/migrations/20261231226000_the_shift_change_is_turned_on_from_settings.sql",
+      "sha256": "0ac7fbdb5750d88a4e15248eaef54ed15bcd0bbaec6ce19d08b1d75e8311cc1b"
+    },
+    {
+      "path": "supabase/migrations/verify_the_shift_change_is_turned_on_from_settings.sql",
+      "sha256": "047caed24e7bd4bc468ce4d0bee3c39db12d9d535fb1f96bb89d194a56909327"
+    },
+    {
+      "path": "supabase/migrations/verify_the_shop_computer_knows_who_uses_it.sql",
+      "sha256": "73558d065c994fa7fc846dd14eba56a4822c8b84d9a944c4d2f597d7b56de9d2"
+    }
+  ]
+}

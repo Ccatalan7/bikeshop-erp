@@ -143,9 +143,7 @@ class PurchaseActions {
     };
     final undo = switch (status) {
       PurchaseInvoiceStatus.sent => PurchaseAction.backToDraft,
-      // Con algo ya en el stock se anula primero su recepción: si no, quedaría
-      // stock sin compra.
-      PurchaseInvoiceStatus.confirmed when entered => null,
+      // Con mercadería o pagos adentro ofrece sacarlos (`stepBackTakingGoodsOut`).
       PurchaseInvoiceStatus.confirmed =>
         direct ? PurchaseAction.backToDraft : PurchaseAction.backToSent,
       PurchaseInvoiceStatus.received => purchase.prepaymentModel && !owes
@@ -175,6 +173,12 @@ class PurchaseActions {
         ],
         [
           if (undo != null) undo,
+          // Pagada en parte: lo que ya se pagó también se puede deshacer.
+          if (undo != PurchaseAction.undoPayment &&
+              posted &&
+              owes &&
+              purchase.paidAmount >= 1)
+            PurchaseAction.undoPayment,
           if (entered && receives) PurchaseAction.undoReceipt,
         ],
         [if (status == PurchaseInvoiceStatus.draft) PurchaseAction.delete],

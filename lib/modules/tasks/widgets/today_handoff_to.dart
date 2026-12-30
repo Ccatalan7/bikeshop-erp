@@ -28,7 +28,7 @@ class TodayHandoffTo {
     if (next != null && can(next)) {
       return TodayHandoffTo(person: next, day: giver!.nextDay ?? team.day);
     }
-    for (final person in team.people) {
+    for (final person in team.crew) {
       if (person.employeeId != giver?.employeeId &&
           person.day != null &&
           can(person)) {
@@ -123,7 +123,7 @@ class _TodayHandoffFooterState extends State<TodayHandoffFooter> {
       children: [
         _Choices(
           children: [
-            for (final person in team.people)
+            for (final person in team.crew)
               if (person.employeeId != giverId) _choiceOf(person),
             if (widget.giver case final giver?) _choiceOf(giver, isGiver: true),
             if (widget.offersEveryone)

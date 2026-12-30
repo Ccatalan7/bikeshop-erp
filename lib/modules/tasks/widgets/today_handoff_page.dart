@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/device_identity.dart';
 import '../../../shared/services/right_toolbar_service.dart';
@@ -20,6 +19,20 @@ import '../services/today_handoff_service.dart';
 import 'today_handoff_parts.dart';
 import 'today_handoff_to.dart';
 
+/// Lo que hace el mismo botón después de pasarlas, cuando quien se va usa el computador
+/// del taller: cambiar a la cuenta de quien sigue, o cerrarlo.
+typedef TodayHandoffNext = ({
+  /// En el botón, después de «y»: «cambiar a Benito».
+  String does,
+
+  /// Sin nada marcado: «Cambiar a Benito».
+  String label,
+
+  /// Quién sigue en el computador. Nulo si se cierra.
+  String? employeeId,
+  VoidCallback go,
+});
+
 /// «Pasar pendientes»: lo de este turno ya marcado, a quién, y un botón.
 ///
 /// Arriba va lo que está a medias, con la nota abierta: es lo que quien se va
@@ -35,6 +48,7 @@ class TodayHandoffPage extends StatefulWidget {
     this.onClose,
     this.closeLabel = 'Volver a «Hoy»',
     this.shrinks = false,
+    this.next,
   });
 
   /// Quien las pasa, si no es quien mira: la persona que marcó su salida.
@@ -48,6 +62,7 @@ class TodayHandoffPage extends StatefulWidget {
 
   /// Mide lo que trae, y el botón va justo debajo: en una ventana.
   final bool shrinks;
+  final TodayHandoffNext? next;
 
   @override
   State<TodayHandoffPage> createState() => _TodayHandoffPageState();
@@ -71,6 +86,7 @@ class _TodayHandoffPageState extends State<TodayHandoffPage> {
   /// El orden en que se vieron. Lo nuevo va al final de su parte.
   final _order = <String>[];
   final _sent = <_Sent>[];
+  final _tries = TodayHandoffTries();
   TodayHandoffTo? _to;
   bool _started = false;
 
@@ -189,8 +205,7 @@ class _TodayHandoffPageState extends State<TodayHandoffPage> {
     final now = widget.clock().toUtc();
     setState(() => _busy = true);
     try {
-      final result = await TodayHandoffService.shared.assign(
-        handoffId: const Uuid().v4(),
+      final result = await _tries.assign(
         employeeId: person.employeeId,
         day: day,
         items: todayHandoffItems(cards, noteOf: (card) {
@@ -221,6 +236,8 @@ class _TodayHandoffPageState extends State<TodayHandoffPage> {
         _picked.clear();
       });
       unawaited(_today.refresh());
+      // Lo que no se pasó se queda a la vista antes de seguir.
+      if (result.skipped.isEmpty) widget.next?.go();
     } catch (_) {
       messenger
         ?..hideCurrentSnackBar()
@@ -426,12 +443,13 @@ class _TodayHandoffPageState extends State<TodayHandoffPage> {
     // Nada más por marcar, o ya se pasaron y no queda nada marcado.
     final leaves = cards.isEmpty || (_sent.isNotEmpty && picked.isEmpty);
     final everyone = to?.isEveryone ?? false;
+    final next = widget.next;
     final button = leaves
         ? TodayBigButton(
             key: const ValueKey('today-handoff-close'),
-            label: widget.closeLabel,
-            quiet: true,
-            onPressed: _close,
+            label: next?.label ?? widget.closeLabel,
+            quiet: next == null,
+            onPressed: next?.go ?? _close,
           )
         : TodayBigButton(
             key: const ValueKey('today-handoff-send'),
@@ -441,7 +459,13 @@ class _TodayHandoffPageState extends State<TodayHandoffPage> {
                     ? 'Devolver ${picked.length} a la lista'
                     : person!.employeeId == giver?.employeeId && person.isMe
                         ? 'Dejarme ${picked.length}'
-                        : 'Pasar ${picked.length} a ${person.name}',
+                        : next == null
+                            ? 'Pasar ${picked.length} a ${person.name}'
+                            // Al que sigue en el computador se lo nombra una vez.
+                            : next.employeeId == person.employeeId
+                                ? 'Pasar ${picked.length} y ${next.does}'
+                                : 'Pasar ${picked.length} a ${person.name} '
+                                    'y ${next.does}',
             busy: _busy,
             onPressed: to == null || picked.isEmpty
                 ? null

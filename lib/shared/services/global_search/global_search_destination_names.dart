@@ -106,6 +106,11 @@ const Map<String, List<String>> kGlobalSearchDestinationNames =
   '/settings/users': <String>['Usuarios', 'Permisos', 'Invitar a alguien'],
   '/settings/appearance': <String>['Modo oscuro', 'Tema', 'Logo'],
   '/settings/phones': <String>['Vincular celular', 'Vincular teléfono'],
+  '/settings/shop-computer': <String>[
+    'Cambio de turno',
+    'Cambiar de cuenta',
+    'Computador del mesón',
+  ],
   '/settings/label-printer': <String>['Impresora', 'Imprimir etiquetas'],
   '/settings/payment-methods': <String>['Medios de pago', 'Formas de pago'],
   '/settings/payment-terminals': <String>[

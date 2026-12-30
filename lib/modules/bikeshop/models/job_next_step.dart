@@ -197,9 +197,37 @@ class JobMissing {
       };
 }
 
+/// Algo que el cliente aceptó por el chat y todavía no está en el trabajo
+/// (20261231219000).
+class JobAccepted {
+  const JobAccepted({required this.id, required this.names, this.amount});
+
+  /// La propuesta de Claude con que se agrega.
+  final String id;
+  final List<String> names;
+
+  /// Cuánto suma. Nulo si no se acordó un precio.
+  final double? amount;
+
+  static JobAccepted? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id']?.toString().trim() ?? '';
+    final names = [
+      if (raw['names'] case final List list)
+        for (final name in list)
+          if (name?.toString().trim() case final String text
+              when text.isNotEmpty)
+            text,
+    ];
+    if (id.isEmpty || names.isEmpty) return null;
+    return JobAccepted(id: id, names: names, amount: _amount(raw['amount']));
+  }
+}
+
 /// Qué sigue en un trabajo, como lo leyó la base.
 class JobNextPlan {
   const JobNextPlan({
+    this.accepted,
     required this.jobId,
     required this.steps,
     this.statusId,
@@ -284,6 +312,9 @@ class JobNextPlan {
 
   /// Estado por vínculo del trabajo, en el mismo orden que usa el servidor.
   final Map<String, String> bikeStatuses;
+
+  /// Lo que el cliente aceptó por el chat y nadie agregó.
+  final JobAccepted? accepted;
   bool lacks(String code) => missing.any((m) => m.code == code);
   bool get offerOnly => facts.isQuotation && !facts.isInShop;
   bool get hasApproval =>
@@ -353,6 +384,7 @@ class JobNextPlan {
       waitFromStage: wait is Map ? text(wait['from_stage']) : null,
       facts: JobPhaseFacts.fromMap(raw['facts']),
       hasMovePlan: raw['missing'] is List,
+      accepted: JobAccepted.fromMap(raw['accepted']),
       missing: List.unmodifiable([
         if (raw['missing'] case final List rows)
           for (final row in rows.whereType<Map>())

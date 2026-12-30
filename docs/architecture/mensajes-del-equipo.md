@@ -1,8 +1,10 @@
 # Mensajes del equipo
 
 El dueño, 2026-12-29: «quiero hablarle directo al usuario de [un mecánico]… que le lleguen las
-notificaciones directamente a él… necesito que esté atento». Migraciones `20261231043000` a
-`20261231045000`.
+notificaciones directamente a él… necesito que esté atento». A quién le suena:
+`20261231043000` a `20261231045000`, encendido. La bandeja del equipo, lo que espera respuesta y
+«Por pedir»: `20261231046000` a `20261231048000` y `20261231214000`, con el interruptor
+`company_settings.team_chat_mode` (`on`; sin fila, apagado).
 
 ## Qué pasaba
 
@@ -57,6 +59,97 @@ cinco), y si no llega avisa igual, «🎤 Audio». Un mensaje escrito va al avis
 a los clientes, 120). La transcripción es la misma de los clientes (`message_transcripts`), con su
 interruptor `audio_transcripts_mode`; en el chat de la página del cliente sigue sin mostrarse.
 
+## Lo que espera respuesta
+
+En el chat del taller dos personas contestaban con la misma cara: una pregunta quedó sin respuesta
+porque quien la hizo se fue, otro siguió la conversación y el visto lo marcaba el computador. En un
+chat directo:
+
+- **Una pregunta espera hasta que esa persona la contesta** (`team_questions`). «Espera respuesta»
+  viene puesto si lo escrito pregunta, se ve antes de enviar y se saca con un toque. Quien escribe
+  manda (`metadata.awaits_reply`); si no lo dijo —una nota de voz, una foto, una versión anterior— lo
+  dicen sus palabras. El patrón es uno solo, en `team_asks.dart` y en `team_asks_internal`;
+  `test/unit/team_asks_test.dart` revisa que sigan iguales.
+- **La caja de quien debe contestar parte citando la más antigua**, y lo que escriba la contesta. Se
+  suelta con la ✕. «Lo reviso», «Estoy atendiendo» y preguntar de vuelta («¿cuál?») no la contestan.
+  Quien preguntó puede decir «Ya no espera respuesta» o «Falta».
+- **Lo que se escribe desde una versión anterior** no cita: contesta la más antigua que le espera a esa
+  persona. Sin eso quedaba «sin contestar» para siempre.
+- **Vuelve a sonar una vez**, a los diez minutos, si no dijo que viene.
+- **«Aviso enviado» y «Visto»** van bajo el último que vio y bajo el último: en cada uno sería repetir.
+- **En «Hoy»**, una fila por compañero: «[nombre] · 2 por contestar», con lo que lleva más tiempo
+  esperando y «Contestar» (`TodayAsksMe`).
+
+## De cuál bici se habla
+
+Con «#», o desde «Agregar al mensaje», se cita un trabajo, una bici, un producto o un cliente: la misma
+búsqueda del asistente (`assistant_reference_search_v1`), con los trabajos primero y cada uno con su foto.
+Va en `metadata.about` (`kind`, `id`, `label`). El mensaje, la lista, la pregunta y el aviso parten por su
+nombre: «Crown verde · ¿Quedó lista?».
+
+La tarjeta la arma la base con los permisos de quien mira (`team_cards_v1`): un trabajo se llama por su
+bici, no por su número. A una foto o una nota de voz se le pone apenas sale (`team_about_v1`).
+
+## «Hay que pedir…» queda por pedir
+
+Un mensaje que dice «hay que pedirle dos cámaras» ofrece anotarlo, y en el menú de cualquier mensaje está
+«Anotar por pedir». Parte buscando en el catálogo lo que dijo el mensaje, con su cantidad, en el trabajo
+que cita; si no cita ninguno, se elige.
+
+Queda en los repuestos de ese trabajo (`supply_needs`, `job-parts-contract.md`), como cualquiera: se une a
+su pedido, avanza y se corrige ahí. `team_message_needs` guarda de qué mensaje salió y quién lo anotó, y el
+mensaje muestra después en qué va. Tocar dos veces, o que lo anoten los dos, no lo pide dos veces.
+
+## Preguntar desde una fila de «Hoy»
+
+A quien tiene la cosa se le pregunta desde su cara en la lista o al final de su ficha; si no la tiene
+nadie, a quien está. Es un mensaje del chat de los dos, con esa cosa citada, y siempre espera respuesta.
+La respuesta queda en la fila:
+
+- **A quien preguntó** la fila le sube a la vista aunque la tenga otro, con lo que le contestaron, hasta
+  que toca «Entendido». En la de un trabajo, «Avisarle al cliente» deja el mensaje escrito en su chat, sin
+  enviar.
+- **A los demás** les sale al abrir la fila: qué se preguntó, quién y qué dijo. La ve quien ve esa fila.
+- **Quien debe contestar** lo hace ahí mismo, o en el chat: es la misma pregunta.
+
+`today_asks` guarda de cuál cosa salió. Se reconoce por lo que es (`thing.subject`), no por su llave: la
+misma bici pasa por varias en un día. El título y quién la ve los pone la base desde lo que «Hoy» mostró
+(`agent_today_items`), no la app.
+
+## «Desde las 14:10»
+
+Arriba de «Hoy», una línea con lo que pasó desde la última vez que esa persona la miró: lo que entró (sólo
+a quien lleva la contabilidad), las bicis terminadas, las cajas ingresadas y si vinieron completas, los
+chats que contestó Claude y lo que quedó de hacerse y no salió. Se abre; si no pasó nada, no está, y a los
+45 minutos de haber vuelto ya no se repite (`today_since_v1`).
+
+- **Mirar es usar la pantalla.** El computador del taller tiene «Hoy» abierto todo el día: cuenta sólo
+  mientras alguien mueve el mouse o toca, y quince minutos sin eso es haber dejado de mirar. Si se abre
+  solo, de noche, tampoco cuenta.
+- **Quién terminó una bici** se dice sólo si se sabe: quien la tenía asignada, o quien la movió desde su
+  celular. Movida en el computador con más gente adentro va sin nombre, porque la cuenta es de uno y el
+  computador es de todos. Al 29 de diciembre de 2026 todas las de los últimos diez días van sin nombre.
+- **Un pago de otro día anotado hoy** no es plata que entró.
+
+## En el computador del taller
+
+Lo que le escriben a alguien está en su celular. Si la cuenta abierta es de alguien que ya marcó su
+salida y hay otra persona en el taller (`shop_person_here_v1`, `TeamDesk`), sus chats del equipo se
+tapan, no cuentan como vistos, no salen en «Hoy» y sus mensajes no suenan ni se muestran en ese
+computador. A los chats de clientes no les pasa nada.
+
+## Probarlo sin encenderlo
+
+La app de prueba, con una cuenta que administra el taller, lo ve con los datos de verdad
+(`trying_new_things_internal`, `docs/development/AGENT_VISUAL_WORKFLOW.md`). Lo que se pregunta desde ahí
+queda anotado aunque el otro lo tenga apagado, y su respuesta lo contesta. No vuelve a sonar: ese reloj
+no tiene encabezados.
+
+**Al encenderlo** (`team_chat_mode = on`): sacar `isBeingTried` de «Equipo» en
+`toolbar_tool_presentation.dart`, rehacer el mapa del asistente (`erp_screens_for_the_assistant_test`) y
+poner en la guía de uso lo que cambia. Mientras esté apagado, el asistente no nombra una herramienta que
+nadie ve.
+
 ## Los avisos en un iPhone, paso a paso
 
 `/settings/avisos` (`NoticesHerePage`) muestra lo que falta en ese teléfono, con los dibujos de iOS:
@@ -98,10 +191,27 @@ WebKit, [avisos en la pantalla de inicio](https://webkit.org/blog/13878/web-push
 | La cara | `TeamFace`: su foto o su inicial; el punto dice que está en el taller |
 | Los avisos del navegador | `WebNotices`, `WebNoticesPrompt`, `NoticesHerePage`, `web/notices-sw.js` |
 | Mandarlos | `push-notification/team_message_push.ts`; lo que esperaba llega como `TEAM_MESSAGES` |
+| Las preguntas, los vistos y la bandeja | `TeamChats` (`team_chat_v1`, `team_inbox_v1`, `team_question_v1`); se leen de nuevo con la señal en vivo de los chats |
+| La bandeja «Equipo» | `TeamInboxList` y `QuickTeamMessagesPanel` en la barra derecha; en el teléfono, la primera pestaña de Mensajes. Los chats del equipo salen de Mensajería |
+| Lo que va en el chat | `ChatWindow` con `_teamChat`: `TeamMessageFoot`, `TeamWaitsSwitch`, `TeamQuickReplies`, `TeamCover` |
+| Citar | `cited_records.dart` (el mismo del asistente), `TeamCards`, `TeamAboutCard`, `TeamAboutList` |
+| Por pedir | `team_wants.dart`, `TeamNeedRow`, `TeamNeedOffer`, `TeamNeedSheet` sobre `JobPartsNote` |
+| Preguntar desde una fila | `TodayAsks` (`today_asks_v1`, `today_ask_v1`, `today_ask_read_v1`), `TodayAskInList` y `TodayAskBox` |
+| Lo que pasó mientras no miraba | `TodayLooks` y `TodaySinceBlock` |
+| Si quien tiene la sesión ya salió | `TeamDesk`, y `NotificationService.teamMessagesAreElsewhere` para lo que suena |
 
 Pruebas: `supabase/tests/who_hears_a_message.sql`,
 `supabase/tests/a_message_waits_until_it_can_ring.sql`,
-`supabase/tests/a_team_voice_note_is_read.sql`, `test/unit/team_people_test.dart`,
+`supabase/tests/a_team_voice_note_is_read.sql`,
+`supabase/tests/a_question_to_a_teammate_waits_for_its_answer.sql`,
+`supabase/tests/a_question_said_aloud_waits_too.sql`,
+`supabase/tests/what_a_message_says_to_order.sql`,
+`supabase/tests/the_test_app_tries_the_team_chat.sql`, `supabase/tests/a_row_asks_who_has_it.sql`,
+`supabase/tests/what_happened_since_you_looked.sql`, `test/unit/team_people_test.dart`,
+`test/unit/team_asks_test.dart`, `test/unit/team_wants_test.dart`, `test/widget/team_chat_test.dart`,
+`test/widget/team_inbox_test.dart`, `test/widget/team_about_test.dart`,
+`test/widget/today_asks_me_test.dart`, `test/widget/today_ask_test.dart`,
+`test/widget/today_since_test.dart`,
 `test/unit/web_notices_test.dart`, `test/widget/team_ring_line_test.dart`,
 `test/widget/notices_here_page_test.dart` y `team_message_push_test.ts`.
 

@@ -679,7 +679,10 @@ class SalesService extends ChangeNotifier {
     return invoice;
   }
 
-  Future<void> deleteInvoice(String invoiceId) async {
+  /// Elimina un borrador. Uno que tuvo un pago corregido y deshecho no se borra: la
+  /// base lo deja anulado con esa historia, y aquí vuelve como quedó. Nulo si se
+  /// borró.
+  Future<Invoice?> deleteInvoice(String invoiceId) async {
     late final Map<String, dynamic> currentInvoice;
     try {
       final response = await _databaseService.supabase
@@ -749,6 +752,7 @@ class SalesService extends ChangeNotifier {
         tenantId: _tenantService.currentTenantId,
       );
       notifyListeners();
+      return await fetchInvoice(invoiceId, refresh: true);
     } on PostgrestException catch (error) {
       if (error.code == '23514') {
         throw SalesInvoiceDeletionException(
@@ -1129,22 +1133,33 @@ class SalesService extends ChangeNotifier {
     return Payment.fromJson(Map<String, dynamic>.from(data));
   }
 
-  Future<void> deletePayment(String paymentId) async {
-    try {
-      await _databaseService.delete(_paymentsCollection, paymentId);
-      _payments.removeWhere((payment) => payment.id == paymentId);
-      _recordFinancialChange(
-        FinancialProjectionChangeKind.salesPayment,
-        entityId: paymentId,
-        tenantId: _tenantService.currentTenantId,
-      );
-      unawaited(_refreshAccountingProjection());
-      invalidatePaymentsCache();
-      invalidateInvoicesCache(); // Invoice balance changes when payment deleted
-      notifyListeners();
-    } catch (e) {
-      throw Exception('No se pudo eliminar el pago.');
-    }
+  /// El último pago de una venta y qué pasa al deshacerlo
+  /// (`sales_payment_to_undo_v1`). Nulo si no hay ninguno.
+  Future<SalesPaymentToUndo?> paymentToUndo(String invoiceId) async {
+    final data = await _databaseService
+        .rpc('sales_payment_to_undo_v1', params: {'p_invoice_id': invoiceId});
+    return data is Map
+        ? SalesPaymentToUndo.fromJson(Map<String, dynamic>.from(data))
+        : null;
+  }
+
+  /// Deshace un pago: la venta vuelve a deberlo y su asiento se borra. Uno que se
+  /// había corregido queda anulado con su historia, y el movimiento del banco que
+  /// lo explicaba vuelve a quedar por aclarar (20261231205000). Si la base no deja,
+  /// su motivo llega tal cual.
+  Future<Invoice?> undoPayment(String invoiceId, String paymentId) async {
+    await _databaseService.delete(_paymentsCollection, paymentId);
+    _payments.removeWhere((payment) => payment.id == paymentId);
+    _recordFinancialChange(
+      FinancialProjectionChangeKind.salesPayment,
+      entityId: paymentId,
+      tenantId: _tenantService.currentTenantId,
+    );
+    unawaited(_refreshAccountingProjection());
+    invalidatePaymentsCache();
+    invalidateInvoicesCache(); // Invoice balance changes when payment deleted
+    notifyListeners();
+    return fetchInvoice(invoiceId, refresh: true);
   }
 
   List<Invoice> searchInvoices(String term) {

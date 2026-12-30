@@ -134,10 +134,14 @@ class SupplierStoreBrowserOffer {
   /// necesariamente el producto.
   final bool partial;
 
-  SupplierStoreBrowserOffer copyWith({bool? partial, String? priceNote}) =>
+  SupplierStoreBrowserOffer copyWith({
+    bool? partial,
+    String? priceNote,
+    String? sku,
+  }) =>
       SupplierStoreBrowserOffer(
         name: name,
-        sku: sku,
+        sku: sku ?? this.sku,
         price: price,
         currency: currency,
         inStock: inStock,
@@ -299,6 +303,14 @@ class SupplierStoreBrowserReading {
       pageSample: pageSample,
     );
   }
+}
+
+/// El mismo código escrito por dos personas: «ABC 12» y «abc12». La regla es la
+/// de la base (`supplier_store_same_code_internal`).
+bool supplierStoreSameCode(String? theirs, String ours) {
+  String plain(String? code) =>
+      (code ?? '').toLowerCase().replaceAll(RegExp(r'\s+'), '');
+  return plain(theirs).isNotEmpty && plain(theirs) == plain(ours);
 }
 
 const Set<String> _stopWords = <String>{

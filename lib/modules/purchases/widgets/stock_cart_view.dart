@@ -43,13 +43,15 @@ class StockCartView extends StatelessWidget {
       required this.write,
       required this.ordered,
       this.cashService,
-      this.ali});
+      this.ali,
+      this.clock = DateTime.now});
 
   final StockNeedsController controller;
   final StockOrder order;
   final ValueChanged<StockOrder> write, ordered;
   final CashAheadService? cashService;
   final AliAccountController? ali;
+  final DateTime Function() clock;
   bool get _busy => controller.cartBusy || controller.isBusy(order.supplierId);
 
   String get _total =>
@@ -113,10 +115,16 @@ class StockCartView extends StatelessWidget {
   List<_Row> get _rows => [
         for (final x in order.lines)
           _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null, x.buy.ali,
-              x.buy.other),
+              x.buy.other, order.paid, clock()),
         for (final line in order.added)
-          _Row(line, controller.needFor(line.needKey), order.paidFor(line),
-              line.isListing ? line.official : line.buy?.ali, line.buy?.other),
+          _Row(
+              line,
+              controller.needFor(line.needKey),
+              order.paidFor(line),
+              line.isListing ? line.official : line.buy?.ali,
+              line.buy?.other,
+              order.paid,
+              clock()),
       ];
 
   @override
@@ -422,6 +430,7 @@ class StockCartView extends StatelessWidget {
                     order: fresh,
                     cashService: cashService,
                     ali: ali,
+                    clock: clock,
                     write: (o) {
                       Navigator.pop(sheet);
                       write(o);
@@ -632,9 +641,14 @@ Future<void> _openListing(BuildContext context, _Row row,
 }
 
 class _Row {
-  const _Row(this.line, this.need, this.paid, this.offer, this._other);
+  const _Row(this.line, this.need, this.paid, this.offer, this._other,
+      this.priceOf, this.now);
   final StockCartLine line;
   final StockNeed? need;
+  final DateTime now;
+
+  /// Lo que se paga por un costo neto de este proveedor.
+  final double Function(double net) priceOf;
 
   /// Lo que se paga por la línea. Nulo si no se sabe.
   final double? paid;
@@ -718,12 +732,46 @@ class _Row {
         byEye ?? stockMonthsWith(n, line.coversNeed ? line.quantity : 0));
   }
 
-  /// A ese proveedor nunca se le ha comprado: el costo es el de la ficha.
+  /// Lo del catálogo que no se compra en AliExpress: su precio lo dice el
+  /// proveedor.
+  StockNeedBuy? get _bought =>
+      line.isListing || offer != null ? null : line.buy;
+
+  /// Nunca se le ha comprado, o hace más de un año: hay que confirmarlo.
   bool get unsure =>
-      !line.isListing &&
-      offer == null &&
-      line.buy != null &&
-      line.buy!.boughtOn == null;
+      _bought != null && !stockCostIsFresh(_bought!.costOn, now: now);
+
+  /// Por qué hoy no se puede comprar.
+  String? get blocked => switch ((offer, _bought)) {
+        (final offer?, _) when !offer.buyable => offer.state.label,
+        (_, final buy?) when buy.gone => 'Hoy no tiene',
+        _ => null,
+      };
+
+  /// Cuánto subió o bajó cada una desde la última compra: `14 %`. De lo que hoy
+  /// no se puede comprar no importa.
+  String? get moved => switch (offer) {
+        _ when blocked != null => null,
+        final offer? => aliChange(offer, line.quantity),
+        null => stockChange(_bought?.change),
+      };
+  bool get rose =>
+      (offer?.changeFor(line.quantity) ?? _bought?.change ?? 0) > 0;
+
+  /// Lo que se paga por cada una, de dónde sale y lo que se pagó antes.
+  List<String> get priceFacts {
+    final buy = _bought;
+    if (buy == null || buy.cost <= 0) return const [];
+    String each(double net) => '${_money(priceOf(net))} c/u';
+    return [
+      '${each(buy.cost)} · ${stockCostSource(buy, now: now)}',
+      if (buy.today?.before case final before?)
+        [
+          'Antes ${each(before)}',
+          if (buy.boughtOn case final day?) stockDay(day, now: now),
+        ].join(' · '),
+    ];
+  }
 }
 
 /// De cuándo son los precios de AliExpress, y volver a leerlos.
@@ -850,10 +898,13 @@ class _CartItem extends StatelessWidget {
         size: 22,
         color: muted);
     final success = VinabikeThemeRoles.of(context).success.accent;
+    // Si no se puede volver a comprar, por qué: el total queda con el de la
+    // última vez.
+    final blocked = row.blocked;
     final color = switch (view?['verdict']) {
       'match' => success,
       'conflict' => scheme.error,
-      _ => view != null || (row.offer?.buyable == false) ? warning : muted,
+      _ => view != null || blocked != null ? warning : muted,
     };
     final label = switch (view?['verdict']) {
       'match' => 'Calza',
@@ -862,15 +913,14 @@ class _CartItem extends StatelessWidget {
     };
     final offer = row.offer;
     final arrives = stockDays(offer?.arrivesFrom, offer?.arrivesTo);
-    // Con el precio de hoy importa cómo viene y cuándo llega. Si no se puede
-    // volver a comprar, por qué: el total queda con el de la última vez.
-    final blocked = offer != null && !offer.buyable;
+    // Con el precio de hoy importa cómo viene y cuándo llega.
     final detail = [
-      if (offer != null && !blocked) ...[
+      if (blocked != null)
+        blocked
+      else if (offer != null) ...[
         if (aliPacks(offer, line.quantity) case final packs?) packs,
         if (arrives != null) 'Llega $arrives',
-      ] else if (blocked)
-        offer.state.label,
+      ],
       if (view == null && n != null && offer == null) n.label,
       if (view != null) label,
       if (line.variant != null) line.variant!,
@@ -884,8 +934,7 @@ class _CartItem extends StatelessWidget {
         : line.listedTotal != null
             ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
             : 'Sin precio';
-    final moved = offer == null ? null : aliChange(offer, line.quantity);
-    final rose = (offer?.changeFor(line.quantity) ?? 0) > 0;
+    final moved = row.moved, rose = row.rose;
     final tone = rose ? warning : success;
     final changed = moved == null
         ? null
@@ -952,7 +1001,7 @@ class _CartItem extends StatelessWidget {
                           style: TextStyle(
                               fontSize: phone ? 13 : 12.5,
                               color: phone
-                                  ? (blocked ? muted : scheme.onSurface)
+                                  ? (blocked != null ? muted : scheme.onSurface)
                                   : color,
                               fontWeight:
                                   phone ? FontWeight.w700 : FontWeight.w500))),
@@ -966,15 +1015,15 @@ class _CartItem extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Text.rich(
                           TextSpan(children: [
-                            if (blocked)
+                            if (blocked != null)
                               TextSpan(
-                                  text: '${offer.state.label} · ',
+                                  text: '$blocked · ',
                                   style: TextStyle(
                                       color: warning,
                                       fontWeight: FontWeight.w600)),
                             TextSpan(text: row.lasts),
                           ]),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
@@ -1056,7 +1105,7 @@ class _CartItem extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: blocked ? muted : null,
+                        color: blocked != null ? muted : null,
                         fontFeatures: const [FontFeature.tabularFigures()])),
                 if (changed != null) changed,
               ])),
@@ -1102,6 +1151,7 @@ class _CartItem extends StatelessWidget {
                       ].join(' · ')),
                     Text(
                         '${line.quantity} ${line.quantity == 1 ? 'unidad' : 'unidades'} · $cost'),
+                    for (final fact in row.priceFacts) Text(fact),
                     if (row.offer case final offer?) ..._offerFacts(offer),
                     if (view != null && row.offer == null) ...[
                       if (unit != null)

@@ -103,13 +103,14 @@ select is((select string_agg(who::text, ',' order by who) from (select distinct 
 select is((select string_agg(who::text, ',' order by who) from (select distinct who from answers where helper = 'is_active_tenant_member' and old) x),
   '11,12,13,14,15,16,17,20,21,23,24', 'miembro: todos los perfiles activos de talleres abiertos');
 
--- 2. Las listas sólo las ejecuta authenticated, el rol de estas políticas.
+-- 2. Las listas sólo las ejecuta authenticated, el rol de estas políticas. Son ocho
+--    desde 20261230110000, que agregó las dos de quien compra sin ver los libros.
 select ok((select bool_and(has_function_privilege('authenticated', p.oid, 'execute'))
                and not bool_or(has_function_privilege('anon', p.oid, 'execute'))
                and not bool_or(has_function_privilege('service_role', p.oid, 'execute'))
-               and count(*) = 6
+               and count(*) = 8
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname = 'public' and p.proname like 'rls\_%'), 'las seis listas: sólo authenticated');
+         where n.nspname = 'public' and p.proname like 'rls\_%'), 'las ocho listas: sólo authenticated');
 
 -- 3. De punta a punta, con las políticas instaladas.
 insert into public.customers (id, tenant_id, name, is_active) values

@@ -3,11 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../../accounting/models/cash_count_copy.dart' show cashMoney;
 import '../../messaging/models/message.dart';
-import '../../messaging/services/chat_media_cache.dart';
-import '../../messaging/services/messaging_attachment_service.dart';
-import '../../messaging/widgets/chat_attachment_viewer.dart';
-import '../../messaging/widgets/chat_media_thumbnail.dart';
 import '../../purchases/models/supplier_transfer.dart';
+import 'agent_today_media.dart';
 import 'agent_today_sheet_parts.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
@@ -288,70 +285,31 @@ class TransferSentProof extends StatelessWidget {
         createdAt: proof.at,
       );
 
-  Future<String?> _url() =>
-      MessagingAttachmentService().createCachedPreviewSignedUrl(_message);
-
-  Future<void> _open(BuildContext context) async {
-    final message = _message;
-    final key = ChatMediaCache.keyFor(message);
-    String? url;
-    try {
-      url = await _url();
-    } catch (error) {
-      debugPrint('[AgentToday] proof url: $error');
-    }
-    if (!context.mounted) return;
-    await ChatAttachmentViewer.show(
-      context,
-      url: url ?? '',
-      fileName: proof.fileName ?? 'Comprobante',
-      extension: proof.extension,
-      contentType: proof.contentType ?? '',
-      isImage: proof.isImage,
-      loadBytes: key == null ? null : () => ChatMediaCache.instance.read(key),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final touch = MediaQuery.sizeOf(context).width < 900;
-    void open() => _open(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          container: true,
-          button: true,
-          label: proof.isImage ? 'Ver la imagen entera' : 'Ver el archivo',
-          onTap: open,
-          excludeSemantics: true,
-          child: GestureDetector(
-            onTap: open,
-            child: proof.isImage
-                ? LayoutBuilder(
-                    builder: (context, constraints) => ChatMediaThumbnail(
-                      message: _message,
-                      resolveUrl: _url,
-                      width: constraints.maxWidth,
-                      height: _heightFor(constraints.maxWidth),
-                      alignment: Alignment.topCenter,
-                      borderRadius: 0,
-                      placeholderColor: scheme.surfaceContainerHigh,
-                      unavailable: (retry) => _Unavailable(
-                        height: _heightFor(constraints.maxWidth),
-                        onRetry: retry,
-                      ),
-                    ),
-                  )
-                : AgentTodaySheetRow(
-                    leading: Icon(Icons.picture_as_pdf_outlined,
-                        size: 22, color: scheme.onSurfaceVariant),
-                    title: proof.fileName ?? 'Archivo',
-                    trailing: const AgentTodaySheetMark.goes(),
-                  ),
+        if (proof.isImage)
+          LayoutBuilder(
+            builder: (context, constraints) => AgentTodayPhoto(
+              message: _message,
+              fileName: proof.fileName ?? 'Comprobante',
+              width: constraints.maxWidth,
+              height: _heightFor(constraints.maxWidth),
+            ),
+          )
+        else
+          AgentTodaySheetRow(
+            leading: Icon(Icons.picture_as_pdf_outlined,
+                size: 22, color: scheme.onSurfaceVariant),
+            title: proof.fileName ?? 'Archivo',
+            trailing: const AgentTodaySheetMark.goes(),
+            onTap: () => openChatFile(context, _message,
+                fileName: proof.fileName ?? 'Comprobante'),
           ),
-        ),
         Padding(
           padding: const EdgeInsets.only(
               left: AISurface.inset, right: AISurface.inset - AILink.padding),
@@ -371,31 +329,6 @@ class TransferSentProof extends StatelessWidget {
           ]),
         ),
       ],
-    );
-  }
-}
-
-class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.height, required this.onRetry});
-
-  final double height;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ColoredBox(
-      color: scheme.surfaceContainerHigh,
-      child: SizedBox(
-        height: height,
-        child: Center(
-          child: TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('No cargó la imagen'),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -10,6 +10,8 @@ import '../../modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
+import '../../modules/messaging/services/team_people.dart';
+import '../../modules/messaging/utils/chat_inbox.dart';
 import '../../modules/purchases/widgets/stock_needs_panel.dart';
 import '../../modules/storage/widgets/app_files_panel.dart';
 import '../../modules/tasks/services/task_service.dart';
@@ -33,6 +35,7 @@ import 'quick_access_expense_rail.dart';
 import 'quick_messages_panel.dart';
 import 'quick_sale_panel.dart';
 import 'quick_supplier_messages_panel.dart';
+import 'quick_team_messages_panel.dart';
 import 'quick_task_panel.dart';
 import 'right_toolbar_glass_surface.dart';
 import 'toolbar_tool_presentation.dart';
@@ -161,6 +164,22 @@ class _RightToolbarState extends State<RightToolbar>
   @override
   bool get holdsUnsavedWork => hasTypedTextWithin(context);
 
+  /// Los chats, la venta, el gasto rápido y las tareas guardan lo suyo a nombre de quien
+  /// lo escribe; lo demás que se escribe aquí son búsquedas.
+  @override
+  String? get lostToAnother =>
+      switch (context.read<RightToolbarService>().activeTool) {
+        ToolbarTool.aiAssistant => _placeName(ToolbarTool.aiAssistant),
+        _ => '',
+      };
+
+  /// El nombre de lo abierto en [tool], para decir qué quedaría sin guardar.
+  String _placeName(ToolbarTool tool) => tool == ToolbarTool.aiAssistant &&
+          context.read<RightToolbarService>().assistantTab !=
+              AssistantTab.conversation
+      ? 'Hoy'
+      : tool.toolbarPresentation.title;
+
   double _expandedWidth = 380.0;
   bool _isResizing = false;
   late final Map<ToolbarTool, GlobalKey> _panelKeys = {
@@ -182,7 +201,14 @@ class _RightToolbarState extends State<RightToolbar>
     NotificationService()
         .unreadNotificationsCount
         .addListener(_onUnreadNotificationsChanged);
+    TeamPeople.shared.addListener(_onTeamChanged);
     _watchToday();
+  }
+
+  /// La bandeja del equipo aparece cuando la base dice que está puesta, y su
+  /// número cambia con lo que espera en ella.
+  void _onTeamChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -210,6 +236,7 @@ class _RightToolbarState extends State<RightToolbar>
     NotificationService()
         .unreadNotificationsCount
         .removeListener(_onUnreadNotificationsChanged);
+    TeamPeople.shared.removeListener(_onTeamChanged);
     _agentToday?.unwatch();
     super.dispose();
   }
@@ -285,6 +312,8 @@ class _RightToolbarState extends State<RightToolbar>
                 useJobsContext ? aiContext.visibleJobsScopeLabel : null,
           ),
         );
+      case ToolbarTool.team:
+        return const QuickTeamMessagesPanel();
       case ToolbarTool.messages:
         return const QuickMessagesPanel();
       case ToolbarTool.supplierMessages:
@@ -326,6 +355,7 @@ class _RightToolbarState extends State<RightToolbar>
       AssistantTab.chats => 'Claude en los chats',
       AssistantTab.item => 'Hoy',
       AssistantTab.handoff => 'Pasar pendientes',
+      AssistantTab.proof => 'Comprobante',
       AssistantTab.today || AssistantTab.conversation => null,
     };
   }
@@ -364,7 +394,10 @@ class _RightToolbarState extends State<RightToolbar>
     return KeyedSubtree(
       key: _panelKeys[tool],
       // El panel no es una página: lleva su propia zona de texto copiable.
-      child: CopyableTextScope(child: _toolPanel(tool)),
+      child: UnsavedPlace(
+        name: _placeName(tool),
+        child: CopyableTextScope(child: _toolPanel(tool)),
+      ),
     );
   }
 
@@ -386,28 +419,7 @@ class _RightToolbarState extends State<RightToolbar>
       // Mi bandeja: por aceptar + sin ver, del usuario autenticado.
       return _taskServiceForBadges?.myInboxBadgeCount ?? 0;
     }
-    if (tool == ToolbarTool.messages) {
-      return chatProvider.conversations.fold(0, (sum, conversation) {
-        if (conversation.isSupplierConversation) return sum;
-        if (conversation.type == 'support' &&
-            conversation.status == 'pending') {
-          return sum +
-              (conversation.unreadCount > 0 ? conversation.unreadCount : 1);
-        }
-        return sum + conversation.unreadCount;
-      });
-    }
-    if (tool == ToolbarTool.supplierMessages) {
-      return chatProvider.conversations.fold(0, (sum, conversation) {
-        if (!conversation.isSupplierConversation) return sum;
-        if (conversation.type == 'support' &&
-            conversation.status == 'pending') {
-          return sum +
-              (conversation.unreadCount > 0 ? conversation.unreadCount : 1);
-        }
-        return sum + conversation.unreadCount;
-      });
-    }
+    if (tool.isInbox) return chatInboxCount(chatProvider.conversations, tool);
     return 0;
   }
 
@@ -422,14 +434,12 @@ class _RightToolbarState extends State<RightToolbar>
     final badgeCount = _toolBadgeCount(tool, chatProvider);
     final badgeLabel = badgeCount > 99 ? '99+' : '$badgeCount';
     final roles = VinabikeThemeRoles.maybeOf(context);
-    final badgeColor =
-        tool == ToolbarTool.messages || tool == ToolbarTool.supplierMessages
-            ? roles?.success.accent ?? theme.colorScheme.tertiary
-            : theme.colorScheme.error;
-    final badgeTextColor =
-        tool == ToolbarTool.messages || tool == ToolbarTool.supplierMessages
-            ? roles?.success.onAccent ?? theme.colorScheme.onTertiary
-            : theme.colorScheme.onError;
+    final badgeColor = tool.isInbox
+        ? roles?.success.accent ?? theme.colorScheme.tertiary
+        : theme.colorScheme.error;
+    final badgeTextColor = tool.isInbox
+        ? roles?.success.onAccent ?? theme.colorScheme.onTertiary
+        : theme.colorScheme.onError;
 
     return Stack(
       clipBehavior: Clip.none,

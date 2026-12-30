@@ -1301,15 +1301,6 @@ llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
 falta se despliega con su prueba o se declara reemplazado por una posterior.
 Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
-**R-41 · El modo quiosco de asistencia relee empleados y presentes cada
-minuto (2026-12-09).** `kiosk_mode_page.dart` pide `employees` y
-`get_checked_in_employees` con un reloj de un minuto mientras está abierto:
-1.022 pedidos el martes 12-08, feriado, desde un equipo del taller que quedó
-abierto (un tercio de lo que pidió el ERP ese día); el lunes no estuvo
-abierto. Raíz: reloj en vez de señal; `attendances` y `employees` no avisan
-por su tema. Ojo: ese latido es el testigo de los cortes de VTR que cita
-`request_safety.dart`; quitarlo pide otro testigo. Chico.
-
 **R-53 · La huella de las páginas se planifica en cada llamada
 (2026-12-09).** `get_public_storefront_change_stamp_v1`, la pregunta que la
 tienda hace antes de entregar una página guardada, es SQL con `SET`: Postgres
@@ -1322,21 +1313,6 @@ huella del armazón (`20261209235117`), plpgsql con
 `set plan_cache_mode = force_generic_plan`, y en su comprobación la forma, para
 que falle antes de aplicar. Liviano; fuera de horario porque sirve a la
 tienda.
-
-**R-43 · Cada bici de un trabajo tiene un segundo estado, escrito sin el
-comando de estado.** Medido el 2026-12-09 (inspección nocturna). En un
-trabajo de varias bicis, la fila de cada bici abre el menú de estado y
-`_updateJobBikeToCustomStatus` (`pegas_table_page.dart`) escribe
-`mechanic_job_bikes.status_id` con una actualización directa de la tabla.
-No pasa por el comando de estado del trabajo: ni sus puertas (B5), ni la
-entrega, ni los avisos, ni la memoria de la bici. Y el estado del trabajo
-nunca la mueve. 9 filas lo tienen, 7 contradicen a su trabajo (un trabajo
-entregado con sus dos bicis en «Comenzar»), y «Bicicletas por estado» las
-cuenta con ese estado. Último uso: 2026-11-24. Raíz: §2, «una misma cosa
-escrita en dos lugares». Arreglo: el estado es del trabajo; la fila de la
-bici lo muestra y su menú llama al comando del trabajo. Si hace falta el
-avance por bici, va como un dato del comando, no como otro estado. Es
-visible: lienzo primero, y se publica con la palabra del dueño.
 
 **R-44 · «Las bicis del trabajo» depende de una cabecera que a veces es
 la única fuente.** Medido el 2026-12-09: 53 trabajos tienen la bici sólo en
@@ -3404,13 +3380,6 @@ y la lectura de facturas. Quien cambie un nombre en «Categorías» las apaga si
 una clave fija, como ya lo hace la ficha técnica (`spec_templates.key`), y el nombre queda sólo para leerlo. Hasta
 entonces una categoría de Componentes no se renombra.
 
-**R-195 · Lo que Claude le dice al cliente cuenta movimientos deshechos (2026-12-24, abierto, leve).**
-`job_progress_for_customer_internal` (`20261223290000`) toma la fecha del último cambio de estado del registro completo
-y no de `mechanic_job_standing_moves`. Un trabajo quieto más de dos semanas, movido y deshecho, parecería recién tocado
-y Claude le contaría al cliente en qué va. Hoy no cambia nada: 0 de 21 trabajos abiertos, con 3 movimientos deshechos en
-total. → Leer la vista en los dos lugares. Cambia lo que recibe el cliente: espera el sí del dueño. Mientras tanto
-`undone_moves_leave_no_trace.sql` queda en rojo, y con razón.
-
 **R-196 · Pendientes del correo que nadie puede cerrar solos (2026-12-24, abierto, leve).** Un recibo de Google Play o de
 WhatsApp no trae folio y la regla busca el gasto por folio: 9 en cuatro meses. Una reseña contestada en Google sigue
 pidiendo respuesta: 10 en «Para hoy». → El recibo se cierra con el cargo del banco ya conciliado con su gasto, como las
@@ -3459,20 +3428,132 @@ todos los demás se agregó algo por el camino.
   servía: nadie lo mantiene; las marcas del reloj control, sí. → «Pasar pendientes» en «Hoy», al marcar la salida y de a una; quien recibe ve «Para ti» primero, con un
   solo aviso. Se reparte la fila viva, no una copia: se cierra sola cuando avanza. Contrato: `repartir-y-traspaso.md`. **Cerrarlo dos semanas después de
   encenderlo**: meta, 70 % de las salidas con relevo repartidas y 80 % en menos de dos minutos (`agent_today_handoffs.opened_at`). Con menos de la mitad de las salidas, o con un solo trabajo perdido por esto, se apaga y se rehace.
-- 2026-12-29 · **R-284, abierta: el costo con que se decide una compra puede tener años.** Un proveedor manda su archivo todos los días
-  con stock y precio, pero la lista, el carro y los pedidos usan el costo de la última compra o el de la ficha. Arreglo: un solo dueño del
-  costo de hoy, que lean `stock_need_position_internal`, `stock_cart_rows_internal` y `stock_orders_internal`. Y lo que viene se cuenta
-  como si llegara a tiempo: una caja atrasada tapa la falta igual que una que llega mañana.
-- 2026-12-29 · **R-292, abierta: una compra con su recepción anotada se puede devolver a borrador** desde la página de siempre: se borra su asiento y las unidades
-  siguen en el stock. No le pasó a ninguna de las 102 compras. La hoja nueva no lo ofrece, pero la base tampoco lo impide. Falta la guardia en
-  `handle_purchase_invoice_reversal` y que la pantalla ofrezca anular antes la recepción.
-
+- 2026-12-29 · **R-292: una compra con su recepción anotada se podía devolver a borrador** (`20261231203000`). Se borraba su asiento y las unidades seguían en el
+  stock. Al arreglarlo salieron dos fallas que lo sostenían. **Una recepción no se podía anular si ya se había vendido una parte**, y un repuesto se vende el día que
+  llega: de 25, sólo una se podía. Y **anular una compra más cara que el resto dejaba la bodega distinta de su cuenta**, porque su salida se anotaba al promedio, sin
+  que el cierre de la noche lo resolviera. → Anular saca todo lo que entró y lo vendido queda debiendo, a la vista; una recepción anulada no mueve el costo; y la
+  compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
+  `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
 - 2026-12-29 · **R-295, abierta: un trabajo se puede terminar con un adicional aceptado sin agregar, y nada avisa.** Ni el paso de la app ni `job_move_*` miran
   `chat_review_actions`: la factura sale sin lo que el cliente ya aceptó. Va en el camino común del siguiente paso: avisa, ofrece agregarlo, y se puede
   terminar igual.
 
+- 2026-12-30 · **R-311, abierta: 105 lecturas de la app ordenan al revés de lo que dicen.** `.order('name')` es descendente en
+  `postgrest`, y se escribe creyendo lo contrario. En el taller costó la R-310. Fuera de él quedan 28 en la ficha del proveedor, 9 en
+  sueldos, 7 en tareas, 6 en categorías, 6 en el banco, 5 en turnos y 5 en gastos, y el resto de a una a tres. Muchas se reordenan
+  después en la app y no se notan. Arreglo: módulo por módulo, mirando qué muestra cada una (una lista puede estar bien así por
+  casualidad), y ampliar a `lib/` entero la guardia de `workshop_board_reads_contract_test.dart`.
+- 2026-12-30 · **R-312, abierta: las migraciones ya no se pueden aplicar en el orden de su número.**
+  `20261231044000` usa `shop_people_here_internal`, que nace en `20261231160000`: entraron a producción al revés. La suite entera
+  (`test_production_shape.sh --offline --all`) se cae al aplicarlas sobre una copia del 27-dic y no corre ninguna prueba. Producción está
+  bien. Arreglo: rehacer la copia (`--reuse`) cuando nadie esté desplegando, y que `deploy_migration.sh` avise si una migración usa una
+  función que nace en otra con número mayor.
+
+- 2026-12-30 · **R-313, abierta: un trabajo antiguo que se cobró y se deshace no se puede volver a cobrar si su factura ya no calza
+  con él** (`trg_sales_payments_00_workshop_snapshot_guard`). Pasa con los de antes del 8 de octubre y con ninguno posterior. Arreglo:
+  ofrecer ahí mismo poner la factura al día.
+- 2026-12-30 · **R-314, abierta: una transferencia web confirmada por error sólo se corrige con «Gestionar devolución»**, que supone que
+  la plata entró. Nunca ha pasado.
+- 2026-12-30 · **R-315, abierta: la primera vez, el ERP baja 8 MB en la web** (programa 5,6, motor 1,6, letras 0,7) y con 4G y un
+  teléfono lento toma unos 14 s. `main.dart.js` trae 18 MB sin diferir, y Oswald y Barlow (0,3 MB), que son del editor del sitio, las
+  baja todo el que entra.
+- 2026-12-30 · **R-316, abierta: la mayor parte de lo que se propone de AliExpress no tiene precio de hoy**, porque nunca se supo qué
+  publicación se compró: sólo la búsqueda por foto la puede encontrar.
+
 ### Cerrado
 
+- 2026-12-30 · **«Hoy» enterraba la lista bajo su propio equipo.** Cada persona era un bloque alto y salía otra vez al asignar: de la
+  lista se veían tres filas. El dueño: «esos blocks gigantes… se pueden tirar toda la info lateralmente. ¿Y por qué están como 5
+  veces?… la lista queda la chucha para abajo». → El equipo en una línea, asignar en la misma fila, la caja para decir algo abajo, y de
+  cinco a ocho filas a la vista según el alto. **Lección:** cada función se probó sola y cada una agregó su bloque; nadie midió cuánto
+  quedaba para lo que la pantalla muestra. Al juntar, se mide primero el lugar de la lista.
+- 2026-12-30 · **R-300: deshacer el pago de una venta dejaba cosas colgando** (`20261231205000`). Medido con los pagos vigentes,
+  deshaciéndolos uno por uno con vuelta atrás: los que se habían corregido daban error (`sales_payment_edit_events` los sujeta), y ninguno
+  de los calzados con el banco se podía volver a calzar. → El mecanismo de la R-298 (`sales_payment_undone`, con
+  `bank_release_payment_internal`, que comparten): el corregido queda anulado con su historia y el movimiento vuelve como pregunta; un
+  depósito de tarjetas vuelve entero, con su comisión reversada. Deshacer, cobrar igual y calzar de nuevo deja los libros, el stock, la
+  venta y el trabajo idénticos. Al arreglarlo salieron tres más:
+  - una venta con nota de crédito volvía a deber entera si se deshacía su pago: el último disparador que la toca
+    (`normalize_sales_invoice_clp_amounts`) pisaba el saldo con «total menos pagado», y el rastro de los pagos exigía esa misma cuenta;
+  - se podía soltar desde la venta el pago de un pedido web pagado, o el de una venta ya devuelta. Ahora dicen dónde se corrige;
+    `sales_payment_undo_guard` = off lo apaga;
+  - al volver atrás una venta con un pago adentro, la base se negaba en inglés, y un borrador con un pago anulado no se podía eliminar.
+- 2026-12-30 · **R-301: lo que falta no se releía en la tienda de su proveedor** (`20261231236000`, apagado). La mayor parte de lo que la
+  lista propone es de tiendas donde el taller tiene cuenta y que no mandan archivo, y ninguna de esas cosas se había leído nunca por su
+  código. → Una vez al día, de a una y cuando nadie usa el computador, el ERP abierto en el taller lee lo que falta. La base decide qué,
+  cuándo y cuánto; la sesión es la que haya, sin clave; al primer límite o verificación la tienda descansa. Ajuste:
+  `supplier_store_daily`. Contrato: `hoy-stock-y-precios.md`, «Lo que falta se lee en su tienda». **Lección:** una revisión anterior guardó
+  como «no lo tiene» doce códigos porque la página contestó con un error de su base. Que una página no traiga la cosa sólo dice algo si
+  además dice «no hay». Falta ver leer un día entero.
+- 2026-12-30 · **R-302: «Antes» en AliExpress no contaba el cupón que se usó al pie de una compra vieja** (`20261231237000`): decía que se
+  pagó más de lo que se pagó, y con eso escondía un alza. → Se resta con el factor de esa misma factura.
+- 2026-12-30 · **R-317: lo que hace una persona quedaba a nombre de otra** (`20261231090000`, `20261231226000`; se enciende en Configuración
+  › Computador del taller). 555 acciones en 75 días con una cuenta cuya persona no estaba; un tercio no era el cambio de turno, era abrir
+  con la sesión de ayer. Raíz: el computador tenía una sesión y no una persona, y cambiar costaba correo y contraseña. **Lección:** la
+  salida se marca en el momento 24 de 28 veces y la entrada 9 de 28; por eso el cambio se ofrece al salir, y entrar no marca nada solo.
+  Contrato: `quien-usa-el-computador.md`.
+- 2026-12-30 · **R-318: la venta rápida se perdía al cambiar de herramienta, y el carro del punto de venta pasaba a la persona siguiente.**
+  → Los dos quedan como borrador a nombre de quien los arma, con la misma llave de cobro: una venta que se mandó y no contestó no se cobra
+  dos veces al volver.
+- 2026-12-30 · **R-319: una pregunta entre dos del taller se perdía al cambiar de turno** (`20261231046000` y `047000`, con
+  `team_chat_mode`). Dos personas contestaban con la misma cara desde el WhatsApp del taller, y el «visto» lo marcaba el computador. →
+  Cada pregunta espera hasta que esa persona la contesta (`team_questions`), se sabe si se avisó y si la vio, vuelve a sonar una vez y sale
+  en «Hoy» de quien la debe. En el computador no suena ni se muestra lo que le escriben a alguien que ya se fue: está en su celular.
+- 2026-12-30 · **R-320: «hay que pedirle dos cámaras» se quedaba en un chat** (`20261231048000`). No quedaba cuáles, para quién ni quién las
+  pedía. → Desde el mensaje se anota en los repuestos de ese trabajo (`team_need_v1`), y el mensaje dice después en qué va.
+- 2026-12-30 · **R-321: preguntar por una bici era llamar, y la respuesta no quedaba en ninguna parte** (`20261231215000`). → Desde la fila
+  de «Hoy» se le pregunta a quien la tiene; le suena en su celular y lo que contesta queda en esa fila (`today_asks`).
+- 2026-12-30 · **R-322: «Hoy» no decía qué pasó mientras uno no miraba** (`20261231216000`). → «Desde las 14:10»: lo que entró (sólo con
+  contabilidad), bicis terminadas, cajas, chats que contestó Claude y lo que quedó sin hacer. Quién terminó una bici se dice sólo si se
+  sabe: casi todas se marcan en el computador, con la cuenta de uno y varios adentro.
+- 2026-12-30 · **R-323: «Después» sabía sólo de fechas y en dos semanas se usó una vez** (`20261231211000`, con `today_return_mode`). → Una
+  fila espera un hecho (que conteste, que llegue la pieza, que aparezca en el banco, que venga), siempre con un tope, y al volver dice qué
+  pasó. Contrato: `hoy-cada-fila.md`, «Lo que vuelve solo». **Lección:** los topes salieron de medir: después del último mensaje del
+  taller, el 75 % de los que contestan lo hace en un día y casi nadie más después de dos; los proveedores, 90 % en una hora.
+- 2026-12-30 · **R-324: el dueño pagaba desde el banco y el pago quedaba sin escribir hasta la cartola** (`20261231026000`,
+  `20261231210000`, con `transfer_receipt_mode`). → Compartir el comprobante lo deja anotado. Contrato: `transfer-receipt-contract.md`.
+  **Lección:** con dos semanas de sueldo iguales, la única pendiente era la equivocada, porque la correcta no estaba guardada. Calzar por
+  «es la única que queda» necesita preguntar además si es la que tocaba.
+- 2026-12-30 · **R-325: cuánto cabe en el día se decía de memoria** (`20261231222000`, con `today_day_fit_mode`). → Al tocar a quien está,
+  «Hoy» dice cuántas bicis alcanzan a quedar listas de aquí al cierre y cuáles no. **Lección:** el lienzo dibujaba bloques por hora con cada
+  trabajo; medido antes de construirlo, ese cálculo se equivoca en casi tres horas. Lo que sí se repite es cuántas salen. Un pronóstico se
+  prueba con los días que ya pasaron antes de dibujarlo.
+- 2026-12-30 · **R-326: el ERP en el navegador de un iPhone fallaba en lo de todos los días.** Dictar no andaba nunca, «Imprimir» no hacía
+  nada, «Compartir» un PDF sólo lo bajaba, las notas de voz podían correr mudas, el asistente se armaba como computador y comprimir las
+  fotos de una bici ocupaba la página 3 segundos (ahora 0,2). Falta uno de verdad. Detalle: `WEB_PREVIEW.md`, «Un iPhone: lo que Safari
+  hace distinto».
+- 2026-12-29 · **R-41: el reloj control releía empleados y presentes cada minuto.** → Se pone al día con el aviso de `attendances`
+  (`staff_clock_v1`). El testigo de los cortes de VTR que hacía ese latido no se reemplazó: si hace falta, que lo dé la sonda de
+  `connection_status`.
+- 2026-12-30 · **R-310: guardar un trabajo de dos bicis las daba vuelta, y lo escrito antes de elegir la bici quedaba fuera de ella.**
+  - `.order('order_index')` es descendente en `postgrest`: el trabajo se abría con la segunda bici primero y el guardado escribía ese
+    orden, y con él la bici y el relato de la cabecera. De los cinco trabajos de dos bicis con guardados registrados, los cuatro con un
+    número impar terminaron como partieron y el único con un número par quedó con la otra. → Toda lectura del taller dice su sentido.
+  - Al elegir la bici después de las líneas, todas pasaban a General: desde octubre, ocho líneas en cuatro trabajos de una sola bici, y
+    las ocho eran de la bici. → `placeStandaloneLines` reparte: servicios, «Componentes» y «Servicio» a la bici; lo demás, a General. Las
+    cuatro de trabajos vigentes ya están en la suya (`20261231310000`).
+  - De paso, trabajos y bicis de trabajos se leen de a mil filas: iban en 736 y 664, y pasadas las mil la base no avisa que faltan.
+- 2026-12-30 · **R-195: lo que Claude le dice al cliente contaba movimientos deshechos.** Leído en producción:
+  `job_progress_for_customer_internal` ya usa `mechanic_job_standing_moves`, y su prueba está en verde.
+- 2026-12-30 · **R-43: cada bici tenía un segundo estado, escrito sin el comando del trabajo.** Desde el 17-dic se mueven juntos
+  (`job_move_bikes_internal_v1`). Quedaban siete bicis de trabajos entregados con el estado viejo: toman el de su trabajo
+  (`20261231310000`). La escritura directa sigue en `_updateJobBikeToCustomStatus` sólo para cuando la app no alcanzó a leer los pasos
+  del trabajo.
+- 2026-12-30 · **R-284: el costo con que se decidía una compra podía tener años** (`20261231193000`). La lista, el carro y los pedidos
+  usaban la línea de la última compra o, si nunca se compró, la ficha. Al medirlo salió algo que no estaba anotado: **la lista no
+  restaba el descuento que un proveedor hace siempre al pie de su factura**, aunque la tarjeta de costo sí. Repitiendo 29 compras de
+  verdad decía 2,9 % de más; con ese descuento, 0,0 %. → `stock_costs_internal` es el único dueño: lo que AliExpress cobra hoy, el precio
+  más nuevo entre su archivo, su tienda con la cuenta, lo que cotizó y la última compra, y la ficha sólo si no hay otro. Cada regla con
+  su ajuste (`stock_cost_today`, `stock_late_boxes`), en sombra mientras no haya fila. Contrato: `hoy-stock-y-precios.md`, «A cuánto sale
+  hoy». **Lección:** cuando dos partes del ERP dicen el mismo dato con cuentas distintas, la que nadie mira es la que se quedó atrás.
+- 2026-12-29 · **R-298: deshacer el pago de una compra dejaba cosas colgando** (`20261231204000`). Uno que se había corregido no se podía
+  deshacer: su historia (`purchase_payment_edit_events`) lo sujeta. Uno calzado con el banco dejaba su movimiento explicado por un pago
+  que ya no existe. Y uno antiguo anotado dos veces, con el doble ya reversado, se confundía con tres asientos. → El corregido queda
+  anulado con su historia, quién y cuándo; el movimiento del banco vuelve como pregunta; y cuenta el asiento vigente. Lo cuida la tabla,
+  así que vale también en las versiones instaladas.
+- 2026-12-29 · **R-299: una compra pagada en parte podía volver a borrador con su pago adentro** (`20261231204000`). Se borraba la deuda y
+  el pago seguía descontándola. → La guardia de la R-292 mira también los pagos, y la misma ventana los muestra y los deshace con la
+  mercadería, todo o nada. Lo transferido antes de tener la compra vuelve a quedar a favor.
 - 2026-12-29 · **R-269: un gasto que pagó un movimiento del banco no se podía corregir, y eliminarlo dejaba el movimiento conciliado con nada**
   (`20261231192000`). La conciliación escribe el gasto con su pago aparte y `save_expense_aggregate` rechazaba todo gasto con pago aparte: 85 (74 de un
   movimiento y 11 partes de uno dividido), 49 sin la ficha de su proveedor y ninguno con su documento. Otros 15, anotados a mano y calzados después, se

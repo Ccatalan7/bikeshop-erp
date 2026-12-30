@@ -5,6 +5,7 @@ import '../models/purchase_receipt.dart';
 import '../models/purchase_receipt_resolution.dart';
 import '../services/purchase_receipt_resolution_service.dart';
 import '../services/purchase_receiving_service.dart';
+import 'purchase_goods_first.dart' show purchaseRefusal;
 import 'purchase_receipt_resolution_register.dart';
 
 typedef PurchaseReceiptHistoryLoader = Future<List<PurchaseReceiptRecord>>
@@ -210,7 +211,8 @@ class _PurchaseReceiptHistoryPanelState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo anular la recepción: $error'),
+          content:
+              Text('No se pudo anular la recepción: ${purchaseRefusal(error)}'),
           backgroundColor: Colors.red.shade700,
         ),
       );

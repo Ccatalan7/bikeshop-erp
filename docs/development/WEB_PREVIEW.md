@@ -228,6 +228,46 @@ python3 -B scripts/dev/local_shop/up.py down
 - La semilla no trae chats ni avisos: lo que dependa de poder escribirle al
   cliente se ve distinto («Aprobación pendiente» en vez de «Presupuesto por
   enviar»).
+- **`"iphone":true` abre como Safari de un iPhone** (390 × 844, 2026-12-30), y
+  `"icon":true` además como abierta desde la pantalla de inicio. Sin eso la app
+  cree estar en un Mac aunque la ventana sea angosta, y no se ve nada de lo que
+  decide por ser un iPhone. El motor sigue siendo Chrome: lo que Safari niega
+  está en la sección siguiente.
+- **Con muchas migraciones pendientes, `up.py up *.sql` se cae** en la primera que
+  se aplicó en producción en otro orden que su número. Se aplican por la hora en
+  que entraron, no por el nombre.
+
+### Un iPhone: lo que Safari hace distinto (2026-12-30)
+
+Un mecánico usa el ERP desde el ícono de su iPhone. Casi todo se prueba en el Mac
+y en Android, y ahí estas diferencias no se ven:
+
+- **Lo que sale del toque.** Compartir, abrir otra pestaña, copiar, sonar, abrir la
+  cámara y Face ID valen sólo justo después de un toque. Con una espera antes
+  (`await` a la base, armar un PDF), Safari no hace nada y no avisa; `launchUrl`
+  contesta que sí igual. Se hace antes de la espera, o se ofrece otro toque
+  (`SnackBarAction`). Los dueños: `pdf_save.dart` (todo PDF; lo cuida
+  `pdf_in_the_browser_contract_test.dart`), `file_share_web.dart`,
+  `voice_note_player_web.dart` y `phone_lock_web.dart`.
+- **No hay dictado de la página.** En el ícono de la pantalla de inicio no existe
+  ([WebKit 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)) y desde iOS 26.6
+  puede quedar escuchando sin decir nada
+  ([321436](https://bugs.webkit.org/show_bug.cgi?id=321436)). Dicta el teclado:
+  `VoiceDictation.byKeyboard`.
+- **Un solo hilo y poca memoria.** `compute` corre en la misma página: decodificar
+  una foto de 12 MP con `package:image` la congela 3 a 4 segundos, y comprimir las
+  ocho del ingreso de una bici, otros 3. La achica el navegador (`maxWidth` de
+  `ImagePicker`) y el JPEG también lo hace él (`jpegBytes`); lo que se muestra
+  lleva `cacheWidth`.
+- **Un campo que nace de nuevo cierra el teclado.** Si al escribir cambia lo que
+  envuelve al `TextField`, se pierde lo que sigue. `tester.enterText` no lo ve,
+  porque vuelve a tocar el campo: se prueba con `tester.testTextInput.enterText`.
+- **`kIsWeb` no es «computador».** Para eso está `DeviceIdentity.isPhone`, que
+  reconoce el navegador de un teléfono, y `isPhoneBrowser`.
+- **`test/unit/phone_browser_web_test.dart`** corre en Chrome con la regla de Safari
+  puesta a mano (`flutter test --platform chrome`).
+- Queda para un iPhone de verdad: el teclado encima de la caja, el menú Compartir
+  desde el ícono, Face ID, el sonido y que lleguen los avisos.
 
 ### The whole ERP with made-up data, without a login or a database (2026-12-10)
 

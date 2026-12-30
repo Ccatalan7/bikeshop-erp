@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/file_download.dart';
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/utils/purchase_payment_receipt_pdf_generator.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
 import '../models/purchase_invoice.dart';
@@ -123,7 +123,7 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
 
   Future<void> _sharePdf() => _withDocumentAction(() async {
         final bytes = await _generatePdf();
-        await Printing.sharePdf(
+        await sharePdf(
           bytes: bytes,
           filename: PurchasePaymentReceiptPdfGenerator.fileName(widget.payment),
         );
@@ -131,7 +131,7 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
 
   Future<void> _printPdf() => _withDocumentAction(() async {
         final bytes = await _generatePdf();
-        await Printing.layoutPdf(onLayout: (_) async => bytes);
+        await printPdf(onLayout: (_) async => bytes);
       });
 
   Future<void> _openEdit() async {

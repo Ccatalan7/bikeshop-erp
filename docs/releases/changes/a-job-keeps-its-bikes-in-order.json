@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "a-job-keeps-its-bikes-in-order",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Cada bici conserva su lugar, sus repuestos y sus tres fotos",
+  "summary": "Guardar un trabajo con dos bicis las cambiaba de orden, y lo agregado antes de elegir la bici quedaba en General, fuera de su historia.",
+  "items": [
+    "Un trabajo con dos bicis se abre y se guarda en el mismo orden, con la misma bici principal.",
+    "Al elegir la bici, los servicios y componentes ya escritos pasan a ella; los accesorios quedan en General.",
+    "Al ingresar una bici desde un iPhone también se piden el cambio trasero y la manilla, y las tres fotos se ven juntas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/job_form_lines.dart",
+      "sha256": "569c2453cced57f5f600f96c13f8c19eb476c723c15520f09ff747fb119dd235"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "bdb66f4468caddfa13fafe76aff2fdb3b2b775a810f5fd04967cbcb7fade7b93"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "ed1d7e8eaf01d8ab2bfac5ff676054b87d4431e1c1626183288029afa11482e2"
+    },
+    {
+      "path": "supabase/migrations/20261231310000_bike_work_belongs_to_the_bike.sql",
+      "sha256": "f7a85d23495aea08ab064ee7342a79de7c1b8e7b3ab07ccbb1c06dbfeae8f682"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/bike_sheet_options.dart",
+      "sha256": "138c06f57c95046d1c1f837002c1443c5a6d2107a9ac1ae7ccf5ddb533455e51"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "1f85f30bbbf0c51ea005007f80c4875c177f2eca998744a4089ab8a155c882d8"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "7701999394d37bc1fda4b80c5466576676edbdd011b2ede3da31bfcc2bd8a220"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "f0c16ea77de402f89024cd2e4e04d4fde12795095e0d76852893796c643618f0"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_shots_page.dart",
+      "sha256": "ad3dc94a13eae04795e16bcf3e719fb9dcc3e5490911ba11a6b51c0fb79ebb35"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_model_images.dart",
+      "sha256": "8e2e0ad9e95b8908bf70cb0ab0ab96127694273a64044e3ab1b9663ee9be4689"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
+      "sha256": "3ad0e0583cc772315d6376bc9104b66cd0a43937a471704c7b04dd086f938c44"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_reception_service.dart",
+      "sha256": "0dd5e376f316700b775086356513a9e30de367d337c3a7bec88e5d5909ba5ebc"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_wizard_service.dart",
+      "sha256": "620516fd161c0f2aa60088e1185d58b3229346556c424517ae4f7ef435c1f82b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/wheel_building_service.dart",
+      "sha256": "7c5c04fcb03cd9b882b8b7b82b674dbf672134fb87ad9d463b8153dd4be43f53"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_photos_viewer.dart",
+      "sha256": "77844ba3b24ef3c897d81165f53b53c2dcf8c1b9635e4071216be56b96b315de"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "67f9d7d94915efdb9b1acbde0ba675a7c5ae20b5cae8b2e30e261135144c91af"
+    }
+  ]
+}

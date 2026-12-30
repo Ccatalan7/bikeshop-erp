@@ -68,8 +68,7 @@ class _AgentTodayClosingBlockState extends State<AgentTodayClosingBlock> {
   Widget _rows(List<AgentTodayCard> cards) => AISurface.rows(
         children: [
           for (final (index, card) in cards.indexed) ...[
-            if (index > 0)
-              const AISurfaceRule.inner(indent: agentTodayTextIndent),
+            if (index > 0) const AgentTodayRule(),
             AgentTodayCardRows(
                 card: card, handlers: widget.handlers, closing: true),
           ],
@@ -95,7 +94,12 @@ class _AgentTodayClosingBlockState extends State<AgentTodayClosingBlock> {
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(11));
     void respond(AgentTodayItem item) => handlers.onRun(
           item,
-          const AgentTodayButton('Responder', AgentTodayAction.reply),
+          AgentTodayButton(
+            'Responder',
+            agentTodayAnswersHere(item)
+                ? AgentTodayAction.openHere
+                : AgentTodayAction.reply,
+          ),
           context,
         );
 

@@ -105,7 +105,8 @@ class _MarkColumn extends InheritedWidget {
 }
 
 /// Lo que termina un renglón que se toca: se abre ahí mismo, lleva a otra parte,
-/// se suma o se marca. Nunca un botón: el botón de la ficha es uno solo.
+/// se suma, se marca o se copia. Nunca un botón: el botón de la ficha es uno
+/// solo.
 class AgentTodaySheetMark extends StatelessWidget {
   const AgentTodaySheetMark.opens({super.key, required bool isOpen})
       : _icon = isOpen ? Icons.expand_less : Icons.expand_more,
@@ -117,6 +118,12 @@ class AgentTodaySheetMark extends StatelessWidget {
         _isBusy = false;
   const AgentTodaySheetMark.adds({super.key})
       : _icon = Icons.add_circle_outline,
+        _checked = null,
+        _isBusy = false;
+
+  /// Tocar el renglón copia su cifra.
+  const AgentTodaySheetMark.copies({super.key, required bool isDone})
+      : _icon = isDone ? Icons.check : Icons.copy_rounded,
         _checked = null,
         _isBusy = false;
   const AgentTodaySheetMark.check({super.key, required bool isOn})
@@ -146,23 +153,29 @@ class AgentTodaySheetMark extends StatelessWidget {
       child: switch ((_icon, _checked)) {
         (final icon?, _) => Align(
             alignment: Alignment.centerRight,
-            child: Icon(icon, size: 22, color: scheme.onSurfaceVariant),
+            child: Icon(
+              icon,
+              // El de copiar es más lleno que una flecha: del mismo alto, pesa más
+              // que la cifra que acompaña.
+              size: icon == Icons.copy_rounded ? 17 : 22,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         (_, final isOn?) => Align(
             alignment: Alignment.centerRight,
             child: Container(
-              width: 22,
-              height: 22,
+              width: 20,
+              height: 20,
               decoration: BoxDecoration(
                 color: isOn ? scheme.onSurface : null,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   width: 1.8,
                   color: isOn ? scheme.onSurface : scheme.outline,
                 ),
               ),
               child: isOn
-                  ? Icon(Icons.check, size: 16, color: scheme.surface)
+                  ? Icon(Icons.check, size: 15, color: scheme.surface)
                   : null,
             ),
           ),
@@ -426,10 +439,12 @@ class AgentTodaySheetCheck extends StatelessWidget {
     required this.isOn,
     required this.onTap,
     this.detail,
+    this.value,
   });
 
   final String title;
   final String? detail;
+  final String? value;
   final bool isOn;
   final VoidCallback onTap;
 
@@ -439,6 +454,8 @@ class AgentTodaySheetCheck extends StatelessWidget {
         child: AgentTodaySheetRow(
           title: title,
           detail: detail,
+          value: value,
+          isDatum: false,
           trailing: AgentTodaySheetMark.check(isOn: isOn),
           onTap: onTap,
         ),

@@ -134,7 +134,7 @@ class WheelBuildingService extends ChangeNotifier {
         query = query.eq('hub_type', hubType);
       }
 
-      final response = await query.order('name');
+      final response = await query.order('name', ascending: true);
       return (response as List).map((json) => WheelHub.fromJson(json)).toList();
     } catch (e) {
       if (kDebugMode) print('❌ Error getting hubs: $e');
@@ -209,7 +209,7 @@ class WheelBuildingService extends ChangeNotifier {
         query = query.eq('wheel_size', wheelSize);
       }
 
-      final response = await query.order('name');
+      final response = await query.order('name', ascending: true);
       return (response as List).map((json) => WheelRim.fromJson(json)).toList();
     } catch (e) {
       if (kDebugMode) print('❌ Error getting rims: $e');
@@ -284,7 +284,7 @@ class WheelBuildingService extends ChangeNotifier {
         query = query.eq('length_mm', lengthMm);
       }
 
-      final response = await query.order('length_mm');
+      final response = await query.order('length_mm', ascending: true);
       return (response as List)
           .map((json) => WheelSpoke.fromJson(json))
           .toList();
