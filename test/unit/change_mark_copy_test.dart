@@ -390,6 +390,24 @@ void main() {
     );
   });
 
+  test('la salida que alguien puso después dice de qué día era', () {
+    // La del lunes 28 a las 18:30, puesta el martes.
+    final put = change(changeMap('check_out', now,
+        after: '2026-12-28T21:30:00+00:00',
+        actor: personActor('Vera Ejemplo')));
+    expect(changeField(put, kind: ChangeKind.attendance), 'Salida');
+    expect(changeShort(put, kind: ChangeKind.attendance), 'Puesta después');
+    expect(changeLine(put, now: now, kind: ChangeKind.attendance).title,
+        'Salida: lun 28 dic 18:30');
+    // Y la que otro corrigió encima.
+    final again = change(changeMap('check_out', now,
+        before: '2026-12-28T21:30:00+00:00',
+        after: '2026-12-28T22:05:00+00:00',
+        actor: personActor('Vera Ejemplo')));
+    expect(changeLine(again, now: now, kind: ChangeKind.attendance).title,
+        'Salida: lun 28 dic 18:30 → lun 28 dic 19:05');
+  });
+
   test('la fecha de un gasto es un día, también si se anotó de noche', () {
     String day(String raw) => changeValue(
         change(changeMap('date', now, before: raw, actor: null)), raw,

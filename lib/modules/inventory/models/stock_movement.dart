@@ -342,42 +342,19 @@ class StockMovement {
       case 'verified_adjustment':
         return 'Verificado';
       case 'legacy_purchase_reversal_collision':
-        return 'Colisión histórica identificada';
+        return 'Compra y anulación a la misma hora';
       case 'legacy_duplicate_footprint':
-        return 'Huella duplicada histórica';
+        return 'Repetido';
       case 'legacy_ambiguous_adjustment_match':
-        return 'Vínculo histórico ambiguo';
+        return 'Más de un ajuste calza';
       case 'arithmetic_mismatch':
-        return 'Error aritmético';
+        return 'No cuadra';
       case 'ledger_source_balance_mismatch':
-        return 'Saldo fuente no encadenado';
+        return 'El saldo no calza';
       case 'legacy_reconstructed':
-        return 'Historial encadenado';
+        return 'Saldo calculado';
       default:
-        return 'Historial disponible';
-    }
-  }
-
-  String get integrityExplanation {
-    switch (integrityStatus) {
-      case 'verified':
-        return 'El movimiento conserva saldo inicial, cambio y saldo final grabados por la operación.';
-      case 'verified_adjustment':
-        return 'Los saldos provienen directamente del ajuste de inventario asociado.';
-      case 'legacy_purchase_reversal_collision':
-        return 'La reversión antigua emitió una cantidad técnica distinta del cambio real. Se muestra el cambio probado por el ajuste enlazado y se conserva la cantidad original como evidencia.';
-      case 'legacy_duplicate_footprint':
-        return 'Este ajuste fue emitido automáticamente por la misma reversión de compra. Se conserva como evidencia, pero se excluye de los totales para no contar dos veces la misma salida.';
-      case 'legacy_ambiguous_adjustment_match':
-        return 'Más de un ajuste histórico coincide con esta huella técnica. El sistema conserva un solo movimiento, no inventa un vínculo y marca el caso para revisión.';
-      case 'arithmetic_mismatch':
-        return 'Los saldos guardados no cumplen saldo inicial + cambio = saldo final.';
-      case 'ledger_source_balance_mismatch':
-        return 'El libro principal fue encadenado desde el stock actual. Los saldos históricos de la fuente no encajan en esa secuencia y se conservan abajo como evidencia para revisión.';
-      case 'legacy_reconstructed':
-        return 'Movimiento histórico válido para el libro continuo. La versión antigua no guardaba saldos inicial y final propios, por lo que fueron encadenados desde el stock actual.';
-      default:
-        return 'El movimiento forma parte del historial continuo de stock.';
+        return 'Sin verificar';
     }
   }
 

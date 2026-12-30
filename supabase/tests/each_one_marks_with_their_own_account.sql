@@ -119,7 +119,7 @@ set local role authenticated;
 select throws_ok($$ select public.staff_clock_v1() $$, '42501', 'staff_clock_forbidden', 'una cuenta sin perfil tampoco');
 reset role;
 select ok(not has_function_privilege('anon', 'public.staff_clock_v1()', 'execute')
-          and not has_function_privilege('anon', 'public.staff_clock_mark_v1(uuid, text)', 'execute'), 'sin cuenta no hay reloj');
+          and not has_function_privilege('anon', 'public.staff_clock_mark_v1(uuid, text, timestamptz)', 'execute'), 'sin cuenta no hay reloj');
 
 select * from finish();
 rollback;

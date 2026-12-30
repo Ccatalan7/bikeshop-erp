@@ -269,7 +269,7 @@ void main() {
       );
       expect(
         routerSource,
-        contains('erp.ProductFormPage( productId: id, lockProductType: true'),
+        contains('stock.ProductFormPage( productId: id, lockProductType: true'),
       );
     },
   );

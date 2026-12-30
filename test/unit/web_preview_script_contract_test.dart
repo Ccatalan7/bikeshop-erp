@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_erp_web_build.dart';
+
 Future<int> _unusedLoopbackPort() async {
   final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
   final port = socket.port;
@@ -244,7 +246,8 @@ done
 mkdir -p "$output"
 printf '<html>erp</html>\n' >"$output/index.html"
 printf 'erp bundle\n' >"$output/main.dart.js"
-''');
+$fakeErpWebBuild'''
+          .replaceFirst(r'$fakeErpWebBuild', fakeErpWebBuild));
       await Process.run('chmod', ['+x', fakeFlutter.path]);
 
       final result = await Process.run(
@@ -267,7 +270,7 @@ printf 'erp bundle\n' >"$output/main.dart.js"
       final selected = current.resolveSymbolicLinksSync();
       expect(
         File('$selected/main.dart.js').readAsStringSync(),
-        'erp bundle\n',
+        startsWith('erp bundle\n'),
       );
     } finally {
       sandbox.deleteSync(recursive: true);

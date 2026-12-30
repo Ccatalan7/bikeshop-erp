@@ -35,17 +35,17 @@ void main() {
 
       expect(router, contains("path: '/purchases/payments',"));
       expect(router, contains("state.uri.queryParameters['paymentId']"));
-      expect(router, contains('erp.PurchasePaymentsListPage('));
+      expect(router, contains('stock.PurchasePaymentsListPage('));
       expect(router, contains('highlightPaymentId: paymentId'));
       expect(router, contains("path: '/purchases/payments/:id',"));
       expect(router, contains("path: '/purchases/payments/:id/edit',"));
       expect(
         router,
-        contains('erp.PurchasePaymentDetailPage(paymentId: id)'),
+        contains('stock.PurchasePaymentDetailPage(paymentId: id)'),
       );
       expect(
         router,
-        contains('erp.PurchasePaymentEditPage(paymentId: id)'),
+        contains('stock.PurchasePaymentEditPage(paymentId: id)'),
       );
 
       final editRoute = router.indexOf("path: '/purchases/payments/:id/edit',");

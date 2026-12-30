@@ -818,7 +818,7 @@ class BikeProductCompatibilityService {
         case 'chain_guide':
           return const ProductCompatibilityAssessment.caution(
             detail:
-                'Guia de cadena; confirmar montaje, plato y linea de cadena',
+                'Guía de cadena; confirmar montaje, plato y línea de cadena',
             sortPriority: 34,
           );
         case 'cassette_spacer':
@@ -1284,7 +1284,7 @@ class BikeProductCompatibilityService {
     if (rearSpeed == null && frontCount == null) {
       return const ProductCompatibilityAssessment.caution(
         detail:
-            'Shifter; falta confirmar velocidades y configuracion de transmisión',
+            'Shifter; falta confirmar velocidades y configuración de transmisión',
         sortPriority: 34,
       );
     }
@@ -1309,7 +1309,7 @@ class BikeProductCompatibilityService {
     if (frontCount == null && bottomBracketFamily == null) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            '$label; falta confirmar configuracion delantera y motor de la bici',
+            '$label; falta confirmar configuración delantera y motor de la bici',
         sortPriority: 34,
       );
     }
@@ -1583,7 +1583,7 @@ class BikeProductCompatibilityService {
         productMaxCog < expectedLargestCog) {
       return ProductCompatibilityAssessment.incompatible(
         detail:
-            'Cambio trasero soporta maximo ${productMaxCog}T, pero la bici necesita ${expectedLargestCog}T',
+            'Cambio trasero soporta máximo ${productMaxCog}T, pero la bici necesita ${expectedLargestCog}T',
       );
     }
 
@@ -1981,7 +1981,7 @@ class BikeProductCompatibilityService {
 
     return ProductCompatibilityAssessment.caution(
       detail:
-          'Shifter; falta ficha de lado/velocidades o configuracion de la bici$styleSuffix',
+          'Shifter; falta ficha de lado/velocidades o configuración de la bici$styleSuffix',
       sortPriority: 30,
     );
   }
@@ -2223,7 +2223,7 @@ class BikeProductCompatibilityService {
 
     return ProductCompatibilityAssessment.caution(
       detail:
-          '$familyLabel; falta ficha de platos/pedalier o datos upstream de la bici.$known',
+          '$familyLabel; falta la ficha de los platos o del motor, o datos de la bici.$known',
       sortPriority: 32,
     );
   }
@@ -2769,7 +2769,7 @@ class BikeProductCompatibilityService {
         assemblyConditions.isEmpty) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            'Maza ${_wheelPositionLabel(wheelPosition)} coincide ${matchedParts.join(' · ')}; revisar generacion/largo real del cuerpo${axleMatched ? '' : ', eje'} y estandar del conjunto',
+            'Maza ${_wheelPositionLabel(wheelPosition)} coincide ${matchedParts.join(' · ')}; revisar generación/largo real del cuerpo${axleMatched ? '' : ', eje'} y estándar del conjunto',
         sortPriority: 16,
       );
     }
@@ -4980,9 +4980,9 @@ class BikeProductCompatibilityService {
       case 'disc':
         return 'freno de disco';
       case 'mechanical_disc':
-        return 'freno de disco mecanico';
+        return 'freno de disco mecánico';
       case 'hydraulic_disc':
-        return 'freno de disco hidraulico';
+        return 'freno de disco hidráulico';
       case 'roller_brake':
         return 'roller brake';
       case 'drum_brake':

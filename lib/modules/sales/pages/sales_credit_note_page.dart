@@ -6,6 +6,7 @@ import '../../../shared/widgets/credit_balance_refund_dialog.dart';
 import '../models/sales_credit_note.dart';
 import '../models/sales_models.dart';
 import '../services/sales_credit_note_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class SalesCreditNotePage extends StatefulWidget {
   const SalesCreditNotePage({
@@ -79,7 +80,7 @@ class _SalesCreditNotePageState extends State<SalesCreditNotePage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _loading = false;
       });
     }
@@ -156,7 +157,7 @@ class _SalesCreditNotePageState extends State<SalesCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -191,7 +192,7 @@ class _SalesCreditNotePageState extends State<SalesCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -234,7 +235,7 @@ class _SalesCreditNotePageState extends State<SalesCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -251,7 +252,7 @@ class _SalesCreditNotePageState extends State<SalesCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

@@ -6,12 +6,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:excel/excel.dart' as excel_lib;
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/branded_loading.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/page_tools.dart';
+import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/services/database_service.dart';
 import '../models/category_models.dart';
 import '../services/category_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum CategoryViewMode { list, cards }
 
@@ -129,7 +132,9 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -173,8 +178,7 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
   Future<List<CategoryBreadcrumb>> _generateBreadcrumbs(
       Category? category) async {
     final breadcrumbs = <CategoryBreadcrumb>[
-      CategoryBreadcrumb(
-          name: 'Todas las Categorías', categoryId: null, level: -1),
+      CategoryBreadcrumb(name: 'Todas', categoryId: null, level: -1),
     ];
 
     if (category == null) {
@@ -229,113 +233,77 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
     );
   }
 
+  Future<void> _search(String value) async {
+    setState(() => _searchTerm = value);
+    // Todas las categorías se leen recién cuando alguien busca.
+    if (value.isEmpty || _allCategories.isNotEmpty) return;
+    setState(() => _isLoading = true);
+    _allCategories = await _categoryService.getCategories(activeOnly: true);
+    if (!mounted) return;
+    _indexCategoryPaths();
+    setState(() => _isLoading = false);
+  }
+
+  /// La nueva nace dentro de la que está abierta.
+  Future<void> _createCategory() async {
+    final parentId = widget.categoryId;
+    await context.push(
+      parentId == null
+          ? '/inventory/categories/new'
+          : '/inventory/categories/new?parent=$parentId',
+    );
+    if (mounted) _loadData();
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = Column(
       children: [
-        // Header with breadcrumbs and actions
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
+        PageTools(
+          lead: _breadcrumbs.length > 1 ? _buildBreadcrumbs() : null,
+          search: VbSearchField(
+            controller: _searchController,
+            hint: 'Buscar categoría',
+            semanticLabel: 'Buscar categorías',
+            height: VbSearchField.touchHeight,
+            onChanged: _search,
+            onClear: () {
+              _searchController.clear();
+              _search('');
+            },
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Breadcrumb Navigation
-              _buildBreadcrumbs(),
-              const SizedBox(height: 16),
-
-              // Action Bar
-              Row(
-                children: [
-                  // Search
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        hintText: 'Buscar categorías...',
-                        prefixIcon: const Icon(Icons.search),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                      ),
-                      onChanged: (value) async {
-                        setState(() => _searchTerm = value);
-                        // Load all categories when user starts searching
-                        if (value.isNotEmpty && _allCategories.isEmpty) {
-                          setState(() => _isLoading = true);
-                          _allCategories = await _categoryService.getCategories(
-                              activeOnly: true);
-                          _indexCategoryPaths();
-                          setState(() => _isLoading = false);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // View Toggle
-                  SegmentedButton<CategoryViewMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: CategoryViewMode.cards,
-                        icon: Icon(Icons.grid_view),
-                        tooltip: 'Vista de tarjetas',
-                      ),
-                      ButtonSegment(
-                        value: CategoryViewMode.list,
-                        icon: Icon(Icons.view_list),
-                        tooltip: 'Vista de lista',
-                      ),
-                    ],
-                    selected: {_viewMode},
-                    onSelectionChanged: (Set<CategoryViewMode> newSelection) {
-                      setState(() => _viewMode = newSelection.first);
-                    },
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Import Button
-                  AppButton(
-                    text: 'Importar',
-                    icon: Icons.upload_file,
-                    type: ButtonType.secondary,
-                    onPressed: _showImportDialog,
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Create Button
-                  AppButton(
-                    text: 'Nueva Categoría',
-                    icon: Icons.add,
-                    type: ButtonType.primary,
-                    onPressed: () async {
-                      // Pass current category as parent context
-                      final parentId = widget.categoryId;
-                      if (parentId != null) {
-                        await context
-                            .push('/inventory/categories/new?parent=$parentId');
-                      } else {
-                        await context.push('/inventory/categories/new');
-                      }
-                      // Reload after returning from form
-                      _loadData();
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
+          tools: [
+            SegmentedButton<CategoryViewMode>(
+              segments: const [
+                ButtonSegment(
+                  value: CategoryViewMode.cards,
+                  icon: Icon(Icons.grid_view),
+                  tooltip: 'Vista de tarjetas',
+                ),
+                ButtonSegment(
+                  value: CategoryViewMode.list,
+                  icon: Icon(Icons.view_list),
+                  tooltip: 'Vista de lista',
+                ),
+              ],
+              showSelectedIcon: false,
+              selected: {_viewMode},
+              onSelectionChanged: (Set<CategoryViewMode> newSelection) {
+                setState(() => _viewMode = newSelection.first);
+              },
+            ),
+            OutlinedButton.icon(
+              onPressed: _showImportDialog,
+              icon: const Icon(Icons.upload_file, size: 18),
+              label: const Text('Importar'),
+            ),
+            FilledButton.icon(
+              onPressed: _createCategory,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Nueva'),
+            ),
+          ],
+          oneLineFrom: 900,
         ),
 
         // Content
@@ -461,7 +429,8 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
               Icon(Icons.folder, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
-                'Subcategorías (${_subcategories.length})',
+                '${widget.categoryId == null ? 'Categorías' : 'Subcategorías'}'
+                ' (${_subcategories.length})',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -803,7 +772,7 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar: $e'),
+              content: Text('Error al eliminar: ${errorWords(e)}'),
               backgroundColor: Colors.red,
             ),
           );
@@ -873,7 +842,7 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
                       children: [
                         if (price != null)
                           Text(
-                            '\$${price.toStringAsFixed(0)}',
+                            ChileanUtils.formatCurrency(price.toDouble()),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -947,7 +916,7 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
         ),
         trailing: price != null
             ? Text(
-                '\$${price.toStringAsFixed(0)}',
+                ChileanUtils.formatCurrency(price.toDouble()),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -1034,7 +1003,7 @@ class _ImportCategoriesDialogState extends State<_ImportCategoriesDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error leyendo archivo: $e'),
+              content: Text('Error leyendo archivo: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -1087,7 +1056,7 @@ class _ImportCategoriesDialogState extends State<_ImportCategoriesDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error importando: $e'),
+              content: Text('Error importando: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -1115,8 +1084,8 @@ class _ImportCategoriesDialogState extends State<_ImportCategoriesDialog> {
             const SizedBox(height: 8),
             const Text('• Una sola columna con nombres de categorías'),
             const Text(
-                '• Use "/" para separar niveles (ej.: "Accesorios / Asientos / Postes de asiento")'),
-            const Text('• El sistema creará automáticamente la jerarquía'),
+                '• «/» separa los niveles: Accesorios / Asientos / Tijas'),
+            const Text('• Las categorías que faltan se crean solas'),
             const Divider(height: 24),
             if (_selectedFileName != null) ...[
               Row(

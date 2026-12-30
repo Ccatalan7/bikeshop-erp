@@ -59,7 +59,7 @@ void main() {
     router.go(list);
     await tester.pumpAndSettle();
     await open(tester, job);
-    expect(tab().title, 'Detalle Trabajo');
+    expect(tab().title, 'Trabajo');
     expect(tab().shownRoutes, [job]);
 
     router.pop();
@@ -102,12 +102,12 @@ void main() {
     await pumpTab(tester, at: list);
     await open(tester, job);
     await open(tester, customer);
-    expect(tab().title, 'Detalle Cliente');
+    expect(tab().title, 'Cliente');
 
     router.pop();
     await tester.pumpAndSettle();
     expect(find.text(job), findsOneWidget);
-    expect(tab().title, 'Detalle Trabajo');
+    expect(tab().title, 'Trabajo');
     expect(tab().currentRoute, job);
 
     router.pop();
@@ -125,7 +125,7 @@ void main() {
     final closed = manager.pushActiveWorkspace<String>(customer);
     await tester.pumpAndSettle();
     expect(find.text(customer), findsOneWidget);
-    expect(tab().title, 'Detalle Cliente');
+    expect(tab().title, 'Cliente');
     router.pop('listo');
     await tester.pumpAndSettle();
     expect(await closed, 'listo');

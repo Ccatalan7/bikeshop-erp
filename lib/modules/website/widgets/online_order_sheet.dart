@@ -1260,7 +1260,9 @@ class _ActionBar extends StatelessWidget {
             onPressed: busy ? null : () => onRun(action),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, _height),
-              padding: EdgeInsets.symmetric(horizontal: phone ? 12 : 22),
+              // In two lines with large text the button grows with them.
+              padding: EdgeInsets.symmetric(
+                  horizontal: phone ? 12 : 22, vertical: phone ? 6 : 0),
               shape: shape,
               textStyle: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,

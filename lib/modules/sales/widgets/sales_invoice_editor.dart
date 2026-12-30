@@ -36,6 +36,7 @@ import 'responsive_invoice_section_card.dart';
 import 'sales_corrections_menu.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../shared/widgets/save_failure_feedback.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// A reusable, embeddable widget for creating and editing sales invoices.
 ///
@@ -102,7 +103,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
 
   // Bike linkage for invoice lines
   final List<MechanicJobBike> _availableJobBikes = [];
-  String _debugBikeMessage = 'DEBUG: Init state';
 
   // State management
   late SalesService _salesService;
@@ -269,7 +269,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error con escáner: $e'),
+            content: Text('Error con escáner: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -471,7 +471,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
             _applyInvoice(invoice);
           } else {
             throw StateError(
-              'No fue posible cargar la factura solicitada. No se habilitara un formulario vacio.',
+              'No se pudo cargar la factura.',
             );
           }
         }
@@ -480,8 +480,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
         if (!mounted) return;
         final db = Provider.of<DatabaseService>(context, listen: false);
         try {
-          _debugBikeMessage =
-              'DEBUG: Querying mechanic_jobs for editor invoice ${widget.invoiceId}';
           final jobDataList = await db.supabase
               .from('mechanic_jobs')
               .select('id')
@@ -491,18 +489,11 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
           if (!active()) return;
           if (jobDataList.isNotEmpty) {
             final jobId = jobDataList.first['id'] as String;
-            _debugBikeMessage =
-                'DEBUG: Editor found job $jobId, loading bikes...';
             await _loadJobBikes(jobId);
           } else if (_loadedInvoice != null) {
-            _debugBikeMessage =
-                'DEBUG: Editor no direct job link, trying fallback...';
-            bool foundFallback = false;
             final invoiceTenantId = _loadedInvoice!.tenantId;
             for (final item in _loadedInvoice!.items) {
               if (item.jobBikeId != null && item.jobBikeId!.isNotEmpty) {
-                _debugBikeMessage =
-                    'DEBUG: Editor fallback found jobBikeId ${item.jobBikeId}';
                 final bikeData = await db.supabase
                     .from('mechanic_job_bikes')
                     .select('job_id')
@@ -512,22 +503,14 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
                 if (!active()) return;
                 if (bikeData != null && bikeData['job_id'] != null) {
                   final jobId = bikeData['job_id'] as String;
-                  _debugBikeMessage =
-                      'DEBUG: Editor fallback resolved job $jobId, calling load';
                   await _loadJobBikes(jobId);
-                  foundFallback = true;
                   break;
                 }
               }
             }
-            if (!foundFallback) {
-              _debugBikeMessage =
-                  'DEBUG: Editor fallback exhausted without finding job_id';
-            }
           }
         } catch (e) {
           debugPrint('Error loading job for invoice id: $e');
-          _debugBikeMessage = 'DEBUG: Editor catch block $e';
         }
       } else {
         if (_invoiceNumberController.text.isEmpty) {
@@ -537,8 +520,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
 
         if (!active()) return;
         if (widget.preselectedJobId != null) {
-          _debugBikeMessage =
-              'DEBUG: Editor new invoice from job ${widget.preselectedJobId}, loading bikes...';
           await _loadJobAndPreselectCustomer(widget.preselectedJobId!);
           if (!active()) return;
           await _loadJobBikes(widget.preselectedJobId!);
@@ -554,7 +535,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
             'Tus datos no fueron reemplazados; reintenta la carga.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error preparando el formulario: $e'),
+            content: Text('Error preparando el formulario: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -740,26 +721,15 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   Future<void> _loadJobBikes(String jobId) async {
     final ticket = _readTicket;
     try {
-      _debugBikeMessage = 'DEBUG: Editor fetching bikes for $jobId';
       final bikes = await _bikeshopService.getJobBikes(jobId);
       if (mounted && ticket == _readTicket) {
         setState(() {
-          _debugBikeMessage =
-              'DEBUG: Editor loaded ${bikes.length} bikes from getJobBikes';
           _availableJobBikes.clear();
           _availableJobBikes.addAll(bikes);
         });
-      } else {
-        _debugBikeMessage =
-            'DEBUG: Editor widget not mounted after getJobBikes';
       }
     } catch (e) {
       debugPrint('Error loading bikes for job: $e');
-      if (mounted && ticket == _readTicket) {
-        setState(() {
-          _debugBikeMessage = 'DEBUG: Editor catch getJobBikes $e';
-        });
-      }
     }
   }
 
@@ -969,7 +939,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo actualizar el estado: $e'),
+            content: Text('No se pudo actualizar el estado: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1016,7 +986,8 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo abrir el registro de abono: $error'),
+          content: Text(
+              'No se pudo abrir el registro de abono: ${errorWords(error)}'),
         ),
       );
     } finally {
@@ -1258,7 +1229,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'No fue posible crear o confirmar la factura del trabajo: $e',
+                'No fue posible crear o confirmar la factura del trabajo: ${errorWords(e)}',
               ),
               backgroundColor: Colors.red,
             ),
@@ -1420,7 +1391,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (_isDirty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('⚠️ Guarde los cambios antes de descargar el PDF'),
+              content: Text('Falta guardar los cambios para descargar el PDF'),
               backgroundColor: Colors.orange),
         );
         return;
@@ -1477,7 +1448,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al generar PDF: $e'),
+              content: Text('Error al generar PDF: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -1752,15 +1723,15 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
                   style: theme.textTheme.headlineSmall
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _isCanonicalJobInvoiceCreation
-                      ? 'La ficha de trabajo es la fuente de cliente, bicicletas y líneas.'
-                      : 'Emite documentos auditables y con IVA integrado.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (_isCanonicalJobInvoiceCreation) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Cliente, bicis y líneas vienen del trabajo',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1881,7 +1852,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
     if (_isDirty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('⚠️ Guarde los cambios antes de expandir'),
+            content: Text('Falta guardar los cambios para abrirla completa'),
             backgroundColor: Colors.orange),
       );
       return;
@@ -1890,7 +1861,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
     if (_currentInvoiceId == null && _lineEntries.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('⚠️ Guarde el borrador antes de expandir'),
+            content: Text('Falta guardar el borrador para abrirlo completo'),
             backgroundColor: Colors.orange),
       );
       return;
@@ -2994,37 +2965,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
     _InvoiceLineEntry entry, {
     bool mobile = false,
   }) {
-    if (_availableJobBikes.isEmpty) {
-      return Container(
-        height: mobile ? 44 : 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        margin: const EdgeInsets.only(top: 4),
-        decoration: BoxDecoration(
-          color:
-              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(mobile ? 9 : 4),
-          border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.3)),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String?>(
-            value: null,
-            isExpanded: true,
-            hint: Text(_debugBikeMessage,
-                style: TextStyle(
-                    fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-            style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface),
-            icon: Icon(Icons.pedal_bike,
-                size: 14,
-                color:
-                    theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
-            items: const [],
-            onChanged: null,
-          ),
-        ),
-      );
-    }
-
     return Container(
       height: mobile ? 44 : 28,
       padding: const EdgeInsets.symmetric(horizontal: 8),

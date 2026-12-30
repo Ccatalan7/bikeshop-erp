@@ -10,6 +10,7 @@ import '../../../shared/services/database_service.dart';
 import '../models/account.dart';
 import '../services/accounting_service.dart';
 import 'account_ledger_page.dart';
+import '../../../shared/utils/error_words.dart';
 
 class ChartOfAccountsPage extends StatefulWidget {
   const ChartOfAccountsPage({super.key});
@@ -50,7 +51,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando plan de cuentas: $e'),
+            content: Text('Error cargando plan de cuentas: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

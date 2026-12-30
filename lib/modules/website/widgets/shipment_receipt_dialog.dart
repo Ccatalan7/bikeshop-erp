@@ -18,6 +18,7 @@ import '../models/online_order_shipment.dart';
 import '../models/website_models.dart';
 import '../services/online_order_shipment_service.dart';
 import 'shipment_expense_fields.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// A file the person picked or dropped: its bytes and its name.
 typedef PickedReceipt = ({Uint8List bytes, String name});
@@ -492,12 +493,11 @@ class _ShipmentReceiptDialogState extends State<ShipmentReceiptDialog> {
       if (error.code == '40001') {
         return 'El pedido cambió mientras lo registrabas. Ciérralo y vuelve a abrirlo.';
       }
-      return error.message;
     }
     if (error is StorageException) {
-      return 'No se pudo guardar la foto: ${error.message}';
+      return 'No se pudo guardar la foto: ${errorWords(error)}';
     }
-    return error.toString();
+    return errorSentence(error);
   }
 
   @override

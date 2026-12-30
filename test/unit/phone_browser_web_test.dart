@@ -6,16 +6,47 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:vinabike_erp/modules/messaging/services/voice_note_player.dart';
+import 'package:vinabike_erp/shared/services/program_part.dart';
 import 'package:vinabike_erp/shared/utils/file_share.dart';
 import 'package:vinabike_erp/shared/utils/jpeg_bytes_web.dart';
+import 'package:vinabike_erp/shared/widgets/program_part_view.dart';
 import 'package:web/web.dart' as web;
 
 /// Lo que en el navegador de un iPhone sale sólo del toque: sonar y compartir.
 /// Chrome no lo exige igual, así que aquí se le pone la regla de Safari.
 void main() {
+  // Un plazo fijo lo dejaba encima 4 segundos, con la pantalla ya dibujada
+  // debajo, cada vez que se abría el ERP (2026-12-30).
+  testWidgets('el logo de carga se va cuando hay una pantalla que mostrar',
+      (tester) async {
+    final splash = web.document.createElement('div') as web.HTMLElement
+      ..id = 'app-shell';
+    web.document.body!.append(splash);
+    addTearDown(() => splash.remove());
+    final arrives = Completer<void>();
+    final part = ProgramPart('x', () => arrives.future);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProgramPartView(part: part, builder: (_) => const Text('hola')),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(splash.classList.contains('hidden'), isFalse);
+
+    arrives.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('hola'), findsOneWidget);
+    expect(splash.classList.contains('hidden'), isTrue);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(splash.style.display, 'none');
+  });
+
   group('una nota de voz', () {
     late JSFunction original;
     late bool touching;

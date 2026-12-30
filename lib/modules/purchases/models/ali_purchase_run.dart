@@ -17,6 +17,7 @@ class AliPurchaseStep {
     this.store,
     this.photoUrl,
     this.paid,
+    this.toConfirm = false,
   });
 
   /// La línea del carro.
@@ -30,6 +31,9 @@ class AliPurchaseStep {
 
   /// Lo que cuenta en el total del carro. Nulo si no tiene precio.
   final double? paid;
+
+  /// La encontró la búsqueda y nadie ha dicho todavía que es la misma.
+  final bool toConfirm;
 
   bool same(AliPurchaseStep other) =>
       key == other.key &&

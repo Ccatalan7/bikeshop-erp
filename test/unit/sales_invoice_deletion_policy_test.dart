@@ -36,7 +36,7 @@ void main() {
     );
     expect(
       InvoiceStatus.cancelled.deletionBlockedMessage('FV-4'),
-      contains('respaldo auditable'),
+      contains('Se conserva como respaldo'),
     );
   });
 }

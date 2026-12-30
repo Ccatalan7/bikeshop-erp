@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "attendance-shows-every-day",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "hr",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/pages/attendances_page.dart",
+      "sha256": "0a17d137a00d1a5ae1ec5e249a09118d5b0ea71678928ca80f78e6ac91d03959"
+    }
+  ]
+}

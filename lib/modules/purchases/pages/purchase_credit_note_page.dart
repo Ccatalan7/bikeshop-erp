@@ -7,6 +7,7 @@ import '../../../shared/widgets/credit_balance_refund_dialog.dart';
 import '../models/purchase_credit_note.dart';
 import '../models/purchase_invoice.dart';
 import '../services/purchase_credit_note_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchaseCreditNotePage extends StatefulWidget {
   const PurchaseCreditNotePage({
@@ -144,7 +145,7 @@ class _PurchaseCreditNotePageState extends State<PurchaseCreditNotePage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _loading = false;
       });
     }
@@ -229,7 +230,7 @@ class _PurchaseCreditNotePageState extends State<PurchaseCreditNotePage> {
       );
       if (mounted) Navigator.pop(context, result);
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -299,7 +300,7 @@ class _PurchaseCreditNotePageState extends State<PurchaseCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -342,7 +343,7 @@ class _PurchaseCreditNotePageState extends State<PurchaseCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -366,7 +367,7 @@ class _PurchaseCreditNotePageState extends State<PurchaseCreditNotePage> {
       setState(() => _loading = true);
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

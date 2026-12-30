@@ -1,3 +1,4 @@
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/models/product.dart';
 import '../models/bikeshop_models.dart';
 import 'service_wizard_service.dart';
@@ -281,8 +282,8 @@ MechanicJobItem jobLineFromLabor({
       unitPrice: hourlyRate,
       totalPrice: hours * hourlyRate,
       itemType: 'service',
-      notes: 'Labor: ${hours.toStringAsFixed(1)}h @ '
-          '\$${hourlyRate.toStringAsFixed(0)}/hr',
+      notes: 'Mano de obra: ${formatJobLineQuantity(hours)} h a '
+          '${ChileanUtils.formatCurrency(hourlyRate)} la hora',
     );
 
 /// La cantidad para mostrar y editar: entera sin decimales, con coma si los

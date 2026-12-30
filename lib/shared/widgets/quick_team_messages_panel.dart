@@ -170,7 +170,10 @@ class _QuickTeamMessagesPanelState extends State<QuickTeamMessagesPanel>
     }
     final groups = [
       for (final chat in provider.conversations)
-        if (chat.isInternal && TeamPeople.shared.mateOf(chat) == null) chat
+        if (chat.isInternal &&
+            TeamPeople.shared.mateOf(chat) == null &&
+            teamGroupIsAlive(chat, DateTime.now()))
+          chat
     ];
     return RefreshIndicator(
       onRefresh: refreshInbox,
@@ -211,3 +214,10 @@ class _QuickTeamMessagesPanelState extends State<QuickTeamMessagesPanel>
     );
   }
 }
+
+/// Un grupo sin movimiento en dos meses no ocupa lugar en el panel: sigue en
+/// Mensajería, y vuelve aquí solo cuando alguien escribe.
+@visibleForTesting
+bool teamGroupIsAlive(Conversation group, DateTime now) =>
+    group.unreadCount > 0 ||
+    now.difference(group.lastMessageAt ?? group.updatedAt).inDays < 60;

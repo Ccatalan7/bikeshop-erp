@@ -255,6 +255,33 @@ void main() {
     expect(h.reports.monthsRequests, monthsBefore + 1);
   });
 
+  // Al abrir, el canal en vivo entra un momento después y pide releer: la
+  // primera respuesta se botaba y el gráfico esperaba a la segunda.
+  test('una relectura no bota la respuesta que viene en camino', () async {
+    final h = build();
+    final first = h.reports.monthsGate = Completer<void>();
+    await h.controller.start();
+    final second = h.reports.monthsGate = Completer<void>();
+    h.reports.incomeBase = 1200000.0;
+    h.coordinator.recordCommitted(const FinancialProjectionChange(
+      kind: FinancialProjectionChangeKind.revalidation,
+      origin: FinancialProjectionChangeOrigin.remoteRealtime,
+    ));
+    await settle();
+    expect(h.reports.monthsRequests, 2);
+
+    first.complete();
+    await settle();
+    expect(h.controller.figures!.income, 1000000.0);
+    expect(h.controller.points, hasLength(6));
+    expect(h.controller.loadingMonths, isTrue, reason: 'viene otra');
+
+    second.complete();
+    await settle();
+    expect(h.controller.figures!.income, 1200000.0);
+    expect(h.controller.loadingMonths, isFalse);
+  });
+
   // Lo que cuidaban las pruebas del tablero anterior: al cambiar de taller,
   // lo del anterior deja de verse al tiro y una respuesta suya que llega
   // tarde no vuelve a aparecer.

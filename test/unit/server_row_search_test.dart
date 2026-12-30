@@ -180,6 +180,39 @@ void main() {
     expect(asked()['order'], ['date.desc.nullslast,id.asc.nullslast']);
   });
 
+  test('primero lo que lo dice en su nombre, y de eso lo que hay', () async {
+    Map<String, Object?> row(String id, String name, int stock) => {
+          'id': id,
+          'tenant_id': 'tenant-1',
+          'name': name,
+          'sku': '692711629$id',
+          'price': 7000,
+          'cost': 2000,
+          'stock_quantity': stock,
+          'inventory_qty': stock,
+          'product_type': 'product',
+          'is_active': true,
+        };
+    // Como las manda la base: por abecedario.
+    answer = [
+      row('1', 'CAMARA 20 X 2.30 V/AUTO', 9),
+      row('2', 'CAMARA 29 X 1.50 V/AMERICANA', 0),
+      row('3', 'Cámara 29 X 1.75 V/Francesa', 0),
+      row('4', 'CAMARA 29 X 2.10 V/AMERICANA', 3),
+    ];
+    final found = await InventoryService(db: db).searchProducts('cámaras 29');
+    expect([for (final product in found) product.id], ['4', '2', '3', '1']);
+    // «cámaras» también encuentra «Cámara 29».
+    expect(asked()['search_text'], ['match.camara', 'match.29']);
+
+    // Con un tope chico no se corta por abecedario antes de ordenar.
+    requests.clear();
+    final first =
+        await InventoryService(db: db).searchProducts('cámara 29', limit: 1);
+    expect(first.single.id, '4');
+    expect(asked()['limit'], ['200']);
+  });
+
   test('un repuesto que no existe no baja el catálogo entero', () async {
     final service = InventoryService(db: db);
     final found = await service.searchProducts('piñon inexistente',

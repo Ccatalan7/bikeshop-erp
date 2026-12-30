@@ -29,7 +29,10 @@ void main() {
     expect(service, contains('fileRunner,'));
     expect(presentationCatalog, contains("title: 'Ejecutar archivos'"));
     expect(presentationCatalog, contains('Icons.play_circle_outline'));
-    expect(toolbar, contains('runnerMode: true'));
+    expect(
+      File('lib/shared/widgets/toolbar_panels_bundled.dart').readAsStringSync(),
+      contains('runnerMode: true'),
+    );
     expect(
       toolbar,
       contains('crossAxisAlignment: CrossAxisAlignment.stretch'),

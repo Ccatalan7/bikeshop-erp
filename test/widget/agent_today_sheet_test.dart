@@ -306,8 +306,7 @@ void main() {
     });
   });
 
-  testWidgets('lo que nadie toca hace días pregunta si sigue pendiente',
-      (tester) async {
+  testWidgets('lo que nadie toca hace días dice cuántos lleva', (tester) async {
     service.items = [
       {
         'key': 'price:review',
@@ -319,13 +318,13 @@ void main() {
       ...service.items,
     ];
     await bar.pump(tester);
-    expect(find.textContaining('¿sigue pendiente?', findRichText: true),
+    expect(find.textContaining('5 días sin movimiento', findRichText: true),
         findsWidgets);
     // Aunque la ficha no diga nada más: aquí se contesta.
     await bar.tap(tester, find.text('3 precios de servicios').first);
     expect(sheet, findsOneWidget);
-    expect(find.text('5 días sin que nadie la toque'), findsOneWidget);
-    // Al abrirla la base deja de preguntarlo, y la ficha no se la quita a quien
+    expect(find.text('5 días sin movimiento'), findsOneWidget);
+    // Al abrirla la base deja de decirlo, y la ficha no se la quita a quien
     // la está mirando.
     service.items = [
       {...service.items.first}..remove('doubt'),
@@ -333,8 +332,7 @@ void main() {
     ];
     await bar.today.refresh();
     await tester.pumpAndSettle();
-    expect(find.text('¿Sigue pendiente?'), findsOneWidget);
-    expect(find.text('5 días sin que nadie la toque'), findsOneWidget);
+    expect(find.text('5 días sin movimiento'), findsOneWidget);
     await captureFrame('ficha-sigue-pendiente');
     await bar.tap(
         tester, find.byKey(const ValueKey('agent-today-sheet-stands-no')));

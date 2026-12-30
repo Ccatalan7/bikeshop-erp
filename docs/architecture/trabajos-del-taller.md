@@ -268,6 +268,31 @@ critical path and keeps exact persistence dependencies fail-closed.
 - Payment actions must never consume, restore, or reapply inventory. Their trace root must connect the payment snapshot, shared invoice before/after status, job paid flag, journal replacement/reversal, and a zero-stock-effect checkpoint.
 - Production inspection on 2026-07-10 found 12 multi-bike jobs, all currently fully paid with matching job flags. Historical attribution remains incomplete: 25 of 67 linked invoice item rows lack `job_bike_id`.
 
+### Cobrar con la factura confirmada (2026-12-30)
+
+- **Abierta, la factura sigue al trabajo; confirmada, manda ella.** Guardar el
+  trabajo ya no la cambia (`mechanic_job_invoice_lock_internal`), así que
+  «guarda o recarga el trabajo» no arregla nada. Para cobrarla tiene que calzar
+  **cuánto se cobra**, no cada línea. Medido ese día: de 629 trabajos con la
+  factura pagada, 197 (noviembre de 2025 a julio de 2026) dicen el producto, el
+  nombre o el lado de la bici de otra forma, y 195 cobran lo mismo peso a peso.
+- **Si no suman lo mismo, se elige al cobrar.** `register_sales_payment_with_invoice_tax`
+  se niega con `hint` `job_invoice_differs` y las dos cifras; `PaymentForm`
+  ofrece cobrar lo de la factura o ponerla al día y cobrar lo del trabajo
+  (`charge_job_invoice_v1`). Ponerla al día pide las mismas líneas (producto,
+  cantidad y monto): cambia el total, no el stock. Con otras líneas, una nota de
+  crédito o más pagado que ese total, se corrige en la factura.
+- **Cobrar no vuelve a escribir la venta.** Sólo la toca si cambia su IVA o su
+  estado. Si de la bodega no se movió nada, su asiento conserva el costo con que
+  se anotó: con el de hoy, 535 de 1.188 ventas quedaban con otro costo en un mes
+  ya pasado, y 14 separaban la cuenta 1105 de la bodega.
+- **Las líneas del trabajo se quedan** si las de la factura no cambiaron
+  (`app.invoice_lines_stay`); el total y el estado sí le llegan. Las antiguas
+  dicen menos que el trabajo: reescribirlas le botaba el producto a 7.
+- `company_settings.job_charge_exact` = `on` vuelve a pedir que calcen línea por
+  línea, sin publicar. Prueba: `supabase/tests/an_old_job_is_charged_again.sql`
+  y `test/widgets/job_invoice_total_test.dart`.
+
 ### `mechanic_jobs`
 
 Purpose:

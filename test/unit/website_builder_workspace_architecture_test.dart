@@ -232,7 +232,7 @@ void main() {
     // The editor and the ERP route mount the same workspace (2026-10-10).
     expect(layout, contains('erp.WebsiteCatalogWorkspace('));
     expect(layout, contains('onOpenCategoryPage: _openCategoryPageOnCanvas'));
-    expect(router, contains('erp.WebsiteCatalogPage('));
+    expect(router, contains('site.WebsiteCatalogPage('));
     expect(router, contains("'/website/product-visibility?tab=featured'"));
     // The editor embeds the workspace; only the routed page wears the admin
     // shell, which would bring the ERP layout into the store bundle.

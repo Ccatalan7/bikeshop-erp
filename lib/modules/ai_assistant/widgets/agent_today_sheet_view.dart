@@ -996,11 +996,10 @@ class _StillStands extends StatelessWidget {
   Widget build(BuildContext context) => AgentTodaySheetCard(children: [
         AgentTodaySheetRow(
           key: const ValueKey('agent-today-sheet-stands'),
-          title: '¿Sigue pendiente?',
-          detail: days == null ? null : '$days días sin que nadie la toque',
+          title: agentTodaySentence(agentTodayStillText(days)),
           trailing: AILink(
             key: const ValueKey('agent-today-sheet-stands-no'),
-            label: 'Ya no',
+            label: 'No corresponde',
             touch: MediaQuery.sizeOf(context).width < 900,
             onPressed: onDismiss,
           ),

@@ -267,15 +267,17 @@ select is(
   '[-500.00, true]'::jsonb, 'el cierre los anota y la cuenta vuelve a calzar'
 );
 
--- 23-24: volver a guardar la venta rehace su asiento con el costo nuevo; el
--- cierre siguiente devuelve lo que había ajustado.
+-- 23-24: volver a guardar la venta conserva el costo con que se anotó: el
+-- cierre ya lo había ajustado y no hay nada que devolver (20261231320000).
+-- Antes se rehacía con el costo nuevo y la cuenta quedaba separada de la
+-- bodega hasta el cierre siguiente, que lo devolvía en otro mes.
 update public.sales_invoices set notes = 'otra vez'
  where id = 'c0570000-0000-4000-8000-0000000a0003';
-select is(pg_temp.cost_of('FV-ANTES'), 1500.00::numeric, 'el asiento rehecho ya trae $1.500');
+select is(pg_temp.cost_of('FV-ANTES'), 1000.00::numeric, 'el asiento rehecho conserva sus $1.000');
 select is(
   (select jsonb_build_array(result->'amount', (pg_temp.account('1105') = pg_temp.warehouse()))
      from (select private.settle_inventory_cost_v1('c0570000-0000-4000-8000-000000000001') as result) closing),
-  '[500.00, true]'::jsonb, 'y el cierre siguiente devuelve el ajuste, sin contarlo dos veces'
+  '[0, true]'::jsonb, 'y el cierre siguiente no tiene nada que ajustar'
 );
 
 -- 25-26: anular una venta.

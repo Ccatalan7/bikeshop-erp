@@ -1238,8 +1238,7 @@ void main() {
     expect(
       router,
       contains(
-        'erp.PurchaseInvoiceExitGuard.canExit(\n'
-        '        purchaseInvoiceExitKey(state),',
+        'RouteExitGuard.canExit(purchaseInvoiceExitKey(state))',
       ),
     );
   });

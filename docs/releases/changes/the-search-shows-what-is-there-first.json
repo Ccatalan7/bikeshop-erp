@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "the-search-shows-what-is-there-first",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Al buscar, primero lo que hay",
+  "summary": "La venta rápida mostraba los primeros 20 por abecedario: al buscar «cámara» salían 7 de las 26 con stock.",
+  "items": [
+    "Primero sale lo que lo dice en su nombre y tiene stock, y después lo demás. Vale también al agregar un producto a un trabajo o en la caja.",
+    "«Cámara 29» ya no trae primero una aro 20 que tiene un 29 en su código, y «cámaras» encuentra lo mismo que «cámara».",
+    "En un celular, la lista para agregar un producto muestra el precio y si hay stock: antes quedaban fuera de la pantalla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/inventory_service.dart",
+      "sha256": "702fb3b67eb6b1578d0a4a9f80176742e13c9f190c7f4c9bbac5d567fe3bea52"
+    },
+    {
+      "path": "lib/shared/utils/row_search.dart",
+      "sha256": "eef7081fef91e27deb0dd77fdf935e3b0e15830810ff19cdf53837b4a797fe69"
+    },
+    {
+      "path": "lib/shared/widgets/quick_sale_panel.dart",
+      "sha256": "c86148fd9e6191905110262fdf069698f4ab8520a3f80856a1af19ebd497b2d5"
+    },
+    {
+      "path": "lib/shared/widgets/product_autocomplete_field.dart",
+      "sha256": "6f21a0da1380ca45dd973eee0ef92e21fd838cc88a2266eaba7bbfb4046cd02b"
+    }
+  ]
+}

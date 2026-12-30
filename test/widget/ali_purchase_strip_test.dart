@@ -22,7 +22,8 @@ void main() {
           {String? variant,
           int packs = 1,
           int units = 1,
-          double paid = 20000}) =>
+          double paid = 20000,
+          bool toConfirm = false}) =>
       AliPurchaseStep(
         key: key,
         title: title,
@@ -34,6 +35,7 @@ void main() {
         packs: packs,
         units: units,
         paid: paid,
+        toConfirm: toConfirm,
       );
   List<AliPurchaseStep> things() => [
         step('1', 'Maza trasera de cassette, 32 hoyos',
@@ -160,6 +162,30 @@ void main() {
     await pump(tester, open: page('1005000001', 'default', incomplete: true));
     expect(find.bySemanticsLabel('Elegir 32H negra'), findsOneWidget);
   });
+
+  for (final phone in [false, true]) {
+    testWidgets(
+        'la que nadie ha confirmado lo dice al comprarla'
+        '${phone ? ', también en el teléfono' : ''}', (tester) async {
+      run = AliPurchaseRun([
+        step('1', 'Maza delantera, 32 hoyos',
+            variant: '32H negra', paid: 23500, toConfirm: true),
+        things()[1],
+      ]);
+      await pump(tester, phone: phone);
+      expect(
+          find.text(phone
+              ? r'1 de 2 · Por confirmar · $23.500'
+              : r'Por confirmar · Tienda inventada · $23.500 con descuentos'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await captureFrame(
+          'compra-por-confirmar-${phone ? 'telefono' : 'escritorio'}');
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Por confirmar'), findsNothing);
+    });
+  }
 
   testWidgets('lo que no tiene opciones dice sólo cuántos', (tester) async {
     run = AliPurchaseRun([things()[3]]);

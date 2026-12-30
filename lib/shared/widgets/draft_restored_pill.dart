@@ -4,7 +4,7 @@ import '../themes/vinabike_theme_roles.dart';
 import 'vb_status_pill.dart';
 
 /// El aviso de que se recuperó algo que se estaba escribiendo, igual en todo
-/// el ERP: «Recuperamos lo que escribiste · hace 2 min · Deshacer · ×».
+/// el ERP: «Cambios recuperados · hace 2 min · Deshacer · ×».
 ///
 /// Lo usan el borrador por campos de un formulario (`FormDraftScope`) y el
 /// borrador de un documento con líneas (la venta manual). Un solo dueño, para

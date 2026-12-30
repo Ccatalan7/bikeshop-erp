@@ -577,7 +577,7 @@ class POSService extends ChangeNotifier {
                 'POSService: Available payment methods: ${_paymentMethodService.paymentMethods.map((pm) => '${pm.code} (${pm.name})').join(', ')}');
           }
           throw Exception(
-              'Método de pago "${payment.method.name}" no encontrado en la base de datos. Por favor, configure los métodos de pago en Configuración.');
+              '«${payment.method.name}» no está en Configuración › Métodos de pago.');
         }
 
         final salesPayment = sales_models.Payment(

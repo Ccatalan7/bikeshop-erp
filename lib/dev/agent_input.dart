@@ -520,17 +520,29 @@ Future<Map<String, Object?>> enterTextAgentInputTargetForTesting(
     return const {'ok': false, 'error': 'text es requerido'};
   }
 
-  final resolution = _resolveAgentInputTarget(params);
-  final target = resolution.target;
-  if (target == null) {
-    return {'ok': false, 'error': resolution.error};
+  // Un campo sin clave ni nombre se toca primero, y se escribe en el que tiene
+  // el foco: el teclado del sistema trae la app encima de lo que el dueño use.
+  final isFocused = params['focused'] == '1';
+  final _LocatedAgentInputTarget? target;
+  final EditableTextState? editable;
+  if (isFocused) {
+    target = null;
+    editable = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+  } else {
+    final resolution = _resolveAgentInputTarget(params);
+    target = resolution.target;
+    if (target == null) {
+      return {'ok': false, 'error': resolution.error};
+    }
+    editable = _findEditableTextState(target.element);
   }
-
-  final editable = _findEditableTextState(target.element);
   if (editable == null) {
-    return const {
+    return {
       'ok': false,
-      'error': 'el objetivo no contiene un campo de texto editable',
+      'error': isFocused
+          ? 'ningún campo de texto tiene el foco'
+          : 'el objetivo no contiene un campo de texto editable',
     };
   }
   if (editable.widget.readOnly) {
@@ -549,7 +561,7 @@ Future<Map<String, Object?>> enterTextAgentInputTargetForTesting(
   final actual = editable.textEditingValue;
   return {
     'ok': true,
-    'target': target.toJson(),
+    'target': target?.toJson() ?? const {'label': 'el campo con foco'},
     'text': actual.text,
     'length': actual.text.length,
   };

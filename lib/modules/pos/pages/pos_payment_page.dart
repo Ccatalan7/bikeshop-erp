@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../services/pos_service.dart';
 import '../models/payment_method.dart';
 import '../models/pos_transaction.dart';
@@ -13,6 +14,7 @@ import '../../../shared/models/customer.dart' as shared_customer;
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/models/payment_method.dart' as shared_payment;
 import '../../../shared/services/payment_method_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class POSPaymentPage extends StatefulWidget {
   const POSPaymentPage({super.key});
@@ -71,7 +73,7 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
   Future<void> _processPayment() async {
     if (_selectedPaymentMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleccione un método de pago')),
+        const SnackBar(content: Text('Falta el método de pago')),
       );
       return;
     }
@@ -120,7 +122,7 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al procesar pago: $e'),
+            content: Text('Error al procesar pago: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -199,8 +201,8 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                               children: [
                                 Text('Subtotal:',
                                     style: theme.textTheme.bodyLarge),
-                                Text(
-                                    '\$${posService.cartNetAmount.toStringAsFixed(0)}'),
+                                Text(ChileanUtils.formatCurrency(
+                                    posService.cartNetAmount)),
                               ],
                             ),
                             if (posService.cartDiscountAmount > 0)
@@ -211,7 +213,7 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                                   Text('Descuento:',
                                       style: theme.textTheme.bodyLarge),
                                   Text(
-                                    '-\$${posService.cartDiscountAmount.toStringAsFixed(0)}',
+                                    '-${ChileanUtils.formatCurrency(posService.cartDiscountAmount)}',
                                     style: TextStyle(
                                         color: theme.colorScheme.error),
                                   ),
@@ -222,8 +224,8 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                               children: [
                                 Text('IVA (19%):',
                                     style: theme.textTheme.bodyLarge),
-                                Text(
-                                    '\$${posService.cartTaxAmount.toStringAsFixed(0)}'),
+                                Text(ChileanUtils.formatCurrency(
+                                    posService.cartTaxAmount)),
                               ],
                             ),
                             const Divider(),
@@ -238,7 +240,8 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                                   ),
                                 ),
                                 Text(
-                                  '\$${posService.cartTotal.toStringAsFixed(0)}',
+                                  ChileanUtils.formatCurrency(
+                                      posService.cartTotal),
                                   style:
                                       theme.textTheme.headlineSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -339,7 +342,8 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                                   ),
                                 ),
                                 Text(
-                                  '\$${(_amountReceived - posService.cartTotal).toStringAsFixed(0)}',
+                                  ChileanUtils.formatCurrency(
+                                      (_amountReceived - posService.cartTotal)),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: theme.colorScheme.onPrimaryContainer,

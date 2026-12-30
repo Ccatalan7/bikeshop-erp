@@ -452,24 +452,22 @@ class _EvidenceSection extends StatelessWidget {
                       ? '${movement.evidenceStockBefore} → '
                           '${movement.evidenceStockAfter} · '
                           '${_sourceBalanceLabel(movement.evidenceBalanceProvenance)}'
-                      : 'Saldo de origen no registrado; los valores del libro '
-                          'son una reconstrucción y no evidencia de la fuente.',
+                      : 'No lo guardó: el saldo de arriba está calculado.',
                 ),
                 _DefinitionRow(
                   label: 'Estado',
-                  value: '${movement.integrityLabel} '
-                      '(${movement.integrityStatus})',
+                  value: movement.integrityLabel,
                 ),
                 if (movement.hasRawActualDifference)
                   _DefinitionRow(
-                    label: 'Huella original',
-                    value: '${_signed(movement.rawQuantity)} registrado · '
-                        '${_signed(movement.actualStockDelta)} cambio real',
+                    label: 'Lo que se anotó',
+                    value: '${_signed(movement.rawQuantity)} · cambio real '
+                        '${_signed(movement.actualStockDelta)}',
                   ),
                 if (movement.isSummaryExcluded)
                   const _DefinitionRow(
                     label: 'Totales',
-                    value: 'Excluido para evitar doble conteo.',
+                    value: 'No se suma: está repetido.',
                   ),
                 const SizedBox(height: 6),
                 _OperationTraceDetails(
@@ -489,50 +487,43 @@ class _EvidenceSection extends StatelessWidget {
   static String _verdict(StockMovement movement) {
     switch (movement.integrityStatus) {
       case 'verified':
-        return 'La aritmética de los saldos registrados por el movimiento es '
-            'consistente. El documento y la operación se informan por separado.';
+        return 'Cuadra: saldo de antes, cambio y saldo final.';
       case 'verified_adjustment':
-        return 'El ajuste enlazado conserva saldos propios y una aritmética '
-            'consistente.';
+        return 'El ajuste cuadra: saldo de antes, cambio y saldo final.';
       case 'legacy_reconstructed':
-        return 'Movimiento anterior al sistema de trazabilidad. La versión '
-            'antigua no guardaba saldos propios, por lo que fueron '
-            'encadenados desde el stock actual.';
+        return 'De antes de que el ERP guardara los saldos: están '
+            'calculados hacia atrás desde el stock de hoy.';
       case 'legacy_duplicate_footprint':
-        return 'Huella duplicada: existe un ajuste espejo del mismo instante. '
-            'Esta fila se excluye de los totales para no contar dos veces.';
+        return 'Repetido: hay un ajuste igual del mismo momento. No se suma '
+            'en los totales.';
       case 'legacy_purchase_reversal_collision':
-        return 'Colisión de reversión histórica: la compra y su reversión '
-            'comparten instante. El delta mostrado es el probado.';
+        return 'La compra y su anulación quedaron con la misma hora. Se '
+            'muestra el cambio comprobado.';
       case 'ledger_source_balance_mismatch':
-        return 'El saldo del documento de origen no encadena con el libro. '
-            'Requiere revisión; la causa no se atribuye automáticamente.';
+        return 'El saldo del documento no calza con el del stock: hay que '
+            'revisarlo.';
       case 'arithmetic_mismatch':
-        return 'Error aritmético: saldo inicial + cambio no coincide con el '
-            'saldo final registrado.';
+        return 'No cuadra: el saldo de antes más el cambio no da el saldo '
+            'final.';
       case 'legacy_ambiguous_adjustment_match':
-        return 'Vínculo histórico ambiguo: más de un ajuste coincide con la '
-            'huella y el sistema no inventó una asociación.';
+        return 'Más de un ajuste calza con éste: quedó sin enlazar, para '
+            'revisar.';
       default:
-        return 'Estado de integridad no reconocido. Este movimiento no se '
-            'presenta como verificado.';
+        return 'Sin verificar.';
     }
   }
 
   static String _ledgerBalanceLabel(String provenance) {
     return switch (provenance) {
-      'persisted_movement' => 'Registrado por el movimiento',
-      'current_stock_reconciled_ledger' =>
-        'Reconstruido y encadenado desde el stock actual',
-      _ => 'Reconstruido desde el stock actual',
+      'persisted_movement' => 'Guardado en el movimiento',
+      _ => 'Calculado desde el stock de hoy',
     };
   }
 
   static String _sourceBalanceLabel(String provenance) {
     return switch (provenance) {
-      'stock_adjustment' => 'registrado por el ajuste',
-      'legacy_collision_adjustment' =>
-        'registrado por el ajuste histórico enlazado',
+      'stock_adjustment' => 'guardado en el ajuste',
+      'legacy_collision_adjustment' => 'guardado en su ajuste',
       _ => provenance,
     };
   }
@@ -556,7 +547,7 @@ class _TraceLoadingState extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Cargando traza de la operación…',
+            'Cargando la operación…',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -593,7 +584,7 @@ class _TraceErrorState extends StatelessWidget {
               minimumSize: const Size(48, 48),
               padding: EdgeInsets.zero,
             ),
-            child: const Text('Reintentar traza'),
+            child: const Text('Reintentar'),
           ),
       ],
     );
@@ -619,7 +610,7 @@ class _OperationTraceDetails extends StatelessWidget {
     if (operationId == null || operationId.isEmpty) {
       return const _DefinitionRow(
         label: 'Operación',
-        value: 'Anterior al sistema de trazabilidad.',
+        value: 'De antes de que el ERP la guardara',
       );
     }
     if (loading) {
@@ -666,14 +657,14 @@ class _OperationTraceDetails extends StatelessWidget {
             value: '${oldStatus ?? '∅'} → ${newStatus ?? '∅'}',
           ),
         if (reason != null) _DefinitionRow(label: 'Motivo', value: reason),
-        if (actor != null) _DefinitionRow(label: 'Actor', value: actor),
+        if (actor != null) _DefinitionRow(label: 'Persona', value: actor),
         if (source != null) _DefinitionRow(label: 'Canal', value: source),
         if (executor != null)
           _DefinitionRow(label: 'Ejecutor', value: executor),
         if (outcome != null) _DefinitionRow(label: 'Resultado', value: outcome),
         if (parentOperationId != null)
           _DefinitionRow(
-            label: 'Operación disparadora',
+            label: 'La originó',
             value: parentOperationId,
           ),
         _DefinitionRow(
@@ -786,9 +777,8 @@ class _DocumentSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Este movimiento conserva la identidad de su '
-            '${movement.sourceDocumentDisplay}. El detalle completo pertenece '
-            'a su módulo propietario.',
+            'Viene de ${movement.sourceDocumentDisplay}: ahí está el '
+            'detalle.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -1040,12 +1030,11 @@ class _DocumentSection extends StatelessWidget {
     if (receivedAt != null ||
         invoice.status == PurchaseInvoiceStatus.received) {
       return receivedAt == null
-          ? 'Recepción registrada como evidencia histórica'
+          ? 'Recepción de antes'
           : 'Recepción histórica · '
               '${DateFormat('dd/MM/yyyy').format(_storeTime(receivedAt))}';
     }
-    return 'Estado físico no incluido en este resumen; abrir la factura para '
-        'consultar la evidencia de recepción.';
+    return 'La recepción se ve en la factura.';
   }
 
   static String _salesStatusLabel(InvoiceStatus status) {

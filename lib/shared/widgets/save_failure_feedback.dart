@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/network/transport_failure.dart';
 import '../themes/vinabike_theme_roles.dart';
+import '../utils/error_words.dart';
 
 /// El aviso de un guardado que no terminó, igual en todos los formularios.
 ///
@@ -16,8 +17,8 @@ import '../themes/vinabike_theme_roles.dart';
 /// - **Quedó en el equipo:** el mensaje del transporte tal cual (dice dónde
 ///   está y si se envía solo), en el tono de atención y más tiempo en
 ///   pantalla.
-/// - **Falló de verdad:** `«$failed: $error»` en el tono de peligro, como
-///   antes. [ErpConnectionException] ya se lee como frase.
+/// - **Falló de verdad:** `$failed` y el motivo ([errorWords]) en el tono de
+///   peligro.
 void showSaveFailure(
   BuildContext context,
   Object error, {
@@ -30,7 +31,7 @@ void showSaveFailure(
   messenger.showSnackBar(
     SnackBar(
       content: Text(
-        kept ? error.message : '$failed: $error',
+        kept ? error.message : '$failed: ${errorWords(error)}',
         style: TextStyle(color: tone.foreground),
       ),
       backgroundColor: tone.background,
@@ -44,7 +45,7 @@ void showSaveFailure(
 String describeSaveFailure(Object error, {required String failed}) =>
     error is ErpConnectionException && error.kept
         ? error.message
-        : '$failed: $error';
+        : '$failed: ${errorWords(error)}';
 
 ({Color background, Color foreground}) _toneFor(
   BuildContext context, {

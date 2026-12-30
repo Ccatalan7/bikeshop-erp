@@ -6,6 +6,48 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
 (capas, datos, compatibilidad, memoria) está en
 [`BIKE_WORKSHOP_MASTER_SCHEMA.md`](../../BIKE_WORKSHOP_MASTER_SCHEMA.md) y manda sobre esto.
 
+## Lo contestado, como lo lee el cliente (2026-12-30)
+
+Lo que se contesta en «Configurar» queda escrito en la línea del trabajo
+(`mechanic_job_items.notes`), y de ahí pasa al presupuesto, a la factura y al
+papel de entrega. Por eso va como un dato y no como la pregunta:
+
+| Lo que ve el taller al agregarlo | Lo que queda en la línea y lee el cliente |
+|---|---|
+| ¿Qué desviadores? Trasero, Delantero | Desviadores: delantero y trasero |
+| ¿Cambiar también la funda? Sí | Cambio de funda: sí |
+| Estado de piolas y fundas: Alta fricción / recorrido duro | Piolas y fundas: duras |
+| ¿Revisar los desviadores? No | (nada) |
+
+- **El dueño es `serviceAnswerText`** (`lib/modules/bikeshop/config/service_answer_copy.dart`): el
+  nombre de cada dato por la clave de su pregunta, y la respuesta corta. Lo usan
+  `ServiceWizardService.buildSummary`, el trabajo y el diálogo.
+- **Un «no» no se escribe**: en la línea va lo que se hace y lo que se encontró. La
+  respuesta entera sigue en `service_configuration_data`.
+- El formato `Dato: respuesta · Dato: respuesta` no cambia: `jobLineNote` lo
+  separa de la indicación que alguien escribió.
+- **Una pregunta nueva** necesita su nombre ahí. Si falta, sale la pregunta sin los
+  signos, y `service_wizard_summary_test.dart` lo avisa cuando se actualiza la foto
+  de las preguntas vivas.
+- El texto de las preguntas vive en la base (`service_profile_questions.label` y
+  `options_json`), con las palabras del taller desde `20261231361000`. Los de freno
+  y transmisión los completa la app (`brake_canonical_data.dart`,
+  `drivetrain_canonical_data.dart`).
+
+## El formulario de un servicio (2026-12-30)
+
+`/inventory/services/new` y `/inventory/services/:id/edit` (`ProductFormPage` con
+`ProductType.service`). Se llena: nombre, categoría, «Al agregarlo, pregunta»,
+código, precio, costo si se conoce, IVA, qué incluye, foto y tienda. Debajo de «Al
+agregarlo, pregunta» van las preguntas del elegido.
+
+- **Guardar no toca lo que pregunta si no se alcanzó a leer** (`_knowsServiceProfile`).
+  Antes, cambiar el precio con el formulario recién abierto le borraba las
+  preguntas al servicio.
+- Las reglas de abajo (qué capa es dueña de cada respuesta) son para quien
+  programa: no van en la pantalla. Estuvieron ahí hasta ese día, en dos pestañas y
+  tres tarjetas.
+
 ## Guided Service Layer
 
 Current schema anchors:

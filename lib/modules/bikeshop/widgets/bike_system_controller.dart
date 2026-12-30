@@ -35,7 +35,7 @@ const List<BikeSystemControllerSpec> kBikeSystemControllerSpecs = [
     systemKey: 'suspension',
     label: 'Suspensión',
     icon: Icons.waves_outlined,
-    diagnosisSubtitle: 'Horquilla, amortiguacion y soporte del sistema.',
+    diagnosisSubtitle: 'Horquilla y amortiguador.',
     supportsStructuredDiagnosis: true,
   ),
   BikeSystemControllerSpec(

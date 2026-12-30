@@ -1,9 +1,8 @@
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-
 import '../models/bikeshop_models.dart' show WarrantyOutcome;
 import 'wheel_service_facts.dart';
 import 'job_completion_blocked.dart';
 import 'workshop_command_outbox.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Lo que se le dice al mecánico de un cambio que estaba pendiente en la
 /// bandeja del equipo y se volvió a enviar. Sin red no se dice nada salvo que
@@ -340,12 +339,10 @@ String? _warrantyRegistrationNotice(
   }
 }
 
-/// El motivo en palabras del servidor: de un error de la base, su mensaje, no
-/// la forma de depuración con código y detalles vacíos.
+/// El motivo en una línea ([errorWords]).
 String? _reason(Object? error) {
   if (error == null) return null;
-  final text =
-      (error is PostgrestException ? error.message : error.toString()).trim();
+  final text = errorWords(error).trim();
   if (text.isEmpty) return null;
   return text.length <= 160 ? text : '${text.substring(0, 160)}…';
 }

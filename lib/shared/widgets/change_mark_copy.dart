@@ -252,6 +252,7 @@ String changeField(RecordChange change, {ChangeKind kind = ChangeKind.job}) =>
       'received' =>
         change.what == 'registered' ? 'Compra registrada' : 'Ingresada',
       'value' => 'Ajuste',
+      'check_out' => 'Salida',
       _ => 'Cambio',
     };
 
@@ -288,6 +289,7 @@ String changeShort(RecordChange change, {ChangeKind kind = ChangeKind.job}) =>
       'line' => 'Ítems',
       'work' => 'Trabajos',
       'reception' => 'Firmada',
+      'check_out' => 'Puesta después',
       _ => changeField(change, kind: kind),
     };
 
@@ -338,6 +340,14 @@ String? changeValue(
         null => value,
         final at => _expenseDate(at, now),
       };
+    case 'check_out':
+      // Con su día: la puso otro.
+      if (DateTime.tryParse(value) case final at?) {
+        final time = shopTime(at);
+        return '${_weekdays[time.weekday - 1]} ${_date(time, now)} '
+            '${_clock(time)}';
+      }
+      return value;
     case 'request' || 'diagnosis' || 'work' || 'notes':
       // La base guarda las primeras 280 letras.
       return value.length < 280 ? value : '${value.trimRight()}…';
@@ -409,6 +419,7 @@ String _nothing(RecordChange change) => switch (change.aspect) {
       'diagnosis' => 'diagnóstico',
       'supplier' => 'proveedor',
       'document_number' => 'número',
+      'check_out' => 'hora',
       _ => 'dato',
     };
 

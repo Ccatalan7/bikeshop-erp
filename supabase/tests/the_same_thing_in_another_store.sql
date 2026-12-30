@@ -1,6 +1,6 @@
 -- La misma cosa en otra tienda (20261229100000).
 begin;
-select plan(70);
+select plan(71);
 
 insert into public.tenants (id, shop_name) values
   ('9f229100-0000-4000-8000-000000000001', 'Tiendas A'),
@@ -63,7 +63,7 @@ $$;
 -- Qué se busca.
 select is((select array_agg(value ->> 'need' order by value ->> 'need')
              from jsonb_array_elements(public.aliexpress_search_list_internal('9f229100-0000-4000-8000-000000000001'))),
-  array['disco:160', 'pastillas:z01'], 'lo que falta y se compra en AliExpress, si tiene foto; lo de otro proveedor no');
+  array['disco:160', 'pastillas:z01', 'pastillas:z02'], 'lo que falta y se compra en AliExpress, tenga foto o no (20261231238000); lo de otro proveedor no');
 select is(pg_temp.lista('pastillas:z01') - 'product_id' - 'properties',
   '{"need":"pastillas:z01","label":"Pastillas Z01","name":"Pastilla Epsilon Z01","units":10,"count":"par","item_id":"1005000000000001","title":"Epsilon 4 pares",
     "variant":"EP-01B","pack":4,"price":6000,"buyable":true,"photo":"https://ae01.alicdn.com/kf/usual.jpg","known":[{"item_id":"1005000000000001","sku_id":"11"}]}'::jsonb,
@@ -93,7 +93,7 @@ update public.aliexpress_reads set search_ticket_hash = encode(extensions.digest
  where tenant_id = '9f229100-0000-4000-8000-000000000001';
 select is(public.redeem_aliexpress_search('9f229100-0000-4000-8000-000000000001', 'otro'), null, 'un boleto cualquiera no vale');
 create temporary table busqueda on commit drop as select public.redeem_aliexpress_search('9f229100-0000-4000-8000-000000000001', 'boleto') as r;
-select is((select jsonb_array_length(r -> 'things') from busqueda), 2, 'el suyo trae qué buscar');
+select is((select jsonb_array_length(r -> 'things') from busqueda), 3, 'el suyo trae qué buscar');
 select is(public.redeem_aliexpress_search('9f229100-0000-4000-8000-000000000001', 'boleto'), null, 'una sola vez');
 
 -- Lo encontrado.
@@ -111,7 +111,7 @@ select ok(pg_temp.guarda('9f229100-0003-4000-8000-000000000001',
 select ok(pg_temp.guarda('9f229100-0003-4000-8000-000000000009', '[{"item_id":"5","sku_id":"1","verdict":"same","units":1,"seen":"z"}]', '[]'), 'lo de otro taller');
 select is((select count(*)::integer from public.aliexpress_finds where item_id = '5'), 0, 'no se guarda');
 select is((select array_agg(value ->> 'need') from jsonb_array_elements(public.aliexpress_search_list_internal('9f229100-0000-4000-8000-000000000001'))),
-  array['disco:160'], 'lo ya buscado espera una semana');
+  array['disco:160', 'pastillas:z02'], 'lo ya buscado espera una semana');
 
 -- En sombra se cotiza y no se muestra.
 update public.stock_needs set rhythm = 'always', used_year = 120, used_quarter = 30, last_used_on = current_date - 3
@@ -262,7 +262,9 @@ update public.aliexpress_quotes set state = 'out_of_stock' where item_id = '1005
 select ok(pg_temp.oferta('pastillas:z01') ? 'other' and not (pg_temp.oferta('pastillas:z01') -> 'other') ? 'saves', 'sin stock de la de siempre se propone la otra, aunque cueste más');
 select ok(pg_temp.lista('pastillas:z01') is null, 'recién buscada no se busca de nuevo');
 update public.aliexpress_searches set searched_at = now() - interval '21 hours';
-select is(pg_temp.lista('pastillas:z01') -> 'buyable', 'false'::jsonb, 'pero al día siguiente sí, si no se puede comprar');
+select ok(pg_temp.lista('pastillas:z01') is null, 'ni al día siguiente, si la otra se puede comprar (20261231238000)');
+update public.aliexpress_quotes set state = 'out_of_stock' where item_id = '1005000000000002';
+select is(pg_temp.lista('pastillas:z01') -> 'buyable', 'false'::jsonb, 'pero sí cuando no se puede ninguna');
 select is(jsonb_array_length(pg_temp.lista('pastillas:z01') -> 'judged'), 3, 'con lo que ya se miró');
 
 -- Lo que nunca se compró con su variante anotada.

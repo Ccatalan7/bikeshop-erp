@@ -664,7 +664,7 @@ Hay **una sola hoja por bici y por visita**: `mechanic_job_bikes.diagnosis_sheet
 |---|---|---|
 | Revisión rápida | Qué está mal: siete toques, sin sentarse | `QuickReviewController`, `quick_review_sheet.dart` |
 | Pestaña Diagnóstico | La hoja completa, para verla o corregirla | `mechanic_job_form_page.dart` |
-| «Configurar» un servicio | Lo que falta para hacer *esa* reparación | `service_question_contract.dart` |
+| «Configurar» un servicio | Lo que falta para hacer *esa* reparación | `service_question_contract.dart`; cómo se lee en la línea y en el papel, `service_answer_copy.dart` |
 
 El ingreso con foto no escribe aquí: dice qué bici es y qué trae puesto, y eso va a la ficha (§4.6).
 

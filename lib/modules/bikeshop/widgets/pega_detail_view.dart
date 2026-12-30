@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../crm/models/crm_models.dart';
 import '../../../shared/models/record_change.dart';
 import '../../../shared/models/tax_treatment.dart';
@@ -367,7 +368,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
             const SizedBox(height: 12),
             _buildInfoCard(
               widget.job.isServiceBudget ? 'Total presupuestado' : 'Total',
-              '\$${_calculateDisplayTotal().toStringAsFixed(0)}',
+              ChileanUtils.formatCurrency(_calculateDisplayTotal()),
               widget.job.isServiceBudget
                   ? Icons.request_quote_outlined
                   : Icons.attach_money,
@@ -487,7 +488,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
             const SizedBox(height: 12),
             _buildInfoCard(
               'Total cotizado',
-              '\$${_calculateDisplayTotal().toStringAsFixed(0)}',
+              ChileanUtils.formatCurrency(_calculateDisplayTotal()),
               Icons.request_quote_outlined,
               Colors.orange,
             ),
@@ -588,7 +589,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
             const SizedBox(height: 20),
             _buildInfoCard(
               'Total',
-              '\$${_calculateDisplayTotal().toStringAsFixed(0)}',
+              ChileanUtils.formatCurrency(_calculateDisplayTotal()),
               Icons.payments_outlined,
               Colors.green,
             ),
@@ -1135,7 +1136,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
                     ),
                     const SizedBox(width: 16),
                     Text(
-                      '\$${item.unitPrice.toStringAsFixed(0)} c/u',
+                      '${ChileanUtils.formatCurrency(item.unitPrice)} c/u',
                       style: TextStyle(
                         fontSize: 13,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1149,7 +1150,7 @@ class _PegaDetailViewState extends State<PegaDetailView>
 
           // Total (calculated from quantity * unitPrice)
           Text(
-            '\$${(item.quantity * item.unitPrice).toStringAsFixed(0)}',
+            ChileanUtils.formatCurrency((item.quantity * item.unitPrice)),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,

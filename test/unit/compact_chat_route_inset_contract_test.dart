@@ -18,8 +18,13 @@ void main() {
 
   setUpAll(() {
     routeSource = File(
-      'lib/modules/messaging/widgets/compact_chat_route.dart',
+      'lib/modules/messaging/widgets/compact_messaging_viewport.dart',
     ).readAsStringSync();
+    expect(
+      File('lib/modules/messaging/widgets/compact_chat_route.dart')
+          .readAsStringSync(),
+      contains('CompactMessagingViewport('),
+    );
     pageSource = File(
       'lib/modules/messaging/pages/employee_chat_page.dart',
     ).readAsStringSync();
@@ -38,7 +43,8 @@ void main() {
     expect(
       routeSource,
       contains('bottom: true'),
-      reason: 'ChatWindow is embedded and consumes no system inset; the full-screen host owns the gesture bar once',
+      reason:
+          'ChatWindow is embedded and consumes no system inset; the full-screen host owns the gesture bar once',
     );
     expect(
       routeSource,

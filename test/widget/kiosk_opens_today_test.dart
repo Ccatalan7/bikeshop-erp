@@ -348,6 +348,9 @@ class _Staff extends HRService {
   Object? error;
   Object? readError;
 
+  /// Una jornada de otro día sin salida.
+  ForgottenExit? forgot;
+
   /// La base dice que no estaba adentro.
   bool missing = false;
   int reads = 0;
@@ -373,6 +376,7 @@ class _Staff extends HRService {
         jobTitle: 'Mecánica',
         since:
             inside.contains('p1') ? DateTime.utc(2026, 12, 16, 13, 30) : null,
+        forgot: forgot,
       ),
     ];
   }
@@ -381,15 +385,22 @@ class _Staff extends HRService {
   Future<ClockMark> markClock(
     String employeeId, {
     required bool leaving,
+    DateTime? leftAt,
   }) async {
     if (error case final error?) throw error;
-    marks.add('${leaving ? 'salida' : 'entrada'} $employeeId');
+    marks.add([
+      '${leaving ? 'salida' : 'entrada'} $employeeId',
+      if (leftAt != null) leftAt.toIso8601String(),
+    ].join(' '));
     leaving ? inside.remove(employeeId) : inside.add(employeeId);
+    final before = forgot;
+    forgot = null;
     return ClockMark(
       employeeId: employeeId,
       leaving: leaving,
       attendanceId: missing ? null : 'turno-$employeeId',
       at: missing ? null : DateTime.utc(2026, 12, 16, leaving ? 17 : 13, 43),
+      left: before == null ? null : (since: before.since, at: leftAt),
     );
   }
 }

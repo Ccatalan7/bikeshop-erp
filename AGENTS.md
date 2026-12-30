@@ -104,8 +104,9 @@ en `docs/development/AGENT_SESSIONS.md`.
   anota ahí en la misma tarea y se arregla si cabe; nunca un caché, un límite
   o una máquina más grande encima. Lo terminado y probado se publica a
   cualquier hora, sin esperar la palabra del dueño (2026-12-12 y 2026-12-23;
-  compuertas en §3 de ese archivo), con varios cambios por versión, como guía
-  una al día (2026-12-28: «acumúlalos un poquito»). Fuera del horario del taller queda sólo lo
+  compuertas en §3 de ese archivo), con varios cambios por versión y
+  gradualmente (2026-12-28: «acumúlalos un poquito»; 2026-12-30: «te dije que fueras
+  publicando los cambios gradualmente»). Fuera del horario del taller queda sólo lo
   que le para el trabajo: reiniciar la base, una migración que bloquea una
   tabla en uso, un relleno masivo. El mismo archivo define la revisión
   periódica y lo que hace un modelo nuevo en su primera sesión.

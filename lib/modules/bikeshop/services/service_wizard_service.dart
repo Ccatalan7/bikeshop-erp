@@ -5,6 +5,7 @@ import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/diagnosis_field_definitions.dart';
 import '../config/drivetrain_canonical_data.dart';
+import '../config/service_answer_copy.dart';
 
 /// A single question in the service wizard
 class ServiceProfileQuestion {
@@ -359,38 +360,27 @@ class ServiceWizardService {
     return Map<String, dynamic>.from(answers);
   }
 
-  /// Sin nada que escribir en la línea. `unknown` llega de la ficha de la bici:
-  /// nadie lo ha mirado.
-  static bool isUnanswered(Object? value) =>
-      value == null || value == 'unknown' || value.toString().isEmpty;
+  static bool isUnanswered(Object? value) => isServiceAnswerEmpty(value);
 
-  /// Generate a human-readable summary from wizard answers + questions.
-  /// Resolves raw option values to their human-readable labels.
+  /// Lo contestado, como se lee en la línea del trabajo y en el papel del
+  /// cliente ([serviceAnswerText]). [labelOf]: el nombre de una opción, si quien
+  /// pregunta la mostró con otro.
   static String buildSummary(
     Map<String, dynamic> answers,
-    List<ServiceProfileQuestion> questions,
-  ) {
-    final parts = <String>[];
-    for (final q in questions) {
-      final val = answers[q.key];
-      if (isUnanswered(val)) continue;
-
-      if (val is bool) {
-        parts.add('${q.label}: ${val ? "Sí" : "No"}');
-      } else if (val is List) {
-        if (val.isNotEmpty) {
-          final labels = val.map((v) {
-            return resolveLabel(q, v.toString());
-          }).join(', ');
-          parts.add('${q.label}: $labels');
-        }
-      } else {
-        final label = resolveLabel(q, val.toString());
-        parts.add('${q.label}: $label');
-      }
-    }
-    return parts.join(' · ');
-  }
+    List<ServiceProfileQuestion> questions, {
+    String Function(ServiceProfileQuestion question, String raw)? labelOf,
+  }) =>
+      [
+        for (final question in questions)
+          if (serviceAnswerText(
+            question.key,
+            answers[question.key],
+            question: question.label,
+            labelOf: (raw) => (labelOf ?? resolveLabel)(question, raw),
+          )
+              case final text?)
+            text,
+      ].join(' · ');
 
   /// Look up the human-readable label for a raw option value.
   /// Falls back to the raw value if no matching option is found.
@@ -472,7 +462,7 @@ class ServiceWizardService {
       if (question.key == 'derailleurs') {
         result.add(
           question.copyWith(
-            label: '¿Que desviadores?',
+            label: '¿Qué desviadores?',
             options: const [
               ServiceQuestionOption(value: 'rear', label: 'Trasero'),
               ServiceQuestionOption(value: 'front', label: 'Delantero'),

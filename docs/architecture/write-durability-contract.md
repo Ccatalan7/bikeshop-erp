@@ -57,7 +57,7 @@ La causa, medida ese día:
 | Píldora | `lib/shared/widgets/vb_status_pill.dart` | El control compartido de los dos avisos |
 | Borradores | `lib/shared/widgets/form_draft_scope.dart`, `lib/shared/services/form_drafts/form_draft_store.dart` | El salvado automático de un formulario |
 | Borrador de un documento | `lib/shared/services/form_drafts/document_draft_store.dart` | `DocumentDraftKeeper` (la venta manual entera, con sus líneas; la venta rápida) y `DocumentDrafts.claim` (un lugar por documento abierto) |
-| Aviso de recuperado | `lib/shared/widgets/draft_restored_pill.dart` | «Recuperamos… · hace 2 min · Deshacer», igual en los dos borradores |
+| Aviso de recuperado | `lib/shared/widgets/draft_restored_pill.dart` | «Cambios recuperados · hace 2 min · Deshacer», igual en los dos borradores |
 | Pregunta al salir | `lib/shared/routes/route_exit_guard.dart` | `RouteExitGuard`: la página con algo sin guardar responde antes de que una navegación saque su ruta (`onExit`); ver «Salir con algo sin guardar» |
 
 La bandeja del taller (`WorkshopCommandOutbox`) y la de WhatsApp siguen siendo
@@ -193,7 +193,7 @@ recuperar nunca deje algo donde no va:
   regla.
 - Se guarda cada segundo, al cambiar de campo, al irse la app al fondo y al
   salir del formulario; 14 días como máximo; por persona.
-- Al abrir, se recupera solo y el aviso «Recuperamos lo que escribiste»
+- Al abrir, se recupera solo y el aviso «Cambios recuperados»
   ofrece «Deshacer» hasta que la persona sigue escribiendo o lo cierra.
 
 **Conectar un formulario** son tres cosas, y una cuarta si el registro nuevo
@@ -223,7 +223,7 @@ taller (`mechanic_job_form_page.dart`; la pestaña Productos y Servicios va en
 `FormDraftSkip`), producto, proveedor, gasto y la ficha de la bici
 (`bike_form_dialog.dart`, con `bannerAtBottom`: en el diálogo el aviso va sobre
 sus botones y no tapa el título del paso; su «Cancelar» sólo cierra, así que lo
-escrito vuelve con «Deshacer»). El aviso «Recuperamos lo que escribiste» dura
+escrito vuelve con «Deshacer»). El aviso «Cambios recuperados» dura
 como máximo un minuto.
 
 **La venta manual guarda la venta entera** (`DocumentDraftKeeper`,
@@ -241,8 +241,8 @@ trabajo no lo usan: las arma el trabajo.
   reciente que ninguna pestaña tiene abierto (quedó de una que se cerró sin
   guardar) o uno nuevo, `venta:nueva#<uuid>`; se suelta al cerrar. Con un
   cliente elegido de antemano, `venta:nueva:cliente:<id>`.
-- **Se pone antes de mostrar el formulario**, con «Recuperamos la venta que
-  estabas armando · hace N min · Deshacer». Si no, lo que la persona alcanza a
+- **Se pone antes de mostrar el formulario**, con «Venta recuperada ·
+  hace N min · Deshacer». Si no, lo que la persona alcanza a
   escribir queda debajo de lo recuperado. La fecha vuelve a la hora local
   (`toLocal()`): el borrador la guarda como instante (UTC) y una venta armada
   de noche volvía con la fecha de mañana. Si se guardó otro día, va la de hoy.
@@ -255,7 +255,7 @@ trabajo no lo usan: las arma el trabajo.
   y uno que el servidor rechazó tampoco.
 - **Si el intento anterior llegó, no se presenta como venta nueva.** Al
   recuperarla, si su identidad ya está en el servidor (la bandeja la envió sola
-  después del corte): «La venta FV-… que estabas armando ya quedó guardada ·
+  después del corte): «La venta FV-… ya quedó guardada ·
   Abrir». Transformarla en otra pisaría la guardada. Sin conexión no se espera
   más de 3 s; el próximo «Guardar» igual la reconoce por su identidad.
 - Se suelta con la venta guardada, con «Deshacer», si ya había llegado y al

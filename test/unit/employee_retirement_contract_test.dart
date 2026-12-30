@@ -136,8 +136,8 @@ void main() {
         isNot(contains('_deleteEmployees = config.deleteEmployees')),
       );
       expect(factoryResetPage, isNot(contains('_deleteEmployees = true')));
-      expect(router, contains('erp.FactoryResetPageNew()'));
-      expect(router, isNot(contains('erp.FactoryResetPage()')));
+      expect(router, contains('office.FactoryResetPageNew()'));
+      expect(router, isNot(contains('office.FactoryResetPage()')));
     });
   });
 }

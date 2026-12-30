@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/mail_folder.dart';
+import '../../../shared/utils/figures.dart';
 
 /// A provider-confirmed address that can be used in the From field.
 ///
@@ -177,12 +178,7 @@ class EmailAttachment {
 
   String get displaySize {
     final bytes = sizeBytes;
-    if (bytes == null || bytes <= 0) return '';
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
-    final mb = kb / 1024;
-    return '${mb.toStringAsFixed(1)} MB';
+    return bytes == null || bytes <= 0 ? '' : fileSize(bytes);
   }
 
   bool get isPdf =>

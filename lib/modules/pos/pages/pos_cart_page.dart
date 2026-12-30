@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/services/payment_method_service.dart';
 import '../services/pos_service.dart';
 import '../widgets/cart_item_card.dart';
@@ -233,7 +234,8 @@ class _POSCartPageState extends State<POSCartPage> {
                               style: theme.textTheme.bodyLarge,
                             ),
                             Text(
-                              '\$${posService.cartNetAmount.toStringAsFixed(0)}',
+                              ChileanUtils.formatCurrency(
+                                  posService.cartNetAmount),
                               style: theme.textTheme.bodyLarge,
                             ),
                           ],
@@ -249,7 +251,7 @@ class _POSCartPageState extends State<POSCartPage> {
                                 style: theme.textTheme.bodyLarge,
                               ),
                               Text(
-                                '-\$${posService.cartDiscountAmount.toStringAsFixed(0)}',
+                                '-${ChileanUtils.formatCurrency(posService.cartDiscountAmount)}',
                                 style: theme.textTheme.bodyLarge?.copyWith(
                                   color: theme.colorScheme.error,
                                 ),
@@ -266,7 +268,8 @@ class _POSCartPageState extends State<POSCartPage> {
                               style: theme.textTheme.bodyLarge,
                             ),
                             Text(
-                              '\$${posService.cartTaxAmount.toStringAsFixed(0)}',
+                              ChileanUtils.formatCurrency(
+                                  posService.cartTaxAmount),
                               style: theme.textTheme.bodyLarge,
                             ),
                           ],
@@ -285,7 +288,7 @@ class _POSCartPageState extends State<POSCartPage> {
                               ),
                             ),
                             Text(
-                              '\$${posService.cartTotal.toStringAsFixed(0)}',
+                              ChileanUtils.formatCurrency(posService.cartTotal),
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: theme.colorScheme.primary,

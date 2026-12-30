@@ -224,6 +224,28 @@ void main() {
       expect(controller.text, '00490');
     });
 
+    testWidgets('writes in the field that has the focus, and only then',
+        (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TextField(controller: controller)),
+        ),
+      );
+      const params = {'focused': '1', 'text': 'cámara 29'};
+
+      final before = await enterTextAgentInputTargetForTesting(params);
+      expect(before['ok'], isFalse);
+      expect(controller.text, isEmpty);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      final after = await enterTextAgentInputTargetForTesting(params);
+      expect(after['ok'], isTrue);
+      expect(controller.text, 'cámara 29');
+    });
+
     testWidgets('rejects readonly and non-editable targets without mutation',
         (tester) async {
       final controller = TextEditingController(text: 'original');

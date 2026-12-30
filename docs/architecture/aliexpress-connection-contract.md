@@ -3,8 +3,8 @@
 La cuenta con que el taller compra en AliExpress, autorizada para que el ERP lea
 precios, stock, envío y pedidos sin abrir páginas, y para que lo comprado entre solo.
 Desde el 2026-12-28 (`20261228070000` a `20261228100000`, `20261228140000`,
-`20261228150000`, `20261228210000` a `20261228230000` y `20261229080000` a
-`20261229140000`).
+`20261228150000`, `20261228210000` a `20261228230000`, `20261229080000` a
+`20261229140000`, `20261231238000` y `20261231239000`).
 
 ## Lo que no se mueve
 
@@ -242,13 +242,28 @@ ese taller, sin publicar la app.
 Hasta el 2026-12-28 sólo se sabía el precio de lo ya comprado: la misma opción en la
 misma publicación. En AliExpress la misma pieza está en cien.
 
-- **Qué se busca.** Cada cosa que falta, una vez por semana; al día siguiente si la de
-  siempre ya no se puede comprar o si algo falló. Va por la foto
-  (`aliexpress.ds.image.searchV2`): por texto, la vía oficial devuelve cualquier cosa.
+- **Qué se busca.** Cada cosa que falta, una vez por semana; al día siguiente si algo
+  falló, o si la de siempre ya no se puede comprar y tampoco hay otra encontrada. Va por
+  la foto (`aliexpress.ds.image.searchV2`) y, si no tiene o la de siempre ya no se vende,
+  también por su texto (`aliexpress.ds.text.search`).
+- **De a seis**, que es lo que alcanza una función, y sin esperar a mañana: al guardar la
+  última, la base pide las que siguen hasta vaciar la lista. Primero lo que nunca se
+  buscó. Hasta el 2026-12-30 iban seis por noche, las más caras, y las que no tenían una
+  de siempre volvían a la fila cada día: a las baratas no les tocaba nunca.
+- **Con su propio tope** (`20261231239000`). Cada cosa cuesta entre 3 y 6 centavos de
+  dólar en Claude. `aliexpress_search_room_internal` dice cuántas caben en la vuelta que
+  sigue: las que alcanzan con US$0,50 al día (`aliexpress_search_daily_usd` en
+  `company_settings` lo cambia; `0` la deja sin buscar), y ninguna si quedan menos de US$5
+  del mes, sea del tope de la Consola o del crédito. Lo que no cabe queda para otro día. Lo
+  que un cliente pidió cotizar en la web se busca igual.
+- **El gasto dice de qué tarea fue** (`ai_usage_events.task`). Se agregó porque nadie podía
+  saber quién había hecho 18 llamadas en una hora. Las demás funciones todavía no lo
+  escriben: la que se toque, que lo agregue.
 - **Quién decide.** Claude dice qué opciones son la misma pieza y cuántas trae cada
   paquete; el código comprueba la marca, la medida y la cuenta. Otra marca no es lo
-  mismo, y con una duda no se propone nada. Lo ya mirado no se vuelve a preguntar
-  mientras la publicación no cambie (`aliexpress_finds.seen`).
+  mismo, y lo que no se sabe queda como duda, con lo que falta saber
+  (`aliexpress_finds.differs`). Lo ya mirado no se vuelve a preguntar mientras la
+  publicación no cambie (`aliexpress_finds.seen`) ni cambien las reglas (`RULES`).
 - **A quién se le compra.** Nota de 4,6 o más, 20 reseñas y 50 ventas, por lo menos.
   Cuántos seguidores tiene una tienda no lo dice la vía oficial.
 - **Cuándo se muestra.** Si por lo que se lleva se paga al menos 5 % y $1.500 menos, con
@@ -263,6 +278,43 @@ misma publicación. En AliExpress la misma pieza está en cien.
   11 % sobre la mejor alternativa seria.
 - `aliexpress_finds_mode` en `company_settings`: `shadow` busca y guarda sin mostrar,
   `on` lo muestra, cualquier otro valor lo apaga.
+
+### Lo que nunca se supo dónde se compró
+
+Casi todo lo que se compra ahí es de fichas hechas antes de que el ERP guardara la opción
+exacta. De eso no había precio de hoy: el carro sumaba el costo de la ficha, que puede
+tener años. El 2026-12-30 eran dos de cada tres cosas por pedir.
+
+- **La segura cuenta** (`other.counts`). El carro, el pedido, el presupuesto del mes y el
+  asistente suman lo que se pagaría hoy, con sus paquetes y su envío, y la línea dice «Por
+  confirmar» y quién la vende.
+- **Qué se pide y cuánto se sigue decidiendo con el costo de antes.** Con el precio de
+  verdad la lista cambia: el día que se midió, tres cosas dejaban de convenir y otras
+  tres cambiaban de cantidad. Eso pasa cuando alguien la confirma, y el aviso lo dice («Ya no
+  conviene a … c/u», «De 2 a 1»).
+- **La dudosa no cuenta** (`maybe`). Sale sólo si no hay una segura, y es la que más se
+  parece: qué falta saber («En duda · el modelo») y cuánto saldría, fuera del total.
+  «Comprar en AliExpress» no la abre.
+- **La resuelve una persona** en «Comparar» (`AliMatchView`): las dos fotos, cuánto sale,
+  cuánto deja y quién la vende. «Es la misma» la vuelve una conocida
+  (`aliexpress_variants_internal`): se cotiza cada madrugada, vale como costo, y lo que se
+  compre ahí entra con su producto. «No es» la descarta. `aliexpress_finds.confirmed`
+  manda sobre lo que se leyó, y otra búsqueda no lo borra.
+- **El color es el del nombre y, si no lo dice, el de la foto.** Sin esa regla proponía
+  una maza plateada por la negra.
+- **Se cuenta como cuenta el taller.** Un cierre de cadena se vende y se usa por par:
+  juzgado por unidad, cinco pares eran diez paquetes (`count` en
+  `aliexpress_search_list_internal`).
+- **Por texto, sólo con un buen texto.** El título con que se compró encuentra la misma
+  publicación. El nombre de la ficha se usa sin foto, y sirve si trae marca o medida: con
+  uno genérico AliExpress devuelve cremas para la cara. Queda lo que nombra al menos la
+  mitad de lo pedido (`namedAlike`).
+- `aliexpress_finds_count` = `on` en `company_settings` prende que cuente y que se vean
+  las dudas. Sin él se busca igual, y lo seguro sale como «En AliExpress», sin sumar. Se
+  prende cuando la app que lo entiende ya está instalada: una anterior no suma lo que
+  suma la base, y el total del carro sería otro que el de «Hoy».
+
+### El precio de lo que está en el carro
 
 **Lo que está en el carro tiene su precio de hoy** aunque nunca se haya comprado: lo
 elegido en el navegador se cotiza al agregarlo y todas las madrugadas, y la línea trae
@@ -338,6 +390,7 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 `supabase/tests/the_aliexpress_connection.sql`, `what_aliexpress_costs_today.sql`, `before_counts_the_coupon.sql`,
 `todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
 `what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`,
+`what_was_bought_and_nobody_knew_where.sql`, `the_search_has_its_own_budget.sql`,
 `what_the_web_asks_comes_with_its_cost.sql`;
 `_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`,
 `aliexpress_search_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;

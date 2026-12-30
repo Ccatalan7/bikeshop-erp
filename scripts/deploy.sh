@@ -130,8 +130,8 @@ clean_web_build_output build/web_erp
     --dart-define=VINABIKE_BUILD_TAG="$STORE_BUILD_TAG" \
     --dart-define=AI_AGENT_GATEWAY_ENABLED=true \
     -t lib/main.dart -o build/web_erp
-# Retires the offline worker browsers still have (see the file).
-cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js
+# The last step of every ERP web build (the file says why).
+python3 scripts/erp_web/finish_build.py build/web_erp
 
 echo "ERP bundle size:"
 du -h "build/web_erp/$WEB_BUNDLE_NAME" | awk '{print $1}'

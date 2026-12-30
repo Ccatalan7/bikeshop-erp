@@ -41,6 +41,7 @@ import '../widgets/purchase_visual_language.dart';
 import '../widgets/supplier_avatar.dart';
 import '../widgets/supplier_movement_peek.dart';
 import '../../mail/work/mail_record_history.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Read boundary for the routed supplier profile.
 ///
@@ -607,7 +608,8 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
       setState(() => _orderSendSaving = false);
       messenger?.showSnackBar(
-        SnackBar(content: Text('No se pudo cambiar la hora: $error')),
+        SnackBar(
+            content: Text('No se pudo cambiar la hora: ${errorWords(error)}')),
       );
     }
   }
@@ -917,12 +919,10 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
         '23505' => 'Otro contacto de este proveedor ya tiene ese número.',
         '40001' => 'El contacto cambió mientras editabas. Vuelve a intentarlo.',
         '42501' => 'No tienes permiso para editar contactos.',
-        _ => error.message.isEmpty
-            ? 'No se pudo guardar el contacto.'
-            : error.message,
+        _ => errorSentence(error),
       };
     }
-    return 'No se pudo guardar el contacto: $error';
+    return 'No se pudo guardar el contacto: ${errorWords(error)}';
   }
 
   Future<void> _messageContact(SupplierContact contact) async {
@@ -948,7 +948,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo abrir el chat: $error'),
+          content: Text('No se pudo abrir el chat: ${errorWords(error)}'),
           backgroundColor: roles.danger.accent,
         ),
       );
@@ -997,7 +997,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo cambiar la imagen: $error'),
+          content: Text('No se pudo cambiar la imagen: ${errorWords(error)}'),
           backgroundColor: roles.danger.accent,
         ),
       );
@@ -1019,7 +1019,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo quitar la imagen: $error'),
+          content: Text('No se pudo quitar la imagen: ${errorWords(error)}'),
           backgroundColor: roles.danger.accent,
         ),
       );
@@ -3101,10 +3101,10 @@ String _countLabel(int count, String singular, String plural) =>
 String? _provenanceLabel(SupplierEconomicSummaryReadModel summary) {
   return switch (summary.provenanceStatus) {
     'complete' =>
-      'Cobertura completa · ${summary.tracedDocumentCount} movimientos trazables',
+      'Todo con su documento · ${summary.tracedDocumentCount} movimientos',
     'partial' =>
-      'Cobertura parcial · ${summary.tracedDocumentCount} movimientos trazables',
-    'none' => 'Cobertura pendiente de trazabilidad',
+      'Falta parte · ${summary.tracedDocumentCount} movimientos con su documento',
+    'none' => 'Sin documentos todavía',
     'not_applicable' => null,
     _ => null,
   };
@@ -4191,7 +4191,6 @@ class _SupplierAccountingSection extends StatelessWidget {
         if (signal == SupplierProfileAccountingPolicyStatus.missingPolicy)
           const VbNotice(
             title: 'Falta configurar un criterio contable',
-            body: 'Este estado fue publicado por la proyección del proveedor.',
             tone: VbNoticeTone.warning,
           ),
         for (final policy in policies)

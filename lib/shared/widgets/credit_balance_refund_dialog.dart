@@ -115,10 +115,9 @@ class _CreditBalanceRefundDialogState
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'Registra este movimiento solo después de verificar '
-                    'que el dinero fue efectivamente '
-                    '${widget.counterpartyLabel}. El ERP contabiliza y deja '
-                    'la trazabilidad, pero no ejecuta la transferencia bancaria.',
+                    'Se registra cuando el dinero ya fue '
+                    '${widget.counterpartyLabel}: el ERP lo contabiliza, '
+                    'pero no hace la transferencia.',
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),

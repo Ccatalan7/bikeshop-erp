@@ -37,7 +37,7 @@ void main() {
       final historical = movement(integrityStatus: 'legacy_reconstructed');
 
       expect(historical.hasIntegrityWarning, isFalse);
-      expect(historical.integrityLabel, 'Historial encadenado');
+      expect(historical.integrityLabel, 'Saldo calculado');
     });
 
     test('known duplicate and reversal collisions remain review cases', () {

@@ -22,7 +22,7 @@ class _NiimbotSettingsPageState extends State<NiimbotSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: 'Impresora de Etiquetas',
+      title: 'Impresora de etiquetas',
       child: Consumer<NiimbotPrinterService>(
         builder: (context, printer, _) {
           return SingleChildScrollView(

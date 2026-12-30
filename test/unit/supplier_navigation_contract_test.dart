@@ -15,7 +15,7 @@ void main() {
     expect(router, contains("path: '/purchases/suppliers/:id'"));
     expect(
       router,
-      contains('erp.SupplierDetailPage(supplierId: id)'),
+      contains('stock.SupplierDetailPage(supplierId: id)'),
     );
     expect(
       barrel,
@@ -31,7 +31,7 @@ void main() {
       getRouteTitle(
         '/purchases/suppliers/20000000-0000-0000-0000-000000000002/edit',
       ),
-      'Editar Proveedor',
+      'Editar proveedor',
     );
   });
 

@@ -14,6 +14,7 @@ import '../models/purchase_invoice.dart';
 import '../models/purchase_payment.dart';
 import '../services/purchase_service.dart';
 import '../widgets/supplier_advances_to_use.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchasePaymentFormPage extends StatefulWidget {
   final String invoiceId;
@@ -86,7 +87,7 @@ class _PurchasePaymentFormPageState extends State<PurchasePaymentFormPage> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cargar factura: $e'),
+            content: Text('Error al cargar factura: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -179,7 +180,8 @@ class _PurchasePaymentFormPageState extends State<PurchasePaymentFormPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content: Text('Error: No se pudo obtener el tenant ID')),
+                content: Text(
+                    'No se pudo: la sesión venció, hay que entrar de nuevo')),
           );
         }
         return;
@@ -215,7 +217,7 @@ class _PurchasePaymentFormPageState extends State<PurchasePaymentFormPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo registrar el pago: $e'),
+          content: Text('No se pudo registrar el pago: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );

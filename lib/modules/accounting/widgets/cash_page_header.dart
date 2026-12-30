@@ -7,6 +7,7 @@ class CashPageHeader extends StatelessWidget {
     required this.title,
     this.detail,
     this.onBack,
+    this.trailing,
   });
 
   final String title;
@@ -14,6 +15,9 @@ class CashPageHeader extends StatelessWidget {
 
   /// Nulo si nadie abrió la página: no hay adónde volver.
   final VoidCallback? onBack;
+
+  /// A la derecha: la guía de lo que se hace aquí.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,7 @@ class CashPageHeader extends StatelessWidget {
               ),
             ),
           ],
-          Flexible(
+          Expanded(
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(
@@ -63,6 +67,7 @@ class CashPageHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (trailing case final trailing?) trailing,
         ],
       ),
     );

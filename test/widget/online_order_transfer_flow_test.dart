@@ -81,7 +81,8 @@ void main() {
     await tester.tap(find.text('Guardar y confirmar'));
     await tester.pumpAndSettle();
     expect(service.calls, ['contar 5→1']);
-    expect(find.text('El stock cambió. Vuelva a contar.'), findsOneWidget);
+    expect(
+        find.text('El stock cambió. Hay que contar de nuevo.'), findsOneWidget);
   });
 }
 

@@ -15,6 +15,7 @@ import '../../modules/bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../modules/crm/models/crm_models.dart';
 import '../../modules/crm/services/customer_service.dart';
 import '../services/workspace_manager.dart';
+import '../utils/error_words.dart';
 
 enum _BikeFinderScope {
   recent,
@@ -179,7 +180,8 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       if (!mounted) return;
 
       setState(() {
-        _error = 'No se pudo cargar el buscador de bicicletas: $e';
+        _error =
+            'No se pudo cargar el buscador de bicicletas: ${errorWords(e)}';
         _isLoading = false;
         _isRefreshing = false;
       });

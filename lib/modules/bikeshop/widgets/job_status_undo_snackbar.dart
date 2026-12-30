@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/bikeshop_models.dart';
 import '../services/bikeshop_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// La base ya no acepta el «Deshacer»: hubo otro cambio de estado después,
 /// o pasaron más de diez minutos (`job_status_undo_expired`).
@@ -89,7 +90,9 @@ void showJobStatusUndoFailed(BuildContext context, Object error) {
   messenger.showSnackBar(
     SnackBar(
       content: Text(
-        error is JobStatusUndoExpired ? '$error' : 'No se deshizo · $error',
+        error is JobStatusUndoExpired
+            ? errorSentence(error)
+            : 'No se deshizo · ${errorSentence(error)}',
       ),
     ),
   );

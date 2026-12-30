@@ -8,6 +8,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_erp_web_build.dart';
+
 const _script = 'scripts/dev/web_preview.sh';
 
 String _jwt(Map<String, Object> claims) {
@@ -64,7 +66,7 @@ if [ -n "\$defines" ]; then
   python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("STOREFRONT_HTML_ORIGIN", ""))' "\$defines" >"$storefrontFile"
 fi
 ${compileUrl ? r'printf "var u=\"%s/rest/v1\";\n" "$url"' : r'printf "var u=null;\n"'} >"\$output/main.dart.js"
-''');
+$fakeErpWebBuild''');
   }
 
   Future<ProcessResult> run(List<String> arguments,

@@ -9,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// so a browser that still has the old worker lets it go.
 void main() {
   const retirement = 'scripts/erp_web/flutter_service_worker.js';
-  const install =
-      'cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js';
+  // It puts the retiring worker in place (`erp_web_finish_build_test.dart`).
+  const install = 'python3 scripts/erp_web/finish_build.py build/web_erp';
 
   /// What publishes the ERP web: the live site, its previews, the manual
   /// deploy and `just build-erp`.

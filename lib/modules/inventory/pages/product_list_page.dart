@@ -4967,7 +4967,7 @@ class _ProductListPageState extends State<ProductListPage> {
           ? null
           : (context) => id != null
               ? ProductMovementsTab(productId: id)
-              : const Center(child: Text('Guarde el producto primero')),
+              : const Center(child: Text('Falta guardar el producto')),
       costBuilder: !product.tracksInventory || product.isSet || id == null
           ? null
           : (context) => ProductCostTab(productId: id),

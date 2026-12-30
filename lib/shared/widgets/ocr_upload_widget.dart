@@ -73,6 +73,7 @@ import 'vb_status_badge.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../../shared/models/supplier.dart' as shared_supplier;
 import '../../shared/models/product_tax_treatment.dart';
+import '../utils/error_words.dart';
 import 'package:provider/provider.dart';
 
 /// Callback when OCR completes successfully
@@ -1929,7 +1930,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'No se pudo abrir la creación de productos: $e Reintenta.',
+                'No se pudo abrir la creación de productos: ${errorWords(e)} Reintenta.',
               ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
@@ -3054,7 +3055,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
       } on Object catch (error) {
         if (!mounted) return;
         setState(() => entry.resolutionError =
-            'La compra sigue; no se guardó la regla para la próxima vez: $error');
+            'La compra sigue; no se guardó la regla para la próxima vez: ${errorWords(error)}');
       }
     }
   }
@@ -3213,7 +3214,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
         _skuControllers[index]?.text = product.sku;
       });
     } on Object catch (error) {
-      setState(() => entry.resolutionError = error.toString());
+      setState(() => entry.resolutionError = errorSentence(error));
     }
   }
 
@@ -3324,7 +3325,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
           reviewGeneration: generation)) {
         setState(() {
           entry.isLinkingExisting = false;
-          entry.resolutionError = error.toString();
+          entry.resolutionError = errorSentence(error);
         });
       }
     }
@@ -3973,8 +3974,8 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
     } on Object catch (error) {
       if (_ownsNewProductResolution(entry, revision,
           reviewGeneration: generation)) {
-        setState(() =>
-            entry.resolutionError = 'No se pudo revisar el contenido: $error');
+        setState(() => entry.resolutionError =
+            'No se pudo revisar el contenido: ${errorWords(error)}');
       }
     }
   }
@@ -6165,14 +6166,15 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
       )) {
         setState(() {
           entry.isLinkingExisting = false;
-          entry.resolutionError = error.toString();
+          entry.resolutionError = errorSentence(error);
           entry.resolutionState = OcrProductResolutionState.abstained;
         });
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo guardar la descomposición: $error'),
+            content: Text(
+                'No se pudo guardar la descomposición: ${errorWords(error)}'),
           ),
         );
       }
@@ -6516,7 +6518,8 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
           await _uploadSelectedEntryImageForCreation(entry);
         } catch (error) {
           failed++;
-          entry.creationError = 'No se pudo guardar la imagen: $error';
+          entry.creationError =
+              'No se pudo guardar la imagen: ${errorWords(error)}';
           continue;
         }
         final product = inv_models.Product(
@@ -6594,7 +6597,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
               entry.creationError = 'El SKU ${product.sku} fue ocupado por '
                   'otro producto. Reintenta para reservar uno nuevo.';
             } else {
-              entry.creationError = e.toString();
+              entry.creationError = errorSentence(e);
             }
             debugPrint('❌ Failed to create product ${product.sku}: $e');
           }
@@ -6633,7 +6636,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
           unreconciled.add(entry);
           entry.creationError =
               'Producto creado. Falta guardar la publicación del proveedor '
-              'para el próximo ingreso. ($error)';
+              'para el próximo ingreso. (${errorWords(error)})';
           debugPrint(
               'Product was created but its supplier alias was not stored: $error');
         }
@@ -6736,7 +6739,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -7239,8 +7242,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Activar plantilla OCR'),
-                subtitle:
-                    const Text('Aplicar fallback determinístico por fila'),
+                subtitle: const Text('Lee el descuento fila por fila'),
                 value: enabled,
                 onChanged: (value) => setState(() => enabled = value),
               ),
@@ -7328,7 +7330,8 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar la plantilla OCR: $e'),
+          content:
+              Text('No se pudo guardar la plantilla OCR: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -7558,7 +7561,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
     try {
       await widget.onComplete(data);
     } catch (error) {
-      final message = 'No se pudo aplicar la factura: $error';
+      final message = 'No se pudo aplicar la factura: ${errorWords(error)}';
       widget.onError?.call(message);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -8638,7 +8641,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
           'Verifica tu conexión a internet e intenta nuevamente.';
     }
 
-    return 'Error al procesar: $e';
+    return 'Error al procesar: ${errorWords(e)}';
   }
 
   @override
@@ -8781,7 +8784,7 @@ String? _ocrPreviewComponentRoleLabel(String rawRole) =>
       'left' => 'izquierdo',
       'right' => 'derecho',
       'homogeneous' => 'unidades iguales',
-      'catalog_set' => 'set canónico',
+      'catalog_set' => 'juego del catálogo',
       _ => null,
     };
 
@@ -9279,7 +9282,7 @@ class _NewProductEntry {
   void markResolutionFailed(Object error) {
     isCheckingSimilar = false;
     isQueuedForComparison = false;
-    resolutionError = error.toString();
+    resolutionError = errorSentence(error);
     resolutionState = OcrProductResolutionState.failed;
   }
 

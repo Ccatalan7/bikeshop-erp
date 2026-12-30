@@ -7,14 +7,15 @@ import '../../../shared/services/unsaved_work.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
 import '../services/agent_today_controller.dart';
-import 'agent_today_card.dart' show AgentTodayLineIcon, agentTodayIndentOf;
+import 'agent_today_card.dart' show agentTodayIndentOf;
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
-/// Cómo se hace aquí, de a una y hasta tres por día (lienzo
+/// Lo que falta en el manual, de a una y hasta tres por día (lienzo
 /// 5P3nShCQ9x4yBUCJeQ5afb, página 8). Lo que los registros sugieren llega
 /// escrito: se confirma de un toque o se corrige ahí mismo. Lo que sólo sabe
-/// alguien se contesta, y la respuesta queda en el manual.
+/// alguien se contesta, y la respuesta queda en el manual. Va dentro de la línea
+/// «Manual del taller», al final de «Hoy».
 class AgentTodayManual extends StatefulWidget {
   const AgentTodayManual({
     super.key,
@@ -135,111 +136,90 @@ class _AgentTodayManualState extends State<AgentTodayManual>
       color: scheme.onSurfaceVariant,
     );
     final body = _ask.body;
-    return AISurface(
-      // «Otra» trae su propio aire: así su texto queda en el margen.
-      padding: const EdgeInsets.fromLTRB(
-        AISurface.inset,
-        14,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        // En el teléfono el texto usa todo el ancho.
+        AISurface.inset + (widget.touch ? 0 : agentTodayIndentOf(context)),
+        2,
+        // «Otra» trae su propio aire: así su texto queda en el margen.
         AISurface.inset - AILink.padding,
-        12,
+        14,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.only(right: AILink.padding),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: AgentTodayLineIcon(Icons.menu_book_outlined),
-                ),
-                Expanded(
-                  child: Text(
-                    _ask.title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.25,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
+            child: Text(
+              _ask.title,
+              style: TextStyle(
+                fontSize: 14.5,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
+                color: scheme.onSurface,
+              ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.only(
-              // En el teléfono el texto usa todo el ancho.
-              left: widget.touch ? 0 : agentTodayIndentOf(context),
+          if (writing) ...[
+            if (_ask.isQuestion && body != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 5,
+                  right: AILink.padding,
+                ),
+                child: Text(body, style: quiet),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(
+                top: 10,
+                right: AILink.padding,
+              ),
+              child: _field(context, enabled: !busy),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (writing) ...[
-                  if (_ask.isQuestion && body != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 5,
-                        right: AILink.padding,
-                      ),
-                      child: Text(body, style: quiet),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      top: 10,
-                      right: AILink.padding,
-                    ),
-                    child: _field(context, enabled: !busy),
+          ] else ...[
+            if (body != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 6,
+                  right: AILink.padding,
+                ),
+                child: Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    letterSpacing: 0,
+                    color: scheme.onSurface,
                   ),
-                ] else ...[
-                  if (body != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 6,
-                        right: AILink.padding,
-                      ),
-                      child: Text(
-                        body,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          letterSpacing: 0,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  for (final line in [_ask.why, _ask.note].nonNulls)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 7,
-                        right: AILink.padding,
-                      ),
-                      child: Text(line, style: quiet),
-                    ),
-                ],
-                if (_error case final error?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        error,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.error,
-                        ),
-                      ),
-                    ),
+                ),
+              ),
+            for (final line in [_ask.why, _ask.note].nonNulls)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 7,
+                  right: AILink.padding,
+                ),
+                child: Text(line, style: quiet),
+              ),
+          ],
+          if (_error case final error?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.error,
                   ),
-                const SizedBox(height: 12),
-                _buttons(context, writing: writing, busy: busy),
-              ],
+                ),
+              ),
             ),
-          ),
+          const SizedBox(height: 12),
+          _buttons(context, writing: writing, busy: busy),
         ],
       ),
     );

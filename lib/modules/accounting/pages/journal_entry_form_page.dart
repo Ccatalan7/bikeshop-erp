@@ -13,6 +13,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../models/account.dart';
 import '../models/journal_entry.dart';
 import '../services/accounting_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Un asiento escrito a mano: lo que ningún documento explica. Las ventas, las
 /// compras y los gastos hacen el suyo solos.
@@ -135,7 +136,7 @@ class _JournalEntryFormState extends State<JournalEntryForm> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _failure = 'No se pudieron leer las cuentas: $error';
+        _failure = 'No se pudieron leer las cuentas: ${errorWords(error)}';
       });
     }
   }
@@ -243,7 +244,7 @@ class _JournalEntryFormState extends State<JournalEntryForm> {
     if (text.contains('accounting_access_required')) {
       return 'Tu cuenta no puede contabilizar.';
     }
-    return 'No se pudo guardar: $error';
+    return 'No se pudo guardar: ${errorWords(error)}';
   }
 
   @override

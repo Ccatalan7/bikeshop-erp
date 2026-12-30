@@ -7,6 +7,7 @@ import '../../../shared/services/database_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../models/account.dart';
 import '../models/account_ledger.dart';
+import '../../../shared/utils/error_words.dart';
 
 class AccountLedgerPage extends StatefulWidget {
   final Account account;
@@ -112,7 +113,7 @@ class _AccountLedgerPageState extends State<AccountLedgerPage> {
   void _showError(Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Error cargando transacciones: $error'),
+        content: Text('Error cargando transacciones: ${errorWords(error)}'),
         backgroundColor: Theme.of(context).colorScheme.error,
       ),
     );

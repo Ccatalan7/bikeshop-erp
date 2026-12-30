@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -213,6 +214,7 @@ class _PurchasesPageState extends State<PurchasesPage> {
                 hintText: purchaseSearchHint,
               ),
               actions: [
+                const AppGuideButton.onBar(AppGuide.purchases),
                 PurchaseListMenu(
                   list: list,
                   filter: _filter,

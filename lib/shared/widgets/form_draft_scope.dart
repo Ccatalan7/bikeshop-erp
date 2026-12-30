@@ -54,7 +54,7 @@ class FormDraftScope extends StatefulWidget {
   final String? Function()? currentUserId;
   final Duration checkEvery;
 
-  /// El aviso «Recuperamos lo que escribiste» va al pie del formulario en vez
+  /// El aviso «Cambios recuperados» va al pie del formulario en vez
   /// de arriba. En un diálogo con su barra de botones abajo (la ficha de la
   /// bici), arriba tapaba el título del paso.
   final bool bannerAtBottom;
@@ -660,13 +660,15 @@ class _RestoredBanner extends StatelessWidget {
     final untouched = restored.untouched;
     return DraftRestoredPill(
       title: restored.previous.isEmpty
-          ? 'Tenías cambios sin guardar'
-          : 'Recuperamos lo que escribiste',
+          ? 'Cambios sin guardar'
+          : 'Cambios recuperados',
       savedAt: restored.savedAt,
       note: untouched.isEmpty
           ? null
-          : 'no tocamos ${untouched.join(', ')}: '
-              '${untouched.length == 1 ? 'cambió' : 'cambiaron'} mientras tanto',
+          : untouched.length == 1
+              ? '${untouched.single} cambió mientras tanto: queda como está'
+              : '${untouched.join(', ')} cambiaron mientras tanto: '
+                  'quedan como están',
       onUndo: restored.previous.isNotEmpty ? onUndo : null,
       onClose: onClose,
     );

@@ -152,6 +152,9 @@ abstract final class VinabikeThemeResolver {
           color: scheme.primary,
         ),
         errorStyle: textTheme.bodySmall?.copyWith(color: scheme.error),
+        // Sin esto el texto bajo un campo se corta en la primera línea.
+        helperMaxLines: 3,
+        errorMaxLines: 3,
         prefixIconColor: scheme.onSurfaceVariant,
         suffixIconColor: scheme.onSurfaceVariant,
         iconColor: scheme.onSurfaceVariant,

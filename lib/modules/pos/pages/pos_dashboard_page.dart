@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../inventory/utils/product_row_search.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/models/customer.dart';
@@ -29,6 +30,7 @@ import '../widgets/pos_quantity_stepper.dart';
 import '../widgets/product_tile.dart';
 import '../models/payment_method.dart' as old_pm; // Old enum-based model
 import '../models/pos_transaction.dart';
+import '../../../shared/utils/error_words.dart';
 
 class POSDashboardPage extends StatefulWidget {
   const POSDashboardPage({super.key});
@@ -443,7 +445,7 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al agregar producto: $e'),
+          content: Text('Error al agregar producto: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -506,7 +508,7 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
       final theme = Theme.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al cargar categorías: $e'),
+          content: Text('Error al cargar categorías: ${errorWords(e)}'),
           backgroundColor: theme.colorScheme.error,
         ),
       );
@@ -854,8 +856,7 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
                   textAlignVertical: TextAlignVertical.center,
                   style: theme.textTheme.bodyMedium,
                   decoration: InputDecoration(
-                    hintText:
-                        'Buscar por nombre, SKU, marca, modelo o categoría...',
+                    hintText: 'Nombre, marca, SKU o categoría',
                     hintStyle: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant
                           .withValues(alpha: 0.7),
@@ -1097,8 +1098,7 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
 
   // Invoice details view - shown in LEFT panel when paying invoice
   Widget _buildInvoiceDetailsView(ThemeData theme, Invoice invoice) {
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     return SingleChildScrollView(
@@ -1625,7 +1625,7 @@ class _CashierPanelState extends State<_CashierPanel> {
     if (_selectedPaymentMethodId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor seleccione un método de pago'),
+          content: Text('Falta el método de pago'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -1648,7 +1648,7 @@ class _CashierPanelState extends State<_CashierPanel> {
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por favor ingrese un monto válido'),
+          content: Text('Falta el monto'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -1728,7 +1728,7 @@ class _CashierPanelState extends State<_CashierPanel> {
 
       // Register payment
       debugPrint(
-          '💰 POS Payment: Recording payment of \$${amount.toStringAsFixed(0)}');
+          '💰 POS Payment: Recording payment of ${ChileanUtils.formatCurrency(amount)}');
       await salesService.registerPayment(payment);
       processedActions.add('Pago registrado');
 
@@ -1736,7 +1736,7 @@ class _CashierPanelState extends State<_CashierPanel> {
 
       // Show detailed success message
       String successMessage =
-          'Pago de \$${amount.toStringAsFixed(0)} registrado exitosamente';
+          'Pago de ${ChileanUtils.formatCurrency(amount)} registrado exitosamente';
       if (wasPosted) {
         successMessage += '\n✓ ${processedActions.join('\n✓ ')}';
         debugPrint('📊 POS Payment: All processes completed:');
@@ -1773,7 +1773,7 @@ class _CashierPanelState extends State<_CashierPanel> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al procesar el pago: $e'),
+          content: Text('Error al procesar el pago: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1800,7 +1800,7 @@ class _CashierPanelState extends State<_CashierPanel> {
   Future<void> _processPayment() async {
     if (_selectedPaymentMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleccione un método de pago')),
+        const SnackBar(content: Text('Falta el método de pago')),
       );
       return;
     }
@@ -1905,7 +1905,7 @@ class _CashierPanelState extends State<_CashierPanel> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al procesar pago: $e'),
+            content: Text('Error al procesar pago: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1946,8 +1946,7 @@ class _CashierPanelState extends State<_CashierPanel> {
 
   Widget _buildInvoicePaymentForm(ThemeData theme, POSService posService) {
     final invoice = posService.linkedInvoice!;
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     return Column(
       children: [
@@ -2233,8 +2232,7 @@ class _CashierPanelState extends State<_CashierPanel> {
   }
 
   Widget _buildPendingInvoicesView(ThemeData theme, POSService posService) {
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     return SingleChildScrollView(
@@ -2418,8 +2416,7 @@ class _CashierPanelState extends State<_CashierPanel> {
     }
 
     final hasItems = posService.cartItems.isNotEmpty;
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     return Column(
       children: [
@@ -2628,10 +2625,8 @@ class _CashierPanelState extends State<_CashierPanel> {
 
   Widget _buildCartItemRow(
       ThemeData theme, POSService posService, POSCartItem item) {
-    final unitPriceText =
-        '\$${item.unitPrice.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')} c/u';
-    final lineTotalText =
-        '\$${item.total.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+    final unitPriceText = '${ChileanUtils.formatCurrency(item.unitPrice)} c/u';
+    final lineTotalText = ChileanUtils.formatCurrency(item.total);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -2912,8 +2907,7 @@ class _CashierPanelState extends State<_CashierPanel> {
   }
 
   Widget _buildPaymentView(ThemeData theme, POSService posService) {
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     return Column(
       children: [
@@ -3348,7 +3342,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                                         ),
                                       ),
                                       Text(
-                                        '\$${item.unitPrice.toStringAsFixed(0)} c/u',
+                                        '${ChileanUtils.formatCurrency(item.unitPrice)} c/u',
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                           color: theme
@@ -3359,7 +3353,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                                   ),
                                 ),
                                 Text(
-                                  '\$${item.subtotal.toStringAsFixed(0)}',
+                                  ChileanUtils.formatCurrency(item.subtotal),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -3373,11 +3367,11 @@ class _CashierPanelState extends State<_CashierPanel> {
                       ),
                       _buildReceiptRow(
                           'Subtotal:',
-                          '\$${transaction.subtotal.toStringAsFixed(0)}',
+                          ChileanUtils.formatCurrency(transaction.subtotal),
                           theme),
                       _buildReceiptRow(
                           'IVA (19%):',
-                          '\$${transaction.taxAmount.toStringAsFixed(0)}',
+                          ChileanUtils.formatCurrency(transaction.taxAmount),
                           theme),
                       const SizedBox(height: 8),
                       Container(
@@ -3398,7 +3392,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                               ),
                             ),
                             Text(
-                              '\$${transaction.total.toStringAsFixed(0)}',
+                              ChileanUtils.formatCurrency(transaction.total),
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w900,
                                 color: theme.colorScheme.primary,
@@ -3411,7 +3405,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                       // Payment Info
                       ...transaction.payments.map((payment) => _buildReceiptRow(
                             'Pago (${payment.method.name})',
-                            '\$${payment.amount.toStringAsFixed(0)}',
+                            ChileanUtils.formatCurrency(payment.amount),
                             theme,
                           )),
                       const SizedBox(height: 32),
@@ -3531,13 +3525,13 @@ class _MobileCartSummary extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$itemCount items',
+                          '$itemCount ${itemCount == 1 ? 'producto' : 'productos'}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                         Text(
-                          '\$${total.toStringAsFixed(0)}',
+                          ChileanUtils.formatCurrency(total),
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: theme.colorScheme.primary,
@@ -3643,7 +3637,7 @@ class _POSHeaderBar extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           itemCount > 0
-                              ? '\$${total.toStringAsFixed(0)}'
+                              ? ChileanUtils.formatCurrency(total)
                               : 'Carrito vacío',
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,

@@ -2298,7 +2298,8 @@ class _AttendanceList extends StatelessWidget {
                       attendance.timezone,
                     );
               final range = checkOut == null
-                  ? '${_formatTime(checkIn)} — en curso'
+                  ? '${_formatTime(checkIn)} — '
+                      '${attendance.lacksExit ? 'sin salida' : 'en curso'}'
                   : _formatTimeRange(checkIn, checkOut);
               final detail = attendance.breakMinutes > 0
                   ? 'Colación ${attendance.breakMinutes} min'
@@ -2310,7 +2311,7 @@ class _AttendanceList extends StatelessWidget {
                 leading: range,
                 detail: detail,
                 trailing: Text(
-                  attendance.isOngoing
+                  checkOut == null
                       ? '—'
                       : _formatDuration(
                           attendance.contributesToWorkedDuration
@@ -2326,6 +2327,7 @@ class _AttendanceList extends StatelessWidget {
                   'approved' => null,
                   'completed' => null,
                   'rejected' => 'Rechazado',
+                  'review' => 'Por revisar',
                   _ => 'En curso',
                 },
               );

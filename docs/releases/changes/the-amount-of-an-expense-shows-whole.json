@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "the-amount-of-an-expense-shows-whole",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "accounting",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/widgets/expense_entry_view.dart",
+      "sha256": "a1fdf9886991d69f27d74c2b5b656805d74947e47e17becd6dcc0f90ed5c975f"
+    }
+  ]
+}

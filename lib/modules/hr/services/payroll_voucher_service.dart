@@ -1,15 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 import '../models/payroll_audit_read_models.dart';
 import '../models/payroll_voucher.dart';
 import '../../../../shared/services/database_service.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
-
-bool _payrollTimeZonesInitialized = false;
+import '../../../shared/utils/store_zone.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Falla conocida antes de que un comando financiero alcance su RPC.
 ///
@@ -318,7 +317,7 @@ class PayrollVoucherService extends ChangeNotifier {
         lines: lines,
       );
     } catch (e) {
-      _setError('Error generating preview: $e');
+      _setError('No se pudo calcular la nómina: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -393,7 +392,13 @@ class PayrollVoucherService extends ChangeNotifier {
       return voucherId;
     } catch (error) {
       _setError(
-        'No se pudo preparar la nómina desde Asistencias: $error',
+        'No se pudo preparar la nómina desde Asistencias: '
+        '${errorWords(error, const [
+              (
+                'payroll_voucher_period_already_exists',
+                'esa semana ya tiene su nómina'
+              ),
+            ])}',
       );
       rethrow;
     } finally {
@@ -424,7 +429,7 @@ class PayrollVoucherService extends ChangeNotifier {
       invalidateVouchersCache();
       return voucherId;
     } catch (e) {
-      _setError('Error saving draft: $e');
+      _setError('No se pudo guardar el borrador: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -452,7 +457,7 @@ class PayrollVoucherService extends ChangeNotifier {
 
       invalidateVouchersCache();
     } catch (e) {
-      _setError('Error updating voucher: $e');
+      _setError('No se pudo actualizar la nómina: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -510,7 +515,7 @@ class PayrollVoucherService extends ChangeNotifier {
       // rendered with computed values, but reads never repair data by writing.
       return _withComputedTotals(voucher);
     } catch (e) {
-      _setError('Error loading voucher: $e');
+      _setError('No se pudo leer la nómina: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -650,7 +655,7 @@ class PayrollVoucherService extends ChangeNotifier {
     }
     final response = _asJsonObject(
       result,
-      command: 'validar anticipos auditados',
+      command: 'validar los anticipos',
     );
     if (response['contract_version'] != 2) {
       throw StateError(
@@ -812,7 +817,8 @@ class PayrollVoucherService extends ChangeNotifier {
           ),
       ];
     } catch (error) {
-      _setError('Error loading open payroll vouchers: $error');
+      _setError(
+          'No se pudieron leer las semanas abiertas: ${errorWords(error)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -866,7 +872,7 @@ class PayrollVoucherService extends ChangeNotifier {
           '✅ [PayrollVoucherService] Cached ${vouchers.length} payroll vouchers');
       return vouchers;
     } catch (e) {
-      _setError('Error loading vouchers: $e');
+      _setError('No se pudieron leer las nóminas: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1081,12 +1087,7 @@ class PayrollVoucherService extends ChangeNotifier {
       '${value.day.toString().padLeft(2, '0')}';
 
   Future<tz.Location> _tenantTimeZoneLocation() async {
-    if (!_payrollTimeZonesInitialized) {
-      tzdata.initializeTimeZones();
-      _payrollTimeZonesInitialized = true;
-    }
-
-    var timezoneName = 'America/Santiago';
+    String? timezoneName;
     final tenantId = await _db.getTenantId();
     if (tenantId != null && tenantId.isNotEmpty) {
       try {
@@ -1105,11 +1106,8 @@ class PayrollVoucherService extends ChangeNotifier {
         // no readable timezone configuration.
       }
     }
-    try {
-      return tz.getLocation(timezoneName);
-    } catch (_) {
-      return tz.getLocation('America/Santiago');
-    }
+    await loadStoreZone(timezoneName);
+    return storeZone(timezoneName) ?? shopLocation();
   }
 
   Future<String> _tenantCivilInstantIso(DateTime civilValue) async {
@@ -1395,7 +1393,7 @@ class PayrollVoucherService extends ChangeNotifier {
     );
     final receipt = _asJsonObject(
       result,
-      command: 'registrar el anticipo auditado',
+      command: 'registrar el anticipo',
     );
     final advanceId = receipt['advance_id']?.toString().trim();
     final replayed = receipt['replayed'];
@@ -1445,7 +1443,7 @@ class PayrollVoucherService extends ChangeNotifier {
         hasConfirmedStorageIdentity;
     if (!receiptMatches) {
       throw StateError(
-        'El servidor no confirmó íntegramente el anticipo auditado.',
+        'El servidor no confirmó el anticipo completo.',
       );
     }
 
@@ -1531,7 +1529,7 @@ class PayrollVoucherService extends ChangeNotifier {
         operationKey: operationKey ?? _newOperationKey('line_update'),
       );
     } catch (e) {
-      _setError('Error updating line: $e');
+      _setError('No se pudo cambiar la línea: ${errorWords(e)}');
       rethrow;
     }
   }
@@ -1576,7 +1574,7 @@ class PayrollVoucherService extends ChangeNotifier {
       );
       invalidateVouchersCache();
     } catch (e) {
-      _setError('Error paying voucher: $e');
+      _setError('No se pudo pagar la nómina: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1665,7 +1663,7 @@ class PayrollVoucherService extends ChangeNotifier {
       invalidateVouchersCache();
       return receipt;
     } catch (e) {
-      _setError('No se pudo corregir el movimiento: $e');
+      _setError('No se pudo corregir el movimiento: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1833,7 +1831,7 @@ class PayrollVoucherService extends ChangeNotifier {
       );
       invalidateVouchersCache();
     } catch (e) {
-      _setError('No se pudo confirmar la semana: $e');
+      _setError('No se pudo confirmar la semana: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1869,7 +1867,7 @@ class PayrollVoucherService extends ChangeNotifier {
       );
       invalidateVouchersCache();
     } catch (e) {
-      _setError('Error reverting payment: $e');
+      _setError('No se pudo deshacer el pago: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1906,7 +1904,7 @@ class PayrollVoucherService extends ChangeNotifier {
       );
       invalidateVouchersCache();
     } catch (e) {
-      _setError('Error deleting voucher: $e');
+      _setError('No se pudo eliminar la nómina: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);
@@ -1927,7 +1925,7 @@ class PayrollVoucherService extends ChangeNotifier {
       );
       invalidateVouchersCache();
     } catch (e) {
-      _setError('Error reverting to draft: $e');
+      _setError('No se pudo volver a borrador: ${errorWords(e)}');
       rethrow;
     } finally {
       _setLoading(false);

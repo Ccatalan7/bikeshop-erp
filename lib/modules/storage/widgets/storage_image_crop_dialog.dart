@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import '../../../shared/utils/readable_image_bytes.dart';
 import '../models/app_stored_file.dart';
 import '../services/app_file_storage_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum _CropHandle {
   create,
@@ -337,7 +338,7 @@ class _StorageImageCropDialogState extends State<StorageImageCropDialog> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _error = 'No se pudo guardar el recorte: $error';
+        _error = 'No se pudo guardar el recorte: ${errorWords(error)}';
       });
     }
   }

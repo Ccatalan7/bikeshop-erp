@@ -121,7 +121,7 @@ void main() {
 
       expect(
         find.text(
-          'No se pudo guardar: Bad state: replace_page_blocks falló',
+          'No se pudo guardar: error del sistema',
         ),
         findsOneWidget,
       );

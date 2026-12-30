@@ -16,7 +16,7 @@ pregunta y marca por dos funciones (20261231086000).
 | Función | Qué contesta |
 |---|---|
 | `staff_clock_v1()` | A quién puede marcar esta cuenta: nombre, cargo, foto y desde cuándo está adentro. Ni sueldo, ni RUT, ni horas |
-| `staff_clock_mark_v1(persona, in\|out)` | Marca, con la hora de la base. Devuelve la hora que quedó |
+| `staff_clock_mark_v1(persona, in\|out, salida olvidada)` | Marca, con la hora de la base. Devuelve la hora que quedó |
 
 - **A quién marca cada cuenta.** Quien maneja personal, a todos. El resto, a sí
   mismo y a quien no tiene cuenta, que si no nunca podría marcar desde ahí. Un
@@ -43,6 +43,58 @@ volver a la compartida.
 
 Pruebas: `supabase/tests/each_one_marks_with_their_own_account.sql` y
 `test/widget/kiosk_opens_today_test.dart`.
+
+### La salida que se olvidó (apagado, 2026-12-30)
+
+Quien se iba sin marcar quedaba adentro toda la noche. A la mañana siguiente el
+reloj le ofrecía «salida» con la hora de ahora: para entrar había que cerrar
+antes una jornada de 24 horas, y alguien la corregía después a mano.
+
+Con el interruptor encendido, una entrada de un día del taller que ya terminó
+(`shop_day_ends_internal`, las cuatro de la mañana) no es estar adentro. El reloj
+la dice aparte, en `forgot`: cuándo entró, qué hora se sugiere y de dónde sale. Al
+marcar la entrada se abre «Salida de ayer» (`askForgottenExit`) con esa hora, que
+se cambia ahí mismo.
+
+| Qué hace la persona | Qué queda |
+|---|---|
+| «Guardar y entrar» | La de ayer cerrada a esa hora y la de hoy abierta, de una vez |
+| «Entrar sin la hora» | La de hoy abierta. La de ayer en `review`: no suma horas y sale en Asistencias como «Sin salida» |
+| Cierra la ventana | Nada. Al volver a marcar la entrada, pregunta de nuevo |
+| Marca con una app anterior | Lo mismo que «Entrar sin la hora» |
+
+- **Marcar todo junto al cierre no es olvidarse.** En el taller casi todas las marcas
+  se escriben más tarde, muchas la entrada y la salida juntas al cerrar, con la hora
+  corregida a mano. El mismo día no se pregunta nada, y una jornada escrita otro día,
+  de una vez o en dos pasos, no queda como puesta después.
+- **No detiene a nadie.** Una hora que no calza con esa jornada, o una que la tabla
+  rechaza, deja la de ayer por revisar; la entrada de hoy ya está puesta.
+- **La hora sugerida** es la que esa persona suele marcar ese día de la semana: la
+  del medio de las últimas seis, con tres al menos, al cuarto de hora. A menos de un
+  cuarto de hora del cierre, o sin historia, es la de cierre. Con las marcas de seis
+  meses acertó más que el cierre solo, que la salida de un compañero ese día y que
+  sumarle a la entrada lo que suele trabajar.
+- **En los cuatro lugares donde se marca la entrada:** el reloj control
+  (`KioskModePage`), su panel en el computador del taller (`ShopClockPanel`), la
+  pantalla de entrada (`ShopLockScreen`) y «Marcar» en «Hoy» (`ShopMarkEntry`).
+- **Quien marca por otro** ve la misma ventana, con el nombre de quien no marcó. La
+  firma es de la cuenta que la puso.
+- **Con el cambio de turno**, la salida de ayer puesta hoy no saca del computador a
+  quien ya entró hoy (`shop_computer_someone_left`).
+- **La hora queda firmada como puesta después** en `record_changes` (clase
+  `attendance`), la ponga el reloj o una persona en Asistencias, y también lo que se
+  le corrija más tarde. Una salida marcada al irse no deja nada
+  ([quien-hizo-cada-cambio.md](quien-hizo-cada-cambio.md)).
+- **No le avisa a nadie y no toca los sueldos.** Las horas se cuentan como siempre
+  al recibir su salida; una jornada sin salida no suma en Inicio ni en Asistencias.
+
+Se enciende con `company_settings.forgotten_exit_mode` en `on`; sin fila, el reloj
+contesta y marca como antes (20261231350000). Al apagarlo, lo que quedó en `review`
+sigue en Asistencias hasta que alguien le ponga su hora.
+
+Pruebas: `supabase/tests/the_exit_someone_forgot.sql`,
+`test/unit/forgotten_exit_test.dart`, `test/widget/forgotten_exit_test.dart` y
+`test/widget/attendance_exit_put_later_test.dart`.
 
 ## Cada persona con su cuenta (apagado, 2026-12-30)
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../providers/website_edit_mode_provider.dart';
 import 'website_block_content_presenters.dart';
 import 'website_media_picker.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Inline editable image widget for Odoo-style editing.
 /// When edit mode is active, clicking on image shows upload options.
@@ -133,7 +134,7 @@ class _InlineEditableImageState extends State<InlineEditableImage> {
       if (belongsToLiveOwner) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al seleccionar imagen: $e'),
+            content: Text('Error al seleccionar imagen: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

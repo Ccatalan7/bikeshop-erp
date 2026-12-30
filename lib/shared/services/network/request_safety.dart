@@ -327,6 +327,7 @@ const Set<String> _readsWithoutReadName = {
   'supplier_dues_v1',
   'supplier_for_origin_v1',
   'supplier_last_availability_v1',
+  'staff_names_v1',
   'team_cards_v1',
   'team_chat_v1',
   'team_inbox_v1',
@@ -386,6 +387,10 @@ const Set<String> _writesDespiteReadName = {
   'get_next_document_number',
   'get_supplier_credential_v2',
   'calculate_payroll',
+  // «Contar» en un pedido web corrige el stock. Como lectura esperaba turno detrás
+  // de las demás y, si se cortaba la respuesta, se mandaba de nuevo: el segundo
+  // envío decía «El stock cambió» por el conteo que sí había quedado (2026-12-30).
+  'count_online_order_shelf_v1',
 };
 
 /// Funciones que escriben sin ser un cambio de la persona ([RequestSafety.notAChange]).
@@ -487,6 +492,9 @@ const Map<String, String> _tableLabels = {
 const Map<String, String> _rpcLabels = {
   'create_atomic_sales_checkout': 'Venta del mesón',
   'register_sales_payment_with_invoice_tax': 'Pago de venta',
+  'charge_job_invoice_v1': 'Pago de venta',
+  'online_transfer_not_arrived_v1': 'Transferencia que no llegó',
+  'count_online_order_shelf_v1': 'Conteo de un pedido web',
   'ensure_sales_invoice_journal_entry': 'Asiento de la venta',
   'create_sales_credit_note': 'Nota de crédito',
   'create_sales_return': 'Devolución',
@@ -516,6 +524,7 @@ const Map<String, String> _rpcLabels = {
   'supplier_transfer_proof_v1': 'Comprobante de una transferencia',
   'supplier_order_pack_v1': 'Paquete de un proveedor',
   'follow_aliexpress_order_v1': 'Compra de AliExpress',
+  'aliexpress_find_decide_v1': 'Publicación de AliExpress',
   'job_part_decide_v1': 'Repuesto del trabajo',
   'job_part_tell_v1': 'Fecha dicha al cliente',
   'record_freight_expense_v1': 'Flete',

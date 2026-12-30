@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "the-exit-someone-forgot",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "hr",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/models/hr_models.dart",
+      "sha256": "91f163a78b5cfff7896b78707f785d9af1231c4f595bb1f96a3dd5d3d6631452"
+    },
+    {
+      "path": "lib/modules/hr/models/staff_clock.dart",
+      "sha256": "85e1b7e6b50dc7843027a208fded80d54bf081297094669b2e856c90cbe8d804"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "86874bf3e199d927ba83500c2aa663d4f9770ba057d9a270de9f7efa5d9a73d9"
+    },
+    {
+      "path": "lib/modules/hr/services/hr_service.dart",
+      "sha256": "caaece2c704eb96f1323a4155d75a45442f1375b04f6663b1ec086b19c327590"
+    },
+    {
+      "path": "lib/modules/hr/widgets/attendance_week_calendar.dart",
+      "sha256": "9289ccf801e859dd9aad184847eb52c95801242373556c3fb7e65ee473b171cb"
+    },
+    {
+      "path": "lib/modules/hr/widgets/forgotten_exit_dialog.dart",
+      "sha256": "aacc4c348a514c31b5fddc674d54589470fb8bc870756db0bad261332a87c057"
+    },
+    {
+      "path": "lib/modules/shop_computer/models/shop_computer.dart",
+      "sha256": "e1ea82bd972c7fe75601253fa3dcdc131e2bd72229aae124fd15024ec3af90b6"
+    },
+    {
+      "path": "lib/modules/shop_computer/models/shop_computer_copy.dart",
+      "sha256": "9927ec0473f07bbf25cb3c372c3785efd68027704192f8c63e538dae76bba172"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_computer_controller.dart",
+      "sha256": "76708bef21649381dc77d259b87ef22b377d73088923abf1f4e1ae853a78e5a0"
+    },
+    {
+      "path": "lib/modules/shop_computer/services/shop_computer_gateway.dart",
+      "sha256": "3a2d975392e5bead9bf1fcbe55c1c036b1e9c745b464add7b6f48aade0991833"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_clock_panel.dart",
+      "sha256": "2fbc75bcafe298ddb751b61f6eb908e3bf41cd89c8a4fa4c136d4473a7e236cb"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_lock_screen.dart",
+      "sha256": "8c89d52ab89f6cf89eb403af04a72df76730a81f8397f45f17c11f9071597687"
+    },
+    {
+      "path": "lib/modules/shop_computer/widgets/shop_mark_entry.dart",
+      "sha256": "52be591a747f5261e25606408c5dbec067630d8621bd44053af810eb78937304"
+    },
+    {
+      "path": "lib/shared/models/employee_self_service.dart",
+      "sha256": "fc9fd5173a2c90b5bc85b5830293c64f4f426a94fd2f3f59314666764dd68791"
+    },
+    {
+      "path": "lib/shared/models/record_change.dart",
+      "sha256": "c76bf830310434514c54fe71f741e0907100159cd0048bf8fef2c4df84fa8134"
+    },
+    {
+      "path": "lib/shared/pages/my_profile_page.dart",
+      "sha256": "1c45454b630379d7cf3216d8e273a02f1207aaa97101ea729045c50853a77fb5"
+    },
+    {
+      "path": "lib/shared/services/employee_self_service_service.dart",
+      "sha256": "39847d7d49982b075b60acb8b7982df4de326b91371349c6bf117ecefb0df15d"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "dec793bb77df67c47c00d6d1edbff7b21768fe08f06b99edb22c00f3e9d6c778"
+    },
+    {
+      "path": "supabase/manual_checks/recovery/rollback_20261231350000_the_exit_someone_forgot.sql",
+      "sha256": "93475e09d6b2a76b2b476b1700c43456c2bc5588e87d09ac1a5305024e9ca4c9"
+    },
+    {
+      "path": "supabase/migrations/20261231350000_the_exit_someone_forgot.sql",
+      "sha256": "7a49ce1b7c782c4e18e90be7568131b1241b615eb34351e932b7e9c320f78d5f"
+    },
+    {
+      "path": "supabase/migrations/verify_the_exit_someone_forgot.sql",
+      "sha256": "eed3f6c92ddb734cc3467e5a5aa1978e7ca6434878d646785dbe50525db7dafc"
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_money_text.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Los nombres del prototipo, resueltos contra los roles montados del tema.
 ///
@@ -682,14 +683,14 @@ class PurchaseStage extends StatelessWidget {
 /// se queda ahí. Escribirlo con `$` lo haría pasar por pesos, y sumarlo a un
 /// total en CLP sería inventar una tasa.
 abstract final class PurchaseMoney {
-  /// `$17.450` en CLP; `USD 129.90` en cualquier otra moneda.
+  /// `$17.450` en CLP; `USD 129,90` en cualquier otra moneda.
   ///
   /// `null` es «no hay cifra», y se dice con la raya —nunca con un cero, que
   /// se leería como gratis.
   static String format(double? amount, String currency) {
     if (amount == null) return '—';
     if (isClp(currency)) return VbMoneyText.formatClp(amount);
-    return '${currency.trim().toUpperCase()} ${amount.toStringAsFixed(2)}';
+    return '${currency.trim().toUpperCase()} ${withCents(amount)}';
   }
 
   /// El precio de una unidad: la misma cifra con el sufijo `c/u`.

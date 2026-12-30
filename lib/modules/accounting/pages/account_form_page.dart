@@ -9,6 +9,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/account.dart';
 import '../services/accounting_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class AccountFormPage extends StatefulWidget {
   final String? accountId;
@@ -81,7 +82,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cargar datos: $e'),
+            content: Text('Error al cargar datos: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -275,11 +276,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
       return 'Ya existe una cuenta con el código $duplicatedCode. Usa un código distinto.';
     }
 
-    if (error is PostgrestException && error.message.isNotEmpty) {
-      return 'Error al guardar: ${error.message}';
-    }
-
-    return 'Error al guardar: $error';
+    return 'Error al guardar: ${errorWords(error)}';
   }
 
   Future<void> _saveAccount() async {

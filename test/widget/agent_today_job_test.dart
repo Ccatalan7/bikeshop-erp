@@ -262,7 +262,7 @@ void main() {
         service.items = [row, ...rows.where((other) => !identical(other, row))];
         await bar.pump(tester, size: size, brightness: brightness);
         await captureFrame('escribio-despues-lista-$screen-${brightness.name}');
-        await open(tester, '$start, ¿está lista?');
+        await open(tester, '$start, lista');
         expect(inHeader('Por confirmar'), findsOneWidget);
         inOrder(tester, [
           'Está listo el cambio de eje',

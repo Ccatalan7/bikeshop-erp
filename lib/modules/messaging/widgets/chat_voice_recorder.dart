@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// What a finished recording hands back to the composer.
 class ChatVoiceNote {
@@ -97,7 +98,7 @@ class ChatVoiceRecorderController extends ChangeNotifier {
       notifyListeners();
       return false;
     } catch (error) {
-      _error = 'No se pudo iniciar la grabación: $error';
+      _error = 'No se pudo iniciar la grabación: ${errorWords(error)}';
       _recording = false;
       notifyListeners();
       return false;
@@ -138,7 +139,7 @@ class ChatVoiceRecorderController extends ChangeNotifier {
         ),
       );
     } catch (error) {
-      _error = 'No se pudo cerrar la grabación: $error';
+      _error = 'No se pudo cerrar la grabación: ${errorWords(error)}';
       _recording = false;
       notifyListeners();
       completer.complete(null);

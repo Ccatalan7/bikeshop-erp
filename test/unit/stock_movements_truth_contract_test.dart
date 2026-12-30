@@ -75,7 +75,8 @@ void main() {
       contains("evidenceBalanceProvenance == 'legacy_collision_adjustment'"),
     );
     expect(inspector, contains('movement.hasRecordedSourceBalance'));
-    expect(inspector, contains('Saldo de origen no registrado'));
+    expect(
+        inspector, contains('No lo guardó: el saldo de arriba está calculado'));
   });
 
   test('the product movements tab keeps INICIAL + CAMBIO == FINAL', () {

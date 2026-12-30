@@ -7,6 +7,7 @@ import '../services/purchase_receipt_resolution_service.dart';
 import '../services/purchase_receiving_service.dart';
 import 'purchase_goods_first.dart' show purchaseRefusal;
 import 'purchase_receipt_resolution_register.dart';
+import '../../../shared/utils/error_words.dart';
 
 typedef PurchaseReceiptHistoryLoader = Future<List<PurchaseReceiptRecord>>
     Function(String invoiceId);
@@ -142,15 +143,13 @@ class _PurchaseReceiptHistoryPanelState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Esta acción no elimina el registro. Creará una reversa '
-                  'auditada y retirará del inventario las unidades aceptadas '
-                  'por esta recepción.',
+                  'La recepción queda anulada, no borrada, y salen del '
+                  'inventario las unidades que había ingresado.',
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Si la recepción ya tiene una devolución, nota de crédito, '
-                  'reembolso u otra resolución vinculada, primero debes '
-                  'anular esas operaciones dependientes en orden inverso.',
+                  'Si ya tiene una devolución, una nota de crédito o un '
+                  'reembolso, primero se anulan ésos, del último al primero.',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 18),
@@ -162,7 +161,7 @@ class _PurchaseReceiptHistoryPanelState
                   },
                   decoration: const InputDecoration(
                     labelText: 'Motivo obligatorio',
-                    hintText: 'Explica por qué se revierte la recepción',
+                    hintText: 'Por qué se anula',
                   ),
                 ),
               ],
@@ -180,7 +179,7 @@ class _PurchaseReceiptHistoryPanelState
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
-              child: const Text('Crear reversa'),
+              child: const Text('Anular'),
             ),
           ],
         ),
@@ -200,8 +199,7 @@ class _PurchaseReceiptHistoryPanelState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              'Recepción ${receipt.number} anulada con trazabilidad completa.'),
+          content: Text('Recepción ${receipt.number} anulada.'),
           backgroundColor: Colors.green.shade700,
         ),
       );
@@ -230,7 +228,8 @@ class _PurchaseReceiptHistoryPanelState
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return Text('No se pudo cargar el historial: ${snapshot.error}');
+          return Text(
+              'No se pudo cargar el historial: ${errorWords(snapshot.error)}');
         }
         final receipts = snapshot.data ?? const [];
         return FutureBuilder<List<PurchaseReceiptResolutionCase>>(

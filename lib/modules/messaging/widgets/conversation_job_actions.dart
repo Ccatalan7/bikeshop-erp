@@ -30,6 +30,7 @@ import '../../bikeshop/widgets/job_status_manager.dart';
 import '../../bikeshop/widgets/job_status_undo_snackbar.dart';
 import '../services/conversation_jobs_service.dart';
 import 'chat_context_panel.dart' show showChatContextPreview;
+import '../../../shared/utils/error_words.dart';
 
 // Lo que se hace desde la franja del trabajo y el menú del chat (B2.2). Cada
 // acción llama al mismo dueño que usa la tabla del taller: el menú de estado
@@ -330,8 +331,8 @@ Future<bool> _changeConversationJobStatus({
               SnackBar(
                 content: Text(
                   error is JobStatusUndoExpired
-                      ? '$error'
-                      : 'No se deshizo · $error',
+                      ? errorSentence(error)
+                      : 'No se deshizo · ${errorSentence(error)}',
                 ),
               ),
             );
@@ -372,7 +373,7 @@ Future<bool> _changeConversationJobStatus({
     if (context.mounted) {
       messenger?.showSnackBar(
         SnackBar(
-          content: Text('Error: $error'),
+          content: Text('No se pudo: ${errorWords(error)}'),
           backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
         ),
       );

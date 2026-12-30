@@ -4,6 +4,7 @@ import { AliExpressError } from "./aliexpress_client.ts";
 import {
   check,
   fingerprint,
+  namedAlike,
   otherMeasure,
   parseThings,
   pickListings,
@@ -79,6 +80,18 @@ Deno.test("lo que entrega la base se lee entero, y lo que no se puede buscar no 
   ]);
   assertEquals(parseThings([{ ...asked, photo: null }, null, "x"]), []);
   assertEquals(parseThings(null), []);
+  // Sin foto se busca por su texto.
+  const blind = parseThings([{ ...asked, photo: null, query: "Disco Epsilon 160" }])[0];
+  assertEquals([blind.photo, blind.query, thing.query], [null, "Disco Epsilon 160", null]);
+});
+
+Deno.test("de un título cuenta lo que nombra lo mismo, sin tildes ni palabras cortas", () => {
+  const query = "Disco de freno Epsilon G3 160 mm";
+  assertEquals(namedAlike(query, "EPSILON Rotor G3 de 160mm, disco para freno"), 0.8);
+  assertEquals(namedAlike(query, "Epsilon disco freno G3 160 180"), 1);
+  assertEquals(namedAlike(query, "Casco de bicicleta"), 0);
+  assertEquals(namedAlike("Válvula", "valvula tubeless"), 1);
+  assertEquals(namedAlike("de la", "de la"), 0);
 });
 
 Deno.test("«2500+» y «10,000+» son al menos ésas", () => {
@@ -111,6 +124,13 @@ Deno.test("se abren las de buena nota, con ventas, parecidas y que puedan costar
   assertEquals(pickListings(rows, { ...thing, buyable: false }, place), ["37", "30", "35", "36"]);
   const many = Array.from({ length: 30 }, (_, at) => found(`4${at}`));
   assertEquals(pickListings(many, thing, place).length, 8);
+  // Por texto no viene el parecido ni la nota en estrellas: vale lo que nombra.
+  const texts = [
+    found("50", { similarity_score: undefined, evaluate_rate: "97.8%", named: 0.8 }),
+    found("51", { similarity_score: undefined, evaluate_rate: undefined, named: 0.4 }),
+    found("52", { similarity_score: undefined, latest_volume: "12", named: 1 }),
+  ];
+  assertEquals(pickListings(texts, thing, place), ["50"]);
 });
 
 Deno.test("cuántas trae, contadas como las cuenta el taller", () => {
@@ -141,7 +161,14 @@ Deno.test("lo que dice Claude se contrasta con la marca, la medida y la cuenta",
   const four = { units: 4, sure: true };
   const first = listing().variants[0];
   assertEquals(check(thing, listing(), first, four), { verdict: "same", differs: null });
-  assertEquals(check(thing, listing(), first, { ...four, sure: false }).verdict, "unsure");
+  assertEquals(check(thing, listing(), first, { ...four, sure: false }), {
+    verdict: "unsure",
+    differs: "duda",
+  });
+  assertEquals(check(thing, listing(), first, { ...four, sure: false, missing: "material" }), {
+    verdict: "unsure",
+    differs: "material",
+  });
   assertEquals(
     check(thing, listing({ properties: { "Nombre de la marca": "Zeta" } }), first, four),
     { verdict: "other", differs: "marca" },
@@ -204,6 +231,11 @@ Deno.test("a Claude va la pieza del taller y cada publicación con sus variantes
   );
   assertStringIncludes(String(content[2].text), "2 | Color: EP-02B | $5100");
   assertEquals((content[4].source as Row).media_type, "image/webp");
+
+  const blind = sameThingRequest(thing, [listing()], null, [null]);
+  const words = (blind.messages as Row[])[0].content as Row[];
+  assertEquals(words.map((block) => block.type), ["text", "text"]);
+  assert(String(words[0].text).endsWith("sin foto"));
 });
 
 const answer = (listings: Row[], stop = "end_turn"): Row => ({
@@ -221,7 +253,7 @@ Deno.test("vuelven sólo variantes que se mandaron, y lo mirado sin nada queda a
       stock: 1,
     }],
   });
-  const sent = [{ listing: listing(), seen: "a" }, { listing: usual, seen: "b" }, {
+  const sent = [{ listing: listing(), seen: "a", alike: 0.95 }, { listing: usual, seen: "b" }, {
     listing: listing({ item_id: "3" }),
     seen: "c",
   }];
@@ -259,6 +291,18 @@ Deno.test("vuelven sólo variantes que se mandaron, y lo mirado sin nada queda a
       ["3", "", "other", 1, "modelo", "c"],
     ],
   );
+  assertEquals(finds.map((find) => find.alike), [0.95, null, null]);
+  // En una duda queda dicho qué falta saber.
+  const doubt = readSameThings(
+    answer([{
+      listing: 1,
+      variants: [{ variant: 1, units: 4, sure: false, missing: "color" }],
+      differs: "nada",
+    }]),
+    thing,
+    sent,
+  ).finds[0];
+  assertEquals([doubt.verdict, doubt.differs], ["unsure", "color"]);
   assertEquals(readSameThings(answer([], "max_tokens"), thing, sent).failure, "respuesta_cortada");
   assertEquals(readSameThings(answer([]), thing, sent).failure, "respuesta_invalida");
   assertEquals(readSameThings({ content: [] }, thing, sent).failure, "respuesta_invalida");
@@ -316,7 +360,13 @@ const freight = (cents: string): Row => ({
   },
 });
 
-function deps(over: Partial<SearchDeps> & { products?: Record<string, Row>; rows?: Row[] } = {}) {
+function deps(
+  over: Partial<SearchDeps> & {
+    products?: Record<string, Row>;
+    rows?: Row[];
+    texts?: Row[];
+  } = {},
+) {
   const calls: [string, Row][] = [];
   const photos: string[] = [];
   const questions: Row[] = [];
@@ -326,6 +376,9 @@ function deps(over: Partial<SearchDeps> & { products?: Record<string, Row>; rows
       calls.push([method, params]);
       if (method === "aliexpress.ds.image.searchV2") {
         return Promise.resolve({ result: { ret: true, data: { data: over.rows ?? [] } } });
+      }
+      if (method === "aliexpress.ds.text.search") {
+        return Promise.resolve({ data: { products: { product: over.texts ?? [] } } });
       }
       if (method === "aliexpress.ds.freight.query") return Promise.resolve(freight("1500"));
       return Promise.resolve(over.products?.[String(params.product_id)] ?? { rsp_code: 605 });
@@ -387,6 +440,95 @@ Deno.test("de cada cosa: su foto, las publicaciones, Claude una vez, y precio co
     .map(([, params]) => JSON.parse(String(params.param0)).sort_type);
   assertEquals(orders, ["price", "orders"]);
   assertEquals(calls.filter(([method]) => method.endsWith("freight.query")).length, 1);
+});
+
+Deno.test("sin foto, o si la de siempre no está, se busca también por su texto", async () => {
+  const texts = [
+    { itemId: "2", title: "Epsilon 4 pares de pastillas", orders: "900+", evaluateRate: "97.8%" },
+    { itemId: "4", title: "Casco Epsilon", orders: "5,000+", evaluateRate: "99%" },
+  ];
+  const { all, calls, photos, questions } = deps({
+    ...market,
+    texts,
+    claude: (request) => {
+      questions.push(request);
+      return Promise.resolve(
+        answer([{ listing: 1, variants: [{ variant: 1, units: 4, sure: true }], differs: "nada" }]),
+      );
+    },
+  });
+  const blind = {
+    ...thing,
+    photo: null,
+    query: "Pastillas Epsilon 4 pares",
+    item_id: null,
+    title: null,
+    known: [],
+  };
+  const result = await searchThing(blind, all);
+  assertEquals(calls.map(([method]) => method), [
+    "aliexpress.ds.text.search",
+    "aliexpress.ds.product.get",
+    "aliexpress.ds.freight.query",
+  ]);
+  assertEquals([calls[0][1].keyWord, calls[0][1].countryCode, calls[0][1].currency], [
+    "Pastillas Epsilon 4 pares",
+    "CL",
+    "CLP",
+  ]);
+  assertEquals(photos, ["https://ae01.alicdn.com/kf/p.jpg_480x480.jpg"]);
+  assertEquals(result.finds.map((find) => [find.sku_id, find.verdict, find.alike]), [
+    ["21", "same", null],
+  ]);
+  assertEquals(result.quotes.map((quote) => quote.shipping), [1500]);
+
+  // Con foto y texto van las dos, y si una falla queda la otra.
+  const both = deps({ ...market, texts });
+  const inner = both.all.ask;
+  both.all.ask = (method, params) =>
+    method.endsWith("text.search")
+      ? Promise.reject(new AliExpressError("timeout"))
+      : inner(method, params);
+  const usual = await searchThing({ ...thing, query: "Pastillas Epsilon 4 pares" }, both.all);
+  assertEquals(usual.finds.map((find) => find.alike), [null, 0.9]);
+});
+
+Deno.test("si ninguna es segura, las dudas van con su precio: una por publicación", async () => {
+  const doubtful = (index: number) => ({
+    listing: index,
+    variants: [
+      { variant: 1, units: 4, sure: false, missing: "material" },
+      { variant: 2, units: 4, sure: false, missing: "material" },
+    ],
+    differs: "nada",
+  });
+  const listings = Object.fromEntries(
+    ["2", "3", "4", "5"].map((id, at) => [
+      id,
+      product("Epsilon 4 pares", [
+        sku(`${id}1`, "EP-01B", "9000"),
+        sku(`${id}2`, "EP-01C", String(8000 - at)),
+      ]),
+    ]),
+  );
+  const { all, calls } = deps({
+    rows: ["2", "3", "4", "5"].map((id, at) =>
+      found(id, { similarity_score: String(0.6 + at / 10) })
+    ),
+    products: listings,
+    claude: () => Promise.resolve(answer([1, 2, 3, 4].map(doubtful))),
+  });
+  const alone = { ...thing, item_id: null, title: null, known: [], buyable: false };
+  const result = await searchThing(alone, all);
+  assertEquals(result.finds.length, 8);
+  assert(result.finds.every((find) => find.verdict === "unsure" && find.differs === "material"));
+  // Las tres más parecidas, y de cada una la opción que sale menos.
+  assertEquals(result.quotes.map((quote) => [quote.item_id, quote.sku_id, quote.shipping]), [
+    ["5", "52", 1500],
+    ["4", "42", 1500],
+    ["3", "32", 1500],
+  ]);
+  assertEquals(calls.filter(([method]) => method.endsWith("freight.query")).length, 3);
 });
 
 Deno.test("lo que ya se miró y no cambió no se pregunta de nuevo", async () => {

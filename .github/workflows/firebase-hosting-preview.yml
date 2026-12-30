@@ -123,7 +123,7 @@ jobs:
             --dart-define=VINABIKE_BUILD_TAG=${{ github.sha }} \
             --dart-define=AI_AGENT_GATEWAY_ENABLED=true \
             -t lib/main.dart -o build/web_erp
-          cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js
+          python3 scripts/erp_web/finish_build.py build/web_erp
           jq -n \
             --arg commit "${{ github.sha }}" \
             --arg head "$HEAD_SHA" \

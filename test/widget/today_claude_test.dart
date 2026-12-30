@@ -257,7 +257,8 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('agent-today-claude-change-field')),
         'la cadena la trae él');
-    await tester.pump();
+    // El botón termina de prenderse.
+    await _settle(tester);
     await captureFrame('claude-cambio-telefono');
     service.taken = [_work(quote, 'quote', state: 'working', job: 'j2')];
     await tester.tap(find.text('Armarlo de nuevo'));

@@ -1,8 +1,11 @@
-// Busca en otras tiendas de AliExpress la misma cosa que el taller tiene que
-// comprar (20261229100000). La llama la base con un boleto de un solo uso, al
-// terminar la lectura de precios: de cada cosa una vez por semana, y antes si la
-// de siempre ya no se puede comprar. Qué es lo mismo y qué se comprueba está en
-// `_shared/aliexpress_search.ts`; si conviene lo decide la base.
+// Busca en AliExpress lo que el taller tiene que comprar: la misma cosa en otra
+// tienda (20261229100000) y dónde está lo que se compró sin que quedara en qué
+// publicación (20261231238000). La llama la base con un boleto de un solo uso, al
+// terminar la lectura de precios: primero lo que nunca se buscó, de a seis, y al
+// terminar la base pide las que siguen, hasta donde alcanza el tope del día. De cada
+// cosa, una vez por semana, y antes si no hay ninguna que se pueda comprar. Qué es lo
+// mismo y qué se comprueba está en `_shared/aliexpress_search.ts`; si conviene lo
+// decide la base.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -21,7 +24,7 @@ import { claudeCallError } from "../_shared/claude_stop.ts";
 import { downloadPhoto } from "../_shared/product_photo_copy.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// La función tiene 150 segundos. Lo que no alcanza a empezar se busca mañana.
+// La función tiene 150 segundos. Lo que no alcanza a empezar va en la que sigue.
 const LAST_START_MS = 65_000;
 const CLAUDE_MS = 60_000;
 
@@ -98,9 +101,11 @@ serve(async (req) => {
         const tokens = claudeTokenUsage(message.usage);
         const cost = claudeCostMicrousd(model, tokens);
         if (cost !== null) {
-          await db.from("ai_usage_events").insert({
+          // Con esto la base sabe cuánto lleva gastado hoy la búsqueda (20261231239000).
+          const { error } = await db.from("ai_usage_events").insert({
             tenant_id: tenantId,
             source: "erp_tasks",
+            task: "aliexpress_search",
             model,
             input_tokens: tokens.inputTokens,
             output_tokens: tokens.outputTokens,
@@ -109,6 +114,7 @@ serve(async (req) => {
             cache_read_tokens: tokens.cacheReadTokens,
             cost_microusd: cost,
           });
+          if (error) console.error("[ALIEXPRESS-SEARCH] usage_unrecorded", error.code ?? "");
         }
         return message;
       } catch (thrown) {

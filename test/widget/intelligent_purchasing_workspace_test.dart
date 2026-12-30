@@ -940,7 +940,7 @@ void main() {
     expect(find.text('Comparación de la canasta'), findsOneWidget);
     expect(find.text('Mejor equilibrio'), findsOneWidget);
     expect(find.textContaining('2 de 2 cubiertos'), findsOneWidget);
-    expect(find.text('Stock interno · ATP 2 para 2'), findsOneWidget);
+    expect(find.text('En bodega · 2 disponibles para 2'), findsOneWidget);
     expect(find.textContaining('disponibilidad por confirmar'), findsWidgets);
 
     final prepareScenario =
@@ -3230,7 +3230,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Catálogo legacy'), findsOneWidget);
+        expect(find.text('Catálogo anterior'), findsOneWidget);
         expect(find.text('sin compras en este ERP'), findsWidgets);
         expect(
           find.byTooltip(

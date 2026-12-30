@@ -71,13 +71,27 @@ class FinancialReportsService extends ChangeNotifier {
       double totalFinancialExpenses = 0;
       double totalTaxes = 0;
 
+      // Una cuenta puede venir en dos filas: un sueldo pagado por nómina y uno
+      // anotado como gasto. Es una sola.
+      final accounts = <(String, String, String), double>{};
       for (final row in result) {
-        final category = row['category']?.toString() ?? '';
         final amount = _parseDouble(row['amount']) ?? 0.0;
+        accounts.update(
+          (
+            row['category']?.toString() ?? '',
+            row['account_code']?.toString() ?? '',
+            row['account_name']?.toString() ?? '',
+          ),
+          (sum) => sum + amount,
+          ifAbsent: () => amount,
+        );
+      }
 
+      for (final MapEntry(key: (category, code, name), value: amount)
+          in accounts.entries) {
         final line = ReportLine.account(
-          code: row['account_code']?.toString() ?? '',
-          name: row['account_name']?.toString() ?? '',
+          code: code,
+          name: name,
           amount: amount.abs(), // Store as positive, will negate for display
           category: category,
         );

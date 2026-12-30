@@ -18,6 +18,7 @@ import 'package:vinabike_erp/modules/crm/services/customer_service.dart';
 import 'package:vinabike_erp/modules/mail/work/mail_today_badge.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
+import 'package:vinabike_erp/modules/sales/models/job_invoice_difference.dart';
 import 'package:vinabike_erp/modules/sales/models/sales_models.dart';
 import 'package:vinabike_erp/modules/sales/pages/invoice_form_page.dart';
 import 'package:vinabike_erp/shared/services/payment_method_service.dart';
@@ -515,7 +516,11 @@ class _Sales extends ChangeNotifier implements SalesService {
 
   @override
   Future<Payment> registerPaymentWithInvoiceTax(
-      Payment payment, TaxTreatment taxTreatment) async {
+    Payment payment,
+    TaxTreatment taxTreatment, {
+    JobInvoiceDifference? difference,
+    JobInvoiceTotal total = JobInvoiceTotal.invoice,
+  }) async {
     shop.sent.add('cobra ${payment.amount.round()} ${payment.paymentMethodId} '
         '${taxTreatment.name}');
     return payment;

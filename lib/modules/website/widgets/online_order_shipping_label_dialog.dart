@@ -15,6 +15,7 @@ import '../../settings/services/company_profile_service.dart';
 import '../models/website_models.dart';
 import '../services/online_order_shipping_label_pdf.dart';
 import '../services/website_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// The order's shipping label, ready to print or download (2026-10-13: the
 /// shop wrote each box by hand). It opens over the order, previews the real
@@ -215,7 +216,8 @@ class _ShippingLabelDialogState extends State<_ShippingLabelDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo completar la etiqueta: $error'),
+          content:
+              Text('No se pudo completar la etiqueta: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -414,7 +416,7 @@ class _ShippingLabelDialogState extends State<_ShippingLabelDialog> {
                       ? Center(
                           child: snapshot.hasError
                               ? Text(
-                                  'No se pudo preparar la etiqueta: ${snapshot.error}',
+                                  'No se pudo preparar la etiqueta: ${errorWords(snapshot.error)}',
                                 )
                               : const CircularProgressIndicator(),
                         )

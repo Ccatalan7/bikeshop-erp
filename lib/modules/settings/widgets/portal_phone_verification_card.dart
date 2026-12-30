@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../shared/services/whatsapp_service.dart';
 import '../services/portal_phone_verification_service.dart';
 import 'settings_figure.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Confirmar teléfono en el portal» en Configuración › WhatsApp: crea en
 /// Meta la plantilla del código, la enciende cuando Meta la aprueba y dice
@@ -52,7 +53,8 @@ class _PortalPhoneVerificationCardState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo leer la confirmación del teléfono: $error';
+        _error =
+            'No se pudo leer la confirmación del teléfono: ${errorWords(error)}';
         _loading = false;
       });
     }
@@ -66,7 +68,7 @@ class _PortalPhoneVerificationCardState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $error')),
+        SnackBar(content: Text('No se pudo guardar: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -81,7 +83,7 @@ class _PortalPhoneVerificationCardState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error')),
+        SnackBar(content: Text(errorSentence(error))),
       );
     } finally {
       if (mounted) setState(() => _creating = false);

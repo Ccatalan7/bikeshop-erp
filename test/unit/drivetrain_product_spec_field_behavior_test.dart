@@ -280,7 +280,7 @@ void main() {
     expect(behavior.hidden, isFalse);
     expect(behavior.enabled, isTrue);
     expect(behavior.allowedOptions, const ['Rueda libre roscada']);
-    expect(behavior.helperText, contains('categoria comercial'));
+    expect(behavior.helperText, contains('categoría comercial'));
   });
 
   test('hides rear-cog ecosystem and platform semantics from ficha behavior',
@@ -321,7 +321,7 @@ void main() {
     );
 
     expect(behavior.hidden, isFalse);
-    expect(behavior.helperText, contains('pinon mayor real'));
+    expect(behavior.helperText, contains('piñón mayor real'));
     expect(behavior.helperText, contains('capacidad del cambio'));
   });
 
@@ -346,7 +346,7 @@ void main() {
         'Campagnolo N3W',
       ]),
     );
-    expect(behavior.helperText, contains('largo, generacion y montaje'));
+    expect(behavior.helperText, contains('largo, generación y montaje'));
   });
 
   test('treats cassette spacer thickness as explicit measured data', () {

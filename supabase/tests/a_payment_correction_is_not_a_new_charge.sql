@@ -1,5 +1,6 @@
 -- Corregir un pago ya hecho no pide que el trabajo siga igual; cobrar sí
--- (20261218003000).
+-- (20261218003000). Con la factura confirmada, lo que tiene que calzar es
+-- cuánto se cobra (20261231320000).
 begin;
 
 select set_config('request.jwt.claims', '{}', true);
@@ -61,7 +62,7 @@ $$;
 select throws_like(
   $$insert into public.sales_payments (tenant_id, invoice_id, payment_method_id, idempotency_key, amount, date)
     select '9a240000-0000-4000-8000-000000000001', '9a240000-0000-4000-8000-000000000020', efectivo, 'corrige-nuevo', 5000, now() from medios$$,
-  '%El trabajo cambió mientras se preparaba el pago%', 'cobrar sobre un trabajo que cambió sigue sin poderse');
+  '%y el trabajo PG-CORRIGE-1,%No se registró ningún pago%', 'cobrar sobre un trabajo que suma otra cosa sigue sin poderse');
 select lives_ok((select pg_temp.corrige('corrige:medio', transferencia, 30000) from medios),
   'decir que fue transferencia, sí');
 select is(
@@ -79,7 +80,7 @@ select is(
 select lives_ok((select pg_temp.corrige('corrige:baja', transferencia, 12000) from medios),
   'bajar un monto mal anotado tampoco cobra nada');
 select throws_like((select pg_temp.corrige('corrige:sube', transferencia, 25000) from medios),
-  '%El trabajo cambió mientras se preparaba el pago%', 'subirlo sí es cobrar');
+  '%y el trabajo PG-CORRIGE-1,%No se registró ningún pago%', 'subirlo sí es cobrar');
 select is((select amount::integer from public.sales_payments where id = '9a240000-0000-4000-8000-000000000021'), 12000,
   'y lo negado no deja nada a medias');
 

@@ -544,7 +544,7 @@ class _EvidenceLoading extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           SizedBox(width: 12),
-          Expanded(child: Text('Cargando trazabilidad...')),
+          Expanded(child: Text('Cargando la historia…')),
         ],
       ),
     );
@@ -570,7 +570,7 @@ class _EvidenceLoadError extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           const Expanded(
-            child: Text('No se pudo cargar la trazabilidad del pedido.'),
+            child: Text('No se pudo cargar la historia del pedido.'),
           ),
           TextButton(onPressed: onRetry, child: const Text('Reintentar')),
         ],

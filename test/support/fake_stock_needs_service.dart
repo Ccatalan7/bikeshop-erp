@@ -132,6 +132,18 @@ class FakeStockNeedsService implements StockNeedsService {
     return (ok: true, line: saved);
   }
 
+  /// Lo que se dijo de cada publicación encontrada, y lo que cambia con eso.
+  final finds = <(String, String, bool?)>[];
+  void Function(String itemId, bool? same)? onFind;
+
+  @override
+  Future<void> decideFind(
+      String productId, String itemId, String skuId, bool? same) async {
+    if (writeError case final error?) throw error;
+    finds.add((productId, itemId, same));
+    onFind?.call(itemId, same);
+  }
+
   /// Las decisiones que se soltaron.
   final released = <String>[];
 

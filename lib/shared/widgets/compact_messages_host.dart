@@ -5,13 +5,11 @@ import '../../modules/messaging/providers/chat_provider.dart';
 import '../../modules/messaging/services/team_chats.dart';
 import '../../modules/messaging/services/team_people.dart';
 import '../../modules/messaging/utils/chat_inbox.dart';
-import '../../modules/messaging/widgets/compact_chat_route.dart';
+import '../../modules/messaging/widgets/compact_messaging_viewport.dart';
 import '../services/right_toolbar_service.dart';
 import '../utils/responsive_viewport.dart';
 import 'compact_sheet_parts.dart';
-import 'quick_messages_panel.dart';
-import 'quick_supplier_messages_panel.dart';
-import 'quick_team_messages_panel.dart';
+import 'toolbar_panels.dart';
 
 /// La única pantalla de Mensajes del teléfono.
 ///
@@ -235,22 +233,10 @@ class _CompactMessagesSurfaceState extends State<CompactMessagesSurface> {
           ),
         ),
         Expanded(
-          child: switch (tool) {
-            ToolbarTool.team => QuickTeamMessagesPanel(
-                key: const ValueKey('compact-messages-team'),
-                onConversationVisibilityChanged: _handleConversationVisibility,
-              ),
-            ToolbarTool.supplierMessages => QuickSupplierMessagesPanel(
-                key: const ValueKey('compact-messages-suppliers'),
-                showTitle: false,
-                onConversationVisibilityChanged: _handleConversationVisibility,
-              ),
-            _ => QuickMessagesPanel(
-                key: const ValueKey('compact-messages-customers'),
-                showTitle: false,
-                onConversationVisibilityChanged: _handleConversationVisibility,
-              ),
-          },
+          child: compactInboxPanel(
+            tool,
+            onConversationVisibilityChanged: _handleConversationVisibility,
+          ),
         ),
       ],
     );

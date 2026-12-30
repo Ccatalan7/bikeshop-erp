@@ -965,8 +965,7 @@ class _ProductMergePageState extends State<ProductMergePage> {
     if (survivorId == null || preview == null || _merging) return;
     if (preview.blocker != null || _memberIds.isEmpty) return;
     if (!_onlineSameAsStore && _onlinePriceValue == null) {
-      setState(
-          () => _error = 'Escriba el precio online o elija «Igual a tienda».');
+      setState(() => _error = 'Falta el precio online, o «Igual a tienda».');
       return;
     }
     setState(() {
@@ -1019,7 +1018,7 @@ class _ProductMergePageState extends State<ProductMergePage> {
   static String _readableError(Object error) {
     final text = error.toString();
     final match = RegExp(r'message: ([^,]+)').firstMatch(text);
-    return match?.group(1)?.trim() ?? 'No se pudo completar. Intente de nuevo.';
+    return match?.group(1)?.trim() ?? 'No se pudo completar.';
   }
 
   @override

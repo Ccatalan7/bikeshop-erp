@@ -25,6 +25,7 @@ import '../utils/email_link_transform.dart';
 import '../work/mail_work_words.dart';
 import 'mail_chrome.dart';
 import 'mail_error_diagnostic_banner.dart';
+import '../../../shared/utils/error_words.dart';
 
 const int _emailBodyRendererVersion = 10;
 const String _emailReaderBaseUrl = 'https://mail.vinabike.local/';
@@ -1045,7 +1046,7 @@ class _EmailAttachmentPreviewDialogState
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo abrir en Planillas: $error'),
+          content: Text('No se pudo abrir en Planillas: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );

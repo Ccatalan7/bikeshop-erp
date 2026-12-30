@@ -532,8 +532,14 @@ export async function executeAgentRun(
     // falló después el stock y la respuesta entera se botó (2026-12-29). Un plan
     // rechazado sigue sin dar pie a afirmar nada.
     let someSourceAnswered = false;
+    // La consulta que escribe él mismo es para averiguar más: mal escrita y sin
+    // vueltas para corregirla, no borra lo que las otras ya contestaron. «Llegó
+    // una caja, ¿qué hago?» leyó nueve cosas bien y respondió «No supe cómo
+    // buscar eso» (2026-12-30). Las cifras las sigue revisando `investigation`.
+    let ownQueryFailed = false;
     const unanswered = () =>
-      someSourceAnswered && lastCapabilityFailureCode === "tool_source_unavailable"
+      someSourceAnswered &&
+        (ownQueryFailed || lastCapabilityFailureCode === "tool_source_unavailable")
         ? undefined
         : lastCapabilityFailureCode;
     const entityReferences = new Map<string, AgentToolEntityReference>(
@@ -1494,6 +1500,7 @@ export async function executeAgentRun(
           }
         } else if (execution.failureCode) {
           lastCapabilityFailureCode = execution.failureCode;
+          ownQueryFailed = call.name === QUERY_DATA_TOOL_NAME;
         }
         if (
           call.name === PREPARE_SUPPLY_REQUEST_TOOL_NAME &&

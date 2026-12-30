@@ -107,10 +107,14 @@ import 'search_overlay.dart';
 import 'storefront_navigation_guard_scope.dart';
 import '../../shared/widgets/safe_layout_builder.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../public_store_runtime_config.dart';
 import '../services/crawler_semantics.dart';
 import 'mega_menu.dart';
 import 'website_menu_icon_view.dart';
 import 'public_link_semantics.dart';
+import '../../shared/utils/error_words.dart';
+
+export '../public_store_runtime_config.dart';
 
 part 'store_layout/runtime_href.dart';
 part 'store_layout/header_geometry.dart';
@@ -1374,7 +1378,7 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al capturar: $e'),
+            content: Text('Error al capturar: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -3076,7 +3080,9 @@ class _PublicStoreLayoutState extends State<PublicStoreLayout> {
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo actualizar la publicación: $error')),
+        SnackBar(
+            content: Text(
+                'No se pudo actualizar la publicación: ${errorWords(error)}')),
       );
     }
   }

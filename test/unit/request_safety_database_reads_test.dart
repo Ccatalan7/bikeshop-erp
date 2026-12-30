@@ -68,6 +68,45 @@ void main() {
     }
   });
 
+  // El nombre engaña: `count_online_order_shelf_v1` cuenta el estante y corrige el
+  // stock, y por partir con `count_` pasaba por lectura. Esperaba turno detrás de
+  // las demás y un corte la mandaba dos veces (2026-12-30).
+  test('lo que la base deja escribir no es una lectura sólo por su nombre', () {
+    final last = <String, String>{};
+    for (final file in _migrations(Directory('supabase/migrations'))) {
+      _readVolatility(file.readAsStringSync(), {}, last: last);
+    }
+    final named = _namesInTheApp(Directory('lib'));
+    final treatedAsReads = [
+      for (final MapEntry(key: name, value: volatility) in last.entries)
+        if (volatility == 'volatile' &&
+            named.contains(name) &&
+            !_reviewedReads.contains(name) &&
+            classifyRequest(
+                        'POST',
+                        Uri.parse(
+                            'https://example.supabase.co/rest/v1/rpc/$name'))
+                    .effect ==
+                RequestEffect.read)
+          name
+    ]..sort();
+    expect(
+      treatedAsReads,
+      isEmpty,
+      reason: 'La base deja que estas funciones escriban y la app las trata '
+          'como lecturas: van en _writesDespiteReadName o, si leerlas dos veces '
+          'da lo mismo, en _reviewedReads de esta prueba.',
+    );
+    final counted = classifyRequest(
+      'POST',
+      Uri.parse('https://example.supabase.co/rest/v1/rpc/'
+          'count_online_order_shelf_v1'),
+    );
+    expect(counted.isWrite, isTrue);
+    expect(counted.replayIsHarmless, isFalse);
+    expect(counted.label, 'Conteo de un pedido web');
+  });
+
   test('la lectura de las migraciones distingue lo declarado', () {
     const sql = '''
 create or replace function public.lee_v1(p uuid)
@@ -87,6 +126,40 @@ alter function public.escribe_v1() stable;
   });
 }
 
+/// Sin declarar de sólo lectura, y miradas una por una el 2026-12-30: leen, o se
+/// ponen al día al leerse. Pedirlas dos veces da lo mismo.
+const _reviewedReads = {
+  'agent_today_v1',
+  'calculate_net_income',
+  'chat_reply_propose_v1',
+  'chat_review_notes_v1',
+  'chat_review_overview_v1',
+  'find_compatible_hubs',
+  'find_compatible_spokes',
+  'get_backup_summary',
+  'get_balance_sheet_data',
+  'get_expense_aggregate_save_operation',
+  'get_expense_breakdown',
+  'get_expense_period_details',
+  'get_income_expense_daily_timeseries',
+  'get_income_expense_timeseries',
+  'get_income_statement_data',
+  'get_my_erp_profile',
+  'get_online_order_correction_preview',
+  'get_product_conversion_status',
+  'get_public_online_order_by_access_token',
+  'get_purchase_payment_edit_operation',
+  'get_sales_payment_edit_operation',
+  'get_stock_adjustment_details',
+  'get_trial_balance',
+  'job_parts_v1',
+  'preview_next_document_number',
+  'product_merge_preview_v1',
+  'shop_computer_v1',
+  'shop_sign_in_state_v1',
+  'today_since_v1',
+};
+
 final _createFunction = RegExp(
   r'create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z0-9_]+)"?\s*\(',
   caseSensitive: false,
@@ -103,27 +176,32 @@ final _rpcCall = RegExp(r'''\.rpc(?:<[^>]*>)?\(\s*['"]([a-z0-9_]+)['"]''');
 /// Cada volatilidad con que se definió cada función, en todas las migraciones.
 Map<String, Set<String>> _volatilityHistory(Directory migrations) {
   final history = <String, Set<String>>{};
-  final files = migrations
-      .listSync()
-      .whereType<File>()
-      .where((file) => file.path.endsWith('.sql'))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
-  for (final file in files) {
+  for (final file in _migrations(migrations)) {
     _readVolatility(file.readAsStringSync(), history);
   }
   return history;
 }
 
-void _readVolatility(String sql, Map<String, Set<String>> history) {
+List<File> _migrations(Directory migrations) => migrations
+    .listSync()
+    .whereType<File>()
+    .where((file) => file.path.endsWith('.sql'))
+    .toList()
+  ..sort((a, b) => a.path.compareTo(b.path));
+
+/// [last]: cómo quedó cada una, según su última definición.
+void _readVolatility(String sql, Map<String, Set<String>> history,
+    {Map<String, String>? last}) {
+  void note(String name, String declared) {
+    history.putIfAbsent(name, () => {}).add(declared);
+    last?[name] = declared;
+  }
+
   for (final match in _createFunction.allMatches(sql)) {
-    final name = match.group(1)!.toLowerCase();
-    history.putIfAbsent(name, () => {}).add(_declaredAt(sql, match.end));
+    note(match.group(1)!.toLowerCase(), _declaredAt(sql, match.end));
   }
   for (final match in _alterFunction.allMatches(sql)) {
-    history
-        .putIfAbsent(match.group(1)!.toLowerCase(), () => {})
-        .add(match.group(2)!.toLowerCase());
+    note(match.group(1)!.toLowerCase(), match.group(2)!.toLowerCase());
   }
 }
 
@@ -161,6 +239,23 @@ Set<String> _rpcsCalledByTheApp(Directory lib) {
   for (final file in lib.listSync(recursive: true).whereType<File>()) {
     if (!file.path.endsWith('.dart')) continue;
     for (final match in _rpcCall.allMatches(file.readAsStringSync())) {
+      names.add(match.group(1)!);
+    }
+  }
+  return names;
+}
+
+/// Todo lo que la app nombra entre comillas simples: una función también llega como
+/// argumento de otra que la llama.
+Set<String> _namesInTheApp(Directory lib) {
+  final literal = RegExp(r"'([a-z][a-z0-9_]+)'");
+  final names = <String>{};
+  for (final file in lib.listSync(recursive: true).whereType<File>()) {
+    if (!file.path.endsWith('.dart') ||
+        file.path.endsWith('request_safety.dart')) {
+      continue;
+    }
+    for (final match in literal.allMatches(file.readAsStringSync())) {
       names.add(match.group(1)!);
     }
   }

@@ -126,7 +126,8 @@ final _icons =
     RegExp('[\uE000-\uF8FF\uFFFC]|[\u{F0000}-\u{10FFFF}]', unicode: true);
 final _day = RegExp(
     r'(lunes|martes|miércoles|jueves|viernes|sábado|domingo)( \d{1,2}(/\d{1,2}|'
-    r' de [a-z]+)?)?|\b\d{2}/\d{2}/\d{4}\b',
+    r' de [a-z]+)?)?|\b\d{2}/\d{2}/\d{4}\b|'
+    r'\b(lun|mar|mié|jue|vie|sáb|dom) \d{1,2}\b',
     caseSensitive: false);
 
 /// Una foto de la guía. Las de verdad no están en el repositorio, que es

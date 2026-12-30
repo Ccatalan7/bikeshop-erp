@@ -266,16 +266,9 @@ class _PurchaseProcessBandState extends State<PurchaseProcessBand> {
   void _centerActive() {
     if (widget.compact || !_scrollController.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final key = _stepKeys[widget.active];
-      final box = key?.currentContext?.findRenderObject() as RenderBox?;
-      if (box == null || !_scrollController.hasClients) return;
-      final viewport = _scrollController.position.viewportDimension;
-      final offset = box.localToGlobal(Offset.zero).dx;
-      final current = _scrollController.offset;
-      final target = current + offset - (viewport - box.size.width) / 2;
-      _scrollController.jumpTo(
-        target.clamp(0, _scrollController.position.maxScrollExtent),
-      );
+      final step = _stepKeys[widget.active]?.currentContext?.findRenderObject();
+      if (step == null || !_scrollController.hasClients) return;
+      _scrollController.position.ensureVisible(step, alignment: .5);
     });
   }
 
@@ -784,7 +777,7 @@ class InternalStockSurface extends StatelessWidget {
       ),
       const SizedBox(height: 3),
       Text(
-        'La bodega se consulta antes de cotizar. Existencias contadas del tenant, no historial de compras.',
+        'La bodega se consulta antes de cotizar. Son las existencias del taller, no el historial de compras.',
         style: PurchaseType.meta.copyWith(color: tokens.inkMuted),
       ),
       const SizedBox(height: 12),

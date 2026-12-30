@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/f29_declaration.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class F29Service extends ChangeNotifier {
   F29Service({SupabaseClient? supabase, TenantService? tenantService})
@@ -42,7 +43,7 @@ class F29Service extends ChangeNotifier {
           .map((json) => F29Declaration.fromJson(json))
           .toList();
     } catch (e) {
-      _error = e.toString();
+      _error = errorSentence(e);
       debugPrint('❌ Error loading F29 declarations: $e');
     } finally {
       _isLoading = false;
@@ -115,7 +116,7 @@ class F29Service extends ChangeNotifier {
       // Return the newly created F29
       return getDeclarationForPeriod(year, month);
     } catch (e) {
-      _error = e.toString();
+      _error = errorSentence(e);
       debugPrint('❌ Error generating F29: $e');
       return null;
     } finally {
@@ -217,7 +218,7 @@ class F29Service extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('❌ Error deleting F29: $e');
-      _error = e.toString();
+      _error = errorSentence(e);
       return false;
     }
   }

@@ -2492,23 +2492,29 @@ class _Header extends StatelessWidget {
               icon: const Icon(Icons.upload_file_outlined),
               label: Text(busy ? 'Leyendo…' : 'Importar cartolas'),
             );
-            final controls = phone
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      accountSelect,
-                      const SizedBox(height: 8),
-                      importButton,
-                    ],
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      accountSelect,
-                      const SizedBox(width: 8),
-                      importButton,
-                    ],
-                  );
+            final controls = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                accountSelect,
+                const SizedBox(width: 8),
+                importButton,
+              ],
+            );
+            if (phone) {
+              // El marco del teléfono ya dice qué pantalla es.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    if (back != null) ...[back!, const SizedBox(width: 8)],
+                    Expanded(child: accountSelect),
+                    ...actions,
+                  ]),
+                  const SizedBox(height: 8),
+                  importButton,
+                ],
+              );
+            }
             if (compact) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2857,7 +2863,8 @@ class _SavedSessionCard extends StatelessWidget {
     final progress = session.isComplete
         ? 'Todo conciliado$closedAlone'
         : '${session.decidedCount} aplicados$closedAlone · '
-            '${session.pendingCount} pendientes';
+            '${session.pendingCount} '
+            '${session.pendingCount == 1 ? 'pendiente' : 'pendientes'}';
     final saved = <String>[
       if (automatic) 'Automático',
       if (session.draftDecisions == 1)
@@ -2943,7 +2950,9 @@ class _ReviewToolbar extends StatelessWidget {
           if (filter == _MovementFilter.all &&
               draft.settledCount > automaticCount)
             VbStatusBadge(
-              label: '${draft.settledCount} ya conciliados',
+              label: draft.settledCount == 1
+                  ? '1 ya conciliado'
+                  : '${draft.settledCount} ya conciliados',
               tone: VbStatusTone.neutral,
             ),
           if (filter != _MovementFilter.solos &&
@@ -4884,8 +4893,13 @@ class _Footer extends StatelessWidget {
               children: [
                 Text(
                   '${draft.resolvedCount} de ${draft.openCount} movimientos resueltos · '
-                  '${draft.pendingCount} quedan pendientes'
-                  '${draft.settledCount > 0 ? ' · ${draft.settledCount} ya conciliados' : ''}',
+                  '${draft.pendingCount} '
+                  '${draft.pendingCount == 1 ? 'queda pendiente' : 'quedan pendientes'}'
+                  '${switch (draft.settledCount) {
+                    0 => '',
+                    1 => ' · 1 ya conciliado',
+                    final count => ' · $count ya conciliados',
+                  }}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

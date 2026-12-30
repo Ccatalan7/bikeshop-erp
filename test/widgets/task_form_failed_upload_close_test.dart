@@ -68,7 +68,7 @@ void main() {
           ChangeNotifierProvider<TenantService>.value(value: tenantService),
           ChangeNotifierProvider<TaskService>.value(value: taskService),
           Provider<UserManagementService>.value(
-            value: _EmptyUserManagementService(tenantService),
+            value: UserManagementService(),
           ),
         ],
         child: MaterialApp(
@@ -152,13 +152,6 @@ class _FixedTenantService extends TenantService {
 
   @override
   Future<String?> getTenantId() async => _tenantId;
-}
-
-class _EmptyUserManagementService extends UserManagementService {
-  _EmptyUserManagementService(super.tenantService);
-
-  @override
-  Future<List<Map<String, dynamic>>> getTenantUsers() async => [];
 }
 
 class _FailingAttachmentTaskService extends TaskService {

@@ -302,8 +302,13 @@ esfuerzo antes de cada envío. Desde ese día:
   cambio lo vas a publicar, ¿ya? Eh, acumúlalos un poquito y ahí los vas
   publicando»). Ese día salieron siete versiones y al taller le aparecieron
   actualizaciones «a cada rato».
-  - Se comitea en local y varios cambios salen en una versión: como guía, una
-    al día. Un `push` a `main` publica la web, así que espera a la tanda.
+  - Se comitea en local y varios cambios salen en una versión. Un `push` a
+    `main` publica la web, así que espera a la tanda.
+  - **Y gradualmente** (dueño, 2026-12-30: «te dije que fueras publicando los
+    cambios gradualmente», «no importa si es en horario de atención»). Corrige
+    «como guía, una al día»: ese día había 163 cambios juntos esperando la
+    noche por dos cosas que pedían el taller cerrado. Sale el grupo que está
+    listo; lo que falta va en la que sigue.
   - No esperan lo que le tiene parado el trabajo a alguien ni lo que el dueño
     pide ver.
 - **No hay contador** (dueño, 2026-12-12: «si no tenemos contador… toda esta

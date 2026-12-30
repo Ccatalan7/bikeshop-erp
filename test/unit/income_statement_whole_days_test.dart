@@ -61,16 +61,35 @@ void main() {
     expect(params['p_start_date'], '2026-01-01T00:00:00.000');
     expect(params['p_end_date'], '2026-12-19T00:00:00.000');
   });
+
+  // El sueldo pagado por nómina y el anotado como gasto venían en dos filas.
+  test('una cuenta que llega dos veces es una sola línea', () async {
+    Map<String, dynamic> row(num amount) => {
+          'category': 'operatingExpense',
+          'account_code': '6101-04',
+          'account_name': 'Salario de prueba',
+          'amount': amount,
+        };
+    final database = _Database()..rows = [row(100000), row(15000)];
+    final statement =
+        await FinancialReportsService(database).generateIncomeStatement(
+      startDate: DateTime(2026, 12),
+      endDate: today,
+    );
+    expect(statement.operatingExpenses.single.amount, 115000);
+    expect(statement.totalOperatingExpenses, 115000);
+  });
 }
 
 class _Database extends DatabaseService {
   final List<Map<String, dynamic>> params = [];
+  List<Map<String, dynamic>> rows = const [];
 
   @override
   Future<dynamic> rpc(String functionName,
       {Map<String, dynamic>? params}) async {
     expect(functionName, 'get_income_statement_data');
     this.params.add(params!);
-    return const <dynamic>[];
+    return rows;
   }
 }

@@ -9,6 +9,7 @@ import '../services/unsaved_work.dart';
 import '../services/web_release.dart';
 import '../services/workspace_manager.dart';
 import '../themes/vinabike_theme_roles.dart';
+import 'confirm_reload.dart';
 import 'open_dialog.dart';
 import 'vb_status_pill.dart';
 
@@ -123,26 +124,7 @@ class _WebUpdatePromptState extends State<WebUpdatePrompt>
   }
 
   Future<void> _update(String published) async {
-    if (UnsavedWork.any || hasTouchedForm()) {
-      final leave = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Hay cambios sin guardar'),
-          content: const Text('Al actualizar se pierden.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Actualizar igual'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Seguir editando'),
-            ),
-          ],
-        ),
-      );
-      if (leave != true || !mounted) return;
-    }
+    if (!await confirmReload(context, again: 'Actualizar') || !mounted) return;
     _reload(published);
   }
 

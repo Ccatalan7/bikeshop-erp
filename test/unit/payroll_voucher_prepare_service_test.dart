@@ -103,7 +103,7 @@ void main() {
         database.rpcCalls.single.functionName,
         'prepare_payroll_voucher_draft_v2',
       );
-      expect(service.error, contains('payroll_voucher_period_already_exists'));
+      expect(service.error, endsWith(': esa semana ya tiene su nómina'));
     },
   );
 

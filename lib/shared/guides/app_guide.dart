@@ -42,6 +42,13 @@ enum AppGuide {
     code: 'chats',
     folder: 'contestar-un-chat',
     label: 'Guía de chats',
+  ),
+
+  /// «Comprar y recibir»: pedir a un proveedor, y lo que se hace con su caja.
+  purchases(
+    code: 'purchases',
+    folder: 'comprar-y-recibir',
+    label: 'Guía de compras',
   );
 
   const AppGuide({
@@ -189,13 +196,20 @@ class AppGuideButton extends StatefulWidget {
     super.key,
     this.margin = EdgeInsets.zero,
     this.compact = false,
-  });
+  }) : _onBar = false;
+
+  /// En la barra del teléfono, que es oscura y tiñe sus propios íconos.
+  const AppGuideButton.onBar(this.guide, {super.key})
+      : margin = EdgeInsets.zero,
+        compact = true,
+        _onBar = true;
 
   final AppGuide guide;
   final EdgeInsets margin;
 
   /// Sólo el ícono, donde el nombre no cabe.
   final bool compact;
+  final bool _onBar;
 
   @override
   State<AppGuideButton> createState() => _AppGuideButtonState();
@@ -221,6 +235,7 @@ class _AppGuideButtonState extends State<AppGuideButton> {
               key: ValueKey('guide-${widget.guide.code}'),
               label: widget.guide.label,
               compact: widget.compact,
+              onBar: widget._onBar,
               onPressed: () => openAppGuide(context, widget.guide),
             ),
           );
@@ -298,10 +313,12 @@ class _GuideAccess extends StatelessWidget {
     required this.label,
     required this.compact,
     required this.onPressed,
+    this.onBar = false,
   });
 
   final String label;
   final bool compact;
+  final bool onBar;
   final VoidCallback onPressed;
 
   @override
@@ -310,7 +327,10 @@ class _GuideAccess extends StatelessWidget {
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
     if (compact) {
       return IconButton(
-          tooltip: label, onPressed: onPressed, color: quiet, icon: icon);
+          tooltip: label,
+          onPressed: onPressed,
+          color: onBar ? null : quiet,
+          icon: icon);
     }
     return TextButton.icon(
       onPressed: onPressed,

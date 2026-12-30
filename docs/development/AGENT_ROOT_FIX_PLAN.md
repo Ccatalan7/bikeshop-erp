@@ -62,7 +62,7 @@ reales.
 |---|---|---|
 | Medir, leer, documentar, pruebas, scripts de diagnóstico | Cualquier hora, con pocas consultas | El agente |
 | Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
-| **Publicar la app, la web o la tienda** | **Cualquier hora** (dueño, 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller, hazlo nomás») | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, **varios cambios por versión y como guía una al día** (dueño, 2026-12-28: «no hasta el más puto mínimo cambio lo vas a publicar… acumúlalos un poquito»). No espera lo que le para el trabajo a alguien |
+| **Publicar la app, la web o la tienda** | **Cualquier hora** (dueño, 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller, hazlo nomás») | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, **varios cambios por versión y gradualmente** (dueño, 2026-12-28: «no hasta el más puto mínimo cambio lo vas a publicar… acumúlalos un poquito»; 2026-12-30: «te dije que fueras publicando los cambios gradualmente», «no importa si es en horario de atención»). No espera lo que le para el trabajo a alguien |
 | **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar en la base los disparadores o comandos del guardado; relleno masivo | **Fuera del horario del taller en Chile** | **El agente, sin pedir la palabra** |
 | **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo, a cualquier hora | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
 | **Arreglo de contabilidad, plata o datos** que el agente encuentra (ventas, gastos, pagos, asientos, inventario), no destructivo | Cualquier hora si es liviano; fuera de horario si es masivo o toca el guardado | **El agente, sin preguntar** (dueño, 2026-12-06). Se prueba como dice `docs/development/AGENT_SESSIONS.md`; lo contable se corrige con reverso, no borrando |
@@ -2218,15 +2218,6 @@ lo que baja el resto: medir con los casos de
 las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
 pregunta.
 
-**R-110 · Los montos se escriben de tres maneras (2026-12-17).** «$13,000» (con
-coma, como en Estados Unidos), «$ 13.000» y «$13.000», a veces en la misma página.
-Raíz: cada archivo arma su formateador, y `NumberFormat.currency` sin idioma usa el
-de Estados Unidos; con `es_CL` la librería escribe «13.000 $». Quedan 20 sin idioma
-en 10 archivos (POS, pagos de sueldo, libro mayor, calendario y tabla de trabajos,
-revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para la app
-y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
-texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
-
 **R-112 · Un pago que pasó por el banco en varios movimientos no se puede vincular
 (2026-12-17).** Un cliente paga una venta en dos transferencias, un proveedor del
 extranjero cobra una compra en cinco cargos, un sueldo sale con su adelanto aparte. La
@@ -3366,12 +3357,6 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 El motor de compatibilidad anterior, apagado, todavía nombra unas 70. Se van con él, cuando el nuevo lo reemplace
 (Master Schema §6.6); antes no estorban. También sobra `products.specifications`, que ya no lee nadie.
 
-**R-193 · El formulario de un servicio trae documentación para programadores (2026-12-23, abierto).** Al editar un
-servicio, cuatro bloques explican la arquitectura («Mapa del backbone», «Semántica del backbone», «Tester del wizard» y
-cómo se sincroniza con el diagnóstico): unas 1.300 líneas de `product_form_page.dart` con palabras como «target
-técnico», «upstream» y «downstream», y ninguna sirve para cobrar ni para configurar. Quedan el nombre, el precio, la
-categoría, el tipo de servicio y lo que pregunta al agregarlo; lo demás se saca.
-
 **R-194 · Reglas del taller atadas al nombre de una categoría (2026-12-23, abierto).** Al querer que «Rotores» se llame
 «Discos de freno», nueve funciones de la base resultaron reconocer la pieza por el texto de su ruta («/ frenos /
 rotores», «/ punos»): el nombre corto de una línea (27 renglones), lo que pide un trabajo, su ficha, las piezas del
@@ -3434,19 +3419,179 @@ todos los demás se agregó algo por el camino.
   que el cierre de la noche lo resolviera. → Anular saca todo lo que entró y lo vendido queda debiendo, a la vista; una recepción anulada no mueve el costo; y la
   compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
   `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
-- 2026-12-30 · **R-313, abierta: un trabajo antiguo que se cobró y se deshace no se puede volver a cobrar si su factura ya no calza
-  con él** (`trg_sales_payments_00_workshop_snapshot_guard`). Pasa con los de antes del 8 de octubre y con ninguno posterior. Arreglo:
-  ofrecer ahí mismo poner la factura al día.
-- 2026-12-30 · **R-314, abierta: una transferencia web confirmada por error sólo se corrige con «Gestionar devolución»**, que supone que
-  la plata entró. Nunca ha pasado.
-- 2026-12-30 · **R-315, abierta: la primera vez, el ERP baja 8 MB en la web** (programa 5,6, motor 1,6, letras 0,7) y con 4G y un
-  teléfono lento toma unos 14 s. `main.dart.js` trae 18 MB sin diferir, y Oswald y Barlow (0,3 MB), que son del editor del sitio, las
-  baja todo el que entra.
-- 2026-12-30 · **R-316, abierta: la mayor parte de lo que se propone de AliExpress no tiene precio de hoy**, porque nunca se supo qué
-  publicación se compró: sólo la búsqueda por foto la puede encontrar.
+- 2026-12-30 · **R-333, abierta: «Hoy» es la segunda lectura que más ocupa la base** (la primera es la ficha de la tienda): 2.200 veces en
+  diez días, 1,07 s en promedio y 0,6 a 0,8 cuando está sola. Desde la 1.27.0 la abre todo el equipo. Casi todo es cálculo, repartido:
+  trabajos 155 a 190 ms (lo pedido 41, los planes 38, los chats 32), stock 180 (la posición de 203 necesidades 72, cuánto pedir 35, a
+  quién le toca 55), precios 41, cuentas 31 a 50, banco 29, conteo 29. Probado y descartado: guardar el plan de sus 149 funciones baja
+  sólo 22 % y gasta memoria en cada conexión, que es lo que falta. Lo que sigue: que el stock no rehaga la posición si nada se movió.
 
 ### Cerrado
 
+- 2026-12-30 · **R-347: entre una cartola y la siguiente nadie podía decir si llegó una transferencia.** El dueño:
+  «pensé que habías encontrado la forma de hacer esas actualizaciones sin tener que esperar la cartola», con el asistente
+  contestando que la última llegaba al 16. El banco de quien paga avisa por correo cerca de la mitad de las veces; el ERP
+  ya leía esos avisos, los mostraba en la venta, y el asistente no los miraba. `transfers_received_v1`
+  (`20261231380000`) junta cartola, avisos y lo sólo anotado, y dice de cuál sale. De paso, la regla del banco: lo que
+  entra después de las 14:00 lleva la fecha del hábil siguiente (44 de 44). **Quedan:** que el aviso anote solo el pago
+  (R-348) y que el motor de la conciliación cuente el 31 de diciembre como feriado bancario (`BankBusinessCalendar` no lo
+  trae; la ventana de un día de gracia lo tapa).
+- 2026-12-30 · **R-346: el widget del teléfono mostraba la hora de hace diez minutos.** El dueño, dos veces: «sigue
+  sin actualizarse a veces». Las 98 lecturas de un día salieron bien, y con la pantalla prendida una venta llegaba en 3
+  a 9 segundos. Lo que fallaba era lo demás: miraba solo cada 10 minutos, así que al prender el teléfono a los 8 se
+  veía lo de antes; el aviso de una venta se botaba a los 10 minutos si la pantalla estaba apagada; y mirar más seguido
+  salía caro, porque cada vez rehacía los 12 meses (140 ms, 7.300 páginas). → El teléfono pregunta con la marca de lo
+  que ya muestra y, si no se movió plata, la respuesta es la hora: 1,9 ms y 104 páginas (`20261231370000`). Con eso mira
+  apenas se prende la pantalla y cada minuto con ella prendida, y nunca con ella apagada; el aviso espera un día; sin
+  conexión lo dice. De paso: un anticipo a un proveedor tampoco avisaba. **La lección:** una hora escrita en la pantalla
+  se compara con la del reloj. Si las cifras están al día y la hora no, para quien mira están viejas.
+- 2026-12-30 · **R-345: los reportes contables pedían correr un archivo de la base, y las pantallas hablaban como
+  programador.** «Reportes financieros» mostraba un aviso para instalar funciones que están instaladas hace un año, con
+  un «Cerrar» que no cerraba, y tarjetas «Próximamente». El estado de resultados y el balance se salían de la pantalla,
+  ofrecían exportar algo que no existe, ponían «$ 0» en cada título y contaban una cuenta dos veces si llegaba en dos
+  filas (el mismo sueldo, repetido). → Cuatro filas que abren algo, y los dos reportes con una barra compartida
+  (`report_bar.dart`, `report_row.dart`). En el teléfono, cinco franjas de botones que se montaban o se cortaban
+  (Planificación, Licencias, Estados, Elementos, Categorías) comparten `PageTools`; un título largo usa dos líneas antes
+  que cortarse. Las cifras con decimales van con coma por un solo dueño (`figures.dart`; había 40 escritas a mano: «34.0
+  horas», «1.0 x»), un pago sin hora ya no dice «00:00» (`day_or_moment.dart`) y ninguna pantalla dice «auditable»,
+  «trazabilidad», «idempotente» ni «tenant» (`chilean_words_contract_test.dart`). «Contratos», que era una página vacía,
+  salió del menú. **Queda:** 75 pagos a proveedores de antes de noviembre se guardaron a medianoche UTC, que en Chile es
+  la noche anterior. Se muestran con su día, pero su asiento quedó con un día menos; ninguno cambia de mes.
+- 2026-12-30 · **R-343: cuando algo fallaba, la pantalla mostraba el error del programa.** «No se pudo guardar: PostgrestException(message: Not
+  authorized for this tenant, code: 42501, details: …)», en unos 500 lugares, tienda incluida. Cada pantalla pegaba la excepción, y la base contesta
+  en inglés o en clave en tres de cada cuatro de sus 3.200 rechazos. → Un solo dueño, `errorWords` (`lib/shared/utils/error_words.dart`): el motivo
+  tal cual si viene en castellano; si no, lo que significa su código («esta cuenta no tiene permiso», «ya hay uno igual», «la base está ocupada»). Una
+  función que explica el motivo se escucha, y una excepción envuelta en otra se abre. `errors_are_worded_contract_test.dart` no deja pegar otra. El
+  texto técnico queda en la consola y en los registros de la base. **Lección:** un `raise exception` que una persona puede provocar se escribe en
+  castellano, porque llega así a la pantalla.
+- 2026-12-30 · **R-344: textos de quien programa que el taller veía todos los días.** En una venta nueva, cada línea traía un selector de bicicleta
+  apagado que decía «DEBUG: Init state»; en la configuración de WhatsApp, «Outbounds 30d» y «Failed 30d»; «Calcular rayos» estaba entera en inglés y
+  se caía con 20 rayos. → El selector sale sólo si el trabajo tiene bicis; «Calcular rayos» se rehízo (`spoke_length.dart`, el largo aparece a medida
+  que se escribe). Se borraron cuatro pantallas de armado de ruedas a las que ningún menú llevaba, con sus tablas en cero, y los programas que las
+  llenaban con datos de ejemplo: 7.000 líneas.
+- 2026-12-30 · **R-342: «Ventas por artículo» sumaba lo escrito a mano en una sola fila.** Una línea sin producto se guarda de dos formas, sin dato y con
+  un texto vacío; con el vacío tomado por un producto, 142 líneas de más de cien cosas distintas salían como un adaptador con 152 vendidos y
+  $1.488.000. «Ventas por cliente» juntaba igual a quienes compraron sin ficha. → Se juntan por el nombre escrito, sin tildes ni mayúsculas
+  (`sold_items.dart`), la fila y su detalle con la misma llave, y el cliente abre su ficha. De la misma vuelta por el teléfono: el texto bajo un campo
+  se cortaba en la primera línea (el tema no decía cuántas) y la línea bajo el título cortaba un dato por la mitad; ahora suelta el último entero.
+- 2026-12-30 · **R-336: el papel del cliente traía la pregunta del taller** (`20261231361000`). Lo que se contesta en «Configurar» se escribía en la
+  línea con el texto de la pregunta, y de la línea pasa al presupuesto y a la factura: «¿Que desviadores?: Trasero, Delantero · ¿Revisar derailleur?: No ·
+  Pinones traseros: 9 piñones». De septiembre a diciembre, 36 de 409 facturas salieron así. → Un solo dueño dice cómo se lee cada respuesta
+  (`service_answer_copy.dart`): como un dato y en palabras de acá («Desviadores: delantero y trasero · Piñones: 9 · Cambio de funda: sí»), sin lo que
+  se contestó «no» y con la respuesta entera guardada aparte. Las preguntas también se corrigieron en la base («Familia pedalier / BB» es «Tipo de
+  motor»). **Lección:** un texto que nace para preguntarle al taller no sirve para contarle al cliente; si va a un papel, se escribe para quien lo lee.
+- 2026-12-30 · **R-341: quien se iba sin marcar quedaba adentro toda la noche** (`20261231350000`, apagado con `forgotten_exit_mode`). A la mañana siguiente el
+  reloj le ofrecía «salida» con la hora de ahora: para entrar había que cerrar una jornada de 24 horas, y alguien la corregía después a mano. → Al marcar
+  la entrada se abre «Salida de ayer» con la hora que suele marcar ese día o la de cierre, y las dos quedan de una vez. Sin la hora, entra igual y la de
+  ayer queda por revisar, sin sumar horas. La hora puesta después dice quién la puso. Contrato: `quien-usa-el-computador.md`. De paso, «Asistencias»:
+  «Día» salía siempre vacía, «Mes» sin su último día, y el detalle guardaba la hora del equipo y no la del taller. **Cerrarlo un mes después de
+  encenderlo:** ninguna salida corregida a mano al otro día.
+- 2026-12-30 · **R-340: el Inicio esperaba dos veces a saber quién entra.** Para mostrar sus gráficos hacía cinco viajes a la base, uno detrás de otro: la
+  cuenta, lo que puede hacer, su perfil por segunda vez, el nombre del taller y los gráficos. El perfil se leía dos veces porque la misma cuenta avisa
+  de nuevo cuando llega lo que puede hacer, y ese aviso partía la lectura desde cero y botaba la primera respuesta. → El segundo aviso usa la lectura en
+  curso (`CurrentUserProfileService`), y el nombre del taller y los permisos se piden junto con lo otro. Quedan tres viajes: con la página ya guardada,
+  de 6,3 a 5,0 s con 4G lento y de 4,2 a 3,5 s con 4G; vale igual en el Mac y Android. `home_queues_v1` se sigue pidiendo dos o tres veces porque el
+  canal en vivo relee al entrar, pero ya no bota la respuesta que venía (`AnswerOrder`). **Lección:** los viajes en fila no se ven en los megas ni en
+  el tiempo de la base; se ven en una línea de tiempo (`web_first_load.cjs --lecturas`).
+- 2026-12-30 · **R-339: lo que se abre al lado de un botón se abría corrido.** El ERP se ve al 80 % por omisión desde diciembre de 2025, y nueve lugares sumaban un
+  origen en medidas de la ventana (`localToGlobal` sin `ancestor`) con un tamaño en las de adentro. El filtro «Estado» de Trabajos se abría encima del
+  menú lateral y con 7 de sus 15 estados; también los menús de las tareas, la vista previa de una foto, los favoritos del navegador y la ventanita de
+  una celda. → `rectInLayer` (`lib/shared/utils/layer_rect.dart`) dice dónde está algo en la capa donde se abre lo otro, y una prueba no deja medir sin
+  decir en cuál (`layer_rect_test.dart`). Una captura al 100 % no lo muestra: se mira en la app como la usa el taller.
+- 2026-12-30 · **R-110: los montos se escribían de cinco maneras** (`20261231362000`). «$13,000» (con coma, como en Estados Unidos) en la caja, los
+  sueldos y todos los avisos de pago al teléfono; «$13000» en el carro y el detalle de un trabajo; «13.000 $» y «13.000,00 $» en los reportes, el F29 y
+  las facturas mandadas por WhatsApp. Raíz: cada archivo armaba su formateador; sin idioma, la librería usa el de Estados Unidos, con `es_CL` pone el
+  signo al final, y en la base `to_char(…, 'G')` toma el idioma de la base. → Un solo dueño: `ChileanUtils` (y `VbMoneyText.formatClp` donde el signo va
+  pegado). 41 archivos y cinco funciones. `money_has_one_writer_contract_test.dart` no deja nacer otro. **Queda:** las pantallas viejas escriben
+  «$ 13.000» y las nuevas «$13.000»; se igualan cuando cada una se rehaga.
+- 2026-12-30 · **R-338: la entrada se escribe al cerrar, y «Hoy» creía que no había nadie.** A las 12:30 no había ninguna marca en 21 de 76 días, y a
+  las 16:30 en 14 de 62. El primer día de «Qué cabe hoy» había dos bicis por terminar y no le salía a nadie. → Mientras no marque nadie, cuenta quien
+  tiene su turno a esa hora (`TodayTeam.countsOn`), y su cara dice «sin marcar» en vez de la hora a la que tenía que llegar. Falta lo de raíz, que la
+  entrada se marque al llegar: lo trae el cambio de turno (`ShopMarkEntry`, arriba de «Hoy»), apagado con `shift_session_mode`.
+- 2026-12-30 · **R-337: la lista para agregar un producto cortaba los precios.** Medía 980 siempre: en un teléfono el precio y el stock quedaban
+  fuera de la pantalla, y con el ERP al 80 % se pasaba 36 por la derecha porque tomaba el lugar del campo en medidas de la ventana y su ancho en las
+  de la capa (`WindowZoomScope`). El lugar se calcula con `localToGlobal(…, ancestor: capa)`, cabe siempre, y bajo 640 cada fila va con foto, nombre,
+  precio y stock. También cuenta el teclado: antes podía abrirse detrás. Es la misma en trabajos, facturas, compras y la revisión rápida
+  (`product_autocomplete_field.dart`; tres pruebas, una con la capa a otra escala). De la misma revisión salieron unos 90 textos que hablaban de
+  «usted» o sin tilde («Miercoles», «Por favor ingrese un monto válido»): `chilean_words_contract_test.dart` ya no los deja volver.
+- 2026-12-30 · **R-193: el formulario de un servicio explicaba la arquitectura del programa.** Dos pestañas y tres tarjetas con «Mapa del backbone»,
+  «Tester del wizard» y «Verdad upstream que debe vivir en la bici/perfil»: 2.700 líneas de `product_form_page.dart`, el 20 % del archivo. → Quedan
+  el nombre, la categoría, qué pregunta al agregarlo (con sus preguntas a la vista), el código, el precio, qué incluye, la foto y la tienda. De paso:
+  **guardar un servicio antes de que cargara lo que pregunta lo dejaba sin preguntas, en silencio**; ahora, si no se sabe, no se toca. Y cada producto
+  que se abría leía los perfiles de los servicios sin usarlos. Una prueba busca esas palabras y las tildes que faltan en todo lo que se lee
+  (`chilean_words_contract_test.dart`); al partir encontró 90 textos.
+- 2026-12-30 · **R-315: el ERP web hacía esperar por lo que nadie había pedido.** Dos causas. (1) El logo de carga lo quitaba un plazo fijo de
+  4 segundos, con la pantalla ya dibujada debajo, en cada apertura y desde diciembre de 2025. (2) Para ver «Entrar» bajaba el ERP entero: la
+  tienda y su editor, los chats, los formularios de compra, la contabilidad y los sueldos venían en el programa principal o en un solo pedazo. →
+  El logo se va con la primera pantalla. El programa va en pedazos por área (`ProgramPart`, `AppRouter`), los paneles y el buscador en el suyo
+  (`toolbar_panels.dart`), y lo que cada equipo usa baja solo después. Medido en el Inicio con sesión, antes → ahora:
+
+  | | 4G lento | 4G |
+  |---|---|---|
+  | Primera vez | 52,6 → 29,2 s (8,3 → 4,3 MB) | 13,6 → 7,1 s |
+  | Después de publicar otra versión | 37,4 → 15,8 s (5,8 → 2,3 MB) | 11,2 → 5,4 s |
+  | Segunda vez | 8,3 → 3,9 s | 7,8 → 3,4 s |
+
+  De paso: un pedazo de la versión anterior se quedaba una hora en el navegador (faltaba la regla de `firebase.json` que la tienda sí tiene), la
+  tabla horaria del mundo entero venía en el arranque para saber la hora de Chile, y `/mail` no preguntaba por el permiso como las demás áreas.
+  Lo cuidan `erp_web_program_parts_test.dart` (dice por qué import volvió a entrar algo) y la compuerta, que ahora abre la página compilada.
+  **Lección:** un plazo fijo no se ve en los megas; salió de comparar el primer cuadro con el momento en que se ve.
+- 2026-12-30 · **R-335: una función que escribe pasaba por lectura por cómo se llama.** «Contar» en un pedido web corrige el stock, y su nombre
+  parte con `count_`: esperaba turno detrás de las lecturas al abrir (`ReadLanes`) y, si se cortaba la respuesta, la app lo mandaba de nuevo
+  sola; el segundo envío decía «El stock cambió» por el conteo que sí había quedado. → `_writesDespiteReadName`, y una prueba que lista las 29
+  funciones que pasan por lectura sólo por su nombre y falla si aparece otra sin revisar. **Lección:** la app decide por el nombre, así que una
+  función que escribe no parte con `get`, `list` ni `count`.
+- 2026-12-30 · **R-313: un trabajo antiguo que se cobró y se deshacía no se podía volver a cobrar** (`20261231320000`). Para recibir un pago, la base exigía que la
+  factura y su trabajo dijeran lo mismo hasta en el lado de la bici, y con la factura confirmada nada la pone al día: el aviso «guarda o recarga el trabajo» mandaba a
+  hacer algo que no arregla. Medido: 197 de los 629 trabajos con la factura pagada, de noviembre de 2025 a julio de 2026; 195 cobran lo mismo peso a peso. → Con la
+  factura confirmada tiene que calzar cuánto se cobra. Si no suman lo mismo (2 trabajos), el cobro muestra las dos cifras y se elige ahí: la de la factura, o ponerla
+  al día y cobrar la del trabajo. Al ensayarlo salió algo peor: **cada cobro volvía a escribir la venta con el costo de hoy**, y 535 de 1.188 ventas habrían quedado con
+  otro costo en un mes ya pasado; ahora sólo se toca si cambia su IVA o su estado, y si no se movió stock conserva el costo que tenía. Ensayado deshaciendo y
+  cobrando los 197: nada cambia y los cuadres quedan iguales. Se vuelve atrás sin publicar con `company_settings.job_charge_exact` = `on`.
+- 2026-12-30 · **R-314: una transferencia web confirmada por error sólo se podía devolver** (`20261231321000`), como si la plata hubiera entrado. → «La transferencia no
+  llegó», en el menú del pedido: vuelve a esperar su pago, el pago queda anulado, el producto regresa y se aparta un día, y no hay asiento de devolución. Ya
+  entregado, la venta queda por cobrar y el pedido lo dice. Había dos fallas debajo: la llave del pago era fija por pedido, así que confirmarla otra vez chocaba, y lo
+  que la venta web tenía afuera se contaba sin restar lo que volvió. Y un pedido que quedó sin venta porque faltó stock no ofrecía «Confirmar pago»: ahora sí. Nunca
+  ha pasado con un pedido real; ensayado con WEB-26-00027 sin guardar, los libros, los saldos y el stock quedan idénticos a antes.
+- 2026-12-30 · **R-316: casi todo lo de AliExpress se pedía sin precio de hoy** (`20261231238000`, `20261231239000`,
+  `aliexpress-search` v5, `aliexpress_finds_count`). De 15 cosas por pedir, 10 no tenían publicación conocida. La búsqueda por foto miraba seis por noche,
+  primero las más caras, y las que no tienen una de siempre volvían a la fila cada día: a cuatro no les tocó nunca. La que no tiene
+  foto no se buscaba, y las cinco ya encontradas no contaban en el total. → Primero lo que nunca se buscó, vuelta tras vuelta hasta
+  vaciar la lista (17 cosas en dos minutos); por texto si no hay foto; lo seguro cuenta como «Por confirmar» y lo dudoso va aparte, con
+  lo que falta saber. Quedaron 9 seguras y 1 en duda: las 9 salen hoy 45 % más que el costo de su ficha, y el pedido entero, 15 % más.
+  Una persona confirma o descarta en «Comparar»; hasta entonces no cambia qué se pide ni cuánto. La búsqueda tiene su tope, US$0,50 al
+  día, y se salta si quedan menos de US$5 del mes. **Falta**: que las otras funciones que llaman a Claude escriban
+  `ai_usage_events.task`; hoy el registro no dice cuál gastó.
+- 2026-12-30 · **R-334: dos personas con la misma bici abierta, y la segunda perdía lo suyo.** El 29-dic a las 17:37 un teléfono
+  guardó una bici con sus fotos y, tres segundos después, el computador guardó la misma ficha: el servidor la rechazó, el
+  formulario quedó bloqueado y «Recargar» botaba lo escrito. Con «Seguir en el celular» pasa de por sí, porque la ficha queda abierta en los
+  dos lados. → se lee lo que guardó la otra persona, se junta dato por dato y se guarda (`bike_edits_join.dart`); si los dos cambiaron lo mismo
+  distinto, queda lo de ahora y el aviso dice cuál no. **Lección:** para saber qué cambió alguien se comparan dos «antes», el del servidor y
+  el del formulario recién abierto, porque el formulario sugiere y ordena solo y eso no es un cambio de nadie. La revisión encontró
+  siete casos más: «no cambió» no es lo mismo que «no dijo nada» (confirmar un dato igual es decirlo), una marca escrita sin catálogo es la misma que
+  la enlazada, y lo que rellenó la ficha de un modelo se va con ese modelo.
+- 2026-12-30 · **R-332: un método de pago no se podía cambiar, y nadie lo sabía.** Editar, agregar, activar o desactivar uno daba siempre un
+  error, que además tapaba la lista. La app mandaba `TaxTreatment.name` («noTax») donde la base espera «no_tax», y al agregar mandaba un id
+  vacío. → `toValue()`; el id y las fechas los pone la base; uno desactivado queda a la vista para volver a activarlo. Revisados los otros
+  202 lugares que escriben el nombre de un `enum`: era el único. **Lección:** con un valor de dos palabras, el nombre de la app y el de la
+  base casi nunca coinciden; y una pantalla de configuración que falla no la reporta nadie.
+- 2026-12-30 · **R-331: abrir el ERP le pedía a la base unas 25 cosas en el mismo segundo.** «Hoy» le falló a Vicente a las 14:30 y a las 16:55
+  del 29-dic: pasó de ocho segundos, cuando sola toma menos de uno. En esos instantes todo lo que la app pedía al abrir tardaba entre 3 y 8
+  s. Cada lectura que sale mientras las otras esperan abre una conexión nueva, que parte cargando todo de cero en una base con poca
+  memoria. Medido desde la app con los mismos 18 pedidos: todos juntos, 1,6 a 2,2 s y «Hoy» al final; de a seis, 2,1 s y «Hoy» a los 1,2;
+  de a tres, 3,2 s. → `ReadLanes`: las lecturas de la base salen de a seis, en orden; lo que se guarda, las funciones y los archivos no
+  esperan, y una colgada deja pasar a las demás a los cuatro segundos. Y las garantías de la lista de trabajos, que eran ocho pedidos de
+  100 ids, son uno por taller. **Lección:** `origin_time` alto en veinte pedidos a la vez es una ráfaga, no veinte consultas lentas.
+- 2026-12-30 · **R-330: a quien no administra, el chat no le decía quién es del equipo** (`20261231228000`). Los nombres salían de
+  `get_tenant_users`, que es de administración: el iPhone del mecánico recibió 13 rechazos en seis minutos, uno por lectura de la bandeja.
+  Un chat interno decía «Usuario Desconocido», y en uno de la página lo que contestaba un compañero caía del lado del cliente. → El chat
+  lee `staff_names_v1`: cuenta y nombre, de cualquiera que trabaje o haya trabajado aquí, sin correo ni permisos. Le habría pasado igual a
+  quien entre en enero. **Lección:** una lista de administración no sirve para poner nombres; con la cuenta del dueño nunca falla.
+- 2026-12-30 · **R-329: al vender, buscar un producto escondía lo que había en el taller.** La venta rápida mostraba los primeros 20 por
+  abecedario. Con las palabras de todos los días: «cámara» encuentra 148 y mostraba 7 de las 26 con stock; «asiento», 3 de 16;
+  «pastillas», 7 de 19; «neumático», 1 de 9. Y «cámara 29» partía con una aro 20 que tiene un 29 en su código de barras. →
+  `InventoryService.searchProducts` ordena una vez para todos (venta rápida, caja, trabajo, compras): primero lo que lo dice en su nombre
+  (`RowSearch.strengthIn`), de eso lo que hay, y después por abecedario; la venta rápida ya no corta, y «cámaras» encuentra lo mismo que
+  «cámara». **Lección:** una lista cortada se ordena por lo que se busca, no por el nombre; el corte escondía justo lo vendible.
 - 2026-12-30 · **R-312: dos migraciones entraron a producción al revés de su número, y la suite de la base no podía partir.**
   `20261231044000` usa una función que nace en `20261231160000`: cada una venía de otra copia de trabajo. Producción estaba bien, pero una
   copia que las aplica en orden se caía antes de la primera prueba. → La copia se rehízo desde la estructura de hoy y la suite corrió

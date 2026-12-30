@@ -38,6 +38,8 @@ import '../widgets/sales_invoice_list_view.dart';
 import '../widgets/sales_invoice_panel.dart';
 import '../widgets/undo_sales_payment.dart';
 import 'invoice_payment_page.dart' show InvoiceChargeLayout;
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
 
@@ -2613,7 +2615,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al generar PDF: $e'),
+              content: Text('Error al generar PDF: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -2673,7 +2675,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al imprimir: $e'),
+              content: Text('Error al imprimir: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -2947,7 +2949,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                       subtitle: item.description,
                       scale: scale,
                     ),
-                    _buildTableCell(item.quantity.toStringAsFixed(2),
+                    _buildTableCell(figure(item.quantity, decimals: 2),
                         scale: scale),
                     _buildTableCell(ChileanUtils.formatCurrency(item.unitPrice),
                         scale: scale),
@@ -3064,15 +3066,13 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     switch (invoice.status) {
       case InvoiceStatus.draft:
         nextActionLabel = 'Marcar como enviada';
-        subLabel =
-            'Mueva la factura al estado "Enviada" para indicar que fue entregada al cliente.';
+        subLabel = 'Cuando ya se le entregó al cliente.';
         onActionPressed = () => _markAsSent(invoice);
         break;
 
       case InvoiceStatus.sent:
         nextActionLabel = 'Confirmar';
-        subLabel =
-            'Confirme la factura para contabilizarla y deducir el stock del inventario.';
+        subLabel = 'Se contabiliza y se descuenta el stock.';
         onActionPressed = () => _markAsConfirmed(invoice);
         secondaryActions = [
           OutlinedButton.icon(
@@ -3090,7 +3090,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         if (effectiveBalance > 0) {
           nextActionLabel = 'Registrar pago';
           subLabel =
-              'Factura pendiente de pago. Saldo: ${ChileanUtils.formatCurrency(effectiveBalance)}.';
+              'Falta el pago. Saldo: ${ChileanUtils.formatCurrency(effectiveBalance)}.';
           onActionPressed = () => _openPaymentForm(invoice);
         } else {
           subLabel = 'Factura confirmada y contabilizada.';
@@ -3126,7 +3126,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         break;
 
       case InvoiceStatus.paid:
-        subLabel = 'Esta factura ha sido pagada en su totalidad.';
+        subLabel = 'Pagada completa.';
         secondaryActions.add(
           OutlinedButton.icon(
             onPressed: () => _undoLastPayment(invoice),
@@ -3144,12 +3144,12 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       case InvoiceStatus.overdue:
         nextActionLabel = 'Registrar pago';
         subLabel =
-            'Factura VENCIDA. Saldo: ${ChileanUtils.formatCurrency(effectiveBalance)}.';
+            'Vencida. Saldo: ${ChileanUtils.formatCurrency(effectiveBalance)}.';
         onActionPressed = () => _openPaymentForm(invoice);
         break;
 
       case InvoiceStatus.cancelled:
-        subLabel = 'Esta factura ha sido ANULADA.';
+        subLabel = 'Anulada.';
         break;
     }
 
@@ -3254,7 +3254,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-            content: Text('No se pudo actualizar el estado: $e'),
+            content: Text('No se pudo actualizar el estado: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
     }
@@ -3292,7 +3292,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-            content: Text('No se pudo confirmar la factura: $e'),
+            content: Text('No se pudo confirmar la factura: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
     }
@@ -3343,7 +3343,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-            content: Text('No se pudo revertir: $e'),
+            content: Text('No se pudo revertir: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
     }
@@ -3394,7 +3394,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-            content: Text('No se pudo revertir: $e'),
+            content: Text('No se pudo revertir: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
     }

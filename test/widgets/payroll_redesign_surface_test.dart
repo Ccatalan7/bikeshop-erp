@@ -2702,7 +2702,7 @@ void main() {
 
     expect(find.text('Movimiento histórico inactivo'), findsOneWidget);
     expect(
-      find.textContaining('ya no está disponible como trabajador activo'),
+      find.textContaining('Ya no trabaja aquí'),
       findsOneWidget,
     );
     // La etiqueta visible es la de 5h y no repite el nombre; quien la nombra
@@ -2820,7 +2820,7 @@ void main() {
     expect(find.text('Movimiento de ficha ausente'), findsOneWidget);
     expect(find.text('Persona sin ficha'), findsWidgets);
     expect(
-      find.textContaining('ya no está disponible como trabajador activo'),
+      find.textContaining('Ya no trabaja aquí'),
       findsOneWidget,
     );
     expect(
@@ -2926,7 +2926,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('motivo y respaldo auditables'),
+      find.textContaining('Falta actualizar el ERP para registrar anticipos'),
       findsOneWidget,
     );
     expect(find.byType(PayrollAdvanceEntry), findsNothing);
@@ -3701,7 +3701,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(requests.last, 'employee-old:first');
       expect(find.text('APLICADO'), findsWidgets);
-      expect(find.textContaining('ya no está disponible'), findsOneWidget);
+      expect(find.textContaining('Ya no trabaja aquí'), findsOneWidget);
     });
 
     testWidgets(

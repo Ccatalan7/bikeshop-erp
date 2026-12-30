@@ -41,9 +41,9 @@ void main() {
       contains("state.uri.queryParameters['openRequest']"),
     );
     expect(router, contains("path: '/sales/payments/:id',"));
-    expect(router, contains('erp.PaymentDetailPage(paymentId: id)'));
+    expect(router, contains('sales.PaymentDetailPage(paymentId: id)'));
     expect(router, contains("path: '/sales/payments/:id/edit',"));
-    expect(router, contains('erp.PaymentEditPage(paymentId: id)'));
+    expect(router, contains('sales.PaymentEditPage(paymentId: id)'));
   });
 
   test(

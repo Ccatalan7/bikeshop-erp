@@ -12,6 +12,7 @@ import '../services/website_service.dart';
 import '../theme/website_resolved_theme.dart';
 import '../theme/website_theme_builder.dart';
 import 'catalog_web_models.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// The store's own theme (colors and fonts saved in the editor), so a
 /// preview looks like vinabike.cl and not like the ERP.
@@ -353,5 +354,5 @@ String catalogErrorMessage(Object error) {
   if (text.contains('No se puede desactivar el control de inventario')) {
     return 'Tiene stock: primero hay que pasar ese stock a gasto. Ábrelo en su ficha.';
   }
-  return 'No se pudo guardar: $text';
+  return 'No se pudo guardar: ${errorWords(error)}';
 }

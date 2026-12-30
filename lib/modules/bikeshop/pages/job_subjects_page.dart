@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/page_tools.dart';
+import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bikeshop_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Management page for the per-tenant Job Subjects catalog.
 /// Subjects are used for non-bike jobs (item_service, warranty, quotation).
@@ -20,6 +23,7 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
   bool _isLoading = true;
   String? _error;
   String _searchTerm = '';
+  final _searchController = TextEditingController();
 
   // Predefined categories (user can type a custom one)
   static const List<String> _defaultCategories = [
@@ -61,6 +65,12 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
     _loadSubjects();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSubjects() async {
     setState(() {
       _isLoading = true;
@@ -78,7 +88,7 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = errorSentence(e);
           _isLoading = false;
         });
       }
@@ -142,7 +152,7 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Error: $e'),
+                  content: Text('No se pudo: ${errorWords(e)}'),
                   backgroundColor: Colors.red,
                 ),
               );
@@ -163,7 +173,9 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -205,7 +217,9 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -214,7 +228,7 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: 'Catálogo de Elementos',
+      title: 'Catálogo de elementos',
       child: _isLoading
           ? const Center(child: BrandedLoading())
           : _error != null
@@ -248,66 +262,25 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
 
     return Column(
       children: [
-        // ── Toolbar ─────────────────────────────────────────
-        Container(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            border: Border(
-              bottom: BorderSide(color: theme.dividerColor),
+        PageTools(
+          search: VbSearchField(
+            controller: _searchController,
+            hint: 'Rueda, horquilla, garantía…',
+            semanticLabel: 'Buscar elementos',
+            height: VbSearchField.touchHeight,
+            onChanged: (value) => setState(() => _searchTerm = value),
+            onClear: () => setState(() {
+              _searchController.clear();
+              _searchTerm = '';
+            }),
+          ),
+          tools: [
+            FilledButton.icon(
+              onPressed: () => _showAddEditDialog(),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Nuevo elemento'),
             ),
-          ),
-          child: Row(
-            children: [
-              // Title + description
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Catálogo de Elementos',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Elementos utilizados en trabajos sin bicicleta (componentes, garantías, presupuestos)',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              // Search
-              SizedBox(
-                width: 240,
-                height: 40,
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Buscar elementos...',
-                    prefixIcon: const Icon(Icons.search, size: 18),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    filled: true,
-                    fillColor: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.4),
-                  ),
-                  onChanged: (v) => setState(() => _searchTerm = v),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Add button
-              FilledButton.icon(
-                onPressed: () => _showAddEditDialog(),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Agregar Elemento'),
-              ),
-            ],
-          ),
+          ],
         ),
 
         // ── Body ─────────────────────────────────────────────
@@ -329,13 +302,6 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
                     ),
                   ),
                   if (_searchTerm.isEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Agrega elementos para comenzar',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
                     const SizedBox(height: 24),
                     FilledButton.icon(
                       onPressed: () => _showAddEditDialog(),
@@ -581,7 +547,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               children: [
                 // Title
                 Text(
-                  isEdit ? 'Editar Elemento' : 'Nuevo Elemento',
+                  isEdit ? 'Editar elemento' : 'Nuevo elemento',
                   style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 20),

@@ -15,6 +15,7 @@ import '../models/payroll_voucher.dart';
 import 'payroll_format.dart';
 import 'payroll_money_bar.dart';
 import 'payroll_payment_sheet.dart' show ClpAmountInputFormatter;
+import '../../../shared/utils/figures.dart';
 
 /// El comprobante original tal como lo eligió el operador: **bytes en
 /// memoria**, sin subir.
@@ -1072,7 +1073,7 @@ class _ReceiptRow extends StatelessWidget {
                       // El peso es la única prueba en pantalla de que el
                       // archivo se leyó de verdad y no quedó en el nombre.
                       Text(
-                        _weightLabel(current.bytes.length),
+                        fileSize(current.bytes.length),
                         style: visual.monoS.copyWith(fontSize: 9.5),
                       ),
                     ],
@@ -1104,11 +1105,5 @@ class _ReceiptRow extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  static String _weightLabel(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }

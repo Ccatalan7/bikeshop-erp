@@ -196,6 +196,16 @@ class MessagingService {
   /// Get current user ID
   String? get currentUserId => _client.auth.currentUser?.id;
 
+  /// Quiénes son o fueron del taller, por su cuenta: la lee cualquiera del
+  /// equipo, y a un cliente le contesta vacío (`staff_names_v1`).
+  Future<Map<String, String>> staffNames() async {
+    final answer = await _client.rpc('staff_names_v1');
+    return {
+      if (answer is Map)
+        for (final MapEntry(:key, :value) in answer.entries) '$key': '$value',
+    };
+  }
+
   /// A write by id is scoped to the session's tenant explicitly, not only by
   /// row-level security.
   Future<String> _requireTenantId() async {

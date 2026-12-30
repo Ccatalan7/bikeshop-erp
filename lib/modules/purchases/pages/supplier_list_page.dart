@@ -874,7 +874,7 @@ class _SupplierSearch extends StatelessWidget {
             if (textController.text.trim().isNotEmpty) onShowAll?.call();
           },
           decoration: InputDecoration(
-            hintText: 'Buscar proveedor por nombre, marca, alias o RUT',
+            hintText: 'Nombre, marca o RUT',
             prefixIcon: const Icon(Icons.search, size: 17),
             suffixIcon: resultCount == null
                 ? null

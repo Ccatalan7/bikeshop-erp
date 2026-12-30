@@ -10,11 +10,13 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/day_or_moment.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_detail_view.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PaymentsPage extends StatefulWidget {
   const PaymentsPage({
@@ -172,7 +174,8 @@ class _PaymentsPageState extends State<PaymentsPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadError = 'No se pudo cargar el registro de pagos: $error';
+        _loadError =
+            'No se pudo cargar el registro de pagos: ${errorWords(error)}';
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -378,7 +381,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
       row.payment.netAmount.toStringAsFixed(0),
       row.payment.ivaAmount.toStringAsFixed(0),
       ChileanUtils.formatDate(row.payment.date),
-      ChileanUtils.formatDateTime(row.payment.date),
+      dayOrMoment(row.payment.date),
     ]);
   }
 
@@ -910,9 +913,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          ChileanUtils.formatDateTime(
-                            row.payment.date.toLocal(),
-                          ),
+                          dayOrMoment(row.payment.date),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -1873,7 +1874,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
         break;
       case 'date':
         child = Text(
-          ChileanUtils.formatDateTime(row.payment.date.toLocal()),
+          dayOrMoment(row.payment.date),
           overflow: TextOverflow.ellipsis,
           style: textStyle,
         );
@@ -1968,7 +1969,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   String? _cellTooltip(_PaymentRow row, String columnId) {
     return switch (columnId) {
       'code' => row.code,
-      'date' => ChileanUtils.formatDateTime(row.payment.date.toLocal()),
+      'date' => dayOrMoment(row.payment.date),
       'customer' => [
           row.customerName,
           if (row.invoice?.customerRut?.trim().isNotEmpty == true)
@@ -2130,7 +2131,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${row.paymentMethodName} · ${ChileanUtils.formatDateTime(row.payment.date.toLocal())}',
+                      '${row.paymentMethodName} · ${dayOrMoment(row.payment.date)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(

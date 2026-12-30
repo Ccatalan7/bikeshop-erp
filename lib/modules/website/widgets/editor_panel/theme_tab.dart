@@ -468,7 +468,7 @@ class _LogoUploaderState extends State<_LogoUploader> {
         setState(() => _isUploading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo subir: $e'),
+            content: Text('No se pudo subir: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );

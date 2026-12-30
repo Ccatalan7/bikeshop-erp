@@ -24,6 +24,7 @@ import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
 import '../services/agent_today_sheet.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Lo que hace cada botón de «Hoy». No hay ningún camino nuevo: un paso del
 /// trabajo corre igual que en la tabla, un chat se abre en la barra, una tarea
@@ -290,7 +291,7 @@ AgentTodayOutcome _outcome(
               } catch (error) {
                 debugPrint('[AgentToday] undo failed: $error');
                 return error is JobStatusUndoExpired
-                    ? '$error'
+                    ? errorSentence(error)
                     : 'No se pudo deshacer';
               }
               // La fila ya está de vuelta cuando se deja de decir.

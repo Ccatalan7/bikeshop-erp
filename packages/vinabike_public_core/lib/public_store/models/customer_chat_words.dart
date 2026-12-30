@@ -2,6 +2,7 @@
 // reads a conversation. Flutter's `CustomerChatHubPage` and
 // `CustomerChatView` and the HTML store's chat use these, so a word or a
 // rule changes in one place (2026-10-08).
+import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
 
 // ================================================================ the list
 
@@ -184,7 +185,7 @@ class CustomerChatActionCard {
       'pay_now' => (
         'Pago solicitado',
         amount is num
-            ? 'Monto: \$${amount.toStringAsFixed(0)}'
+            ? 'Monto: ${ChileanUtils.formatCurrency(amount.toDouble())}'
             : 'Revisa tu pedido',
       ),
       'confirm_delivery' => ('Confirmar entrega', 'Confirmar recibido'),

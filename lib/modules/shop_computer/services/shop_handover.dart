@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/services/quick_sale_charges.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/network/connection_status.dart';
 import '../../../shared/services/network/unsaved_changes_journal.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/services/workspace_manager.dart';
-import '../../../shared/widgets/quick_sale_panel.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
 import '../../pos/services/pos_service.dart';
 import '../models/shop_computer.dart';
@@ -52,7 +52,7 @@ class ErpShopHandover implements ShopHandover {
     final give = DateTime.now().add(patience);
     DateTime? quietSince;
     while (true) {
-      final charging = register.isProcessingSale || QuickSalePanel.isCharging;
+      final charging = register.isProcessingSale || QuickSaleCharges.any;
       final busy = charging ||
           UnsavedChangesJournal.instance.hasWritesInFlight ||
           ConnectionStatus.instance.writesInFlight > 0;

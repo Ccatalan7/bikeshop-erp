@@ -20,6 +20,7 @@ import '../../shared/utils/seo_helper.dart';
 import '../providers/public_store_tenant_provider.dart';
 import '../widgets/page_composition.dart';
 import '../widgets/public_store_layout.dart';
+import '../../shared/utils/error_words.dart';
 
 export 'package:vinabike_public_core/public_store/models/public_policy_content.dart'
     show
@@ -1057,7 +1058,7 @@ class _StaticPolicyPageState extends State<StaticPolicyPage>
           requestedSlug == widget.slug) {
         setState(() {
           _loading = false;
-          _error = e.toString();
+          _error = errorSentence(e);
           _retainedProvenance = switch (_retainedProvenance) {
             StaticPolicyRetainedProvenance.publicOrigin =>
               StaticPolicyRetainedProvenance.publicStale,

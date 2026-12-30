@@ -94,7 +94,7 @@ void main() {
         router.indexOf("path: '/purchases/:id/detail',"),
       );
       expect(
-        route,
+        route.replaceAll(RegExp(r'\s+'), ' '),
         contains(
             "startInEditMode: state.uri.queryParameters['edit'] == 'true'"),
       );

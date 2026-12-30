@@ -200,6 +200,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
   bool _showsEvents = false;
   bool _showsStatement = false;
   bool _showsReturns = false;
+  bool _showsManual = false;
 
   /// De quién se miran las cosas. Nulo: todas.
   String? _whoseId;
@@ -422,7 +423,6 @@ class _AgentTodayViewState extends State<AgentTodayView>
             turn: turn,
             handlers: handlers,
           ),
-        ..._manual(today, touch: handlers.touch),
         if (today.later > 0 && today.returns == null)
           _later(context, today.later),
       ],
@@ -430,43 +430,34 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final past = today.done.isEmpty && today.events.isEmpty
         ? const <Widget>[]
         : _past(context, today, now);
-    final last = [
-      if (plan.splitsShop) ...[
-        ..._ruled([restLine, if (_showsRest) ...restRows]),
-        if (past.isNotEmpty) const AISurfaceRule(),
-      ],
-      ...past,
+    final last = _grouped([
+      if (plan.splitsShop) _ruled([restLine, if (_showsRest) ...restRows]),
+      past,
       // También la que se acaba de dejar, aunque su aviso siga en su lugar.
-      if (_returns(read, handlers) case final returns
-          when returns.isNotEmpty) ...[
-        if (past.isNotEmpty || plan.splitsShop) const AISurfaceRule(),
-        ...returns,
-      ],
-      if (today.statement case final waiting?) ...[
-        if (past.isNotEmpty ||
-            plan.splitsShop ||
-            (read.returns?.isNotEmpty ?? false))
-          const AISurfaceRule(),
-        AgentTodayProofDrop(
-          open: _showsStatement,
-          touch: handlers.touch,
-          rows: _ruled([
-            _OpensLine(
-              key: const ValueKey('agent-today-statement'),
-              icon: Icons.account_balance_outlined,
-              title: agentTodayStatementTitle(waiting),
-              facts: [agentTodayStatementTotal(waiting)],
-              open: _showsStatement,
-              touch: handlers.touch,
-              onToggle: () =>
-                  setState(() => _showsStatement = !_showsStatement),
-            ),
-            if (_showsStatement)
-              ..._statement(context, controller, waiting, now, isShort: true),
-          ]),
-        ),
-      ],
-    ];
+      _returns(read, handlers),
+      if (today.statement case final waiting?)
+        [
+          AgentTodayProofDrop(
+            open: _showsStatement,
+            touch: handlers.touch,
+            rows: _ruled([
+              _OpensLine(
+                key: const ValueKey('agent-today-statement'),
+                icon: Icons.account_balance_outlined,
+                title: agentTodayStatementTitle(waiting),
+                facts: [agentTodayStatementTotal(waiting)],
+                open: _showsStatement,
+                touch: handlers.touch,
+                onToggle: () =>
+                    setState(() => _showsStatement = !_showsStatement),
+              ),
+              if (_showsStatement)
+                ..._statement(context, controller, waiting, now, isShort: true),
+            ]),
+          ),
+        ],
+      _manual(today, touch: handlers.touch),
+    ]);
 
     final canHandOff = leaving == 0 && turn.offersAnytime;
     final whose = team?.person(_whoseId);
@@ -744,6 +735,20 @@ class _AgentTodayViewState extends State<AgentTodayView>
         if (receipt != null && at != null && at >= cards.length) receipt,
       ];
 
+  /// Varios grupos en un solo bloque, con una línea entre uno y otro.
+  List<Widget> _grouped(List<List<Widget>> groups) {
+    final shown = [
+      for (final group in groups)
+        if (group.isNotEmpty) group,
+    ];
+    return [
+      for (final (index, group) in shown.indexed) ...[
+        if (index > 0) const AISurfaceRule(),
+        ...group,
+      ],
+    ];
+  }
+
   /// Una línea entre dos filas.
   List<Widget> _ruled(List<Widget> rows) => [
         for (final (index, row) in rows.indexed) ...[
@@ -924,16 +929,12 @@ class _AgentTodayViewState extends State<AgentTodayView>
         }
         continue;
       }
-      // Cómo se hace aquí va después de lo del día y antes de lo sin apuro.
-      if (group == AgentTodayGroup.calm) {
-        if (turn.others.isNotEmpty) {
-          sections.add(TodayOthers(
-            key: const ValueKey('agent-today-others'),
-            turn: turn,
-            handlers: handlers,
-          ));
-        }
-        sections.addAll(_manual(today, touch: handlers.touch));
+      if (group == AgentTodayGroup.calm && turn.others.isNotEmpty) {
+        sections.add(TodayOthers(
+          key: const ValueKey('agent-today-others'),
+          turn: turn,
+          handlers: handlers,
+        ));
       }
       final cards = [
         for (final card in remaining)
@@ -1003,6 +1004,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
               _statement(context, controller, waiting, now, isShort: false),
         ),
     ];
+    final manual = _manual(today, touch: handlers.touch);
 
     return RefreshIndicator(
       onRefresh: controller.refresh,
@@ -1071,26 +1073,43 @@ class _AgentTodayViewState extends State<AgentTodayView>
                 ),
               ),
             ),
-          if (last.isNotEmpty) ...[
+          if (last.isNotEmpty || manual.isNotEmpty) ...[
             const SizedBox(height: 20),
-            AISurface.rows(children: _ruled(last)),
+            AISurface.rows(children: _grouped([_ruled(last), manual])),
           ],
         ],
       ),
     );
   }
 
+  /// Lo que falta en el manual: una línea al final, que se abre. No es algo por
+  /// hacer, y abierta entre los trabajos los dejaba más abajo que la pantalla
+  /// (dueño, 2026-12-30: «¿por qué va primero que las verdaderas tareas? es
+  /// súper invasiva»). Cerrarla mientras se escribe no bota lo escrito.
   List<Widget> _manual(AgentToday today, {required bool touch}) {
     final ask = _writing ?? today.manual;
     if (ask == null) return const [];
     return [
-      AISurfaceTitle(title: 'Así se hace aquí', trailing: ask.progress),
-      AgentTodayManual(
-        key: ValueKey('agent-today-manual-${ask.id}'),
-        ask: ask,
+      _OpensLine(
+        key: const ValueKey('agent-today-manual'),
+        icon: Icons.menu_book_outlined,
+        title: 'Manual del taller',
+        facts: ['${ask.left} por contestar'],
+        open: _showsManual,
         touch: touch,
-        onHold: (writing) => setState(() => _writing = writing ? ask : null),
+        onToggle: () => setState(() => _showsManual = !_showsManual),
       ),
+      if (_showsManual || _writing != null)
+        Offstage(
+          key: ValueKey('agent-today-manual-${ask.id}'),
+          offstage: !_showsManual,
+          child: AgentTodayManual(
+            ask: ask,
+            touch: touch,
+            onHold: (writing) =>
+                setState(() => _writing = writing ? ask : null),
+          ),
+        ),
     ];
   }
 

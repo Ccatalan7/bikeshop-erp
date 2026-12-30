@@ -32,7 +32,7 @@ void main() {
             .readAsStringSync();
 
     expect(router, contains("path: '/sales/invoices/:id'"));
-    expect(router, contains('erp.InvoiceFormPage('));
+    expect(router, contains('sales.InvoiceFormPage('));
     expect(form, contains('SalesCorrectionsMenu('));
     expect(editor, contains('SalesCorrectionsMenu('));
     expect(listPreview, contains('SalesCorrectionsMenu('));
@@ -222,7 +222,7 @@ void main() {
     );
 
     expect(router, contains("path: '/purchases/:id'"));
-    expect(router, contains('erp.PurchaseInvoiceFormPage('));
+    expect(router, contains('stock.PurchaseInvoiceFormPage('));
     expect(purchaseForm, contains('PurchaseReceiptHistoryPanel('));
     expect(
       File('lib/modules/purchases/pages/purchase_invoice_detail_page.dart')

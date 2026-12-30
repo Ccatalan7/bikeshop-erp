@@ -7,6 +7,7 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
 import '../../hr/models/staff_clock.dart';
+import '../../hr/widgets/forgotten_exit_dialog.dart';
 import '../../tasks/widgets/today_check_out_dialog.dart';
 import '../models/shop_computer.dart';
 import '../models/shop_computer_copy.dart';
@@ -60,13 +61,22 @@ class _ShopClockPanelState extends State<ShopClockPanel> {
   Future<void> _mark(ShopPerson person) async {
     if (_marking != null) return;
     final leaving = person.isHere;
+    // No marcó su salida otro día: se cierra con la entrada de hoy.
+    DateTime? leftAt;
+    if (person.forgot case final forgot?) {
+      final answer = await askForgottenExit(context,
+          name: person.firstName, forgot: forgot, clock: () => _shop.now);
+      if (answer == null || !mounted) return;
+      leftAt = answer.leftAt;
+    }
     setState(() {
       _marking = person.employeeId;
       _said = null;
     });
     final ClockMark mark;
     try {
-      mark = await _shop.clock(person.employeeId, leaving: leaving);
+      mark = await _shop.clock(person.employeeId,
+          leaving: leaving, leftAt: leftAt);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -103,7 +113,7 @@ class _ShopClockPanelState extends State<ShopClockPanel> {
     }
     if (!person.canEnter) {
       setState(() => _said = (
-            text: 'Entrada de ${person.firstName} · ${ShopCopy.clock(at)}',
+            text: ShopCopy.entered(person, mark, _shop.now),
             failed: false,
           ));
     } else if (person.userId != _shop.computer.desk?.userId) {

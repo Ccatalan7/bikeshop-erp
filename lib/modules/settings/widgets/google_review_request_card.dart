@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../shared/services/whatsapp_service.dart';
 import '../services/google_review_request_service.dart';
 import 'settings_figure.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Reseñas de Google» en Configuración › WhatsApp: enciende el pedido
 /// automático de reseña después de cada entrega, muestra si Meta aprobó la
@@ -52,7 +53,7 @@ class _GoogleReviewRequestCardState extends State<GoogleReviewRequestCard> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo leer el pedido de reseñas: $error';
+        _error = 'No se pudo leer el pedido de reseñas: ${errorWords(error)}';
         _loading = false;
       });
     }
@@ -66,7 +67,7 @@ class _GoogleReviewRequestCardState extends State<GoogleReviewRequestCard> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $error')),
+        SnackBar(content: Text('No se pudo guardar: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -81,7 +82,7 @@ class _GoogleReviewRequestCardState extends State<GoogleReviewRequestCard> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error')),
+        SnackBar(content: Text(errorSentence(error))),
       );
     } finally {
       if (mounted) setState(() => _creating = false);

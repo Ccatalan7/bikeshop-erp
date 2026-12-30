@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../themes/vinabike_theme_roles.dart';
@@ -22,6 +24,8 @@ class FactList extends StatelessWidget {
   final List<Fact> facts;
   final String? refused;
 
+  static const double _width = 420;
+
   @override
   Widget build(BuildContext context) {
     final roles = VinabikeThemeRoles.of(context);
@@ -29,8 +33,11 @@ class FactList extends StatelessWidget {
     final quiet =
         text?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     final strong = text?.copyWith(fontWeight: FontWeight.w600);
+    // En un teléfono con letra grande no caben el nombre y su dato: cada uno baja de
+    // línea en su lado. Sin `LayoutBuilder`: un diálogo le pregunta su ancho.
+    final widest = min(_width, MediaQuery.sizeOf(context).width - 96) * .6;
     return SizedBox(
-      width: 420,
+      width: _width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,15 +45,20 @@ class FactList extends StatelessWidget {
           for (final fact in facts)
             Padding(
               padding: EdgeInsets.only(top: 8, left: fact.isDetail ? 12 : 0),
-              child: Row(children: [
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Text(fact.name, style: quiet)),
                 const SizedBox(width: 16),
-                Text(fact.value,
-                    style: fact.isDetail
-                        ? quiet
-                        : fact.isWarning
-                            ? strong?.copyWith(color: roles.warning.accent)
-                            : strong),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: widest),
+                  child: Text(fact.value,
+                      textAlign: TextAlign.end,
+                      style: fact.isDetail
+                          ? quiet
+                          : fact.isWarning
+                              ? strong?.copyWith(color: roles.warning.accent)
+                              : strong),
+                ),
               ]),
             ),
           if (refused case final refused?) ...[

@@ -137,17 +137,20 @@ class BalanceSheet extends FinancialReport {
     final lines = <ReportLine>[];
 
     // ========== ACTIVOS ==========
-    lines.add(ReportLine.total(
+    lines.add(const ReportLine(
       name: 'ACTIVOS',
-      amount: 0, // Header only
+      amount: 0,
       code: 'ASSETS',
+      level: 0,
+      isBold: true,
+      showAmount: false,
     ));
     lines.add(ReportLine.blank());
 
     // Activos Circulantes
     if (currentAssets.isNotEmpty) {
       lines.add(ReportLine.subtotal(
-        name: 'Activos Circulantes',
+        name: 'Activos circulantes',
         amount: totalCurrentAssets,
         category: 'currentAsset',
       ));
@@ -158,7 +161,7 @@ class BalanceSheet extends FinancialReport {
     // Activos Fijos
     if (fixedAssets.isNotEmpty) {
       lines.add(ReportLine.subtotal(
-        name: 'Activos Fijos',
+        name: 'Activos fijos',
         amount: totalFixedAssets,
         category: 'fixedAsset',
       ));
@@ -169,7 +172,7 @@ class BalanceSheet extends FinancialReport {
     // Otros Activos
     if (otherAssets.isNotEmpty) {
       lines.add(ReportLine.subtotal(
-        name: 'Otros Activos',
+        name: 'Otros activos',
         amount: totalOtherAssets,
         category: 'otherAsset',
       ));
@@ -186,17 +189,20 @@ class BalanceSheet extends FinancialReport {
     lines.add(ReportLine.blank());
 
     // ========== PASIVOS ==========
-    lines.add(ReportLine.total(
+    lines.add(const ReportLine(
       name: 'PASIVOS',
-      amount: 0, // Header only
+      amount: 0,
       code: 'LIABILITIES',
+      level: 0,
+      isBold: true,
+      showAmount: false,
     ));
     lines.add(ReportLine.blank());
 
     // Pasivos Circulantes
     if (currentLiabilities.isNotEmpty) {
       lines.add(ReportLine.subtotal(
-        name: 'Pasivos Circulantes',
+        name: 'Pasivos circulantes',
         amount: totalCurrentLiabilities,
         category: 'currentLiability',
       ));
@@ -207,7 +213,7 @@ class BalanceSheet extends FinancialReport {
     // Pasivos Largo Plazo
     if (longTermLiabilities.isNotEmpty) {
       lines.add(ReportLine.subtotal(
-        name: 'Pasivos Largo Plazo',
+        name: 'Pasivos a largo plazo',
         amount: totalLongTermLiabilities,
         category: 'longTermLiability',
       ));
@@ -224,10 +230,13 @@ class BalanceSheet extends FinancialReport {
     lines.add(ReportLine.blank());
 
     // ========== PATRIMONIO ==========
-    lines.add(ReportLine.total(
+    lines.add(const ReportLine(
       name: 'PATRIMONIO',
-      amount: 0, // Header only
+      amount: 0,
       code: 'EQUITY',
+      level: 0,
+      isBold: true,
+      showAmount: false,
     ));
     lines.add(ReportLine.blank());
 
@@ -238,7 +247,7 @@ class BalanceSheet extends FinancialReport {
     if (priorRetainedEarnings != 0) {
       lines.add(ReportLine.account(
         code: '3201',
-        name: 'Utilidades Retenidas Anteriores',
+        name: 'Utilidades retenidas anteriores',
         amount: priorRetainedEarnings,
         category: 'retainedEarnings',
       ));
@@ -248,7 +257,7 @@ class BalanceSheet extends FinancialReport {
     if (periodNetIncome != 0) {
       lines.add(ReportLine.account(
         code: '',
-        name: 'Utilidades del Ejercicio',
+        name: 'Utilidades del ejercicio',
         amount: periodNetIncome,
         category: 'retainedEarnings',
       ));

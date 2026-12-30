@@ -856,6 +856,26 @@ Cash taken to the bank waits in 1102 «Efectivo entregado por depositar»
 (`cash-count-contract.md`). When its deposit shows up in a statement, the row is
 resolved against that account, not as income.
 
+## Did a transfer arrive (2026-12-30, `20261231380000`)
+
+The statement comes every ten to twenty days, so «did this customer's transfer arrive» had no answer in between.
+`transfers_received_v1(from, to, amount)` reads what is known, and says where each piece comes from:
+
+- `received`: the statement (`proof: statement`) or the notice the payer's bank mailed (`bank_notice`), once each, with
+  its sale. A card deposit is not a transfer and never comes here.
+- `notedWithoutProof`: sales noted as a transfer with neither. It means nobody knows, not that it did not arrive: from
+  August to mid December 31 of 94 transfers had a notice, and 28 of 56 since October.
+- `statementUntil`: the last day the statement brings.
+
+**The bank's date is not the day somebody paid.** Of 44 transfers with both a notice and a statement row, the 15 made
+before 14:00 on a banking day carry that same day; the 29 made later, on a weekend or on a holiday carry the next banking
+day. December 31 is a bank holiday, so a transfer of the 30th at 15:00 shows as January 4. `transfer_bank_day_internal`
+owns that rule. The bank's own app, opened from another time zone, can show the day before.
+
+Whoever keeps the books reads the statement part; whoever may read the mail, the notices. The assistant uses it through
+`query_data`. A customer's receipt is not proof of how they paid: a debit purchase came titled «Detalle de transferencia»
+on 2026-12-30, and the only thing that told them apart was Transbank's list, at the same minute.
+
 ## Saved conciliations and their draft
 
 A conciliation is registered when its statements are read, not when it is

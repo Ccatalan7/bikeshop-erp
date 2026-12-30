@@ -5,12 +5,15 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../services/payroll_voucher_service.dart';
 import '../services/hr_service.dart';
 import '../models/payroll_voucher.dart';
 import '../models/hr_models.dart';
 import '../../website/services/website_service.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Dialog for confirming payment of a payroll voucher.
 /// Allows selecting Payment Method (DB) and Source Account (DB) per employee.
@@ -353,7 +356,7 @@ class _PayrollPaymentDialogState extends State<PayrollPaymentDialog> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error cargando datos: $e'),
+              content: Text('Error cargando datos: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -395,7 +398,9 @@ class _PayrollPaymentDialogState extends State<PayrollPaymentDialog> {
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -566,7 +571,7 @@ class _PayrollPaymentDialogState extends State<PayrollPaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final currency = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currency = ChileanUtils.currencyFormat;
 
     if (_isLoading) {
       return const Dialog(
@@ -665,7 +670,7 @@ class _PayrollPaymentDialogState extends State<PayrollPaymentDialog> {
                                       fontSize: 16)),
                               const SizedBox(height: 4),
                               Text(
-                                  '${line.workedHours.toStringAsFixed(1)} hrs${line.overtimeHours > 0 ? ' + ${line.overtimeHours.toStringAsFixed(1)} extras' : ''}',
+                                  '${figure(line.workedHours)} h${line.overtimeHours > 0 ? ' + ${figure(line.overtimeHours)} extras' : ''}',
                                   style: TextStyle(
                                       color: Colors.grey[600], fontSize: 13)),
                               const SizedBox(height: 8),

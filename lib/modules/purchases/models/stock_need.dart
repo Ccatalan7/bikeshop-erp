@@ -483,6 +483,7 @@ class StockNeedBuy {
     this.supplier,
     this.ali,
     this.other,
+    this.maybe,
     this.contents = 1,
     this.today,
     this.gone = false,
@@ -524,6 +525,20 @@ class StockNeedBuy {
   /// La misma cosa en otra publicación, cuando conviene.
   final AliOtherListing? other;
 
+  /// Una que puede ser la misma y que hay que mirar.
+  final AliOtherListing? maybe;
+
+  /// La única que se conoce, si alcanza para esa cantidad: nunca quedó en cuál
+  /// se compró. Es lo que se pagaría hoy.
+  AliOtherListing? foundFor(int quantity) => switch (other) {
+        final other? when ali == null && other.counts && quantity > 0 =>
+          other.enoughFor(quantity) ? other : null,
+        _ => null,
+      };
+
+  /// De a cuántas se suma o se quita: de un paquete no se compra una parte.
+  int get step => ali?.step ?? foundFor(1)?.units ?? 1;
+
   /// Cuántas trae lo que se compra: cien terminales la caja, cincuenta metros
   /// el rollo. La cantidad de un pedido son cajas.
   final int contents;
@@ -544,9 +559,12 @@ class StockNeedBuy {
       };
 
   /// Lo que cuesta traer esas unidades. Cero si no se sabe. De un juego se
-  /// paga entero, también con el precio de la última compra.
+  /// paga entero, también con el precio de la última compra. La misma cuenta de
+  /// `stock_need_order_cost_internal`.
   double costFor(int quantity) =>
-      ali?.totalFor(quantity) ?? cost * quantity / (ali?.share ?? 1);
+      ali?.totalFor(quantity) ??
+      foundFor(quantity)?.totalFor(quantity) ??
+      cost * quantity / (ali?.share ?? 1);
 
   static StockNeedBuy? fromMap(Object? raw) {
     if (raw is! Map || raw['product_id'] == null) return null;
@@ -562,7 +580,8 @@ class StockNeedBuy {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
-      other: _other(raw['ali']),
+      other: _other(raw['ali'], 'other'),
+      maybe: _other(raw['ali'], 'maybe'),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
       today: StockCostToday.fromMap(raw),
       gone: raw['gone'] == true,
@@ -571,8 +590,8 @@ class StockNeedBuy {
   }
 }
 
-AliOtherListing? _other(Object? ali) =>
-    ali is Map ? AliOtherListing.fromMap(ali['other']) : null;
+AliOtherListing? _other(Object? ali, String key) =>
+    ali is Map ? AliOtherListing.fromMap(ali[key]) : null;
 
 /// Una ficha que sirve para esa necesidad.
 @immutable
@@ -590,6 +609,7 @@ class StockNeedProduct {
     this.supplier,
     this.ali,
     this.other,
+    this.maybe,
     this.contents = 1,
     this.today,
     this.gone = false,
@@ -621,7 +641,7 @@ class StockNeedProduct {
   final String? supplierId;
   final String? supplier;
   final AliOffer? ali;
-  final AliOtherListing? other;
+  final AliOtherListing? other, maybe;
 
   /// Como en [StockNeedBuy].
   final StockCostToday? today;
@@ -642,6 +662,7 @@ class StockNeedProduct {
           supplier: supplier,
           ali: ali,
           other: other,
+          maybe: maybe,
           contents: contents,
           today: today,
           gone: gone,
@@ -661,7 +682,8 @@ class StockNeedProduct {
       supplierId: raw['supplier_id']?.toString(),
       supplier: raw['supplier']?.toString(),
       ali: AliOffer.fromMap(raw['ali']),
-      other: _other(raw['ali']),
+      other: _other(raw['ali'], 'other'),
+      maybe: _other(raw['ali'], 'maybe'),
       contents: math.max(_int(raw['contents']) ?? 1, 1),
       today: StockCostToday.fromMap(raw),
       gone: raw['gone'] == true,

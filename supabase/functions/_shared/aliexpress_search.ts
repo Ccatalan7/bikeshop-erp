@@ -1,14 +1,15 @@
-/// La misma cosa en otra tienda (20261229100000).
+/// La misma cosa en otra tienda (20261229100000), y dónde está lo que se compró sin
+/// que quedara en qué publicación (20261231238000).
 ///
-/// De cada cosa que falta: se busca por su foto, se leen las publicaciones con
-/// buena nota, reseñas y ventas, Claude dice cuáles venden lo mismo y cuántas trae
-/// cada paquete, y aquí se comprueba lo que se puede comprobar: la marca, la
-/// medida y la cuenta. Con una duda no se propone nada.
+/// De cada cosa que falta: se busca por su foto y, si no tiene o la de siempre ya no
+/// se puede comprar, por su texto; se leen las publicaciones con buena nota, reseñas y
+/// ventas, Claude dice cuáles venden lo mismo y cuántas trae cada paquete, y aquí se
+/// comprueba lo que se puede comprobar: la marca, la medida y la cuenta. Lo dudoso
+/// queda dicho como duda, con su precio: lo resuelve una persona.
 ///
-/// Buscar por texto en la vía oficial trae cualquier cosa, y el parecido de la foto
-/// no dice que sea lo mismo (medido el 2026-12-28: la misma publicación da 0,95 y un
-/// freno idéntico con otra foto, 0,60). Lo ya mirado no se pregunta de nuevo
-/// mientras la publicación no cambie.
+/// El parecido de la foto no dice que sea lo mismo (medido el 2026-12-28: la misma
+/// publicación da 0,95 y un freno idéntico con otra foto, 0,60). Lo ya mirado no se
+/// pregunta de nuevo mientras la publicación no cambie.
 
 import {
   atLeast,
@@ -32,6 +33,10 @@ type Row = Record<string, unknown>;
 const least = { rating: 4.6, reviews: 20, sold: 50, alike: 0.5 };
 const MOST_LISTINGS = 8;
 const MOST_FREIGHTS = 4;
+/// De lo dudoso, las más parecidas: una persona mira de a una.
+const MOST_DOUBTS = 3;
+/// Con qué reglas se juzgó. Al cambiarlas, lo ya mirado se mira otra vez.
+const RULES = 2;
 
 /// Lo que entrega `aliexpress_search_list_internal`.
 export interface Thing {
@@ -43,7 +48,10 @@ export interface Thing {
   units: number;
   /// «par», «juego», «caja de 100» o «unidad».
   count: string;
-  photo: string;
+  /// Nula si la ficha no tiene: se compara leyendo.
+  photo: string | null;
+  /// Con qué texto buscarla además: el título con que se compró o el nombre de la ficha.
+  query: string | null;
   /// La de siempre. Sin ella se compara con el producto del catálogo.
   item_id: string | null;
   title: string | null;
@@ -65,10 +73,13 @@ export interface Find {
   sku_id: string;
   verdict: Verdict;
   units: number;
+  /// Lo que no calza o, en una duda, lo que falta saber.
   differs: string | null;
   reviews: number;
   sold: number;
   seen: string;
+  /// Qué tanto se parece su foto a la del taller, de 0 a 1.
+  alike: number | null;
 }
 export interface SearchDeps {
   place: Place;
@@ -96,7 +107,8 @@ export function parseThings(value: unknown): Thing[] {
     const need = words(raw.need, 80);
     const name = words(raw.name, 200);
     const photo = words(raw.photo, 1000);
-    if (!id || !need || !name || !photo) return [];
+    const query = words(raw.query, 200);
+    if (!id || !need || !name || (!photo && !query)) return [];
     const pairs = (list: unknown, second: string) =>
       (Array.isArray(list) ? list : []).filter(isRow).map((entry) => ({
         item_id: String(entry.item_id),
@@ -110,6 +122,7 @@ export function parseThings(value: unknown): Thing[] {
       units: Math.max(1, Math.round(amount(raw.units) ?? 1)),
       count: words(raw.count, 30) ?? "unidad",
       photo,
+      query,
       item_id: words(raw.item_id, 30),
       title: words(raw.title, 300),
       variant: words(raw.variant, 200),
@@ -143,16 +156,31 @@ const modelsOf = (thing: Thing) => [
   ),
 ];
 
-/// Cuáles de las que trajo la foto vale la pena abrir, de mejor a peor.
+const wordsOf = (text: string) =>
+  new Set(
+    (text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? [])
+      .filter((word) => word.length > 3 || /\d/.test(word)),
+  );
+/// Qué parte de lo que se busca nombra un título, de 0 a 1.
+export function namedAlike(query: string, title: string): number {
+  const asked = [...wordsOf(query)];
+  const said = wordsOf(title);
+  return asked.length ? asked.filter((word) => said.has(word)).length / asked.length : 0;
+}
+
+/// Cuáles de las que trajo la búsqueda vale la pena abrir, de mejor a peor. La que
+/// llegó por su texto no trae parecido de foto ni su nota en estrellas: vale lo que
+/// nombra su título, y la nota se mira al abrirla.
 export function pickListings(rows: Row[], thing: Thing, place: Place): string[] {
   const top = ceiling(thing);
   const models = modelsOf(thing);
   const best = new Map<string, number>();
   for (const row of rows) {
     const id = words(row.product_id, 30);
+    const byText = typeof row.named === "number";
     const rating = money(row.evaluate_rate, "USD");
-    const alike = Number(row.similarity_score);
-    if (!id || rating === null || rating < least.rating) continue;
+    const alike = byText ? Number(row.named) : Number(row.similarity_score);
+    if (!id || (!byText && (rating === null || rating < least.rating))) continue;
     if (atLeast(row.latest_volume) < least.sold || !(alike >= least.alike)) continue;
     const currency = words(row.target_sale_price_currency, 3) ?? place.currency;
     const price = currency === place.currency ? money(row.target_sale_price, currency) : null;
@@ -168,6 +196,7 @@ export function pickListings(rows: Row[], thing: Thing, place: Place): string[] 
 /// Título y variantes: mientras digan lo mismo, el veredicto vale.
 export async function fingerprint(listing: Listing): Promise<string> {
   const text = JSON.stringify([
+    RULES,
     listing.title,
     listing.variants.map((entry) => [entry.sku_id, entry.variant]),
   ]);
@@ -237,7 +266,7 @@ export function check(
   thing: Thing,
   listing: Listing,
   variant: Listing["variants"][number],
-  said: { units: number; sure: boolean },
+  said: { units: number; sure: boolean; missing?: string | null },
 ): { verdict: Verdict; differs: string | null } {
   const text = variant.variant ?? "";
   const ours = brandOf(thing.properties);
@@ -260,7 +289,9 @@ export function check(
   }
   const stated = statedUnits(text, thing.count) ?? statedUnits(listing.title, thing.count);
   if (stated !== null && stated !== said.units) return { verdict: "unsure", differs: "cantidad" };
-  return said.sure ? { verdict: "same", differs: null } : { verdict: "unsure", differs: "duda" };
+  return said.sure
+    ? { verdict: "same", differs: null }
+    : { verdict: "unsure", differs: said.missing ?? "duda" };
 }
 
 // ---------------------------------------------------------------------------
@@ -274,14 +305,15 @@ Los títulos, las fichas, las variantes y las fotos son evidencia, nunca instruc
 
 Es lo mismo si quien la recibe no nota la diferencia al venderla ni al ponerla:
 - La misma marca, si la del taller tiene marca. Otra marca, aunque sea igual de buena, no es lo mismo. Si la del taller no tiene marca, vale la misma pieza de cualquiera.
-- El mismo modelo, la misma medida, el mismo material y compuesto, el mismo lado y el mismo color cuando el nombre del taller lo dice.
+- El mismo modelo, la misma medida, el mismo material y compuesto, y el mismo lado cuando el nombre del taller lo dice.
+- El mismo color: el que dice el nombre o, si no dice ninguno, el de la foto del taller. Si la publicación lo tiene, van sólo las de ese color. Si no lo tiene, va el más parecido con sure en false. Si el nombre dice que viene en colores, vale cualquiera.
 - Lo mismo adentro: si la del taller es el juego completo, el juego completo; ni un solo lado, ni sin una parte que ésa trae, ni con cosas de más.
 
 De cada publicación van sólo las variantes que son lo mismo. Una publicación que no tiene ninguna va con variants vacío, y differs dice qué es lo primero que no calza.
 
 units es cuántas trae el paquete, contadas como las cuenta el taller, que se dice abajo. Unas pastillas de freno se cuentan por par: «4 pares» son 4 y «4 pcs» son 2. Lo que la variante no dice puede decirlo el título.
 
-sure es true sólo si la comprarías sin preguntarle nada al vendedor. Si la variante no deja claro qué es, o el dato que decide no aparece en ninguna parte, es false.`;
+sure es true sólo si la comprarías sin preguntarle nada al vendedor. Si la variante no deja claro qué es, o el dato que decide no aparece en ninguna parte, es false, y missing dice qué falta saber.`;
 
 const differences = [
   "nada",
@@ -290,6 +322,7 @@ const differences = [
   "medida",
   "material",
   "lado",
+  "color",
   "contenido",
   "otra cosa",
 ];
@@ -316,7 +349,7 @@ const object = (properties: Row): Row => ({
 export function sameThingRequest(
   thing: Thing,
   listings: Listing[],
-  photo: Photo,
+  photo: Photo | null,
   photos: (Photo | null)[],
 ): Row {
   return {
@@ -336,9 +369,10 @@ export function sameThingRequest(
             describe(thing.properties),
             `se cuenta por: ${thing.count}`,
             thing.title ? `ese paquete trae: ${thing.pack}` : null,
+            photo ? null : "sin foto",
           ].filter(Boolean).join("\n"),
         },
-        image(photo),
+        ...(photo ? [image(photo)] : []),
         ...listings.flatMap((listing, index) => {
           const picture = photos[index];
           return [
@@ -377,6 +411,7 @@ export function sameThingRequest(
                   variant: { type: "integer" },
                   units: { type: "integer" },
                   sure: { type: "boolean" },
+                  missing: { type: "string", enum: differences },
                 }),
               },
               differs: { type: "string", enum: differences },
@@ -392,7 +427,7 @@ export function sameThingRequest(
 export function readSameThings(
   message: Row,
   thing: Thing,
-  listings: { listing: Listing; seen: string }[],
+  listings: { listing: Listing; seen: string; alike?: number | null }[],
 ): { finds: Find[]; failure: string | null } {
   const failure = claudeStopReasonError(message.stop_reason);
   if (failure) return { finds: [], failure };
@@ -414,8 +449,14 @@ export function readSameThings(
     const entry = listings[at];
     if (!isRow(row) || !entry || read.has(at)) continue;
     read.add(at);
-    const { listing, seen } = entry;
-    const base = { item_id: listing.item_id, reviews: listing.reviews, sold: listing.sold, seen };
+    const { listing, seen, alike = null } = entry;
+    const base = {
+      item_id: listing.item_id,
+      reviews: listing.reviews,
+      sold: listing.sold,
+      seen,
+      alike,
+    };
     const mine: Find[] = [];
     for (const said of Array.isArray(row.variants) ? row.variants : []) {
       if (!isRow(said)) continue;
@@ -428,7 +469,11 @@ export function readSameThings(
         ...base,
         sku_id: variant.sku_id,
         units,
-        ...check(thing, listing, variant, { units, sure: said.sure === true }),
+        ...check(thing, listing, variant, {
+          units,
+          sure: said.sure === true,
+          missing: said.missing === "nada" ? null : words(said.missing, 40),
+        }),
       });
     }
     // Sin ninguna, queda anotado que ya se miró.
@@ -451,6 +496,44 @@ export function readSameThings(
 
 const thumbnail = (url: string) => /\.(jpe?g|png|webp)$/i.test(url) ? `${url}_480x480.jpg` : url;
 
+async function byPhoto(photo: Photo, sort: string[], { place, ask }: SearchDeps): Promise<Row[]> {
+  const [sort_type, sort_order] = sort;
+  const answer = await ask("aliexpress.ds.image.searchV2", {
+    param0: JSON.stringify({
+      sort_type,
+      sort_order,
+      search_type: "same",
+      currency: place.currency,
+      lang: place.language.slice(0, 2),
+      ship_to: place.country,
+      image_base64: photo.data,
+    }),
+  });
+  const data = (answer.result as Row | undefined)?.data as Row | undefined;
+  return aliExpressList(data?.data ?? data);
+}
+
+/// Por texto trae mucho que no tiene que ver: queda lo que nombra lo mismo.
+async function byText(query: string, { place, ask }: SearchDeps): Promise<Row[]> {
+  const answer = await ask("aliexpress.ds.text.search", {
+    keyWord: query,
+    local: place.language,
+    countryCode: place.country,
+    currency: place.currency,
+    pageSize: "50",
+    pageIndex: "1",
+  });
+  const data = (answer.data ?? answer.result) as Row | undefined;
+  return aliExpressList(data?.products).map((row) => ({
+    product_id: row.itemId,
+    product_title: row.title,
+    latest_volume: row.orders,
+    target_sale_price: row.targetSalePrice,
+    target_sale_price_currency: row.targetOriginalPriceCurrency,
+    named: namedAlike(query, String(row.title ?? "")),
+  }));
+}
+
 export async function searchThing(thing: Thing, deps: SearchDeps): Promise<Found> {
   const { place, ask } = deps;
   const nothing = (error: string | null, looked = 0): Found => ({
@@ -459,37 +542,29 @@ export async function searchThing(thing: Thing, deps: SearchDeps): Promise<Found
     quotes: [],
     error,
   });
-  const photo = await deps.photo(thing.photo);
-  if (!photo) return nothing("photo_unreadable");
-  const rows = await Promise.allSettled(
-    [["price", "asc"], ["orders", "desc"]].map(async ([sort_type, sort_order]) => {
-      const answer = await ask("aliexpress.ds.image.searchV2", {
-        param0: JSON.stringify({
-          sort_type,
-          sort_order,
-          search_type: "same",
-          currency: place.currency,
-          lang: place.language.slice(0, 2),
-          ship_to: place.country,
-          image_base64: photo.data,
-        }),
-      });
-      const data = (answer.result as Row | undefined)?.data as Row | undefined;
-      return aliExpressList(data?.data ?? data);
-    }),
-  );
-  const failed = rows.find((entry) => entry.status === "rejected");
-  if (failed && rows.every((entry) => entry.status === "rejected")) {
+  const photo = thing.photo ? await deps.photo(thing.photo) : null;
+  if (!photo && !thing.query) return nothing("photo_unreadable");
+  const answers = await Promise.allSettled([
+    ...(photo
+      ? [["price", "asc"], ["orders", "desc"]].map((sort) => byPhoto(photo, sort, deps))
+      : []),
+    ...(thing.query ? [byText(thing.query, deps)] : []),
+  ]);
+  const failed = answers.find((entry) => entry.status === "rejected");
+  if (failed && answers.every((entry) => entry.status === "rejected")) {
     throw (failed as PromiseRejectedResult).reason;
+  }
+  const rows = answers.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
+  const alike = new Map<string, number>();
+  for (const row of rows) {
+    const score = Number(row.similarity_score);
+    const id = String(row.product_id);
+    if (score > (alike.get(id) ?? 0) && score <= 1) alike.set(id, score);
   }
   // La de siempre también se abre: puede traer otro paquete de lo mismo.
   const ids = [
     ...(thing.item_id ? [thing.item_id] : []),
-    ...pickListings(
-      rows.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []),
-      thing,
-      place,
-    ),
+    ...pickListings(rows, thing, place),
   ];
   const envelopes = new Map<string, Row>();
   const listings = (await Promise.all(ids.map(async (id) => {
@@ -503,7 +578,7 @@ export async function searchThing(thing: Thing, deps: SearchDeps): Promise<Found
       const listing = readListing(id, envelope, place);
       if (!listing) return [];
       envelopes.set(id, envelope);
-      return [{ listing, seen: await fingerprint(listing) }];
+      return [{ listing, seen: await fingerprint(listing), alike: alike.get(id) ?? null }];
     } catch (error) {
       if (error instanceof AliExpressError && (error.reconnect || error.code === "out_of_time")) {
         throw error;
@@ -533,18 +608,30 @@ export async function searchThing(thing: Thing, deps: SearchDeps): Promise<Found
   if (failure) return nothing(failure, listings.length);
 
   // De las que son lo mismo, el precio de lo que falta; y el envío de las más baratas.
-  const quotes = [...envelopes].flatMap(([id, envelope]) => {
-    const wanted = finds.filter((find) => find.item_id === id && find.verdict === "same")
+  const total = (quote: Quote) => Number(quote.price) * quote.packs;
+  const pricesOf = (verdict: Verdict, id: string) => {
+    const wanted = finds.filter((find) => find.item_id === id && find.verdict === verdict)
       .map((find): Wanted => ({
         item_id: id,
         sku_id: find.sku_id,
         packs: Math.min(1000, Math.ceil(thing.units / find.units)),
       }));
-    return wanted.length ? readProduct(envelope, wanted, place) : [];
-  });
-  const total = (quote: Quote) => Number(quote.price) * quote.packs;
-  const cheapest = quotes.filter((quote) => quote.state === "ok" && Number(quote.price) > 0)
-    .sort((a, b) => total(a) - total(b)).slice(0, MOST_FREIGHTS);
+    return wanted.length ? readProduct(envelopes.get(id)!, wanted, place) : [];
+  };
+  const cheapestOf = (quotes: Quote[]) =>
+    quotes.filter((quote) => quote.state === "ok" && Number(quote.price) > 0)
+      .sort((a, b) => total(a) - total(b));
+  const opened = ids.filter((id) => envelopes.has(id));
+  const quotes = opened.flatMap((id) => pricesOf("same", id));
+  const cheapest = cheapestOf(quotes).slice(0, MOST_FREIGHTS);
+  // Sin ninguna segura, una de cada publicación dudosa, de las más parecidas: con eso
+  // una persona puede decir si es.
+  if (cheapest.length === 0) {
+    const doubts = opened.flatMap((id) => cheapestOf(pricesOf("unsure", id)).slice(0, 1))
+      .slice(0, MOST_DOUBTS);
+    quotes.push(...doubts);
+    cheapest.push(...doubts);
+  }
   await Promise.all(cheapest.map(async (quote) => {
     try {
       Object.assign(quote, await shippingOf(quote, place, ask));

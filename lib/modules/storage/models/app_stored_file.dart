@@ -1,3 +1,5 @@
+import '../../../shared/utils/figures.dart';
+
 class AppStoredFile {
   final String id;
   final String tenantId;
@@ -99,14 +101,7 @@ class AppStoredFile {
 
   String get displaySize {
     final bytes = sizeBytes;
-    if (bytes <= 0) return 'Sin tamano';
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
-    final mb = kb / 1024;
-    if (mb < 1024) return '${mb.toStringAsFixed(1)} MB';
-    final gb = mb / 1024;
-    return '${gb.toStringAsFixed(1)} GB';
+    return bytes <= 0 ? 'Sin tamaño' : fileSize(bytes);
   }
 }
 

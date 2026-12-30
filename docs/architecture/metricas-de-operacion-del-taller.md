@@ -354,7 +354,7 @@ las propuestas anticiparon 7 de 12 líneas (58 %, contra 39 % de la línea base)
 diez que hizo se presupuestaron. Lo que no vio suma $38.000 de $104.000. Son cinco
 presupuestos: sirve para saber que anda, no para comparar. Se repite a fines de enero.
 
-### Qué cabe hoy (2026-12-29, apagado)
+### Qué cabe hoy (2026-12-29, prendido el 2026-12-30)
 
 Se pidió ver «el día por hora» de cada persona. Se midió antes de dibujarlo, con
 las 137 bicis que quedaron listas en 90 días y las 82 con su «En curso» en 150:
@@ -388,6 +388,13 @@ alcanzan y las que no, en el orden de «Hoy». La cuenta es del taller entero: l
 que tiene otra persona también ocupa el día. La que no alcanza se deja para el
 próximo día abierto, y al cliente se le deja escrito el aviso sin fecha: lo manda
 una persona.
+
+**Quién está no siempre se sabe.** La entrada se suele escribir al cerrar: a las
+12:30 nadie había marcado en 21 de 76 días, y en 18 de esos había una persona
+(medido el 2026-12-30, el primer día prendido: había dos bicis por terminar y no
+le salía a nadie). Por eso, mientras no marque nadie, cuenta quien tiene su turno
+a esa hora (`TodayTeam.countsOn`), y su cara dice «sin marcar». Al cálculo no se
+le supone gente: sin marcas usa todos los días, que es lo que de verdad se sabe.
 
 Lo prende `company_settings.today_day_fit_mode` = `on`. Pruebas:
 `how_many_bikes_fit_today.sql`, `today_day_fit_test.dart` y

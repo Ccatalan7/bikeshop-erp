@@ -2,18 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../modules/hr/pages/kiosk_mode_page.dart';
 import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
-import '../../modules/ai_assistant/widgets/agent_today_sheet_view.dart';
-import '../../modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
-import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
-import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
 import '../../modules/messaging/services/team_people.dart';
 import '../../modules/messaging/utils/chat_inbox.dart';
-import '../../modules/purchases/widgets/stock_needs_panel.dart';
-import '../../modules/storage/widgets/app_files_panel.dart';
 import '../../modules/tasks/services/task_service.dart';
 import '../../modules/settings/services/appearance_service.dart';
 import '../guides/app_guide.dart';
@@ -26,19 +19,10 @@ import '../services/unsaved_work.dart';
 import '../services/workspace_manager.dart';
 import '../themes/vinabike_theme_roles.dart';
 import '../utils/responsive_viewport.dart';
-import 'calculator_panel.dart';
 import 'compact_messages_host.dart';
 import 'copyable_text_scope.dart';
-import 'notifications_panel.dart';
-import 'query_performance_gauge.dart';
-import 'quick_bike_finder_panel.dart';
-import 'quick_access_expense_rail.dart';
-import 'quick_messages_panel.dart';
-import 'quick_sale_panel.dart';
-import 'quick_supplier_messages_panel.dart';
-import 'quick_team_messages_panel.dart';
-import 'quick_task_panel.dart';
 import 'right_toolbar_glass_surface.dart';
+import 'toolbar_panels.dart';
 import 'toolbar_tool_presentation.dart';
 import 'workspace_shell_scope.dart';
 
@@ -292,59 +276,17 @@ class _RightToolbarState extends State<RightToolbar>
   }
 
   Widget _toolPanel(ToolbarTool tool) {
-    switch (tool) {
-      case ToolbarTool.notifications:
-        return const NotificationsToolbarPanel();
-      case ToolbarTool.newJob:
-        return const SizedBox.shrink();
-      case ToolbarTool.bikeFinder:
-        return const QuickBikeFinderPanel();
-      case ToolbarTool.aiAssistant:
-        final aiContext = context.watch<AIAssistantContextService>();
-        final useJobsContext = aiContext.hasVisibleJobsContext;
-        if (kDebugMode) {
-          debugPrint('[AI_CTX] Assistant panel context resolved.');
-        }
-        return AIAssistantPanel(
-          conversation: AIChatPanel(
-            jobs: useJobsContext ? aiContext.visibleJobs : const [],
-            jobsAreCurrentView: useJobsContext,
-            jobsScopeLabel:
-                useJobsContext ? aiContext.visibleJobsScopeLabel : null,
-          ),
-        );
-      case ToolbarTool.team:
-        return const QuickTeamMessagesPanel();
-      case ToolbarTool.messages:
-        return const QuickMessagesPanel();
-      case ToolbarTool.supplierMessages:
-        return const QuickSupplierMessagesPanel();
-      case ToolbarTool.storage:
-        return const AppFilesPanel(compact: true, showHeader: false);
-      case ToolbarTool.fileRunner:
-        return const AppFilesPanel(
-          compact: true,
-          showHeader: false,
-          runnerMode: true,
-        );
-      case ToolbarTool.kiosk:
-        return const KioskModePage(
-          embedded: true,
-          compact: true,
-        );
-      case ToolbarTool.quickSale:
-        return const QuickSalePanel();
-      case ToolbarTool.expenses:
-        return const QuickAccessExpenseRail(embedded: true);
-      case ToolbarTool.purchases:
-        return const StockNeedsPanel();
-      case ToolbarTool.tasks:
-        return const QuickTaskPanel();
-      case ToolbarTool.calculator:
-        return const CalculatorPanel();
-      case ToolbarTool.performance:
-        return const QueryPerformanceToolbarPanel();
+    if (tool != ToolbarTool.aiAssistant) return toolbarPanel(tool);
+    final aiContext = context.watch<AIAssistantContextService>();
+    final useJobsContext = aiContext.hasVisibleJobsContext;
+    if (kDebugMode) {
+      debugPrint('[AI_CTX] Assistant panel context resolved.');
     }
+    return assistantToolbarPanel(
+      jobs: useJobsContext ? aiContext.visibleJobs : const [],
+      jobsAreCurrentView: useJobsContext,
+      jobsScopeLabel: useJobsContext ? aiContext.visibleJobsScopeLabel : null,
+    );
   }
 
   /// La página abierta encima del panel de [tool], con su nombre: el
@@ -376,7 +318,7 @@ class _RightToolbarState extends State<RightToolbar>
   Widget _headerTitle(ToolbarTool tool, String? pageTitle, TextStyle? style) {
     if (pageTitle != null &&
         context.read<RightToolbarService>().assistantTab == AssistantTab.item) {
-      return AgentTodaySheetTitle(style: style);
+      return todaySheetTitle(style: style);
     }
     return Text(
       pageTitle ?? tool.toolbarPresentation.title,
@@ -690,11 +632,10 @@ class _RightToolbarState extends State<RightToolbar>
                             ),
                           ),
                         ),
-                        if (_hasSheetArrows(tool))
-                          const AgentTodaySheetArrows(),
+                        if (_hasSheetArrows(tool)) todaySheetArrows(),
                         if (tool == ToolbarTool.aiAssistant &&
                             pageTitle == null)
-                          AIAssistantHeaderActions(
+                          assistantHeaderActions(
                             room: MediaQuery.sizeOf(context).width,
                           ),
                       ],
@@ -809,9 +750,9 @@ class _RightToolbarState extends State<RightToolbar>
                   ),
                 ),
               ),
-              if (_hasSheetArrows(tool)) const AgentTodaySheetArrows(),
+              if (_hasSheetArrows(tool)) todaySheetArrows(),
               if (tool == ToolbarTool.aiAssistant && pageTitle == null)
-                AIAssistantHeaderActions(room: panelWidth),
+                assistantHeaderActions(room: panelWidth),
               if (tool == ToolbarTool.messages)
                 const AppGuideButton(AppGuide.chats, compact: true),
               if (tool == ToolbarTool.performance)

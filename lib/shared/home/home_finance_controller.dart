@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../modules/accounting/models/dashboard_metrics.dart';
 import '../../modules/accounting/services/financial_projection_refresh_coordinator.dart';
+import 'answer_order.dart';
 import 'home_money.dart';
 import 'home_range.dart';
 import 'widgets/home_spending.dart';
@@ -23,8 +24,9 @@ import 'widgets/home_spending.dart';
 /// Cada lectura lleva su número: una respuesta lenta de un tramo, una base o un
 /// mes anterior no pisa lo que se está mirando. Un cambio de la plata (una
 /// venta, un pago, un gasto) llega por [FinancialProjectionRefreshCoordinator]
-/// y vuelve a pedir todo sin borrar lo que se ve; uno de taller borra antes de
-/// pedir, para no mostrar lo de otro taller.
+/// y vuelve a pedir todo sin borrar lo que se ve ni botar lo que viene en camino
+/// ([AnswerOrder]); uno de taller borra antes de pedir, para no mostrar lo de
+/// otro taller.
 class HomeFinanceController extends ChangeNotifier {
   HomeFinanceController({
     required HomeMoneyLoader loader,
@@ -87,9 +89,9 @@ class HomeFinanceController extends ChangeNotifier {
   bool accessDenied = false;
 
   int _preferenceRequest = 0;
-  int _monthsRequest = 0;
   int _pointsRequest = 0;
-  int _spendingRequest = 0;
+  final _monthsOrder = AnswerOrder();
+  final _spendingOrder = AnswerOrder();
   Timer? _spendingDebounce;
 
   /// Lo cobrado y pagado, en vez de lo facturado.
@@ -282,7 +284,7 @@ class HomeFinanceController extends ChangeNotifier {
 
   Future<void> _loadMonths() async {
     if (accessDenied) return;
-    final request = ++_monthsRequest;
+    final request = _monthsOrder.ask();
     final asked = (cash: cash, count: _monthsNeeded);
     loadingMonths = true;
     monthsFailed = false;
@@ -294,13 +296,16 @@ class HomeFinanceController extends ChangeNotifier {
         today: today,
       );
       if (!_preferenceSettled.isCompleted) await _preferenceSettled.future;
-      if (_disposed || request != _monthsRequest || asked.cash != cash) return;
+      final isLast = _monthsOrder.isLast(request);
+      final isEnough = isLast || asked.count >= _monthsNeeded;
+      if (_disposed || asked.cash != cash || !isEnough) return;
+      if (!_monthsOrder.show(request)) return;
       months = loaded;
-      loadingMonths = false;
+      if (isLast) loadingMonths = false;
       _notify();
       if (_pointsFromMonths && preferenceReady) unawaited(_loadPoints());
     } catch (error) {
-      if (_disposed || request != _monthsRequest) return;
+      if (_disposed || !_monthsOrder.isLast(request)) return;
       loadingMonths = false;
       if (_isDenied(error)) return _deny();
       debugPrint('Home months failed: $error');
@@ -355,7 +360,7 @@ class HomeFinanceController extends ChangeNotifier {
 
   Future<void> _loadSpending() async {
     if (accessDenied) return;
-    final request = ++_spendingRequest;
+    final request = _spendingOrder.ask();
     final askedMonth = selectedMonth;
     final askedCash = cash;
     loadingSpending = true;
@@ -368,12 +373,15 @@ class HomeFinanceController extends ChangeNotifier {
         today: today,
       );
       if (!_preferenceSettled.isCompleted) await _preferenceSettled.future;
-      if (_disposed || request != _spendingRequest) return;
+      final isLast = _spendingOrder.isLast(request);
+      final isSame = askedMonth == selectedMonth && askedCash == cash;
+      if (_disposed || !(isLast || isSame)) return;
+      if (!_spendingOrder.show(request)) return;
       spending = HomeSpending.of(askedMonth, items, cash: askedCash);
-      loadingSpending = false;
+      if (isLast) loadingSpending = false;
       _notify();
     } catch (error) {
-      if (_disposed || request != _spendingRequest) return;
+      if (_disposed || !_spendingOrder.isLast(request)) return;
       loadingSpending = false;
       if (_isDenied(error)) return _deny();
       debugPrint('Home spending failed: $error');
@@ -386,6 +394,8 @@ class HomeFinanceController extends ChangeNotifier {
     if (_disposed || !_started) return;
     if (signal.changes.contains(FinancialProjectionChangeKind.tenantScope)) {
       // Lo de un taller nunca queda a la vista mientras carga el otro.
+      _monthsOrder.drop();
+      _spendingOrder.drop();
       months = null;
       points = null;
       spending = null;

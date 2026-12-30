@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../hr/widgets/forgotten_exit_dialog.dart';
+import '../models/shop_computer.dart';
 import '../models/shop_computer_copy.dart';
 import '../services/shop_computer_controller.dart';
 import 'shop_buttons.dart';
@@ -19,13 +21,21 @@ class ShopMarkEntry extends StatefulWidget {
 class _ShopMarkEntryState extends State<ShopMarkEntry> {
   bool _marking = false, _failed = false;
 
-  Future<void> _mark(ShopComputerController shop, String employeeId) async {
+  Future<void> _mark(ShopComputerController shop, ShopPerson me) async {
+    // No marcó su salida otro día: se cierra con la entrada de hoy.
+    DateTime? leftAt;
+    if (me.forgot case final forgot?) {
+      final answer = await askForgottenExit(context,
+          name: me.firstName, forgot: forgot, clock: () => shop.now);
+      if (answer == null || !mounted) return;
+      leftAt = answer.leftAt;
+    }
     setState(() {
       _marking = true;
       _failed = false;
     });
     try {
-      await shop.clock(employeeId, leaving: false);
+      await shop.clock(me.employeeId, leaving: false, leftAt: leftAt);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -78,7 +88,7 @@ class _ShopMarkEntryState extends State<ShopMarkEntry> {
           label: 'Marcar ${ShopCopy.clock(shop.now)}',
           main: true,
           busy: _marking,
-          onPressed: () => unawaited(_mark(shop, me.employeeId)),
+          onPressed: () => unawaited(_mark(shop, me)),
         ),
       ]),
     );

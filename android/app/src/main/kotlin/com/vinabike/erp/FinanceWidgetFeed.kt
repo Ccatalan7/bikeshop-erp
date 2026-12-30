@@ -3,6 +3,7 @@ package com.vinabike.erp
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.AtomicFile
 import org.json.JSONObject
 import java.io.File
@@ -20,15 +21,25 @@ import java.util.concurrent.atomic.AtomicBoolean
  * sirve para leer esto (`finance_widget_link_v1`). La sesión no se toca: renovarla
  * desde aquí cerraría la de la app.
  *
- * Mira en tres momentos: cuando el servidor avisa que entró o salió plata
- * ([FinanceWidgetPing]), cada 10 minutos con el teléfono despierto (lo pone
- * `FinanceWidget`), y cuando la app se abre.
+ * Mira en cuatro momentos: cuando el servidor avisa que entró o salió plata
+ * ([FinanceWidgetPing]), apenas se prende la pantalla y cada minuto con ella prendida
+ * (lo pone `FinanceWidget`), y cuando la app se abre. Con la pantalla apagada, nunca.
+ *
+ * Pregunta con la marca de lo que ya muestra: si no se movió plata, la respuesta es
+ * la hora y nada más (`20261231370000`), así que mirar seguido casi no cuesta.
  */
 internal object FinanceWidgetFeed {
     private const val LINK_FILE = "finance_widget_link.json"
 
     /** Un aviso de Google da unos 10 segundos en total. */
     private const val WAIT_MS = 4_500
+
+    /**
+     * Al prender la pantalla la conexión tarda un momento en volver, y mientras tanto
+     * falla al tiro. Si falló antes de [QUICK_MS] se intenta una vez más.
+     */
+    private const val QUICK_MS = 1_500L
+    private const val RETRY_MS = 2_000L
 
     private val reader = Executors.newSingleThreadExecutor()
 
@@ -39,6 +50,9 @@ internal object FinanceWidgetFeed {
 
     private sealed class Answer {
         class Figures(val text: String) : Answer()
+
+        /** No se movió plata desde lo que se muestra: sólo la hora en que se miró. */
+        class Same(val at: String) : Answer()
 
         /** La llave ya no sirve: se cerró la sesión o la persona no tiene acceso. */
         object Over : Answer()
@@ -86,14 +100,15 @@ internal object FinanceWidgetFeed {
             waiting.set(false)
             try {
                 val link = link(app)
-                when (val answer = if (link == null) Answer.Silence else read(link)) {
+                when (val answer = if (link == null) Answer.Silence else read(link, FinanceWidget.mark(app))) {
                     is Answer.Figures -> FinanceWidget.show(app, answer.text)
+                    is Answer.Same -> FinanceWidget.seen(app, answer.at)
                     Answer.Over -> {
                         file(app).delete()
                         FinanceWidget.show(app, null)
                     }
-                    // Redibuja igual: a medianoche «Hoy» ya no es el de ayer.
-                    Answer.Silence -> FinanceWidget.redraw(app)
+                    // Redibuja igual: a medianoche «Hoy» ya no es el de ayer, y sin conexión lo dice.
+                    Answer.Silence -> FinanceWidget.unanswered(app, linked = link != null)
                 }
             } finally {
                 done()
@@ -101,17 +116,29 @@ internal object FinanceWidgetFeed {
         }
     }
 
-    private fun read(link: Link): Answer {
-        val (code, body) = post(link, "finance_widget_read_v1") ?: return Answer.Silence
+    private fun read(link: Link, mark: String?): Answer {
+        val started = SystemClock.elapsedRealtime()
+        var answer = post(link, "finance_widget_read_v1", mark)
+        if (answer == null && SystemClock.elapsedRealtime() - started < QUICK_MS) {
+            Thread.sleep(RETRY_MS)
+            answer = post(link, "finance_widget_read_v1", mark)
+        }
+        val (code, body) = answer ?: return Answer.Silence
+        if (code != HttpURLConnection.HTTP_OK) return Answer.Silence
+        if (body.trim() == "null") return Answer.Over
+        val json = try {
+            JSONObject(body)
+        } catch (_: Exception) {
+            return Answer.Silence
+        }
         return when {
-            code != HttpURLConnection.HTTP_OK -> Answer.Silence
-            body.trim() == "null" -> Answer.Over
+            json.optBoolean("same") -> Answer.Same(json.optString("at"))
             FinanceSnapshot.parse(body) == null -> Answer.Silence
             else -> Answer.Figures(body)
         }
     }
 
-    private fun post(link: Link, function: String): Pair<Int, String>? = try {
+    private fun post(link: Link, function: String, mark: String? = null): Pair<Int, String>? = try {
         val connection = URL("${link.url}/rest/v1/rpc/$function").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -120,9 +147,9 @@ internal object FinanceWidgetFeed {
             connection.doOutput = true
             connection.setRequestProperty("apikey", link.apiKey)
             connection.setRequestProperty("Content-Type", "application/json")
-            connection.outputStream.use {
-                it.write(JSONObject().put("p_key", link.key).toString().toByteArray(Charsets.UTF_8))
-            }
+            val question = JSONObject().put("p_key", link.key)
+            if (mark != null) question.put("p_mark", mark)
+            connection.outputStream.use { it.write(question.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val body = if (code == HttpURLConnection.HTTP_OK) {
                 connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

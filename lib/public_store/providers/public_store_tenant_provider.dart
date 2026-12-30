@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../shared/models/tenant.dart';
 import '../../shared/services/tenant_detection_service.dart';
+import '../../shared/utils/error_words.dart';
 
 enum PublicStoreTenantScopeSource {
   detected,
@@ -130,7 +131,7 @@ class PublicStoreTenantProvider extends ChangeNotifier {
       }
     } catch (e) {
       if (requestGeneration != _scopeGeneration) return;
-      _error = 'Error cargando la tienda: $e';
+      _error = 'Error cargando la tienda: ${errorWords(e)}';
       _scope = null;
       if (!kReleaseMode) {
         debugPrint('🏪 [TenantProvider] ❌ Error: $e');

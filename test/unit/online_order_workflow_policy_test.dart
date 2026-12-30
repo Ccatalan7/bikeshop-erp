@@ -136,6 +136,21 @@ void main() {
       );
     });
 
+    test('only a paid bank transfer can be said not to have arrived', () {
+      bool can(String payment, String? method, [String status = 'confirmed']) =>
+          OnlineOrderWorkflowPolicy.canMarkTransferNotArrived(
+            orderStatus: status,
+            paymentStatus: payment,
+            paymentMethod: method,
+          );
+      expect(can('paid', 'transfer'), isTrue);
+      expect(can('paid', 'bank_transfer', 'delivered'), isTrue);
+      expect(can('pending', 'transfer'), isFalse);
+      expect(can('refunded', 'transfer'), isFalse);
+      expect(can('paid', 'mercadopago'), isFalse);
+      expect(can('paid', 'transfer', 'cancelled'), isFalse);
+    });
+
     test('guide definitions include both delivery branches and ownership', () {
       final statuses = OnlineOrderWorkflowPolicy.definitions
           .map((definition) => definition.status)
@@ -176,6 +191,9 @@ void main() {
       expect(queue('shipped', 'paid'), OnlineOrderQueue.onTheWay);
       expect(queue('ready_for_pickup', 'paid'), OnlineOrderQueue.onTheWay);
       expect(queue('delivered', 'paid'), OnlineOrderQueue.closed);
+      // Salió y su transferencia no llegó (20261231321000): no está cerrado.
+      expect(queue('delivered', 'pending'), OnlineOrderQueue.awaitingPayment);
+      expect(queue('shipped', 'pending'), OnlineOrderQueue.awaitingPayment);
       expect(queue('cancelled', 'pending'), OnlineOrderQueue.closed);
       expect(queue('confirmed', 'refunded'), OnlineOrderQueue.closed);
     });
@@ -223,6 +241,11 @@ void main() {
       expect(step(order(payment: 'paid'), OnlineOrderWait.stock), 'Preparar');
       expect(
           step(order(status: 'cancelled'), OnlineOrderWait.stock), 'Cancelado');
+      // Salió y su transferencia no llegó.
+      expect(step(order(status: 'delivered')), 'Entregado, sin pagar');
+      expect(step(order(status: 'shipped')), 'Despachado, sin pagar');
+      expect(step(order(status: 'delivered', payment: 'paid')), 'Entregado');
+      expect(step(order(status: 'shipped', payment: 'paid')), 'Despachado');
 
       expect(OnlineOrderWait.parse('web_stock'), OnlineOrderWait.stock);
       expect(OnlineOrderWait.parse('otra_cosa'), isNull);
@@ -301,6 +324,17 @@ void main() {
             paymentStatus: 'paid',
           )),
           '✓Pagado ✓Preparar ✓Despachar ✓Entregado',
+        );
+      });
+
+      test('what left the shop unpaid still stands on its payment', () {
+        expect(
+          read(OnlineOrderWorkflowPolicy.progressSteps(
+            status: 'delivered',
+            deliveryType: 'shipping',
+            paymentStatus: 'pending',
+          )),
+          '>Pago ✓Preparar ✓Despachar ✓Entregado',
         );
       });
 

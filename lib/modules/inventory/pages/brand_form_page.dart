@@ -18,6 +18,7 @@ import '../../purchases/widgets/brand_mark.dart';
 import '../../purchases/widgets/supplier_avatar.dart';
 import '../models/brand_models.dart';
 import '../services/brand_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Una marca del catálogo. Al editar, dice también qué proveedores la traen
 /// (`brand_suppliers_v1`, 20261103090000): una marca la traen varios y cada
@@ -132,7 +133,9 @@ class _BrandFormPageState extends State<BrandFormPage> {
         if (mounted) {
           setState(() => _logoSaving = false);
           messenger.showSnackBar(
-            SnackBar(content: Text('No se pudo subir el logo: $error')),
+            SnackBar(
+                content:
+                    Text('No se pudo subir el logo: ${errorWords(error)}')),
           );
         }
         return;
@@ -150,7 +153,9 @@ class _BrandFormPageState extends State<BrandFormPage> {
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('No se pudo guardar el logo: $error')),
+          SnackBar(
+              content:
+                  Text('No se pudo guardar el logo: ${errorWords(error)}')),
         );
       }
     } finally {
@@ -185,7 +190,7 @@ class _BrandFormPageState extends State<BrandFormPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando marca: $e'),
+          content: Text('Error cargando marca: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -215,7 +220,8 @@ class _BrandFormPageState extends State<BrandFormPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content: Text('Error: No se pudo obtener el tenant ID')),
+                content: Text(
+                    'No se pudo: la sesión venció, hay que entrar de nuevo')),
           );
         }
         return;
@@ -256,7 +262,7 @@ class _BrandFormPageState extends State<BrandFormPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar la marca: $e'),
+          content: Text('No se pudo guardar la marca: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );

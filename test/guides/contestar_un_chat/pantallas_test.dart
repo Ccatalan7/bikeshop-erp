@@ -257,7 +257,7 @@ void main() {
         ..byWeight = true
         ..hours = (
           today(const Duration(hours: 3)).toIso8601String(),
-          todayAt(18, 30).toIso8601String(),
+          todayAt(19, 0).toIso8601String(),
         );
       ChatReplyService.shared = FakeChatReplyService({
         'ignacia': {

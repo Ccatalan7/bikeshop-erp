@@ -27,6 +27,7 @@ import 'vb_searchable_select.dart';
 import 'vb_segmented.dart';
 import 'vb_short_select.dart';
 import 'vb_status_badge.dart';
+import '../utils/error_words.dart';
 
 /// Alcances de la bandeja. `inbox` es lo asignado a mí; `team` la
 /// coordinación del tenant; `personal` mis tareas privadas.
@@ -338,7 +339,7 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
     final message = switch (error) {
       TaskVersionConflictException _ =>
         'La tarea cambió mientras tanto; se recargó. Intenta de nuevo.',
-      _ => 'No se pudo completar la acción: $error',
+      _ => 'No se pudo completar la acción: ${errorWords(error)}',
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(message),
@@ -1028,7 +1029,8 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo crear la tarea: $error')),
+        SnackBar(
+            content: Text('No se pudo crear la tarea: ${errorWords(error)}')),
       );
     }
   }

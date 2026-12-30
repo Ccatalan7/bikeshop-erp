@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'supplier_need_portal_search.dart';
 import 'supplier_spec_extraction.dart';
+import '../utils/error_words.dart';
 
 /// Leer la ficha que el catálogo del taller nunca llegó a tener.
 ///
@@ -372,7 +373,7 @@ Future<CatalogNameReadingOutcome> readCatalogNamesIntoFicha({
         // lo que no se guardó, simplemente sigue sin verificarse. Pero un
         // fallo NO es un rechazo: no hubo veredicto, así que se puede volver a
         // preguntar, y por eso se saca de lo ya ofrecido.
-        fallos.add('${entry.key}/${lectura.field}: $error');
+        fallos.add('${entry.key}/${lectura.field}: ${errorWords(error)}');
         ofrecidos.remove('${entry.key}|${lectura.field}');
       }
     }

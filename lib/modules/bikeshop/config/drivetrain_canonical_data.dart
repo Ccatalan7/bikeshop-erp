@@ -33,18 +33,18 @@ const kShiftingOk = 'ok';
 const kShiftingOkLabel = 'Pasan bien';
 
 const Map<String, String> kDrivetrainChainWearOptions = {
-  'ok': 'OK (< 0.5%)',
-  'worn': 'Desgastada (0.5-0.75%) - reemplazar pronto',
-  'replace': 'Muy desgastada (> 0.75%) - cambiar ahora',
+  'ok': 'OK (menos de 0,5 %)',
+  'worn': 'Gastada (0,5 a 0,75 %) - cambiar pronto',
+  'replace': 'Muy gastada (más de 0,75 %) - cambiar ahora',
 };
 
 const Map<String, String> kDrivetrainCableConditionOptions = {
   'ok': 'Funcionamiento suave / sin resistencia anormal',
-  'high_friction': 'Alta friccion / recorrido duro',
+  'high_friction': 'Alta fricción / recorrido duro',
   'frayed': 'Deshilachado',
-  'corroded': 'Corrosion visible',
-  'housing_damaged': 'Funda danada / colapsada',
-  'replace': 'Danio severo / recambio necesario',
+  'corroded': 'Corrosión visible',
+  'housing_damaged': 'Funda dañada / colapsada',
+  'replace': 'Daño severo / hay que cambiarlas',
 };
 
 const Map<String, String> kDrivetrainFrontChainringCountOptions = {
@@ -326,11 +326,11 @@ String? resolveDrivetrainQuestionLabel(String key) {
     case 'chain_wear':
       return 'Desgaste de la cadena';
     case 'cable_condition':
-      return 'Estado cables y fundas';
+      return 'Estado de piolas y fundas';
     case 'front_chainring_count':
       return 'Platos delanteros';
     case 'rear_cog_count':
-      return 'Pinones traseros';
+      return 'Piñones traseros';
     case 'freehub_type':
       return 'Núcleo';
     default:
@@ -540,14 +540,14 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
           enabled: false,
           allowedOptions: ['1'],
           helperText:
-              'Un pinon fijo trabaja como 1v. No lo mezcles con coberturas multi-velocidad.',
+              'Un piñón fijo trabaja como 1v. No lo mezcles con coberturas multi-velocidad.',
         );
       }
 
       return DrivetrainProductSpecFieldBehavior(
         helperText: normalizedFamily == 'cassette'
             ? 'La velocidad trasera es obligatoria, pero no basta sin el núcleo exacto y el rango real del conjunto.'
-            : 'Confirma la cantidad real de velocidades de la rueda libre; no la dejes implicita aunque el montaje sea roscado.',
+            : 'Confirma la cantidad real de velocidades de la rueda libre; no la dejes implícita aunque el montaje sea roscado.',
       );
     }
 
@@ -566,7 +566,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
           enabled: true,
           allowedOptions: ['Rueda libre roscada'],
           helperText:
-              'Confirma explicitamente el montaje roscado en la ficha. La categoria comercial no reemplaza este dato tecnico.',
+              'Confirma explícitamente el montaje roscado en la ficha. La categoría comercial no reemplaza este dato técnico.',
         );
       }
 
@@ -577,7 +577,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
           'Maza contrapedal',
         }),
         helperText:
-            'No mezcles rosca fija, driver BMX y contrapedal como si fueran el mismo soporte de pinon simple.',
+            'No mezcles rosca fija, driver BMX y contrapedal como si fueran el mismo soporte de piñón simple.',
       );
     }
 
@@ -588,8 +588,8 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
 
       return DrivetrainProductSpecFieldBehavior(
         helperText: normalizedFamily == 'cassette'
-            ? 'Captura el pinon mayor real. Aunque velocidad y núcleo coincidan, el rango debe cruzarse con capacidad del cambio y excepciones del cuerpo.'
-            : 'Captura el pinon mayor real. Aunque la rueda libre sea roscada, el rango sigue afectando la compatibilidad funcional del cambio.',
+            ? 'Captura el piñón mayor real. Aunque velocidad y núcleo coincidan, el rango debe cruzarse con capacidad del cambio y excepciones del cuerpo.'
+            : 'Captura el piñón mayor real. Aunque la rueda libre sea roscada, el rango sigue afectando la compatibilidad funcional del cambio.',
       );
     }
   }
@@ -599,14 +599,14 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       return DrivetrainProductSpecFieldBehavior(
         allowedOptions: _sortDrivetrainOptionLabels(cassetteBodyFamilyOptions),
         helperText:
-            'Confirma la familia real del cuerpo del cassette. Un espaciador no es universal solo por decir “Shimano-compatible”: siguen existiendo diferencias de largo, generacion y montaje.',
+            'Confirma la familia real del cuerpo del cassette. Un espaciador no es universal solo por decir “Shimano-compatible”: siguen existiendo diferencias de largo, generación y montaje.',
       );
     }
 
     if (fieldKey == 'spacer_thickness_mm') {
       return const DrivetrainProductSpecFieldBehavior(
         helperText:
-            'Registra el espesor real en mm. Los espaciadores de cassette resuelven casos concretos de cuerpo/generacion y no deben tratarse como una pieza universal.',
+            'Registra el espesor real en mm. Los espaciadores de cassette resuelven casos concretos de cuerpo/generación y no deben tratarse como una pieza universal.',
       );
     }
   }
@@ -633,7 +633,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
 
       return const DrivetrainProductSpecFieldBehavior(
         helperText:
-            'Confirma primero si la maza es delantera o trasera. Esa decision define el OLD valido y si corresponde o no un núcleo trasero.',
+            'Confirma primero si la maza es delantera o trasera. Esa decisión define el ancho y si corresponde o no un núcleo trasero.',
       );
     }
 
@@ -641,23 +641,21 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       if (normalizedFamily == 'front_hub' || hubWheelPosition == 'front') {
         return const DrivetrainProductSpecFieldBehavior(
           allowedOptions: ['100', '110'],
-          helperText:
-              'Usa medidas delanteras estandarizadas. En este backbone la maza delantera debe declararse como 100 o 110 mm.',
+          helperText: 'Una maza delantera es de 100 o 110 mm.',
         );
       }
 
       if (normalizedFamily == 'rear_hub' || hubWheelPosition == 'rear') {
         return const DrivetrainProductSpecFieldBehavior(
           allowedOptions: ['130', '135', '142', '148'],
-          helperText:
-              'Usa medidas traseras estandarizadas. En este backbone la maza trasera debe declararse como 130, 135, 142 o 148 mm.',
+          helperText: 'Una maza trasera es de 130, 135, 142 o 148 mm.',
         );
       }
 
       return const DrivetrainProductSpecFieldBehavior(
         allowedOptions: ['100', '110', '130', '135', '142', '148'],
         helperText:
-            'Confirma la posicion primero. Mezclar OLD delantero y trasero en un mismo campo abierto degrada la compatibilidad upstream.',
+            'Primero va la posición: el ancho entre punteras de adelante y de atrás no es el mismo.',
       );
     }
 
@@ -693,7 +691,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
           'Maza contrapedal',
         }),
         helperText:
-            'Confirma la familia real del cuerpo trasero. Shimano HG, HG Road 11, XD/XDR y Campagnolo/N3W no deben colapsarse en una sola opcion gruesa.',
+            'Shimano HG, HG Road 11, XD/XDR y Campagnolo/N3W son núcleos distintos.',
       );
     }
   }
@@ -839,14 +837,14 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       return DrivetrainProductSpecFieldBehavior(
         hidden: true,
         helperText:
-            'El diametro de abrazadera no aplica cuando el desviador delantero usa montaje $mountType.',
+            'El diámetro de abrazadera no aplica cuando el desviador delantero usa montaje $mountType.',
       );
     }
 
     if (mountType == 'Abrazadera') {
       return const DrivetrainProductSpecFieldBehavior(
         helperText:
-            'Confirma el diametro real de la abrazadera solo cuando el desviador es de montaje con abrazadera.',
+            'Confirma el diámetro real de la abrazadera solo cuando el desviador es de montaje con abrazadera.',
       );
     }
   }
@@ -991,8 +989,8 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
     if (suggestedPrimaryEcosystems.isNotEmpty) {
       return DrivetrainProductSpecFieldBehavior(
         helperText: suggestedPrimaryEcosystems.length > 1
-            ? 'Senales estructuradas del producto sugieren ${_sortDrivetrainOptionLabels(suggestedPrimaryEcosystems).join(' / ')}, pero el ecosistema principal sigue siendo una confirmacion manual upstream.'
-            : 'Senales estructuradas del producto sugieren ${suggestedPrimaryEcosystems.first}, pero el ecosistema principal sigue siendo una confirmacion manual upstream.',
+            ? 'Parece de ${_sortDrivetrainOptionLabels(suggestedPrimaryEcosystems).join(' / ')}; falta confirmarlo.'
+            : 'Parece de ${suggestedPrimaryEcosystems.first}; falta confirmarlo.',
       );
     }
     return const DrivetrainProductSpecFieldBehavior();
@@ -1023,7 +1021,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       allowedOptions: _sortDrivetrainOptionLabels(allowedSpeeds),
       helperText: allowedSpeeds.length > 1
           ? 'Velocidades filtradas desde ancho y plataforma para evitar mezclar coberturas incompatibles.'
-          : 'La cobertura de velocidades queda fijada por el ancho y la compatibilidad upstream declarada.',
+          : 'Las velocidades salen del ancho y de la compatibilidad ya puesta.',
     );
   }
 
@@ -1101,8 +1099,8 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       enabled: allowedProfiles.length > 1,
       allowedOptions: _sortDrivetrainOptionLabels(allowedProfiles),
       helperText: allowedProfiles.length > 1
-          ? 'Perfiles filtrados desde ancho, velocidades, familia y plataforma para evitar combinaciones tecnicamente debiles.'
-          : 'El perfil queda fijado por la compatibilidad upstream ya confirmada.',
+          ? 'Perfiles filtrados desde ancho, velocidades, familia y plataforma para evitar combinaciones que no calzan bien.'
+          : 'El perfil sale de la compatibilidad ya puesta.',
     );
   }
 
@@ -1426,7 +1424,7 @@ DrivetrainProductSpecInferenceResult inferDrivetrainProductSpecValues({
     switch (widthFamily) {
       case '1/8':
         guidanceByField['chain_width_family'] =
-            '1/8 suele corresponder a single speed / BMX. 3/32 tambien existe en algunas configuraciones simples, pero no es la opcion base aqui.';
+            '1/8 suele corresponder a single speed / BMX. 3/32 también existe en algunas configuraciones simples, pero no es la opción base aquí.';
         break;
       case '3/32':
         guidanceByField['chain_width_family'] =

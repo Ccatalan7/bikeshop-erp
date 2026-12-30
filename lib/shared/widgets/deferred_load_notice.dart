@@ -1,29 +1,46 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/deferred_load_failure.dart';
 import '../themes/vinabike_theme_roles.dart';
 import '../utils/browser_url.dart';
+import 'confirm_reload.dart';
 import 'vb_button.dart';
 
 /// What the ERP on the web shows where a part of it did not load
 /// ([DeferredLoadFailure]): what happened, in the operator's words, and the
-/// one thing that fixes it, a reload. In place of «Algo salió mal», which is
-/// what a page left behind by a deploy showed until 2026-10-07.
+/// one thing that fixes it. In place of «Algo salió mal», which is what a
+/// page left behind by a deploy showed until 2026-10-07.
+///
+/// A new build needs the page again: «Recargar», which asks first when
+/// something typed would go with it. A part that did not arrive only needs
+/// the connection back: [onRetry] asks for it again in place, because with no
+/// signal a reload trades the whole ERP for the browser's error page
+/// (2026-12-30).
 ///
 /// It lands wherever the failure lands (a whole screen, the editor's panel,
 /// one block), so it fits a narrow column, and it renders even under a
 /// theme without the ERP's roles: an error surface cannot fail in turn.
 class DeferredLoadNotice extends StatelessWidget {
-  const DeferredLoadNotice({super.key, required this.failure})
+  const DeferredLoadNotice({super.key, required this.failure, this.onRetry})
       : compact = false;
 
   /// One line, for a part that repeats (each block of the editor's canvas):
   /// a page of blocks says it once per block without filling the screen.
   const DeferredLoadNotice.compact({super.key, required this.failure})
-      : compact = true;
+      : compact = true,
+        onRetry = null;
 
   final DeferredLoadFailure failure;
   final bool compact;
+
+  /// Fetches the part again without leaving the page.
+  final VoidCallback? onRetry;
+
+  static Future<void> _reload(BuildContext context) async {
+    if (await confirmReload(context, again: 'Recargar')) reloadBrowserPage();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +51,12 @@ class DeferredLoadNotice extends StatelessWidget {
     final icon = failure == DeferredLoadFailure.newBuild
         ? Icons.system_update_alt_rounded
         : Icons.cloud_off_rounded;
-    const reload = 'Recargar';
+    final title = failure == DeferredLoadFailure.newBuild
+        ? 'Hay una versión nueva del ERP'
+        : 'Esta parte del ERP no se cargó';
+    final retry = failure == DeferredLoadFailure.newBuild ? null : onRetry;
+    final label = retry == null ? 'Recargar' : 'Reintentar';
+    final act = retry ?? () => unawaited(_reload(context));
     if (compact) {
       return Material(
         type: MaterialType.transparency,
@@ -46,9 +68,7 @@ class DeferredLoadNotice extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  failure == DeferredLoadFailure.newBuild
-                      ? 'Hay una versión nueva del ERP'
-                      : 'Esta parte del ERP no se cargó',
+                  title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -58,33 +78,18 @@ class DeferredLoadNotice extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               if (roles != null)
-                const VbButton(
-                  label: reload,
+                VbButton(
+                  label: label,
                   variant: VbButtonVariant.text,
-                  onPressed: reloadBrowserPage,
+                  onPressed: act,
                 )
               else
-                const TextButton(
-                  onPressed: reloadBrowserPage,
-                  child: Text(reload),
-                ),
+                TextButton(onPressed: act, child: Text(label)),
             ],
           ),
         ),
       );
     }
-    final (title, body) = switch (failure) {
-      DeferredLoadFailure.newBuild => (
-          'Hay una versión nueva del ERP',
-          'Se publicó mientras esta pestaña estaba abierta. Recarga la '
-              'página para seguir en la nueva.',
-        ),
-      DeferredLoadFailure.unavailable => (
-          'Esta parte del ERP no se cargó',
-          'Puede que se haya publicado una versión nueva o que se cortara '
-              'la conexión. Recarga la página para seguir.',
-        ),
-    };
     return Material(
       type: MaterialType.transparency,
       child: Center(
@@ -117,37 +122,27 @@ class DeferredLoadNotice extends StatelessWidget {
                     color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.4,
+                if (retry != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Revisa la conexión',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Si tienes algo sin guardar en otra pestaña del ERP, '
-                  'guárdalo antes.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: roles?.faintForeground ?? scheme.onSurfaceVariant,
-                    height: 1.4,
-                  ),
-                ),
+                ],
                 const SizedBox(height: 18),
                 if (roles != null)
-                  const VbButton(
-                    label: reload,
+                  VbButton(
+                    label: label,
                     icon: Icons.refresh_rounded,
-                    onPressed: reloadBrowserPage,
+                    onPressed: act,
                   )
                 else
                   FilledButton.icon(
-                    onPressed: reloadBrowserPage,
+                    onPressed: act,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text(reload),
+                    label: Text(label),
                   ),
               ],
             ),

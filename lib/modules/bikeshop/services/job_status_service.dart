@@ -7,6 +7,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Service for managing custom job statuses (Notion-style)
 class JobStatusService extends ChangeNotifier {
@@ -117,7 +118,7 @@ class JobStatusService extends ChangeNotifier {
       // Auto-configure triggers for default statuses if they haven't been configured yet
       await _ensureDefaultTriggers();
     } catch (e) {
-      _error = e.toString();
+      _error = errorSentence(e);
       debugPrint('❌ Error loading job statuses: $e');
     } finally {
       _isLoading = false;
@@ -246,7 +247,7 @@ class JobStatusService extends ChangeNotifier {
       return created;
     } catch (e) {
       debugPrint('❌ Error creating job status: $e');
-      _error = e.toString();
+      _error = errorSentence(e);
       notifyListeners();
       return null;
     }
@@ -283,7 +284,7 @@ class JobStatusService extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('❌ Error updating job status: $e');
-      _error = e.toString();
+      _error = errorSentence(e);
       notifyListeners();
       return false;
     }
@@ -328,7 +329,7 @@ class JobStatusService extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('❌ Error deleting job status: $e');
-      _error = e.toString();
+      _error = errorSentence(e);
       notifyListeners();
       return false;
     }
@@ -350,7 +351,7 @@ class JobStatusService extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('❌ Error reordering job statuses: $e');
-      _error = e.toString();
+      _error = errorSentence(e);
       notifyListeners();
       return false;
     }

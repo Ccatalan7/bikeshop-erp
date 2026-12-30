@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/services/deferred_load_failure.dart';
+import 'package:vinabike_erp/shared/services/unsaved_work.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/deferred_load_notice.dart';
@@ -12,6 +13,7 @@ void main() {
     ThemeData theme,
     DeferredLoadFailure failure, {
     double width = 380,
+    VoidCallback? onRetry,
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -21,7 +23,7 @@ void main() {
             child: SizedBox(
               width: width,
               height: 520,
-              child: DeferredLoadNotice(failure: failure),
+              child: DeferredLoadNotice(failure: failure, onRetry: onRetry),
             ),
           ),
         ),
@@ -41,7 +43,6 @@ void main() {
         DeferredLoadFailure.newBuild,
       );
       expect(find.text('Hay una versión nueva del ERP'), findsOneWidget);
-      expect(find.textContaining('Recarga la página'), findsOneWidget);
       expect(find.widgetWithText(VbButton, 'Recargar'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
@@ -55,6 +56,51 @@ void main() {
       DeferredLoadFailure.unavailable,
     );
     expect(find.text('Esta parte del ERP no se cargó'), findsOneWidget);
+  });
+
+  // With no signal, a reload trades the whole ERP for the browser's error page.
+  testWidgets('a part that did not arrive is asked for again, not the page',
+      (tester) async {
+    var retries = 0;
+    final theme = AppTheme.resolve(
+      preset: AppearancePresets.all.first,
+      brightness: Brightness.light,
+    );
+    await show(tester, theme, DeferredLoadFailure.unavailable,
+        onRetry: () => retries++);
+    expect(find.text('Recargar'), findsNothing);
+    await tester.tap(find.widgetWithText(VbButton, 'Reintentar'));
+    expect(retries, 1);
+
+    // The next build's parts never fit this page: only a reload does.
+    await show(tester, theme, DeferredLoadFailure.newBuild,
+        onRetry: () => retries++);
+    expect(find.widgetWithText(VbButton, 'Recargar'), findsOneWidget);
+    expect(find.text('Reintentar'), findsNothing);
+  });
+
+  testWidgets('the reload asks first when something typed would go with it',
+      (tester) async {
+    final editor = Object();
+    addTearDown(UnsavedWork.reset);
+    final theme = AppTheme.resolve(
+      preset: AppearancePresets.all.first,
+      brightness: Brightness.light,
+    );
+    await show(tester, theme, DeferredLoadFailure.newBuild);
+    await tester.tap(find.text('Recargar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    UnsavedWork.watch(editor, () => true);
+    await tester.tap(find.text('Recargar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hay cambios sin guardar'), findsOneWidget);
+    expect(find.text('Recargar igual'), findsOneWidget);
+    await tester.tap(find.text('Seguir editando'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Hay una versión nueva del ERP'), findsOneWidget);
   });
 
   testWidgets('renders under a theme without the ERP roles, in a narrow column',
@@ -92,7 +138,6 @@ void main() {
       );
       expect(find.text('Hay una versión nueva del ERP'), findsOneWidget);
       expect(find.widgetWithText(VbButton, 'Recargar'), findsOneWidget);
-      expect(find.textContaining('Recarga la página'), findsNothing);
       // The touch-height button (48) and its padding: a row, not a panel.
       expect(
         tester.getSize(find.byType(DeferredLoadNotice)).height,

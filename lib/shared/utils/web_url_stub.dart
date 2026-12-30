@@ -22,11 +22,6 @@ void releaseInstantPage(String reason) {}
 /// Stub - native platforms have no page navigation to time.
 int? navigationElapsedMs() => null;
 
-/// Stub - never skip Firebase on native platforms
-bool shouldSkipFirebase() {
-  return false;
-}
-
 /// Stub - no Zoho OAuth on non-web platforms
 String? captureZohoOAuthCode() {
   return null;

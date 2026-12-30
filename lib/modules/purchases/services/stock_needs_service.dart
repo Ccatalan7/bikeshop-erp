@@ -208,6 +208,21 @@ class StockNeedsService {
     return [for (final id in ids) id.toString()];
   }
 
+  /// Una persona dice si una publicación encontrada es la misma cosa. Con nulo
+  /// se olvida lo que dijo (20261231238000).
+  Future<void> decideFind(
+      String productId, String itemId, String skuId, bool? same) async {
+    final result = await _supabase.rpc('aliexpress_find_decide_v1', params: {
+      'p_product_id': productId,
+      'p_item_id': itemId,
+      'p_sku_id': skuId,
+      'p_same': same,
+    });
+    if (result is! Map || result['ok'] != true) {
+      throw const FormatException('aliexpress_find_decide_v1 sin publicación');
+    }
+  }
+
   Future<void> cancelAsks(List<String> ids) =>
       _supabase.rpc('stock_need_ask_cancel_v1', params: {'p_ids': ids});
 

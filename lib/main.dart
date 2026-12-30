@@ -17,6 +17,7 @@ import 'shared/services/deferred_load_failure.dart';
 import 'shared/services/device_identity.dart';
 import 'shared/services/memory_hygiene.dart';
 import 'shared/services/notification_service.dart';
+import 'shared/services/program_part.dart';
 import 'shared/services/web_notices/web_notices.dart';
 import 'shared/services/tenant_broadcast_channel.dart';
 import 'shared/services/mail_notification_gate.dart';
@@ -79,7 +80,6 @@ import 'modules/bikeshop/pages/phone_intake_page.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
 import 'modules/bikeshop/services/chat_after_hours_controller.dart';
 import 'modules/bikeshop/services/chat_review_controller.dart';
-import 'modules/bikeshop/services/wheel_building_service.dart';
 import 'modules/bikeshop/services/workshop_outbox_resumer.dart';
 import 'modules/bikeshop/services/smart_task_service.dart';
 import 'modules/bikeshop/widgets/phone_handoff_watch.dart';
@@ -148,6 +148,7 @@ import 'shared/services/barcode_scanner_service.dart';
 import 'shared/widgets/scanner_bridge_scope.dart';
 import 'shared/widgets/compact_messages_host.dart';
 import 'shared/widgets/right_toolbar.dart';
+import 'shared/widgets/toolbar_panels.dart' show toolbarPanelParts;
 import 'shared/widgets/query_performance_gauge.dart';
 import 'shared/widgets/global_search/global_search_shortcut.dart';
 import 'shared/widgets/copyable_text_scope.dart';
@@ -158,6 +159,7 @@ import 'public_router_app.dart';
 import 'shared/services/deep_link_handler.dart';
 import 'shared/services/route_share_service.dart';
 import 'dev/agent_input.dart';
+import 'shared/utils/error_words.dart';
 
 // Custom scroll behavior to prevent browser navigation gestures on trackpad
 class AppScrollBehavior extends MaterialScrollBehavior {
@@ -292,14 +294,7 @@ Future<void> main() async {
     }
 
     if (!isPublicStoreHost) {
-      // Skip Firebase on Safari/iOS web - they don't support FCM properly
-      // and cause the app to hang during initialization
-      final skipFirebase = kIsWeb && shouldSkipFirebase();
-      if (skipFirebase) {
-        debugPrint(
-            '⚠️ [Main] Safari/iOS detected - skipping Firebase initialization');
-        _logTiming('FIREBASE_INIT_SKIPPED', 'safari_ios');
-      } else if (!_supportsFirebaseInitialization()) {
+      if (!_supportsFirebaseInitialization()) {
         debugPrint(
             'ℹ️ [Main] Firebase initialization skipped on ${defaultTargetPlatform.name}');
         _logTiming('FIREBASE_INIT_SKIPPED', defaultTargetPlatform.name);
@@ -422,17 +417,17 @@ Future<void> main() async {
     ErpFrame.install(
       (child, title) => MainLayout(title: title, child: child),
     );
+    // Fuera de la web el programa entero ya vino con la app.
+    if (!kIsWeb) await ProgramPart.loadBundled(AppRouter.parts);
     runApp(const VinabikeApp());
     _logTiming('RUN_APP');
     if (kIsWeb && !isPublicStoreHost) unawaited(loadWebBoldLetters());
 
-    // Hide the HTML loading screen after Flutter starts
+    // El logo de carga lo quita la primera pantalla que se dibuja
+    // (`ProgramPartView`; en la tienda, su bootstrap). Este plazo es el
+    // respaldo, por si ninguna llega.
     if (kIsWeb) {
-      // Safety timeout: Ensure loading screen is hidden after 4 seconds max
-      // This acts as a fallback if the data loading completion trigger fails
-      Future.delayed(const Duration(seconds: 4), () {
-        _hideLoadingScreen();
-      });
+      Future.delayed(const Duration(seconds: 4), _hideLoadingScreen);
     }
   }, (error, stack) {
     // Suppress Flutter Web-specific errors in zone guard as well
@@ -702,7 +697,6 @@ class VinabikeApp extends StatelessWidget {
             create: (context) => JobStatusService(
                   Provider.of<DatabaseService>(context, listen: false),
                 )),
-        ChangeNotifierProvider(create: (context) => WheelBuildingService()),
         ChangeNotifierProvider(
             create: (context) => SmartTaskService(
                   Provider.of<DatabaseService>(context, listen: false),
@@ -757,10 +751,6 @@ class VinabikeApp extends StatelessWidget {
             create: (context) => JobRoleService(
                   Provider.of<DatabaseService>(context, listen: false),
                 )),
-        Provider(
-            create: (context) => UserManagementService(
-                  Provider.of<TenantService>(context, listen: false),
-                )),
         ChangeNotifierProvider(create: (_) => WebsiteService()),
         ChangeNotifierProvider(create: (_) => WebsiteEditModeProvider()),
         ChangeNotifierProvider(create: (_) => GoogleBusinessService()),
@@ -770,26 +760,20 @@ class VinabikeApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SpreadsheetService()),
 
         // User Management
-        Provider(
-          create: (context) =>
-              UserManagementService(context.read<TenantService>()),
-        ),
+        Provider(create: (_) => UserManagementService()),
 
         // Public store services
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => CheckoutExitGuard()),
         Provider(create: (_) => CheckoutSessionStore.platform()),
-        ChangeNotifierProxyProvider2<UserManagementService, TenantService,
-            ChatProvider>(
+        ChangeNotifierProxyProvider<TenantService, ChatProvider>(
           create: (context) => ChatProvider(
-            context.read<UserManagementService>(),
             context.read<TenantService>(),
             ChatInboxTransport.tenantBroadcast,
           ),
-          update: (context, userService, tenantService, previous) {
+          update: (context, tenantService, previous) {
             final provider = previous ??
                 ChatProvider(
-                  userService,
                   tenantService,
                   ChatInboxTransport.tenantBroadcast,
                 );
@@ -1236,7 +1220,9 @@ void _attachUnsavedChangesJournal(ResilientHttpClient client) {
 }
 
 bool _supportsFirebaseInitialization() {
-  if (kIsWeb) return true;
+  // La página recibe sus avisos sin Firebase ([WebNotices]). Partirlo pedía dos
+  // módulos a Google antes de dibujar, y si no llegaban quedaba en el logo.
+  if (kIsWeb) return false;
 
   switch (defaultTargetPlatform) {
     case TargetPlatform.android:
@@ -2286,6 +2272,27 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
           : null
       ..uncoverWorkspace =
           () => mounted ? RightToolbar.uncoverWorkspace(context) : null;
+    if (kIsWeb) unawaited(_loadUsedParts());
+  }
+
+  /// Con la primera pantalla puesta y sus datos pedidos, el navegador baja lo
+  /// que en este equipo se abre siempre, para que no espere por eso al tocarlo.
+  ///
+  /// Un teléfono se queda con eso. En un computador la página sigue abierta por
+  /// días, y lo que no bajó antes de publicarse otra versión ya no se puede
+  /// bajar (`DeferredLoadFailure.newBuild`): el resto llega al minuto.
+  Future<void> _loadUsedParts() async {
+    final parts = [...AppRouter.parts, ...toolbarPanelParts];
+    await Future<void>.delayed(const Duration(seconds: 4));
+    await ProgramPart.loadUsed(parts, always: const ['workshop', 'panels']);
+    await Future<void>.delayed(const Duration(minutes: 1));
+    final isPhone = defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android;
+    if (!mounted || isPhone) return;
+    await ProgramPart.loadUsed(
+      parts,
+      always: [for (final part in parts) part.name],
+    );
   }
 
   Widget _buildWorkspaceStack({required double topInset}) {
@@ -2625,7 +2632,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
             children: [
               const Icon(Icons.error, color: Colors.red, size: 48),
               const SizedBox(height: 16),
-              Text('Navigation Error: $e'),
+              Text('No se pudo abrir: ${errorWords(e)}'),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () {

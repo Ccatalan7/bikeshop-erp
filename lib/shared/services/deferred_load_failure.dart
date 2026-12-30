@@ -18,6 +18,13 @@ enum DeferredLoadFailure {
   /// The part did not arrive, or code ran without it.
   unavailable;
 
+  /// In one line, for whoever asked for the part from another screen (reading
+  /// a PDF, printing a label) and only has a message to show.
+  String get message => switch (this) {
+        newBuild => 'Hay una versión nueva del ERP: recarga la página',
+        unavailable => 'Esta parte del ERP no se cargó: revisa la conexión',
+      };
+
   /// The failure [error] reports, or `null` for any other error. Reads the
   /// messages dart2js writes (`DeferredLoadException`, and
   /// `DeferredNotLoadedError`'s «Deferred library … was not loaded.»).
@@ -39,4 +46,14 @@ enum DeferredLoadFailure {
   );
 
   static final _notLoaded = RegExp(r'^Deferred library \S+ was not loaded\.');
+}
+
+/// A [DeferredLoadFailure] for whoever only shows what an error says.
+class DeferredPartMissing implements Exception {
+  const DeferredPartMissing(this.failure);
+
+  final DeferredLoadFailure failure;
+
+  @override
+  String toString() => failure.message;
 }

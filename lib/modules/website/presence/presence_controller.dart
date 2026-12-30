@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/tenant_service.dart';
 import 'presence_models.dart';
 import 'presence_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// What the chart draws.
 enum PresenceMetric {
@@ -450,7 +451,7 @@ class PresenceController extends ChangeNotifier {
       _settings = results[4] as PresenceSettings;
     } catch (error) {
       if (generation != _generation || _disposed) return;
-      _error = '$error';
+      _error = errorSentence(error);
     }
     if (generation != _generation || _disposed) return;
     _loading = false;
@@ -479,7 +480,7 @@ class PresenceController extends ChangeNotifier {
       _readingsError = null;
     } catch (error) {
       if (_disposed) return;
-      _readingsError = '$error';
+      _readingsError = errorSentence(error);
     }
     _readingsLoaded = true;
     notifyListeners();
@@ -502,7 +503,7 @@ class PresenceController extends ChangeNotifier {
       _instagramError = null;
     } catch (error) {
       if (_disposed) return;
-      _instagramError = '$error';
+      _instagramError = errorSentence(error);
     }
     notifyListeners();
   }
@@ -544,7 +545,7 @@ class PresenceController extends ChangeNotifier {
       _pages = results[1];
     } catch (error) {
       if (_disposed || period != _period) return;
-      _termsError = '$error';
+      _termsError = errorSentence(error);
     }
     _termsLoading = false;
     notifyListeners();
@@ -572,7 +573,7 @@ class PresenceController extends ChangeNotifier {
       _landing = results[2] as List<LandingRow>;
     } catch (error) {
       if (_disposed || scope != _scope) return;
-      _trafficError = '$error';
+      _trafficError = errorSentence(error);
     }
     _trafficLoading = false;
     notifyListeners();
@@ -624,7 +625,8 @@ class PresenceController extends ChangeNotifier {
         _ => 'Sigue trabajando en segundo plano; vuelve en unos minutos.',
       };
     } catch (error) {
-      _refreshMessage = 'No se pudo pedir la actualización: $error';
+      _refreshMessage =
+          'No se pudo pedir la actualización: ${errorWords(error)}';
     }
     _refreshing = false;
     if (_disposed) return;

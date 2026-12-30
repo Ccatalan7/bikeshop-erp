@@ -58,7 +58,7 @@ void main() {
         expect(find.text('Directo incluido'), findsOneWidget);
         expect(find.text('Asociada'), findsOneWidget);
         expect(
-          find.text('1 de 2 movimientos resueltos · 1 quedan pendientes'),
+          find.text('1 de 2 movimientos resueltos · 1 queda pendiente'),
           findsOneWidget,
         );
         final transbankRow =
@@ -293,7 +293,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('1 de 2 movimientos resueltos · 1 quedan pendientes'),
+      find.text('1 de 2 movimientos resueltos · 1 queda pendiente'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -383,7 +383,7 @@ void main() {
     expect(find.text('Sugerencia'), findsOneWidget);
     expect(find.text('Google Cloud · Google'), findsOneWidget);
     expect(
-      find.text('0 de 1 movimientos resueltos · 1 quedan pendientes'),
+      find.text('0 de 1 movimientos resueltos · 1 queda pendiente'),
       findsOneWidget,
     );
 
@@ -447,7 +447,7 @@ void main() {
     expect(rule.description, 'YouTube');
     // July's charge is decided the same way; Google Cloud is another line.
     expect(
-      find.text('2 de 3 movimientos resueltos · 1 quedan pendientes'),
+      find.text('2 de 3 movimientos resueltos · 1 queda pendiente'),
       findsOneWidget,
     );
     expect(
@@ -534,15 +534,15 @@ void main() {
     expect(find.text('Faltan \$38.500'), findsOneWidget);
     expect(
       find.text('0 de 2 movimientos resueltos · 2 quedan pendientes · '
-          '1 ya conciliados'),
+          '1 ya conciliado'),
       findsOneWidget,
     );
 
     await choose('Sueldo Lucas · Semana 29');
     expect(find.text('Suman lo mismo que el movimiento'), findsOneWidget);
     expect(
-      find.text('1 de 2 movimientos resueltos · 1 quedan pendientes · '
-          '1 ya conciliados'),
+      find.text('1 de 2 movimientos resueltos · 1 queda pendiente · '
+          '1 ya conciliado'),
       findsOneWidget,
     );
 
@@ -609,8 +609,8 @@ void main() {
     await type('bank-reconciliation-split-description-other-1-2', 'F29');
     expect(find.text('División lista'), findsOneWidget);
     expect(
-      find.text('1 de 2 movimientos resueltos · 1 quedan pendientes · '
-          '1 ya conciliados'),
+      find.text('1 de 2 movimientos resueltos · 1 queda pendiente · '
+          '1 ya conciliado'),
       findsOneWidget,
     );
     // The supplier is asked only where an expense is created.
@@ -640,7 +640,7 @@ void main() {
     expect(find.text(r'Faltan $11.000'), findsOneWidget);
     expect(find.text(r'Registrar los $11.000 que faltan'), findsOneWidget);
     expect(
-      find.text('0 de 1 movimientos resueltos · 1 quedan pendientes'),
+      find.text('0 de 1 movimientos resueltos · 1 queda pendiente'),
       findsOneWidget,
     );
 
@@ -912,7 +912,7 @@ void main() {
       },
     ]);
 
-    expect(find.text('1 de 2 movimientos resueltos · 1 quedan pendientes'),
+    expect(find.text('1 de 2 movimientos resueltos · 1 queda pendiente'),
         findsOneWidget);
     expect(
       find.textContaining('1 decisión guardada ya no aplica'),
@@ -1129,8 +1129,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('1 de 2 movimientos resueltos · 1 quedan pendientes · '
-          '1 ya conciliados'),
+      find.text('1 de 2 movimientos resueltos · 1 queda pendiente · '
+          '1 ya conciliado'),
       findsOneWidget,
     );
 
@@ -1157,7 +1157,7 @@ void main() {
     expect(find.text('Gasto listo'), findsOneWidget);
     expect(
       find.text('2 de 2 movimientos resueltos · 0 quedan pendientes · '
-          '1 ya conciliados'),
+          '1 ya conciliado'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -1176,10 +1176,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ya conciliado'), findsOneWidget);
-    expect(find.text('1 ya conciliados'), findsOneWidget);
+    expect(find.text('1 ya conciliado'), findsOneWidget);
     expect(
       find.text('0 de 2 movimientos resueltos · 2 quedan pendientes · '
-          '1 ya conciliados'),
+          '1 ya conciliado'),
       findsOneWidget,
     );
     await tester.tap(
@@ -1212,7 +1212,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final settled = tester.getRect(find.ancestor(
-        of: find.text('1 ya conciliados'),
+        of: find.text('1 ya conciliado'),
         matching: find.byType(VbStatusBadge)));
     final button = tester
         .getRect(find.byKey(const ValueKey('bank-reconciliation-analyze-ai')));

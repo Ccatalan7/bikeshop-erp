@@ -1242,7 +1242,7 @@ nuevas. pgTAP `supabase/tests/a_new_yes_is_not_a_repeat.sql`.
   descarta, la bici sigue en la lista con su paso de siempre.
 - **No depende de que Claude alcance a leer.** Lo que el cliente escribió después de
   la lectura va en la fila de «Hoy» (`said.after`, y entre sus mensajes): deja de
-  decir «Falta en la tabla» y pregunta «¿está lista?». El botón es el mismo: avisa,
+  decir «Falta en la tabla» y dice «Por confirmar». El botón es el mismo: avisa,
   no frena.
 - **Volver a leer desde una lectura que perdió algo**: `dispatch_chat_reviews(array[…],
   true, true)` y, en la misma transacción, el `from_sequence` de la lectura nueva igual

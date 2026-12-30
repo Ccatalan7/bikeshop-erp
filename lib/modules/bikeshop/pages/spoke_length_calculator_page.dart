@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
-import '../../../shared/widgets/main_layout.dart';
-import '../services/wheel_building_service.dart';
-// import 'dart:math' as math; // Unused
 
+import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/vb_form_section.dart';
+import '../../../shared/widgets/vb_segmented.dart';
+import '../models/spoke_length.dart';
+
+/// El largo de los rayos de cada lado, a medida que se escribe.
 class SpokeLengthCalculatorPage extends StatefulWidget {
   const SpokeLengthCalculatorPage({super.key});
 
@@ -14,391 +16,244 @@ class SpokeLengthCalculatorPage extends StatefulWidget {
 }
 
 class _SpokeLengthCalculatorPageState extends State<SpokeLengthCalculatorPage> {
-  final _formKey = GlobalKey<FormState>();
+  final _erd = TextEditingController();
+  final _spokes = TextEditingController(text: '32');
+  final _leftFlange = TextEditingController();
+  final _leftToCenter = TextEditingController();
+  final _rightFlange = TextEditingController();
+  final _rightToCenter = TextEditingController();
+  int _crosses = 3;
 
-  // Rim inputs
-  final _erdController = TextEditingController();
-  final _spokeHolesController = TextEditingController(text: '32');
+  late final _fields = [
+    _erd,
+    _spokes,
+    _leftFlange,
+    _leftToCenter,
+    _rightFlange,
+    _rightToCenter,
+  ];
 
-  // Hub inputs
-  final _leftFlangeDiameterController = TextEditingController();
-  final _rightFlangeDiameterController = TextEditingController();
-  final _leftFlangeToCenter = TextEditingController();
-  final _rightFlangeToCenter = TextEditingController();
-
-  // Lacing
-  int _crossPattern = 3;
-
-  // Results
-  double? _leftSpokeLength;
-  double? _rightSpokeLength;
+  @override
+  void initState() {
+    super.initState();
+    for (final field in _fields) {
+      field.addListener(_changed);
+    }
+  }
 
   @override
   void dispose() {
-    _erdController.dispose();
-    _spokeHolesController.dispose();
-    _leftFlangeDiameterController.dispose();
-    _rightFlangeDiameterController.dispose();
-    _leftFlangeToCenter.dispose();
-    _rightFlangeToCenter.dispose();
+    for (final field in _fields) {
+      field.dispose();
+    }
     super.dispose();
   }
 
-  void _calculate() {
-    if (!_formKey.currentState!.validate()) return;
+  void _changed() => setState(() {});
 
-    final service = context.read<WheelBuildingService>();
+  double? _mm(TextEditingController field) {
+    final value = double.tryParse(field.text.trim().replaceAll(',', '.'));
+    return value == null || value <= 0 ? null : value;
+  }
 
-    final erdMm = double.parse(_erdController.text);
-    final spokeHoles = int.parse(_spokeHolesController.text);
-    final leftFlangeDiameter = double.parse(_leftFlangeDiameterController.text);
-    final rightFlangeDiameter =
-        double.parse(_rightFlangeDiameterController.text);
-    final leftToCenter = double.parse(_leftFlangeToCenter.text);
-    final rightToCenter = double.parse(_rightFlangeToCenter.text);
+  /// Los rayos van en pares: la mitad a cada lado.
+  int? get _spokeCount {
+    final count = int.tryParse(_spokes.text.trim());
+    return count == null || count < 12 || count.isOdd ? null : count;
+  }
 
-    final leftLength = service.calculateSpokeLength(
-      erdMm: erdMm,
-      flangeDiameterMm: leftFlangeDiameter,
-      centerToFlangeMm: leftToCenter,
-      spokeHoles: spokeHoles,
-      crossPattern: _crossPattern,
+  double? _length(
+    TextEditingController flange,
+    TextEditingController toCenter,
+  ) {
+    final erd = _mm(_erd);
+    final wide = _mm(flange);
+    final center = _mm(toCenter);
+    final count = _spokeCount;
+    if (erd == null || wide == null || center == null || count == null) {
+      return null;
+    }
+    return spokeLength(
+      erd: erd,
+      flange: wide,
+      centerToFlange: center,
+      spokes: count,
+      crosses: _crosses,
     );
-
-    final rightLength = service.calculateSpokeLength(
-      erdMm: erdMm,
-      flangeDiameterMm: rightFlangeDiameter,
-      centerToFlangeMm: rightToCenter,
-      spokeHoles: spokeHoles,
-      crossPattern: _crossPattern,
-    );
-
-    setState(() {
-      _leftSpokeLength = leftLength;
-      _rightSpokeLength = rightLength;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return MainLayout(
-      title: 'Manual Spoke Length Calculator',
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Enter measurements manually',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 24),
-
-              // Rim section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Rim Measurements',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _erdController,
-                              decoration: const InputDecoration(
-                                labelText: 'ERD (Effective Rim Diameter)',
-                                suffixText: 'mm',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d+\.?\d{0,2}'))
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _spokeHolesController,
-                              decoration: const InputDecoration(
-                                labelText: 'Number of Spokes',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Hub section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Hub Measurements',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Left side
-                      Text(
-                        'Left Side (Non-Drive)',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _leftFlangeDiameterController,
-                              decoration: const InputDecoration(
-                                labelText: 'Flange Diameter (PCD)',
-                                suffixText: 'mm',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d+\.?\d{0,2}'))
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _leftFlangeToCenter,
-                              decoration: const InputDecoration(
-                                labelText: 'Flange to Center',
-                                suffixText: 'mm',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d+\.?\d{0,2}'))
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Right side
-                      Text(
-                        'Right Side (Drive)',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _rightFlangeDiameterController,
-                              decoration: const InputDecoration(
-                                labelText: 'Flange Diameter (PCD)',
-                                suffixText: 'mm',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d+\.?\d{0,2}'))
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _rightFlangeToCenter,
-                              decoration: const InputDecoration(
-                                labelText: 'Flange to Center',
-                                suffixText: 'mm',
-                                border: OutlineInputBorder(),
-                              ),
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d+\.?\d{0,2}'))
-                              ],
-                              validator: (v) =>
-                                  v == null || v.isEmpty ? 'Required' : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Lacing pattern
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Lacing Pattern',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<int>(
-                        initialValue: _crossPattern,
-                        decoration: const InputDecoration(
-                          labelText: 'Cross Pattern',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 0, child: Text('Radial (0-cross)')),
-                          DropdownMenuItem(value: 1, child: Text('1-Cross')),
-                          DropdownMenuItem(value: 2, child: Text('2-Cross')),
-                          DropdownMenuItem(value: 3, child: Text('3-Cross')),
-                          DropdownMenuItem(value: 4, child: Text('4-Cross')),
-                        ],
-                        onChanged: (v) => setState(() => _crossPattern = v!),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Calculate button
-              Center(
-                child: ElevatedButton.icon(
-                  onPressed: _calculate,
-                  icon: const Icon(Icons.calculate),
-                  label: const Text('Calculate Spoke Length'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 32, vertical: 16),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Results
-              if (_leftSpokeLength != null && _rightSpokeLength != null)
-                Card(
-                  color: Colors.green.shade50,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.check_circle, color: Colors.green),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Results',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Column(
-                                  children: [
-                                    const Icon(Icons.arrow_back,
-                                        color: Colors.blue),
-                                    const SizedBox(height: 8),
-                                    const Text('Left Side (Non-Drive)'),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      '${_leftSpokeLength!.toStringAsFixed(1)} mm',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineMedium
-                                          ?.copyWith(
-                                            color: Colors.blue,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Column(
-                                  children: [
-                                    const Icon(Icons.arrow_forward,
-                                        color: Colors.orange),
-                                    const SizedBox(height: 8),
-                                    const Text('Right Side (Drive)'),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      '${_rightSpokeLength!.toStringAsFixed(1)} mm',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineMedium
-                                          ?.copyWith(
-                                            color: Colors.orange,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+    final form = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VbFormSection(title: 'Llanta', children: [
+          _pair(
+            _field(_erd, 'ERD', helper: 'Diámetro donde termina el rayo'),
+            _field(
+              _spokes,
+              'Rayos',
+              unit: null,
+              whole: true,
+              error: _spokes.text.trim().isEmpty || _spokeCount != null
+                  ? null
+                  : 'Par, desde 12',
+            ),
           ),
+        ]),
+        const SizedBox(height: 16),
+        VbFormSection(title: 'Maza', children: [
+          _side('Izquierda', 'Lado del disco', _leftFlange, _leftToCenter),
+          const SizedBox(height: 20),
+          _side('Derecha', 'Lado del piñón', _rightFlange, _rightToCenter),
+        ]),
+        const SizedBox(height: 16),
+        VbFormSection(title: 'Cruces', children: [
+          VbSegmented<int>(
+            groupLabel: 'Cruces',
+            value: _crosses,
+            options: const [
+              VbSegmentedOption(value: 0, label: 'Radial'),
+              VbSegmentedOption(value: 1, label: '1'),
+              VbSegmentedOption(value: 2, label: '2'),
+              VbSegmentedOption(value: 3, label: '3'),
+              VbSegmentedOption(value: 4, label: '4'),
+            ],
+            onChanged: (value) => setState(() => _crosses = value),
+          ),
+        ]),
+      ],
+    );
+    final result = _Result(
+      left: _length(_leftFlange, _leftToCenter),
+      right: _length(_rightFlange, _rightToCenter),
+    );
+    return MainLayout(
+      title: 'Calcular rayos',
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: box.maxWidth < 900
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [result, const SizedBox(height: 16), form],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: form),
+                    const SizedBox(width: 16),
+                    Expanded(child: result),
+                  ],
+                ),
         ),
       ),
+    );
+  }
+
+  Widget _side(
+    String title,
+    String detail,
+    TextEditingController flange,
+    TextEditingController toCenter,
+  ) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: title, style: theme.textTheme.titleSmall),
+            TextSpan(
+              text: ' · $detail',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        _pair(
+          _field(flange, 'Diámetro',
+              helper: 'De la pestaña, entre agujeros opuestos'),
+          _field(toCenter, 'Distancia',
+              helper: 'De la pestaña al medio de la maza'),
+        ),
+      ],
+    );
+  }
+
+  Widget _pair(Widget first, Widget second) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: first),
+          const SizedBox(width: 12),
+          Expanded(child: second),
+        ],
+      );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? helper,
+    String? error,
+    String? unit = 'mm',
+    bool whole = false,
+  }) =>
+      TextField(
+        controller: controller,
+        keyboardType: TextInputType.numberWithOptions(decimal: !whole),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(
+              RegExp(whole ? r'^\d{0,2}' : r'^\d{0,3}[.,]?\d{0,2}')),
+        ],
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: helper,
+          errorText: error,
+          suffixText: unit,
+        ),
+      );
+}
+
+class _Result extends StatelessWidget {
+  const _Result({required this.left, required this.right});
+
+  final double? left;
+  final double? right;
+
+  @override
+  Widget build(BuildContext context) => VbFormSection(
+        title: 'Largo del rayo',
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _side(context, 'Izquierda', left)),
+              const SizedBox(width: 12),
+              Expanded(child: _side(context, 'Derecha', right)),
+            ],
+          ),
+        ],
+      );
+
+  Widget _side(BuildContext context, String side, double? length) {
+    final theme = Theme.of(context);
+    final quiet = theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(side, style: theme.textTheme.bodyMedium?.copyWith(color: quiet)),
+        const SizedBox(height: 4),
+        Text(
+          length == null
+              ? 'Faltan medidas'
+              : '${length.toStringAsFixed(1).replaceAll('.', ',')} mm',
+          style: length == null
+              ? theme.textTheme.titleMedium?.copyWith(color: quiet)
+              : theme.textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ],
     );
   }
 }

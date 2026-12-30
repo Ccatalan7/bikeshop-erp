@@ -11,8 +11,8 @@ Monto recibido
 [10000]
 $
 Exacto
-$6000
-$10000
+$10.000
+$20.000
 Vuelto
 $4.000
 Confirmar Pago

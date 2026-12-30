@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../services/payroll_voucher_service.dart';
 import '../models/payroll_voucher.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum PayrollPeriodMode { week, month }
 
@@ -197,7 +199,9 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -241,7 +245,9 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -653,8 +659,7 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
         itemCount: _draftVoucher!.lines.length,
         itemBuilder: (context, index) {
           final line = _draftVoucher!.lines[index];
-          final currency =
-              NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+          final currency = ChileanUtils.currencyFormat;
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: Padding(
@@ -755,8 +760,7 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
             ],
           ),
           ..._draftVoucher!.lines.map((line) {
-            final currency =
-                NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+            final currency = ChileanUtils.currencyFormat;
             return TableRow(
               children: [
                 Checkbox(
@@ -799,7 +803,7 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
   }
 
   Widget _buildFooter(BuildContext context, bool isMobile) {
-    final currency = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currency = ChileanUtils.currencyFormat;
 
     if (isMobile) {
       if (_draftVoucher == null) {

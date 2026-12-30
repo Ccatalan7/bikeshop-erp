@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../services/product_import_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class ProductImportPage extends StatefulWidget {
   const ProductImportPage({super.key});
@@ -149,7 +150,7 @@ class _ProductImportPageState extends State<ProductImportPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Importación trazable de inventario',
+                      'Importar productos',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Colors.blue.shade900,
@@ -157,9 +158,8 @@ class _ProductImportPageState extends State<ProductImportPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Una sola acción crea productos o actualiza los existentes por SKU. '
-                      'Las existencias indicadas se aplican mediante el movimiento auditado '
-                      'de inventario, después de revisar el mapeo y las opciones.',
+                      'Crea los nuevos y actualiza los que ya están, por su '
+                      'SKU. El stock entra como un ajuste de inventario.',
                       style:
                           TextStyle(fontSize: 13, color: Colors.blue.shade800),
                     ),
@@ -193,12 +193,12 @@ class _ProductImportPageState extends State<ProductImportPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Puedes incluir columnas adicionales; las no mapeadas se guardarán en "Especificaciones".',
+                  'Las columnas que no calzan van a «Especificaciones».',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'La plantilla CSV incluye una fila de ejemplo que puedes reemplazar o eliminar antes de importar.',
+                  'La plantilla trae una fila de ejemplo.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -753,7 +753,7 @@ class _ProductImportPageState extends State<ProductImportPage> {
       await _parseFile(fileName: file.name, bytes: bytes, file: file);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.toString());
+      setState(() => _errorMessage = errorSentence(e));
     }
   }
 
@@ -783,7 +783,7 @@ class _ProductImportPageState extends State<ProductImportPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString();
+        _errorMessage = errorSentence(e);
         _parseResult = null;
         _mapping.clear();
         _selectedFile = null;
@@ -845,7 +845,7 @@ class _ProductImportPageState extends State<ProductImportPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString();
+        _errorMessage = errorSentence(e);
       });
     } finally {
       if (mounted) {
@@ -866,7 +866,8 @@ class _ProductImportPageState extends State<ProductImportPage> {
       );
       _showSnack(message: 'Plantilla CSV descargada.');
     } catch (error) {
-      _showSnack(message: 'No se pudo descargar la plantilla: $error');
+      _showSnack(
+          message: 'No se pudo descargar la plantilla: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isDownloadingCsvTemplate = false);
@@ -888,7 +889,9 @@ class _ProductImportPageState extends State<ProductImportPage> {
       );
       _showSnack(message: 'Plantilla Excel descargada.');
     } catch (error) {
-      _showSnack(message: 'No se pudo descargar la plantilla en Excel: $error');
+      _showSnack(
+          message:
+              'No se pudo descargar la plantilla en Excel: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isDownloadingExcelTemplate = false);
@@ -908,7 +911,9 @@ class _ProductImportPageState extends State<ProductImportPage> {
       );
       _showSnack(message: 'Catálogo exportado en CSV.');
     } catch (error) {
-      _showSnack(message: 'No se pudo exportar el catálogo en CSV: $error');
+      _showSnack(
+          message:
+              'No se pudo exportar el catálogo en CSV: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isExportingCsv = false);
@@ -930,7 +935,9 @@ class _ProductImportPageState extends State<ProductImportPage> {
       );
       _showSnack(message: 'Catálogo exportado en Excel.');
     } catch (error) {
-      _showSnack(message: 'No se pudo exportar el catálogo en Excel: $error');
+      _showSnack(
+          message:
+              'No se pudo exportar el catálogo en Excel: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isExportingExcel = false);

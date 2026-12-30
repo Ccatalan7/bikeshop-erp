@@ -100,8 +100,9 @@ commit;
 }
 
 const tests = join("test/guides", folder.replaceAll("-", "_"));
+// The screens carry the shop's hour, not the one of the Mac that draws them.
 const run = (file, args, env = {}) =>
-  execFileSync(file, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
+  execFileSync(file, args, { cwd: root, stdio: "inherit", env: { ...process.env, TZ: "America/Santiago", ...env } });
 
 if (command === "screens") {
   const out = mkdtempSync(join(tmpdir(), "guia-"));

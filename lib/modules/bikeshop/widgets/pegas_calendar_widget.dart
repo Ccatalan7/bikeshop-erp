@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../shared/utils/chilean_utils.dart';
 import 'job_next_step_runner.dart';
 import 'job_move_questions.dart';
 import '../services/job_next_step_service.dart';
@@ -30,6 +31,7 @@ import 'bike_fact_problems_snackbar.dart';
 import 'job_completion_blocked_dialog.dart';
 import 'job_status_manager.dart';
 import 'job_status_undo_snackbar.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Parent-owned calendar browsing context.
 ///
@@ -256,7 +258,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar trabajos: $e')),
+          SnackBar(content: Text('Error al cargar trabajos: ${errorWords(e)}')),
         );
       }
     }
@@ -369,7 +371,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       setState(() => _loadingDetails = false);
       if (_selectedJob?.id == job.id) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar detalles: $e')),
+          SnackBar(content: Text('Error al cargar detalles: ${errorWords(e)}')),
         );
       }
     }
@@ -2249,7 +2251,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
                         ],
                       )),
                       Text(
-                        '\$${item.totalPrice.toStringAsFixed(0)}',
+                        ChileanUtils.formatCurrency(item.totalPrice),
                         style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade700,
@@ -2371,7 +2373,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al guardar: $error'),
+          content: Text('Error al guardar: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2382,7 +2384,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
   // Placeholder for Tasks Tab - we need to import TasksTabView
   Widget _buildTasksTab(MechanicJob job) {
     if (job.id == null) {
-      return const Center(child: Text('Error: Job ID is null'));
+      return const Center(child: Text('El trabajo todavía no se guarda'));
     }
 
     // If we are viewing the selected job, pass the already loaded items to avoid re-fetching
@@ -2466,8 +2468,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           ),
           const SizedBox(height: 20),
           Text(
-            NumberFormat.currency(symbol: '\$', decimalDigits: 0)
-                .format(job.totalCost),
+            ChileanUtils.currencyFormat.format(job.totalCost),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: Colors.orange.shade800,
                   fontWeight: FontWeight.w700,
@@ -2546,7 +2547,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al actualizar: $e'),
+              content: Text('Error al actualizar: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -2731,7 +2732,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cambiar estado: $e'),
+            content: Text('Error al cambiar estado: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -2847,7 +2848,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar cambios: $e'),
+            content: Text('Error al guardar cambios: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

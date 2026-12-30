@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "the-release-knows-its-folder",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/prepare_erp_update.sh",
+      "sha256": "53318f05533ef34d81c9b9a71e90cde4cb69f423c8cb0d5ac67a0587b2ab5194"
+    }
+  ]
+}

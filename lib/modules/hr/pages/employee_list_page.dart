@@ -11,6 +11,7 @@ import '../../../shared/services/job_role_service.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../widgets/employee_retirement_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 class EmployeeListPage extends StatefulWidget {
   const EmployeeListPage({super.key});
@@ -71,7 +72,7 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error: $e'),
+          content: Text('No se pudo: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );

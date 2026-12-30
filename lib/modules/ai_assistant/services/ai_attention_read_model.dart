@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/models/notification_digest.dart';
@@ -8,6 +7,7 @@ import '../../bikeshop/services/bikeshop_service.dart';
 import '../../tasks/models/task_model.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_attention_report.dart';
+import '../../../shared/utils/store_zone.dart';
 import 'ai_service.dart';
 
 /// Builds the operational briefing without the model.
@@ -426,16 +426,7 @@ class AIAttentionReadModel {
     );
   }
 
-  static bool _timeZonesReady = false;
-  static tz.Location? _santiagoLocation;
-
-  static tz.Location get _santiago {
-    if (!_timeZonesReady) {
-      tzdata.initializeTimeZones();
-      _timeZonesReady = true;
-    }
-    return _santiagoLocation ??= tz.getLocation('America/Santiago');
-  }
+  static tz.Location get _santiago => shopLocation();
 
   /// Renders an instant as the date and clock time an operator in Chile would
   /// read, with whatever offset was in force at that instant.

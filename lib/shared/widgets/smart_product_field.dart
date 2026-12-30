@@ -208,7 +208,7 @@ class _SmartProductFieldState extends State<SmartProductField> {
   /// A line is linked when a catalog product with a real id stands behind it.
   /// A stub built from the line's text has an empty id and no product page.
   bool get _isLinkedCatalogProduct =>
-      _isCatalogProduct && (_product?.id?.trim().isNotEmpty ?? false);
+      _isCatalogProduct && (_product?.id.trim().isNotEmpty ?? false);
 
   bool get _showsRowMenu {
     if (_isLinkedCatalogProduct) {
@@ -631,7 +631,7 @@ class _SmartProductFieldState extends State<SmartProductField> {
           child: TextField(
             controller: _descriptionController,
             decoration: InputDecoration(
-              hintText: 'Agregue una descripción a su artículo',
+              hintText: 'Descripción',
               hintStyle: theme.textTheme.bodySmall?.copyWith(
                 color:
                     theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),

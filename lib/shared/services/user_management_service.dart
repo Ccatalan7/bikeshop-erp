@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'tenant_service.dart';
 import '../access/erp_permissions.dart';
 import '../utils/auth_input_validation.dart';
 
@@ -493,10 +492,7 @@ class WorkerPortalAccessState {
 /// through the `admin-user-management` Edge Function so service-role actions do
 /// not live in the Flutter client.
 class UserManagementService {
-  UserManagementService(this._tenantService);
-
   final SupabaseClient _supabase = Supabase.instance.client;
-  final TenantService _tenantService;
 
   Future<Map<String, dynamic>> getIdentityOverview({
     String search = '',
@@ -565,23 +561,6 @@ class UserManagementService {
       'customerId': customerId,
       'email': email,
     });
-  }
-
-  /// Existing staff-list API used by other modules such as task assignment.
-  Future<List<Map<String, dynamic>>> getTenantUsers() async {
-    final tenantId = _tenantService.currentTenantId;
-    if (tenantId == null) {
-      throw Exception('No tenant_id found. Cannot fetch users.');
-    }
-
-    try {
-      final response = await _supabase
-          .rpc('get_tenant_users', params: {'p_tenant_id': tenantId});
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      debugPrint('Error fetching tenant users: $e');
-      rethrow;
-    }
   }
 
   Future<String> inviteUser({

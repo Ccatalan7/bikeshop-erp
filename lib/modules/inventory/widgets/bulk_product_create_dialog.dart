@@ -27,6 +27,7 @@ import '../services/product_duplicate_matcher_service.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../services/product_image_fingerprint_service.dart';
 import 'product_duplicate_review_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry model for one row in the bulk-create table
@@ -272,7 +273,7 @@ class _BulkProductCreateDialogState extends State<BulkProductCreateDialog> {
       debugPrint('Error uploading image: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al subir imagen: $e')),
+          SnackBar(content: Text('Error al subir imagen: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -447,7 +448,7 @@ class _BulkProductCreateDialogState extends State<BulkProductCreateDialog> {
       if (!mounted) return;
 
       setState(() {
-        draft.duplicateCheckError = e.toString();
+        draft.duplicateCheckError = errorSentence(e);
         draft.hasCheckedDuplicates = true;
       });
     } finally {
@@ -672,7 +673,7 @@ class _BulkProductCreateDialogState extends State<BulkProductCreateDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _resultMessage = 'Error: $e';
+          _resultMessage = 'No se pudo: ${errorWords(e)}';
           _resultIsError = true;
         });
       }

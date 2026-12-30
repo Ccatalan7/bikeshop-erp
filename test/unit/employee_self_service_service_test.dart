@@ -59,6 +59,36 @@ void main() {
     },
   );
 
+  test('una jornada que quedó sin salida no es una en curso', () async {
+    final payload = _snapshotPayload();
+    Map<String, Object?> unfinished(String id, String checkIn) => {
+          'id': id,
+          'employee_id': 'employee-a',
+          'check_in': checkIn,
+          'check_out': null,
+          'worked_hours': null,
+          'worked_minutes_in_week': 0,
+          'overtime_hours': 0,
+          'break_minutes': 0,
+          'status': 'review',
+        };
+    payload['attendances'] = [
+      // La base manda también la de otra semana, porque la cuenta abierta.
+      unfinished('de-otra-semana', '2026-06-24T21:00:00Z'),
+      unfinished('de-esta-semana', '2026-07-08T21:00:00Z'),
+    ];
+    final service =
+        EmployeeSelfServiceService(gateway: _StaticGateway(payload));
+    addTearDown(service.dispose);
+    await service.synchronize(profile: _profile());
+
+    final snapshot = service.snapshot!;
+    expect(snapshot.attendances.single.id, 'de-esta-semana');
+    expect(snapshot.attendances.single.lacksExit, isTrue);
+    expect(snapshot.ongoingAttendance, isNull);
+    expect(snapshot.workedDuration, Duration.zero);
+  });
+
   test('store timezone, not the device timezone, owns labor timestamps', () {
     final local = employeeSelfServiceLocalTime(
       DateTime.parse('2026-07-05T12:30:00Z'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'quote_review_panel.dart' deferred as quote_panel;
+import '../../shared/utils/error_words.dart';
 
 /// Deferred wrapper for QuoteReviewPanel to avoid loading heavy
 /// SalesService in the main bundle.
@@ -57,7 +58,7 @@ class _DeferredQuoteReviewPanelState extends State<DeferredQuoteReviewPanel> {
                 const Icon(Icons.error_outline, color: Colors.red, size: 32),
                 const SizedBox(height: 8),
                 Text(
-                  'Error: ${snapshot.error}',
+                  'No se pudo: ${errorWords(snapshot.error)}',
                   textAlign: TextAlign.center,
                 ),
               ],

@@ -57,8 +57,8 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario. Si
   el chat va más adelante, la fila trae `said` (qué paso, quién lo dijo, cuándo y
   con qué palabras) y manda ese paso (`20261217040000`). Si el cliente escribió
-  después de esa lectura, viene en `said.after` y la fila pregunta («¿está lista?»)
-  en vez de afirmar (`20261231127000`).
+  después de esa lectura, viene en `said.after` y la fila dice «Por confirmar»
+  en vez de darlo por hecho (`20261231127000`).
 - **Ningún trabajo con alguien que viene hoy queda afuera**, esté en la etapa que
   esté, y lo que Claude leyó aparte de su trabajo va en su propia fila. Hasta el
   2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna

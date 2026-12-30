@@ -28,6 +28,7 @@ import '../widgets/online_order_shipment_section.dart';
 import '../widgets/shipment_receipt_dialog.dart';
 import '../widgets/order_evidence_section.dart';
 import '../widgets/online_order_correction_dialog.dart';
+import '../widgets/transfer_not_arrived_dialog.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -38,6 +39,7 @@ import '../models/online_order_workflow_policy.dart';
 // order's mail (Correo que trabaja) brings the mail reader with it. The editor
 // does not need it until an order is opened.
 import '../../mail/work/mail_record_list.dart' deferred as mail_history;
+import '../../../shared/utils/error_words.dart';
 
 /// Page for managing online orders from the website
 class OnlineOrdersPage extends StatefulWidget {
@@ -116,7 +118,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo cancelar: $error'),
+          content: Text('No se pudo cancelar: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -159,7 +161,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                     'falta.'
                 : paymentId == null
                     ? 'El pedido ya estaba pagado; no se duplicó el cobro.'
-                    : 'Pago registrado con trazabilidad completa.',
+                    : 'Pago registrado.',
           ),
           action: switch (fresh.salesInvoiceId) {
             final invoice? => SnackBarAction(
@@ -174,10 +176,41 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo confirmar el pago: $error'),
+          content: Text('No se pudo confirmar el pago: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
+    }
+  }
+
+  /// Se confirmó y no llegó: el pedido vuelve a esperar su pago, sin devolución.
+  Future<void> _handleTransferNotArrived(
+    OnlineOrder order,
+    WebsiteService websiteService,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final danger = VinabikeThemeRoles.of(context).danger;
+    // Sin saber si está en la cartola se pregunta igual: la base lo suelta sola.
+    final inBank = await websiteService
+        .orderPaymentIsInBank(order)
+        .catchError((Object _) => false);
+    if (!mounted ||
+        !await askTransferNotArrived(context, order: order, inBank: inBank)) {
+      return;
+    }
+    try {
+      final done = await websiteService.markTransferNotArrived(order);
+      messenger.showSnackBar(
+        SnackBar(content: Text(done.describe(order.orderNumber))),
+      );
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'No se pudo marcar que no llegó: ${errorWords(error)}',
+          style: TextStyle(color: danger.onAccent),
+        ),
+        backgroundColor: danger.accent,
+      ));
     }
   }
 
@@ -984,6 +1017,8 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                           semanticLabel: pickup ? 'Retiro' : 'Despacho',
                         ),
                         const SizedBox(width: 5),
+                        // A long step («Entregado, sin pagar») takes the line: the
+                        // number goes below, whole, instead of «WEB-26-000…».
                         Expanded(
                           child: Text.rich(
                             TextSpan(
@@ -1002,7 +1037,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                                 ),
                               ],
                             ),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: muted,
@@ -1124,13 +1159,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       deliveryType: order.deliveryType,
       paymentStatus: order.paymentStatus,
     );
-    final canConfirmManualPayment =
-        OnlineOrderWorkflowPolicy.canConfirmManualPayment(
-      orderStatus: order.status,
-      paymentStatus: order.paymentStatus,
-      paymentMethod: order.paymentMethod,
-      hasInvoice: order.salesInvoiceId != null,
-    );
     final attention = order.hasPaymentProcessingAttention || _asksShop(order);
     final hasNotes = [order.customerNotes, order.internalNotes, order.notes]
         .any((note) => note != null && note.trim().isNotEmpty);
@@ -1143,7 +1171,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         ? () => _showPaymentProcessingAction(order)
         : attention
             ? () => _showOrderInspector(order)
-            : canConfirmManualPayment
+            : _canConfirmPayment(order)
                 ? () => _handlePaymentConfirmation(
                       order,
                       context.read<WebsiteService>(),
@@ -1702,7 +1730,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo cambiar el estado: $error'),
+          content: Text('No se pudo cambiar el estado: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -1745,6 +1773,16 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
   /// despachar y entregar, de quien esté en el mesón. La base pide lo mismo.
   bool get _handlesMoney => _may(ErpAccess.accounting);
 
+  /// Una transferencia que se puede dar por recibida. La de un pedido que espera
+  /// algo del proveedor todavía no tiene venta: la hace cuando llega.
+  bool _canConfirmPayment(OnlineOrder order) =>
+      OnlineOrderWorkflowPolicy.canConfirmManualPayment(
+        orderStatus: order.status,
+        paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod,
+        hasInvoice: order.salesInvoiceId != null || order.isWaitingOnOrder,
+      );
+
   Widget _buildOrderTableActions(
     OnlineOrder order, {
     Color? iconColor,
@@ -1779,6 +1817,9 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                   await _openInvoice(order.salesInvoiceId!);
                 }
                 break;
+              case 'not_arrived':
+                await _handleTransferNotArrived(order, websiteService);
+                break;
               case 'correction':
                 await _showOrderCorrection(order);
                 break;
@@ -1794,13 +1835,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
             }
           },
           itemBuilder: (context) => [
-            if (_handlesMoney &&
-                OnlineOrderWorkflowPolicy.canConfirmManualPayment(
-                  orderStatus: order.status,
-                  paymentStatus: order.paymentStatus,
-                  paymentMethod: order.paymentMethod,
-                  hasInvoice: order.salesInvoiceId != null,
-                ))
+            if (_handlesMoney && _canConfirmPayment(order))
               const PopupMenuItem(
                 value: 'confirm_payment',
                 child: ListTile(
@@ -1871,6 +1906,21 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                 ),
               ),
             if (_handlesMoney &&
+                OnlineOrderWorkflowPolicy.canMarkTransferNotArrived(
+                  orderStatus: order.status,
+                  paymentStatus: order.paymentStatus,
+                  paymentMethod: order.paymentMethod,
+                ))
+              const PopupMenuItem(
+                value: 'not_arrived',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.money_off_outlined),
+                  title: Text('La transferencia no llegó'),
+                ),
+              ),
+            if (_handlesMoney &&
                 order.salesInvoiceId != null &&
                 order.paymentStatus == 'paid')
               const PopupMenuItem(
@@ -1935,7 +1985,8 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo cambiar la marca de prueba: $error'),
+          content: Text(
+              'No se pudo cambiar la marca de prueba: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -1973,7 +2024,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo crear la venta ERP: $error'),
+          content: Text('No se pudo crear la venta ERP: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -2029,7 +2080,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                 Text(
                   needsReconciliation
                       ? 'No descuentes stock ni crees una venta manual. Revisa el pago en Mercado Pago y gestiona la conciliación o el reembolso; luego conserva el comprobante de esa corrección.'
-                      : 'Verifica primero que el stock físico sea suficiente. El reintento es idempotente: si la venta ya quedó completa, no la duplicará.',
+                      : 'Verifica primero que el stock físico sea suficiente. Reintentar no duplica la venta si ya quedó completa.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -2101,7 +2152,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo reintentar: $error'),
+          content: Text('No se pudo reintentar: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -2224,7 +2275,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                         icon: Icons.sync_rounded,
                         title: 'Mercado Pago',
                         description:
-                            'El webhook valida el pago y actualiza el pedido automáticamente. No confirmes ese pago de forma manual.',
+                            'El pago se confirma solo cuando Mercado Pago avisa. No se confirma a mano.',
                       ),
                       _buildGuideFact(
                         icon: Icons.sync_problem_rounded,
@@ -2536,12 +2587,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         onPressed: () => _showPaymentProcessingAction(order),
       );
     }
-    if (OnlineOrderWorkflowPolicy.canConfirmManualPayment(
-      orderStatus: order.status,
-      paymentStatus: order.paymentStatus,
-      paymentMethod: order.paymentMethod,
-      hasInvoice: order.salesInvoiceId != null,
-    )) {
+    if (_canConfirmPayment(order)) {
       if (!_handlesMoney) return null;
       return OnlineOrderSheetAction(
         label: 'Confirmar pago',
@@ -2599,12 +2645,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     }
     if (!_handlesMoney) {
       if (order.hasPaymentProcessingAttention) return 'Pago por revisar';
-      if (OnlineOrderWorkflowPolicy.canConfirmManualPayment(
-        orderStatus: order.status,
-        paymentStatus: order.paymentStatus,
-        paymentMethod: order.paymentMethod,
-        hasInvoice: order.salesInvoiceId != null,
-      )) {
+      if (_canConfirmPayment(order)) {
         return 'Pago por confirmar';
       }
     }
@@ -2639,7 +2680,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
           content: Text(
             error is StateError
                 ? error.message.toString()
-                : 'No se pudo abrir el chat de WhatsApp: $error',
+                : 'No se pudo abrir el chat de WhatsApp: ${errorWords(error)}',
           ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),

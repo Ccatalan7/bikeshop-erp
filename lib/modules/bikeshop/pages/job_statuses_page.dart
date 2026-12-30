@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/page_tools.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
@@ -26,7 +27,7 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: 'Estados de Trabajos',
+      title: 'Estados de trabajos',
       child: Consumer<JobStatusService>(
         builder: (context, service, _) {
           if (service.isLoading && service.statuses.isEmpty) {
@@ -60,54 +61,39 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
   Widget _buildContent(BuildContext context, JobStatusService service) {
     final statusesByPhase = service.statusesByPhase;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+    final count = service.statuses.length;
+    final list = SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
-          Row(
-            children: [
-              const Icon(Icons.tune, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Estados Personalizados',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Crea y administra los estados para tus trabajos. Estilo Notion.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _showCreateStatusDialog(context, service),
-                icon: const Icon(Icons.add),
-                label: const Text('Nuevo Estado'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
-
           // Phases with statuses
           for (final phase in StatusPhase.values) ...[
             _buildPhaseSection(
                 context, service, phase, statusesByPhase[phase] ?? []),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
           ],
         ],
       ),
+    );
+    return Column(
+      children: [
+        PageTools(
+          lead: Text(
+            count == 1 ? '1 estado' : '$count estados',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          tools: [
+            FilledButton.icon(
+              onPressed: () => _showCreateStatusDialog(context, service),
+              icon: const Icon(Icons.add),
+              label: const Text('Nuevo estado'),
+            ),
+          ],
+          oneLineFrom: 280,
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 
@@ -153,7 +139,7 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
                 ),
                 const Spacer(),
                 Text(
-                  '${statuses.length} estados',
+                  '${statuses.length}',
                   style: TextStyle(
                     fontSize: 13,
                     color: _getPhaseTextColor(phase, isDark: isDark)
@@ -205,7 +191,6 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
   ) {
     final color = _parseColor(status.color);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       key: ValueKey(status.id),
@@ -239,38 +224,15 @@ class _JobStatusesPageState extends State<JobStatusesPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        status.name,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      if (status.isSystem) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isDark ? Colors.grey[700] : Colors.grey[200],
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'Sistema',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color:
-                                  isDark ? Colors.grey[300] : Colors.grey[600],
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
                   Text(
-                    status.code,
-                    style: TextStyle(fontSize: 12, color: theme.hintColor),
+                    status.name,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
+                  if (status.stage case final stage?)
+                    Text(
+                      stage.label,
+                      style: TextStyle(fontSize: 12, color: theme.hintColor),
+                    ),
                 ],
               ),
             ),

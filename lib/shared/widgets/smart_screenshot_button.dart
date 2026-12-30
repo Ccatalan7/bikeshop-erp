@@ -8,6 +8,7 @@ import '../services/smart_screenshot_service.dart';
 import '../services/workspace_manager.dart';
 import 'vb_shell_icon_button.dart';
 import 'workspace_shell_scope.dart';
+import '../utils/error_words.dart';
 
 class SmartScreenshotButton extends StatelessWidget {
   const SmartScreenshotButton({super.key});
@@ -108,7 +109,7 @@ class SmartScreenshotButton extends StatelessWidget {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar la captura: $error'),
+          content: Text('No se pudo guardar la captura: ${errorWords(error)}'),
           backgroundColor: errorColor,
         ),
       );
@@ -186,7 +187,7 @@ class _SmartScreenshotDialog extends StatelessWidget {
               ),
               _ScreenshotModeTile(
                 icon: Icons.public_outlined,
-                title: 'Pagina del navegador',
+                title: 'Página del navegador',
                 subtitle: canCaptureBrowser
                     ? 'Captura el portal web activo.'
                     : 'Disponible en espacios de navegador.',

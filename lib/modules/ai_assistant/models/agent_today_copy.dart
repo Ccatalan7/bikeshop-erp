@@ -1317,8 +1317,7 @@ AgentTodayLine _takenLine(
     AgentTodayLine(
       icon: Icons.pedal_bike_outlined,
       title: person,
-      heading: '$person, ¿se la llevó?',
-      label: 'Pagada, sin marcar la entrega',
+      label: 'Sin entregar',
       facts: [
         AgentTodayFact('pagó ${agentTodayWhen(paidAt, now: now)}',
             urgent: true),
@@ -1347,17 +1346,17 @@ AgentTodayLine _saidLine(
     JobStepCode.decline => 0.0,
     _ => owes ? job.balance : job.total,
   };
-  // Escribió después de lo que leyó Claude: ya no es un hecho, es una pregunta.
-  // El 29-12-2026 un cliente aceptó otro arreglo y la fila seguía pidiendo
-  // terminar la bici.
+  // Escribió después de lo que leyó Claude: ya no es un hecho, queda por
+  // confirmar. El 29-12-2026 un cliente aceptó otro arreglo y la fila seguía
+  // pidiendo terminar la bici.
   final after = said.after;
-  final asks = after == null
+  final unsure = after == null
       ? null
       : switch (said.step) {
-          JobStepCode.finish => '¿está lista?',
-          JobStepCode.decline => '¿no acepta?',
-          JobStepCode.approve => '¿aprobó?',
-          JobStepCode.deliver => '¿se la llevó?',
+          JobStepCode.finish => 'lista',
+          JobStepCode.decline => 'no acepta',
+          JobStepCode.approve => 'aprobado',
+          JobStepCode.deliver => 'retirada',
           _ => null,
         };
   return AgentTodayLine(
@@ -1370,7 +1369,7 @@ AgentTodayLine _saidLine(
       _ => Icons.pause_circle_outline,
     },
     title: person,
-    heading: asks == null ? null : '$person, $asks',
+    heading: unsure == null ? null : '$person, $unsure',
     label: visit != null
         ? agentTodayVisitLabel(visit, now: now)
         : after == null
@@ -1380,6 +1379,9 @@ AgentTodayLine _saidLine(
       if (visit != null)
         AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
             urgent: _isToday(visit, now)),
+      // Con visita, la etiqueta es la hora en que viene.
+      if (visit != null && unsure != null)
+        const AgentTodayFact('por confirmar'),
       if (after?.at case final at?)
         AgentTodayFact('escribió ${agentTodayWhen(at, now: now)}',
             urgent: true),

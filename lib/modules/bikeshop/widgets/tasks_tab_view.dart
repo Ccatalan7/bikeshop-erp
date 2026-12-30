@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../config/workshop_compatibility.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bike_product_compatibility_service.dart';
@@ -13,6 +14,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/models/product_compatibility.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'job_line_instructions.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Pestaña Tareas del trabajo: por cada línea, su instrucción y sus tareas.
 ///
@@ -640,7 +642,7 @@ class _TasksTabViewState extends State<TasksTabView> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Cant. ${item.quantity.toStringAsFixed(0)} • \$${item.unitPrice.toStringAsFixed(0)} • Total \$${item.totalPrice.toStringAsFixed(0)}',
+                    'Cant. ${item.quantity.toStringAsFixed(0)} • ${ChileanUtils.formatCurrency(item.unitPrice)} • Total ${ChileanUtils.formatCurrency(item.totalPrice)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey.shade600,
@@ -779,7 +781,7 @@ class _TasksTabViewState extends State<TasksTabView> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                '\$${task.adhocPrice!.toStringAsFixed(0)}',
+                ChileanUtils.formatCurrency(task.adhocPrice!),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -864,7 +866,7 @@ class _TasksTabViewState extends State<TasksTabView> {
           if (_progress!.totalAdHocPrice > 0) ...[
             const SizedBox(height: 8),
             Text(
-              'Tareas con cobro: \$${_progress!.totalAdHocPrice.toStringAsFixed(0)}',
+              'Tareas con cobro: ${ChileanUtils.formatCurrency(_progress!.totalAdHocPrice)}',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey.shade600,
@@ -1031,7 +1033,7 @@ class _TasksTabViewState extends State<TasksTabView> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('❌ Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1103,7 +1105,7 @@ class _TasksTabViewState extends State<TasksTabView> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          SnackBar(content: Text('No se pudo: ${errorWords(e)}')),
         );
       }
     }
@@ -1142,7 +1144,9 @@ class _TasksTabViewState extends State<TasksTabView> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo actualizar la tarea: $e')),
+          SnackBar(
+              content:
+                  Text('No se pudo actualizar la tarea: ${errorWords(e)}')),
         );
       }
     }
@@ -1176,7 +1180,9 @@ class _TasksTabViewState extends State<TasksTabView> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No se pudo eliminar la tarea: $e')),
+            SnackBar(
+                content:
+                    Text('No se pudo eliminar la tarea: ${errorWords(e)}')),
           );
         }
       }
@@ -1309,7 +1315,8 @@ class _TasksTabViewState extends State<TasksTabView> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No se pudo agregar la tarea: $e')),
+            SnackBar(
+                content: Text('No se pudo agregar la tarea: ${errorWords(e)}')),
           );
         }
       }
@@ -1416,7 +1423,8 @@ class _TasksTabViewState extends State<TasksTabView> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No se pudo agregar la tarea: $e')),
+            SnackBar(
+                content: Text('No se pudo agregar la tarea: ${errorWords(e)}')),
           );
         }
       }
@@ -1447,7 +1455,9 @@ class _TasksTabViewState extends State<TasksTabView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo actualizar la tarea: $e')),
+          SnackBar(
+              content:
+                  Text('No se pudo actualizar la tarea: ${errorWords(e)}')),
         );
       }
     }
@@ -1545,7 +1555,8 @@ class _TasksTabViewState extends State<TasksTabView> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No se pudo cambiar la línea: $e')),
+            SnackBar(
+                content: Text('No se pudo cambiar la línea: ${errorWords(e)}')),
           );
         }
       }

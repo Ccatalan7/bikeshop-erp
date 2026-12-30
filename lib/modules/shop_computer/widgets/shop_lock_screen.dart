@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../hr/widgets/forgotten_exit_dialog.dart';
 import '../models/shop_computer.dart';
 import '../models/shop_computer_copy.dart';
 import '../services/shop_computer_controller.dart';
@@ -92,18 +93,28 @@ class _ShopLockScreenState extends State<ShopLockScreen> {
   Future<void> _mark(ShopPerson person) async {
     if (_marking != null) return;
     final leaving = person.isHere;
+    // No marcó su salida otro día: se cierra con la entrada de hoy.
+    DateTime? leftAt;
+    if (person.forgot case final forgot?) {
+      final answer = await askForgottenExit(context,
+          name: person.firstName, forgot: forgot, clock: () => _shop.now);
+      if (answer == null || !mounted) return;
+      leftAt = answer.leftAt;
+    }
     setState(() {
       _marking = person.employeeId;
       _said = null;
     });
     String said;
     try {
-      final mark = await _shop.clock(person.employeeId, leaving: leaving);
+      final mark = await _shop.clock(person.employeeId,
+          leaving: leaving, leftAt: leftAt);
       final at = mark.at;
       said = at == null
           ? '${person.firstName} no tenía la entrada marcada'
-          : '${leaving ? 'Salida' : 'Entrada'} de ${person.firstName} · '
-              '${ShopCopy.clock(at)}';
+          : leaving
+              ? 'Salida de ${person.firstName} · ${ShopCopy.clock(at)}'
+              : ShopCopy.entered(person, mark, _shop.now);
     } catch (_) {
       said = leaving ? 'No se registró la salida' : 'No se registró la entrada';
     }

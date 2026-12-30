@@ -140,6 +140,21 @@ class OnlineOrderWorkflowPolicy {
         isManualTransfer(paymentMethod);
   }
 
+  /// El producto ya no está en la tienda: salió despachado o se entregó.
+  static bool hasLeftTheShop(String status) =>
+      status == 'shipped' || status == 'delivered';
+
+  /// Un pago por transferencia que alguien dio por recibido y puede no haber
+  /// llegado (20261231321000). Lo de Mercado Pago lo confirma Mercado Pago.
+  static bool canMarkTransferNotArrived({
+    required String orderStatus,
+    required String paymentStatus,
+    required String? paymentMethod,
+  }) =>
+      orderStatus != 'cancelled' &&
+      paymentStatus == 'paid' &&
+      isManualTransfer(paymentMethod);
+
   /// The four steps the shop walks for one order, for the order's progress
   /// bar: paid, prepare, ship or hand over, delivered. [paymentStatus] is the
   /// payment as the shop sees it (`OnlineOrder.operationalPaymentStatus`). A
@@ -166,11 +181,14 @@ class OnlineOrderWorkflowPolicy {
       for (var index = 0; index < labels.length; index++)
         OnlineOrderProgressStep(
           label: labels[index],
-          state: index < reached
-              ? OnlineOrderProgressState.done
-              : index == reached
-                  ? OnlineOrderProgressState.current
-                  : OnlineOrderProgressState.upcoming,
+          // Salió sin que su transferencia llegara: el pago sigue pendiente.
+          state: index == 0 && !paid
+              ? OnlineOrderProgressState.current
+              : index < reached
+                  ? OnlineOrderProgressState.done
+                  : index == reached
+                      ? OnlineOrderProgressState.current
+                      : OnlineOrderProgressState.upcoming,
         ),
     ];
   }
@@ -181,9 +199,10 @@ class OnlineOrderWorkflowPolicy {
   static String stepLabel(OnlineOrder order, {OnlineOrderWait? wait}) {
     if (order.isCancelled) return 'Cancelado';
     if (order.hasPaymentProcessingAttention) return 'Falta la venta ERP';
+    final owed = order.operationalPaymentStatus == 'pending';
     return switch (order.status) {
-      'delivered' => 'Entregado',
-      'shipped' => 'Despachado',
+      'delivered' => owed ? 'Entregado, sin pagar' : 'Entregado',
+      'shipped' => owed ? 'Despachado, sin pagar' : 'Despachado',
       'ready_for_pickup' => 'Listo para retiro',
       _ => switch (order.operationalPaymentStatus) {
           'paid' =>
@@ -201,7 +220,7 @@ class OnlineOrderWorkflowPolicy {
   /// Which list an order belongs to, by what the shop has to do with it:
   /// paid and waiting for the shop, a payment to sort out or a transfer order
   /// nobody has confirmed ([shopMustAct]) is «Por atender»; not paid yet is
-  /// «Esperando pago»; shipped or waiting at the
+  /// «Esperando pago», also once it left the shop; shipped or waiting at the
   /// counter is «En camino»; delivered, cancelled or refunded is «Cerrados».
   /// [paymentStatus] is `OnlineOrder.operationalPaymentStatus`.
   static OnlineOrderQueue queueFor({
@@ -210,6 +229,9 @@ class OnlineOrderWorkflowPolicy {
     bool paymentNeedsAttention = false,
     bool shopMustAct = false,
   }) {
+    if (hasLeftTheShop(status) && paymentStatus == 'pending') {
+      return OnlineOrderQueue.awaitingPayment;
+    }
     if (status == 'cancelled' ||
         status == 'delivered' ||
         paymentStatus == 'refunded') {

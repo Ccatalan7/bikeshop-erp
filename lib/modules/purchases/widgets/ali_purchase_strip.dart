@@ -121,11 +121,14 @@ class _AliPurchaseStripState extends State<AliPurchaseStrip> {
       number: number,
       detail: [
         if (!wide) number,
+        if (step.toConfirm) 'Por confirmar',
         if (step.store case final store? when wide) store,
         if (wide && step.units > 1) '${step.units} unidades',
-        // La página muestra el precio antes de los descuentos del carro.
+        // La página muestra el precio antes de los descuentos del carro. En el
+        // teléfono no caben las dos cosas.
         if (step.paid case final paid?)
-          '${jobStepMoney(paid.roundToDouble())} con descuentos',
+          '${jobStepMoney(paid.roundToDouble())}'
+              '${wide || !step.toConfirm ? ' con descuentos' : ''}',
       ].join(' · '),
       boxes: [
         if (variant.isNotEmpty)

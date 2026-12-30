@@ -14,12 +14,15 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/layer_rect.dart';
 import '../../../shared/utils/pdf_save.dart';
 import '../models/bikeshop_models.dart';
 import '../../sales/models/sales_models.dart';
 import '../../settings/services/appearance_service.dart';
 import 'task_form_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 class SmartJobDetailsEditor extends StatefulWidget {
   final String? customerName;
@@ -230,6 +233,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
     _isOpen = true;
 
     final renderBox = context.findRenderObject() as RenderBox;
+    final layer = Overlay.of(context).context.findRenderObject() as RenderBox;
 
     _overlayEntry = OverlayEntry(
       builder: (context) {
@@ -239,16 +243,14 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
         final size = MediaQuery.of(context).size;
         final padding = MediaQuery.of(context).padding;
         final viewInsets = MediaQuery.of(context).viewInsets;
-        final globalPosition = renderBox.localToGlobal(Offset.zero);
+        final at = rectInLayer(renderBox, layer);
 
         const double popupWidth = 420.0;
         const double maxPopupHeight = 330.0;
 
-        final double cellHeight = renderBox.size.height;
-        final double cellBottomY = globalPosition.dy + cellHeight;
         final double spaceBelow =
-            size.height - padding.bottom - viewInsets.bottom - 50 - cellBottomY;
-        final double spaceAbove = globalPosition.dy - padding.top - 50;
+            size.height - padding.bottom - viewInsets.bottom - 50 - at.bottom;
+        final double spaceAbove = at.top - padding.top - 50;
 
         bool fitsBelowComfortably = spaceBelow > (maxPopupHeight + 100);
         bool showAbove;
@@ -264,7 +266,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
             availableHeight > maxPopupHeight ? maxPopupHeight : availableHeight;
         if (constrainedHeight < 150) constrainedHeight = 150;
 
-        final bool isRightSide = globalPosition.dx > (size.width / 2);
+        final bool isRightSide = at.left > (size.width / 2);
 
         Alignment targetAnchor;
         Alignment followerAnchor;
@@ -1259,8 +1261,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
     try {
       final pdf = pw.Document();
       final dateFormat = DateFormat('dd/MM/yyyy');
-      final currencyFormat =
-          NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+      final currencyFormat = ChileanUtils.currencyFormat;
 
       pw.ImageProvider? logoImage;
       try {
@@ -1561,7 +1562,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al exportar: $e'),
+              content: Text('Error al exportar: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -1607,8 +1608,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
 
     try {
       final dateFormat = DateFormat('dd/MM/yyyy');
-      final currencyFormat =
-          NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+      final currencyFormat = ChileanUtils.currencyFormat;
 
       final html = StringBuffer();
       html.writeln('<!DOCTYPE html>');
@@ -1780,7 +1780,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al exportar: $e'),
+              content: Text('Error al exportar: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }

@@ -1250,11 +1250,31 @@ hoja del sistema se acepta tocando «Add to home screen», que se ubica con
   los toques no llegan: se toca «Wait» (se ubica con `uiautomator dump`).
 - **Cambiar de tema devuelve el lanzador a la primera página:** antes de
   capturar se desliza hasta la página del widget.
-- **Recortar una captura sin PIL ni ImageMagick:** `sips -c` recorta siempre
+- **Recortar una captura:** `/usr/bin/python3` trae PIL (el `python3` de
+  Homebrew, no; corregido el 2026-12-30). Sin él, `sips -c` recorta siempre
   desde el centro. Sirve Chrome sin cabeza con `playwright-core` (ya está en
   `node_modules`): la imagen en una página y `screenshot` con `clip`, o un
   `div` con `border-radius` y `omitBackground` para dejar transparentes las
   esquinas de la tarjeta (las imágenes del selector de widgets).
+- **Medir cuándo pregunta y qué cuesta (2026-12-30).** El widget no se juzga
+  mirándolo: se le pone un servidor de ensayo en el Mac (`http.server` en el
+  8099, que contesta como `finance_widget_read_v1` y anota hora, bytes y marca
+  de cada pregunta) y la entrada desechable lo enlaza a `http://10.0.2.2:8099`.
+  Con eso se lee solo:
+  - **La pantalla manda:** `adb shell input keyevent 223` la apaga y `224` la
+    prende. `am broadcast` no sirve: la alarma va sin despertar el teléfono, y
+    lo que se prueba es que Android la suelte al prender la pantalla.
+  - **El sueño profundo:** `dumpsys battery unplug` y `dumpsys deviceidle
+    force-idle`; sin desenchufarlo, el emulador nunca duerme. Se cambia la cifra
+    del servidor dormido, se despierta (`deviceidle unforce`, `224`) y se
+    captura: tiene que traer la nueva en ese segundo.
+  - **Sin señal:** se detiene el servidor; a los dos minutos dice «sin
+    conexión · hora» con lo último que supo.
+  - Lo medido: prendida, una pregunta de 52 bytes cada 95 a 105 s; apagada,
+    ninguna; al prenderse, en menos de un segundo si ya le tocaba, y si no,
+    cuando se cumple su minuto.
+  - En el teléfono del dueño se confirma con los registros, sin pedirle nada:
+    las lecturas de `finance_widget_read_v1` en `scripts/db/hosted_logs.sh`.
 - **Las imágenes que van al repo llevan cifras inventadas de verdad:** unas
   cifras reales multiplicadas por un factor se pueden deshacer dividiendo. La
   entrada desechable tiene un botón con cifras armadas de cero para eso.
@@ -2011,7 +2031,7 @@ lo abra.
 - **El panel y el aviso se tocan por su etiqueta hablada**, que lleva el
   estado entero: `tap --label "Sin conexión. Reintentando · 1 sin guardar.
   Revisar"` (en teléfono, «Sin conexión. 1 sin guardar. Revisar»).
-- **El aviso «Recuperamos lo que escribiste» se va cuando la persona sigue
+- **El aviso «Cambios recuperados» se va cuando la persona sigue
   escribiendo o lo cierra** (un minuto como máximo): toca «Deshacer» antes de
   escribir en otro campo. Con la versión de 15 s, el primer `tap` llegó tarde
   y falló con «sin coincidencias».
@@ -2219,8 +2239,9 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
 ## «Method not found» en una página nueva: falta en la lista `show` (2026-12-17)
 
 Las páginas del ERP se cargan diferidas, así que una página nueva se nombra en
-**tres** partes: su `export` en `erp_routes_barrel.dart`, la lista `show` del
-`import … deferred as erp` de `app_router.dart` y su `GoRoute`. Si falta en la
+**tres** partes: su `export` en `erp_routes_barrel.dart`, la lista `show` de su
+área en `app_router.dart` (`deferred as workshop`, `sales`, `stock`…) y su
+`GoRoute`, que dice esa misma área. Si falta en la
 lista, la recarga dice `Method not found: '…Page'` aunque el archivo exista, y
 parece el compilador incremental dañado. No lo es: el analizador lo dice al tiro.
 Costó media hora porque la salida del analizador se leyó con `tail` y el error

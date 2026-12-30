@@ -26,10 +26,12 @@ misma tarea:
    dice cada una. Se miran.
 2. Se corrige `fuente/historia.js`: lo que el paso explica y, si algo se movió, `hs`
    (la parte que se marca, en % de la imagen: izquierda, arriba, ancho y alto).
-3. `node scripts/guides/guide.mjs build <carpeta>` y se recorre en el navegador, en
-   el ancho de un computador y en el de un teléfono. Antes de armarla dibuja todas las
-   escenas: una que pide un dibujo que no existe dejaba su paso en blanco y sólo se
-   notaba al llegar a él (2026-12-30).
+3. `node scripts/guides/guide.mjs build <carpeta>` y se recorre:
+   `node scripts/guides/walk.mjs <carpeta>` deja una hoja con todos los pasos en el ancho
+   de un computador y en el de un teléfono, en claro y en oscuro, y nombra los que quedan
+   cortados. Se miran las cuatro. Antes de armarla, `build` dibuja todas las escenas: una
+   que pide un dibujo que no existe dejaba su paso en blanco y sólo se notaba al llegar a
+   él (2026-12-30).
 4. Se publica **en el mismo enlace** (`publish_files` con su `slug`, `index.html` y
    las imágenes que cambiaron) y se anota:
    `node scripts/guides/guide.mjs published <carpeta> <versión>`.
@@ -51,6 +53,14 @@ prueba y sus ocho renglones para el asistente. El ejemplo es una historia corta 
 con su foto, no con una silueta. Se escribe para quien trabaja en el mesón: un paso
 por pantalla, qué se aprieta, qué pasa solo y qué hacer si algo no sale.
 
+Dos cosas que cuestan una vuelta (2026-12-30):
+
+- **Una pantalla de más de 1.000 px de ancho no se lee dentro de la guía**, y en el
+  teléfono menos. Si esa pantalla existe en el celular, se muestra ahí
+  (`phone: true`) y se dice que en el computador es la misma.
+- `screens` corre todo lo que hay en `test/guides/<carpeta>/` y se lleva cada captura
+  que encuentra. La prueba del botón va en `test/widget/`, no en esa carpeta.
+
 Mientras no se publica, `publicada` y `asistente` van en `null`: no hay enlace, no hay
 botón, y sus dos comprobaciones de publicación salen como «por publicar». Todo lo
 demás se le exige igual. Para publicarla la primera vez:
@@ -67,3 +77,4 @@ Las que hay:
 | `del-presupuesto-a-la-entrega` | Trabajos | Mandar el presupuesto, anotar el sí, ajustarlo, reparar, cobrar y entregar |
 | `el-meson` | Venta Rápida | Vender algo sin bici, corregir el stock, anotar lo que sale de la caja y contarla |
 | `contestar-un-chat` | Mensajería, en la barra derecha y en el teléfono | Quién espera, un precio, qué bici es, una foto o un PDF, si está lista, la transferencia, pasadas 24 horas y lo que deja escrito Claude |
+| `comprar-y-recibir` | Compras: la lista de facturas, «Lo que no puede faltar» (también en la barra derecha) y la caja que se ingresa | A quién pedirle, si cabe en el mes, el pedido por su chat, lo que cotizó, qué viene, contar la caja y marcarla, y lo que cobraron y no venía |

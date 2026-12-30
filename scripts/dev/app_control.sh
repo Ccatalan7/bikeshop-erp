@@ -19,6 +19,7 @@
 #   app_control.sh find --key|--label X  # live, hittable targets
 #   app_control.sh tap  --key|--label X  # resolve and tap one live target
 #   app_control.sh enter-text --key X --text "texto"
+#   app_control.sh enter-text --focused --text "texto"   # the field that has the focus
 #   app_control.sh type "texto"
 #   app_control.sh key <keycode>         # 36=return 53=esc 48=tab 51=delete
 #   app_control.sh choose-file /abs/path # file (or every file of a folder) in the Open panel
@@ -580,9 +581,10 @@ PY
 
   enter-text)
     shift
-    key=""; label=""; index=""; text_value=""; text_seen=0
+    key=""; label=""; index=""; text_value=""; text_seen=0; focused=""
     while [ $# -gt 0 ]; do
       case "$1" in
+        --focused) focused=1; shift ;;
         --key|--label|--index|--text)
           option="$1"
           if [ $# -lt 2 ]; then
@@ -600,14 +602,14 @@ PY
         *) echo "argumento desconocido: $1" >&2; exit 2 ;;
       esac
     done
-    [ -n "$key$label" ] || { echo "usa --key o --label" >&2; exit 2; }
+    [ -n "$key$label$focused" ] || { echo "usa --key, --label o --focused" >&2; exit 2; }
     [ "$text_seen" -eq 1 ] || { echo "usa --text (puede ser vacío)" >&2; exit 2; }
     uri="$(vm_uri)"
     [ -n "$uri" ] || { echo "sin VM service en el log" >&2; exit 1; }
-    python3 - "$uri" "$key" "$label" "$index" "$text_value" <<'PY'
+    python3 - "$uri" "$key" "$label" "$index" "$text_value" "$focused" <<'PY'
 import json, sys, urllib.error, urllib.parse, urllib.request
 uri = sys.argv[1].strip().rstrip('/')
-key, label, index, text = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+key, label, index, text, focused = sys.argv[2:7]
 method = 'ext.vinabike.input.enterText'
 
 def call(name, **params):
@@ -622,7 +624,7 @@ if method not in available:
     sys.exit('el build corriendo no expone enterText: reinicia la sesión')
 try:
     result = call(method, isolateId=isolate, key=key, label=label,
-                  index=index, text=text)
+                  index=index, text=text, focused=focused)
 except urllib.error.HTTPError as error:
     sys.exit(error.read().decode())
 payload = result.get('result', result)

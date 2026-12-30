@@ -73,7 +73,7 @@ class ReportLineWidget extends StatelessWidget {
               child: Text(
                 line.code,
                 style: textStyle.copyWith(
-                  fontFamily: 'Courier', // Monospace for alignment
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   fontSize: textStyle.fontSize! * 0.85,
                   color: Theme.of(context)
                       .colorScheme
@@ -99,16 +99,12 @@ class ReportLineWidget extends StatelessWidget {
 
           // Amount
           if (line.showAmount)
-            Expanded(
-              flex: 1,
-              child: Text(
-                _formatAmount(line.amount),
-                style: textStyle.copyWith(
-                  fontFamily: 'RobotoMono', // Monospace for number alignment
-                ),
-                textAlign: TextAlign.right,
-                overflow: TextOverflow.visible,
+            Text(
+              _formatAmount(line.amount),
+              style: textStyle.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
+              textAlign: TextAlign.right,
             ),
         ],
       ),

@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'deferred_load_failure.dart';
 import 'invoice_parser_service.dart';
+import 'pdf_text_bundled.dart' if (dart.library.js_interop) 'pdf_text_web.dart'
+    as pdf;
 // API service disabled - uncomment to re-enable Python API integration
 // import 'invoice_parser_api_service.dart';
 
@@ -15,6 +17,11 @@ import 'invoice_parser_service.dart';
 /// 1. Take photo of the PDF on screen, OR
 /// 2. Convert PDF to image first, then use OCR camera/gallery feature
 class PDFParserService {
+  PDFParserService({
+    @visibleForTesting Future<void> Function() loadReader = pdf.load,
+  }) : _loadReader = loadReader;
+
+  final Future<void> Function() _loadReader;
   final InvoiceParserService _invoiceParser = InvoiceParserService();
   // API service disabled - uncomment to re-enable Python API integration
   // final InvoiceParserApiService _apiService = InvoiceParserApiService();
@@ -115,6 +122,11 @@ class PDFParserService {
       // Parse the plain text
       return _invoiceParser.parseInvoiceFromText(result.text);
     } catch (e) {
+      // Sin el lector no se sabe si trae letras: nulo diría «parece ser
+      // escaneado» de una factura que se lee bien.
+      if (DeferredLoadFailure.of(e) case final missing?) {
+        throw DeferredPartMissing(missing);
+      }
       debugPrint(
           '❌ PDFParserService: Error parsing invoice from PDF bytes: $e');
       return null;
@@ -155,25 +167,16 @@ class PDFParserService {
   }
 
   /// Extract text directly from PDF bytes
+  ///
+  /// Works for digital PDFs with selectable text. Fast and accurate.
   Future<String> _extractTextDirectFromBytes(Uint8List bytes) async {
+    // Fuera del `try`: no poder bajar el lector no es un PDF sin texto.
+    await _loadReader();
     try {
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-      final StringBuffer textBuffer = StringBuffer();
-
-      debugPrint('📄 ========== PDF TEXT EXTRACTION ==========');
-      for (int i = 0; i < document.pages.count; i++) {
-        final String pageText = PdfTextExtractor(document)
-            .extractText(startPageIndex: i, endPageIndex: i);
-        textBuffer.writeln(pageText);
-        debugPrint('📄 Page ${i + 1} (${pageText.length} chars):');
-        debugPrint(pageText);
-        debugPrint('📄 ==========================================');
-      }
-
-      document.dispose();
-      final result = textBuffer.toString();
-      debugPrint('📄 TOTAL EXTRACTED: ${result.length} characters');
-      return result;
+      final pages = pdf.pdfPageTexts(bytes);
+      final text = pages.map((page) => '$page\n').join();
+      debugPrint('📄 ${pages.length} pages, ${text.length} characters');
+      return text;
     } catch (e) {
       debugPrint('⚠️ Direct text extraction from bytes failed: $e');
       return '';
@@ -182,44 +185,24 @@ class PDFParserService {
 
   /// Get page count from PDF bytes
   Future<int> _getPageCountFromBytes(Uint8List bytes) async {
+    await _loadReader();
     try {
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-      final count = document.pages.count;
-      document.dispose();
-      return count;
+      return pdf.pdfPageCount(bytes);
     } catch (e) {
       debugPrint('⚠️ Error getting page count from bytes: $e');
       return 1;
     }
   }
 
-  /// Extract text directly from PDF using Syncfusion PDF library
-  ///
-  /// Works for digital PDFs with selectable text. Fast and accurate.
   Future<String> _extractTextDirect(String filePath) async {
+    final Uint8List bytes;
     try {
-      // Load PDF document
-      final File file = File(filePath);
-      final Uint8List bytes = await file.readAsBytes();
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-
-      final StringBuffer textBuffer = StringBuffer();
-
-      // Extract text from each page
-      for (int i = 0; i < document.pages.count; i++) {
-        final String pageText = PdfTextExtractor(document)
-            .extractText(startPageIndex: i, endPageIndex: i);
-        textBuffer.writeln(pageText);
-        debugPrint('📄 Page ${i + 1}: Extracted ${pageText.length} characters');
-      }
-
-      document.dispose();
-
-      return textBuffer.toString();
+      bytes = await File(filePath).readAsBytes();
     } catch (e) {
       debugPrint('⚠️ Direct text extraction failed: $e');
       return '';
     }
+    return _extractTextDirectFromBytes(bytes);
   }
 
   /// Check if extracted text is valid (sufficient content)
@@ -231,17 +214,14 @@ class PDFParserService {
 
   /// Get page count from PDF
   Future<int> _getPageCount(String filePath) async {
+    final Uint8List bytes;
     try {
-      final File file = File(filePath);
-      final Uint8List bytes = await file.readAsBytes();
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-      final count = document.pages.count;
-      document.dispose();
-      return count;
+      bytes = await File(filePath).readAsBytes();
     } catch (e) {
       debugPrint('⚠️ Error getting page count: $e');
       return 1;
     }
+    return _getPageCountFromBytes(bytes);
   }
 }
 

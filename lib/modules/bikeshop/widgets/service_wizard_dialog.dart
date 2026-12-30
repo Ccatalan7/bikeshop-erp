@@ -357,36 +357,6 @@ class _ServiceWizardDialogState extends State<ServiceConfigurationEditor>
     return ServiceWizardService.resolveLabel(q, rawValue);
   }
 
-  String _buildSummary(List<ServiceProfileQuestion> questions) {
-    final parts = <String>[];
-    for (final q in questions) {
-      final value = _answers[q.key];
-      if (ServiceWizardService.isUnanswered(value)) {
-        continue;
-      }
-
-      final label = _questionLabel(q);
-      if (value is bool) {
-        parts.add('$label: ${value ? 'Sí' : 'No'}');
-        continue;
-      }
-
-      if (value is List) {
-        if (value.isEmpty) {
-          continue;
-        }
-        final resolvedLabels = value
-            .map((raw) => _resolveQuestionValueLabel(q, raw.toString()))
-            .join(', ');
-        parts.add('$label: $resolvedLabels');
-        continue;
-      }
-
-      parts.add('$label: ${_resolveQuestionValueLabel(q, value.toString())}');
-    }
-    return parts.join(' · ');
-  }
-
   bool _questionHasAnswer(ServiceProfileQuestion q) {
     final value = _answers[q.key];
     if (value == null) {
@@ -564,7 +534,11 @@ class _ServiceWizardDialogState extends State<ServiceConfigurationEditor>
     }
 
     final questions = _visibleQuestions;
-    String summary = _buildSummary(questions);
+    String summary = ServiceWizardService.buildSummary(
+      _answers,
+      questions,
+      labelOf: _resolveQuestionValueLabel,
+    );
     if (answers['_notes'] != null) {
       final notes = answers['_notes'] as String;
       summary = summary.isEmpty ? notes : '$summary\n$notes';
@@ -1523,7 +1497,7 @@ class _ServiceWizardDialogState extends State<ServiceConfigurationEditor>
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
       ],
       decoration: InputDecoration(
-        hintText: 'Ingrese un valor...',
+        hintText: 'Valor',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
         ),
@@ -1540,7 +1514,7 @@ class _ServiceWizardDialogState extends State<ServiceConfigurationEditor>
     return TextFormField(
       initialValue: _answers[q.key]?.toString() ?? '',
       decoration: InputDecoration(
-        hintText: 'Ingrese información...',
+        hintText: 'Escribir aquí',
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
         ),

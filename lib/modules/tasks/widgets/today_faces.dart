@@ -151,11 +151,13 @@ class TodayTeamStrip extends StatelessWidget {
       count: counts[person.employeeId] ?? 0,
       details: day == null
           ? const ['sin turno', 'sin turno', null]
-          : [
-              todayPersonWhen(person, day: day, now: now, short: true),
-              todayPersonSoon(person, day: day, now: now),
-              null,
-            ],
+          : person.isUnmarked(team.day, now: now)
+              ? const ['sin marcar', 'sin marcar', null]
+              : [
+                  todayPersonWhen(person, day: day, now: now, short: true),
+                  todayPersonSoon(person, day: day, now: now),
+                  null,
+                ],
       selected: selected,
       onTap: () => onSelect(selected ? null : person.employeeId),
     );

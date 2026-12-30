@@ -108,7 +108,15 @@ export const INVESTIGATE_RULE =
   " contrasta en SQL el detalle original, importes y cantidades. Usa una unidad común. Convierte" +
   " envases y juegos sólo con factor documentado, una vez y sin multiplicar la plata. Cuenta" +
   " documentos distintos. Si more es true y lo omitido podría cambiar la respuesta, filtra o" +
-  " reagrupa. Distingue unidades, monto y frecuencia cuando cambie el ganador.";
+  " reagrupa. Distingue unidades, monto y frecuencia cuando cambie el ganador." +
+  // «Hay algún registro bancario de que nos hayan hecho una transferencia por 44 mil ayer?» (dueño,
+  // 2026-12-30): dijo hasta qué día llegaba la cartola sin mirar los avisos del correo, y el
+  // comprobante del cliente, titulado «transferencia», era de una compra con débito.
+  " Si preguntan si llegó una transferencia, usa transfers_received_v1: junta la cartola con los" +
+  " avisos que mandan los bancos por correo. Di cuál lo prueba. Sin aviso no se sabe; no digas" +
+  " que no llegó. Lo que escribe el cliente, el título de su comprobante y el pago anotado no" +
+  " prueban con qué pagó: si se contradicen, dilo y di dónde se mira, la app del banco o la de" +
+  " Transbank.";
 
 /// Una segunda oportunidad si intenta cerrar con una fuente parcial o una cifra
 /// del hilo. Miramos qué leyó y qué pretende afirmar, sin clasificar la pregunta.

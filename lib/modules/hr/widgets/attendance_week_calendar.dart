@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/change_mark.dart';
 
 class AttendanceWeekWorker {
   const AttendanceWeekWorker({
@@ -36,6 +41,9 @@ class AttendanceWeekEntry {
 
   bool get isOngoing => status == 'ongoing' && checkOut == null;
 
+  /// Otro día se fue sin marcar y falta su hora.
+  bool get lacksExit => status == 'review' && checkOut == null;
+
   Duration get duration {
     if (checkOut != null) return checkOut!.difference(checkIn);
     if (isOngoing) return DateTime.now().difference(checkIn);
@@ -43,6 +51,9 @@ class AttendanceWeekEntry {
   }
 }
 
+/// La semana de cada trabajador. Los días ocupan todo el ancho que hay; si no
+/// alcanza para leer una hora entera, la tabla se corre de lado. El domingo sale
+/// cuando alguien lo trabajó: vacío, empujaba al sábado fuera de la pantalla.
 class AttendanceWeekCalendar extends StatelessWidget {
   const AttendanceWeekCalendar({
     super.key,
@@ -53,7 +64,7 @@ class AttendanceWeekCalendar extends StatelessWidget {
     this.onEntryTap,
     this.padding = const EdgeInsets.all(16),
     this.workerColumnWidth = 240,
-    this.dayColumnWidth = 168,
+    this.minDayColumnWidth = 152,
     this.headerHeight = 74,
     this.rowHeight = 96,
   });
@@ -65,14 +76,25 @@ class AttendanceWeekCalendar extends StatelessWidget {
   final ValueChanged<AttendanceWeekEntry>? onEntryTap;
   final EdgeInsets padding;
   final double workerColumnWidth;
-  final double dayColumnWidth;
+
+  /// Lo que ocupa «10:05 (10:45-20:50)» sin cortarse.
+  final double minDayColumnWidth;
   final double headerHeight;
   final double rowHeight;
 
+  bool _worked(DateTime day) => entriesByWorkerId.values.any(
+        (entries) => entries.any(
+          (entry) => DateUtils.isSameDay(toDisplayTimeZone(entry.checkIn), day),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final days =
-        List.generate(7, (index) => weekStart.add(Duration(days: index)));
+    final days = [
+      for (var index = 0; index < 7; index++)
+        if (DateUtils.addDaysToDate(weekStart, index) case final day)
+          if (day.weekday != DateTime.sunday || _worked(day)) day,
+    ];
 
     if (workers.isEmpty) {
       return Center(
@@ -81,7 +103,7 @@ class AttendanceWeekCalendar extends StatelessWidget {
           child: Text(
             'No hay trabajadores registrados',
             style: TextStyle(
-              color: Colors.grey.shade600,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -89,39 +111,46 @@ class AttendanceWeekCalendar extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Padding(
-          padding: padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _HeaderRow(
-                days: days,
-                workerColumnWidth: workerColumnWidth,
-                dayColumnWidth: dayColumnWidth,
-                headerHeight: headerHeight,
-              ),
-              ...workers.map(
-                (worker) => _WorkerAttendanceRow(
-                  worker: worker,
+    return LayoutBuilder(builder: (context, constraints) {
+      final free =
+          constraints.maxWidth - padding.horizontal - workerColumnWidth;
+      final dayColumnWidth = free.isFinite
+          ? math.max(minDayColumnWidth, free / days.length)
+          : minDayColumnWidth;
+      return SingleChildScrollView(
+        scrollDirection: Axis.vertical,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _HeaderRow(
                   days: days,
-                  entries: entriesByWorkerId[worker.id] ??
-                      const <AttendanceWeekEntry>[],
-                  toDisplayTimeZone: toDisplayTimeZone,
-                  onEntryTap: onEntryTap,
                   workerColumnWidth: workerColumnWidth,
                   dayColumnWidth: dayColumnWidth,
-                  rowHeight: rowHeight,
+                  headerHeight: headerHeight,
                 ),
-              ),
-            ],
+                ...workers.map(
+                  (worker) => _WorkerAttendanceRow(
+                    worker: worker,
+                    days: days,
+                    entries: entriesByWorkerId[worker.id] ??
+                        const <AttendanceWeekEntry>[],
+                    toDisplayTimeZone: toDisplayTimeZone,
+                    onEntryTap: onEntryTap,
+                    workerColumnWidth: workerColumnWidth,
+                    dayColumnWidth: dayColumnWidth,
+                    rowHeight: rowHeight,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
@@ -140,18 +169,19 @@ class _HeaderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
         _GridCell(
           width: workerColumnWidth,
           height: headerHeight,
-          backgroundColor: Colors.white,
-          child: const Align(
+          backgroundColor: scheme.surface,
+          child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
               'Días',
               style: TextStyle(
-                color: Color(0xFF111827),
+                color: scheme.onSurface,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -186,12 +216,14 @@ class _DayHeaderCell extends StatelessWidget {
     final isToday = today.year == day.year &&
         today.month == day.month &&
         today.day == day.day;
+    final scheme = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
 
     return _GridCell(
       width: width,
       height: height,
-      backgroundColor: isToday ? const Color(0xFFEFF6FF) : Colors.white,
-      borderColor: isToday ? const Color(0xFF1D4ED8) : Colors.grey.shade300,
+      backgroundColor: isToday ? roles.selectionContainer : scheme.surface,
+      borderColor: isToday ? scheme.primary : scheme.outlineVariant,
       child: Row(
         children: [
           Container(
@@ -199,13 +231,13 @@ class _DayHeaderCell extends StatelessWidget {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isToday ? const Color(0xFF1D4ED8) : Colors.grey.shade100,
+              color: isToday ? scheme.primary : scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               day.day.toString().padLeft(2, '0'),
               style: TextStyle(
-                color: isToday ? Colors.white : const Color(0xFF111827),
+                color: isToday ? scheme.onPrimary : scheme.onSurface,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -220,8 +252,9 @@ class _DayHeaderCell extends StatelessWidget {
                   _weekdayLabel(day),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF111827),
+                  style: TextStyle(
+                    color:
+                        isToday ? roles.onSelectionContainer : scheme.onSurface,
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
                   ),
@@ -229,7 +262,9 @@ class _DayHeaderCell extends StatelessWidget {
                 Text(
                   DateFormat('dd/MM').format(day),
                   style: TextStyle(
-                    color: Colors.grey.shade600,
+                    color: isToday
+                        ? roles.onSelectionContainer
+                        : scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
@@ -273,6 +308,7 @@ class _WorkerAttendanceRow extends StatelessWidget {
       Duration.zero,
       (sum, entry) => sum + entry.duration,
     );
+    final scheme = Theme.of(context).colorScheme;
 
     return Row(
       children: [
@@ -282,7 +318,7 @@ class _WorkerAttendanceRow extends StatelessWidget {
           child: _GridCell(
             width: workerColumnWidth,
             height: rowHeight,
-            backgroundColor: Colors.grey.shade50,
+            backgroundColor: scheme.surfaceContainerLow,
             child: Row(
               children: [
                 CircleAvatar(
@@ -307,10 +343,10 @@ class _WorkerAttendanceRow extends StatelessWidget {
                     children: [
                       Text(
                         worker.fullName,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF111827),
+                        style: TextStyle(
+                          color: scheme.onSurface,
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
                         ),
@@ -321,7 +357,7 @@ class _WorkerAttendanceRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: scheme.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -375,7 +411,7 @@ class _AttendanceDayCell extends StatelessWidget {
     return _GridCell(
       width: width,
       height: height,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.all(7),
       child: entries.isEmpty
           ? const SizedBox.shrink()
@@ -417,32 +453,53 @@ class _AttendanceBlock extends StatelessWidget {
         ? '...'
         : _timeLabel(toDisplayTimeZone(entry.checkOut!));
     final duration = _durationLabel(entry.duration);
-    final palette = _EntryPalette.fromStatus(entry.status, entry.isOngoing);
-    final text = '$duration ($checkIn-$checkOut)';
+    final tone = _toneOf(context, entry);
+    final text = entry.lacksExit
+        ? 'Sin salida ($checkIn)'
+        : '$duration ($checkIn-$checkOut)';
 
     final block = Container(
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       decoration: BoxDecoration(
-        color: palette.background,
+        color: tone.container,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: palette.border),
+        border: Border.all(color: tone.border),
       ),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: palette.text,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            // Con la marca al lado, la hora se achica antes que cortarse.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                text,
+                maxLines: 1,
+                style: TextStyle(
+                  color: tone.onContainer,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          // Quién puso la salida, si no se marcó en el momento.
+          ChangeMark(
+            recordId: entry.id,
+            slot: 'check_out',
+            showTime: false,
+            color: tone.onContainer,
+          ),
+        ],
       ),
     );
 
     return Tooltip(
       waitDuration: const Duration(milliseconds: 450),
-      message: 'Duración: $duration\nEntrada: $checkIn\nSalida: $checkOut',
+      message: entry.lacksExit
+          ? 'Entrada: $checkIn\nSalida: sin marcar'
+          : 'Duración: $duration\nEntrada: $checkIn\nSalida: $checkOut',
       child: onTap == null
           ? block
           : InkWell(
@@ -479,50 +536,24 @@ class _GridCell extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: backgroundColor,
-        border: Border.all(color: borderColor ?? Colors.grey.shade300),
+        border: Border.all(
+          color: borderColor ?? Theme.of(context).colorScheme.outlineVariant,
+        ),
       ),
       child: child,
     );
   }
 }
 
-class _EntryPalette {
-  const _EntryPalette({
-    required this.background,
-    required this.border,
-    required this.text,
-  });
-
-  final Color background;
-  final Color border;
-  final Color text;
-
-  factory _EntryPalette.fromStatus(String status, bool isOngoing) {
-    if (isOngoing) {
-      return _EntryPalette(
-        background: Colors.green.shade100,
-        border: Colors.green.shade700,
-        text: Colors.green.shade900,
-      );
-    }
-    return switch (status) {
-      'approved' => _EntryPalette(
-          background: Colors.green.shade50,
-          border: Colors.green.shade300,
-          text: Colors.green.shade800,
-        ),
-      'rejected' => _EntryPalette(
-          background: Colors.red.shade100,
-          border: Colors.red.shade700,
-          text: Colors.red.shade900,
-        ),
-      _ => _EntryPalette(
-          background: Colors.grey.shade100,
-          border: Colors.grey.shade500,
-          text: Colors.grey.shade900,
-        ),
-    };
-  }
+VinabikeSemanticTone _toneOf(BuildContext context, AttendanceWeekEntry entry) {
+  final roles = VinabikeThemeRoles.of(context);
+  if (entry.isOngoing) return roles.success;
+  return switch (entry.status) {
+    'approved' => roles.success,
+    'rejected' => roles.danger,
+    'review' => roles.warning,
+    _ => roles.neutral,
+  };
 }
 
 String _durationLabel(Duration duration) {
@@ -535,6 +566,6 @@ String _durationLabel(Duration duration) {
 String _timeLabel(DateTime value) => DateFormat('HH:mm').format(value);
 
 String _weekdayLabel(DateTime day) {
-  const labels = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+  const labels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   return labels[day.weekday - 1];
 }

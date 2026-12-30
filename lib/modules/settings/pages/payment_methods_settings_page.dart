@@ -62,7 +62,11 @@ class _PaymentMethodsSettingsPageState
           );
         }
 
-        if (service.paymentMethods.isEmpty) {
+        final methods = [
+          ...service.paymentMethods,
+          ...service.inactivePaymentMethods,
+        ];
+        if (methods.isEmpty) {
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -104,11 +108,9 @@ class _PaymentMethodsSettingsPageState
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: service.paymentMethods.length,
-                itemBuilder: (context, index) {
-                  final method = service.paymentMethods[index];
-                  return _buildPaymentMethodCard(context, method);
-                },
+                itemCount: methods.length,
+                itemBuilder: (context, index) =>
+                    _buildPaymentMethodCard(context, methods[index]),
               ),
             ),
           ],
@@ -134,11 +136,12 @@ class _PaymentMethodsSettingsPageState
 
   Widget _buildPaymentMethodCard(BuildContext context, PaymentMethod method) {
     final theme = Theme.of(context);
-    final accountingService = context.watch<AccountingService>();
-    final account = accountingService.accounts.firstWhere(
-      (a) => a.id == method.accountId,
-      orElse: () => accountingService.accounts.first,
-    );
+    // Sin las cuentas todavía, la tarjeta sale igual; nunca con la de otro.
+    final account = context
+        .watch<AccountingService>()
+        .accounts
+        .where((account) => account.id == method.accountId)
+        .firstOrNull;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -152,14 +155,26 @@ class _PaymentMethodsSettingsPageState
         ),
         title: Text(
           method.name,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: method.isActive ? null : theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
+            if (!method.isActive)
+              Text(
+                'Desactivado',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             Text('Código: ${method.code}'),
-            Text('Cuenta: ${account.code} - ${account.name}'),
+            if (account != null)
+              Text('Cuenta: ${account.code} - ${account.name}'),
             Text('Uso: ${_scopeLabel(method.usageScope)}'),
             if (method.terminalProfileId != null)
               const Text('Administrado en Terminales y abonos'),
@@ -213,16 +228,6 @@ class _PaymentMethodsSettingsPageState
                     ),
                     onTap: () => _toggleActive(method),
                   ),
-                  PopupMenuItem(
-                    child: const Row(
-                      children: [
-                        Icon(Icons.delete, size: 18, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('Eliminar', style: TextStyle(color: Colors.red)),
-                      ],
-                    ),
-                    onTap: () => _deletePaymentMethod(method),
-                  ),
                 ],
               ),
       ),
@@ -260,8 +265,10 @@ class _PaymentMethodsSettingsPageState
 
   void _toggleActive(PaymentMethod method) async {
     final service = context.read<PaymentMethodService>();
-    final updated = method.copyWith(isActive: !method.isActive);
-    final result = await service.updatePaymentMethod(updated);
+    final result = await service.setPaymentMethodActive(
+      method.id,
+      active: !method.isActive,
+    );
 
     if (!mounted) return;
 
@@ -277,47 +284,6 @@ class _PaymentMethodsSettingsPageState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Error al cambiar estado del método'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-  }
-
-  void _deletePaymentMethod(PaymentMethod method) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmar eliminación'),
-        content: Text('¿Eliminar el método de pago "${method.name}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true || !mounted) return;
-
-    final service = context.read<PaymentMethodService>();
-    final success = await service.deactivatePaymentMethod(method.id);
-
-    if (!mounted) return;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Método desactivado')),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error al desactivar método'),
           backgroundColor: Colors.red,
         ),
       );
@@ -394,19 +360,27 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Code
+                // Por el código el ERP reconoce el efectivo, la transferencia y la
+                // tarjeta: uno que ya existe no se cambia.
                 TextFormField(
                   controller: _codeController,
+                  enabled: widget.method == null,
                   decoration: const InputDecoration(
                     labelText: 'Código *',
                     hintText: 'ej: cash, card, transfer',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'El código es requerido';
-                    }
-                    return null;
+                    final code = value?.trim() ?? '';
+                    if (code.isEmpty) return 'El código es requerido';
+                    if (widget.method != null) return null;
+                    final service = context.read<PaymentMethodService>();
+                    final taken = [
+                      ...service.paymentMethods,
+                      ...service.inactivePaymentMethods,
+                    ].any((method) =>
+                        method.code.toLowerCase() == code.toLowerCase());
+                    return taken ? 'Ya hay un método con ese código' : null;
                   },
                 ),
                 const SizedBox(height: 16),

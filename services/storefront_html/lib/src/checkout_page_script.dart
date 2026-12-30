@@ -522,7 +522,7 @@ const checkoutPageScript = r'''
     password: function (v) {
       if (!field('create_account').checked) return null;
       var raw = field('password').value;
-      if (!raw) return 'Por favor ingrese su contraseña';
+      if (!raw) return 'Ingresa tu contraseña';
       if (raw.length < 8) return 'La contraseña debe tener al menos 8 caracteres';
       if (!/[A-Za-z]/.test(raw) || !/[0-9]/.test(raw)) return 'Incluye al menos una letra y un número';
       return null;
@@ -530,7 +530,7 @@ const checkoutPageScript = r'''
     password_confirm: function () {
       if (!field('create_account').checked) return null;
       var raw = field('password_confirm').value;
-      if (!raw) return 'Por favor confirme su contraseña';
+      if (!raw) return 'Confirma tu contraseña';
       return raw === field('password').value ? null : 'Las contraseñas no coinciden';
     },
     street: function (v) { return delivery() === 'pickup' || v ? null : 'La calle es requerida'; },

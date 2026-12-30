@@ -37,7 +37,6 @@ class RouteShareService {
     '/tax-reports',
     '/clientes',
     '/taller',
-    '/wheel-building',
     '/inventory',
     '/sales',
     '/purchases',

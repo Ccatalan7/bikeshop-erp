@@ -129,8 +129,8 @@ build-erp:
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/dev/flutter.sh build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=AI_AGENT_GATEWAY_ENABLED=true -t lib/main.dart -o build/web_erp
-    # Retires the offline worker browsers still have (see the file).
-    cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js
+    # The last step of every ERP web build (the file says why).
+    python3 scripts/erp_web/finish_build.py build/web_erp
 
 build-store:
     #!/usr/bin/env bash

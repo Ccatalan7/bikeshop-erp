@@ -11,7 +11,7 @@ class WorkshopCalendarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MainLayout(
-      title: 'Calendario de Taller',
+      title: 'Calendario del taller',
       child: PegasCalendarWidget(),
     );
   }

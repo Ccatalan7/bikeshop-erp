@@ -50,7 +50,7 @@ void main() {
     showSaveFailure(context, Exception('RUT inválido'),
         failed: 'Error guardando cliente');
     await tester.pump();
-    expect(find.textContaining('Error guardando cliente: Exception: RUT'),
+    expect(find.textContaining('Error guardando cliente: RUT inválido'),
         findsOneWidget);
     final roles = Theme.of(context).extension<VinabikeThemeRoles>()!;
     final bar = tester.widget<SnackBar>(find.byType(SnackBar));
@@ -64,7 +64,7 @@ void main() {
     );
     expect(
       describeSaveFailure(StateError('x'), failed: 'No se pudo cobrar'),
-      'No se pudo cobrar: Bad state: x',
+      'No se pudo cobrar: error del sistema',
     );
   });
 }

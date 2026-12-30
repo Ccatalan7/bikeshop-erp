@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "what-was-bought-far-away-has-its-price",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "AliExpress con precio de hoy",
+  "summary": "Lo que se compró allá sin que quedara en qué publicación iba en el carro con el costo de la ficha, que puede tener años.",
+  "items": [
+    "El ERP encuentra la misma pieza y el carro usa lo que cobra hoy, con su envío. Dice «Por confirmar», quién la vende, su nota y sus reseñas.",
+    "«Comparar» pone las dos fotos, cuánto sale y cuánto deja. «Es la misma» la deja guardada y «No es» la descarta. Lo dudoso no se suma al total."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "2fe226e18134368e80dc4d799cd5d87a75b8a5846172d1e6090bade4d7d87326"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_purchase_run.dart",
+      "sha256": "11bfb0e4e9c9b5b335d4a03a268907f109fe5af57c7d1a67289a638588618e84"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "1dce7b9297a13c85d26953b72ce34b4c62c10b497fd71695d2d1aedb05dee7e1"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "90d54bdf76b78728401f07424106c77c42e262ba684fb9a4e1b7c8e82bb41184"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "35e3b4b0bbf6d14d80bdab16df9f2720796127b69f5985c414d476a555109b0e"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "ff23406be76fbb013b32ca305cc023b7cdb6d626016306f81c067b2ab07dc1d8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_match_sheet.dart",
+      "sha256": "3e12d30ab06a6dd3f421661392a338969b558c0b5288ed0fc7cb3be247b4f4bb"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_purchase_strip.dart",
+      "sha256": "69627d4009119a09cd8b6be09328a8d3f758bd758638ecb21d063671458630b3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "ab0b8fc0eccf1a9b70bc32e271f8a6a6b9cc350fe2d4842714844b4157bbf907"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "abc5627229dcf7d3d315a12da1d1d82c3a958cb403731bbcacf1625c7b8e305b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "0dbec75ee2fc73f1247414f19703bfc862824730540a7cafb4849a667f1d2019"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_photo.dart",
+      "sha256": "7ad8e103e8a9cc96868b7d4dccbfe2675efa93792adb1148cf2766149bf9aeab"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "54505c8adeb796a6e71c6bbee8d2e4d4dcbbdaddb0fc644412e1465fbe8fc782"
+    },
+    {
+      "path": "supabase/functions/_shared/aliexpress_search.ts",
+      "sha256": "04344f82beebf4f380e8b577d69b8da80073fc278b068686db6a2506c1f8b081"
+    },
+    {
+      "path": "supabase/functions/aliexpress-search/index.ts",
+      "sha256": "4aafcf85b751ab36501ecb1bab01d40cc6ea2ad8b1c20c8d5e4247b8005a715e"
+    },
+    {
+      "path": "supabase/migrations/20261231238000_what_was_bought_and_nobody_knew_where.sql",
+      "sha256": "4f43d3028e8b0da4ef48e58098bcf48b0f0777447c59f8a52444ddf3e524bc51"
+    },
+    {
+      "path": "supabase/migrations/20261231239000_the_search_has_its_own_budget.sql",
+      "sha256": "09a1603a29db6e05cdc098d6546ef3eb77d38b685b88c177852b665b833a6bae"
+    }
+  ]
+}

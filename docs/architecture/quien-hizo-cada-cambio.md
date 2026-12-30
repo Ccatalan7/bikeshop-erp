@@ -68,16 +68,17 @@ Los nombres de quiénes estaban los ven el dueño de la cuenta y quien lleva la 
 `record_changes` guarda de qué a qué en lo que antes no dejaba nada: del trabajo, plazo, prioridad, cliente, bici,
 descuento y textos; de una línea, cantidad y precio; de un producto, nombre, precio web, visible y proveedor (el precio ya
 estaba en `product_price_changes`); de un gasto, qué fue, categoría, proveedor, documento, monto, fecha y medio, menos lo de
-su primer minuto (se arma en varias escrituras) y los sueldos, que se corrigen en su nómina; del taller, cualquier ajuste (de
-los que parecen clave, sólo el nombre). Lo que una persona corrige de una sentada, menos de diez
+su primer minuto (se arma en varias escrituras) y los sueldos, que se corrigen en su nómina; de una asistencia, la salida que
+no se marcó al irse y se puso después (`exit_put_later`); del taller, cualquier ajuste (de los que parecen clave, sólo el
+nombre). Lo que una persona corrige de una sentada, menos de diez
 minutos, es un solo cambio; si vuelve a como estaba, no queda ninguno. Un ajuste deja cada toque.
 
 ## La lectura
 
 - `change_history_v1(tipo, id, antes_de, cuántos)`: lo último primero.
 - `change_marks_v1(tipo, ids[], datos[])`: lo último de cada dato y lo último de todo (`last`). Una lista pide `last`.
-- Tipos: `job`, `invoice`, `order`, `task`, `product`, `expense`, `setting` (el id es la clave del ajuste). El producto no tiene
-  pantalla: en dos semanas cambiaron dos precios.
+- Tipos: `job`, `invoice`, `order`, `task`, `product`, `expense`, `setting` (el id es la clave del ajuste), `attendance` (la leen
+  quien lleva la asistencia y la persona de esa marca). El producto no tiene pantalla: en dos semanas cambiaron dos precios.
 - **El asistente la lee solo**: encuentra los cálculos de la base por su nombre y su descripción (`comment on function`),
   y con eso contesta «¿quién cambió el plazo de este trabajo?». Lo que haya que saber para no acusar a nadie va escrito
   en esa descripción.
@@ -117,6 +118,7 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
 | Llegó la caja | Quién la ingresó |
 | Gasto | En la línea del monto, lo último que se corrigió; si fue quien mira, el reloj. Uno que nadie tocó no lleva nada |
 | Tarea | Cada línea de «Actividad» |
+| Asistencias | En la semana, junto a la hora; en el detalle, «Puesta después», también si la puso quien mira |
 | «Hoy» | En el margen de lo hecho y lo automático, que en la lista corta son una sola historia; se toca la fila entera, y ahí se deshace |
 | «Acuerdos» y ajustes del asistente | Cada interruptor; el modo, sólo en «Acuerdos» |
 

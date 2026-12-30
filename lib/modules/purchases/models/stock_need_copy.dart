@@ -304,20 +304,83 @@ String? aliPacks(AliOffer offer, int quantity) {
   return '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${offer.units}';
 }
 
-/// Quién vende lo mismo en otra publicación: `TANKE Store · 4,7 · 88 vendidos ·
-/// 3 paquetes de 2`. AliExpress redondea las ventas desde 500: ahí van con un +.
-String aliOtherFacts(AliOtherListing other, int quantity) {
-  final packs = other.packsFor(quantity), sold = other.sold;
-  return [
-    if (other.store case final store?) store,
-    if (other.rating case final rating?) stockNumber(rating),
-    if (sold != null)
-      '${sold.toString().replaceAll(RegExp(r'\B(?=(\d{3})+$)'), '.')}'
-          '${sold < 500 ? '' : '+'} vendidos',
-    if (other.units > 1)
-      '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${other.units}',
-  ].join(' · ');
+/// Quién vende lo mismo en otra publicación: `TANKE Store · 4,7 · 47 reseñas ·
+/// 88 vendidos · 3 paquetes de 2`.
+String aliOtherFacts(AliOtherListing other, int quantity) => [
+      aliSeller(other),
+      if (aliOtherPacks(other, quantity) case final packs?) packs,
+    ].join(' · ');
+
+/// `TANKE Store · 4,7 · 47 reseñas · 88 vendidos`. Con [sales] en falso, sin lo
+/// que ha vendido.
+String aliSeller(AliOtherListing other, {bool sales = true}) => [
+      if (other.store case final store?) store,
+      if (other.rating case final rating?) stockNumber(rating),
+      if (other.reviews case final reviews?) _reviews(reviews),
+      if (other.sold case final sold? when sales) _sold(sold),
+    ].join(' · ');
+
+/// Con qué antecedentes vende: `4,7 de 5 · 47 reseñas · 88 vendidos`.
+String aliRecord(AliOtherListing other) => [
+      if (other.rating case final rating?) '${stockNumber(rating)} de 5',
+      if (other.reviews case final reviews?) _reviews(reviews),
+      if (other.sold case final sold?) _sold(sold),
+    ].join(' · ');
+
+String _reviews(int value) =>
+    '${_thousands(value)} ${value == 1 ? 'reseña' : 'reseñas'}';
+
+/// AliExpress redondea las ventas desde 500: ahí van con un +.
+String _sold(int value) =>
+    '${_thousands(value)}${value < 500 ? '' : '+'} vendidos';
+
+String _thousands(int value) =>
+    value.toString().replaceAll(RegExp(r'\B(?=(\d{3})+$)'), '.');
+
+/// `3 paquetes de 2`. Nada si viene de a una.
+String? aliOtherPacks(AliOtherListing other, int quantity) {
+  if (other.units == 1) return null;
+  final packs = other.packsFor(quantity);
+  return '$packs ${packs == 1 ? 'paquete' : 'paquetes'} de ${other.units}';
 }
+
+/// Una opción como se lee: `RT56 180 mm` de «Color: RT56 180 mm; Envíos desde:
+/// China». Los vendedores ponen de todo en «Color».
+String aliOption(String variant) => [
+      for (final part in variant.split(';'))
+        if (!part.contains(_shipsFrom))
+          part
+              .trim()
+              .replaceFirst(RegExp(r'^colou?r:\s*', caseSensitive: false), ''),
+    ].where((part) => part.isNotEmpty).join(' · ');
+
+final _shipsFrom =
+    RegExp(r'^\s*(env[ií]os? desde|ships from)\b', caseSensitive: false);
+
+/// Cómo se paga traerla: `Con $2.300 de envío`. Uno gratis puede pedir un mínimo
+/// por toda la compra: `Envío gratis desde $9.000`.
+String aliShipping(AliOtherListing other, int quantity) => switch (other) {
+      _ when other.shippingCost > 0 =>
+        'Con ${jobStepMoney(other.shippingCost)} de envío',
+      AliOtherListing(:final freeOver?)
+          when other.totalFor(quantity) < freeOver =>
+        'Envío gratis desde ${jobStepMoney(freeOver)}',
+      _ => 'Envío incluido',
+    };
+
+/// Lo que falta saber de una publicación para decir que es la misma, con las
+/// palabras de `aliexpress_finds.differs`.
+String aliDoubt(String code) => switch (code) {
+      'marca' => 'La marca',
+      'modelo' => 'El modelo',
+      'medida' => 'La medida',
+      'material' => 'El material',
+      'lado' => 'El lado',
+      'color' => 'El color',
+      'contenido' => 'Qué trae',
+      'cantidad' => 'Cuántas trae',
+      _ => 'Si es la misma',
+    };
 
 /// `14 %`: cuánto subió o bajó desde la última compra. Nada si casi no se
 /// movió, y con un descuento estimado eso es menos de 15 %: el de cada compra se

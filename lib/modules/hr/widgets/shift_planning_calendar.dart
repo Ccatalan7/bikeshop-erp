@@ -3,10 +3,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-enum PlanningCalendarTimeZone { chile, local, utc }
+import '../../../shared/utils/store_zone.dart';
+import '../../../shared/utils/figures.dart';
+
+enum PlanningCalendarTimeZone { chile, local }
 
 const bool _planningDndDebugLogs = true;
 final Map<String, DateTime> _planningDndLastLogAt = {};
@@ -1701,7 +1703,7 @@ class _CalendarShiftBlock extends StatelessWidget {
       '${_formatDate(start)} ${_formatTime(start)} - ${_formatTime(end)}',
       if (shift.roleName != null) 'Rol: ${shift.roleName}',
       'Estado: ${_statusLabel(shift.status)}',
-      'Duracion: ${(durationMinutes / 60).toStringAsFixed(1)} h',
+      'Duración: ${figure(durationMinutes / 60)} h',
       if (!shift.storeHoursValidated)
         shift.outsideStoreHoursReason ?? 'Fuera del horario tienda',
     ].join('\n');
@@ -2465,9 +2467,7 @@ class _CalendarResourceWorkerTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              plannedMinutes == 0
-                  ? '-'
-                  : '${(plannedMinutes / 60).toStringAsFixed(1)} h',
+              plannedMinutes == 0 ? '-' : '${figure(plannedMinutes / 60)} h',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w900,
               ),
@@ -2804,19 +2804,12 @@ bool _sameDate(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-String _formatHourLabel(int hour) {
-  final normalized = hour % 24;
-  if (normalized == 0) return '12am';
-  if (normalized == 12) return '12pm';
-  if (normalized < 12) return '${normalized}am';
-  return '${normalized - 12}pm';
-}
+String _formatHourLabel(int hour) => '${hour % 24}:00';
 
 String _calendarTimeZoneLabel(PlanningCalendarTimeZone displayTimeZone) {
   return switch (displayTimeZone) {
-    PlanningCalendarTimeZone.chile => 'Hora Chile',
-    PlanningCalendarTimeZone.local => 'Hora local',
-    PlanningCalendarTimeZone.utc => 'Hora UTC',
+    PlanningCalendarTimeZone.chile => 'Hora de Chile',
+    PlanningCalendarTimeZone.local => 'Hora de este equipo',
   };
 }
 
@@ -2911,13 +2904,10 @@ String _friendlyError(Object error) {
   final message = error.toString();
   if (message.contains('planned_shifts') ||
       message.contains('does not exist')) {
-    return 'El modulo de planificacion todavia no esta activado en la base de datos.';
+    return 'La planificación de turnos todavía no está activada.';
   }
   return message;
 }
-
-bool _planningTimeZonesInitialized = false;
-tz.Location? _planningChileLocation;
 
 DateTime _planningChileDateTime(
   int year,
@@ -2952,8 +2942,6 @@ DateTime _planningDisplayDateTime(
         hour,
         minute,
       ),
-    PlanningCalendarTimeZone.utc =>
-      DateTime.utc(year, month, day, hour, minute),
     PlanningCalendarTimeZone.local => DateTime(year, month, day, hour, minute),
   };
 }
@@ -2965,28 +2953,20 @@ DateTime _toPlanningCalendarTimeZone(
   return switch (displayTimeZone) {
     PlanningCalendarTimeZone.chile =>
       tz.TZDateTime.from(dateTime.toUtc(), _planningChileTimeZone()),
-    PlanningCalendarTimeZone.utc => dateTime.toUtc(),
     PlanningCalendarTimeZone.local => dateTime.toLocal(),
   };
 }
 
-tz.Location _planningChileTimeZone() {
-  if (!_planningTimeZonesInitialized) {
-    tzdata.initializeTimeZones();
-    _planningChileLocation = tz.getLocation('America/Santiago');
-    _planningTimeZonesInitialized = true;
-  }
-  return _planningChileLocation!;
-}
+tz.Location _planningChileTimeZone() => shopLocation();
 
 String _weekdayLabel(DateTime date) {
   const labels = [
     'Lunes',
     'Martes',
-    'Miercoles',
+    'Miércoles',
     'Jueves',
     'Viernes',
-    'Sabado',
+    'Sábado',
     'Domingo'
   ];
   return labels[date.weekday - 1];

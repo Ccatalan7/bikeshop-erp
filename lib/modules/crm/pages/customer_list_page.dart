@@ -239,7 +239,8 @@ class _CustomerListPageState extends State<CustomerListPage> {
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: 'Clientes',
-              contextLine: _summary,
+              // Con la lista, las pestañas ya dicen cuántos son.
+              contextLine: _page == null ? _summary : null,
               search: MainLayoutCompactSearch(
                 controller: _searchController,
                 onChanged: _setQuery,

@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../modules/inventory/models/inventory_models.dart';
+import 'deferred_load_failure.dart';
+import 'niimbot_label.dart' deferred as label;
 
 // ─────────────────────────────────────────────
 // Status enum
@@ -379,128 +378,13 @@ class NiimbotPrinterService extends ChangeNotifier {
     return 384;
   }
 
-  // ── Label PDF generation ─────────────────────────────────────
-
-  Future<pw.Document> _buildDoc(Product product) async {
-    final wMm = _labelSize.widthMm;
-    final hMm = _labelSize.heightMm;
-    final fmt = PdfPageFormat(
-      wMm * PdfPageFormat.mm,
-      hMm * PdfPageFormat.mm,
-      marginAll: 1.5 * PdfPageFormat.mm,
+  Future<Uint8List> _productLabel(Product product) async {
+    await label.loadLibrary();
+    return label.productLabelPdf(
+      product,
+      wMm: _labelSize.widthMm,
+      hMm: _labelSize.heightMm,
     );
-
-    // Barcode value: GTIN > barcode > SKU
-    final bv = (product.gtin != null && product.gtin!.isNotEmpty
-            ? product.gtin!
-            : null) ??
-        (product.barcode != null && product.barcode!.isNotEmpty
-            ? product.barcode!
-            : null) ??
-        product.sku;
-    final isE13 = bv.length == 13 && RegExp(r'^\d+$').hasMatch(bv);
-    final isE12 = bv.length == 12 && RegExp(r'^\d+$').hasMatch(bv);
-    final isE8 = bv.length == 8 && RegExp(r'^\d+$').hasMatch(bv);
-
-    final doc = pw.Document();
-    doc.addPage(pw.Page(
-      pageFormat: fmt,
-      build: (pw.Context ctx) => pw.Container(
-        width: double.infinity,
-        height: double.infinity,
-        color: PdfColors.white,
-        child: pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.center,
-          mainAxisSize: pw.MainAxisSize.min,
-          children: [
-            pw.Text(
-              _trunc(product.name, 50),
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(
-                fontSize: wMm > 45 ? 9.0 : 7.5,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-            pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
-            pw.Divider(thickness: 0.4),
-            pw.SizedBox(height: 1.5 * PdfPageFormat.mm),
-            if (bv.isNotEmpty) ...[
-              pw.BarcodeWidget(
-                barcode: (isE13 || isE12)
-                    ? pw.Barcode.ean13()
-                    : isE8
-                        ? pw.Barcode.ean8()
-                        : pw.Barcode.code128(),
-                data: (isE13 || isE12) ? bv.padLeft(13, '0') : bv,
-                width: (wMm - 6) * PdfPageFormat.mm,
-                height: (hMm * 0.38) * PdfPageFormat.mm,
-                drawText: true,
-                textStyle: const pw.TextStyle(fontSize: 5.5),
-              ),
-              pw.SizedBox(height: 2 * PdfPageFormat.mm),
-            ],
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text(
-                  _price(product.price),
-                  style: pw.TextStyle(
-                    fontSize: wMm > 45 ? 10.0 : 8.5,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.Text(
-                  'SKU: ${product.sku}',
-                  style: const pw.TextStyle(fontSize: 5.5),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ));
-    return doc;
-  }
-
-  Future<pw.Document> _buildTestDoc() async {
-    final wMm = _labelSize.widthMm;
-    final hMm = _labelSize.heightMm;
-    final fmt = PdfPageFormat(
-      wMm * PdfPageFormat.mm,
-      hMm * PdfPageFormat.mm,
-      marginAll: 1.5 * PdfPageFormat.mm,
-    );
-    final doc = pw.Document();
-    doc.addPage(pw.Page(
-      pageFormat: fmt,
-      build: (pw.Context ctx) => pw.Container(
-        width: double.infinity,
-        height: double.infinity,
-        color: PdfColors.white,
-        child: pw.Center(
-          child: pw.Column(
-            mainAxisSize: pw.MainAxisSize.min,
-            crossAxisAlignment: pw.CrossAxisAlignment.center,
-            children: [
-              pw.Text(
-                'PRUEBA DE IMPRESIÓN',
-                style: pw.TextStyle(
-                  fontSize: wMm > 45 ? 10.0 : 8.0,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 2 * PdfPageFormat.mm),
-              pw.Divider(),
-              pw.SizedBox(height: 2 * PdfPageFormat.mm),
-              pw.Text('Viñabike ERP', style: const pw.TextStyle(fontSize: 7)),
-              pw.Text('Impresora NIIMBOT',
-                  style: const pw.TextStyle(fontSize: 6)),
-            ],
-          ),
-        ),
-      ),
-    ));
-    return doc;
   }
 
   // ── Public API ────────────────────────────────────────────────
@@ -508,11 +392,7 @@ class NiimbotPrinterService extends ChangeNotifier {
   /// Returns a PNG thumbnail of the label for preview, or null on error.
   Future<Uint8List?> previewProductLabel(Product p) async {
     try {
-      final doc = await _buildDoc(p);
-      final bytes = await doc.save();
-      final raster =
-          await Printing.raster(bytes, pages: const [0], dpi: 203.0).first;
-      return await raster.toPng();
+      return await label.labelPng(await _productLabel(p));
     } catch (e) {
       debugPrint('❌ [Niimbot] Preview: $e');
       return null;
@@ -528,11 +408,9 @@ class NiimbotPrinterService extends ChangeNotifier {
     _setStatus(NiimbotPrinterStatus.printing);
     _lastError = null;
     try {
-      final doc = await _buildDoc(p);
-      final bytes = await doc.save();
-      return await _doPrint(bytes, quantity);
+      return await _doPrint(await _productLabel(p), quantity);
     } catch (e) {
-      _lastError = e.toString();
+      _lastError = DeferredLoadFailure.of(e)?.message ?? e.toString();
       _setStatus(NiimbotPrinterStatus.connected);
       return false;
     }
@@ -547,11 +425,14 @@ class NiimbotPrinterService extends ChangeNotifier {
     _setStatus(NiimbotPrinterStatus.printing);
     _lastError = null;
     try {
-      final doc = await _buildTestDoc();
-      final bytes = await doc.save();
+      await label.loadLibrary();
+      final bytes = await label.testLabelPdf(
+        wMm: _labelSize.widthMm,
+        hMm: _labelSize.heightMm,
+      );
       return await _doPrint(bytes, 1);
     } catch (e) {
-      _lastError = e.toString();
+      _lastError = DeferredLoadFailure.of(e)?.message ?? e.toString();
       _setStatus(NiimbotPrinterStatus.connected);
       return false;
     }
@@ -567,8 +448,7 @@ class NiimbotPrinterService extends ChangeNotifier {
 
   Future<bool> _doPrint(Uint8List pdfBytes, int quantity) async {
     try {
-      final raster =
-          await Printing.raster(pdfBytes, pages: const [0], dpi: 203.0).first;
+      final raster = await label.labelDots(pdfBytes);
       final w = raster.width;
       final h = raster.height;
       final rgba = raster.pixels; // RGBA, 4 bytes per pixel
@@ -768,23 +648,6 @@ class NiimbotPrinterService extends ChangeNotifier {
     _status = s;
     notifyListeners();
   }
-
-  /// Formats a CLP price: 15990 → "\$15.990"
-  String _price(double p) {
-    if (p == 0) return 'Sin precio';
-    final s = p.toStringAsFixed(0);
-    final buf = StringBuffer('\$');
-    final start = s.length % 3;
-    if (start > 0) buf.write(s.substring(0, start));
-    for (int i = start; i < s.length; i += 3) {
-      if (i > 0) buf.write('.');
-      buf.write(s.substring(i, i + 3));
-    }
-    return buf.toString();
-  }
-
-  String _trunc(String s, int n) =>
-      s.length <= n ? s : '${s.substring(0, n - 1)}…';
 
   @override
   void dispose() {

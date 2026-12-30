@@ -16,6 +16,7 @@ import '../models/bulk_product_edit_models.dart';
 import '../models/inventory_models.dart';
 import 'inventory_service.dart' as inventory_services;
 import 'product_image_fingerprint_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class BulkProductEditService {
   static final DateTime _legacyInferenceCutoffAt = DateTime.utc(2026, 4, 8);
@@ -305,7 +306,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,
@@ -447,7 +448,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,
@@ -569,7 +570,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,
@@ -742,7 +743,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,
@@ -873,7 +874,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,
@@ -1101,7 +1102,7 @@ class BulkProductEditService {
           ),
         );
       } catch (error) {
-        errors.add('${product.name}: $error');
+        errors.add('${product.name}: ${errorWords(error)}');
         items.add(
           BulkUpdateItemResult(
             productId: productId,

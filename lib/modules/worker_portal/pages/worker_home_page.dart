@@ -5,13 +5,16 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../hr/widgets/attendance_week_calendar.dart';
 import '../../hr/widgets/shift_planning_calendar.dart';
 import '../widgets/worker_tasks_section.dart';
+import '../../../shared/utils/store_zone.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 class WorkerHomePage extends StatefulWidget {
   const WorkerHomePage({super.key});
@@ -33,7 +36,7 @@ extension _WorkerPortalSectionMeta on _WorkerPortalSection {
     return switch (this) {
       _WorkerPortalSection.resumen => 'Resumen',
       _WorkerPortalSection.tareas => 'Mis tareas',
-      _WorkerPortalSection.planificacion => 'Planificacion',
+      _WorkerPortalSection.planificacion => 'Planificación',
       _WorkerPortalSection.asistencias => 'Asistencias',
       _WorkerPortalSection.perfil => 'Mi perfil',
     };
@@ -41,7 +44,7 @@ extension _WorkerPortalSectionMeta on _WorkerPortalSection {
 
   String get description {
     return switch (this) {
-      _WorkerPortalSection.resumen => 'Vista rapida de tu semana',
+      _WorkerPortalSection.resumen => 'Vista rápida de tu semana',
       _WorkerPortalSection.tareas => 'Trabajo encargado y su avance',
       _WorkerPortalSection.planificacion =>
         'Turnos, horario base y solicitudes',
@@ -309,7 +312,7 @@ class _WorkerHomePageState extends State<WorkerHomePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo enviar la solicitud: $error'),
+          content: Text('No se pudo enviar la solicitud: ${errorWords(error)}'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -400,7 +403,7 @@ class _WorkerHomePageState extends State<WorkerHomePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo enviar la solicitud: $error'),
+          content: Text('No se pudo enviar la solicitud: ${errorWords(error)}'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -440,7 +443,7 @@ class _WorkerHomePageState extends State<WorkerHomePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo actualizar el turno: $error'),
+          content: Text('No se pudo actualizar el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -512,7 +515,7 @@ class _WorkerHomePageState extends State<WorkerHomePage> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar el horario: $error'),
+          content: Text('No se pudo guardar el horario: ${errorWords(error)}'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -1286,7 +1289,7 @@ class _WorkerHeroPanel extends StatelessWidget {
     final employeeNumber = _profileText(
       employee,
       'employeeNumber',
-      fallback: 'Sin numero',
+      fallback: 'Sin número',
     );
     final username = _profileText(account, 'username', fallback: 'sin usuario');
     final actionRow = Wrap(
@@ -1797,7 +1800,6 @@ class _WorkerAttendancePaySection extends StatelessWidget {
                   toDisplayTimeZone: _workerPortalAttendanceDisplayTime,
                   padding: EdgeInsets.zero,
                   workerColumnWidth: isDesktop ? 250 : 190,
-                  dayColumnWidth: isDesktop ? 168 : 138,
                   rowHeight: isDesktop ? 104 : 96,
                 ),
               ),
@@ -2115,10 +2117,7 @@ String _weekRangeLabel(DateTime weekStart) {
 }
 
 String _numberLabel(num? value) {
-  if (value == null) return '0';
-  final rounded = value.roundToDouble();
-  if ((value - rounded).abs() < 0.01) return rounded.toInt().toString();
-  return value.toStringAsFixed(1);
+  return figure(value ?? 0);
 }
 
 class _ProfileSnapshotPanel extends StatelessWidget {
@@ -2138,7 +2137,7 @@ class _ProfileSnapshotPanel extends StatelessWidget {
       _ProfileInfoRow(
         icon: Icons.badge_outlined,
         label: 'N trabajador',
-        value: _profileText(employee, 'employeeNumber', fallback: 'Sin numero'),
+        value: _profileText(employee, 'employeeNumber', fallback: 'Sin número'),
       ),
       _ProfileInfoRow(
         icon: Icons.work_outline,
@@ -2167,8 +2166,8 @@ class _ProfileSnapshotPanel extends StatelessWidget {
       ),
       _ProfileInfoRow(
         icon: Icons.phone_outlined,
-        label: 'Telefono',
-        value: _profileText(employee, 'phone', fallback: 'Sin telefono'),
+        label: 'Teléfono',
+        value: _profileText(employee, 'phone', fallback: 'Sin teléfono'),
       ),
       _ProfileInfoRow(
         icon: Icons.event_available_outlined,
@@ -2198,7 +2197,7 @@ class _ProfileSnapshotPanel extends StatelessWidget {
             const Divider(height: 20),
             _ProfileInfoRow(
               icon: Icons.home_outlined,
-              label: 'Direccion',
+              label: 'Dirección',
               value: _cleanText(employee['address'])!,
             ),
           ],
@@ -2279,7 +2278,7 @@ class _PlanningRolesPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (planningRoles.isEmpty) {
       return Text(
-        'Sin roles de planificacion asignados',
+        'Sin roles asignados',
         style: TextStyle(
           color: Colors.grey.shade600,
           fontWeight: FontWeight.w700,
@@ -3639,7 +3638,7 @@ class _EmptyWeekMessage extends StatelessWidget {
       child: Text(
         hasDefaultBlocks
             ? 'No hay turnos publicados para esta semana. Se muestran tus bloques base como referencia.'
-            : 'RR.HH. todavia no configuro turnos ni horario base para esta semana.',
+            : 'Todavía no hay turnos ni horario para esta semana.',
         style: TextStyle(
           color: Colors.grey.shade700,
           fontWeight: FontWeight.w700,
@@ -4470,7 +4469,7 @@ const String _workerChileTimeZone = 'America/Santiago';
 
 DateTime _workerWeekStartAtChile(DateTime weekStart) {
   return tz.TZDateTime(
-    _workerTimeZoneLocation(_workerChileTimeZone),
+    shopLocation(),
     weekStart.year,
     weekStart.month,
     weekStart.day,
@@ -4523,9 +4522,6 @@ List<Map<String, dynamic>> _mapsFromList(dynamic value) {
       .toList();
 }
 
-bool _workerTimeZonesInitialized = false;
-final Map<String, tz.Location> _workerTimeZoneLocations = {};
-
 String _shiftTimezone(Map<String, dynamic> shift) {
   return _cleanText(shift['timezone']) ?? 'America/Santiago';
 }
@@ -4546,32 +4542,17 @@ DateTime _zonedDateTime(
   int hour,
   int minute,
 ) {
-  try {
-    final location = _workerTimeZoneLocation(timezone);
-    return tz.TZDateTime(location, year, month, day, hour, minute);
-  } catch (_) {
-    return DateTime(year, month, day, hour, minute);
-  }
+  final location = storeZone(timezone);
+  return location == null
+      ? DateTime(year, month, day, hour, minute)
+      : tz.TZDateTime(location, year, month, day, hour, minute);
 }
 
 DateTime _toWorkerTimeZone(DateTime value, String timezone) {
-  try {
-    final location = _workerTimeZoneLocation(timezone);
-    return tz.TZDateTime.from(value.toUtc(), location);
-  } catch (_) {
-    return value.toLocal();
-  }
-}
-
-tz.Location _workerTimeZoneLocation(String timezone) {
-  if (!_workerTimeZonesInitialized) {
-    tzdata.initializeTimeZones();
-    _workerTimeZonesInitialized = true;
-  }
-  return _workerTimeZoneLocations.putIfAbsent(
-    timezone,
-    () => tz.getLocation(timezone),
-  );
+  final location = storeZone(timezone);
+  return location == null
+      ? value.toLocal()
+      : tz.TZDateTime.from(value.toUtc(), location);
 }
 
 String? _cleanText(dynamic value) {
@@ -4648,11 +4629,7 @@ String _minutesAsHours(num minutes) {
 }
 
 String _moneyLabel(num amount) {
-  return NumberFormat.currency(
-    locale: 'es_CL',
-    symbol: r'$',
-    decimalDigits: 0,
-  ).format(amount);
+  return ChileanUtils.currencyFormat.format(amount);
 }
 
 String _paymentMethodLabel(dynamic value) {
@@ -4680,8 +4657,8 @@ List<Map<String, dynamic>> _blocksForWeekday(
 }
 
 String _weekdayNameFromNumber(int weekday) {
-  const labels = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
-  if (weekday < 1 || weekday > 7) return 'Dia';
+  const labels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  if (weekday < 1 || weekday > 7) return 'Día';
   return labels[weekday - 1];
 }
 
@@ -4748,7 +4725,7 @@ String _formatTime(DateTime date) {
 }
 
 String _weekdayLabel(DateTime date) {
-  const labels = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+  const labels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   return labels[date.weekday - 1];
 }
 
@@ -4840,7 +4817,7 @@ String? _storeHoursLabel(Map<String, dynamic> schedule) {
     if (labels.isEmpty) return null;
     final visible = labels.take(4).join('; ');
     final remaining = labels.length - 4;
-    return remaining > 0 ? '$visible; +$remaining dias' : visible;
+    return remaining > 0 ? '$visible; +$remaining días' : visible;
   } catch (_) {
     return null;
   }
@@ -4873,10 +4850,10 @@ String? _businessDayLabel(dynamic rawDay) {
   return switch (day) {
     'MONDAY' => 'Lun',
     'TUESDAY' => 'Mar',
-    'WEDNESDAY' => 'Mie',
+    'WEDNESDAY' => 'Mié',
     'THURSDAY' => 'Jue',
     'FRIDAY' => 'Vie',
-    'SATURDAY' => 'Sab',
+    'SATURDAY' => 'Sáb',
     'SUNDAY' => 'Dom',
     _ => null,
   };
@@ -4887,10 +4864,10 @@ String? _placesDayLabel(dynamic rawDay) {
   return switch (day) {
     1 => 'Lun',
     2 => 'Mar',
-    3 => 'Mie',
+    3 => 'Mié',
     4 => 'Jue',
     5 => 'Vie',
-    6 => 'Sab',
+    6 => 'Sáb',
     0 => 'Dom',
     _ => null,
   };

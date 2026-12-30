@@ -630,7 +630,7 @@ class _CarouselBlockControlsState extends State<_CarouselBlockControls> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al subir video: $e'),
+              content: Text('Error al subir video: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }

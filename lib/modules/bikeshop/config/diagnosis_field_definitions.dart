@@ -19,8 +19,8 @@ class DiagnosisFieldDefinition {
 
 const Map<String, String> kBrakePadConditionOptions = {
   'ok': 'Buen estado',
-  'worn': 'Desgastadas - reemplazar',
-  'critical': 'Critico - cambio urgente',
+  'worn': 'Gastadas - cambiar',
+  'critical': 'Muy gastadas - cambio urgente',
 };
 
 const Map<String, String> kBrakeRotorConditionOptions = {
@@ -31,7 +31,7 @@ const Map<String, String> kBrakeRotorConditionOptions = {
 };
 
 const Map<String, String> kBrakeContaminationLevelDiagnosisOptions = {
-  'none': 'Sin contaminacion',
+  'none': 'Sin contaminación',
   'light': 'Leve',
   'moderate': 'Moderada',
   'severe': 'Severa',
@@ -46,7 +46,7 @@ const Map<String, DiagnosisFieldDefinition> kDiagnosisFieldDefinitions = {
   ),
   'pad_contaminated': DiagnosisFieldDefinition(
     key: 'pad_contaminated',
-    label: '¿Pastillas contaminadas con fluido?',
+    label: '¿Pastillas contaminadas con líquido?',
     questionType: 'boolean',
   ),
   'rotor_condition': DiagnosisFieldDefinition(
@@ -63,13 +63,13 @@ const Map<String, DiagnosisFieldDefinition> kDiagnosisFieldDefinitions = {
   ),
   'contamination_level': DiagnosisFieldDefinition(
     key: 'contamination_level',
-    label: 'Nivel de contaminacion',
+    label: 'Nivel de contaminación',
     questionType: 'single_select',
     options: kBrakeContaminationLevelDiagnosisOptions,
   ),
   'symptom': DiagnosisFieldDefinition(
     key: 'symptom',
-    label: 'Sintomas observados',
+    label: 'Síntomas observados',
     questionType: 'multi_select',
     options: kBrakeSymptomLabels,
   ),
@@ -81,7 +81,7 @@ const Map<String, DiagnosisFieldDefinition> kDiagnosisFieldDefinitions = {
   ),
   'cable_condition': DiagnosisFieldDefinition(
     key: 'cable_condition',
-    label: 'Estado cables y fundas',
+    label: 'Estado de piolas y fundas',
     questionType: 'single_select',
     options: kDrivetrainCableConditionOptions,
   ),

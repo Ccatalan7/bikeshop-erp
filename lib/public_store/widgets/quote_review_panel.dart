@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../shared/utils/chilean_utils.dart';
 import '../../modules/sales/models/sales_models.dart';
 import '../../modules/sales/services/sales_service.dart';
 
@@ -86,8 +87,7 @@ class _QuoteReviewPanelState extends State<QuoteReviewPanel> {
       );
     }
 
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     return Column(
       children: [

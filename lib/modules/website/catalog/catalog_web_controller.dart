@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/tenant_service.dart';
 import 'catalog_web_models.dart';
 import 'catalog_web_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// One catalog projection for the whole workspace: products, «Por
 /// resolver», services, categories and featured read the same rows, so a
@@ -169,7 +170,7 @@ class CatalogWebController extends ChangeNotifier {
       _error = null;
     } catch (error) {
       if (generation != _generation) return;
-      _error = '$error';
+      _error = errorSentence(error);
     } finally {
       if (generation == _generation) {
         _loading = false;
@@ -235,7 +236,7 @@ class CatalogWebController extends ChangeNotifier {
       _hiddenDetails = await _service.loadHiddenDetails(tenantId);
       _hiddenDetailsError = null;
     } catch (error) {
-      _hiddenDetailsError = '$error';
+      _hiddenDetailsError = errorSentence(error);
     }
     notifyListeners();
   }

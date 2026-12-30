@@ -6,19 +6,19 @@ void main() {
     test('recognizes the canonical job detail route and ignores its query', () {
       expect(
         getRouteTitle('/taller/pegas/job-123?from=chat'),
-        'Detalle Trabajo',
+        'Trabajo',
       );
     });
 
     test('keeps the former singular job detail spelling compatible', () {
-      expect(getRouteTitle('/taller/pega/job-123'), 'Detalle Trabajo');
+      expect(getRouteTitle('/taller/pega/job-123'), 'Trabajo');
     });
 
     // 2026-11-02: a new job read «Detalle Trabajo», as if `nueva` were an id.
     test('a new job is not a job detail', () {
-      expect(getRouteTitle('/taller/pegas/nueva'), 'Nuevo Trabajo');
+      expect(getRouteTitle('/taller/pegas/nueva'), 'Nuevo trabajo');
       expect(
-          getRouteTitle('/taller/pegas/nueva?type=quotation'), 'Nuevo Trabajo');
+          getRouteTitle('/taller/pegas/nueva?type=quotation'), 'Nuevo trabajo');
     });
 
     // 2026-12-21: la pestaña decía «REVISION», la penúltima palabra de la ruta.
@@ -28,8 +28,8 @@ void main() {
     });
 
     test('recognizes canonical and legacy edit spellings', () {
-      expect(getRouteTitle('/taller/pegas/job-123/edit'), 'Editar Trabajo');
-      expect(getRouteTitle('/taller/pega/job-123/editar'), 'Editar Trabajo');
+      expect(getRouteTitle('/taller/pegas/job-123/edit'), 'Editar trabajo');
+      expect(getRouteTitle('/taller/pega/job-123/editar'), 'Editar trabajo');
     });
   });
 
@@ -77,10 +77,10 @@ void main() {
     });
 
     test('the other purchase pages keep their own names', () {
-      expect(getRouteTitle('/purchases/payments'), 'Pagos a Proveedores');
+      expect(getRouteTitle('/purchases/payments'), 'Pagos a proveedores');
       expect(getRouteTitle('/purchases/suppliers'), 'Proveedores');
       expect(getRouteTitle('/purchases/suppliers/$id'), 'Proveedor');
-      expect(getRouteTitle('/purchases/assistant'), 'Asistente de Compras');
+      expect(getRouteTitle('/purchases/assistant'), 'Asistente de compras');
       expect(getRouteTitle('/purchases/needs'), 'Lo que no puede faltar');
       expect(getRouteTitle('/purchases/smart-list'), 'Lo que no puede faltar');
     });
@@ -89,7 +89,7 @@ void main() {
   group('getRouteTitle inventory services', () {
     test('services read in Spanish, prices included', () {
       expect(getRouteTitle('/inventory/services'), 'Servicios');
-      expect(getRouteTitle('/inventory/services/new'), 'Nuevo Servicio');
+      expect(getRouteTitle('/inventory/services/new'), 'Nuevo servicio');
       expect(
           getRouteTitle('/inventory/services/prices'), 'Precios de servicios');
     });

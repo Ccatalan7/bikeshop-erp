@@ -201,6 +201,141 @@ void main() {
           aliOtherFacts(
               AliOtherListing.fromMap(raw({'units': 1, 'sold': 5000}))!, 5),
           'Otra tienda · 4,7 · 5.000+ vendidos');
+      final known = AliOtherListing.fromMap(raw({'reviews': 1240}))!;
+      expect(aliOtherFacts(known, 2),
+          'Otra tienda · 4,7 · 1.240 reseñas · 88 vendidos · 1 paquete de 2');
+      expect(
+          aliSeller(known, sales: false), 'Otra tienda · 4,7 · 1.240 reseñas');
+      expect(aliRecord(known), '4,7 de 5 · 1.240 reseñas · 88 vendidos');
+      expect(aliSeller(AliOtherListing.fromMap(raw({'reviews': 1}))!),
+          'Otra tienda · 4,7 · 1 reseña · 88 vendidos');
+      expect(
+          aliRecord(AliOtherListing.fromMap(
+              raw({'rating': null, 'reviews': null, 'sold': null}))!),
+          '');
+    });
+  });
+
+  group('lo que nunca quedó en qué publicación se compró', () {
+    // Todo inventado: de a dos, $3.000 el paquete y $500 de envío. La última vez
+    // costó $900 cada una.
+    Map<String, Object?> found([Map<String, Object?> over = const {}]) => {
+          'item_id': '1005000000000003',
+          'sku_id': '31',
+          'units': 2,
+          'pack_cost': 3000,
+          'shipping_cost': 500,
+          'free_over': 9000,
+          'stock': 5,
+          'counts': true,
+          ...over,
+        };
+    StockNeedBuy buy(Map<String, Object?> ali) => StockNeedBuy.fromMap(
+        {'product_id': 'p1', 'name': 'Disco', 'cost': 900, 'ali': ali})!;
+
+    test('vale lo que cobra hoy la que se encontró', () {
+      final known = buy({'other': found()});
+      expect(known.ali, isNull);
+      expect(known.foundFor(3)!.itemId, '1005000000000003');
+      expect(known.foundFor(3)!.freeOver, 9000);
+      // Tres son dos paquetes, y llegan cuatro.
+      expect(known.costFor(3), 6500);
+      expect(known.other!.unitCostFor(3), 1625);
+      expect(known.step, 2);
+      expect(known.costFor(0), 0);
+      expect(known.other!.unitCostFor(0), isNull);
+    });
+
+    test('si no alcanza o todavía no cuenta, manda el costo de antes', () {
+      final short = buy({'other': found()});
+      expect(short.foundFor(10), isNotNull);
+      expect(short.foundFor(11), isNull, reason: 'Quedan cinco paquetes');
+      expect(short.costFor(11), 9900);
+      for (final off in [
+        found({'counts': null}),
+        found({'counts': false}),
+      ]) {
+        final shown = buy({'other': off});
+        expect(shown.other, isNotNull);
+        expect(shown.foundFor(3), isNull);
+        expect(shown.costFor(3), 2700);
+        expect(shown.step, 1);
+      }
+      expect(
+          buy({
+            'other': found({'stock': null})
+          }).foundFor(500),
+          isNotNull,
+          reason: 'Sin saber cuántas quedan no se descarta');
+    });
+
+    test('la opción y el envío, como se leen', () {
+      expect(aliOption('Color: RT56 180 mm; Envíos desde: China Mainland'),
+          'RT56 180 mm');
+      expect(aliOption('Color: Negro; Talla: 56 mm'), 'Negro · Talla: 56 mm');
+      expect(aliOption('Negra, 32 perforaciones'), 'Negra, 32 perforaciones');
+      expect(aliOption('Ships From: Chile'), '');
+      final other = buy({'other': found()}).other!;
+      expect(aliShipping(other, 2), r'Con $500 de envío');
+      final free = buy({
+        'other': found({'shipping_cost': 0})
+      }).other!;
+      expect(aliShipping(free, 2), r'Envío gratis desde $9.000');
+      expect(aliShipping(free, 6), 'Envío incluido');
+      expect(
+          aliShipping(
+              buy({
+                'other': found({'shipping_cost': 0, 'free_over': null})
+              }).other!,
+              2),
+          'Envío incluido');
+    });
+
+    test('una dudosa se muestra y no se cuenta', () {
+      final doubt = buy({
+        'maybe': found({'counts': null, 'doubt': 'modelo'})
+      });
+      expect(doubt.maybe!.doubt, 'modelo');
+      expect(aliDoubt(doubt.maybe!.doubt!), 'El modelo');
+      expect(doubt.other, isNull);
+      expect(doubt.foundFor(3), isNull);
+      expect(doubt.costFor(3), 2700);
+      expect(doubt.step, 1);
+      // Una falta que esta versión no conoce se dice igual.
+      expect(aliDoubt('otra cosa'), 'Si es la misma');
+    });
+
+    test('la que ya se compró manda sobre cualquier encontrada', () {
+      final usual = {
+        'state': 'ok',
+        'item_id': '1005000000000001',
+        'sku_id': '11',
+        'units': 1,
+        'pack_cost': 1000,
+        'shipping_cost': 0,
+        'other': found(),
+      };
+      expect(buy(usual).foundFor(3), isNull);
+      expect(buy(usual).costFor(3), 3000);
+      expect(buy(usual).step, 1);
+      final gone = buy({...usual, 'state': 'out_of_stock'});
+      expect(gone.foundFor(3), isNull);
+      expect(gone.costFor(3), 2700);
+    });
+
+    test('cada ficha de la fila abierta la trae igual', () {
+      final product = StockNeedProduct.fromMap({
+        'id': 'p1',
+        'name': 'Disco',
+        'cost': 900,
+        'supplier_id': 's1',
+        'ali': {
+          'other': found(),
+          'maybe': found({'item_id': '1005000000000004', 'doubt': 'marca'}),
+        },
+      })!;
+      expect(product.asBuy!.foundFor(3)!.itemId, '1005000000000003');
+      expect(product.asBuy!.maybe!.itemId, '1005000000000004');
     });
   });
 }

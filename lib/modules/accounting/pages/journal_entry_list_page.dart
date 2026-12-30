@@ -12,6 +12,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../models/journal_entry.dart';
 import '../services/accounting_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class JournalEntryListPage extends StatefulWidget {
   const JournalEntryListPage({super.key});
@@ -61,7 +62,7 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
       if (!mounted || load != _loads) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando asientos: $e'),
+          content: Text('Error cargando asientos: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -92,7 +93,7 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando asientos: $e'),
+          content: Text('Error cargando asientos: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -125,7 +126,7 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
           content: Text(
             error.toString().contains('manual_journal_already_reversed')
                 ? '${entry.entryNumber} ya estaba revertido.'
-                : 'No se pudo revertir: $error',
+                : 'No se pudo revertir: ${errorWords(error)}',
           ),
           backgroundColor: errorColor,
         ),
@@ -141,7 +142,7 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
       final isMobile = constraints.maxWidth < 800;
 
       return MainLayout(
-        title: 'Asientos Contables',
+        title: 'Asientos contables',
         body: Column(
           children: [
             // Search and Filter Bar

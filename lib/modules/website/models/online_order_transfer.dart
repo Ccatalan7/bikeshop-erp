@@ -121,3 +121,51 @@ class OnlineOrderTransfer {
     );
   }
 }
+
+/// Cómo quedó un pedido al decir que su transferencia no llegó
+/// (`online_transfer_not_arrived_v1`).
+class OnlineTransferNotArrived {
+  const OnlineTransferNotArrived({
+    required this.changed,
+    this.saleIsOwed = false,
+    this.told = const [],
+  });
+
+  /// Falso si otra persona ya lo había dicho.
+  final bool changed;
+
+  /// El producto ya salió: la venta sigue en pie y se debe.
+  final bool saleIsOwed;
+
+  /// Los correos que el cliente alcanzó a recibir desde que se confirmó.
+  final List<String> told;
+
+  factory OnlineTransferNotArrived.fromJson(Object? raw) {
+    if (raw is! Map || raw['changed'] is! bool) {
+      throw const FormatException('Respuesta incompleta');
+    }
+    return OnlineTransferNotArrived(
+      changed: raw['changed'] as bool,
+      saleIsOwed: raw['sale'] == 'owed',
+      told: [for (final kind in raw['told'] as List? ?? const []) '$kind'],
+    );
+  }
+
+  static const _mails = {
+    'payment_confirmed': 'pago confirmado',
+    'processing': 'en preparación',
+    'ready_for_pickup': 'listo para retiro',
+    'shipped': 'despachado',
+    'delivered': 'entregado',
+  };
+
+  String describe(String orderNumber) => [
+        !changed
+            ? '$orderNumber ya esperaba su pago'
+            : saleIsOwed
+                ? '$orderNumber queda por cobrar'
+                : '$orderNumber espera su pago',
+        if (told.isNotEmpty)
+          'correo ya enviado: ${told.map((kind) => _mails[kind] ?? kind).join(', ')}',
+      ].join(' · ');
+}

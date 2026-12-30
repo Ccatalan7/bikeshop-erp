@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "a-payment-method-can-be-changed",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Los métodos de pago se pueden cambiar",
+  "summary": "Editar, agregar o desactivar uno en Configuración daba siempre un error.",
+  "items": [
+    "Uno desactivado deja de salir al cobrar y al pagar, y queda al final de la lista para volver a activarlo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/settings/pages/payment_methods_settings_page.dart",
+      "sha256": "76af2dbb5ff5d3d47aef3f67f56421aad1cdec1005040ea7c1c011643b6e03a6"
+    },
+    {
+      "path": "lib/shared/services/payment_method_service.dart",
+      "sha256": "56fc91fb3d2e08a4fc0472f22f4bfa8b1a4a2a44bcf6002eff352b3d6f5716f0"
+    },
+    {
+      "path": "lib/shared/models/payment_method.dart",
+      "sha256": "e9ef68a8ca5bcb9b6c94a98388e31351d93e0026e9df3ae2acfb2cab1d06b4ea"
+    }
+  ]
+}

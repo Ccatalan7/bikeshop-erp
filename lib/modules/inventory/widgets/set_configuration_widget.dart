@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/models/product.dart';
 
 /// Widget for configuring a product as a set (juego) with components
@@ -624,7 +625,7 @@ class _SetConfigurationWidgetState extends State<SetConfigurationWidget> {
             hintText: '50',
             suffixText: '%',
             helperText:
-                'Costo: \$${_calculateFromRatio(widget.parentCost, component.costRatio).toStringAsFixed(0)}',
+                'Costo: ${ChileanUtils.formatCurrency(_calculateFromRatio(widget.parentCost, component.costRatio))}',
             isDense: true,
           ),
           keyboardType: TextInputType.number,
@@ -690,7 +691,7 @@ class _SetConfigurationWidgetState extends State<SetConfigurationWidget> {
             hintText: '50',
             suffixText: '%',
             helperText:
-                'Precio: \$${_calculateFromRatio(widget.parentPrice, component.priceRatio).toStringAsFixed(0)}',
+                'Precio: ${ChileanUtils.formatCurrency(_calculateFromRatio(widget.parentPrice, component.priceRatio))}',
             isDense: true,
           ),
           keyboardType: TextInputType.number,

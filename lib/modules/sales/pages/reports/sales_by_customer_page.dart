@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/utils/chilean_utils.dart';
 import '../../../../shared/widgets/main_layout.dart';
 import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
+import '../../models/sold_items.dart';
 
 class SalesByCustomerPage extends StatefulWidget {
   const SalesByCustomerPage({super.key});
@@ -38,7 +40,7 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
 
   Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     // 1. Filter Invoices
     final filteredInvoices = invoices.where((invoice) {
@@ -60,19 +62,16 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
     final Map<String, _CustomerSalesData> aggregation = {};
 
     for (final invoice in filteredInvoices) {
-      final customerId = invoice.customerId ?? 'unknown';
-      final customerName = invoice.customerName ?? 'Cliente Desconocido';
-
-      if (!aggregation.containsKey(customerId)) {
-        aggregation[customerId] = _CustomerSalesData(
-          customerId: customerId,
-          customerName: customerName,
-        );
-      }
-
-      final data = aggregation[customerId]!;
-      data.invoiceCount++;
-      data.totalSales += invoice.total;
+      final name = invoice.customerName?.trim() ?? '';
+      aggregation.putIfAbsent(
+        soldToKey(invoice),
+        () => _CustomerSalesData(
+          customerId: invoice.customerId?.trim() ?? '',
+          customerName: name.isEmpty ? 'Sin nombre' : name,
+        ),
+      )
+        ..invoiceCount += 1
+        ..totalSales += invoice.total;
     }
 
     final sortedList = aggregation.values.toList();
@@ -189,8 +188,7 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
                             child: InkWell(
-                              // TODO: Add drill-down
-                              onTap: () {},
+                              onTap: _openCustomer(data),
                               child: Padding(
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
@@ -201,7 +199,9 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
                                       style:
                                           theme.textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        color: theme.colorScheme.primary,
+                                        color: data.hasRecord
+                                            ? theme.colorScheme.primary
+                                            : null,
                                       ),
                                     ),
                                     const Divider(),
@@ -228,7 +228,7 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
                                               CrossAxisAlignment.end,
                                           children: [
                                             Text(
-                                              'Ventas Totales',
+                                              'Ventas totales',
                                               style: theme.textTheme.labelSmall,
                                             ),
                                             Text(
@@ -281,12 +281,13 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
                                   Text(
                                     data.customerName,
                                     style: TextStyle(
-                                      color: theme.colorScheme.primary,
+                                      color: data.hasRecord
+                                          ? theme.colorScheme.primary
+                                          : null,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  // TODO: Add drill-down to customer details/history if needed
-                                  onTap: () {},
+                                  onTap: _openCustomer(data),
                                 ),
                                 DataCell(Text(data.invoiceCount.toString())),
                                 DataCell(Text(
@@ -303,6 +304,10 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
       ),
     );
   }
+
+  VoidCallback? _openCustomer(_CustomerSalesData data) => data.hasRecord
+      ? () => context.push('/clientes/${Uri.encodeComponent(data.customerId)}')
+      : null;
 
   void _updateSort(int index, bool ascending) {
     setState(() {
@@ -322,4 +327,6 @@ class _CustomerSalesData {
     required this.customerId,
     required this.customerName,
   });
+
+  bool get hasRecord => customerId.isNotEmpty;
 }

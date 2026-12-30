@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:vinabike_erp/shared/utils/shop_clock_process.dart';
 import 'package:vinabike_erp/shared/utils/shop_time.dart';
+import 'package:vinabike_erp/shared/utils/store_zone.dart' show storeZone;
 
 void main() {
   test('the process runs on the shop clock whatever the device zone', () {
@@ -64,22 +65,19 @@ void main() {
   });
 
   test('nothing new loads the whole world\'s zone table', () {
-    // ~0.5 MB of JavaScript each time it reaches a web bundle: the shop's
-    // zone comes from shopLocation(). These read a zone the tenant
-    // configures, or run on the HTML store's server, and keep the full table.
+    // 0.8 MB of JavaScript each time it reaches a web bundle: the shop's zone
+    // comes from shopLocation(), and the one a tenant configures from
+    // storeZone(), which on the web fetches the table only if it is another.
     const fullTable = {
-      'lib/shared/services/employee_self_service_service.dart',
-      'lib/modules/worker_portal/pages/worker_home_page.dart',
-      'lib/modules/inventory/services/stock_movements_service.dart',
-      'lib/modules/hr/services/payroll_voucher_service.dart',
+      'lib/shared/utils/store_zone_world_bundled.dart',
+      'lib/shared/utils/store_zone_world_web.dart',
+      // The HTML store's server.
       'packages/vinabike_public_core/lib/public_store/models/portal_time_zone.dart',
-      // Santiago only, still to move to shopLocation().
-      'lib/modules/settings/pages/user_management_page.dart',
-      'lib/modules/ai_assistant/services/ai_attention_read_model.dart',
-      'lib/modules/hr/pages/shift_planning_page.dart',
-      'lib/modules/hr/pages/attendances_page.dart',
-      'lib/modules/hr/widgets/shift_planning_calendar.dart',
     };
+    expect(
+      File('lib/shared/utils/store_zone_world_web.dart').readAsStringSync(),
+      contains("import 'package:timezone/data/latest.dart' deferred as world;"),
+    );
     final offenders = [
       for (final root in ['lib', 'packages/vinabike_public_core/lib'])
         for (final file in Directory(root).listSync(recursive: true))
@@ -92,6 +90,15 @@ void main() {
             file.path,
     ];
     expect(offenders, isEmpty);
+  });
+
+  test('another country\'s store reads its own zone, and a bad name none', () {
+    expect(storeZone(null), shopLocation());
+    expect(storeZone(' America/Santiago '), shopLocation());
+    expect(storeZone('No/Existe'), isNull);
+    final noon = DateTime.utc(2026, 7, 1, 12);
+    expect(tz.TZDateTime.from(noon, storeZone('America/Lima')!).hour, 7);
+    expect(tz.TZDateTime.from(noon, storeZone('Europe/Madrid')!).hour, 14);
   });
 }
 

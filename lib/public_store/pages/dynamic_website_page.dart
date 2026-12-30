@@ -21,6 +21,7 @@ import '../widgets/page_composition.dart';
 import '../widgets/public_store_layout.dart';
 import 'static_policy_page.dart'
     show PublicWebsiteContactFacts, hasMeaningfulPublicWebsitePageContent;
+import '../../shared/utils/error_words.dart';
 
 /// Dynamic page that renders website_blocks for any page based on slug
 ///
@@ -497,7 +498,7 @@ class _DynamicWebsitePageState extends State<DynamicWebsitePage>
           requestedSlug == widget.slug) {
         setState(() {
           _isLoading = false;
-          _error = e.toString();
+          _error = errorSentence(e);
         });
         _scheduleSeoUpdate(
           _page,

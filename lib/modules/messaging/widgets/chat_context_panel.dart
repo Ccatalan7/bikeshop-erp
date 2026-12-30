@@ -21,6 +21,7 @@ import '../../../shared/models/supplier.dart' as shared_supplier;
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/record_peek.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Read-only operational context for an employee conversation.
 ///
@@ -486,7 +487,7 @@ class _ChatContextPanelState extends State<ChatContextPanel> {
               _detailRow(
                 theme,
                 'Tiempo estimado',
-                '${job.estimatedDurationHours!.toStringAsFixed(1)} h',
+                '${figure(job.estimatedDurationHours!)} h',
               ),
           ],
         ),

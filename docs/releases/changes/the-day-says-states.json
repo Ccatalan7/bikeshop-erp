@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "the-day-says-states",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "964b207fbcb710f7c656e9c85224a5da4868d1dee3ea9069aaab42f8867d5708"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_sheet_copy.dart",
+      "sha256": "8dcafbf3c20034e990c9c1b5a64530b2b75a29c13e7d21e7045e8abe6e923be8"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "98d67b04a7bdd9b999be26bb9141f72ef842c2b86a17c08fdc738ca22b486771"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "1438d54db2dab5ad18c963a7504181a40897ec3d0bb6313161c2b9ef3fbcac9b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_manual.dart",
+      "sha256": "e3fb11cc18113ea1f1b960e9c2d26e709a809a3b40712b91d5e2bffddab2a8fd"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "173e3e9656165d8fb1ce5ba19275cc6784a475556922a23769364a453819ff9b"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/shop_manual.dart",
+      "sha256": "87b48bf9b404d03fbc4a069adc49099971ba93a0938defee9029ac370aa3749b"
+    }
+  ]
+}

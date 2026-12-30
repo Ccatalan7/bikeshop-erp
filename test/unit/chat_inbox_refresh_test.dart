@@ -40,8 +40,16 @@ class _Inbox extends Fake implements MessagingService {
   final prefetched = <String>[];
   Completer<void>? hold;
   bool fail = false;
+  Map<String, String>? names;
+  int namesAsked = 0;
   @override
   String? get currentUserId => null;
+
+  @override
+  Future<Map<String, String>> staffNames() async {
+    namesAsked++;
+    return names ?? (throw StateError('Sin conexión'));
+  }
 
   Future<List<Conversation>> _read(Set<String>? ids, String? type) async {
     reads.add(ids);
@@ -120,6 +128,27 @@ void main() {
         clock.flushMicrotasks();
       }
       expect(service.prefetched, hasLength(3));
+    });
+  });
+
+  test('los nombres del equipo se leen una vez, y si fallan se piden de nuevo',
+      () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 1);
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      expect(provider.isTenantStaffUser('u1'), isFalse);
+      expect(provider.conversations, hasLength(1));
+
+      service.names = {'u1': 'Ulpiano Cárcamo'};
+      for (var i = 0; i < 3; i++) {
+        unawaited(provider.loadConversations());
+        clock.flushMicrotasks();
+      }
+      expect(service.namesAsked, 2);
+      expect(provider.tenantUserDisplayName('u1'), 'Ulpiano Cárcamo');
+      expect(provider.isTenantStaffUser('u1'), isTrue);
+      expect(provider.isTenantStaffUser('u2'), isFalse);
     });
   });
 

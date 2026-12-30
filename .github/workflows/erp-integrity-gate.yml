@@ -183,8 +183,10 @@ jobs:
           done
 
       - name: Compile ERP web release
-        run: >-
-          flutter build web --release --no-wasm-dry-run
-          --dart-define=STORE_PERF_LOGS=true
-          --dart-define=AI_AGENT_GATEWAY_ENABLED=true
-          -t lib/main.dart -o build/web_erp
+        run: |
+          flutter build web --release --no-wasm-dry-run --pwa-strategy=none \
+            --dart-define=STORE_PERF_LOGS=true \
+            --dart-define=AI_AGENT_GATEWAY_ENABLED=true \
+            -t lib/main.dart -o build/web_erp
+          python3 scripts/erp_web/finish_build.py build/web_erp
+          python3 scripts/erp_web/check_it_starts.py build/web_erp

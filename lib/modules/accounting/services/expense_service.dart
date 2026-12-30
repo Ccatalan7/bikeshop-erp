@@ -16,6 +16,7 @@ import '../models/expense_payment.dart';
 import '../models/expense_template.dart';
 import 'financial_projection_refresh_coordinator.dart';
 import '../../../shared/services/network/transport_failure.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// La base no aceptó el cambio, y por qué: «El monto, el medio y la fecha son del
 /// movimiento del banco».
@@ -88,7 +89,7 @@ class ExpenseService extends ChangeNotifier {
       _setLoading(false);
       return _expenses;
     } catch (e) {
-      _registerError('No se pudieron cargar los gastos: $e');
+      _registerError('No se pudieron cargar los gastos: ${errorWords(e)}');
       rethrow;
     }
   }

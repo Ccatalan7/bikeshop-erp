@@ -264,7 +264,7 @@ void main() {
         list: const SalesByProductDetailPage(productId: 'item'));
     expect(sales.reports, 1);
     expect(db.requests, isEmpty);
-    expect(find.text('17.00'), findsWidgets);
+    expect(find.text('17'), findsWidgets);
   });
 
   test('respaldo completo sólo sin RPC, nunca por error de conexión', () async {

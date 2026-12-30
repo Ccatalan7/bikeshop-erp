@@ -5,6 +5,8 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/page_tools.dart';
+import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/branded_loading.dart';
 
 class MedicalLeavesPage extends StatefulWidget {
@@ -30,62 +32,30 @@ class _MedicalLeavesPageState extends State<MedicalLeavesPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: 'Licencias Médicas',
+      title: 'Licencias médicas',
       child: Column(
         children: [
-          // Action bar
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).dividerColor,
-                  width: 1,
-                ),
+          PageTools(
+            search: VbSearchField(
+              controller: _searchController,
+              hint: 'Trabajador o diagnóstico',
+              semanticLabel: 'Buscar licencias',
+              height: VbSearchField.touchHeight,
+              onChanged: (_) => setState(() {}),
+              onClear: () => setState(_searchController.clear),
+            ),
+            tools: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.filter_list),
+                label: const Text('Filtros'),
+                onPressed: _showFilterDialog,
               ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Buscar por trabajador o diagnóstico...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                setState(() {
-                                  _searchController.clear();
-                                });
-                              },
-                            )
-                          : null,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.filter_list),
-                  label: const Text('Filtros'),
-                  onPressed: _showFilterDialog,
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nueva Licencia'),
-                  onPressed: () => _showLeaveDialog(context),
-                ),
-              ],
-            ),
+              FilledButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Nueva licencia'),
+                onPressed: () => _showLeaveDialog(context),
+              ),
+            ],
           ),
           // Content
           Expanded(
@@ -524,7 +494,7 @@ class _MedicalLeavesPageState extends State<MedicalLeavesPage> {
               onPressed: () async {
                 if (employeeController.text.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Seleccione un trabajador')),
+                    const SnackBar(content: Text('Falta el trabajador')),
                   );
                   return;
                 }

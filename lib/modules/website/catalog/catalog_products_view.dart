@@ -887,8 +887,8 @@ class _Card extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(
+                    // El código va al final: es lo único que puede cortarse.
                     [
-                      if (item.sku.isNotEmpty) item.sku,
                       if (item.kind == CatalogItemKind.consumable)
                         _usage(item)
                       else ...[
@@ -899,6 +899,7 @@ class _Card extends StatelessWidget {
                                 : 'sin stock',
                         if (margin != null) 'margen ${margin.round()} %',
                       ],
+                      if (item.sku.isNotEmpty) item.sku,
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

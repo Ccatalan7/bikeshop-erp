@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../models/f29_declaration.dart';
 import '../services/f29_service.dart';
+import '../../../shared/utils/figures.dart';
 
 class F29DetailPage extends StatefulWidget {
   final F29Declaration f29;
@@ -15,7 +17,7 @@ class F29DetailPage extends StatefulWidget {
 }
 
 class _F29DetailPageState extends State<F29DetailPage> {
-  final _currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+  final _currencyFormat = ChileanUtils.currencyFormat;
   late F29Declaration _f29;
 
   @override
@@ -440,7 +442,7 @@ class _F29DetailPageState extends State<F29DetailPage> {
               const SizedBox(width: 4),
               Text(
                 isPercentage
-                    ? '${value.toStringAsFixed(2)}%'
+                    ? '${figure(value, decimals: 2)} %'
                     : _currencyFormat.format(value),
                 style: TextStyle(
                   fontSize: isTotal ? 18 : 14,

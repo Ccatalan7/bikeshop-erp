@@ -11,6 +11,7 @@ import '../../../shared/services/image_service.dart';
 import '../../../shared/constants/storage_constants.dart';
 import '../models/category_models.dart';
 import '../services/category_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class CategoryFormPage extends StatefulWidget {
   final String? categoryId;
@@ -67,7 +68,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando datos: $e'),
+            content: Text('Error cargando datos: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -110,7 +111,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando categoría: $e'),
+            content: Text('Error cargando categoría: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -131,7 +132,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error seleccionando imagen: $e'),
+            content: Text('Error seleccionando imagen: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -228,7 +229,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error guardando categoría: $e'),
+            content: Text('Error guardando categoría: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -717,7 +718,8 @@ class _CategoryTreePickerState extends State<_CategoryTreePicker> {
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar categorías: $e')),
+          SnackBar(
+              content: Text('Error al cargar categorías: ${errorWords(e)}')),
         );
       }
     }

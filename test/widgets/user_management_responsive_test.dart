@@ -310,7 +310,7 @@ void main() {
         currentUserId: () => null,
         profileLookup: (_) async => const [],
       );
-      final userService = _RecordingUserManagementService(tenantService);
+      final userService = _RecordingUserManagementService();
       final profileService = _StaticProfileService(
         const CurrentUserProfile(
           userId: 'cashier-user',
@@ -447,7 +447,7 @@ void main() {
         currentUserId: () => null,
         profileLookup: (_) async => const [],
       );
-      final userService = _RecordingUserManagementService(tenantService);
+      final userService = _RecordingUserManagementService();
       final navigatorKey = GlobalKey<NavigatorState>();
       final request = UserManagementOpenRequest(
         audience: UserManagementAudience.customers,
@@ -498,7 +498,7 @@ Future<_RecordingUserManagementService> _pumpPage(
     currentUserId: () => null,
     profileLookup: (_) async => const [],
   );
-  final userService = _RecordingUserManagementService(tenantService);
+  final userService = _RecordingUserManagementService();
 
   await tester.pumpWidget(
     MultiProvider(
@@ -523,8 +523,6 @@ Future<_RecordingUserManagementService> _pumpPage(
 }
 
 class _RecordingUserManagementService extends UserManagementService {
-  _RecordingUserManagementService(super.tenantService);
-
   final searches = <String>[];
   final customerIds = <String?>[];
   final roleUpdates = <({String role, Map<String, bool> permissions})>[];

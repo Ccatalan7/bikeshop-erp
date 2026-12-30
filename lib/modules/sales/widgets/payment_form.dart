@@ -9,10 +9,12 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../models/job_invoice_difference.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import 'job_invoice_total_dialog.dart';
 import 'payment_charge_view.dart';
 
 /// Lo que trae el aviso de una transferencia, para no tipearlo de nuevo
@@ -211,6 +213,45 @@ class _PaymentFormState extends State<PaymentForm> {
     }
   }
 
+  /// Con cuál total se eligió cobrar. Si la respuesta se perdió, «Cobrar» otra vez
+  /// es el mismo cobro: partir de cero mandaba otro monto con la misma llave, y la
+  /// base lo rechazaba con el pago ya registrado.
+  ({JobInvoiceDifference seen, JobInvoiceTotal total})? _chosen;
+
+  /// Registra el pago. Si la factura y su trabajo no suman lo mismo, pregunta con
+  /// cuál total y cobra con ése. Nulo si la persona lo deja.
+  Future<({Payment payment, JobInvoiceTotal? total})?> _charge(
+    SalesService sales,
+    Payment payment,
+  ) async {
+    final tax = _includesIva ? TaxTreatment.taxIncluded : TaxTreatment.noTax;
+    final typed = payment.amount.round();
+    while (true) {
+      final chosen = _chosen;
+      try {
+        final saved = await sales.registerPaymentWithInvoiceTax(
+          chosen == null
+              ? payment
+              : payment.copyWith(
+                  amount: chosen.seen
+                      .amountFrom(chosen.total, typed: typed)
+                      .toDouble()),
+          tax,
+          difference: chosen?.seen,
+          total: chosen?.total ?? JobInvoiceTotal.invoice,
+        );
+        return (payment: saved, total: chosen?.total);
+      } on JobInvoiceDifference catch (difference) {
+        _chosen = null;
+        if (!mounted) return null;
+        final total =
+            await askJobInvoiceTotal(context, difference, typed: typed);
+        if (total == null) return null;
+        _chosen = (seen: difference, total: total);
+      }
+    }
+  }
+
   Future<void> _submit() async {
     if (_isSaving) {
       return;
@@ -255,7 +296,8 @@ class _PaymentFormState extends State<PaymentForm> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-                content: Text('Error: No se pudo obtener el tenant ID')),
+                content: Text(
+                    'No se pudo: la sesión venció, hay que entrar de nuevo')),
           );
         }
         return;
@@ -280,10 +322,8 @@ class _PaymentFormState extends State<PaymentForm> {
         taxTreatment: _includesIva ? 'tax_included' : 'no_tax',
       );
 
-      await salesService.registerPaymentWithInvoiceTax(
-        payment,
-        _includesIva ? TaxTreatment.taxIncluded : TaxTreatment.noTax,
-      );
+      final charged = await _charge(salesService, payment);
+      if (charged == null) return;
       widget.onCompleted?.call();
       if (mounted) {
         if (widget.dismissOnSubmit) {
@@ -291,9 +331,12 @@ class _PaymentFormState extends State<PaymentForm> {
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_isNew == true
-                ? 'Cobrado ${jobStepMoney(amountPesos.toDouble())}'
-                : 'Pago registrado correctamente'),
+            content: Text([
+              _isNew == true
+                  ? 'Cobrado ${jobStepMoney(charged.payment.amount)}'
+                  : 'Pago registrado correctamente',
+              if (charged.total == JobInvoiceTotal.job) 'factura al día',
+            ].join(' · ')),
             backgroundColor: Colors.green,
           ),
         );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -376,6 +377,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
                   padding: const EdgeInsets.fromLTRB(20, 12, 8, 10),
                   child: Row(children: [
                     Expanded(child: _SearchField(search: widget.search)),
+                    const AppGuideButton(AppGuide.purchases, compact: true),
                     if (events != null) events else const SizedBox(width: 12),
                   ]),
                 ),
@@ -568,6 +570,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
+            const AppGuideButton(AppGuide.purchases),
             if (events != null) events!,
             const SizedBox(width: 16),
             SizedBox(width: 230, child: _SearchField(search: search)),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../modules/inventory/services/inventory_service.dart';
 import '../../modules/inventory/models/inventory_models.dart';
 import '../utils/shop_time.dart';
+import '../utils/error_words.dart';
 import 'package:intl/intl.dart';
 
 class OCRCleanupPage extends StatefulWidget {
@@ -114,7 +115,7 @@ class _OCRCleanupPageState extends State<OCRCleanupPage> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al escanear: $e')),
+          SnackBar(content: Text('Error al escanear: ${errorWords(e)}')),
         );
       }
     }
@@ -169,7 +170,7 @@ class _OCRCleanupPageState extends State<OCRCleanupPage> {
       debugPrint('Error fixing products: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al corregir: $e')),
+          SnackBar(content: Text('Error al corregir: ${errorWords(e)}')),
         );
       }
     } finally {

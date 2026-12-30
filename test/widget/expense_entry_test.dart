@@ -335,6 +335,59 @@ void main() {
     });
   }
 
+  testWidgets('en la barra angosta el monto va solo en su línea',
+      (tester) async {
+    Finder typed() => find.descendant(
+        of: part('amount'), matching: find.byType(EditableText));
+    Future<void> widen(double width) async {
+      tester.view.physicalSize =
+          Size(width, 900) * tester.view.devicePixelRatio;
+      await settle(tester);
+    }
+
+    await pumpPanel(tester);
+    await write(tester, 'amount', '1190000');
+    expect(tester.getTopRight(typed()).dx,
+        lessThanOrEqualTo(tester.getTopLeft(part('read')).dx));
+
+    await widen(266);
+    await captureFrame('gastos-nuevo-8-barra-angosta-light');
+    expect(tester.getSize(part('amount')).width, 266 - 32);
+    expect(tester.getBottomLeft(part('read')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(typed()).dy));
+    expect(find.bySemanticsLabel('Monto'), findsOneWidget);
+
+    // El campo es el mismo: ni lo escrito ni el teclado se van.
+    expect(tester.widget<EditableText>(typed()).controller.text, '1.190.000');
+    expect(tester.widget<EditableText>(typed()).focusNode.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Con «Leer boleta» al lado, $1.250.000 se leía «$250.000» (2026-12-30).
+  for (final (width, scale) in const [
+    (375.0, 1.0),
+    (390.0, 1.15),
+    (390.0, 1.3),
+    (412.0, 1.3),
+  ]) {
+    testWidgets('el monto se lee entero a ${width.toInt()} con letra $scale',
+        (tester) async {
+      await app.pump(tester, const NewExpensePage(),
+          size: Size(width, 780), textScale: scale);
+      await write(tester, 'amount', '12500000');
+      final typed = tester
+          .state<EditableTextState>(find.descendant(
+              of: part('amount'), matching: find.byType(EditableText)))
+          .renderEditable;
+      final whole = TextPainter(
+        text: typed.text,
+        textDirection: TextDirection.ltr,
+        textScaler: typed.textScaler,
+      )..layout();
+      expect(whole.width, lessThanOrEqualTo(typed.size.width));
+    });
+  }
+
   testWidgets('cabe con la letra grande en un teléfono chico', (tester) async {
     await app.pump(tester, const NewExpensePage(),
         size: const Size(360, 740), textScale: 1.3);

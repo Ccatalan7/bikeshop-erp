@@ -305,6 +305,102 @@ void main() {
       expect(service.profile?.email, identityB.email);
     });
 
+    // Al abrir, la misma cuenta avisa dos veces: el perfil se leía de nuevo desde
+    // el principio y el Inicio esperaba a la segunda respuesta.
+    test('otro aviso de la misma cuenta usa la lectura que está en curso',
+        () async {
+      final answer = Completer<Map<String, dynamic>>();
+      final gateway = _FakeGateway(getProfile: () => answer.future);
+      final service = CurrentUserProfileService(gateway: gateway);
+      Future<void> notice() => service.synchronize(
+            identity: identity,
+            resolveTenantId: () async => 'tenant-a',
+          );
+
+      final first = notice();
+      await pumpEventQueue();
+      final second = notice();
+      await pumpEventQueue();
+      expect(gateway.profileCalls, 1);
+      expect(gateway.tenantsAsked, ['tenant-a'], reason: 'junto con el perfil');
+      expect(service.isLoading, isTrue);
+
+      answer.complete(_profileJson(userId: identity.id));
+      await Future.wait([first, second]);
+      expect(gateway.profileCalls, 1);
+      expect(service.profile?.tenantName, 'Vinabike');
+      expect(service.isLoading, isFalse);
+    });
+
+    test('con otro taller, la lectura en curso no sirve', () async {
+      final late = Completer<Map<String, dynamic>>();
+      var calls = 0;
+      final gateway = _FakeGateway(
+        getProfile: () => calls++ == 0
+            ? late.future
+            : Future.value(
+                _profileJson(userId: identity.id, tenantId: 'tenant-b')),
+      );
+      final service = CurrentUserProfileService(gateway: gateway);
+
+      final first = service.synchronize(
+        identity: identity,
+        resolveTenantId: () async => 'tenant-a',
+      );
+      await pumpEventQueue();
+      await service.synchronize(
+        identity: identity,
+        resolveTenantId: () async => 'tenant-b',
+      );
+      expect(gateway.profileCalls, 2);
+      late.complete(_profileJson(userId: identity.id));
+      await first;
+      expect(service.profile?.tenantId, 'tenant-b');
+      expect(service.loadIssue, isNull);
+    });
+
+    test('al salir con una lectura en curso, el que entra lee la suya',
+        () async {
+      final late = Completer<Map<String, dynamic>>();
+      var calls = 0;
+      final gateway = _FakeGateway(
+        getProfile: () => calls++ == 0
+            ? late.future
+            : Future.value(_profileJson(userId: identity.id)),
+      );
+      final service = CurrentUserProfileService(gateway: gateway);
+      Future<void> notice(CurrentUserIdentity? who) => service.synchronize(
+            identity: who,
+            resolveTenantId: () async => 'tenant-a',
+          );
+
+      final first = notice(identity);
+      await pumpEventQueue();
+      await notice(null);
+      expect(service.isLoading, isFalse);
+      await notice(identity);
+      expect(gateway.profileCalls, 2);
+      expect(service.profile?.userId, identity.id);
+      late.complete(_profileJson(userId: 'user-b'));
+      await first;
+      expect(service.profile?.userId, identity.id);
+    });
+
+    test('si no llega el nombre del taller, el perfil no está disponible',
+        () async {
+      final gateway = _FakeGateway(
+        profileResponse: _profileJson(userId: identity.id),
+        failTenants: true,
+      );
+      final service = CurrentUserProfileService(gateway: gateway);
+      await service.synchronize(
+        identity: identity,
+        resolveTenantId: () async => 'tenant-a',
+      );
+      expect(service.profile, isNull);
+      expect(service.loadIssue, CurrentUserProfileLoadIssue.unavailable);
+    });
+
     test('late display-name write cannot mutate a newly resolved tenant',
         () async {
       var serverTenantId = 'tenant-a';
@@ -597,6 +693,7 @@ class _FakeGateway implements CurrentUserProfileGateway {
     Map<String, dynamic>? profileResponse,
     Future<Map<String, dynamic>> Function()? getProfile,
     Future<void> Function(String userId, String displayName)? updateDisplayName,
+    this.failTenants = false,
   })  : _profileResponse = profileResponse,
         _getProfile = getProfile,
         _updateDisplayName = updateDisplayName;
@@ -606,7 +703,10 @@ class _FakeGateway implements CurrentUserProfileGateway {
   final Future<void> Function(String userId, String displayName)?
       _updateDisplayName;
 
+  final bool failTenants;
+
   int profileCalls = 0;
+  final tenantsAsked = <String>[];
   String? displayNameUserId;
   String? displayNameValue;
   Map<String, dynamic>? lastEmployeePatch;
@@ -621,6 +721,8 @@ class _FakeGateway implements CurrentUserProfileGateway {
 
   @override
   Future<List<Map<String, dynamic>>> getTenantRows(String tenantId) async {
+    tenantsAsked.add(tenantId);
+    if (failTenants) throw TimeoutException('sin red');
     return [
       {
         'id': tenantId,

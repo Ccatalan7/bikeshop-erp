@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "the-home-does-not-wait-twice",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/home/answer_order.dart",
+      "sha256": "588f756cb87c8ce85033c097b715f735701f70ef68b4eb85e3ae18b8473e7adc"
+    },
+    {
+      "path": "lib/shared/home/home_finance_controller.dart",
+      "sha256": "f6905b5754edb683e94c4d270756ed1af86d274159c87ef6f60952a5deac8e85"
+    },
+    {
+      "path": "lib/shared/home/home_operations_controller.dart",
+      "sha256": "5632ba818e63e925856e809baf98aabeff8afd083ee8bc82bcd8452059650c4d"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "1b0eed0c3bcae9445c30cb918d6dfcf7d095819cc9f20629d0667609e281b2c9"
+    },
+    {
+      "path": "lib/shared/services/auth_service.dart",
+      "sha256": "37ce3390c2a9b876210aa248531a6ed99e490adebc30ba0f0b03cd9c7608b04c"
+    },
+    {
+      "path": "lib/shared/services/current_user_profile_service.dart",
+      "sha256": "b7f16e6025460ba7860640e705e3ccec3635a4cf92afa66c24d2c59015189fa0"
+    },
+    {
+      "path": "scripts/dev/web_first_load.cjs",
+      "sha256": "55defe6a5a62f715d2d6fece28c0e213bc89123048395c7e2f2dabd25176b957"
+    }
+  ]
+}

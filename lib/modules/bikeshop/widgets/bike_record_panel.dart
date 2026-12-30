@@ -63,6 +63,7 @@ import 'bike_portrait.dart';
 import 'bike_system_controller.dart';
 import 'bike_type_review_action.dart';
 import 'job_visit_card.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// La ficha de una bicicleta: quién es, qué se le ha hecho y qué se sabe de
 /// ella.
@@ -699,11 +700,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         _editBusy = false;
         _specNotice = error is PostgrestException
             ? 'El servidor rechazó el guardado y no cambió nada. '
-                '${error.message}'
+                '${errorSentence(error)}'
             : error is WorkshopOutboxPersistenceException
                 ? 'No se pudo respaldar el guardado en este equipo; no se '
                     'envió nada. Vuelve a intentar.'
-                : 'No se pudo guardar la ficha. $error';
+                : 'No se pudo guardar la ficha. ${errorSentence(error)}';
       });
     }
   }
@@ -1686,11 +1687,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         _editBusy = false;
         _bikeNotice = error is PostgrestException
             ? 'El servidor rechazó el guardado y no cambió nada. '
-                '${error.message}'
+                '${errorSentence(error)}'
             : error is WorkshopOutboxPersistenceException
                 ? 'No se pudo respaldar el guardado en este equipo; no se '
                     'envió nada. Vuelve a intentar.'
-                : 'No se pudo guardar la bici. $error';
+                : 'No se pudo guardar la bici. ${errorSentence(error)}';
       });
     }
   }
@@ -1827,7 +1828,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 ? 'No se pudo confirmar el cambio. Quedó respaldado en este '
                     'equipo y se reintenta solo.'
                 : 'No se pudo ${active ? 'reactivar' : 'archivar'} la bici. '
-                    '$error',
+                    '${errorSentence(error)}',
         error: outcome != WorkshopCommandOutcome.offline,
       );
       if (outcome == WorkshopCommandOutcome.stale) {

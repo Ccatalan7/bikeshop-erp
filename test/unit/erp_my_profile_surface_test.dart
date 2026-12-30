@@ -19,7 +19,7 @@ void main() {
     final main_ = File('lib/main.dart').readAsStringSync();
 
     expect(router, contains("path: '/profile'"));
-    expect(router, contains('erp.MyProfilePage()'));
+    expect(router, contains('home.MyProfilePage()'));
     expect(barrel, contains("export '../pages/my_profile_page.dart';"));
     expect(layout, contains('CurrentUserProfileTile'));
     expect(layout, contains("'/profile'"));

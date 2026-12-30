@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/tasks/models/today_day_fit.dart';
 import 'package:vinabike_erp/modules/tasks/models/today_handoff.dart';
+import 'package:vinabike_erp/modules/tasks/models/today_turn.dart';
 
 /// Cuántas bicis alcanzan hoy y cuáles no (20261231222000). Todo inventado.
 void main() {
@@ -95,12 +96,81 @@ void main() {
       person('beto', here: false, mechanic: true),
     ]);
     bool does(TodayPerson who, TodayTeam team, {String? holder}) =>
-        todayDoesBike(bike('1', holder: holder), person: who, team: team);
+        todayDoesBike(bike('1', holder: holder),
+            person: who, team: team, now: now);
     expect(does(beto, both), isTrue);
     expect(does(ana, both), isFalse);
     expect(does(ana, alone), isTrue);
     expect(does(ana, both, holder: 'ana'), isTrue);
     expect(does(beto, both, holder: 'ana'), isFalse);
+  });
+
+  group('la entrada que todavía no se marca', () {
+    final day = DateTime.utc(2026, 12, 16);
+    DateTime at(int hour) => DateTime.utc(2026, 12, 16, hour + 3);
+    TodayPerson person(
+      String id, {
+      bool here = false,
+      bool remote = false,
+      bool mechanic = false,
+      int? from,
+      int until = 19,
+    }) =>
+        TodayPerson(
+          employeeId: id,
+          name: id,
+          isHere: here,
+          isRemote: remote,
+          isMechanic: mechanic,
+          shifts: [
+            if (from != null)
+              TodayShift(day: day, from: at(from), until: at(until)),
+          ],
+        );
+    List<String> counted(List<TodayPerson> people) {
+      final team = TodayTeam(day: day, people: people);
+      return [
+        for (final one in people)
+          if (team.countsOn(one, now: now)) one.employeeId,
+      ];
+    }
+
+    test('sin ninguna marca, se cuenta con quien tiene su turno ahora', () {
+      expect(
+        counted([
+          person('ana', from: 11),
+          person('llega a las 14', from: 14),
+          person('se fue a las 13', from: 10, until: 13),
+          person('no viene hoy'),
+          person('a distancia', remote: true, from: 11),
+        ]),
+        ['ana'],
+      );
+    });
+
+    test('con una marca, sólo con quien marcó', () {
+      expect(counted([person('ana', from: 11), person('beto', here: true)]),
+          ['beto']);
+    });
+
+    test('las de nadie son de quien repara, aunque no haya marcado', () {
+      final ana = person('ana', from: 11);
+      final beto = person('beto', from: 11, mechanic: true);
+      bool hers(List<TodayPerson> people) => todayDoesBike(bike('1'),
+          person: ana, team: TodayTeam(day: day, people: people), now: now);
+      expect(hers([ana, beto]), isFalse);
+      expect(hers([ana, person('beto', mechanic: true)]), isTrue);
+    });
+
+    test('no se dice una hora de llegada que ya pasó', () {
+      String when(TodayPerson who) =>
+          todayPersonWhen(who, day: day, now: now, short: true);
+      String soon(TodayPerson who) => todayPersonSoon(who, day: day, now: now);
+      expect(when(person('ana', from: 11)), 'hoy');
+      expect(soon(person('ana', from: 11)), 'hoy');
+      expect(when(person('ana', from: 14)), 'hoy 14:00');
+      expect(soon(person('ana', from: 14)), '14:00');
+    });
   });
 
   test('cuánto queda y qué día sigue', () {

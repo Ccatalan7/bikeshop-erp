@@ -780,6 +780,12 @@ scripts/dev/app_control.sh read | grep "Correo enviado"
 tildes. `type` escribe con el teclado del sistema y trae la app al frente,
 encima de lo que el dueño esté usando.
 
+Un campo sin clave ni nombre (el buscador de la venta rápida) se toca con
+`click` y se escribe con `enter-text --focused --text "…"` (2026-12-30), que
+escribe en el que tiene el foco. Ese día `type` no escribió nada, con la
+pantalla del Mac apagada. `click` va en píxeles de la captura entera (el doble
+de lo que dice `find`): con la mitad se tocó otro control.
+
 ### Cambiarle el estado a un trabajo de prueba (2026-11-05)
 
 La tabla de Trabajos esconde los trabajos de prueba en todos sus filtros,

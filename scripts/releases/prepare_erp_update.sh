@@ -4,7 +4,9 @@ set -euo pipefail
 umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# The folder's real path: the publishers compare it with what git says, and
+# from a symlinked folder the Mac one refused the state (2026-12-30).
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
 MESSAGE=''
 STATE_FILE_REQUEST='auto'
 CANONICAL_RELEASE_BRANCH="${VINABIKE_ERP_RELEASE_BRANCH:-main}"

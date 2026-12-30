@@ -52,6 +52,7 @@ import 'vb_more_menu.dart';
 import '../services/network/operation_identity.dart';
 import '../services/network/transport_failure.dart';
 import 'save_failure_feedback.dart';
+import '../utils/error_words.dart';
 
 enum _QuickExpenseTab {
   capture,
@@ -541,7 +542,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _loadError = error.toString();
+        _loadError = errorSentence(error);
       });
     }
   }
@@ -627,7 +628,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
             .toList(growable: false);
       });
     } catch (error) {
-      _showMessage('No se pudieron leer las compras: $error', isError: true);
+      _showMessage('No se pudieron leer las compras: ${errorWords(error)}',
+          isError: true);
     }
   }
 
@@ -933,7 +935,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       });
       _showMessage('Plantilla eliminada.', isError: false);
     } catch (error) {
-      _showMessage('No se pudo eliminar la plantilla: $error', isError: true);
+      _showMessage('No se pudo eliminar la plantilla: ${errorWords(error)}',
+          isError: true);
     }
   }
 
@@ -1156,7 +1159,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
               failed: 'No se pudo registrar el gasto');
         }
       } else {
-        _showMessage('No se pudo registrar el gasto: $error', isError: true);
+        _showMessage('No se pudo registrar el gasto: ${errorWords(error)}',
+            isError: true);
       }
     } finally {
       if (mounted) {
@@ -1660,8 +1664,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     } catch (error) {
       _showMessage(
         isEditing
-            ? 'No se pudo actualizar la plantilla: $error'
-            : 'No se pudo guardar la plantilla: $error',
+            ? 'No se pudo actualizar la plantilla: ${errorWords(error)}'
+            : 'No se pudo guardar la plantilla: ${errorWords(error)}',
         isError: true,
       );
     } finally {
@@ -1760,7 +1764,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
                           _applyOcrData(parsedInvoice);
                         },
                         onError: (error) {
-                          _showMessage('OCR: $error', isError: true);
+                          _showMessage('OCR: ${errorWords(error)}',
+                              isError: true);
                         },
                       ),
                     ),
@@ -1798,7 +1803,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         extension: _fileExtension(file.name, fallback: file.extension),
       );
     } catch (error) {
-      _showMessage('OCR: $error', isError: true);
+      _showMessage('OCR: ${errorWords(error)}', isError: true);
       if (mounted) {
         setState(() => _isProcessingOcrFile = false);
       }
@@ -1836,7 +1841,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         extension: _fileExtension(fileName),
       );
     } catch (error) {
-      _showMessage('OCR: $error', isError: true);
+      _showMessage('OCR: ${errorWords(error)}', isError: true);
       if (mounted) {
         setState(() {
           _isProcessingOcrFile = false;
@@ -1909,7 +1914,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       );
       _applyQuickExpenseOcrResult(ocrResult);
     } catch (error) {
-      _showMessage('No se pudo leer el comprobante: $error', isError: true);
+      _showMessage('No se pudo leer el comprobante: ${errorWords(error)}',
+          isError: true);
     } finally {
       if (mounted) {
         setState(() => _isProcessingOcrFile = false);
@@ -2812,7 +2818,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         extension: _fileExtension(shot.name, fallback: 'jpg'),
       );
     } catch (error) {
-      _showMessage('No se pudo leer la foto: $error', isError: true);
+      _showMessage('No se pudo leer la foto: ${errorWords(error)}',
+          isError: true);
     }
   }
 

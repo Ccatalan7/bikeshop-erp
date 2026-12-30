@@ -12,6 +12,7 @@ import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/image_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 typedef MissingProductSupplierCreator = Future<String> Function(String name);
 
@@ -482,7 +483,7 @@ class ProductImportService {
         errors.add(
           ProductImportError(
             rowNumber: rowNumber,
-            message: 'Error inesperado: $error',
+            message: 'No se pudo: ${errorWords(error)}',
             rowSnapshot: row,
           ),
         );
@@ -766,7 +767,8 @@ class ProductImportService {
         payload['purchase_treatment'] == 'workshop_consumable';
     if (currentStock > 0 && becomesNonStock) {
       throw ProductImportRowException(
-        'El SKU $sku tiene stock. Conviértelo a servicio/consumible desde el flujo de conversión trazable antes de importarlo.',
+        'El SKU $sku tiene stock: primero se cambia a servicio o insumo en su '
+        'ficha.',
       );
     }
     final updatePayload = Map<String, dynamic>.from(payload)

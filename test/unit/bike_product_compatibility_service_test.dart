@@ -1040,7 +1040,7 @@ void main() {
 
       expect(assessment.level, ProductCompatibilityLevel.caution);
       expect(assessment.detail, contains('Shimano HG Road 11'));
-      expect(assessment.detail, contains('generacion/largo real del cuerpo'));
+      expect(assessment.detail, contains('generación/largo real del cuerpo'));
     });
 
     test(

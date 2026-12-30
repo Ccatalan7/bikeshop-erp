@@ -384,7 +384,7 @@ extension InvoiceStatusX on InvoiceStatus {
       case InvoiceStatus.paid:
         return 'La factura $invoiceNumber está pagada y se conserva como respaldo. Usa Correcciones para registrar una nota de crédito o devolución.';
       case InvoiceStatus.cancelled:
-        return 'La factura $invoiceNumber ya está anulada. Se conserva como respaldo auditable y no se elimina.';
+        return 'La factura $invoiceNumber ya está anulada. Se conserva como respaldo y no se elimina.';
     }
   }
 }

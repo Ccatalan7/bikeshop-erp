@@ -4587,8 +4587,8 @@ class _PayrollReconciliationPageState extends State<PayrollReconciliationPage>
           const SizedBox(height: 10),
           Text(
             '$informationalRows '
-            '${informationalRows == 1 ? 'fila informativa quedará' : 'filas informativas quedarán'} '
-            'auditada fuera de nómina.',
+            '${informationalRows == 1 ? 'fila queda anotada' : 'filas quedan anotadas'} '
+            'fuera de la nómina.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

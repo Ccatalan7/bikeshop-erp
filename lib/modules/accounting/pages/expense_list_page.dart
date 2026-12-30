@@ -18,6 +18,7 @@ import '../models/expense_line.dart';
 import '../services/expense_service.dart';
 import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_ownership.dart';
+import '../../../shared/utils/error_words.dart';
 
 class ExpenseListPage extends StatefulWidget {
   const ExpenseListPage({super.key});
@@ -125,7 +126,7 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
       _applyFilters();
     } catch (e) {
       setState(() {
-        _error = e.toString();
+        _error = errorSentence(e);
       });
     } finally {
       if (mounted) {
@@ -388,7 +389,7 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo eliminar el gasto: $e'),
+          content: Text('No se pudo eliminar el gasto: ${errorWords(e)}'),
           backgroundColor: Colors.red.shade600,
           behavior: SnackBarBehavior.floating,
         ),

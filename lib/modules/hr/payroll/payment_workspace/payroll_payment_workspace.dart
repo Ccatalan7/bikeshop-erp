@@ -18,6 +18,7 @@ import '../surfaces/payroll_person_avatar.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_payment_workspace_controller.dart';
 import 'payroll_payment_workspace_models.dart';
+import '../../../../shared/utils/error_words.dart';
 
 /// Canonical payment editor used by both the queue side sheet and OCR batch.
 /// The host chooses the scope; everything below the target selector is the
@@ -212,7 +213,7 @@ class _PayrollPaymentWorkspaceState extends State<PayrollPaymentWorkspace>
       await _controller.saveTarget(targetId);
     } on PayrollPaymentWorkspaceValidationException catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString());
+      setState(() => _error = errorSentence(error));
     } on PayrollPaymentWorkspaceSaveException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -250,7 +251,7 @@ class _PayrollPaymentWorkspaceState extends State<PayrollPaymentWorkspace>
       if (!mounted) return;
       setState(() {
         _expandedTargetId = error.validation.targetId;
-        _error = error.toString();
+        _error = errorSentence(error);
       });
     } on PayrollPaymentWorkspaceSaveException catch (error) {
       if (!mounted) return;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/models/product.dart' show Product, PurchaseTreatment;
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/services/return_navigation.dart';
@@ -281,6 +282,7 @@ class _SupplierBoxPageState extends State<SupplierBoxPage> {
               title: _heading,
               detail: _progress,
               onBack: opened ? _close : null,
+              trailing: const AppGuideButton(AppGuide.purchases),
             ),
     );
     if (!widget.includeWorkspaceShell) return Scaffold(body: body);
@@ -288,7 +290,11 @@ class _SupplierBoxPageState extends State<SupplierBoxPage> {
       title: _heading,
       onBackPressed: compact && opened ? _close : null,
       compactHeader: compact
-          ? MainLayoutCompactHeader(title: _heading, contextLine: _progress)
+          ? MainLayoutCompactHeader(
+              title: _heading,
+              contextLine: _progress,
+              actions: const [AppGuideButton.onBar(AppGuide.purchases)],
+            )
           : null,
       body: body,
     );

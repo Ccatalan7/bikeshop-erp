@@ -18,6 +18,7 @@ import '../models/dashboard_metrics.dart';
 import '../models/period_detail_breakdown.dart';
 import '../services/financial_reports_service.dart';
 import 'period_detail_view.dart';
+import '../../../shared/utils/figures.dart';
 
 /// El detalle de una barra de ventas o gastos: cobros, ventas, pagos o gastos
 /// de un período, con su desglose y la factura en línea.
@@ -217,7 +218,8 @@ class _PeriodDetailPanelState extends State<PeriodDetailPanel> {
     try {
       final reportsService = context.read<FinancialReportsService>();
       final isCashFlow = widget.isCashFlow;
-      final start = DateTime(range.start.year, range.start.month, range.start.day);
+      final start =
+          DateTime(range.start.year, range.start.month, range.start.day);
       final next = DateTime(range.end.year, range.end.month, range.end.day + 1);
       // Cobros, ventas y pagos son instantes: el día empieza a medianoche en
       // el reloj del taller, no en la zona del equipo (un Mac en hora del
@@ -797,8 +799,7 @@ class _InvoiceItemDetailRow extends StatelessWidget {
   }
 
   String _formatQuantity(double value) {
-    if (value == value.roundToDouble()) return value.toInt().toString();
-    return value.toStringAsFixed(2);
+    return figure(value, decimals: 2);
   }
 }
 

@@ -11,6 +11,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../models/account.dart';
 import '../services/accounting_service.dart';
 import 'account_ledger_page.dart';
+import '../../../shared/utils/error_words.dart';
 
 class AccountListPage extends StatefulWidget {
   const AccountListPage({super.key});
@@ -54,7 +55,7 @@ class _AccountListPageState extends State<AccountListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando cuentas: $e'),
+            content: Text('Error cargando cuentas: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -97,11 +98,7 @@ class _AccountListPageState extends State<AccountListPage> {
       return 'No se puede eliminar la cuenta ${account.code} porque sigue siendo la cuenta predeterminada de una categoría de gasto. Quita esa referencia en el módulo de Gastos antes de eliminarla.';
     }
 
-    if (error is PostgrestException && error.message.isNotEmpty) {
-      return 'Error al eliminar cuenta: ${error.message}';
-    }
-
-    return 'Error al eliminar cuenta: $error';
+    return 'Error al eliminar cuenta: ${errorWords(error)}';
   }
 
   void _onSearchChanged(String value) {
@@ -157,7 +154,7 @@ class _AccountListPageState extends State<AccountListPage> {
         // Desktop split-view or Mobile list view
         if (_selectedAccount != null && !isMobile) {
           return MainLayout(
-            title: 'Plan de Cuentas',
+            title: 'Plan de cuentas',
             body: Row(
               children: [
                 // Left: Accounts list (narrower)
@@ -228,7 +225,7 @@ class _AccountListPageState extends State<AccountListPage> {
 
         // Normal full-width layout (List only)
         return MainLayout(
-          title: 'Plan de Cuentas',
+          title: 'Plan de cuentas',
           body: Column(
             children: [
               _buildSearchAndFilterBar(isMobile: isMobile),

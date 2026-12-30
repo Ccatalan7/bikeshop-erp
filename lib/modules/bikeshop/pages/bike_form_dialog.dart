@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../config/bike_colors.dart';
+import '../config/bike_intake_answers.dart';
 import '../config/bike_sheet_options.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/bottom_bracket_canonical_data.dart';
@@ -17,6 +18,7 @@ import '../config/drivetrain_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../models/bikeshop_models.dart';
 import '../models/bike_fact_origin.dart';
+import '../services/bike_edits_join.dart';
 import '../services/bike_identity_draft.dart'
     show BikeIdentityDraft, bikeImageExtension, kBikeImagesBucket;
 import '../services/bikeshop_service.dart';
@@ -38,6 +40,7 @@ import '../../../shared/services/bike_catalog_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum _BikeAggregateLoadState {
   creating,
@@ -53,69 +56,6 @@ enum _BikeMobileAction { next, quickSave, delete }
 
 bool _isKnownAxleInterface(String? value) =>
     value != null && kAxleInterfaceLabels.containsKey(value);
-
-const Map<String, String> _acquisitionConditionOptions = {
-  'new': 'Nueva',
-  'used': 'Usada',
-  'rebuilt': 'Rearmada',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _maintenanceHistoryOptions = {
-  'regular': 'Regular',
-  'occasional': 'Ocasional',
-  'poor': 'Deficiente',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _primaryUseOptions = {
-  'urban': 'Urbano',
-  'commute': 'Traslado',
-  'sport': 'Deportivo',
-  'trail': 'Trail',
-  'downhill': 'Downhill',
-  'gravel': 'Gravel',
-  'delivery': 'Delivery',
-  'mixed': 'Mixto',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _usageFrequencyOptions = {
-  'daily': 'Diario',
-  'weekly': 'Semanal',
-  'occasional': 'Ocasional',
-  'inactive': 'En desuso',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _yesNoUnknownOptions = {
-  'yes': 'Si',
-  'no': 'No',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _storageConditionOptions = {
-  'indoor': 'Interior',
-  'covered_outdoor': 'Exterior cubierto',
-  'outdoor': 'Exterior',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _weatherExposureOptions = {
-  'low': 'Baja',
-  'medium': 'Media',
-  'high': 'Alta',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _transportMethodOptions = {
-  'none': 'Sin transporte externo',
-  'car_rack': 'Portabicicletas auto',
-  'truck': 'Camioneta',
-  'public_transport': 'Transporte publico',
-  'mixed': 'Mixto',
-  'unknown': 'Desconocido',
-};
 
 /// La fila «Otra medida…» de «Llanta (BSD)»: no es un BSD (ninguno es
 /// negativo); elegirla muestra la tabla ISO entera.
@@ -328,6 +268,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   BikeProfile? _existingProfile;
   Bike? _authoritativeBike;
+
+  /// La bici como quedó en el formulario al abrirla, antes de tocar nada: lo que
+  /// después sea distinto lo cambió alguien aquí.
+  BikeAggregate? _opened;
   _BikeAggregateLoadState _aggregateLoadState =
       _BikeAggregateLoadState.creating;
   late final String _draftBikeId;
@@ -481,7 +425,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             .map((run) => workshopCommandNotice(run, includeOffline: true))
             .whereType<String>());
       } catch (error) {
-        notices.add('${creation.label}: no se pudo reenviar. $error');
+        notices.add(
+            '${creation.label}: no se pudo reenviar. ${errorSentence(error)}');
       }
     }
     await _loadPendingCreations();
@@ -533,7 +478,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         content: Text(
           'No se pudo revisar si en este equipo quedó pendiente una bicicleta '
           'nueva de este cliente, así que no se crea otra todavía. Vuelve a '
-          'guardar en un momento. ($error)',
+          'guardar en un momento. (${errorWords(error)})',
         ),
         duration: const Duration(seconds: 8),
       ));
@@ -693,6 +638,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         if (!mounted) return;
         setState(() {
           _aggregateLoadState = _BikeAggregateLoadState.loadedWithoutProfile;
+          _opened = _asWritten(aggregate.bike.tenantId);
         });
         return;
       }
@@ -787,12 +733,12 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         resetSelection: true,
       );
       if (!mounted) return;
-      setState(() {
-        _aggregateLoadState = _BikeAggregateLoadState.loadedWithProfile;
-      });
-
       // Con la bici ya a la vista: si el catálogo no contesta, no falta nada.
       unawaited(_modelLink.open(profile.catalogBikeId));
+      setState(() {
+        _aggregateLoadState = _BikeAggregateLoadState.loadedWithProfile;
+        _opened = _asWritten(aggregate.bike.tenantId);
+      });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -1713,7 +1659,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Error: ${e.toString().contains('duplicate') ? 'La marca ya existe' : e.toString()}',
+            'No se pudo: ${e.toString().contains('duplicate') ? 'la marca ya existe' : errorWords(e)}',
           ),
           backgroundColor: errorColor,
         ),
@@ -1791,7 +1737,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Error: ${e.toString().contains('duplicate') ? 'El modelo ya existe' : e.toString()}',
+            'No se pudo: ${e.toString().contains('duplicate') ? 'el modelo ya existe' : errorWords(e)}',
           ),
           backgroundColor: errorColor,
         ),
@@ -2051,6 +1997,60 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       createdAt: _existingProfile?.createdAt,
       updatedAt: _existingProfile?.updatedAt,
     );
+  }
+
+  /// La bici como está escrita aquí.
+  Bike _bikeAsWritten(String tenantId, List<String> photos) {
+    final baseBike = _authoritativeBike ?? widget.bike;
+    return Bike(
+      id: _draftBikeId,
+      tenantId: tenantId,
+      customerId: widget.customerId,
+      brandId: _selectedBrand?.id,
+      modelId: _selectedModel?.id,
+      brand: _selectedBrand?.name ?? '',
+      model: _selectedModel?.name ?? '',
+      year: int.tryParse(_yearController.text.trim()),
+      bikeType: _typeProvided ? _selectedType : null,
+      serialNumber: _serialNumberController.text.trim().isEmpty
+          ? null
+          : _serialNumberController.text.trim(),
+      color: _color?.trim().isEmpty ?? true ? null : _color!.trim(),
+      frameSize: _frameSizeController.text.trim().isEmpty
+          ? null
+          : _frameSizeController.text.trim(),
+      wheelSize: _wheelSizeController.text.trim().isEmpty
+          ? null
+          : _wheelSizeController.text.trim(),
+      frontHubSpacingMm: _frontHubSpacingController.text.trim().isEmpty
+          ? null
+          : double.tryParse(_frontHubSpacingController.text.trim()),
+      rearHubSpacingMm: _rearHubSpacingController.text.trim().isEmpty
+          ? null
+          : double.tryParse(_rearHubSpacingController.text.trim()),
+      spokeCount: _deriveBikeSpokeCount(),
+      factoryRimId: baseBike?.factoryRimId,
+      purchaseDate: _purchaseDate,
+      purchasePrice: baseBike?.purchasePrice,
+      warrantyUntil: _warrantyUntil,
+      qrCode: baseBike?.qrCode,
+      notes: _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
+      imageUrl: photos.firstOrNull,
+      imageUrls: photos,
+      isActive: baseBike?.isActive ?? true,
+      createdAt: baseBike?.createdAt,
+      updatedAt: baseBike?.updatedAt,
+    );
+  }
+
+  BikeAggregate _asWritten(String tenantId) {
+    final bike = _bikeAsWritten(tenantId, _imageUrls);
+    return BikeAggregate(
+        bike: bike,
+        profile: _buildBikeProfileForSave(bike, tenantId,
+            confirmedAt: DateTime.now().toUtc()));
   }
 
   String _operationKeyForSave(Bike bike, BikeProfile? profile) {
@@ -2538,50 +2538,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         throw Exception('User does not have a tenant_id. Cannot create bike.');
       }
 
-      final derivedSpokeCount = _deriveBikeSpokeCount();
-
-      final baseBike = _authoritativeBike ?? widget.bike;
-      final bike = Bike(
-        id: _draftBikeId,
-        tenantId: tenantId,
-        customerId: widget.customerId,
-        brandId: _selectedBrand?.id,
-        modelId: _selectedModel?.id,
-        brand: _selectedBrand?.name ?? '',
-        model: _selectedModel?.name ?? '',
-        year: int.tryParse(_yearController.text.trim()),
-        bikeType: _typeProvided ? _selectedType : null,
-        serialNumber: _serialNumberController.text.trim().isEmpty
-            ? null
-            : _serialNumberController.text.trim(),
-        color: _color?.trim().isEmpty ?? true ? null : _color!.trim(),
-        frameSize: _frameSizeController.text.trim().isEmpty
-            ? null
-            : _frameSizeController.text.trim(),
-        wheelSize: _wheelSizeController.text.trim().isEmpty
-            ? null
-            : _wheelSizeController.text.trim(),
-        frontHubSpacingMm: _frontHubSpacingController.text.trim().isEmpty
-            ? null
-            : double.tryParse(_frontHubSpacingController.text.trim()),
-        rearHubSpacingMm: _rearHubSpacingController.text.trim().isEmpty
-            ? null
-            : double.tryParse(_rearHubSpacingController.text.trim()),
-        spokeCount: derivedSpokeCount,
-        factoryRimId: baseBike?.factoryRimId,
-        purchaseDate: _purchaseDate,
-        purchasePrice: baseBike?.purchasePrice,
-        warrantyUntil: _warrantyUntil,
-        qrCode: baseBike?.qrCode,
-        notes: _notesController.text.trim().isEmpty
-            ? null
-            : _notesController.text.trim(),
-        imageUrl: uploadedUrls.firstOrNull,
-        imageUrls: uploadedUrls,
-        isActive: baseBike?.isActive ?? true,
-        createdAt: baseBike?.createdAt,
-        updatedAt: baseBike?.updatedAt,
-      );
+      final bike = _bikeAsWritten(tenantId, uploadedUrls);
 
       var profile = _buildBikeProfileForSave(
         bike,
@@ -2626,6 +2583,22 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         saveError = e;
       }
 
+      // Otra persona la guardó con esta ficha abierta (en el celular, sacándole
+      // la foto): queda lo de las dos.
+      BikeEditsJoin? join;
+      if ((saveError, _authoritativeBike, _opened)
+          case (final PostgrestException conflict, final seen?, final opened?)
+          when _isAggregateConflict(conflict)) {
+        final joined = await saveJoinedBike(
+          bikeshopService,
+          conflict: conflict,
+          seen: BikeAggregate(bike: seen, profile: _existingProfile),
+          opened: opened,
+          mine: BikeAggregate(bike: bike, profile: profile),
+        );
+        (saveResult, join) = (joined.saved, joined.join);
+      }
+
       if (saveResult == null) {
         throw saveError ?? Exception('No se pudo confirmar el guardado');
       }
@@ -2650,9 +2623,11 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       }
       messenger.showSnackBar(
         SnackBar(
-          content: Text(widget.bike == null
-              ? 'Bicicleta creada exitosamente'
-              : 'Bicicleta actualizada exitosamente'),
+          content: Text(join?.notice ??
+              (widget.bike == null
+                  ? 'Bicicleta creada exitosamente'
+                  : 'Bicicleta actualizada exitosamente')),
+          duration: Duration(seconds: join == null ? 4 : 8),
         ),
       );
     } catch (e) {
@@ -2683,7 +2658,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _imageUrls.removeWhere(gone.contains);
           _pendingUploadedImageUrls.removeAll(gone);
         }
-        if (isConflict) {
+        if (isConflict && _opened == null) {
           _aggregateLoadState = _BikeAggregateLoadState.conflicted;
         } else if (isOutcomeUnknown) {
           _aggregateLoadState = _BikeAggregateLoadState.outcomeUnknown;
@@ -2693,15 +2668,17 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(isConflict
-              ? 'Otra persona o proceso cambió esta bicicleta. El guardado fue rechazado para proteger la ficha; recarga los datos antes de intentarlo otra vez.'
+              ? _opened != null
+                  ? 'Otra persona guardó esta bici y no se pudo leer lo suyo. No se guardó nada: vuelve a guardar.'
+                  : 'Otra persona o proceso cambió esta bicicleta. El guardado fue rechazado para proteger la ficha; recarga los datos antes de intentarlo otra vez.'
               : isPendingCreation
-                  ? '$e No se creó nada: vuelve a guardar para decidir si es '
+                  ? '${errorSentence(e)}\nNo se creó nada: vuelve a guardar para decidir si es '
                       'la misma bicicleta.'
                   : e is PostgrestException
-                      ? 'El servidor rechazó el guardado y no aplicó cambios. ${e.message}'
+                      ? 'El servidor rechazó el guardado y no aplicó cambios. ${errorSentence(e)}'
                       : isOutcomeUnknown
-                          ? 'No se pudo confirmar el guardado. Quedó respaldado en este equipo con la misma operación y se reintenta solo; también puedes usar Confirmar guardado. No se duplicará la bicicleta.\n$e'
-                          : 'No se pudo completar el guardado. $e'),
+                          ? 'No se pudo confirmar el guardado. Quedó respaldado en este equipo con la misma operación y se reintenta solo; también puedes usar Confirmar guardado. No se duplicará la bicicleta.\n${errorWords(e)}'
+                          : 'No se pudo completar el guardado. ${errorSentence(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
           duration: const Duration(seconds: 8),
         ),
@@ -2841,7 +2818,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Error al eliminar bicicleta: $e'),
+            content: Text('Error al eliminar bicicleta: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -3004,7 +2981,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'No se pudieron cargar los modelos. Revisa la conexión e intenta seleccionar la marca nuevamente. $e',
+                  'No se pudieron cargar los modelos. Revisa la conexión e intenta seleccionar la marca nuevamente. ${errorSentence(e)}',
                 ),
                 backgroundColor: Theme.of(context).colorScheme.error,
               ),
@@ -3033,13 +3010,13 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           ),
           validator: (value) {
             if (_selectedBrand == null) {
-              return 'Seleccione una marca de la lista';
+              return 'Elegir una marca de la lista';
             }
             if (value == null || value.isEmpty) {
               return 'La marca es requerida';
             }
             if (value != _selectedBrand!.name) {
-              return 'Seleccione una marca valida';
+              return 'Elegir una marca de la lista';
             }
             return null;
           },
@@ -3112,13 +3089,13 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           validator: (value) {
             if (_selectedBrand == null) return null;
             if (_selectedModel == null) {
-              return 'Seleccione un modelo';
+              return 'Falta el modelo';
             }
             if (value == null || value.isEmpty) {
               return 'El modelo es requerido';
             }
             if (value != _selectedModel!.name) {
-              return 'Seleccione un modelo valido';
+              return 'Elegir un modelo de la lista';
             }
             return null;
           },
@@ -3874,7 +3851,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al cambiar bicicleta: $e'),
+          content: Text('Error al cambiar bicicleta: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -5060,56 +5037,56 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _buildCodeDropdown(
             value: _acquisitionCondition,
             label: '¿Fue comprada nueva o usada?',
-            options: _acquisitionConditionOptions,
+            options: kBikeIntakeAnswers['acquisitionCondition']!.options,
             icon: Icons.sell_outlined,
             onChanged: (value) => setState(() => _acquisitionCondition = value),
           ),
           _buildCodeDropdown(
             value: _maintenanceHistory,
             label: '¿Se le han hecho mantenciones?',
-            options: _maintenanceHistoryOptions,
+            options: kBikeIntakeAnswers['declaredMaintenanceHistory']!.options,
             icon: Icons.build_circle_outlined,
             onChanged: (value) => setState(() => _maintenanceHistory = value),
           ),
           _buildCodeDropdown(
             value: _primaryUse,
             label: '¿Para qué la usas principalmente?',
-            options: _primaryUseOptions,
+            options: kBikeIntakeAnswers['primaryUse']!.options,
             icon: Icons.route_outlined,
             onChanged: (value) => setState(() => _primaryUse = value),
           ),
           _buildCodeDropdown(
             value: _usageFrequency,
             label: '¿Con qué frecuencia la usas?',
-            options: _usageFrequencyOptions,
+            options: kBikeIntakeAnswers['usageFrequency']!.options,
             icon: Icons.event_repeat_outlined,
             onChanged: (value) => setState(() => _usageFrequency = value),
           ),
           _buildCodeDropdown(
             value: _accidentHistory,
             label: '¿Ha tenido choques fuertes?',
-            options: _yesNoUnknownOptions,
+            options: kBikeIntakeAnswers['accidentHistory']!.options,
             icon: Icons.warning_amber_outlined,
             onChanged: (value) => setState(() => _accidentHistory = value),
           ),
           _buildCodeDropdown(
             value: _storageCondition,
             label: '¿Dónde se guarda habitualmente?',
-            options: _storageConditionOptions,
+            options: kBikeIntakeAnswers['storageCondition']!.options,
             icon: Icons.home_work_outlined,
             onChanged: (value) => setState(() => _storageCondition = value),
           ),
           _buildCodeDropdown(
             value: _weatherExposure,
             label: '¿Se expone a lluvia o sol?',
-            options: _weatherExposureOptions,
+            options: kBikeIntakeAnswers['weatherExposure']!.options,
             icon: Icons.cloud_outlined,
             onChanged: (value) => setState(() => _weatherExposure = value),
           ),
           _buildCodeDropdown(
             value: _transportMethod,
             label: '¿Cómo la transportas usualmente?',
-            options: _transportMethodOptions,
+            options: kBikeIntakeAnswers['transportMethod']!.options,
             icon: Icons.emoji_transportation,
             onChanged: (value) => setState(() => _transportMethod = value),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../models/pos_cart_item.dart';
 
 class CartItemCard extends StatelessWidget {
@@ -113,7 +114,7 @@ class CartItemCard extends StatelessWidget {
                       ),
                     ],
                     Text(
-                      '\$${item.unitPrice.toStringAsFixed(0)}',
+                      ChileanUtils.formatCurrency(item.unitPrice),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.secondary,
                         fontWeight: FontWeight.w600,
@@ -143,7 +144,7 @@ class CartItemCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: Text(
-                        '\$${item.subtotal.toStringAsFixed(0)}',
+                        ChileanUtils.formatCurrency(item.subtotal),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           decoration: TextDecoration.lineThrough,
@@ -151,7 +152,7 @@ class CartItemCard extends StatelessWidget {
                       ),
                     ),
                   Text(
-                    '\$${item.total.toStringAsFixed(0)}',
+                    ChileanUtils.formatCurrency(item.total),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: theme.colorScheme.primary,

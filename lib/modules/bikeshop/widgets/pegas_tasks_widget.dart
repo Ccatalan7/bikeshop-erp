@@ -7,9 +7,11 @@ import '../../tasks/models/task_model.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../shared/services/global_search/quick_task_draft.dart'
     show quickTaskPeople;
+import '../../../shared/utils/layer_rect.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import 'task_form_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
@@ -2293,7 +2295,7 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
     showMenu<TaskStatus>(
       context: context,
       position: RelativeRect.fromRect(
-        button.localToGlobal(Offset.zero) & button.size,
+        rectInLayer(button, overlay),
         Offset.zero & overlay.size,
       ),
       items: TaskStatus.values.map((status) {
@@ -2347,7 +2349,7 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
     showMenu<TaskPriority>(
       context: context,
       position: RelativeRect.fromRect(
-        button.localToGlobal(Offset.zero) & button.size,
+        rectInLayer(button, overlay),
         Offset.zero & overlay.size,
       ),
       items: TaskPriority.values.map((priority) {
@@ -2421,7 +2423,8 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
             await service.updateTaskDetails(task.id!, clearDueDate: true);
           } catch (e) {
             if (mounted) {
-              messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+              messenger.showSnackBar(
+                  SnackBar(content: Text('No se pudo: ${errorWords(e)}')));
             }
           }
         }
@@ -2522,7 +2525,8 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
             : service.completeTask(task.id!);
     future.catchError((Object error) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Error: $error')));
+        messenger.showSnackBar(
+            SnackBar(content: Text('No se pudo: ${errorWords(error)}')));
       }
       return task;
     });
@@ -2535,7 +2539,8 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
       return true;
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+        messenger.showSnackBar(
+            SnackBar(content: Text('No se pudo: ${errorWords(e)}')));
       }
       return false;
     }
@@ -2588,7 +2593,8 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
           }
         } catch (e) {
           if (mounted) {
-            messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+            messenger.showSnackBar(
+                SnackBar(content: Text('No se pudo: ${errorWords(e)}')));
           }
         }
       }

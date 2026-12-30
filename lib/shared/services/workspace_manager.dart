@@ -335,15 +335,17 @@ String getRouteTitle(String path) {
     '/profile': 'Mi perfil',
 
     // Accounting
-    '/accounting/accounts': 'Plan de Cuentas',
-    '/accounting/accounts/new': 'Nueva Cuenta',
-    '/accounting/journal-entries': 'Asientos Contables',
-    '/accounting/journal-entries/new': 'Nuevo Asiento',
-    '/accounting/reports': 'Reportes Financieros',
-    '/accounting/reports/income-statement': 'Estado de Resultados',
-    '/accounting/reports/balance-sheet': 'Balance General',
+    '/accounting/accounts': 'Plan de cuentas',
+    '/accounting/accounts/new': 'Nueva cuenta',
+    '/accounting/journal-entries': 'Asientos contables',
+    '/accounting/journal-entries/new': 'Nuevo asiento',
+    '/accounting/reports': 'Reportes financieros',
+    '/accounting/reports/income-statement': 'Estado de resultados',
+    '/accounting/reports/balance-sheet': 'Balance general',
     '/accounting/expenses': 'Gastos',
     '/accounting/expenses/new': 'Nuevo gasto',
+    '/accounting/expense-categories': 'Categorías de gasto',
+    '/accounting/bank-reconciliation': 'Conciliación bancaria',
     '/accounting/available': 'Disponible',
     '/accounting/months': 'Resultado del mes',
     '/accounting/cash': 'Caja',
@@ -355,89 +357,90 @@ String getRouteTitle(String path) {
 
     // CRM / Clientes
     '/clientes': 'Clientes',
-    '/clientes/nuevo': 'Nuevo Cliente',
-    '/clientes/bicicletas': 'Directorio de Bicicletas',
+    '/clientes/nuevo': 'Nuevo cliente',
+    '/clientes/bicicletas': 'Directorio de bicicletas',
 
     // Bikeshop / Taller
     '/taller': 'Taller',
     '/taller/pegas': 'Trabajos',
-    '/taller/pegas/nueva': 'Nuevo Trabajo',
-    '/taller/calendario': 'Calendario Taller',
-    '/taller/nueva-pega': 'Nuevo Trabajo',
-    '/taller/estados': 'Estados de Trabajos',
-    '/taller/sujetos': 'Catálogo de Elementos',
+    '/taller/pegas/nueva': 'Nuevo trabajo',
+    '/taller/calendario': 'Calendario del taller',
+    '/taller/bicicletas': 'Bicicletas',
+    '/taller/marcas-modelos': 'Marcas y modelos',
+    '/taller/nueva-pega': 'Nuevo trabajo',
+    '/taller/estados': 'Estados de trabajos',
+    '/taller/sujetos': 'Catálogo de elementos',
     '/taller/avisos': 'Avisos y garantía',
     '/taller/metricas': 'Métricas del taller',
     '/taller/manual': 'Manual del taller',
     '/taller/claude': 'Claude en los chats',
-    '/taller/marcas-bicicletas': 'Marcas de Bicicletas',
-    '/taller/logbook': 'Logbook Cliente',
+    '/taller/marcas-bicicletas': 'Marcas de bicicletas',
 
-    // Wheel Building
-    '/wheel-building/hubs': 'Mazas',
-    '/wheel-building/rims': 'Aros',
-    '/wheel-building/spokes': 'Rayos',
-    '/wheel-building/wizard': 'Constructor de Ruedas',
-    '/wheel-building/spoke-calculator': 'Calculadora de Rayos',
+    '/taller/spoke-calculator': 'Calcular rayos',
 
     // Inventory
     '/inventory/products': 'Productos',
-    '/inventory/products/new': 'Nuevo Producto',
-    '/inventory/products/import': 'Importar Productos',
+    '/inventory/products/new': 'Nuevo producto',
+    '/inventory/products/import': 'Importar productos',
     '/inventory/products/duplicates': 'Fichas repetidas',
     '/inventory/products/to-look-at': 'Mirar en la bodega',
     '/inventory/services': 'Servicios',
-    '/inventory/services/new': 'Nuevo Servicio',
+    '/inventory/services/new': 'Nuevo servicio',
     '/inventory/services/prices': 'Precios de servicios',
     '/inventory/categories': 'Categorías',
-    '/inventory/categories/new': 'Nueva Categoría',
+    '/inventory/categories/new': 'Nueva categoría',
     '/inventory/brands': 'Marcas',
     '/inventory/count': 'Contar la bodega',
-    '/inventory/brands/new': 'Nueva Marca',
-    '/inventory/stock-movements': 'Movimientos de Stock',
-    '/inventory/stock-adjustments': 'Ajustes de Stock',
+    '/inventory/brands/new': 'Nueva marca',
+    '/inventory/movements': 'Movimientos de stock',
+    '/inventory/stock-movements': 'Movimientos de stock',
+    '/inventory/stock-adjustments': 'Ajustes de stock',
 
     // Sales
-    '/sales/invoices': 'Facturas de Venta',
-    '/sales/invoices/new': 'Nueva Factura',
-    '/sales/payments': 'Pagos Recibidos',
+    '/sales/invoices': 'Facturas de venta',
+    '/sales/invoices/new': 'Nueva factura',
+    '/sales/payments': 'Pagos recibidos',
     '/sales/quotes': 'Cotizaciones',
-    '/sales/payments/new': 'Nuevo Pago',
+    '/sales/payments/new': 'Nuevo pago',
+    '/sales/reports': 'Informes de ventas',
+    '/sales/reports/by-product': 'Ventas por artículo',
+    '/sales/reports/by-customer': 'Ventas por cliente',
 
     // Purchases. `/purchases` is the list the menu calls «Facturas de
     // compra» (2026-11-08); without these the tabs read the path: «Purchases»,
     // «New», «RECEIPTS».
     '/purchases': 'Facturas de compra',
     '/purchases/new': 'Nuevo documento',
-    '/purchases/invoices': 'Facturas de Compra',
-    '/purchases/invoices/new': 'Nueva Compra',
+    '/purchases/invoices': 'Facturas de compra',
+    '/purchases/invoices/new': 'Nueva compra',
     '/purchases/suppliers': 'Proveedores',
-    '/purchases/suppliers/new': 'Nuevo Proveedor',
-    '/purchases/payments': 'Pagos a Proveedores',
-    '/purchases/assistant': 'Asistente de Compras',
+    '/purchases/suppliers/new': 'Nuevo proveedor',
+    '/purchases/payments': 'Pagos a proveedores',
+    '/purchases/assistant': 'Asistente de compras',
     '/purchases/needs': 'Lo que no puede faltar',
     '/purchases/smart-list': 'Lo que no puede faltar',
 
     // POS
-    '/pos': 'Punto de Venta',
+    '/pos': 'Punto de venta',
     '/pos/cart': 'Carrito POS',
     '/pos/payment': 'Pago POS',
     '/pos/receipt': 'Recibo POS',
 
     // HR
     '/hr/employees': 'Trabajadores',
-    '/hr/employees/new': 'Nuevo Trabajador',
+    '/hr/employees/new': 'Nuevo trabajador',
+    '/hr/contracts': 'Contratos',
     '/hr/planning': 'Planificación',
     '/hr/attendance': 'Asistencia',
     '/hr/attendances': 'Asistencias',
-    '/hr/kiosk': 'Modo Kiosko',
-    '/hr/medical-leaves': 'Licencias Médicas',
+    '/hr/kiosk': 'Modo kiosko',
+    '/hr/medical-leaves': 'Licencias médicas',
     '/hr/payroll': 'Nóminas',
     '/hr/payroll/reconcile': 'Importar cartola',
 
     // Website
-    '/website': 'Sitio Web',
-    '/website/pages': 'Gestión de Páginas',
+    '/website': 'Sitio web',
+    '/website/pages': 'Gestión de páginas',
     '/website/navigation': 'Navegación',
     '/website/destinations': 'Destinos y enlaces',
     '/website/product-visibility': 'Catálogo de la tienda',
@@ -454,25 +457,36 @@ String getRouteTitle(String path) {
 
     // Storage
     '/storage': 'Archivos',
+    '/chat': 'Mensajería',
 
     // Settings
     '/settings': 'Configuración',
     '/settings/appearance': 'Apariencia',
-    '/settings/business-hours': 'Horario de Atención',
+    '/settings/company': 'Datos de la empresa',
+    '/settings/whatsapp': 'WhatsApp',
+    '/settings/meta': 'Instagram y Messenger',
+    '/settings/notifications': 'Notificaciones',
+    '/settings/label-printer': 'Impresora de etiquetas',
+    '/settings/business-hours': 'Horario de atención',
     '/settings/users': 'Usuarios y roles',
-    '/settings/payment-methods': 'Métodos de Pago',
-    '/settings/payment-terminals': 'Terminales y Abonos',
+    '/settings/payment-methods': 'Métodos de pago',
+    '/settings/payment-terminals': 'Terminales y abonos',
     '/settings/bluetooth-scanner': 'Escáner Bluetooth',
     '/settings/keyboard-scanner': 'Escáner USB',
-    '/settings/remote-scanner': 'Escáner Remoto',
+    '/settings/remote-scanner': 'Escáner remoto',
     '/settings/phones': 'Celulares vinculados',
     '/settings/shop-computer': 'Computador del taller',
     '/settings/avisos': 'Avisos en este teléfono',
     '/settings/backup': 'Respaldos',
-    '/settings/factory-reset': 'Reseteo de Fábrica',
+    '/settings/factory-reset': 'Reseteo de fábrica',
 
     // Tools
     '/tools/web': 'Portal Web',
+    '/tools/spreadsheets': 'Planillas',
+    '/tools/whatsapp-web': 'WhatsApp Web',
+    '/tools/sheets': 'Google Sheets',
+    '/tools/notion': 'Notion',
+    '/tools/analytics': 'Analytics',
 
     // WebView modules
     '/webview/feria-del-disco': 'Feria del Disco',
@@ -492,15 +506,15 @@ String getRouteTitle(String path) {
 
   // Handle /clientes/:id/editar → "Editar Cliente"
   if (cleanPath.contains('/editar') || cleanPath.contains('/edit')) {
-    if (cleanPath.startsWith('/clientes/')) return 'Editar Cliente';
-    if (cleanPath.startsWith('/inventory/products/')) return 'Editar Producto';
+    if (cleanPath.startsWith('/clientes/')) return 'Editar cliente';
+    if (cleanPath.startsWith('/inventory/products/')) return 'Editar producto';
     if (cleanPath.startsWith('/inventory/categories/')) {
-      return 'Editar Categoría';
+      return 'Editar categoría';
     }
-    if (cleanPath.startsWith('/inventory/brands/')) return 'Editar Marca';
-    if (cleanPath.startsWith('/sales/invoices/')) return 'Editar Factura';
-    if (cleanPath.startsWith('/sales/payments/')) return 'Editar Pago';
-    if (cleanPath.startsWith('/purchases/invoices/')) return 'Editar Compra';
+    if (cleanPath.startsWith('/inventory/brands/')) return 'Editar marca';
+    if (cleanPath.startsWith('/sales/invoices/')) return 'Editar factura';
+    if (cleanPath.startsWith('/sales/payments/')) return 'Editar pago';
+    if (cleanPath.startsWith('/purchases/invoices/')) return 'Editar compra';
     if (cleanPath.startsWith('/purchases/payments/')) {
       return 'Editar pago a proveedor';
     }
@@ -508,20 +522,20 @@ String getRouteTitle(String path) {
       return 'Editar factura de compra';
     }
     if (cleanPath.startsWith('/purchases/suppliers/')) {
-      return 'Editar Proveedor';
+      return 'Editar proveedor';
     }
-    if (cleanPath.startsWith('/accounting/accounts/')) return 'Editar Cuenta';
+    if (cleanPath.startsWith('/accounting/accounts/')) return 'Editar cuenta';
     if (cleanPath.startsWith('/accounting/expenses/')) return 'Corregir gasto';
-    if (cleanPath.startsWith('/hr/employees/')) return 'Editar Trabajador';
+    if (cleanPath.startsWith('/hr/employees/')) return 'Editar trabajador';
     if (cleanPath.startsWith('/taller/pegas/') ||
         cleanPath.startsWith('/taller/pega/')) {
-      return 'Editar Trabajo';
+      return 'Editar trabajo';
     }
   }
 
-  // Handle detail views /clientes/:id → "Cliente"
+  // La página de una cosa se llama como la cosa: «Detalle» no cabe y no dice nada.
   if (RegExp(r'^/clientes/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Cliente';
+    return 'Cliente';
   }
   if (cleanPath.startsWith('/taller/pegas/revision/')) {
     return 'Diagnóstico rápido';
@@ -538,10 +552,10 @@ String getRouteTitle(String path) {
   // this presentation helper so restored workspace history still gets a
   // useful title even though new navigation always emits the canonical route.
   if (RegExp(r'^/taller/pegas?/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Trabajo';
+    return 'Trabajo';
   }
   if (RegExp(r'^/sales/invoices/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Factura';
+    return 'Factura';
   }
   if (RegExp(r'^/sales/invoices/[^/]+/payment$').hasMatch(cleanPath)) {
     return 'Cobrar';
@@ -550,15 +564,22 @@ String getRouteTitle(String path) {
     return 'Pagar compra';
   }
   if (RegExp(r'^/sales/payments/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Pago';
+    return 'Pago';
   }
   if (RegExp(r'^/sales/quotes/[^/]+$').hasMatch(cleanPath)) {
     return 'Cotización';
   }
+  if (cleanPath.startsWith('/sales/reports/by-product/')) {
+    return 'Ventas por artículo';
+  }
+  if (cleanPath.startsWith('/taller/bicicletas/')) return 'Bicicleta';
+  if (cleanPath.startsWith('/hr/employees/')) return 'Trabajador';
+  if (cleanPath.startsWith('/tools/spreadsheets/')) return 'Planilla';
+  if (cleanPath.startsWith('/reportes/')) return 'Reporte';
   if (cleanPath.startsWith('/purchases/cart/')) return 'Carro de compras';
   if (cleanPath.startsWith('/purchases/box/')) return 'Llegó la caja';
   if (RegExp(r'^/purchases/invoices/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Compra';
+    return 'Compra';
   }
   if (RegExp(r'^/purchases/suppliers/[^/]+$').hasMatch(cleanPath)) {
     return 'Proveedor';
@@ -573,7 +594,7 @@ String getRouteTitle(String path) {
     return 'Factura de compra';
   }
   if (RegExp(r'^/inventory/products/[^/]+$').hasMatch(cleanPath)) {
-    return 'Detalle Producto';
+    return 'Producto';
   }
   // La página de una marca (`/new` ya se resolvió arriba, en la tabla).
   if (RegExp(r'^/inventory/brands/[^/]+$').hasMatch(cleanPath)) {

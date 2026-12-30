@@ -37,6 +37,7 @@ import 'video_banner_io.dart' if (dart.library.html) 'video_banner_web.dart'
     as video_platform;
 import 'premium_product_card.dart';
 import 'snap_result.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// A free-position "canvas" section that can contain multiple elements (text/button/etc.)
 /// positioned absolutely within the block.
@@ -1388,7 +1389,7 @@ class _CanvasBlockState extends State<CanvasBlock> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
+            errorSentence(error),
           ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),

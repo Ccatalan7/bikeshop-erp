@@ -30,17 +30,15 @@ class FactoryResetService {
         deleteStockMovements ||
         deleteAccounting) {
       throw StateError(
-        'El borrado de datos financieros o de inventario está deshabilitado '
-        'en la aplicación. Una depuración de ERP debe ejecutarse como una '
-        'operación administrativa atómica, respaldada y auditada.',
+        'Las ventas, las compras, el inventario y la contabilidad no se borran '
+        'desde aquí.',
       );
     }
 
     if (deleteStockMovements && !deleteInventory) {
       throw StateError(
         'No se puede eliminar el historial de movimientos sin eliminar '
-        'también el inventario. El libro de stock es evidencia contable e '
-        'inmutable; use un ajuste trazable para corregir existencias.',
+        'también el inventario. Las existencias se corrigen con un ajuste.',
       );
     }
   }
@@ -49,16 +47,15 @@ class FactoryResetService {
     final normalized = moduleName.trim().toLowerCase();
     if (normalized == 'hr') {
       throw StateError(
-        'El módulo de RR.HH. no admite borrado masivo desde el cliente. '
-        'La desvinculación de trabajadores debe conservar su historial.',
+        'RR.HH. no se borra desde aquí: la historia de quien trabajó se '
+        'conserva.',
       );
     }
     if (const {'sales', 'purchases', 'inventory', 'accounting'}
         .contains(normalized)) {
       throw StateError(
-        'El módulo $normalized no admite borrado masivo desde el cliente. '
-        'Los documentos, movimientos y asientos requieren una operación '
-        'administrativa atómica, respaldada y auditada.',
+        'Las ventas, las compras, el inventario y la contabilidad no se borran '
+        'desde aquí.',
       );
     }
   }
@@ -152,7 +149,7 @@ class FactoryResetService {
   Future<void> performFactoryReset() async {
     throw UnsupportedError(
       'El restablecimiento financiero total está deshabilitado en el cliente. '
-      'Requiere una operación administrativa atómica, respaldada y auditada.',
+      'No se borra desde aquí',
     );
     // ignore: dead_code
     try {

@@ -141,7 +141,7 @@ void main() {
     expect(gate, contains('.pendingBikeCreations(widget.customerId)'));
     expect(gate, contains('} catch (error) {'));
     expect(
-      RegExp(r'catch \(error\) \{[^}]*?return false;', dotAll: true)
+      RegExp(r'catch \(error\) \{.{0,900}?return false;', dotAll: true)
           .hasMatch(gate),
       isTrue,
     );

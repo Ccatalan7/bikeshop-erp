@@ -19,6 +19,7 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/unsaved_work.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -43,6 +44,7 @@ import '../config/brake_canonical_data.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/diagnosis_field_definitions.dart';
 import '../config/drivetrain_canonical_data.dart';
+import '../config/service_answer_copy.dart';
 import '../config/service_question_contract.dart';
 import '../config/workshop_compatibility.dart';
 import '../services/bike_product_compatibility_service.dart';
@@ -126,6 +128,8 @@ import '../../../shared/routes/route_exit_guard.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Una pestaña a la que se puede pasar una línea, como la ofrece su menú.
 typedef JobLineMoveTarget = ({
@@ -694,12 +698,12 @@ const Map<String, String> _kShifterConditionOptions = {
 const Map<String, String> _kWheelTireConditionOptions = {
   'ok': 'Buen estado',
   'worn': 'Desgastada',
-  'damaged': 'Danada / cortada',
+  'damaged': 'Dañada / cortada',
   'replace': 'Reemplazar',
 };
 
 const Map<String, String> _kWheelRimConditionOptions = {
-  'ok': 'Recto / sin dano',
+  'ok': 'Recto / sin daño',
   'attention': 'Descentrado leve',
   'bent': 'Golpeado / desviado',
   'cracked': 'Fisurado',
@@ -707,15 +711,15 @@ const Map<String, String> _kWheelRimConditionOptions = {
 };
 
 const Map<String, String> _kWheelSpokeConditionOptions = {
-  'ok': 'Tension pareja',
+  'ok': 'Tensión pareja',
   'loose': 'Rayos sueltos',
-  'uneven': 'Tension dispareja',
+  'uneven': 'Tensión dispareja',
   'broken': 'Rayos cortados',
 };
 
 const Map<String, String> _kWheelHubBearingConditionOptions = {
   'ok': 'Gira suave',
-  'rough': 'Aspero',
+  'rough': 'Áspero',
   'play': 'Con juego',
   'service': 'Requiere servicio',
   'replace': 'Reemplazar',
@@ -729,13 +733,13 @@ const Map<String, String> _kWheelTubeConditionOptions = {
 const Map<String, String> _kWheelTubelessStatusOptions = {
   'ok': 'Sellado correcto',
   'leaking': 'Pierde aire',
-  'dry_sealant': 'Liquido seco',
+  'dry_sealant': 'Líquido seco',
   'not_applicable': 'No aplica',
 };
 
 const Map<String, String> _kBearingConditionOptions = {
   'ok': 'Gira suave',
-  'rough': 'Aspero',
+  'rough': 'Áspero',
   'play': 'Con juego',
   'service': 'Requiere servicio',
   'replace': 'Reemplazar',
@@ -746,12 +750,12 @@ const Map<String, String> _kMechanicalNoiseStatusOptions = {
   'creaking': 'Crujido / chirrido',
   'clicking': 'Click / golpeteo',
   'knocking': 'Golpe / clunk',
-  'service': 'Requiere revision',
+  'service': 'Requiere revisión',
 };
 
 const Map<String, String> _kSuspensionConditionOptions = {
   'ok': 'Funcionamiento correcto',
-  'rough': 'Recorrido aspero',
+  'rough': 'Recorrido áspero',
   'sticky': 'Recorrido duro / pegado',
   'leaking': 'Perdida de aire / aceite',
   'play': 'Con juego',
@@ -1636,7 +1640,7 @@ class _MechanicJobBikeContextCardState
         if (snapshot.lastConfirmedAt != null) ...[
           const SizedBox(height: 8),
           Text(
-            'Ultima confirmacion: ${DateFormat('dd/MM/yyyy').format(shopTime(snapshot.lastConfirmedAt!))}',
+            'Última confirmación: ${DateFormat('dd/MM/yyyy').format(shopTime(snapshot.lastConfirmedAt!))}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -2642,7 +2646,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         });
         if (widget.jobId == null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error al cargar datos: $e')),
+            SnackBar(content: Text('Error al cargar datos: ${errorWords(e)}')),
           );
         }
       }
@@ -3558,7 +3562,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al crear cliente: $e'),
+          content: Text('Error al crear cliente: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -3587,7 +3591,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudieron cargar los clientes: $e'),
+            content:
+                Text('No se pudieron cargar los clientes: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -4110,7 +4115,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     if (_isSaving || _isCommercialSnapshotLocked) return;
     if (_selectedCustomer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Primero seleccione un cliente')),
+        const SnackBar(content: Text('Falta elegir el cliente')),
       );
       return;
     }
@@ -6394,10 +6399,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
           SnackBar(
             content: Text(
               paymentRaceReconciled
-                  ? 'Se confirmó un pago concurrente. La factura y el contenido comercial protegido se mantuvieron sin reescritura. Reabre la ficha para cargar el estado vigente antes de continuar. Detalle: $e'
+                  ? 'Se confirmó un pago concurrente. La factura y el contenido comercial protegido se mantuvieron sin reescritura. Reabre la ficha para cargar el estado vigente antes de continuar. Detalle: ${errorWords(e)}'
                   : persistedJobId != null && widget.jobId == null
-                      ? 'El trabajo quedó creado, pero una etapa posterior falló. Abriremos la ficha existente para evitar duplicarlo. Detalle: $e'
-                      : 'Error al guardar trabajo: $e',
+                      ? 'El trabajo quedó creado, pero una etapa posterior falló. Abriremos la ficha existente para evitar duplicarlo. Detalle: ${errorWords(e)}'
+                      : 'Error al guardar trabajo: ${errorWords(e)}',
             ),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 10),
@@ -6530,7 +6535,9 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir la conversación: $e')),
+          SnackBar(
+              content:
+                  Text('No se pudo abrir la conversación: ${errorWords(e)}')),
         );
       }
     }
@@ -6626,7 +6633,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar bicicleta: $e'),
+              content: Text('Error al eliminar bicicleta: ${errorWords(e)}'),
               backgroundColor: Colors.red,
             ),
           );
@@ -7138,7 +7145,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al adjuntar archivo: $e')),
+          SnackBar(
+              content: Text('Error al adjuntar archivo: ${errorWords(e)}')),
         );
       }
     }
@@ -8244,7 +8252,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           content: Text(
             error is ClientDataSaveException
                 ? error.message
-                : 'El celular no se guardó: $error',
+                : 'El celular no se guardó: ${errorWords(error)}',
           ),
           backgroundColor: danger,
         ),
@@ -8332,7 +8340,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     ? 'La factura de este trabajo tiene pagos vigentes. Puedes actualizar diagnóstico, notas y el estado operativo de un servicio normal; productos, precios, descuento, totales y factura quedan protegidos. Una garantía cubierta requiere resolver primero el pago desde la factura.'
                     : 'No se pudo confirmar el estado de pago de la factura. Por seguridad puedes actualizar diagnóstico, notas y el estado operativo de un servicio normal; la información comercial queda protegida hasta recargarla correctamente.'
             : isFinalQuotation
-                ? 'Este documento ya salió de edición. Para aprobar, rechazar, reabrir o convertir usa las acciones auditadas de la tabla; así no se altera lo enviado al cliente.'
+                ? 'Este documento ya salió de edición. Para aprobar, rechazar, reabrir o convertir usa las acciones de la tabla: así no se altera lo enviado al cliente.'
                 : 'Este trabajo ya es un servicio cobrable y puede seguir actualizándose normalmente. Los valores que el cliente aprobó permanecen inmutables en el historial de la propuesta.';
 
     if (widget.isInlineWorkspace &&
@@ -13079,7 +13087,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _generatingNarrativeDraftTabId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo generar el borrador: $e')),
+        SnackBar(
+            content: Text('No se pudo generar el borrador: ${errorWords(e)}')),
       );
     }
   }
@@ -13230,7 +13239,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (cockpitNarrative != null) {
       sections.add(
         _DiagnosisNarrativeSection(
-          title: 'Cockpit / direccion',
+          title: 'Dirección',
           body: cockpitNarrative,
         ),
       );
@@ -13246,7 +13255,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (suspensionNarrative != null) {
       sections.add(
         _DiagnosisNarrativeSection(
-          title: 'Suspension',
+          title: 'Suspensión',
           body: suspensionNarrative,
         ),
       );
@@ -14143,17 +14152,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   String? _describeDrivetrainCableConditionSentence(String? status) {
     switch (status) {
       case 'ok':
-        return 'Los cables y fundas de cambios funcionan con un recorrido suave y sin resistencia anormal.';
+        return 'Las piolas y fundas de cambios corren suaves.';
       case 'high_friction':
-        return 'Los cables de cambios presentan friccion alta o recorrido duro.';
+        return 'Las piolas de cambios están duras.';
       case 'frayed':
-        return 'Los cables de cambios se encuentran deshilachados y conviene reemplazarlos.';
+        return 'Las piolas de cambios están deshilachadas y conviene cambiarlas.';
       case 'corroded':
-        return 'Los cables de cambios presentan corrosion visible.';
+        return 'Las piolas de cambios están oxidadas.';
       case 'housing_damaged':
-        return 'Las fundas de cambios presentan danio o colapso.';
+        return 'Las fundas de cambios están dañadas o aplastadas.';
       case 'replace':
-        return 'El sistema de cables y fundas presenta un danio severo y requiere recambio.';
+        return 'Las piolas y fundas de cambios están muy dañadas y hay que cambiarlas.';
       default:
         return null;
     }
@@ -14269,7 +14278,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'ok':
         return null;
       case 'attention':
-        return '$subject requiere revision.';
+        return '$subject requiere revisión.';
       case 'worn':
         return '$subject presenta desgaste.';
       case 'damaged':
@@ -14281,13 +14290,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'loose':
         return '$subject presentan soltura.';
       case 'uneven':
-        return '$subject presentan tension dispareja.';
+        return '$subject presentan tensión dispareja.';
       case 'broken':
         return '$subject presentan cortes o roturas.';
       case 'flat':
         return '$subject está pinchada.';
       case 'rough':
-        return '$subject gira aspera.';
+        return '$subject gira áspera.';
       case 'play':
         return '$subject presenta juego.';
       case 'service':
@@ -14307,7 +14316,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'leaking':
         return 'El sistema tubeless pierde aire o no está sellando correctamente.';
       case 'dry_sealant':
-        return 'El liquido tubeless se encuentra seco o insuficiente.';
+        return 'El líquido tubeless se encuentra seco o insuficiente.';
       default:
         return null;
     }
@@ -14341,7 +14350,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'knocking':
         return '$subject presenta golpeteos o juego marcado.';
       case 'service':
-        return '$subject requiere revision por ruidos o funcionamiento irregular.';
+        return '$subject requiere revisión por ruidos o funcionamiento irregular.';
       default:
         return null;
     }
@@ -14352,9 +14361,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'ok':
         return '$subject funciona correctamente.';
       case 'attention':
-        return '$subject requiere revision.';
+        return '$subject requiere revisión.';
       case 'rough':
-        return '$subject presenta funcionamiento aspero.';
+        return '$subject presenta funcionamiento áspero.';
       case 'sticky':
         return '$subject presenta recorrido pegado o poco fluido.';
       case 'leaking':
@@ -16401,7 +16410,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             _buildDiagnosisSelectField(
               keySuffix:
                   'diag_cable_condition_${currentTab.tabId}_${drivetrainSheet.cableCondition ?? 'empty'}',
-              label: 'Estado cables y fundas',
+              label: 'Estado de piolas y fundas',
               icon: Icons.swap_horiz,
               value: drivetrainSheet.cableCondition,
               options: kDrivetrainCableConditionOptions,
@@ -16501,7 +16510,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _normalizeNullableText(technicalValues['valveType']?.toString() ?? '');
     addContextChip(
       Icons.opacity_outlined,
-      valveType == null ? null : 'Valvula $valveType',
+      valveType == null ? null : 'Válvula $valveType',
     );
 
     return Column(
@@ -16826,7 +16835,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _buildDiagnosisSelectField(
           keySuffix:
               'diag_cockpit_noise_${currentTab.tabId}_${cockpitSheet.headsetNoiseStatus ?? 'empty'}',
-          label: 'Ruidos / juego direccion',
+          label: 'Ruidos o juego de la dirección',
           icon: Icons.graphic_eq,
           value: cockpitSheet.headsetNoiseStatus,
           options: _kMechanicalNoiseStatusOptions,
@@ -16846,7 +16855,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           initialValue: cockpitSheet.notes,
           decoration: const InputDecoration(
-            labelText: 'Notas cockpit / direccion',
+            labelText: 'Notas de la dirección',
             border: OutlineInputBorder(),
             alignLabelWithHint: true,
           ),
@@ -16936,7 +16945,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Text(
-              'La bici no expone un componente de suspension visitable desde el perfil tecnico actual. Puedes dejar notas si observaste algo relevante, pero no se fuerza una ficha imposible para una configuracion rigida.',
+              'Su ficha dice que no tiene suspensión.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.45,
@@ -16981,7 +16990,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           initialValue: suspensionSheet.notes,
           decoration: const InputDecoration(
-            labelText: 'Notas suspension',
+            labelText: 'Notas de la suspensión',
             border: OutlineInputBorder(),
             alignLabelWithHint: true,
           ),
@@ -17253,12 +17262,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }
 
   String _formatPercentMeasurement(double? value) {
-    if (value == null) return 'Sin medicion';
+    if (value == null) return 'Sin medición';
     return '${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)}%';
   }
 
   String _formatRotorThickness(double? value) {
-    if (value == null) return 'Sin medicion';
+    if (value == null) return 'Sin medición';
     return '${value.toStringAsFixed(2)} mm';
   }
 
@@ -17531,7 +17540,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Este sistema ya usa el mismo controlador visual compartido del resto del backbone, pero la plantilla $templateKey todavía no modela una ficha estructurada editable para esta visita.',
+                  'Este sistema todavía no tiene ficha para llenar.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface,
                     height: 1.45,
@@ -17872,7 +17881,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           _buildDiagnosisSelectField(
             keySuffix:
                 'diag_${prefix}_pad_contamination_${currentTab.tabId}_${brakeSheet.padContaminationStatus ?? 'empty'}',
-            label: 'Contaminacion pastillas $title',
+            label: 'Contaminación de pastillas, $title',
             icon: Icons.cleaning_services_outlined,
             value: brakeSheet.padContaminationStatus,
             options: kBrakePadContaminationOptions,
@@ -18011,7 +18020,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           const SizedBox(height: 8),
           Text(
-            'Referencia rapida: <= 1.7 mm requiere atencion y <= 1.5 mm se considera critico para esta capa de memoria.',
+            '1,7 mm o menos, en atención; 1,5 mm o menos, para cambiar.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -18042,7 +18051,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             children: [
               Expanded(
                 child: Text(
-                  'Sintomas freno $title',
+                  'Síntomas freno $title',
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -18063,7 +18072,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             options: _quickReview ? _brakeReviewOptions : _kBrakeSymptomOptions,
             exclusiveValue: kBrakeNoSymptoms,
             selectedValues: brakeSheet.symptomKeys,
-            dialogTitle: 'Sintomas freno $title',
+            dialogTitle: 'Síntomas freno $title',
             onChanged: (nextSymptoms) {
               final orderedSymptoms = brakeDiagnosisSymptoms(nextSymptoms);
               update(
@@ -18175,11 +18184,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     ? const Icon(Icons.arrow_drop_down)
                     : null,
                 errorText: _hasAttemptedSave && _selectedCustomer == null
-                    ? 'Seleccione un cliente'
+                    ? 'Elegir cliente'
                     : null,
               ),
               child: Text(
-                _selectedCustomer?.name ?? 'Seleccione un cliente',
+                _selectedCustomer?.name ?? 'Elegir cliente',
                 style: _selectedCustomer != null
                     ? null
                     : TextStyle(color: Colors.grey[600]),
@@ -18216,7 +18225,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                           ? _warrantySourceObjectError!
                           : _selectedBike != null
                               ? '${_selectedBike!.displayName}${_selectedBike!.serialNumber != null ? ' (S/N: ${_selectedBike!.serialNumber})' : ''}'
-                              : 'Seleccione una bicicleta',
+                              : 'Elegir bicicleta',
                   style: _selectedBike != null
                       ? null
                       : TextStyle(color: Colors.grey[600]),
@@ -18321,7 +18330,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                 enabled: false,
               ),
               child: Text(
-                'Primero seleccione un cliente',
+                'Falta elegir el cliente',
                 style: TextStyle(color: Colors.grey[600]),
               ),
             ),
@@ -19432,8 +19441,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             prefixIcon: const Icon(Icons.history),
             suffixIcon: sourceLocked
                 ? const Tooltip(
-                    message:
-                        'El vínculo está bloqueado para preservar la trazabilidad.',
+                    message: 'Ya no se cambia: es de donde viene la garantía',
                     child: Icon(Icons.lock_outline),
                   )
                 : const Tooltip(
@@ -20613,7 +20621,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('$error'),
+            content: Text(errorSentence(error)),
             backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
           ),
         );
@@ -21665,12 +21673,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             question.key != 'which_wheel' &&
             !config.hiddenQuestionKeys.contains(question.key) &&
             blank(config.initialAnswers[question.key]))
-          question.label.replaceAll('¿', '').replaceAll('?', '').trim(),
+          serviceAnswerName(question.key, question: question.label),
     ];
     if (missing.isNotEmpty) {
       return _LineConfigStatus(
         JobLineChipTone.warning,
-        'Falta: ${missing.join(', ')}',
+        'Falta: ${missing.join(', ').toLowerCase()}',
       );
     }
     if (item.hasWizardAnswers) {
@@ -22651,9 +22659,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Center(
             child: Text(
-              item.hours % 1 == 0
-                  ? item.hours.toStringAsFixed(0)
-                  : item.hours.toStringAsFixed(2),
+              figure(item.hours, decimals: 2),
               style: theme.textTheme.bodyMedium,
             ),
           ),
@@ -23908,9 +23914,7 @@ class _PartItemRowState extends State<_PartItemRow> {
     if (widget.locked) {
       return _lockedNumber(
         theme,
-        mobileLayout
-            ? '\$ ${item.unitPrice.toStringAsFixed(0)}'
-            : item.unitPrice.toStringAsFixed(0),
+        ChileanUtils.formatCurrency(item.unitPrice),
         mobileLayout: mobileLayout,
         label: 'Precio unit.',
         showLock: true,
@@ -24228,13 +24232,13 @@ class _PartItemDialogState extends State<_PartItemDialog> {
 
             if (_selection == null ||
                 _productTextController.text.trim().isEmpty) {
-              errorMessage = 'Por favor seleccione o ingrese un producto';
+              errorMessage = 'Falta el producto';
             } else if (_quantityController.text.isEmpty ||
                 int.tryParse(_quantityController.text) == null) {
-              errorMessage = 'Por favor ingrese una cantidad válida';
+              errorMessage = 'Falta la cantidad';
             } else if (_priceController.text.isEmpty ||
                 double.tryParse(_priceController.text) == null) {
-              errorMessage = 'Por favor ingrese un precio válido';
+              errorMessage = 'Falta el precio';
             } else if (int.parse(_quantityController.text) <= 0) {
               errorMessage = 'La cantidad debe ser mayor a 0';
             } else if (double.parse(_priceController.text) < 0) {
@@ -24655,16 +24659,15 @@ class _ServiceEntryDialogState extends State<_ServiceEntryDialog> {
             final trimmedDescription = _descriptionController.text.trim();
 
             if (parsedHours == null || parsedHours <= 0) {
-              _setValidationMessage('Ingrese un número de horas válido.');
+              _setValidationMessage('Faltan las horas.');
               return;
             }
             if (parsedRate == null || parsedRate < 0) {
-              _setValidationMessage('Ingrese una tarifa válida.');
+              _setValidationMessage('Falta la tarifa.');
               return;
             }
             if (trimmedDescription.isEmpty && _selectedService == null) {
-              _setValidationMessage(
-                  'Seleccione un servicio o ingrese una descripción.');
+              _setValidationMessage('Falta el servicio o una descripción.');
               return;
             }
 

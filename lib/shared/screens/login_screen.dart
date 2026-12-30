@@ -166,8 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final user = response.user;
       if (user == null) {
-        throw Exception(
-            'Error al crear la cuenta. Por favor intente con otro correo.');
+        throw Exception('No se pudo crear la cuenta. Prueba con otro correo.');
       }
 
       final session = response.session;

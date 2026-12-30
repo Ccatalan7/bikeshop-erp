@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/access/erp_permissions.dart';
@@ -16,6 +15,7 @@ import '../../../shared/services/user_management_service.dart';
 import '../../../shared/utils/auth_input_validation.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/vb_notice.dart';
+import '../../../shared/utils/store_zone.dart';
 
 enum _IdentityAudience { staff, customers, invitations }
 
@@ -1620,7 +1620,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 : () => _confirmAccountRemoval(
                       title: 'Dar de baja cuenta interna',
                       message:
-                          'Se retirará el acceso ERP de $email. Si existe trazabilidad de mensajería, la identidad y su autoría se conservarán desactivadas para auditoría.',
+                          '$email deja de entrar al ERP. Sus mensajes se conservan, con su nombre.',
                       confirmLabel: 'Procesar baja',
                       action: () =>
                           _userService.deleteUser(user['id'].toString()),
@@ -1807,7 +1807,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 : () => _confirmAccountRemoval(
                       title: 'Dar de baja cuenta web',
                       message: isWebsiteOnlyAuth
-                          ? 'Se retirará el acceso web. Si existe trazabilidad de mensajería, la identidad se conservará desactivada para auditoría.'
+                          ? 'Deja de entrar a la tienda. Sus mensajes se conservan.'
                           : isSharedStaffAccount
                               ? 'Esto solo desvincula este cliente del login interno ERP. No elimina ni restringe el usuario del equipo.'
                               : 'Se retirará el acceso web de esta tienda y se conservarán la identidad global, la ficha CRM y su historial.',
@@ -3324,7 +3324,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                           prefixIcon: Icon(Icons.person_outline)),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                              ? 'Ingrese el nombre del cliente'
+                              ? 'Falta el nombre del cliente'
                               : null,
                     ),
                     const SizedBox(height: 12),
@@ -3610,21 +3610,12 @@ class _UserManagementPageState extends State<UserManagementPage> {
     try {
       final parsed = DateTime.parse(value.toString()).toUtc();
       return DateFormat('dd/MM/yyyy HH:mm').format(
-        tz.TZDateTime.from(parsed, _shopLocation()),
+        tz.TZDateTime.from(parsed, shopLocation()),
       );
     } catch (_) {
       return value.toString();
     }
   }
-}
-
-tz.Location? _shopLocationCache;
-
-tz.Location _shopLocation() {
-  final existing = _shopLocationCache;
-  if (existing != null) return existing;
-  tzdata.initializeTimeZones();
-  return _shopLocationCache = tz.getLocation('America/Santiago');
 }
 
 class _IdentityRowCopy {

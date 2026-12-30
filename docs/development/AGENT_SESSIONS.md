@@ -73,8 +73,10 @@ Nada de eso rige:
   (2026-12-23: «hazlo nomás»).** Lo terminado y
   probado sale por `RELEASES.md`; las compuertas están en
   `AGENT_ROOT_FIX_PLAN.md`, §3. Desde el 2026-12-28 va **con varios cambios
-  por versión**, como guía una al día: «acumúlalos un poquito y ahí los vas
-  publicando». Mientras tanto quedan comiteados en local, sin `push`.
+  por versión**: «acumúlalos un poquito y ahí los vas publicando». Y desde el
+  2026-12-30, **gradualmente**: sale el grupo que está listo, con el taller
+  abierto o cerrado, y lo que falta va en la que sigue. Mientras tanto quedan
+  comiteados en local, sin `push`.
 - **Siguen siendo del dueño:**
   - mover plata de verdad: pagos, transferencias y cobros;
   - escribirle a un cliente en su nombre;
@@ -195,8 +197,12 @@ El árbol, el índice y `main` local son compartidos:
   `main` ya juntado, antes de empujar** (2026-12-30). Cada copia había probado
   lo suyo y las cuatro pruebas que fallaron las rompía la suma: la 1.27.0 se
   devolvió dos veces en GitHub, casi 20 minutos cada una, por algo que en el
-  Mac se ve en tres. Con decenas de archivos cambiados la lista es larga: se
-  parte en dos mitades a la vez.
+  Mac se ve en tres. Con decenas de archivos cambiados la lista es larga: va en
+  **una sola tanda**, con `--concurrency=2` y `nice -n 15`, y se sigue trabajando
+  mientras corre. Partirla en dos mitades a la vez (lo que decía aquí) dejó al
+  dueño sin Mac el 2026-12-30: con la app de debug, Colima y las pruebas de otro
+  proyecto la carga pasó de 100 en 8 núcleos y tuvo que reiniciarlo. Los chats
+  comparten un solo turno para Flutter.
 - **`flutter test` sin archivos corre la suite completa** (2026-12-22). Una lista vacía
   por un patrón sin comillas en zsh la corrió tres minutos. El script de arriba no
   parte con la lista vacía.
@@ -204,6 +210,12 @@ El árbol, el índice y `main` local son compartidos:
   (2026-12-23). Los dos preparan los recursos en `build/unit_test_assets`; lanzados
   juntos, uno cayó con `ShaderCompilerException` y parecía una prueba fallida. Con 8
   segundos entre uno y otro, 170 archivos en tres partes pasaron en 1 min 50 s.
+- **Un reinicio del Mac borra las alarmas y los vigías de todos los chats, y macOS vuelve
+  a abrir la app de debug suelta** (2026-12-30): sin su sesión de `flutter run` gasta un
+  núcleo entero y no se puede recargar. Al volver se cierra y se parte con
+  `native_session.sh`, se rehacen los recordatorios y se despierta a los chats que tenían
+  una hora puesta. El scratchpad de `/private/tmp` también se borra: lo que tiene que
+  durar va en `~/Dev/plan-del-taller/agente/`.
 - **Lo que queda corriendo se cierra al terminar.** Esa noche había cinco
   servidores de `services/storefront_html/run_local.sh`, de hasta nueve días y
   550 MB cada uno. Ahora se cierran solos a las 8 horas

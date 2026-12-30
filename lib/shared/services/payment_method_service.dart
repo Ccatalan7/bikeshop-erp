@@ -10,11 +10,16 @@ class PaymentMethodService extends ChangeNotifier {
   final SupabaseClient _supabase = Supabase.instance.client;
 
   List<PaymentMethod> _paymentMethods = [];
+  List<PaymentMethod> _inactiveMethods = [];
   final Map<String, PaymentMethod> _historicalMethods = {};
   bool _isLoading = false;
   String? _error;
 
   List<PaymentMethod> get paymentMethods => _paymentMethods;
+
+  /// Los que ya no se ofrecen. Sólo salen en Configuración, para volver a
+  /// activarlos: al desactivar uno desaparecía de ahí y no había cómo volver.
+  List<PaymentMethod> get inactivePaymentMethods => _inactiveMethods;
   List<PaymentMethod> get incomingPaymentMethods => _paymentMethods
       .where((method) => method.supportsInbound)
       .toList(growable: false);
@@ -24,8 +29,8 @@ class PaymentMethodService extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  /// Load all active payment methods from database
-  /// Sorted by sort_order
+  /// Load the payment methods from database, sorted by sort_order. Only the
+  /// active ones are offered.
   Future<void> loadPaymentMethods({bool forceRefresh = false}) async {
     if (_isLoading) return;
     if (!forceRefresh && _paymentMethods.isNotEmpty) return;
@@ -35,32 +40,22 @@ class PaymentMethodService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Debug: Check if user is authenticated
-      final user = _supabase.auth.currentUser;
-      debugPrint('🔐 Current user: ${user?.id ?? "NOT AUTHENTICATED"}');
-
       final response = await _supabase
           .from('payment_methods')
           .select()
-          .eq('is_active', true)
           .order('sort_order', ascending: true);
-
-      debugPrint('📦 Raw response: $response');
-
-      _paymentMethods = (response as List)
-          .map((json) => PaymentMethod.fromJson(json as Map<String, dynamic>))
-          .toList();
-
-      debugPrint(
-          'PaymentMethodService: Loaded ${_paymentMethods.length} payment methods');
-      for (var pm in _paymentMethods) {
-        debugPrint('  - ${pm.name} (${pm.code})');
-      }
+      final methods = [
+        for (final row in response as List)
+          PaymentMethod.fromJson(row as Map<String, dynamic>),
+      ];
+      _paymentMethods = methods.where((method) => method.isActive).toList();
+      _inactiveMethods = methods.where((method) => !method.isActive).toList();
     } catch (e, stack) {
       debugPrint('PaymentMethodService.loadPaymentMethods error: $e');
       debugPrint('Stack trace: $stack');
       _error = 'No se pudieron cargar los métodos de pago.';
       _paymentMethods = [];
+      _inactiveMethods = [];
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -131,12 +126,19 @@ class PaymentMethodService extends ChangeNotifier {
     return tenantId;
   }
 
+  /// What a save sends. The id and the dates belong to the database: a new
+  /// method has no id yet, and an edit was moving its creation date.
+  Map<String, dynamic> _savedFields(PaymentMethod method) => method.toJson()
+    ..remove('id')
+    ..remove('created_at')
+    ..remove('updated_at');
+
   /// Create a new payment method (admin only)
   Future<PaymentMethod?> createPaymentMethod(PaymentMethod method) async {
     try {
       final response = await _supabase
           .from('payment_methods')
-          .insert(method.toJson())
+          .insert(_savedFields(method))
           .select()
           .single();
 
@@ -145,20 +147,35 @@ class PaymentMethodService extends ChangeNotifier {
       return created;
     } catch (e) {
       debugPrint('PaymentMethodService.createPaymentMethod error: $e');
-      _error = 'No se pudo crear el método de pago.';
-      notifyListeners();
       return null;
     }
   }
 
-  /// Update an existing payment method (admin only)
-  Future<PaymentMethod?> updatePaymentMethod(PaymentMethod method) async {
+  /// Update an existing payment method (admin only). Its code stays: the cash
+  /// count, payroll, the bank and the web orders know cash and transfer by it.
+  Future<PaymentMethod?> updatePaymentMethod(PaymentMethod method) =>
+      _update(method.id, _savedFields(method)..remove('code'));
+
+  /// Stop offering a method, or offer it again. Nothing is deleted: what was
+  /// already charged with it keeps its name.
+  Future<PaymentMethod?> setPaymentMethodActive(
+    String id, {
+    required bool active,
+  }) =>
+      _update(id, {'is_active': active});
+
+  /// A write that fails leaves the list as it was: whoever asked for it tells
+  /// the person. [error] is only for a list that did not load.
+  Future<PaymentMethod?> _update(String id, Map<String, dynamic> fields) async {
     try {
       final tenantId = await _requireTenantId();
       final response = await _supabase
           .from('payment_methods')
-          .update(method.toJson())
-          .eq('id', method.id)
+          .update({
+            ...fields,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', id)
           .eq('tenant_id', tenantId)
           .select()
           .single();
@@ -167,30 +184,8 @@ class PaymentMethodService extends ChangeNotifier {
       await refresh();
       return updated;
     } catch (e) {
-      debugPrint('PaymentMethodService.updatePaymentMethod error: $e');
-      _error = 'No se pudo actualizar el método de pago.';
-      notifyListeners();
+      debugPrint('PaymentMethodService._update error: $e');
       return null;
-    }
-  }
-
-  /// Deactivate a payment method (soft delete)
-  Future<bool> deactivatePaymentMethod(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      await _supabase
-          .from('payment_methods')
-          .update({'is_active': false})
-          .eq('id', id)
-          .eq('tenant_id', tenantId);
-
-      await refresh();
-      return true;
-    } catch (e) {
-      debugPrint('PaymentMethodService.deactivatePaymentMethod error: $e');
-      _error = 'No se pudo desactivar el método de pago.';
-      notifyListeners();
-      return false;
     }
   }
 }

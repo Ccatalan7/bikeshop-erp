@@ -4,17 +4,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/page_tools.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../widgets/shift_planning_calendar.dart';
+import '../../../shared/utils/store_zone.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
-enum PlanningDisplayTimeZone { chile, local, utc }
+enum PlanningDisplayTimeZone { chile, local }
 
 const bool _planningDndDebugLogs = true;
 final Map<String, DateTime> _planningDndLastLogAt = {};
@@ -77,7 +80,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
 
   String _requireLoadedTenantId() {
     final tenantId = _loadedTenantId;
-    if (tenantId == null) throw Exception('No se encontro la tienda actual');
+    if (tenantId == null) throw Exception('No se encontró la tienda');
     return tenantId;
   }
 
@@ -94,23 +97,13 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
     return switch (_displayTimeZone) {
       PlanningDisplayTimeZone.chile => Icons.flag,
       PlanningDisplayTimeZone.local => Icons.location_on,
-      PlanningDisplayTimeZone.utc => Icons.public,
     };
   }
 
   String _displayTimeZoneShortLabel() {
     return switch (_displayTimeZone) {
       PlanningDisplayTimeZone.chile => 'Chile',
-      PlanningDisplayTimeZone.local => 'Local',
-      PlanningDisplayTimeZone.utc => 'UTC',
-    };
-  }
-
-  String _displayTimeZoneDetailLabel() {
-    return switch (_displayTimeZone) {
-      PlanningDisplayTimeZone.chile => 'America/Santiago',
-      PlanningDisplayTimeZone.local => 'Dispositivo',
-      PlanningDisplayTimeZone.utc => 'UTC',
+      PlanningDisplayTimeZone.local => 'Este equipo',
     };
   }
 
@@ -128,7 +121,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
             children: [
               Icon(Icons.flag, size: 18),
               SizedBox(width: 8),
-              Text('Chile (America/Santiago)'),
+              Text('Hora de Chile'),
             ],
           ),
         ),
@@ -138,17 +131,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
             children: [
               Icon(Icons.location_on, size: 18),
               SizedBox(width: 8),
-              Text('Local del dispositivo'),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: PlanningDisplayTimeZone.utc,
-          child: Row(
-            children: [
-              Icon(Icons.public, size: 18),
-              SizedBox(width: 8),
-              Text('UTC'),
+              Text('Hora de este equipo'),
             ],
           ),
         ),
@@ -171,11 +154,6 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(width: 6),
-            Text(
-              _displayTimeZoneDetailLabel(),
-              style: theme.textTheme.labelSmall?.copyWith(color: accent),
-            ),
             const SizedBox(width: 4),
             Icon(Icons.arrow_drop_down, size: 20, color: accent),
           ],
@@ -194,7 +172,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       final tenantService = context.read<TenantService>();
       final hrService = context.read<HRService>();
       final tenantId = await tenantService.getTenantId();
-      if (tenantId == null) throw Exception('No se encontro la tienda actual');
+      if (tenantId == null) throw Exception('No se encontró la tienda');
 
       final weekEnd = _weekStart.add(const Duration(days: 7));
       final results = await Future.wait([
@@ -403,7 +381,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
 
     try {
       final tenantId = await context.read<TenantService>().getTenantId();
-      if (tenantId == null) throw Exception('No se encontro la tienda actual');
+      if (tenantId == null) throw Exception('No se encontró la tienda');
 
       await _supabase.from('planning_roles').upsert([
         _roleSeed(tenantId, 'ventas', 'Ventas', '#2563EB', 10),
@@ -417,7 +395,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudieron crear los roles: $error'),
+          content: Text('No se pudieron crear los roles: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -432,7 +410,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
 
     try {
       final tenantId = await context.read<TenantService>().getTenantId();
-      if (tenantId == null) throw Exception('No se encontro la tienda actual');
+      if (tenantId == null) throw Exception('No se encontró la tienda');
 
       final defaultBlocks = await _loadDefaultShiftBlocks(tenantId);
       final activeEmployeeIds = {
@@ -471,7 +449,8 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar el horario base: $error'),
+          content:
+              Text('No se pudo generar el horario base: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -626,7 +605,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
 
     try {
       final tenantId = await context.read<TenantService>().getTenantId();
-      if (tenantId == null) throw Exception('No se encontro la tienda actual');
+      if (tenantId == null) throw Exception('No se encontró la tienda');
 
       final validation = _validateAgainstStoreHours(
         _toPlanningDisplayTimeZone(
@@ -688,7 +667,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo crear el turno: $error'),
+          content: Text('No se pudo crear el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -778,7 +757,6 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
     return switch (_displayTimeZone) {
       PlanningDisplayTimeZone.chile => PlanningCalendarTimeZone.chile,
       PlanningDisplayTimeZone.local => PlanningCalendarTimeZone.local,
-      PlanningDisplayTimeZone.utc => PlanningCalendarTimeZone.utc,
     };
   }
 
@@ -952,7 +930,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       _replaceShiftLocally(previousShift);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo actualizar el turno: $error'),
+          content: Text('No se pudo actualizar el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1014,7 +992,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo publicar el turno: $error'),
+          content: Text('No se pudo publicar el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1038,7 +1016,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo cancelar el turno: $error'),
+          content: Text('No se pudo cancelar el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1103,7 +1081,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo eliminar el turno: $error'),
+          content: Text('No se pudo eliminar el turno: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1159,7 +1137,8 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo aprobar la solicitud: $error'),
+          content:
+              Text('No se pudo aprobar la solicitud: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1184,7 +1163,8 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo rechazar la solicitud: $error'),
+          content:
+              Text('No se pudo rechazar la solicitud: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1214,109 +1194,87 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
     final theme = Theme.of(context);
     final weekEnd = _weekStart.add(const Duration(days: 6));
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Semana anterior',
-                    onPressed: () => _moveWeek(-1),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Semana',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.hintColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '${_formatDate(_weekStart)} - ${_formatDate(weekEnd)}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Semana siguiente',
-                    onPressed: () => _moveWeek(1),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                  const SizedBox(width: 24),
-                  if (_roles.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: OutlinedButton.icon(
-                        onPressed:
-                            _isCreatingRoles ? null : _createDefaultRoles,
-                        icon: _isCreatingRoles
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.badge_outlined),
-                        label: const Text('Roles base'),
-                      ),
-                    ),
-                  FilledButton.icon(
-                    onPressed:
-                        _isSavingShift ? null : () => _openNewShiftDialog(),
-                    icon: _isSavingShift
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.add),
-                    label: const Text('Nuevo turno'),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: _isGeneratingDefaultShifts
-                        ? null
-                        : _generateDefaultsForVisibleWeek,
-                    icon: _isGeneratingDefaultShifts
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_motion_outlined),
-                    label: const Text('Horario base'),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: _loadData,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Actualizar'),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildTimeZoneSelector(),
-                ],
+    return PageTools(
+      oneLineFrom: 1080,
+      lead: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Semana anterior',
+            onPressed: () => _moveWeek(-1),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Semana',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.hintColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-          );
-        },
+              Text(
+                '${_formatDate(_weekStart)} - ${_formatDate(weekEnd)}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Semana siguiente',
+            onPressed: () => _moveWeek(1),
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
       ),
+      tools: [
+        if (_roles.isEmpty)
+          OutlinedButton.icon(
+            onPressed: _isCreatingRoles ? null : _createDefaultRoles,
+            icon: _isCreatingRoles
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.badge_outlined),
+            label: const Text('Roles base'),
+          ),
+        FilledButton.icon(
+          onPressed: _isSavingShift ? null : () => _openNewShiftDialog(),
+          icon: _isSavingShift
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.add),
+          label: const Text('Nuevo turno'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _isGeneratingDefaultShifts
+              ? null
+              : _generateDefaultsForVisibleWeek,
+          icon: _isGeneratingDefaultShifts
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.auto_awesome_motion_outlined),
+          label: const Text('Horario base'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _loadData,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Actualizar'),
+        ),
+        _buildTimeZoneSelector(),
+      ],
     );
   }
 
@@ -1523,7 +1481,7 @@ class _ShiftPlanningPageState extends State<ShiftPlanningPage> {
         _MetricTile(
           icon: Icons.schedule_outlined,
           label: 'Horas planificadas',
-          value: (plannedMinutes / 60).toStringAsFixed(1),
+          value: figure(plannedMinutes / 60),
         ),
         if (_storePeriods.isEmpty)
           Text(
@@ -3403,7 +3361,7 @@ class _CalendarShiftBlock extends StatelessWidget {
       '${_formatDate(start)} ${_formatTime(start)} - ${_formatTime(end)}',
       if (shift.roleName != null) 'Rol: ${shift.roleName}',
       'Estado: ${_statusLabel(shift.status)}',
-      'Duracion: ${(durationMinutes / 60).toStringAsFixed(1)} h',
+      'Duración: ${figure(durationMinutes / 60)} h',
       if (!shift.storeHoursValidated)
         shift.outsideStoreHoursReason ?? 'Fuera del horario tienda',
     ].join('\n');
@@ -4145,9 +4103,7 @@ class _CalendarResourceWorkerTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              plannedMinutes == 0
-                  ? '-'
-                  : '${(plannedMinutes / 60).toStringAsFixed(1)} h',
+              plannedMinutes == 0 ? '-' : '${figure(plannedMinutes / 60)} h',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w900,
               ),
@@ -5121,7 +5077,7 @@ _StoreValidation _validateAgainstStoreHours(
       startAt.day != endAt.day) {
     return _StoreValidation(
       isValid: false,
-      reason: 'El turno cruza de dia',
+      reason: 'El turno cruza de día',
       snapshot: snapshot,
     );
   }
@@ -5130,7 +5086,7 @@ _StoreValidation _validateAgainstStoreHours(
   if (period == null) {
     return _StoreValidation(
       isValid: false,
-      reason: 'La tienda aparece cerrada ese dia',
+      reason: 'La tienda aparece cerrada ese día',
       snapshot: snapshot,
     );
   }
@@ -5323,19 +5279,12 @@ bool _sameDate(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
-String _formatHourLabel(int hour) {
-  final normalized = hour % 24;
-  if (normalized == 0) return '12am';
-  if (normalized == 12) return '12pm';
-  if (normalized < 12) return '${normalized}am';
-  return '${normalized - 12}pm';
-}
+String _formatHourLabel(int hour) => '${hour % 24}:00';
 
 String _calendarTimeZoneLabel(PlanningDisplayTimeZone displayTimeZone) {
   return switch (displayTimeZone) {
-    PlanningDisplayTimeZone.chile => 'Hora Chile',
-    PlanningDisplayTimeZone.local => 'Hora local',
-    PlanningDisplayTimeZone.utc => 'Hora UTC',
+    PlanningDisplayTimeZone.chile => 'Hora de Chile',
+    PlanningDisplayTimeZone.local => 'Hora de este equipo',
   };
 }
 
@@ -5429,13 +5378,10 @@ String _friendlyError(Object error) {
   final message = error.toString();
   if (message.contains('planned_shifts') ||
       message.contains('does not exist')) {
-    return 'El modulo de planificacion todavia no esta activado en la base de datos.';
+    return 'La planificación de turnos todavía no está activada.';
   }
   return message;
 }
-
-bool _planningTimeZonesInitialized = false;
-tz.Location? _planningChileLocation;
 
 DateTime _planningChileDateTime(
   int year,
@@ -5470,7 +5416,6 @@ DateTime _planningDisplayDateTime(
         hour,
         minute,
       ),
-    PlanningDisplayTimeZone.utc => DateTime.utc(year, month, day, hour, minute),
     PlanningDisplayTimeZone.local => DateTime(year, month, day, hour, minute),
   };
 }
@@ -5482,28 +5427,20 @@ DateTime _toPlanningDisplayTimeZone(
   return switch (displayTimeZone) {
     PlanningDisplayTimeZone.chile =>
       tz.TZDateTime.from(dateTime.toUtc(), _planningChileTimeZone()),
-    PlanningDisplayTimeZone.utc => dateTime.toUtc(),
     PlanningDisplayTimeZone.local => dateTime.toLocal(),
   };
 }
 
-tz.Location _planningChileTimeZone() {
-  if (!_planningTimeZonesInitialized) {
-    tzdata.initializeTimeZones();
-    _planningChileLocation = tz.getLocation('America/Santiago');
-    _planningTimeZonesInitialized = true;
-  }
-  return _planningChileLocation!;
-}
+tz.Location _planningChileTimeZone() => shopLocation();
 
 String _weekdayLabel(DateTime date) {
   const labels = [
     'Lunes',
     'Martes',
-    'Miercoles',
+    'Miércoles',
     'Jueves',
     'Viernes',
-    'Sabado',
+    'Sábado',
     'Domingo'
   ];
   return labels[date.weekday - 1];

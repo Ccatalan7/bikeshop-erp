@@ -1,6 +1,7 @@
 // Web implementation using package:web
 // This file is only used on web platform
 
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
@@ -30,8 +31,15 @@ void clearSensitiveAuthFragment() {
 
 /// Hide the HTML loading screen after Flutter has loaded
 void hideHtmlLoadingScreen() {
-  final loadingScreen = web.document.getElementById('app-shell');
+  final loadingScreen =
+      web.document.getElementById('app-shell') as web.HTMLElement?;
   loadingScreen?.classList.add('hidden');
+  // Ya transparente, su logo seguía latiendo mientras la página estuviera
+  // abierta, y el teléfono dibujándolo.
+  Timer(
+    const Duration(milliseconds: 400),
+    () => loadingScreen?.style.display = 'none',
+  );
   // La página instantánea sigue encima hasta que la ruta avisa que dibujó sus
   // datos; desde acá corre su plazo máximo por si la ruta nunca avisa.
   _instantPage()?.callMethod<JSAny?>('arm'.toJS);
@@ -52,17 +60,6 @@ JSObject? _instantPage() {
 
 /// Milliseconds since this page's navigation started (`performance.now()`).
 int? navigationElapsedMs() => web.window.performance.now().round();
-
-/// Check if Firebase should be skipped (Safari/iOS don't support FCM properly)
-/// This reads the window.skipFCM flag set in index.html
-bool shouldSkipFirebase() {
-  try {
-    final skipFCM = (web.window as JSObject).getProperty('skipFCM'.toJS);
-    return skipFCM.dartify() == true;
-  } catch (e) {
-    return false;
-  }
-}
 
 // Static storage for OAuth codes (captured before router can strip them)
 String? _capturedZohoCode;

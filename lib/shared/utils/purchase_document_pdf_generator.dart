@@ -8,6 +8,7 @@ import '../../modules/settings/services/appearance_service.dart';
 import '../models/tax_treatment.dart';
 import '../services/inventory_service.dart';
 import 'chilean_utils.dart';
+import 'figures.dart';
 
 /// Single owner of the purchase document PDF.
 ///
@@ -286,7 +287,7 @@ class PurchaseDocumentPdfGenerator {
                           ],
                         ),
                       ),
-                      _buildPdfTableCell(item.quantity.toStringAsFixed(2)),
+                      _buildPdfTableCell(figure(item.quantity, decimals: 2)),
                       _buildPdfTableCell(
                           ChileanUtils.formatCurrency(item.unitCost)),
                       _buildPdfTableCell(

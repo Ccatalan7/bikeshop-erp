@@ -41,9 +41,14 @@ String _kotlin(String file) =>
     File('android/app/src/main/kotlin/com/vinabike/erp/$file')
         .readAsStringSync();
 
-final _snapshotSql = File(
-  'supabase/migrations/20261223500000_the_phone_widget_looks_by_itself.sql',
-).readAsStringSync();
+String _sql(String file) =>
+    File('supabase/migrations/$file').readAsStringSync();
+
+final _snapshotSql =
+    _sql('20261223500000_the_phone_widget_looks_by_itself.sql');
+
+/// La lectura de hoy: las cifras con su marca, o sólo la hora.
+final _readSql = _sql('20261231370000_the_widget_asks_if_something_moved.sql');
 
 void main() {
   test('lo que lee FinanceWidget.kt es lo que arma el servidor', () {
@@ -58,7 +63,7 @@ void main() {
       containsAll(['label', 'hero', 'sub', 'periods', 'months', 'day', 'zone']),
     );
     for (final key in keys) {
-      expect(_snapshotSql, contains("'$key', "),
+      expect('$_snapshotSql$_readSql', contains("'$key', "),
           reason: 'FinanceWidget.kt lee «$key» y el servidor no lo manda');
     }
     expect(kotlin, contains('optInt("v") != 3'));
@@ -99,6 +104,38 @@ void main() {
     expect(isFinanceWidgetSignal({'kind': 'finance_widget'}), isTrue);
     expect(isFinanceWidgetSignal({'kind': 'conversation_read'}), isFalse);
     expect(isFinanceWidgetSignal(const {}), isFalse);
+  });
+
+  test('casi en vivo: pregunta si cambió algo, y sólo cuando se ve', () {
+    final feed = _kotlin('FinanceWidgetFeed.kt');
+    final widget = _kotlin('FinanceWidget.kt');
+    // Cada minuto con la pantalla prendida; Android suelta la que se venció
+    // apenas se prende (dueño, 2026-12-30: «casi en vivo»).
+    expect(widget, contains('LOOK_EVERY_MS = 60 * 1_000L'));
+    expect(widget, contains('ACTION_LOOK -> if (isScreenOn(context))'));
+    expect(widget, contains('isInteractive'));
+    // Pregunta con la marca de lo que muestra, y el servidor contesta la hora
+    // sin rehacer los 12 meses.
+    expect(feed, contains('put("p_mark", mark)'));
+    expect(_readSql, contains('p_mark text default null'));
+    expect(feed, contains('optBoolean("same")'));
+    expect(_readSql, contains("'same', true"));
+    expect(_readSql, contains("jsonb_build_object('mark', v_mark)"));
+    // Toda tabla de donde salen las cifras avisa y entra en la marca.
+    for (final table in [
+      'sales_payments',
+      'purchase_payments',
+      'supplier_advances',
+      'expense_payments',
+      'expenses',
+      'employee_advances',
+    ]) {
+      expect(_readSql, contains('from public.$table where tenant_id'));
+      expect(
+        '$_snapshotSql$_readSql',
+        contains('delete on public.$table\n'),
+      );
+    }
   });
 
   test('el canal, el manifiesto y el widget calzan', () {

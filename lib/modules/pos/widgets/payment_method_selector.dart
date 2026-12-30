@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../models/payment_method.dart';
 
 class PaymentMethodSelector extends StatelessWidget {
@@ -92,7 +93,7 @@ class PaymentMethodSelector extends StatelessWidget {
             initialValue: amount?.toStringAsFixed(0),
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              hintText: 'Ingrese el monto',
+              hintText: 'Monto',
               prefixText: '\$ ',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -126,7 +127,7 @@ class PaymentMethodSelector extends StatelessWidget {
                     style: theme.textTheme.titleSmall,
                   ),
                   Text(
-                    '\$${(amount! - (onAmountChanged != null ? 0 : 0)).toStringAsFixed(0)}',
+                    ChileanUtils.formatCurrency(amount!),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: theme.colorScheme.primary,

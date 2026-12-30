@@ -5,6 +5,7 @@ import '../models/journal_entry.dart';
 import 'chart_of_accounts_service.dart';
 import 'financial_projection_refresh_coordinator.dart';
 import 'journal_entry_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class AccountingService extends ChangeNotifier {
   final DatabaseService _databaseService;
@@ -75,7 +76,7 @@ class AccountingService extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      _error = errorSentence(e);
       _isLoading = false;
       notifyListeners();
       rethrow;

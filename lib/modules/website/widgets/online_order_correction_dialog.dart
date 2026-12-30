@@ -5,6 +5,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../models/online_order_correction.dart';
 import '../models/website_models.dart';
 import '../services/website_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 Future<bool?> showOnlineOrderCorrectionDialog({
   required BuildContext context,
@@ -181,7 +182,7 @@ class _OnlineOrderCorrectionDialogState
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error.toString();
+        _error = errorSentence(error);
         _load();
       });
     }
@@ -206,7 +207,7 @@ class _OnlineOrderCorrectionDialogState
             }
             if (snapshot.hasError || snapshot.data == null) {
               return _LoadFailure(
-                message: snapshot.error.toString(),
+                message: errorSentence(snapshot.error),
                 onRetry: () => setState(_load),
               );
             }
@@ -287,10 +288,10 @@ class _OnlineOrderCorrectionDialogState
                         else
                           _AttentionStrip(
                             text: data.preview.isMercadoPago
-                                ? 'Mercado Pago se reembolsa primero con una clave idempotente. '
-                                    'Después se aplican los efectos internos.'
-                                : 'Ejecuta la devolución bancaria fuera del ERP y registra aquí '
-                                    'su referencia verificable.',
+                                ? 'Primero se devuelve en Mercado Pago, una sola vez. '
+                                    'Después, el stock y la contabilidad.'
+                                : 'La transferencia se hace en el banco; aquí va su '
+                                    'número de operación.',
                           ),
                         const SizedBox(height: 20),
                         if (!unresolved) ...[

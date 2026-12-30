@@ -176,7 +176,7 @@ void main() {
       ('57014', 'canceling statement due to statement timeout'),
     ]) {
       expect(purchaseRefusal(PostgrestException(message: said, code: code)),
-          'la base está ocupada, inténtalo de nuevo',
+          'la base está ocupada; hay que reintentar',
           reason: 'nadie en el taller lee inglés de base de datos');
     }
     expect(goodsOutText(1, 0), '1 unidad fuera del stock');

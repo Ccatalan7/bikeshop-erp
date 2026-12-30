@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/import_options.dart';
 import 'database_service.dart';
 import 'tenant_service.dart';
+import '../utils/error_words.dart';
 
 /// Generic smart import service with upsert capabilities
 class SmartImportService extends ChangeNotifier {
@@ -22,7 +23,7 @@ class SmartImportService extends ChangeNotifier {
     if (tableName.trim().toLowerCase() == 'products') {
       throw UnsupportedError(
         'La importación de productos usa exclusivamente ProductImportService '
-        'y el comando trazable apply_product_import_stock.',
+        'y el comando apply_product_import_stock.',
       );
     }
 
@@ -161,7 +162,8 @@ class SmartImportService extends ChangeNotifier {
           }
         } catch (e) {
           if (options.skipErrors) {
-            errors.add('Error en registro ${record[options.matchField]}: $e');
+            errors.add(
+                'Error en registro ${record[options.matchField]}: ${errorWords(e)}');
             failed++;
             debugPrint('❌ Failed: ${record[options.matchField]} - $e');
           } else {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../sales/models/sales_models.dart';
 
 /// Dialog to show and select pending invoices for a customer
@@ -18,8 +19,7 @@ class PendingInvoiceDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     return AlertDialog(

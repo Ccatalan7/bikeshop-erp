@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -163,6 +164,7 @@ class PurchaseListView extends StatelessWidget {
               Row(children: [
                 Expanded(child: _searchField()),
                 if (pending != null) ...[const SizedBox(width: 6), pending],
+                const AppGuideButton(AppGuide.purchases, compact: true),
                 _more(),
               ]),
             ])
@@ -172,6 +174,7 @@ class PurchaseListView extends StatelessWidget {
               Expanded(child: _searchField()),
               if (pending != null) ...[const SizedBox(width: 6), pending],
               const SizedBox(width: 4),
+              const AppGuideButton(AppGuide.purchases, compact: true),
               _more(),
               const SizedBox(width: 8),
               create,

@@ -501,6 +501,10 @@ base, los correos, vinabike.cl y la web salieron igual, sin tocar lo suyo:
   5. `flutter pub get --offline`, la suite completa, `prepare_erp_update.sh`,
      `qualify_erp_update.mjs --dispatch-only` y los dos publicadores, todo
      ahí.
+     Con el clon detrás de un enlace simbólico, el de Mac rechazaba lo
+     preparado («belongs to a different repository checkout») y el de Android
+     no: lo preparado guardaba la ruta del enlace y git contesta la real.
+     Desde el 2026-12-30 guarda la real.
 
   **Una versión por bloque con el `main` local adelantado (2026-12-09,
   1.0.87 a 1.0.90).** El clon `--shared` del paso 1 sale con el `main` local,

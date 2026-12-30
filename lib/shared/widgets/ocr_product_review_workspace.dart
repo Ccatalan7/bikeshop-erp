@@ -687,9 +687,8 @@ class _SkuCell extends StatelessWidget {
     if (line.skuIsReadOnly) {
       final hasCode = line.controllers.sku.text.trim().isNotEmpty;
       return Tooltip(
-        message: hasCode
-            ? 'SKU reservado por la base de datos'
-            : 'Se reserva al confirmar «Nuevo»',
+        message:
+            hasCode ? 'Código ya reservado' : 'Se reserva al confirmar «Nuevo»',
         waitDuration: const Duration(milliseconds: 600),
         child: SizedBox(
           height: (touch ?? (MediaQuery.sizeOf(context).width < 900)) ? 48 : 34,

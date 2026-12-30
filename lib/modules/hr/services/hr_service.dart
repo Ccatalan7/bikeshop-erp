@@ -521,7 +521,7 @@ class HRService extends ChangeNotifier {
     required List<Map<String, dynamic>> blocks,
   }) async {
     final tenantId = await _tenantService.getTenantId();
-    if (tenantId == null) throw Exception('No se encontro la tienda actual');
+    if (tenantId == null) throw Exception('No se encontró la tienda');
 
     try {
       await _client
@@ -729,14 +729,17 @@ class HRService extends ChangeNotifier {
   }
 
   /// Marca la entrada o la salida. La hora la pone la base, y apretar dos
-  /// veces no hace dos marcas.
+  /// veces no hace dos marcas. Con [leftAt], la entrada cierra también la
+  /// jornada de otro día que quedó sin salida.
   Future<ClockMark> markClock(
     String employeeId, {
     required bool leaving,
+    DateTime? leftAt,
   }) async {
     final answer = await _client.rpc('staff_clock_mark_v1', params: {
       'p_employee': employeeId,
       'p_way': leaving ? 'out' : 'in',
+      if (leftAt != null) 'p_left_at': leftAt.toUtc().toIso8601String(),
     });
     notifyListeners();
     return ClockMark.fromJson(Map<String, dynamic>.from(answer as Map));
@@ -1074,7 +1077,7 @@ class HRService extends ChangeNotifier {
   Future<String> _requireTenantId() async {
     final tenantId = await _tenantService.getTenantId();
     if (tenantId == null || tenantId.isEmpty) {
-      throw Exception('No se encontro la tienda actual');
+      throw Exception('No se encontró la tienda');
     }
     return tenantId;
   }

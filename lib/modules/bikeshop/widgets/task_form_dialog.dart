@@ -14,6 +14,7 @@ import '../../../shared/services/tenant_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'task_link_dialog.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Construcción PURA del modelo que guarda el diálogo, extraída para poder
 /// probar el contrato: editar jamás reescribe la identidad (tipo, visibilidad,
@@ -1302,7 +1303,7 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
                       fontSize: 13, fontWeight: FontWeight.w500),
                 ),
                 Text(
-                  _formatFileSize(size),
+                  fileSize(size),
                   style: TextStyle(
                     fontSize: 11,
                     color: colors.onSurfaceVariant,
@@ -1396,12 +1397,6 @@ class _TaskFormDialogState extends State<TaskFormDialog> {
     }
     if (mimeType.startsWith('video/')) return Colors.purple;
     return Colors.grey;
-  }
-
-  String _formatFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }
 

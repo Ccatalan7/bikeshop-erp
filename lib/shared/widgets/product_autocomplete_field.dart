@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/layer_rect.dart';
 import '../utils/row_search.dart';
 import '../models/product_compatibility.dart';
 import '../services/inventory_service.dart' as shared_inventory;
 import '../models/product.dart';
+import 'vb_money_text.dart';
 
 enum _ProductCompatibilityBrowseMode {
   compatibleOnly,
@@ -32,7 +36,6 @@ class ProductAutocompleteField extends StatefulWidget {
   final bool autoFocus; // Auto-focus when created
   final bool preloadCatalog;
   final int minimumSearchCharacters;
-  final bool compactSuggestions;
   final Future<Map<String, ProductCompatibilityAssessment>> Function(
       List<Product> products)? compatibilityResolver;
   final Object? compatibilityContextKey;
@@ -46,13 +49,12 @@ class ProductAutocompleteField extends StatefulWidget {
     this.initialValue,
     this.allowCustomItems = true,
     this.labelText = 'Artículo o servicio',
-    this.hintText = 'Escriba para buscar o ingrese un artículo personalizado',
+    this.hintText = 'Buscar o escribir un artículo',
     this.enabled = true,
     this.showCost = false, // Default to showing price
     this.autoFocus = false,
     this.preloadCatalog = true,
     this.minimumSearchCharacters = 0,
-    this.compactSuggestions = false,
     this.compatibilityResolver,
     this.compatibilityContextKey,
   }) : assert(minimumSearchCharacters >= 0);
@@ -308,6 +310,49 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
     }
   }
 
+  /// Con menos espacio que esto (un teléfono) cada fila va con el precio y el
+  /// stock a la derecha, sin etiquetas.
+  static const double _narrowWidth = 640;
+
+  /// Dónde cae la lista, en las medidas de la capa donde se dibuja. El ERP se
+  /// puede ver a otra escala (`WindowZoomScope`): con el lugar tomado en
+  /// medidas de la ventana y el ancho en las de la capa, al 80 % se salía por la
+  /// derecha y cortaba los precios. En un teléfono medía 980 de ancho y el
+  /// precio y el stock quedaban fuera de la pantalla (2026-12-30).
+  ({Rect field, double left, double width, bool above, double maxHeight})?
+      _listPlace() {
+    if (!mounted) return null;
+    final overlay = Overlay.of(context);
+    final field = context.findRenderObject();
+    final layer = overlay.context.findRenderObject();
+    if (field is! RenderBox ||
+        layer is! RenderBox ||
+        !field.attached ||
+        !field.hasSize ||
+        !layer.hasSize) {
+      return null;
+    }
+
+    const margin = 8.0;
+    final at = rectInLayer(field, layer);
+    final media = MediaQuery.maybeOf(overlay.context);
+    final room = layer.size.width - margin * 2;
+    final width = math.min(math.max(at.width, 980.0), room);
+    final below = layer.size.height -
+        (media?.viewInsets.bottom ?? 0) -
+        at.bottom -
+        margin;
+    final above = at.top - (media?.viewPadding.top ?? 0) - margin;
+    // Siempre hacia donde haya más espacio.
+    return (
+      field: at,
+      left: at.left.clamp(margin, margin + room - width),
+      width: width,
+      above: above > below,
+      maxHeight: math.max(above, below).clamp(100.0, 520.0),
+    );
+  }
+
   void _showOverlay() {
     if (!mounted) return;
     _removeOverlay();
@@ -320,66 +365,47 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
       return;
     }
 
-    final overlay = Overlay.of(context);
-    final renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
-    final position = renderBox.localToGlobal(Offset.zero);
-
-    // Get actual overlay bounds (the true rendering area)
-    final overlayBox = overlay.context.findRenderObject() as RenderBox;
-    final overlaySize = overlayBox.size;
-    final overlayPosition = overlayBox.localToGlobal(Offset.zero);
-
-    // Position relative to overlay origin
-    final relativeY = position.dy - overlayPosition.dy;
-    final relativeX = position.dx - overlayPosition.dx;
-
-    // Full catalog browsing keeps room for its filter controls. Embedded
-    // capture flows use the field width and a deliberately simpler result row.
-    final dropdownWidth = widget.compactSuggestions
-        ? size.width
-        : (size.width < 980 ? 980.0 : size.width);
-
-    const margin = 8.0;
-    final fieldBottomInOverlay = relativeY + size.height;
-    final spaceBelow = overlaySize.height - fieldBottomInOverlay - margin;
-    final spaceAbove = relativeY - margin;
-
-    const preferredMaxHeight = 520.0;
-
-    // Always show wherever there's more space — above or below
-    final showAbove = spaceAbove > spaceBelow;
-
-    final availableSpace = showAbove ? spaceAbove : spaceBelow;
-    final dropdownMaxHeight = availableSpace.clamp(100.0, preferredMaxHeight);
-
-    final left = relativeX.clamp(
-        0.0, (overlaySize.width - dropdownWidth).clamp(0.0, double.infinity));
-
-    final horizontalOffset = left - relativeX;
-
     _overlayEntry = OverlayEntry(
-      builder: (context) => Positioned(
-        width: dropdownWidth,
-        child: CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          targetAnchor: showAbove ? Alignment.topLeft : Alignment.bottomLeft,
-          followerAnchor: showAbove ? Alignment.bottomLeft : Alignment.topLeft,
-          offset: Offset(horizontalOffset, showAbove ? -4 : 4),
-          child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(8),
-            child: _buildDropdownContent(Theme.of(context), dropdownMaxHeight),
+      builder: (layerContext) {
+        // Sube el teclado, y la lista se acomoda al espacio que queda.
+        MediaQuery.maybeViewInsetsOf(layerContext);
+        final place = _listPlace();
+        if (place == null) return const SizedBox.shrink();
+        return Positioned(
+          width: place.width,
+          child: CompositedTransformFollower(
+            link: _layerLink,
+            showWhenUnlinked: false,
+            targetAnchor:
+                place.above ? Alignment.topLeft : Alignment.bottomLeft,
+            followerAnchor:
+                place.above ? Alignment.bottomLeft : Alignment.topLeft,
+            offset: Offset(
+              place.left - place.field.left,
+              place.above ? -4 : 4,
+            ),
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(8),
+              child: _buildDropdownContent(
+                Theme.of(layerContext),
+                place.maxHeight,
+                narrow: place.width < _narrowWidth,
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
-    overlay.insert(_overlayEntry!);
+    Overlay.of(context).insert(_overlayEntry!);
   }
 
-  Widget _buildDropdownContent(ThemeData theme, double maxHeight) {
+  Widget _buildDropdownContent(
+    ThemeData theme,
+    double maxHeight, {
+    required bool narrow,
+  }) {
     final filteredProducts = _filteredProducts;
     final canShowCustomItem =
         widget.allowCustomItems && _controller.text.trim().isNotEmpty;
@@ -426,7 +452,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
             children: [
               if (_hasCompatibilityCapability)
                 _buildCompatibilityControls(theme),
-              if (!widget.compactSuggestions) _buildFiltersBar(theme),
+              _buildFiltersBar(theme, narrow: narrow),
               Flexible(
                 child: filteredProducts.isEmpty && !canShowCustomItem
                     ? _buildEmptyResultsState(theme)
@@ -446,8 +472,8 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                           }
 
                           final product = filteredProducts[index];
-                          return widget.compactSuggestions
-                              ? _buildCompactProductTile(product, theme)
+                          return narrow
+                              ? _buildNarrowProductTile(product, theme)
                               : _buildProductTile(product, theme);
                         },
                       ),
@@ -610,7 +636,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
     );
   }
 
-  Widget _buildFiltersBar(ThemeData theme) {
+  Widget _buildFiltersBar(ThemeData theme, {required bool narrow}) {
     // Extract unique categories, brands, suppliers from _allFetchedProducts
     final categories = _allFetchedProducts
         .map((p) => p.categoryName)
@@ -649,14 +675,16 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  Text(
-                    'Filtros:',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (!narrow) ...[
+                    Text(
+                      'Filtros:',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
+                  ],
                   FilterChip(
                     label: const Text('En stock'),
                     selected: _filterInStockOnly,
@@ -823,7 +851,8 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
           Text(
             _isRefreshingCompatibility
                 ? 'Aplicando compatibilidad...'
-                : '${_filteredProducts.length} resultados',
+                : '${_filteredProducts.length} resultados'
+                    '${widget.showCost ? ' · costo' : ''}',
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -1029,21 +1058,8 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
             setHoverState(() => isHovered = false);
             _hideImagePreview();
           },
-          child: GestureDetector(
-            onTapDown: (_) {
-              _isTapInProgress = true;
-            },
-            onTap: () {
-              _hideImagePreview();
-              _selectProduct(product);
-              _removeOverlay();
-              Future.delayed(const Duration(milliseconds: 50), () {
-                if (mounted) _isTapInProgress = false;
-              });
-            },
-            onTapCancel: () {
-              _isTapInProgress = false;
-            },
+          child: _tapToChoose(
+            product,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
@@ -1068,19 +1084,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                       }
                     },
                     onExit: (_) => _hideImagePreview(),
-                    child: product.imageUrl != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Image.network(
-                              product.imageUrl!,
-                              width: 56,
-                              height: 56,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  _buildPlaceholderIcon(theme),
-                            ),
-                          )
-                        : _buildPlaceholderIcon(theme),
+                    child: _buildPhoto(product, theme, 56),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1173,8 +1177,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  // Services have no stock concept — hide the badge entirely
-                  if (product.trackStock) ...[
+                  if (_hasStock(product)) ...[
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerRight,
@@ -1201,9 +1204,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                hasStock
-                                    ? '${product.availableStockQuantity} ${product.unit.name}'
-                                    : 'Sin stock',
+                                _stockText(product),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: hasStock
@@ -1221,27 +1222,15 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                   const SizedBox(width: 16),
                   SizedBox(
                     width: 120,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          widget.showCost ? 'Costo:' : 'Precio:',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          widget.showCost
-                              ? '\$${product.cost.toStringAsFixed(0)}'
-                              : '\$${product.price.toStringAsFixed(0)}',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: widget.showCost
-                                ? theme.colorScheme.tertiary
-                                : theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      _priceText(product),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: widget.showCost
+                            ? theme.colorScheme.tertiary
+                            : theme.colorScheme.onSurface,
+                      ),
                     ),
                   ),
                 ],
@@ -1253,52 +1242,137 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
     );
   }
 
-  Widget _buildCompactProductTile(Product product, ThemeData theme) {
-    final details = <String>[
-      'SKU ${product.sku}',
-      if (product.supplierName?.trim().isNotEmpty == true)
-        product.supplierName!.trim(),
-      if (product.trackStock)
-        product.availableStockQuantity > 0
-            ? '${product.availableStockQuantity} ${product.unit.name} disponibles'
-            : 'Sin stock',
+  /// El campo pierde el foco al tocar la lista: sin esta marca se cerraba antes
+  /// de elegir.
+  Widget _tapToChoose(Product product, {required Widget child}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _isTapInProgress = true,
+      onTap: () {
+        _hideImagePreview();
+        _selectProduct(product);
+        _removeOverlay();
+        Future.delayed(const Duration(milliseconds: 50), () {
+          if (mounted) _isTapInProgress = false;
+        });
+      },
+      onTapCancel: () => _isTapInProgress = false,
+      child: child,
+    );
+  }
+
+  Widget _buildPhoto(Product product, ThemeData theme, double size) {
+    final url = product.imageUrl;
+    if (url == null) return _buildPlaceholderIcon(theme, size);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildPlaceholderIcon(theme, size),
+      ),
+    );
+  }
+
+  String _priceText(Product product) => VbMoneyText.formatClp(
+        widget.showCost ? product.cost : product.price,
+      );
+
+  /// Un servicio no tiene stock: ahí no va ni «Sin stock».
+  bool _hasStock(Product product) =>
+      product.trackStock && product.productType != ProductType.service;
+
+  String _stockText(Product product) => product.availableStockQuantity > 0
+      ? '${product.availableStockQuantity} en stock'
+      : 'Sin stock';
+
+  /// La misma fila en un teléfono: la foto, el nombre, y a la derecha el precio
+  /// con lo que hay.
+  Widget _buildNarrowProductTile(Product product, ThemeData theme) {
+    final muted = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final compatibility = _compatibilityByProductId[product.id];
+    final details = [
+      if (product.isSetComponent) 'Pieza de juego',
+      if (product.isSet) 'Juego completo',
+      product.sku,
+      if (product.supplierName?.trim() case final String supplier
+          when supplier.isNotEmpty)
+        supplier,
     ];
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          leading: Icon(
-            product.productType == ProductType.service
-                ? Icons.build_outlined
-                : Icons.inventory_2_outlined,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          title: Text(
-            product.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            details.join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: Text(
-            widget.showCost
-                ? '\$${product.cost.toStringAsFixed(0)}'
-                : '\$${product.price.toStringAsFixed(0)}',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+    return _tapToChoose(
+      product,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
           ),
-          onTap: () {
-            _selectProduct(product);
-            _removeOverlay();
-          },
         ),
-        Divider(height: 1, color: theme.colorScheme.outlineVariant),
-      ],
+        child: Row(
+          children: [
+            _buildPhoto(product, theme, 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    product.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    details.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
+                  if (compatibility != null &&
+                      _shouldShowCompatibilityFeedback(compatibility)) ...[
+                    const SizedBox(height: 6),
+                    _buildCompatibilityBlock(compatibility, theme),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _priceText(product),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: widget.showCost
+                        ? theme.colorScheme.tertiary
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+                if (_hasStock(product))
+                  Text(
+                    _stockText(product),
+                    style: product.availableStockQuantity > 0
+                        ? muted
+                        : muted?.copyWith(color: theme.colorScheme.error),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1324,31 +1398,24 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
     _hideImagePreview();
     final overlay = Overlay.of(context);
 
-    // Get overlay origin to convert global mouse position to overlay-local
+    final place = _listPlace();
+    if (place == null) return;
     final overlayBox = overlay.context.findRenderObject() as RenderBox;
     final overlaySize = overlayBox.size;
-    final overlayPos = overlayBox.localToGlobal(Offset.zero);
 
     const previewSize = 250.0;
     const gap = 12.0;
 
-    // Anchor X to the right edge of the dropdown (never overlaps the list)
-    final fieldBox = context.findRenderObject() as RenderBox;
-    final fieldPos = fieldBox.localToGlobal(Offset.zero);
-    final fieldRelX = fieldPos.dx - overlayPos.dx;
-    final dropdownWidth =
-        fieldBox.size.width < 980 ? 980.0 : fieldBox.size.width;
-    final dropdownRightEdge = fieldRelX + dropdownWidth;
-
-    // Use cursor Y for vertical position (natural feel — preview is next to what you're hovering)
-    final mouseRelY = mousePosition.dy - overlayPos.dy;
+    // Al lado de la lista, a la altura del mouse.
+    final dropdownRightEdge = place.left + place.width;
+    final mouseRelY = overlayBox.globalToLocal(mousePosition).dy;
 
     // Try right side first, flip to left if not enough room
     final fitsRight =
         dropdownRightEdge + gap + previewSize < overlaySize.width - 8;
     final left = fitsRight
         ? dropdownRightEdge + gap
-        : (fieldRelX - previewSize - gap)
+        : (place.left - previewSize - gap)
             .clamp(8.0, overlaySize.width - previewSize - 8.0);
 
     // Vertically center preview on the cursor, clamp to screen
@@ -1404,10 +1471,10 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
     overlay.insert(_imagePreviewOverlay!);
   }
 
-  Widget _buildPlaceholderIcon(ThemeData theme) {
+  Widget _buildPlaceholderIcon(ThemeData theme, double size) {
     return Container(
-      width: 44,
-      height: 44,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(4),
@@ -1810,18 +1877,20 @@ class _FilterPopoverButtonState extends State<_FilterPopoverButton> {
     // Position is measured from the actual chip widget, not the state context.
     final anchorRenderBox = anchorContext.findRenderObject() as RenderBox;
     final overlayRenderBox = overlay.context.findRenderObject() as RenderBox;
-    final buttonTopLeft = overlayRenderBox.globalToLocal(
-      anchorRenderBox.localToGlobal(Offset.zero),
+    const panelWidth = 220.0;
+    final at = rectInLayer(anchorRenderBox, overlayRenderBox);
+    final panelTop = at.bottom + 4;
+    // En un teléfono el último filtro queda en la orilla.
+    final panelLeft = math.max(
+      8.0,
+      math.min(at.left, overlayRenderBox.size.width - panelWidth - 8),
     );
-    final buttonSize = anchorRenderBox.size;
-    final panelTop = buttonTopLeft.dy + buttonSize.height + 4;
-    final panelLeft = buttonTopLeft.dx;
 
     _overlayEntry = OverlayEntry(
       builder: (_) => Positioned(
         top: panelTop,
         left: panelLeft,
-        width: 220,
+        width: panelWidth,
         child: _FilterPopoverPanel(
           items: widget.items,
           selectedValue: widget.selectedValue,

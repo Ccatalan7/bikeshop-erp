@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import '../../../shared/utils/layer_rect.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import 'text_formatting_toolbar.dart';
 import 'website_text_block_content.dart';
@@ -383,17 +384,19 @@ class _InlineEditableTextV2State extends State<InlineEditableTextV2> {
         return;
       }
 
-      final position = renderObject.localToGlobal(Offset.zero);
-      final size = renderObject.size;
+      final layer =
+          Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+      if (layer == null) return;
+      final at = rectInLayer(renderObject, layer);
       final screenSize = MediaQuery.sizeOf(context);
 
       final toolbarWidth = (screenSize.width - 20).clamp(280.0, 420.0);
 
       // If we are too close to the top, show the toolbar below.
-      final preferBelow = position.dy < 90;
+      final preferBelow = at.top < 90;
 
       // Clamp horizontally by nudging the follower's dx.
-      final centerX = position.dx + (size.width / 2);
+      final centerX = at.center.dx;
       final minCenterX = 10.0 + (toolbarWidth / 2);
       final maxCenterX = screenSize.width - 10.0 - (toolbarWidth / 2);
       final clampedCenterX = centerX.clamp(minCenterX, maxCenterX);

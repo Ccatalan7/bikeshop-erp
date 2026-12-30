@@ -191,7 +191,7 @@ select is(
 
 select ok(
   (
-    select body like 'GTO-NOTIFY-001%Proveedor de prueba%11%900'
+    select body like 'GTO-NOTIFY-001%Proveedor de prueba%$11.900'
     from public.erp_notifications
     where entity_id = '98600000-0000-4000-8000-000000000010'
   ),

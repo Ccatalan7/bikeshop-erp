@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../shared/services/user_management_service.dart';
 import '../../../shared/services/user_management_navigation.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/auth_input_validation.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -13,6 +14,8 @@ import '../../../shared/widgets/app_button.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../widgets/employee_retirement_dialog.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Employee Detail Page - Modern Profile Layout
 class EmployeeDetailPage extends StatefulWidget {
@@ -170,7 +173,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = errorSentence(e);
           _isLoading = false;
         });
       }
@@ -392,7 +395,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar el horario base: $e'),
+          content: Text('No se pudo guardar el horario base: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -473,7 +476,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -899,7 +902,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
                         final username = _normalizeWorkerUsername(value ?? '');
                         if (!RegExp(r'^[a-z0-9][a-z0-9._-]{2,31}$')
                             .hasMatch(username)) {
-                          return 'Usa 3 a 32 caracteres: letras, numeros, punto o guion';
+                          return 'Usa 3 a 32 caracteres: letras, números, punto o guion';
                         }
                         return null;
                       },
@@ -1094,7 +1097,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
     final theme = Theme.of(context);
 
     return MainLayout(
-      title: 'Perfil de Trabajador',
+      title: 'Perfil del trabajador',
       body: _isLoading
           ? const Center(child: BrandedLoading())
           : _error != null
@@ -2163,11 +2166,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
   // SALARY & HOURS TAB (Refined Professional UI)
   // ============================================================================
   Widget _buildSalaryHoursTab(ThemeData theme) {
-    final currencyFormat = NumberFormat.currency(
-        locale: 'es_CL',
-        symbol: '\$',
-        decimalDigits: 0,
-        customPattern: '\u00A4#,##0');
+    final currencyFormat = ChileanUtils.currencyFormat;
     final monthFormat = DateFormat('MMMM yyyy', 'es_ES');
 
     return SingleChildScrollView(
@@ -2464,7 +2463,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
               child: _buildKpiCard(
                 theme,
                 label: 'HORAS TOTALES',
-                value: summary.totalHours.toStringAsFixed(1),
+                value: figure(summary.totalHours),
                 sublabel: 'hrs',
               ),
             ),
@@ -2473,7 +2472,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
               child: _buildKpiCard(
                 theme,
                 label: 'PROMEDIO DIARIO',
-                value: summary.averageHoursPerDay.toStringAsFixed(1),
+                value: figure(summary.averageHoursPerDay),
                 sublabel: 'hrs',
               ),
             ),
@@ -2516,7 +2515,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                        'Base (${summary.totalHours.toStringAsFixed(1)}h × ${currencyFormat.format(hourlyRate)}/h)'),
+                        'Base (${figure(summary.totalHours)} h × ${currencyFormat.format(hourlyRate)}/h)'),
                     Text(currencyFormat.format(totalEstimate),
                         style: const TextStyle(fontWeight: FontWeight.w500)),
                   ],
@@ -2878,7 +2877,7 @@ class _DefaultScheduleEditorDialogState
       if (_defaultScheduleMinutes(draft.startTime) >=
           _defaultScheduleMinutes(draft.endTime)) {
         setState(
-            () => _error = 'Cada bloque debe terminar despues de iniciar.');
+            () => _error = 'Cada bloque debe terminar después de iniciar.');
         return;
       }
     }
@@ -3162,13 +3161,13 @@ String _defaultScheduleWeekdayLabel(int weekday) {
   const labels = [
     'Lunes',
     'Martes',
-    'Miercoles',
+    'Miércoles',
     'Jueves',
     'Viernes',
-    'Sabado',
+    'Sábado',
     'Domingo',
   ];
-  if (weekday < 1 || weekday > 7) return 'Dia';
+  if (weekday < 1 || weekday > 7) return 'Día';
   return labels[weekday - 1];
 }
 

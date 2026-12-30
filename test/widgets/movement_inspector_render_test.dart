@@ -180,10 +180,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Closed by default: the sentence carries the verdict, the fields wait.
-    expect(find.text('Reconstruido desde el stock actual'), findsNothing);
+    expect(find.text('Calculado desde el stock de hoy'), findsNothing);
     await tester.tap(find.text('Detalle técnico'));
     await tester.pumpAndSettle();
-    expect(find.text('Reconstruido desde el stock actual'), findsOneWidget);
+    expect(find.text('Calculado desde el stock de hoy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -202,14 +202,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('La aritmética de los saldos registrados'),
+      find.textContaining('Cuadra: saldo de antes, cambio y saldo final'),
       findsOneWidget,
     );
     expect(find.textContaining('documento coinciden'), findsNothing);
     await tester.tap(find.text('Detalle técnico'));
     await tester.pumpAndSettle();
-    expect(
-        find.textContaining('Saldo de origen no registrado'), findsOneWidget);
+    expect(find.textContaining('No lo guardó: el saldo'), findsOneWidget);
   });
 
   testWidgets('operation trace exposes command, transition, actor and reason',
@@ -263,7 +262,7 @@ void main() {
       find.text('No se pudo cargar la traza de la operación.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Reintentar traza'));
+    await tester.tap(find.text('Reintentar'));
     expect(retried, isTrue);
   });
 
@@ -277,7 +276,7 @@ void main() {
     )));
     await tester.pump();
 
-    expect(find.text('Cargando traza de la operación…'), findsOneWidget);
+    expect(find.text('Cargando la operación…'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -354,12 +353,13 @@ void main() {
     )));
     await tester.pumpAndSettle();
     await tester
-        .ensureVisible(find.textContaining('Estado físico no incluido'));
+        .ensureVisible(find.textContaining('La recepción se ve en la factura'));
 
     expect(find.text('Financiero'), findsOneWidget);
     expect(find.textContaining('Pagada'), findsOneWidget);
     expect(find.text('Recepción física'), findsOneWidget);
-    expect(find.textContaining('Estado físico no incluido'), findsOneWidget);
+    expect(find.textContaining('La recepción se ve en la factura'),
+        findsOneWidget);
     expect(find.textContaining('Recibida ·'), findsNothing);
   });
 }

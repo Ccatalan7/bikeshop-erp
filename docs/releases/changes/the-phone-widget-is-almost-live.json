@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-widget-is-almost-live",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android"
+  ],
+  "module": "general",
+  "title": "El widget, casi en vivo",
+  "summary": "En la pantalla de inicio de Android, «Ingresos y gastos» miraba cada 10 minutos: al prender el teléfono se veía lo de antes.",
+  "items": [
+    "Mira apenas se prende la pantalla y cada minuto, casi sin gastar batería. Una venta aparece en segundos, y si no hay conexión lo dice."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidget.kt",
+      "sha256": "7f5dd52654b3c688d561fcf60d111b96040f6b8a5dcd99e533d3950e7c295f96"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidgetFeed.kt",
+      "sha256": "04fbd70c2e0fc11d70295b48b4218ded03dc287494c6ad5162724da5e80e12c2"
+    },
+    {
+      "path": "android/app/src/main/res/xml/finance_widget_info.xml",
+      "sha256": "a83b64b314a875a2441a28c5a5614274a9a0db94b5e6f8fc6f7bce36d41bae1a"
+    },
+    {
+      "path": "supabase/migrations/20261231370000_the_widget_asks_if_something_moved.sql",
+      "sha256": "3c18c7a322c6f9f17f103efec3e42078e25b73224984b67c00a756d520f0efbf"
+    },
+    {
+      "path": "supabase/functions/push-notification/finance_widget_push.ts",
+      "sha256": "d2ee262081bbd28976644364152ac6a136acea57ce06492e6328ed4ffabe63c0"
+    },
+    {
+      "path": "test/unit/finance_home_widget_test.dart",
+      "sha256": "403fe3452a796977634682a6c305103a0b597e8b222ef39c17c6cff104bdede5"
+    }
+  ]
+}

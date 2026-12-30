@@ -5,6 +5,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import 'presence_models.dart';
+import '../../../shared/utils/error_words.dart';
 
 final _int = NumberFormat.decimalPattern('es_CL');
 final _one = NumberFormat('#,##0.0', 'es_CL');
@@ -801,7 +802,8 @@ Future<void> showPresenceUrls(
               }
               if (snapshot.hasError) {
                 return Center(
-                    child: Text('No se pudo leer: ${snapshot.error}'));
+                    child:
+                        Text('No se pudo leer: ${errorWords(snapshot.error)}'));
               }
               final list = snapshot.data ?? const [];
               return ListView.separated(

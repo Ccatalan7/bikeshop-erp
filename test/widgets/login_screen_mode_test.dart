@@ -32,7 +32,7 @@ void main() {
     await tester.tap(createAccount);
     await tester.pump();
     expect(
-      find.text('Por favor ingrese el nombre de su tienda'),
+      find.text('Ingresa el nombre de tu tienda'),
       findsOneWidget,
     );
 
@@ -48,7 +48,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Por favor ingrese el nombre de su tienda'),
+      find.text('Ingresa el nombre de tu tienda'),
       findsNothing,
     );
   });

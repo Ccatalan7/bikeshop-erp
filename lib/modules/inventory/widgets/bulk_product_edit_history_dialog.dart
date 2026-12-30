@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/bulk_product_edit_models.dart';
 import '../services/bulk_product_edit_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum _HistoryTab {
   recorded('Registrado'),
@@ -98,7 +99,7 @@ class BulkProductEditHistoryPanelState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _isLoading = false;
       });
     }
@@ -278,10 +279,10 @@ class BulkProductEditHistoryPanelState
               const SizedBox(height: 8),
               Text(
                 tab == _HistoryTab.recorded
-                    ? 'Las ediciones masivas anteriores a esta implementación no quedaron guardadas como lotes auditables, por eso no aparecen aquí. A partir de ahora, cada nueva ejecución quedará registrada.'
+                    ? 'Los cambios masivos anteriores no quedaron guardados: el historial parte desde los nuevos.'
                     : entries.isEmpty
-                        ? 'La reconstrucción solo inspecciona ajustes manuales y regularizaciones por conteo posteriores al 08/04/2026. Si no hay filas aquí, no encontramos sesiones agrupables dentro de esa ventana.'
-                        : 'Desactiva el filtro de solo masivas para ver también las sesiones singulares reconstruidas desde stock_adjustments.',
+                        ? 'Desde el 08/04/2026 no hay ajustes que se puedan juntar en un cambio masivo.'
+                        : 'Sin el filtro de sólo masivas se ven también los cambios de a uno.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -676,7 +677,7 @@ class _BulkProductEditHistoryDetailPanelState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _isLoading = false;
       });
     }
@@ -907,7 +908,7 @@ class _BulkProductEditHistoryDetailPanelState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Contexto y metadatos',
+                          'Más datos',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -1015,11 +1016,11 @@ class _BulkProductEditHistoryDetailPanelState
         SizedBox(height: dense ? 10 : 16),
         _SnapshotCard(
           title: entry.isLegacyInferred
-              ? 'Metadatos de inferencia'
+              ? 'Cómo se reconstruyó'
               : 'Configuración del lote',
           snapshot: entry.configSnapshot,
           emptyLabel: entry.isLegacyInferred
-              ? 'Sin metadatos adicionales.'
+              ? 'Sin más datos.'
               : 'Sin reglas base adicionales.',
           dense: dense,
         ),
@@ -1050,7 +1051,7 @@ class _BulkProductEditHistoryDetailPanelState
                   (error) => Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      '• $error',
+                      '• ${errorSentence(error)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onErrorContainer,
                       ),

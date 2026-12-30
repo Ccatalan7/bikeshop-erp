@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../supabase_functions_region.dart';
 import 'connection_status.dart';
 import 'operation_identity.dart';
+import 'read_lanes.dart';
 import 'request_safety.dart';
 import 'transport_failure.dart';
 import 'unsaved_changes_journal.dart';
@@ -113,6 +114,9 @@ Uri pinFunctionsRegion(Uri url, String? region) {
 /// [ConnectionStatus] se entera de cada resultado: es lo que dice «Sin
 /// conexión · reintentando» y «Guardando… la conexión está lenta».
 ///
+/// Las lecturas de la base salen de a pocas ([ReadLanes]); lo que se guarda,
+/// las funciones y los archivos no esperan turno.
+///
 /// Con [functionsRegion], cada pedido a una función sale pidiendo esa región
 /// ([pinFunctionsRegion]). La bandeja y la clasificación siguen viendo la
 /// dirección que pidió quien llamó.
@@ -123,15 +127,18 @@ class ResilientHttpClient extends http.BaseClient {
     UnsavedChangesJournal? journal,
     this.policy = const ResilientHttpPolicy(),
     this.functionsRegion,
+    ReadLanes? readLanes,
     Future<void> Function(Duration delay)? delay,
     math.Random? random,
   })  : _sender = sender,
+        _readLanes = readLanes ?? ReadLanes(),
         _status = status,
         _journal = journal,
         _delay = delay ?? Future<void>.delayed,
         _random = random ?? math.Random();
 
   final StageAwareSender _sender;
+  final ReadLanes _readLanes;
   final ConnectionStatus? _status;
   final UnsavedChangesJournal? _journal;
   final ResilientHttpPolicy policy;
@@ -211,12 +218,16 @@ class ResilientHttpClient extends http.BaseClient {
               notSent: true,
             );
           }
-          final response = await _sender.send(
-            outgoing,
-            headerTimeout: policy.headerTimeoutFor(safety),
-            idleTimeout: policy.idleTimeout,
-            freshConnection: !safety.replayIsHarmless,
-          );
+          Future<http.StreamedResponse> go() => _sender.send(
+                outgoing,
+                headerTimeout: policy.headerTimeoutFor(safety),
+                idleTimeout: policy.idleTimeout,
+                freshConnection: !safety.replayIsHarmless,
+              );
+          final response = safety.effect == RequestEffect.read &&
+                  request.url.path.startsWith('/rest/v1/')
+              ? await _readLanes.run(go)
+              : await go();
           _connection.reportReachable();
           if (_shouldRetryStatus(response.statusCode, safety) &&
               body != null &&

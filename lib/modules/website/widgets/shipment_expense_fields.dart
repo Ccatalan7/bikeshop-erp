@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../models/online_order_shipment.dart';
 import '../services/online_order_shipment_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// What the carrier charged, as the expense it becomes (owner, 2026-10-13:
 /// «dejar el gasto registrado automáticamente, para no tener que agregarlo
@@ -326,7 +326,7 @@ class _ShipmentExpenseDialogState extends State<_ShipmentExpenseDialog> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'No se pudo preparar el gasto: $error';
+        _loadError = 'No se pudo preparar el gasto: ${errorWords(error)}';
       });
     }
   }
@@ -353,7 +353,7 @@ class _ShipmentExpenseDialogState extends State<_ShipmentExpenseDialog> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error is PostgrestException ? error.message : '$error';
+        _error = errorSentence(error);
       });
     }
   }

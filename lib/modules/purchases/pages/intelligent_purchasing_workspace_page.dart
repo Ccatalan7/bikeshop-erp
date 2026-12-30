@@ -70,6 +70,8 @@ import '../widgets/purchase_order_message_preview.dart';
 import '../widgets/supplier_order_composer.dart';
 import 'intelligent_purchasing_decision_surfaces.dart';
 import 'intelligent_purchasing_surfaces.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 enum _NeedEditorMode { none, need, criteria }
 
@@ -3081,8 +3083,7 @@ class _IntelligentPurchasingWorkspacePageState
   /// la necesidad o su ficha. Repetirlo acá con otras palabras haría que dos
   /// pantallas contaran la misma carrera de forma distinta.
   String _needEditErrorMessage(Object error) {
-    final message = error is PostgrestException ? error.message.trim() : '';
-    if (message.isNotEmpty) return message;
+    if (error is PostgrestException) return errorSentence(error);
     return 'No se pudo guardar la necesidad. Intenta de nuevo.';
   }
 
@@ -4820,7 +4821,7 @@ class _IntelligentPurchasingWorkspacePageState
         ),
         children: [
           Text(
-            'Catálogo y fichas técnicas del tenant, e historial de compras para '
+            'Catálogo y fichas técnicas del taller, e historial de compras para '
             'costo y proveedor. El detalle por fuente de este análisis todavía '
             'no se publica; no se muestran recuentos estimados.',
             style: PurchaseType.meta
@@ -5454,7 +5455,7 @@ class _IntelligentPurchasingWorkspacePageState
                       style: PurchaseType.rowTitle.copyWith(color: tokens.ink),
                     ),
                     subtitle: Text(
-                      'Stock interno · ATP ${line.availableToPromise} para '
+                      'En bodega · ${line.availableToPromise} disponibles para '
                       '${_formatSupplyQuantity(line.requestedQuantity)}',
                       style: PurchaseType.meta.copyWith(color: tokens.inkMuted),
                     ),
@@ -7501,12 +7502,9 @@ class _IntelligentPurchasingWorkspacePageState
     }
   }
 
-  /// El motivo, en una línea. Postgres manda el suyo en `message`; lo demás
-  /// —traza, contexto— no le sirve a quien está mirando la pantalla.
+  /// El motivo, en una línea ([errorWords]).
   static String _reason(Object error) {
-    final texto =
-        error is PostgrestException ? error.message : error.toString();
-    final limpio = texto.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final limpio = errorWords(error).replaceAll(RegExp(r'\s+'), ' ').trim();
     return limpio.length > 160 ? '${limpio.substring(0, 157)}…' : limpio;
   }
 
@@ -8791,7 +8789,8 @@ class _IntelligentPurchasingWorkspacePageState
       if (!mounted) return;
       setState(() {
         _takingPriorityId = null;
-        _decisionError = 'No se pudo tomar «${suggestion.title}»: $error';
+        _decisionError =
+            'No se pudo tomar «${suggestion.title}»: ${errorWords(error)}';
       });
     }
   }
@@ -9057,9 +9056,9 @@ class _ScenarioLineTile extends StatelessWidget {
     final margin = line.projectedGrossMarginRatio;
     final detail = switch (line.sourcing) {
       'internal' =>
-        'Stock interno · ATP ${line.availableToPromise} para ${_formatSupplyQuantity(line.requestedQuantity)}',
+        'En bodega · ${line.availableToPromise} disponibles para ${_formatSupplyQuantity(line.requestedQuantity)}',
       'external' =>
-        '${line.supplierName ?? 'Proveedor histórico'} · disponibilidad por confirmar${margin == null ? '' : ' · margen ${(margin * 100).toStringAsFixed(1)}%'}',
+        '${line.supplierName ?? 'Proveedor histórico'} · disponibilidad por confirmar${margin == null ? '' : ' · margen ${figure(margin * 100)} %'}',
       _ => line.needsSourcingReview
           ? 'Producto exacto · sin cobertura en este escenario · abrir para resolver'
           : 'Sin alternativa histórica · revisar identidad o proveedor',
@@ -9086,9 +9085,10 @@ class _ScenarioLineTile extends StatelessWidget {
           if (line.latestLandedUnitCostNet != null)
             line.currency == null || line.currency == 'CLP'
                 ? VbMoneyText(line.latestLandedUnitCostNet)
-                : Text(
-                    '${line.currency} ${line.latestLandedUnitCostNet!.toStringAsFixed(2)}',
-                  ),
+                : Text(PurchaseMoney.format(
+                    line.latestLandedUnitCostNet,
+                    line.currency!,
+                  )),
           const SizedBox(width: 4),
           const Icon(Icons.chevron_right, size: 18),
         ],

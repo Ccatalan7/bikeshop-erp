@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,8 @@ import 'package:cross_file/cross_file.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/guides/app_guide.dart';
+import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/layer_rect.dart';
 import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/hover_zoom_image.dart';
@@ -101,6 +104,8 @@ import 'bike_form_dialog.dart';
 import 'mechanic_job_form_page.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_completion_blocked_dialog.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Modern, professional Trabajos management with advanced data table
 class PegasTablePage extends StatefulWidget {
@@ -1431,7 +1436,9 @@ class _PegasTablePageState extends State<PegasTablePage>
         setState(() => _isLoading = false);
         if (surfaceErrors) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+            SnackBar(
+                content: Text('No se pudo: ${errorWords(e)}'),
+                backgroundColor: Colors.red),
           );
         }
       }
@@ -1753,7 +1760,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar detalles: $e')),
+          SnackBar(content: Text('Error al cargar detalles: ${errorWords(e)}')),
         );
       }
     }
@@ -2891,7 +2898,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             if (error != null) ...[
               const SizedBox(height: 6),
               Text(
-                '$error',
+                errorSentence(error),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -3520,7 +3527,9 @@ class _PegasTablePageState extends State<PegasTablePage>
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo confirmar el estado: $e')),
+          SnackBar(
+              content:
+                  Text('No se pudo confirmar el estado: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -3614,7 +3623,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               } catch (e) {
                 if (mounted) {
                   messenger?.showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
+                    SnackBar(content: Text('No se pudo: ${errorWords(e)}')),
                   );
                 }
               }
@@ -3771,7 +3780,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                   } catch (e) {
                     if (mounted) {
                       messenger?.showSnackBar(
-                        SnackBar(content: Text('Error: $e')),
+                        SnackBar(content: Text('No se pudo: ${errorWords(e)}')),
                       );
                     }
                   }
@@ -4110,7 +4119,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo crear el caso de prueba: $e'),
+          content: Text('No se pudo crear el caso de prueba: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -4131,7 +4140,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final fixtureModeText = selectedScenario.reuseBike
-                ? 'Reutiliza la bicicleta fixture y vuelve a sembrar la ficha tecnica del escenario.'
+                ? 'Reutiliza la bicicleta fixture y vuelve a sembrar la ficha técnica del escenario.'
                 : 'Crea una bicicleta nueva para garantizar un caso sin ficha previa.';
 
             return AlertDialog(
@@ -6928,7 +6937,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al seleccionar archivo: $e')),
+          SnackBar(
+              content: Text('Error al seleccionar archivo: ${errorWords(e)}')),
         );
       }
     }
@@ -7039,7 +7049,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Error al subir archivos: $e'),
+            content: Text('Error al subir archivos: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
     }
@@ -7851,7 +7861,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                   await _loadData();
                   messenger?.showSnackBar(
                     SnackBar(
-                      content: Text('Error al guardar detalles: $e'),
+                      content:
+                          Text('Error al guardar detalles: ${errorWords(e)}'),
                       backgroundColor: Colors.red,
                     ),
                   );
@@ -7914,7 +7925,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                 await _loadData();
                 messenger?.showSnackBar(
                   SnackBar(
-                    content: Text('Error al guardar detalles: $e'),
+                    content:
+                        Text('Error al guardar detalles: ${errorWords(e)}'),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -8852,9 +8864,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       );
     }
     final first = items.first;
-    final quantity = first.quantity == first.quantity.roundToDouble()
-        ? first.quantity.toStringAsFixed(0)
-        : first.quantity.toStringAsFixed(1);
+    final quantity = figure(first.quantity);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -9038,8 +9048,11 @@ class _PegasTablePageState extends State<PegasTablePage>
   void _showStatusFilterMenu() {
     final RenderBox button =
         _statusFilterKey.currentContext!.findRenderObject() as RenderBox;
-    final Offset buttonPosition = button.localToGlobal(Offset.zero);
-    final Size buttonSize = button.size;
+    final layer = Navigator.of(context, rootNavigator: true)
+        .overlay!
+        .context
+        .findRenderObject() as RenderBox;
+    final at = rectInLayer(button, layer);
 
     showDialog(
       context: context,
@@ -9058,14 +9071,18 @@ class _PegasTablePageState extends State<PegasTablePage>
                 ),
                 // Menu positioned below the button
                 Positioned(
-                  left: buttonPosition.dx,
-                  top: buttonPosition.dy + buttonSize.height + 4,
+                  left: at.left,
+                  top: at.bottom + 4,
                   child: Material(
                     elevation: 8,
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       width: 320,
-                      constraints: const BoxConstraints(maxHeight: 400),
+                      // Todos los estados a la vista si la ventana da.
+                      constraints: BoxConstraints(
+                        maxHeight:
+                            math.max(240, layer.size.height - at.bottom - 24),
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -9809,7 +9826,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'El servidor no aceptó la clasificación. Revisa los datos e inténtalo nuevamente: $error',
+            'El servidor no aceptó la clasificación. Revisa los datos e inténtalo nuevamente: ${errorWords(error)}',
           ),
           backgroundColor: Colors.red.shade700,
         ),
@@ -9861,7 +9878,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo generar la factura: $error'),
+            content:
+                Text('No se pudo generar la factura: ${errorWords(error)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -9890,7 +9908,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'No se pudo generar $article ${job.proposalDocumentLabelLower} en PDF: $error',
+              'No se pudo generar $article ${job.proposalDocumentLabelLower} en PDF: ${errorWords(error)}',
             ),
             backgroundColor: Colors.red,
           ),
@@ -10751,7 +10769,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       _showReplacingQuotationSnackBar(
         SnackBar(
           content: Text(
-            'El servidor rechazó la conversión; no se confirmó ningún cambio: $error',
+            'El servidor rechazó la conversión; no se confirmó ningún cambio: ${errorWords(error)}',
           ),
           backgroundColor: Colors.red.shade700,
         ),
@@ -10821,7 +10839,9 @@ class _PegasTablePageState extends State<PegasTablePage>
         _loadData();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+            SnackBar(
+                content: Text('No se pudo: ${errorWords(e)}'),
+                backgroundColor: Colors.red),
           );
         }
       } finally {
@@ -10860,7 +10880,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo eliminar el trabajo: $e'),
+            content: Text('No se pudo eliminar el trabajo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -10898,7 +10918,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo restaurar el trabajo: $e'),
+            content: Text('No se pudo restaurar el trabajo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -11084,7 +11104,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo cambiar la prioridad: $e'),
+          content: Text('No se pudo cambiar la prioridad: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -11524,7 +11544,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'El servidor rechazó la decisión; no se confirmó ningún cambio: $error',
+                  'El servidor rechazó la decisión; no se confirmó ningún cambio: ${errorWords(error)}',
                 ),
                 backgroundColor: Colors.red,
               ),
@@ -11815,7 +11835,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       _showReplacingQuotationSnackBar(
         SnackBar(
           content: Text(
-            'El servidor rechazó el cambio de ${job.proposalDocumentLabelLower}; no se confirmó ningún cambio: $error',
+            'El servidor rechazó el cambio de ${job.proposalDocumentLabelLower}; no se confirmó ningún cambio: ${errorWords(error)}',
           ),
           backgroundColor: Colors.red.shade700,
         ),
@@ -12048,7 +12068,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -12213,7 +12233,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -12411,7 +12431,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         if (!mounted) return null;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al cambiar bicicleta: $e'),
+            content: Text('Error al cambiar bicicleta: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -12490,7 +12510,9 @@ class _PegasTablePageState extends State<PegasTablePage>
           _applyFiltersAndSort();
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('No se pudo: ${errorWords(e)}'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -12627,7 +12649,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             : 'Sin plazo',
         job.status.displayName,
         job.priority.displayName,
-        '\$${NumberFormat('#,###').format(job.totalCost)}',
+        ChileanUtils.formatCurrency(job.totalCost),
       ].join(','));
     }
 
@@ -12681,12 +12703,12 @@ class _PegasTablePageState extends State<PegasTablePage>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Por Hacer section
+                // Por hacer
                 if (statusesByPhase[StatusPhase.todo]?.isNotEmpty == true) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4, top: 8),
                     child: Text(
-                      'Por Hacer',
+                      'Por hacer',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -12715,13 +12737,13 @@ class _PegasTablePageState extends State<PegasTablePage>
                             onTap: () => Navigator.pop(dialogContext, status),
                           )),
                 ],
-                // En Progreso section
+                // En progreso
                 if (statusesByPhase[StatusPhase.inProgress]?.isNotEmpty ==
                     true) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4, top: 12),
                     child: Text(
-                      'En Progreso',
+                      'En progreso',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -12820,7 +12842,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           _applyAuthoritativeJobUpdate(updatedJob);
           succeeded++;
         } catch (error) {
-          failures.add('${job.jobNumber ?? job.id}: $error');
+          failures.add('${job.jobNumber ?? job.id}: ${errorWords(error)}');
           failedJobIds.add(job.id!);
           if (error is JobCompletionBlockedException) {
             firstBlockedJob ??= job;
@@ -12866,7 +12888,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

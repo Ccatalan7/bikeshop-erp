@@ -1,4 +1,5 @@
 import '../../../shared/utils/shop_time.dart';
+import '../../hr/models/staff_clock.dart';
 import 'shop_computer.dart';
 
 /// Las palabras de la pantalla de entrada y del cambio de cuenta: etiquetas, horas y
@@ -45,8 +46,12 @@ abstract final class ShopCopy {
           .difference(DateTime.utc(from.year, from.month, from.day))
           .inDays;
 
-  /// Debajo del nombre: si está, si ya se fue, o cuándo suele llegar.
+  /// Debajo del nombre: si está, si ya se fue, qué día no marcó su salida, o cuándo
+  /// suele llegar.
   static String underName(ShopPerson person, DateTime now) {
+    if (person.forgot case final forgot?) {
+      return 'Sin salida ${forgot.day(now)}';
+    }
     final today = shopTime(now);
     if (person.since case final since?) {
       final at = shopTime(since);
@@ -68,6 +73,12 @@ abstract final class ShopCopy {
     }
     return 'Sin entrada hoy';
   }
+
+  /// «Entrada de Ciro · 10:43», y la salida de otro día que se cerró con ella.
+  static String entered(ShopPerson person, ClockMark mark, DateTime now) => [
+        'Entrada de ${person.firstName} · ${clock(mark.at!)}',
+        if (mark.leftSaid(now) case final before?) before,
+      ].join('\n');
 
   /// Debajo de la fecha: quién cerró, o a qué hora se abre y se cierra.
   static String underDay(ShopComputer computer, DateTime now) {

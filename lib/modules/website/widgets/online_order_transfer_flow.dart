@@ -74,18 +74,18 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
       _state = result;
       _error = switch (result?.error) {
         'email_unavailable' =>
-          'El correo no quedó en cola. Revise la dirección y la configuración de envío.',
-        'stock_moved' => 'El stock cambió. Vuelva a contar.',
+          'El correo no salió. Hay que revisar la dirección del cliente y la configuración del correo.',
+        'stock_moved' => 'El stock cambió. Hay que contar de nuevo.',
         'held_elsewhere' =>
           'Hay unidades apartadas para otro pedido o trabajo.',
         null => null,
-        _ => 'No se pudo completar la operación. Revise el pedido.',
+        _ => 'No se pudo completar. Hay que revisar el pedido.',
       };
     } catch (_) {
       if (!mounted || ticket != _ticket) return;
       _error = write == null
           ? 'No se pudo consultar el stock del pedido.'
-          : 'No se pudo verificar el resultado. Consulte el estado antes de reintentar.';
+          : 'No se sabe si quedó hecho. Hay que mirar el estado antes de repetirlo.';
     } finally {
       if (mounted && ticket == _ticket) setState(() => _busy = false);
     }

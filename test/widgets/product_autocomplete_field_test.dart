@@ -137,9 +137,9 @@ void main() {
   );
 
   testWidgets(
-    'compact deferred search stays closed until the query is useful',
+    'deferred search stays closed until the query is useful',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1000, 700));
+      await tester.binding.setSurfaceSize(const Size(390, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final inventory = _RecordingInventoryService();
@@ -156,7 +156,6 @@ void main() {
                     autoFocus: true,
                     preloadCatalog: false,
                     minimumSearchCharacters: 2,
-                    compactSuggestions: true,
                     onProductSelected: (_) {},
                   ),
                 ),
@@ -180,8 +179,6 @@ void main() {
 
       expect(inventory.requests.single.query, 'pi');
       expect(find.text('Piñón de prueba'), findsOneWidget);
-      expect(find.text('Filtros:'), findsNothing);
-      expect(find.byType(FilterChip), findsNothing);
     },
   );
 
@@ -214,6 +211,110 @@ void main() {
     expect(find.text('Freno delantero'), findsOneWidget);
     expect(find.text('Pieza de juego'), findsOneWidget);
     expect(find.text('2 resultados'), findsOneWidget);
+  });
+
+  testWidgets('la lista cabe entera cuando el ERP se ve a otra escala',
+      (tester) async {
+    // La ventana de 1208 con el ERP al 80 %: la capa mide 1510. El campo parte
+    // a 566, como en «Recibir», y con 980 de ancho la lista no cabe hacia allá.
+    await tester.binding.setSurfaceSize(const Size(1208, 796));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<InventoryService>.value(
+        value: _RecordingInventoryService(),
+        child: MaterialApp(
+          builder: (context, child) => FittedBox(
+            child: SizedBox(width: 1510, height: 995, child: child),
+          ),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(566, 650, 0, 0),
+                child: SizedBox(
+                  width: 712,
+                  child: ProductAutocompleteField(onProductSelected: (_) {}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    for (final text in ['2 resultados', r'$10.000', '1 en stock']) {
+      expect(tester.getRect(find.text(text)).right, lessThan(1208),
+          reason: text);
+    }
+  });
+
+  testWidgets('en un teléfono se ven el precio y el stock', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final chosen = <ProductSelection>[];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<InventoryService>.value(
+        value: _RecordingInventoryService(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 500, 16, 0),
+              child: ProductAutocompleteField(onProductSelected: chosen.add),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    for (final text in ['Piñón de prueba', r'$10.000', '1 en stock']) {
+      final at = tester.getRect(find.text(text));
+      expect(at.left, greaterThanOrEqualTo(8), reason: text);
+      expect(at.right, lessThanOrEqualTo(382), reason: text);
+    }
+    // Un servicio no habla de stock.
+    expect(find.text('Sin stock'), findsNothing);
+
+    await tester.tap(find.text('Piñón de prueba'));
+    await tester.pumpAndSettle();
+    expect(chosen.single.product?.id, _product.id);
+  });
+
+  testWidgets('con el teclado arriba la lista no queda detrás', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390, 800)
+      ..devicePixelRatio = 1
+      ..viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<InventoryService>.value(
+        value: _RecordingInventoryService(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
+              child: ProductAutocompleteField(onProductSelected: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byType(ListView)).bottom,
+      lessThanOrEqualTo(480),
+    );
   });
 
   testWidgets('selected component keeps its piece-of-set label',

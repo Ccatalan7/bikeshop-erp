@@ -75,7 +75,7 @@ void main() {
     // decía `CLP 20000`: la cifra más importante del plan era la única del
     // módulo sin separador de miles.
     expect(find.text('\$20.000'), findsOneWidget);
-    expect(find.text('USD 50.00'), findsOneWidget);
+    expect(find.text('USD 50,00'), findsOneWidget);
     expect(find.text('no se suma'), findsOneWidget);
   });
 
@@ -96,7 +96,7 @@ void main() {
       _line(currency: 'CLP', quantity: 1, cost: 1000, needId: 'need-2'),
     ]);
 
-    expect(find.text('50.0 %'), findsOneWidget);
+    expect(find.text('50 %'), findsOneWidget);
     expect(find.text('sobre 1 de 2 líneas'), findsOneWidget);
   });
 

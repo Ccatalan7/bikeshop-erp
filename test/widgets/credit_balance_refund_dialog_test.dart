@@ -33,8 +33,7 @@ void main() {
 
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('no ejecuta la transferencia bancaria'),
-        findsOneWidget);
+    expect(find.textContaining('no hace la transferencia'), findsOneWidget);
 
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Monto CLP *'), '2501');

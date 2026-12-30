@@ -12,6 +12,7 @@ import 'website_background_removal_dialog.dart';
 import 'website_catalog_search.dart';
 import 'website_editor_host_theme.dart';
 import 'website_editor_look.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Opaque, typed authority captured before an asynchronous Website field
 /// yields control.
@@ -1294,9 +1295,8 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
   bool get _selectedIsWebReady =>
       _selected!.isWebOptimized && !_service.needsWebOptimization(_selected!);
 
-  static String _cleanError(Object error) => error is FormatException
-      ? error.message
-      : error.toString().replaceFirst('Exception: ', '');
+  static String _cleanError(Object error) =>
+      error is FormatException ? error.message : errorSentence(error);
 }
 
 class WebsiteImagePickerField extends StatefulWidget {
@@ -1477,7 +1477,7 @@ class _WebsiteImagePickerFieldState extends State<WebsiteImagePickerField> {
       if (accepted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(error.toString()), backgroundColor: Colors.red),
+              content: Text(errorSentence(error)), backgroundColor: Colors.red),
         );
       }
     } finally {

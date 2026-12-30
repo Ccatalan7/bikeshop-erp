@@ -147,11 +147,12 @@ void main() {
       isNot(contains('CartProvider>().restore(')),
     );
 
-    final erpShell = _section(
-      router,
-      start: 'class _PublicStoreShell extends StatelessWidget',
-      end: 'class AppRouter',
+    final storeRoutes =
+        File('lib/shared/routes/store_routes.dart').readAsStringSync();
+    final erpShell = storeRoutes.substring(
+      storeRoutes.indexOf('class ErpStoreShell extends StatelessWidget'),
     );
+    expect(router, contains('store.ErpStoreShell('));
     expect(erpShell, contains('ErpMountedStorefrontScopeBoundary('));
     expect(erpShell, contains('getCategoriesForTenant('));
 
@@ -164,7 +165,7 @@ void main() {
       legacyCheckoutRoute,
       contains('ErpMountedStorefrontScopeBoundary('),
     );
-    expect(legacyCheckoutRoute, contains('child: const CheckoutPage()'));
+    expect(legacyCheckoutRoute, contains('child: store.CheckoutPage()'));
   });
 }
 

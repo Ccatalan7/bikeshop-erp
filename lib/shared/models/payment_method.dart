@@ -124,7 +124,7 @@ class PaymentMethod {
       'name': name,
       'account_id': accountId,
       'requires_reference': requiresReference,
-      'default_tax_treatment': defaultTaxTreatment.name,
+      'default_tax_treatment': defaultTaxTreatment.toValue(),
       'icon': icon,
       'sort_order': sortOrder,
       'is_active': isActive,

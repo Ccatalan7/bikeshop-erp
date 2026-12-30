@@ -45,6 +45,7 @@ import '../widgets/bike_module_style.dart';
 import '../widgets/bike_portrait.dart';
 import '../widgets/job_visit_card.dart';
 import 'bike_form_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Las pestañas de la página del cliente. **Datos** va primero: es la
 /// primera cara del cliente (dueño, 2026-10-03).
@@ -497,7 +498,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
       messenger.showSnackBar(SnackBar(content: Text('$name se eliminó.')));
       ReturnNavigation.close(context, fallbackRoute: _fallbackRoute);
     } on CustomerHasActivityException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+      messenger.showSnackBar(SnackBar(content: Text(errorSentence(error))));
       _reloadAfterReturn();
     } catch (error) {
       debugPrint('Customer delete failed: $error');

@@ -178,6 +178,32 @@ void main() {
     expect(find.textContaining('Marta'), findsNothing);
   });
 
+  testWidgets('si no ha marcado nadie, la ve quien tiene su turno ahora',
+      (tester) async {
+    service.team = _unmarked();
+    await open(tester, 'beto');
+    expect(find.text('Hoy alcanzan 1 o 2 bicis'), findsOneWidget);
+    expect(wait('j3'), findsOneWidget);
+    Finder says(String who, String text) =>
+        find.descendant(of: person(who), matching: find.textContaining(text));
+    expect(says('beto', 'sin marcar'), findsOneWidget);
+    await captureFrame('hoy-dia-sin-marcar-telefono');
+    // Ana todavía no llega: su hora, y su lista de siempre.
+    expect(says('ana', '14:00'), findsOneWidget);
+    await tap(tester, person('ana'));
+    expect(find.textContaining('alcanza'), findsNothing);
+  });
+
+  testWidgets('sin marcar, en el computador y en oscuro', (tester) async {
+    service.team = _unmarked();
+    await open(tester, 'beto', width: 1280);
+    await captureFrame('hoy-dia-sin-marcar-computador');
+    await open(tester, 'beto', width: 1280, brightness: Brightness.dark);
+    await captureFrame('hoy-dia-sin-marcar-computador-oscuro');
+    await open(tester, 'beto', brightness: Brightness.dark);
+    await captureFrame('hoy-dia-sin-marcar-telefono-oscuro');
+  });
+
   testWidgets('«Mañana» la deja para el próximo día, y se deshace',
       (tester) async {
     await open(tester, 'beto');
@@ -438,3 +464,29 @@ Map<String, Object?> _team() => {
         },
       ],
     };
+
+/// El mismo día, sin ninguna marca: Beto tenía que llegar a las 10:15 y Ana viene
+/// a las 14:00.
+Map<String, Object?> _unmarked() {
+  Map<String, Object?> person(String id, String name, String from) => {
+        'employee_id': id,
+        'user_id': 'u-$id',
+        'name': name,
+        'here': false,
+        'day': '2026-12-16',
+        'days': [
+          {
+            'day': '2026-12-16',
+            'from': '2026-12-16T$from:00Z',
+            'until': '2026-12-16T22:00:00Z',
+          },
+        ],
+      };
+  return {
+    'day': '2026-12-16',
+    'people': [
+      {...person('ana', 'Ana', '17:00'), 'me': true},
+      {...person('beto', 'Beto', '13:15'), 'mechanic': true},
+    ],
+  };
+}

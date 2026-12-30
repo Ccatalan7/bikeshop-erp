@@ -128,13 +128,13 @@ enum ReportType {
 
 /// Period preset for quick date range selection
 enum ReportPeriod {
-  currentMonth('Mes Actual'),
-  lastMonth('Mes Anterior'),
-  currentQuarter('Trimestre Actual'),
-  lastQuarter('Trimestre Anterior'),
-  currentYear('Año Actual'),
-  lastYear('Año Anterior'),
-  yearToDate('Año a la Fecha'),
+  currentMonth('Este mes'),
+  lastMonth('Mes pasado'),
+  currentQuarter('Este trimestre'),
+  lastQuarter('Trimestre pasado'),
+  currentYear('Este año'),
+  lastYear('Año pasado'),
+  yearToDate('Año a la fecha'),
   custom('Personalizado');
 
   const ReportPeriod(this.displayName);

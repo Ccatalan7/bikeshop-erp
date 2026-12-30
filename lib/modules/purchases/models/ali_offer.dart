@@ -169,7 +169,8 @@ class AliOffer {
 
 /// La misma cosa en una publicación que el taller todavía no compra
 /// (`ali.other`, 20261229100000). La busca la base, y la manda sólo si por lo
-/// que falta se paga menos o si la de siempre no se puede comprar.
+/// que falta se paga menos o si la de siempre no se puede comprar. Una que no se
+/// sabe si es la misma va aparte (`ali.maybe`, 20261231238000).
 @immutable
 class AliOtherListing {
   const AliOtherListing({
@@ -179,13 +180,18 @@ class AliOtherListing {
     required this.packCost,
     required this.shippingCost,
     this.listCost,
+    this.freeOver,
     this.stock,
     this.variant,
+    this.photoUrl,
     this.store,
     this.rating,
+    this.reviews,
     this.sold,
     this.arrivesFrom,
     this.arrivesTo,
+    this.counts = false,
+    this.doubt,
   });
 
   final String itemId, skuId;
@@ -195,16 +201,30 @@ class AliOtherListing {
 
   /// Con todo incluido y el descuento habitual, como en [AliOffer].
   final double packCost, shippingCost;
-  final double? listCost;
+  final double? listCost, freeOver;
 
   /// Paquetes que quedan.
   final int? stock;
-  final String? variant, store;
+  final String? variant, photoUrl, store;
   final double? rating;
-  final int? sold;
+  final int? reviews, sold;
   final DateTime? arrivesFrom, arrivesTo;
 
+  /// Nunca se supo en qué publicación se compró y ésta es la misma: es lo que
+  /// se pagaría hoy, aunque nadie la haya confirmado.
+  final bool counts;
+
+  /// Lo que falta saber para decir que es la misma. Nulo si no hay duda.
+  final String? doubt;
+
   int packsFor(int quantity) => (quantity / units).ceil();
+
+  bool enoughFor(int quantity) =>
+      (stock ?? packsFor(quantity)) >= packsFor(quantity);
+
+  /// Lo que sale cada una si se lleva esa cantidad.
+  double? unitCostFor(int quantity) =>
+      quantity <= 0 ? null : totalFor(quantity) / (packsFor(quantity) * units);
 
   double totalFor(int quantity) =>
       quantity <= 0 ? 0 : packsFor(quantity) * packCost + shippingCost;
@@ -224,9 +244,7 @@ class AliOtherListing {
   /// misma vara de la base (`aliexpress_offers_internal`), $1.500 y 5 % menos,
   /// también sin el descuento.
   bool worthFor(AliOffer? usual, int quantity) {
-    if (quantity <= 0 || (stock ?? packsFor(quantity)) < packsFor(quantity)) {
-      return false;
-    }
+    if (quantity <= 0 || !enoughFor(quantity)) return false;
     final saves = savesFor(usual, quantity);
     if (saves == null) return usual?.state != AliOfferState.unread;
     return saves >= 1500 &&
@@ -257,13 +275,18 @@ class AliOtherListing {
       packCost: pack,
       shippingCost: shipping,
       listCost: number('list_cost'),
+      freeOver: number('free_over'),
       stock: number('stock')?.toInt(),
       variant: raw['variant']?.toString(),
+      photoUrl: raw['photo_url']?.toString(),
       store: raw['store']?.toString(),
       rating: number('rating'),
+      reviews: number('reviews')?.toInt(),
       sold: number('sold')?.toInt(),
       arrivesFrom: day('arrives_from'),
       arrivesTo: day('arrives_to'),
+      counts: raw['counts'] == true,
+      doubt: raw['doubt']?.toString(),
     );
   }
 }

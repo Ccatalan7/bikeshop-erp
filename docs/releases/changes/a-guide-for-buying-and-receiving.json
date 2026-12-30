@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "a-guide-for-buying-and-receiving",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "0fb8b5e7836ad288cf716d21d0468f2138b3aa2a58e3ad4eb7b55ebc403145a7"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_page_header.dart",
+      "sha256": "484721902462653c94f66ba3bf7b38fc401d7959437f3da03333d9eedf8569c6"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "4bc9e43a213590b394a951b115196c26469dc00bc187b66784829c0ec429726c"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchases_page.dart",
+      "sha256": "894de147fb19e31db4a5b04d919f8f39702eddcaa69df46564cffe5a66260ec9"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_needs_page.dart",
+      "sha256": "6e746e616e87e47a77d75b9b9c7c5bb2c265d24444fc59ec7e0e32f561b86ad2"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_box_page.dart",
+      "sha256": "e5234bd39ef298824415e8ac550762ef454bf9219400a0a42733c96c7efcc405"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_list_view.dart",
+      "sha256": "da5e6c56f49e86db697600e2ffb0aec3d4aa427604a531359f396ff40710f06e"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "f6cdd2bafef2536ccd82f5ebdc0900657d8e997c96c4d5989730a0054aed719a"
+    },
+    {
+      "path": "docs/guides/comprar-y-recibir/fuente/historia.js",
+      "sha256": "5b7d2e7921f14eb8d688ed84438a2fc663924f8f0e29c20b80f80f3aa5352a2d"
+    },
+    {
+      "path": "test/guides/comprar_y_recibir/pantallas_test.dart",
+      "sha256": "9cf904381b81de02fb950f3cc085720985dbb6b9ae59814258265f4c9d54ba37"
+    },
+    {
+      "path": "scripts/guides/walk.mjs",
+      "sha256": "403cdc1f6e3db3b2cd1f8ef0b443e2c666b0ee75c73d5c297b111671e5db3ac4"
+    },
+    {
+      "path": "test/widget/purchases_guide_button_test.dart",
+      "sha256": "de6eab4e53aaa0bf7361950499689ba192c421903401d78b14cd3877727cdac9"
+    }
+  ]
+}

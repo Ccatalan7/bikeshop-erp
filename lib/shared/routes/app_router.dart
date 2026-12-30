@@ -3,66 +3,148 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 
 import '../access/erp_access.dart';
+import '../services/program_part.dart';
+import '../services/return_navigation.dart';
+import '../services/workspace_manager.dart' show getRouteTitle;
 import '../widgets/copyable_text_scope.dart';
-import '../widgets/deferred_load_notice.dart';
 import '../widgets/main_layout.dart';
 import '../widgets/erp_authorization_gate.dart';
 import '../widgets/erp_notice.dart';
+import '../widgets/new_screen_gate.dart' show NewScreenGate;
+import '../widgets/program_part_view.dart';
 import '../pages/auth_callback_page.dart';
 import '../pages/app_link_landing_page.dart';
-import '../../modules/mail/pages/mail_inbox_page.dart' as mail;
 import '../../modules/mail/work/mail_mode.dart';
-import '../../modules/mail/work/mail_work_page.dart' as mail_work;
 import '../../modules/mail/work/mail_oauth_return.dart';
-import '../../modules/storage/pages/storage_page.dart' as storage;
 import '../../modules/hr/payroll/payment_workspace/payroll_payment_workspace_models.dart';
 import '../../modules/purchases/models/purchase_invoice_draft_seed.dart';
-import '../../public_store/widgets/persistent_editor_shell.dart';
 import 'public_store_shell_page.dart';
 import '../services/auth_service.dart';
-import '../services/deferred_load_failure.dart';
-// ERP / Admin Modules (Deferred to reduce initial bundle size)
 import 'workspace_page_key.dart';
 import 'route_exit_guard.dart';
-import 'erp_routes_barrel.dart' deferred as erp
+import 'store_routes.dart' deferred as store
+    show
+        AndroidAppDownloadPage,
+        CartPage,
+        CheckoutPage,
+        CustomerAddressesPage,
+        CustomerAuthPage,
+        CustomerBikesPage,
+        CustomerChatHubPage,
+        CustomerDashboardPage,
+        CustomerOrdersPage,
+        CustomerProfilePage,
+        CustomerServiceHistoryPage,
+        DynamicWebsitePage,
+        ErpMountedStorefrontScopeBoundary,
+        ErpStoreShell,
+        OrderConfirmationPage,
+        ProductCatalogPage,
+        ProductDetailPage,
+        PublicHomePage,
+        PublicStoreWrapper,
+        StaticPolicyPage;
+import 'erp_routes_barrel.dart' deferred as entry
     show
         AcceptInvitationPage,
-        AccountFormPage,
-        AccountListPage,
-        AnalyticsDashboardPage,
-        AppearanceSettingsPage,
-        AttendancesPage,
-        BackupManagementPage,
-        BikeRecordPage,
-        BalanceSheetPage,
-        BankReconciliationPage,
+        LoginScreen,
+        PhoneLinkAcceptPage,
+        PhoneSignInPage,
+        ResetPasswordScreen,
+        WorkerHomePage,
+        WorkerLoginPage,
+        WorkerPasswordResetPage;
+import 'erp_routes_barrel.dart' deferred as home
+    show DashboardScreen, MyProfilePage;
+import 'erp_routes_barrel.dart' deferred as workshop
+    show
         BikeBrandsPage,
-        BluetoothScannerPage,
-        BusinessHoursSettingsPage,
-        BrandFormPage,
-        BrandListPage,
-        BrandPage,
-        CashAheadPage,
-        CashCountPage,
-        CashPage,
-        CategoryFormPage,
+        BikeRecordPage,
         ChatReviewPage,
         ClientLogbookPage,
-        CompanySettingsPage,
         CustomerBikeDirectoryPage,
         CustomerFormPage,
         CustomerListPage,
+        JobReceptionPage,
+        JobStatusesPage,
+        JobSubjectsPage,
+        MechanicJobFormPage,
+        PegasTablePage,
+        PhoneIntakePage,
+        QuickReviewPage,
+        ShopManualPage,
+        SpokeLengthCalculatorPage,
+        WorkshopCalendarPage,
+        WorkshopCustomerNoticesPage,
+        WorkshopMetricsPage;
+import 'erp_routes_barrel.dart' deferred as sales
+    show
         CustomerQuoteDetailPage,
         CustomerQuotesPage,
-        DashboardScreen,
+        InvoiceFormPage,
+        InvoiceListPage,
+        InvoicePaymentPage,
+        POSCartPage,
+        POSDashboardPage,
+        POSPaymentPage,
+        POSReceiptPage,
+        PaymentDetailPage,
+        PaymentEditPage,
+        PaymentsPage,
+        SalesByCustomerPage,
+        SalesByProductDetailPage,
+        SalesByProductPage,
+        SalesReportsPage;
+import 'erp_routes_barrel.dart' deferred as stock
+    show
+        BrandFormPage,
+        BrandListPage,
+        BrandPage,
+        CategoryFormPage,
+        HierarchicalCategoryPage,
+        IntelligentPurchasingWorkspacePage,
+        InventoryCatalogScope,
+        ProductDuplicatesPage,
+        ProductFormPage,
+        ProductFormSection,
+        ProductImportPage,
+        ProductListPage,
+        ProductMergePage,
+        ProductSetConversionPage,
+        ProductSheetDoubtsPage,
+        ProductType,
+        PurchaseInvoiceFormPage,
+        PurchaseInvoiceListPage,
+        PurchasePage,
+        PurchasePaymentDetailPage,
+        PurchasePaymentEditPage,
+        PurchasePaymentFormPage,
+        PurchasePaymentsListPage,
+        PurchaseReceiptDetailPage,
+        PurchasesPage,
+        ServiceListPage,
+        ServicePricesPage,
+        StockCartPage,
+        StockCountPage,
+        StockMovementsPage,
+        StockNeedsPage,
+        SupplierBoxPage,
+        SupplierDetailPage,
+        SupplierFormPage,
+        SupplierListPage;
+import 'erp_routes_barrel.dart' deferred as money
+    show
+        AccountFormPage,
+        AccountListPage,
+        BalanceSheetPage,
+        BankReconciliationPage,
+        CashAheadPage,
+        CashCountPage,
+        CashPage,
         DayClosePage,
-        EmployeeChatPage,
-        EmployeeDetailPage,
-        EmployeeListPage,
         EditExpensePage,
         ExpenseCategoriesPage,
         ExpenseDetailPage,
@@ -71,156 +153,76 @@ import 'erp_routes_barrel.dart' deferred as erp
         ExpenseSheetPage,
         ExpensesPage,
         F29DashboardPage,
-        FactoryResetPageNew,
         FinancialReportsHubPage,
-        GenericWebToolPage,
-        GoogleSheetsModulePage,
-        HierarchicalCategoryPage,
         IncomeStatementPage,
-        IntelligentPurchasingWorkspacePage,
-        IntegrationsPage,
-        InvoiceFormPage,
-        InvoiceListPage,
-        InvoicePaymentPage,
-        JobStatusesPage,
-        JobSubjectsPage,
         JournalEntryFormPage,
         JournalEntryListPage,
+        MonthReviewPage,
+        NewExpensePage;
+import 'erp_routes_barrel.dart' deferred as site
+    show
+        CatalogWorkspaceTab,
+        IntegrationsPage,
+        NavigationManagementPage,
+        OnlineOrdersPage,
+        PageManagementPage,
+        SeoSettingsPage,
+        ShippingZonesPage,
+        WebsiteCatalogPage,
+        WebsiteDestinationManagementPage,
+        WebsiteManagementPage,
+        WebsitePresencePage,
+        WebsiteSettingsPage;
+import 'erp_routes_barrel.dart' deferred as office
+    show
+        AnalyticsDashboardPage,
+        AppearanceSettingsPage,
+        AttendancesPage,
+        BackupManagementPage,
+        BluetoothScannerPage,
+        BusinessHoursSettingsPage,
+        CompanySettingsPage,
+        EmployeeChatPage,
+        EmployeeDetailPage,
+        EmployeeListPage,
+        FactoryResetPageNew,
+        GenericWebToolPage,
+        GoogleSheetsModulePage,
         KeyboardScannerPage,
         KioskModePage,
         LabelPrinterPage,
-        LoginScreen,
-        MechanicJobFormPage,
-        PhoneIntakePage,
-        QuickReviewPage,
-        JobReceptionPage,
+        MailInboxPage,
+        MailWorkPage,
         MedicalLeavesPage,
-        MonthReviewPage,
-        MyProfilePage,
-        NavigationManagementPage,
-        NewExpensePage,
-        NewScreenGate,
+        MetaSettingsPage,
         NiimbotSettingsPage,
         NoticesHerePage,
         NotificationSettingsPage,
         NotionModulePage,
-        OnlineOrdersPage,
-        POSCartPage,
-        POSDashboardPage,
-        POSPaymentPage,
-        POSReceiptPage,
-        PageManagementPage,
         PaymentMethodsSettingsPage,
         PaymentTerminalsSettingsPage,
-        PayrollRedesignRoute,
         PayrollReconciliationPage,
-        MetaSettingsPage,
-        ShippingZonesPage,
-        WhatsAppSettingsPage,
-        PaymentDetailPage,
-        PaymentEditPage,
-        PaymentsPage,
-        PegasTablePage,
-        ProductDuplicatesPage,
-        ProductSheetDoubtsPage,
-        ProductFormPage,
-        ProductFormSection,
-        ProductType,
-        InventoryCatalogScope,
-        WebsiteCatalogPage,
-        CatalogWorkspaceTab,
-        ProductImportPage,
-        ProblemReportsPage,
-        ProductListPage,
-        ProductMergePage,
-        ProductSetConversionPage,
-        ServiceListPage,
-        ServicePricesPage,
-        PurchaseInvoiceExitGuard,
-        PurchaseInvoiceFormPage,
-        PurchaseInvoiceListPage,
-        PurchasePage,
-        PurchasesPage,
-        PurchasePaymentDetailPage,
-        PurchasePaymentEditPage,
-        PurchasePaymentFormPage,
-        PurchasePaymentsListPage,
-        PurchaseReceiptDetailPage,
-        PhoneLinkAcceptPage,
-        PhoneSignInPage,
-        ShopComputersPage,
+        PayrollRedesignRoute,
         PhoneLinksPage,
+        ProblemReportsPage,
         RemoteScannerPage,
-        ResetPasswordScreen,
-        SalesByCustomerPage,
-        SalesByProductDetailPage,
-        SalesByProductPage,
-        SalesReportsPage,
-        SeoSettingsPage,
         SettingsPage,
         ShiftPlanningPage,
-        StockCartPage,
-        StockNeedsPage,
-        ShopManualPage,
-        SpokeLengthCalculatorPage,
+        ShopComputersPage,
         SpreadsheetDashboardPage,
         SpreadsheetEditorExitGuard,
         SpreadsheetEditorPage,
-        StockCountPage,
-        StockMovementsPage,
-        SupplierBoxPage,
-        SupplierFormPage,
-        SupplierDetailPage,
-        SupplierListPage,
+        StoragePage,
         UserManagementPage,
-        WebsiteManagementPage,
-        WebsiteDestinationManagementPage,
-        WebsitePresencePage,
-        WebsiteSettingsPage,
+        WhatsAppSettingsPage,
         WhatsAppWebModulePage,
-        WheelBuilderWizardPage,
-        WheelHubsPage,
-        WheelRimsPage,
-        WheelSpokesPage,
-        WorkerHomePage,
-        WorkerLoginPage,
-        WorkerPasswordResetPage,
-        WorkshopCalendarPage,
-        WorkshopCustomerNoticesPage,
-        WorkshopMetricsPage,
         WorkspaceDemoPage;
 
-// WebView Modules (Deferred via barrel)
-// import '../../modules/webview_modules/webview_modules.dart'; // Already in barrel
-
-// Public Store Pages
-import '../../public_store/pages/public_home_page.dart';
-import '../../public_store/pages/product_catalog_page.dart';
-import '../../public_store/pages/product_detail_page.dart';
-import '../../public_store/pages/cart_page.dart';
-import '../../public_store/pages/checkout_page.dart';
-import '../../public_store/pages/order_confirmation_page.dart';
-import '../../public_store/pages/customer_auth_page.dart';
-
-import '../../public_store/pages/customer_profile_page.dart';
-import '../../public_store/pages/customer_addresses_page.dart';
-import '../../public_store/pages/customer_orders_page.dart';
-import '../../public_store/pages/customer_bikes_page.dart';
-import '../../public_store/pages/customer_service_history_page.dart';
-import '../../public_store/pages/android_app_download_page.dart';
-import '../../public_store/pages/dynamic_website_page.dart';
-import '../../public_store/pages/static_policy_page.dart';
-import '../../public_store/pages/customer_chat_hub_page.dart';
-import '../../public_store/pages/customer_dashboard_page.dart';
-import '../../public_store/widgets/erp_mounted_storefront_scope_boundary.dart';
-import '../../public_store/widgets/public_store_layout.dart';
+import '../../public_store/public_store_runtime_config.dart';
 import '../../public_store/utils/product_url.dart';
-import '../../public_store/services/public_inventory_service.dart';
-import '../../public_store/services/public_store_scroll_state.dart';
 import '../../modules/shop_computer/widgets/shop_private_gate.dart';
-import '../../modules/website/services/website_service.dart';
-import '../../modules/website/widgets/website_editor_navigation_guard.dart';
 import '../utils/mercadopago_reference.dart';
+import '../utils/site_fonts.dart';
 
 String invitationTokenFromUri(Uri uri) {
   final fragment = uri.fragment;
@@ -238,54 +240,6 @@ String invitationTokenFromUri(Uri uri) {
   }
 
   return '';
-}
-
-class _EnsurePublicStoreScrollState extends StatelessWidget {
-  final Widget child;
-
-  const _EnsurePublicStoreScrollState({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    PublicStoreScrollState? existing;
-    try {
-      existing = context.read<PublicStoreScrollState>();
-    } on ProviderNotFoundException {
-      existing = null;
-    }
-
-    if (existing != null) return child;
-
-    // In the store build (`main_store.dart`) this is already provided globally.
-    // In the ERP build, store routes are mounted under the ERP router, so we
-    // ensure the provider exists to avoid runtime crashes.
-    return Provider(
-      create: (_) => PublicStoreScrollState(),
-      child: child,
-    );
-  }
-}
-
-// Helper wrapper for public store pages
-class PublicStoreWrapper extends StatelessWidget {
-  final Widget child;
-  final bool enablePageViewScrolling;
-
-  const PublicStoreWrapper({
-    super.key,
-    required this.child,
-    this.enablePageViewScrolling = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _EnsurePublicStoreScrollState(
-      child: PublicStoreLayout(
-        enablePageViewScrolling: enablePageViewScrolling,
-        child: child,
-      ),
-    );
-  }
 }
 
 /// Cada página es su propia zona de texto copiable (`CopyableTextScope`).
@@ -310,67 +264,6 @@ Page<dynamic> _buildPageWithNoTransition(
     key: workspacePageKey(state),
     child: _routedPageSurface(state, child),
   );
-}
-
-Page<dynamic> _buildShellPage(
-  String key,
-  Widget child,
-) =>
-    buildPublicStoreShellPage(key, child);
-
-class _PublicStoreShell extends StatelessWidget {
-  final StatefulNavigationShell navigationShell;
-  final String currentPath;
-  final AuthService authService;
-
-  const _PublicStoreShell({
-    required this.navigationShell,
-    required this.currentPath,
-    required this.authService,
-  });
-
-  Future<void> _loadStoreData(
-    BuildContext context,
-    String tenantId,
-  ) async {
-    final websiteService = context.read<WebsiteService>();
-    final inventoryService = context.read<PublicInventoryService>();
-    websiteService.preloadPublicStoreFromSynchronousCache(tenantId);
-    final websiteLoad = websiteService.loadPublicStoreDataUnified(
-      tenantId,
-      forceRefresh: true,
-    );
-    unawaited(
-      websiteLoad.catchError((Object error) {
-        debugPrint('⚠️ [ERP Store Shell] Website load failed: $error');
-      }),
-    );
-
-    // The ERP-mounted editor has no PublicStoreBootstrap. Await the same
-    // publication boundary here so its first visible menu cannot appear empty
-    // merely because the category cache has not been populated yet.
-    await inventoryService.getCategoriesForTenant(tenantId: tenantId);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final disablePageViewScrolling =
-        currentPath.startsWith('/tienda/cuenta/chats/');
-
-    return ErpMountedStorefrontScopeBoundary(
-      authService: authService,
-      onTenantReady: (tenantId) => _loadStoreData(context, tenantId),
-      child: PersistentEditorShell(
-        child: _EnsurePublicStoreScrollState(
-          child: PublicStoreLayout(
-            enablePageViewScrolling: !disablePageViewScrolling,
-            backNavigationIntent: WebsiteEditorNavigationIntent.leaveEditor,
-            child: navigationShell,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class AppRouter {
@@ -407,15 +300,13 @@ class AppRouter {
     final purchaseInvoiceExitScope = Object();
     Object purchaseInvoiceExitKey(GoRouterState state) =>
         (purchaseInvoiceExitScope, state.pageKey);
+    // Sin esperar el pedazo de la compra: la pregunta vive aquí, y sin compra
+    // abierta no hay ninguna.
     Future<bool> guardPurchaseInvoiceExit(
       BuildContext _,
       GoRouterState state,
-    ) async {
-      await erp.loadLibrary();
-      return erp.PurchaseInvoiceExitGuard.canExit(
-        purchaseInvoiceExitKey(state),
-      );
-    }
+    ) =>
+        RouteExitGuard.canExit(purchaseInvoiceExitKey(state));
 
     // La pega con algo sin guardar pregunta antes de que cualquier
     // navegación la saque de su ruta (barra lateral, aviso, enlace), no sólo
@@ -783,63 +674,63 @@ class AppRouter {
 
         // ========================================
         // PUBLIC STORE ROUTES (Clean URLs)
-        // Each route wraps its page with PublicStoreWrapper
+        // Each one goes in the store's own frame (`_buildStorePage`)
         // ========================================
 
         // Public Store Home (clean URL)
         GoRoute(
           path: '/',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: PublicHomePage()),
+            () => store.PublicHomePage(),
           ),
         ),
 
         // Product Catalog (clean URL)
         GoRoute(
           path: '/productos',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: ProductCatalogPage()),
+            () => store.ProductCatalogPage(),
           ),
         ),
 
         GoRoute(
           path: '/productos/categoria/:category',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: ProductCatalogPage()),
+            () => store.ProductCatalogPage(),
           ),
         ),
 
         // A category's page for a measure or a brand (2026-10-23).
         GoRoute(
           path: '/productos/categoria/:category/:landing',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: ProductCatalogPage()),
+            () => store.ProductCatalogPage(),
           ),
         ),
 
         GoRoute(
           path: '/servicios',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: ProductCatalogPage()),
+            () => store.ProductCatalogPage(),
           ),
         ),
 
         GoRoute(
           path: '/servicios/categoria/:category',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: ProductCatalogPage()),
+            () => store.ProductCatalogPage(),
           ),
         ),
 
@@ -849,12 +740,10 @@ class AppRouter {
           path: '/productos/:slug/:sku',
           pageBuilder: (context, state) {
             final sku = state.pathParameters['sku']!;
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: ProductDetailPage(productId: 'sku:$sku'),
-              ),
+              () => store.ProductDetailPage(productId: 'sku:$sku'),
             );
           },
         ),
@@ -865,12 +754,10 @@ class AppRouter {
           path: '/productos/:id',
           pageBuilder: (context, state) {
             final productId = state.pathParameters['id']!;
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: ProductDetailPage(productId: productId),
-              ),
+              () => store.ProductDetailPage(productId: productId),
             );
           },
         ),
@@ -880,12 +767,10 @@ class AppRouter {
           path: '/producto/:id',
           pageBuilder: (context, state) {
             final productId = state.pathParameters['id']!;
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: ProductDetailPage(productId: productId),
-              ),
+              () => store.ProductDetailPage(productId: productId),
             );
           },
         ),
@@ -908,12 +793,10 @@ class AppRouter {
               debugPrint('🔗 [Router] Could not extract SKU from slug: $slug');
             }
 
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: ProductDetailPage(productId: productId),
-              ),
+              () => store.ProductDetailPage(productId: productId),
             );
           },
         ),
@@ -921,20 +804,20 @@ class AppRouter {
         // Shopping Cart (clean URL)
         GoRoute(
           path: '/carrito',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CartPage()),
+            () => store.CartPage(),
           ),
         ),
 
         // Checkout (clean URL)
         GoRoute(
           path: '/checkout',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CheckoutPage()),
+            () => store.CheckoutPage(),
           ),
         ),
 
@@ -944,14 +827,12 @@ class AppRouter {
           pageBuilder: (context, state) {
             final orderId = state.pathParameters['id']!;
             final status = state.uri.queryParameters['status'];
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: OrderConfirmationPage(
-                  orderId: orderId,
-                  paymentStatus: status,
-                ),
+              () => store.OrderConfirmationPage(
+                orderId: orderId,
+                paymentStatus: status,
               ),
             );
           },
@@ -960,12 +841,10 @@ class AppRouter {
         // Contact Page (clean URL)
         GoRoute(
           path: '/contacto',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(
-              child: DynamicWebsitePage(slug: 'contacto'),
-            ),
+            () => store.DynamicWebsitePage(slug: 'contacto'),
           ),
         ),
 
@@ -979,10 +858,14 @@ class AppRouter {
         if (!forcePublicStoreHost)
           StatefulShellRoute.indexedStack(
             builder: (context, state, navigationShell) {
-              return _PublicStoreShell(
-                navigationShell: navigationShell,
-                currentPath: state.uri.path,
-                authService: authService,
+              return ProgramPartView(
+                part: storePart,
+                frame: _storeFrame,
+                builder: (_) => store.ErpStoreShell(
+                  navigationShell: navigationShell,
+                  currentPath: state.uri.path,
+                  authService: authService,
+                ),
               );
             },
             branches: [
@@ -993,7 +876,7 @@ class AppRouter {
                     path: '/tienda',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_home',
-                      const PublicHomePage(),
+                      () => store.PublicHomePage(),
                     ),
                   ),
                 ],
@@ -1004,14 +887,14 @@ class AppRouter {
                     path: '/tienda/productos',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_productos',
-                      const ProductCatalogPage(),
+                      () => store.ProductCatalogPage(),
                     ),
                     routes: [
                       GoRoute(
                         path: 'categoria/:category',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_category_${state.pathParameters['category']}',
-                          const ProductCatalogPage(),
+                          () => store.ProductCatalogPage(),
                         ),
                       ),
                       GoRoute(
@@ -1020,7 +903,8 @@ class AppRouter {
                           final sku = state.pathParameters['sku']!;
                           return _buildShellPage(
                             'public_store_shell_tienda_product_$sku',
-                            ProductDetailPage(productId: 'sku:$sku'),
+                            () =>
+                                store.ProductDetailPage(productId: 'sku:$sku'),
                           );
                         },
                       ),
@@ -1030,7 +914,7 @@ class AppRouter {
                           final productId = state.pathParameters['id']!;
                           return _buildShellPage(
                             'public_store_shell_tienda_product_$productId',
-                            ProductDetailPage(productId: productId),
+                            () => store.ProductDetailPage(productId: productId),
                           );
                         },
                       ),
@@ -1044,14 +928,14 @@ class AppRouter {
                     path: '/tienda/servicios',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_servicios',
-                      const ProductCatalogPage(),
+                      () => store.ProductCatalogPage(),
                     ),
                     routes: [
                       GoRoute(
                         path: 'categoria/:category',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_service_category_${state.pathParameters['category']}',
-                          const ProductCatalogPage(),
+                          () => store.ProductCatalogPage(),
                         ),
                       ),
                     ],
@@ -1064,7 +948,7 @@ class AppRouter {
                     path: '/tienda/carrito',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_carrito',
-                      const CartPage(),
+                      () => store.CartPage(),
                     ),
                   ),
                 ],
@@ -1075,7 +959,7 @@ class AppRouter {
                     path: '/tienda/contacto',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_contacto',
-                      const DynamicWebsitePage(slug: 'contacto'),
+                      () => store.DynamicWebsitePage(slug: 'contacto'),
                     ),
                   ),
                 ],
@@ -1088,49 +972,49 @@ class AppRouter {
                     path: '/tienda/cuenta',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_tienda_cuenta',
-                      const CustomerDashboardPage(),
+                      () => store.CustomerDashboardPage(),
                     ),
                     routes: [
                       GoRoute(
                         path: 'login',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_login',
-                          const CustomerAuthPage(),
+                          () => store.CustomerAuthPage(),
                         ),
                       ),
                       GoRoute(
                         path: 'descargas/android',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_android_download',
-                          const AndroidAppDownloadPage(),
+                          () => store.AndroidAppDownloadPage(),
                         ),
                       ),
                       GoRoute(
                         path: 'perfil',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_perfil',
-                          const CustomerProfilePage(),
+                          () => store.CustomerProfilePage(),
                         ),
                       ),
                       GoRoute(
                         path: 'direcciones',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_direcciones',
-                          const CustomerAddressesPage(),
+                          () => store.CustomerAddressesPage(),
                         ),
                       ),
                       GoRoute(
                         path: 'pedidos',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_pedidos',
-                          const CustomerOrdersPage(),
+                          () => store.CustomerOrdersPage(),
                         ),
                       ),
                       GoRoute(
                         path: 'bicicletas',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_bicicletas',
-                          const CustomerBikesPage(),
+                          () => store.CustomerBikesPage(),
                         ),
                       ),
                       GoRoute(
@@ -1139,7 +1023,8 @@ class AppRouter {
                           final bikeId = state.uri.queryParameters['bike_id'];
                           return _buildShellPage(
                             'public_store_shell_tienda_cuenta_servicios',
-                            CustomerServiceHistoryPage(bikeId: bikeId),
+                            () => store.CustomerServiceHistoryPage(
+                                bikeId: bikeId),
                           );
                         },
                       ),
@@ -1160,7 +1045,7 @@ class AppRouter {
                         path: 'chats',
                         pageBuilder: (context, state) => _buildShellPage(
                           'public_store_shell_tienda_cuenta_chats',
-                          const CustomerChatHubPage(),
+                          () => store.CustomerChatHubPage(),
                         ),
                       ),
                       GoRoute(
@@ -1169,7 +1054,7 @@ class AppRouter {
                           final conversationId = state.pathParameters['id']!;
                           return _buildShellPage(
                             'public_store_shell_tienda_cuenta_chats_detail',
-                            CustomerChatHubPage(
+                            () => store.CustomerChatHubPage(
                               initialConversationId: conversationId,
                             ),
                           );
@@ -1187,7 +1072,7 @@ class AppRouter {
                     path: '/nosotros',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_policy_nosotros',
-                      const StaticPolicyPage(
+                      () => store.StaticPolicyPage(
                         slug: 'nosotros',
                         fallbackTitle: 'Sobre Nosotros',
                       ),
@@ -1201,7 +1086,7 @@ class AppRouter {
                     path: '/terminos',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_policy_terminos',
-                      const StaticPolicyPage(
+                      () => store.StaticPolicyPage(
                         slug: 'terminos',
                         fallbackTitle: 'Términos y Condiciones',
                       ),
@@ -1215,7 +1100,7 @@ class AppRouter {
                     path: '/privacidad',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_policy_privacidad',
-                      const StaticPolicyPage(
+                      () => store.StaticPolicyPage(
                         slug: 'privacidad',
                         fallbackTitle: 'Política de Privacidad',
                       ),
@@ -1229,7 +1114,7 @@ class AppRouter {
                     path: '/devoluciones',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_policy_devoluciones',
-                      const StaticPolicyPage(
+                      () => store.StaticPolicyPage(
                         slug: 'devoluciones',
                         fallbackTitle: 'Política de Devoluciones',
                       ),
@@ -1243,7 +1128,7 @@ class AppRouter {
                     path: '/envios',
                     pageBuilder: (context, state) => _buildShellPage(
                       'public_store_shell_policy_envios',
-                      const StaticPolicyPage(
+                      () => store.StaticPolicyPage(
                         slug: 'envios',
                         fallbackTitle: 'Información de Envíos',
                       ),
@@ -1269,7 +1154,7 @@ class AppRouter {
                       final slug = state.pathParameters['slug'] ?? '';
                       return _buildShellPage(
                         'public_store_shell_tienda_pagina_$slug',
-                        DynamicWebsitePage(slug: slug),
+                        () => store.DynamicWebsitePage(slug: slug),
                       );
                     },
                   ),
@@ -1282,66 +1167,56 @@ class AppRouter {
         if (forcePublicStoreHost) ...[
           GoRoute(
             path: '/nosotros',
-            pageBuilder: (context, state) => _buildPageWithNoTransition(
+            pageBuilder: (context, state) => _buildStorePage(
               context,
               state,
-              const PublicStoreWrapper(
-                child: StaticPolicyPage(
-                  slug: 'nosotros',
-                  fallbackTitle: 'Sobre Nosotros',
-                ),
+              () => store.StaticPolicyPage(
+                slug: 'nosotros',
+                fallbackTitle: 'Sobre Nosotros',
               ),
             ),
           ),
           GoRoute(
             path: '/terminos',
-            pageBuilder: (context, state) => _buildPageWithNoTransition(
+            pageBuilder: (context, state) => _buildStorePage(
               context,
               state,
-              const PublicStoreWrapper(
-                child: StaticPolicyPage(
-                  slug: 'terminos',
-                  fallbackTitle: 'Términos y Condiciones',
-                ),
+              () => store.StaticPolicyPage(
+                slug: 'terminos',
+                fallbackTitle: 'Términos y Condiciones',
               ),
             ),
           ),
           GoRoute(
             path: '/privacidad',
-            pageBuilder: (context, state) => _buildPageWithNoTransition(
+            pageBuilder: (context, state) => _buildStorePage(
               context,
               state,
-              const PublicStoreWrapper(
-                child: StaticPolicyPage(
-                  slug: 'privacidad',
-                  fallbackTitle: 'Política de Privacidad',
-                ),
+              () => store.StaticPolicyPage(
+                slug: 'privacidad',
+                fallbackTitle: 'Política de Privacidad',
               ),
             ),
           ),
           GoRoute(
             path: '/devoluciones',
-            pageBuilder: (context, state) => _buildPageWithNoTransition(
+            pageBuilder: (context, state) => _buildStorePage(
               context,
               state,
-              const PublicStoreWrapper(
-                child: StaticPolicyPage(
-                  slug: 'devoluciones',
-                  fallbackTitle: 'Política de Devoluciones',
-                ),
+              () => store.StaticPolicyPage(
+                slug: 'devoluciones',
+                fallbackTitle: 'Política de Devoluciones',
               ),
             ),
           ),
           GoRoute(
             path: '/envios',
-            pageBuilder: (context, state) => _buildPageWithNoTransition(
+            pageBuilder: (context, state) => _buildStorePage(
               context,
               state,
-              const PublicStoreWrapper(
-                child: StaticPolicyPage(
-                  slug: 'envios',
-                  fallbackTitle: 'Información de Envíos',
-                ),
+              () => store.StaticPolicyPage(
+                slug: 'envios',
+                fallbackTitle: 'Información de Envíos',
               ),
             ),
           ),
@@ -1352,70 +1227,68 @@ class AppRouter {
         // ========================================
         GoRoute(
           path: '/cuenta/login',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerAuthPage()),
+            () => store.CustomerAuthPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/descargas/android',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: AndroidAppDownloadPage()),
+            () => store.AndroidAppDownloadPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerDashboardPage()),
+            () => store.CustomerDashboardPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/perfil',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerProfilePage()),
+            () => store.CustomerProfilePage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/direcciones',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerAddressesPage()),
+            () => store.CustomerAddressesPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/pedidos',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerOrdersPage()),
+            () => store.CustomerOrdersPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/bicicletas',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerBikesPage()),
+            () => store.CustomerBikesPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/servicios',
           pageBuilder: (context, state) {
             final bikeId = state.uri.queryParameters['bike_id'];
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: CustomerServiceHistoryPage(bikeId: bikeId),
-              ),
+              () => store.CustomerServiceHistoryPage(bikeId: bikeId),
             );
           },
         ),
@@ -1434,24 +1307,23 @@ class AppRouter {
         // Chat / Support (New) - Unified Hub
         GoRoute(
           path: '/cuenta/chats',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            const PublicStoreWrapper(child: CustomerChatHubPage()),
+            () => store.CustomerChatHubPage(),
           ),
         ),
         GoRoute(
           path: '/cuenta/chats/:id',
           pageBuilder: (context, state) {
             final conversationId = state.pathParameters['id']!;
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                enablePageViewScrolling: false,
-                child:
-                    CustomerChatHubPage(initialConversationId: conversationId),
+              () => store.CustomerChatHubPage(
+                initialConversationId: conversationId,
               ),
+              enablePageViewScrolling: false,
             );
           },
         ),
@@ -1461,10 +1333,10 @@ class AppRouter {
           path: '/pagina/:slug',
           pageBuilder: (context, state) {
             final slug = state.pathParameters['slug'] ?? 'home';
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(child: DynamicWebsitePage(slug: slug)),
+              () => store.DynamicWebsitePage(slug: slug),
             );
           },
         ),
@@ -1491,14 +1363,12 @@ class AppRouter {
         // Checkout
         GoRoute(
           path: '/tienda/checkout',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
+          pageBuilder: (context, state) => _buildStorePage(
             context,
             state,
-            PublicStoreWrapper(
-              child: ErpMountedStorefrontScopeBoundary(
-                authService: authService,
-                child: const CheckoutPage(),
-              ),
+            () => store.ErpMountedStorefrontScopeBoundary(
+              authService: authService,
+              child: store.CheckoutPage(),
             ),
           ),
         ),
@@ -1513,14 +1383,12 @@ class AppRouter {
             debugPrint('🎯 [Router] orderId: $orderId');
             debugPrint('🎯 [Router] status: $status');
             debugPrint('🎯 [Router] full URI: ${state.uri}');
-            return _buildPageWithNoTransition(
+            return _buildStorePage(
               context,
               state,
-              PublicStoreWrapper(
-                child: OrderConfirmationPage(
-                  orderId: orderId,
-                  paymentStatus: status,
-                ),
+              () => store.OrderConfirmationPage(
+                orderId: orderId,
+                paymentStatus: status,
               ),
             );
           },
@@ -1536,7 +1404,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkerLoginPage(),
+            entryPart,
+            () => entry.WorkerLoginPage(),
           ),
         ),
 
@@ -1545,7 +1414,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkerHomePage(),
+            entryPart,
+            () => entry.WorkerHomePage(),
           ),
         ),
 
@@ -1554,7 +1424,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkerPasswordResetPage(),
+            entryPart,
+            () => entry.WorkerPasswordResetPage(),
           ),
         ),
 
@@ -1563,7 +1434,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.LoginScreen(),
+            entryPart,
+            () => entry.LoginScreen(),
           ),
         ),
 
@@ -1573,7 +1445,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ResetPasswordScreen(),
+            entryPart,
+            () => entry.ResetPasswordScreen(),
           ),
         ),
 
@@ -1585,7 +1458,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.AcceptInvitationPage(token: token),
+              entryPart,
+              () => entry.AcceptInvitationPage(token: token),
             );
           },
         ),
@@ -1596,7 +1470,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.DashboardScreen(),
+            homePart,
+            () => home.DashboardScreen(),
           ),
         ),
 
@@ -1606,7 +1481,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkspaceDemoPage(),
+            officePart,
+            () => office.WorkspaceDemoPage(),
           ),
         ),
 
@@ -1616,7 +1492,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.AccountListPage(),
+            moneyPart,
+            () => money.AccountListPage(),
           ),
         ),
         GoRoute(
@@ -1624,11 +1501,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.NewScreenGate(
+            moneyPart,
+            () => NewScreenGate(
               'gastos',
               title: 'Gastos',
-              fresh: (_) => erp.ExpensesPage(),
-              usual: (_) => erp.ExpenseListPage(),
+              fresh: (_) => money.ExpensesPage(),
+              usual: (_) => money.ExpenseListPage(),
             ),
           ),
         ),
@@ -1637,7 +1515,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BankReconciliationPage(
+            moneyPart,
+            () => money.BankReconciliationPage(
               rowId: state.uri.queryParameters['row'],
               sessionId: state.uri.queryParameters['session'],
               importId: state.uri.queryParameters['import'],
@@ -1651,7 +1530,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CashAheadPage(
+            moneyPart,
+            () => money.CashAheadPage(
               openBill: state.uri.queryParameters['bill'],
             ),
           ),
@@ -1661,7 +1541,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.MonthReviewPage(
+            moneyPart,
+            () => money.MonthReviewPage(
               month: state.uri.queryParameters['month'],
             ),
           ),
@@ -1671,7 +1552,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CashPage(),
+            moneyPart,
+            () => money.CashPage(),
           ),
         ),
         GoRoute(
@@ -1679,7 +1561,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CashCountPage(),
+            moneyPart,
+            () => money.CashCountPage(),
           ),
         ),
         GoRoute(
@@ -1687,7 +1570,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.DayClosePage(day: state.uri.queryParameters['day']),
+            moneyPart,
+            () => money.DayClosePage(day: state.uri.queryParameters['day']),
           ),
         ),
         GoRoute(
@@ -1695,7 +1579,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ExpenseCategoriesPage(),
+            moneyPart,
+            () => money.ExpenseCategoriesPage(),
           ),
         ),
         GoRoute(
@@ -1703,11 +1588,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.NewScreenGate(
+            moneyPart,
+            () => NewScreenGate(
               'gastos',
               title: 'Nuevo gasto',
-              fresh: (_) => erp.NewExpensePage(),
-              usual: (_) => erp.ExpenseFormPage(),
+              fresh: (_) => money.NewExpensePage(),
+              usual: (_) => money.ExpenseFormPage(),
             ),
           ),
         ),
@@ -1718,11 +1604,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.NewScreenGate(
+              moneyPart,
+              () => NewScreenGate(
                 'gastos',
                 title: 'Gasto',
-                fresh: (_) => erp.ExpenseSheetPage(expenseId: id),
-                usual: (_) => erp.ExpenseDetailPage(expenseId: id),
+                fresh: (_) => money.ExpenseSheetPage(expenseId: id),
+                usual: (_) => money.ExpenseDetailPage(expenseId: id),
               ),
             );
           },
@@ -1734,11 +1621,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.NewScreenGate(
+              moneyPart,
+              () => NewScreenGate(
                 'gastos',
                 title: 'Corregir gasto',
-                fresh: (_) => erp.EditExpensePage(expenseId: id),
-                usual: (_) => erp.ExpenseFormPage(expenseId: id),
+                fresh: (_) => money.EditExpensePage(expenseId: id),
+                usual: (_) => money.ExpenseFormPage(expenseId: id),
               ),
             );
           },
@@ -1748,7 +1636,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.AccountFormPage(),
+            moneyPart,
+            () => money.AccountFormPage(),
           ),
         ),
         GoRoute(
@@ -1758,7 +1647,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.AccountFormPage(accountId: id),
+              moneyPart,
+              () => money.AccountFormPage(accountId: id),
             );
           },
         ),
@@ -1767,7 +1657,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.JournalEntryListPage(),
+            moneyPart,
+            () => money.JournalEntryListPage(),
           ),
         ),
         GoRoute(
@@ -1775,7 +1666,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.JournalEntryFormPage(),
+            moneyPart,
+            () => money.JournalEntryFormPage(),
           ),
         ),
         // Financial Reports
@@ -1784,7 +1676,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.FinancialReportsHubPage(),
+            moneyPart,
+            () => money.FinancialReportsHubPage(),
           ),
         ),
         GoRoute(
@@ -1792,7 +1685,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.IncomeStatementPage(),
+            moneyPart,
+            () => money.IncomeStatementPage(),
           ),
         ),
         GoRoute(
@@ -1800,7 +1694,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BalanceSheetPage(),
+            moneyPart,
+            () => money.BalanceSheetPage(),
           ),
         ),
 
@@ -1810,7 +1705,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.F29DashboardPage(),
+            moneyPart,
+            () => money.F29DashboardPage(),
           ),
         ),
 
@@ -1820,7 +1716,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CustomerListPage(),
+            workshopPart,
+            () => workshop.CustomerListPage(),
           ),
         ),
         GoRoute(
@@ -1828,7 +1725,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CustomerFormPage(),
+            workshopPart,
+            () => workshop.CustomerFormPage(),
           ),
         ),
         // Sus datos se editan en su página desde el 2026-10-03.
@@ -1846,7 +1744,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.ClientLogbookPage(
+              workshopPart,
+              () => workshop.ClientLogbookPage(
                 customerId: id,
                 initialTab: initialTab,
                 initialBikeId: initialBikeId,
@@ -1861,7 +1760,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.PegasTablePage(
+            workshopPart,
+            () => workshop.PegasTablePage(
               initialJobId: state.uri.queryParameters['job'],
             ),
           ),
@@ -1871,7 +1771,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.JobStatusesPage(),
+            workshopPart,
+            () => workshop.JobStatusesPage(),
           ),
         ),
         GoRoute(
@@ -1879,7 +1780,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.JobSubjectsPage(),
+            workshopPart,
+            () => workshop.JobSubjectsPage(),
           ),
         ),
         GoRoute(
@@ -1887,7 +1789,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkshopCustomerNoticesPage(),
+            workshopPart,
+            () => workshop.WorkshopCustomerNoticesPage(),
           ),
         ),
         GoRoute(
@@ -1895,7 +1798,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkshopMetricsPage(),
+            workshopPart,
+            () => workshop.WorkshopMetricsPage(),
           ),
         ),
         GoRoute(
@@ -1903,7 +1807,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ShopManualPage(),
+            workshopPart,
+            () => workshop.ShopManualPage(),
           ),
         ),
         GoRoute(
@@ -1911,7 +1816,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.ChatReviewPage(),
+            workshopPart,
+            () => workshop.ChatReviewPage(),
           ),
         ),
         GoRoute(
@@ -1921,7 +1827,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.MechanicJobFormPage(
+              workshopPart,
+              () => workshop.MechanicJobFormPage(
                 customerId: state.uri.queryParameters['customer_id'],
                 initialBikeId: state.uri.queryParameters['bike_id'],
                 initialJobType: state.uri.queryParameters['type'],
@@ -1936,7 +1843,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.QuickReviewPage(
+            workshopPart,
+            () => workshop.QuickReviewPage(
               jobBikeId: state.pathParameters['jobBikeId']!,
               exitGuardScope: jobFormExitKey(state),
             ),
@@ -1948,7 +1856,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.JobReceptionPage(jobId: state.pathParameters['jobId']!),
+            workshopPart,
+            () => workshop.JobReceptionPage(
+                jobId: state.pathParameters['jobId']!),
           ),
         ),
         GoRoute(
@@ -1959,7 +1869,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.MechanicJobFormPage(
+              workshopPart,
+              () => workshop.MechanicJobFormPage(
                 jobId: jobId,
                 initialTab: state.uri.queryParameters['tab'],
                 chatReviewActionId: state.uri.queryParameters['claude'],
@@ -1973,7 +1884,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.CustomerBikeDirectoryPage(),
+            workshopPart,
+            () => workshop.CustomerBikeDirectoryPage(),
           ),
         ),
         GoRoute(
@@ -1981,7 +1893,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.PhoneIntakePage(
+            workshopPart,
+            () => workshop.PhoneIntakePage(
               key: ValueKey(state.pathParameters['handoffId']),
               handoffId: state.pathParameters['handoffId']!,
             ),
@@ -1992,7 +1905,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BikeRecordPage(bikeId: state.pathParameters['bikeId']!),
+            workshopPart,
+            () => workshop.BikeRecordPage(
+                bikeId: state.pathParameters['bikeId']!),
           ),
         ),
         GoRoute(
@@ -2000,7 +1915,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WorkshopCalendarPage(),
+            workshopPart,
+            () => workshop.WorkshopCalendarPage(),
           ),
         ),
         GoRoute(
@@ -2008,7 +1924,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BikeBrandsPage(),
+            workshopPart,
+            () => workshop.BikeBrandsPage(),
           ),
         ),
 
@@ -2018,45 +1935,13 @@ class AppRouter {
           redirect: (context, state) => '/taller/marcas-modelos',
         ),
 
-        // Wheel Building System
-        GoRoute(
-          path: '/taller/wheel-builder',
-          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
-            context,
-            state,
-            () => erp.WheelBuilderWizardPage(),
-          ),
-        ),
         GoRoute(
           path: '/taller/spoke-calculator',
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SpokeLengthCalculatorPage(),
-          ),
-        ),
-        GoRoute(
-          path: '/taller/wheel-hubs',
-          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
-            context,
-            state,
-            () => erp.WheelHubsPage(),
-          ),
-        ),
-        GoRoute(
-          path: '/taller/wheel-rims',
-          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
-            context,
-            state,
-            () => erp.WheelRimsPage(),
-          ),
-        ),
-        GoRoute(
-          path: '/taller/wheel-spokes',
-          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
-            context,
-            state,
-            () => erp.WheelSpokesPage(),
+            workshopPart,
+            () => workshop.SpokeLengthCalculatorPage(),
           ),
         ),
 
@@ -2070,11 +1955,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.ProductListPage(
+              stockPart,
+              () => stock.ProductListPage(
                 initialCategoryId: categoryId,
                 initialSupplierId: supplierId,
                 refreshToken: refreshToken,
-                catalogScope: erp.InventoryCatalogScope.products,
+                catalogScope: stock.InventoryCatalogScope.products,
               ),
             );
           },
@@ -2085,7 +1971,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ProductFormPage(
+                stockPart,
+                () => stock.ProductFormPage(
                   lockProductType: true,
                   // «Nuevo producto» desde la página de una marca.
                   initialBrandId: state.uri.queryParameters['brand'],
@@ -2098,7 +1985,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ProductImportPage(),
+                stockPart,
+                () => stock.ProductImportPage(),
               ),
             ),
             // Lo que hay que mirar en la mano (2026-12-23).
@@ -2108,7 +1996,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ProductSheetDoubtsPage(),
+                stockPart,
+                () => stock.ProductSheetDoubtsPage(),
               ),
             ),
             // Fichas repetidas y su unión (R-72, 2026-12-11).
@@ -2118,7 +2007,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ProductDuplicatesPage(),
+                stockPart,
+                () => stock.ProductDuplicatesPage(),
               ),
               routes: [
                 GoRoute(
@@ -2127,7 +2017,8 @@ class AppRouter {
                       _buildDeferredPageWithNoTransition(
                     context,
                     state,
-                    () => erp.ProductMergePage(
+                    stockPart,
+                    () => stock.ProductMergePage(
                       groupId: state.pathParameters['groupId']!,
                     ),
                   ),
@@ -2141,12 +2032,13 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.ProductFormPage(
+                  stockPart,
+                  () => stock.ProductFormPage(
                     productId: id,
                     lockProductType: true,
                     initialSection: state.uri.queryParameters['tab'] == 'sheet'
-                        ? erp.ProductFormSection.sheet
-                        : erp.ProductFormSection.general,
+                        ? stock.ProductFormSection.sheet
+                        : stock.ProductFormSection.general,
                   ),
                 );
               },
@@ -2160,7 +2052,8 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.ProductSetConversionPage(
+                  stockPart,
+                  () => stock.ProductSetConversionPage(
                     productId: id,
                     initialSetId: state.uri.queryParameters['set'],
                   ),
@@ -2177,7 +2070,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.ServiceListPage(
+              stockPart,
+              () => stock.ServiceListPage(
                 initialCategoryId: categoryId,
                 refreshToken: refreshToken,
               ),
@@ -2190,8 +2084,9 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ProductFormPage(
-                  initialProductType: erp.ProductType.service,
+                stockPart,
+                () => stock.ProductFormPage(
+                  initialProductType: stock.ProductType.service,
                   lockProductType: true,
                 ),
               ),
@@ -2202,7 +2097,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ServicePricesPage(),
+                stockPart,
+                () => stock.ServicePricesPage(),
               ),
             ),
             GoRoute(
@@ -2212,9 +2108,10 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.ProductFormPage(
+                  stockPart,
+                  () => stock.ProductFormPage(
                     productId: id,
-                    initialProductType: erp.ProductType.service,
+                    initialProductType: stock.ProductType.service,
                     lockProductType: true,
                   ),
                 );
@@ -2227,7 +2124,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.HierarchicalCategoryPage(),
+            stockPart,
+            () => stock.HierarchicalCategoryPage(),
           ),
           routes: [
             GoRoute(
@@ -2237,7 +2135,8 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.CategoryFormPage(parentCategoryId: parentId),
+                  stockPart,
+                  () => stock.CategoryFormPage(parentCategoryId: parentId),
                 );
               },
             ),
@@ -2248,7 +2147,8 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.HierarchicalCategoryPage(categoryId: id),
+                  stockPart,
+                  () => stock.HierarchicalCategoryPage(categoryId: id),
                 );
               },
               routes: [
@@ -2259,7 +2159,8 @@ class AppRouter {
                     return _buildDeferredPageWithNoTransition(
                       context,
                       state,
-                      () => erp.CategoryFormPage(categoryId: id),
+                      stockPart,
+                      () => stock.CategoryFormPage(categoryId: id),
                     );
                   },
                 ),
@@ -2272,7 +2173,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BrandListPage(),
+            stockPart,
+            () => stock.BrandListPage(),
           ),
           routes: [
             GoRoute(
@@ -2281,7 +2183,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.BrandFormPage(),
+                stockPart,
+                () => stock.BrandFormPage(),
               ),
             ),
             // La página de la marca (2026-11-15): productos, proveedores,
@@ -2294,7 +2197,8 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.BrandPage(brandId: id),
+                  stockPart,
+                  () => stock.BrandPage(brandId: id),
                 );
               },
               routes: [
@@ -2305,7 +2209,8 @@ class AppRouter {
                     return _buildDeferredPageWithNoTransition(
                       context,
                       state,
-                      () => erp.BrandPage(brandId: id, startEditing: true),
+                      stockPart,
+                      () => stock.BrandPage(brandId: id, startEditing: true),
                     );
                   },
                 ),
@@ -2318,7 +2223,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.StockMovementsPage(),
+            stockPart,
+            () => stock.StockMovementsPage(),
           ),
         ),
         GoRoute(
@@ -2326,7 +2232,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.StockCountPage(
+            stockPart,
+            () => stock.StockCountPage(
               group: state.uri.queryParameters['group'],
             ),
           ),
@@ -2350,7 +2257,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.InvoiceListPage(
+              salesPart,
+              () => sales.InvoiceListPage(
                 initialInvoiceId: initialInvoiceId,
                 initialInvoiceNumber: initialInvoiceNumber,
                 forceSplitView: forceSplitView,
@@ -2371,7 +2279,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.InvoiceFormPage(
+              salesPart,
+              () => sales.InvoiceFormPage(
                 preselectedJobId: jobId,
                 preselectedCustomerId: customerId,
               ),
@@ -2387,7 +2296,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.InvoiceFormPage(
+              salesPart,
+              () => sales.InvoiceFormPage(
                 invoiceId: id,
                 referrer: referrer,
                 referrerJobId: jobId,
@@ -2402,7 +2312,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.InvoicePaymentPage(
+              salesPart,
+              () => sales.InvoicePaymentPage(
                 invoiceId: id,
                 prefillQuery: state.uri.queryParameters,
               ),
@@ -2418,7 +2329,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.InvoiceFormPage(
+              salesPart,
+              () => sales.InvoiceFormPage(
                 invoiceId: id,
                 referrer: referrer,
                 referrerJobId: jobId,
@@ -2433,7 +2345,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PaymentsPage(
+              salesPart,
+              () => sales.PaymentsPage(
                 highlightPaymentId: paymentId,
                 initialOpenRequestId: state.uri.queryParameters['openRequest'],
               ),
@@ -2447,7 +2360,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PaymentEditPage(paymentId: id),
+              salesPart,
+              () => sales.PaymentEditPage(paymentId: id),
             );
           },
         ),
@@ -2458,7 +2372,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PaymentDetailPage(paymentId: id),
+              salesPart,
+              () => sales.PaymentDetailPage(paymentId: id),
             );
           },
         ),
@@ -2471,7 +2386,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.CustomerQuotesPage(initialQuoteId: quoteId),
+              salesPart,
+              () => sales.CustomerQuotesPage(initialQuoteId: quoteId),
               pageKeyOverride:
                   quoteId == null ? null : ValueKey('sales-quotes:$quoteId'),
             );
@@ -2484,7 +2400,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.CustomerQuoteDetailPage(quoteId: id),
+              salesPart,
+              () => sales.CustomerQuoteDetailPage(quoteId: id),
             );
           },
         ),
@@ -2495,7 +2412,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SalesReportsPage(),
+            salesPart,
+            () => sales.SalesReportsPage(),
           ),
         ),
         GoRoute(
@@ -2503,7 +2421,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SalesByProductPage(),
+            salesPart,
+            () => sales.SalesByProductPage(),
           ),
         ),
         GoRoute(
@@ -2524,7 +2443,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.SalesByProductDetailPage(
+              salesPart,
+              () => sales.SalesByProductDetailPage(
                 productId: id,
                 productName: name,
                 startDate: start,
@@ -2538,7 +2458,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SalesByCustomerPage(),
+            salesPart,
+            () => sales.SalesByCustomerPage(),
           ),
         ),
 
@@ -2552,8 +2473,9 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
+              officePart,
               () => MainLayout(
-                child: erp.EmployeeChatPage(
+                child: office.EmployeeChatPage(
                   initialConversationId: conversationId,
                   initialThreadRootMessageId: threadRootMessageId,
                 ),
@@ -2568,7 +2490,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SupplierListPage(),
+            stockPart,
+            () => stock.SupplierListPage(),
           ),
         ),
         GoRoute(
@@ -2576,7 +2499,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SupplierFormPage(),
+            stockPart,
+            () => stock.SupplierFormPage(),
           ),
         ),
         GoRoute(
@@ -2586,7 +2510,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.SupplierDetailPage(supplierId: id),
+              stockPart,
+              () => stock.SupplierDetailPage(supplierId: id),
             );
           },
         ),
@@ -2597,7 +2522,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.SupplierFormPage(supplierId: id),
+              stockPart,
+              () => stock.SupplierFormPage(supplierId: id),
             );
           },
         ),
@@ -2606,11 +2532,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.NewScreenGate(
+            stockPart,
+            () => NewScreenGate(
               'compras',
               title: 'Facturas de compra',
-              fresh: (_) => erp.PurchasesPage(),
-              usual: (_) => erp.PurchaseInvoiceListPage(),
+              fresh: (_) => stock.PurchasesPage(),
+              usual: (_) => stock.PurchaseInvoiceListPage(),
             ),
           ),
         ),
@@ -2630,7 +2557,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchaseInvoiceFormPage(
+              stockPart,
+              () => stock.PurchaseInvoiceFormPage(
                 isPrepayment: isPrepayment,
                 initialSourceDocumentKind:
                     draftSeed?.sourceDocumentKind ?? documentKind,
@@ -2647,8 +2575,9 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
+              stockPart,
               () => MainLayout(
-                child: erp.PurchasePaymentsListPage(
+                child: stock.PurchasePaymentsListPage(
                   highlightPaymentId: paymentId,
                 ),
               ),
@@ -2662,7 +2591,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchasePaymentEditPage(paymentId: id),
+              stockPart,
+              () => stock.PurchasePaymentEditPage(paymentId: id),
             );
           },
         ),
@@ -2673,7 +2603,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchasePaymentDetailPage(paymentId: id),
+              stockPart,
+              () => stock.PurchasePaymentDetailPage(paymentId: id),
             );
           },
         ),
@@ -2682,7 +2613,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.IntelligentPurchasingWorkspacePage(
+            stockPart,
+            () => stock.IntelligentPurchasingWorkspacePage(
               initialNeedId: state.uri.queryParameters['need'],
               mechanicJobId: state.uri.queryParameters['job'],
               // Llegar desde «Pedidos» abre la ficha del proveedor con ese
@@ -2698,7 +2630,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.StockCartPage(
+            stockPart,
+            () => stock.StockCartPage(
                 supplierId: state.pathParameters['supplierId']!),
           ),
         ),
@@ -2707,7 +2640,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.StockNeedsPage(),
+            stockPart,
+            () => stock.StockNeedsPage(),
           ),
         ),
         // La «Lista Inteligente» se retiró (2026-12-16). Una pestaña guardada
@@ -2722,7 +2656,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SupplierBoxPage(
+            stockPart,
+            () => stock.SupplierBoxPage(
               orderId: state.pathParameters['orderId']!,
             ),
           ),
@@ -2734,7 +2669,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchaseReceiptDetailPage(receiptId: receiptId),
+              stockPart,
+              () => stock.PurchaseReceiptDetailPage(receiptId: receiptId),
             );
           },
         ),
@@ -2745,26 +2681,31 @@ class AppRouter {
           pageBuilder: (context, state) {
             final id = state.pathParameters['id']!;
             final referrer = state.uri.queryParameters['referrer'];
-            Widget form(BuildContext _) => erp.PurchaseInvoiceFormPage(
-                  invoiceId: id,
-                  referrer: referrer,
-                  // `?edit=true`: the list's «Editar» already said what the
-                  // operator wants; the form must not ask a second time.
-                  startInEditMode: state.uri.queryParameters['edit'] == 'true',
-                  exitGuardScope: purchaseInvoiceExitKey(state),
-                );
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              // Mirarla es su hoja; escribirla, el formulario.
-              () => erp.NewScreenGate(
-                'compras',
-                title: 'Compra',
-                fresh: (context) => state.uri.queryParameters['edit'] == 'true'
-                    ? form(context)
-                    : erp.PurchasePage(purchaseId: id),
-                usual: form,
-              ),
+              stockPart,
+              () {
+                Widget form(BuildContext _) => stock.PurchaseInvoiceFormPage(
+                      invoiceId: id,
+                      referrer: referrer,
+                      // `?edit=true`: the list's «Editar» already said what the
+                      // operator wants; the form must not ask a second time.
+                      startInEditMode:
+                          state.uri.queryParameters['edit'] == 'true',
+                      exitGuardScope: purchaseInvoiceExitKey(state),
+                    );
+                // Mirarla es su hoja; escribirla, el formulario.
+                return NewScreenGate(
+                  'compras',
+                  title: 'Compra',
+                  fresh: (context) =>
+                      state.uri.queryParameters['edit'] == 'true'
+                          ? form(context)
+                          : stock.PurchasePage(purchaseId: id),
+                  usual: form,
+                );
+              },
             );
           },
         ),
@@ -2777,11 +2718,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.NewScreenGate(
+              stockPart,
+              () => NewScreenGate(
                 'compras',
                 title: 'Compra',
-                fresh: (_) => erp.PurchasePage(purchaseId: id),
-                usual: (_) => erp.PurchaseInvoiceFormPage(
+                fresh: (_) => stock.PurchasePage(purchaseId: id),
+                usual: (_) => stock.PurchaseInvoiceFormPage(
                   invoiceId: id,
                   exitGuardScope: purchaseInvoiceExitKey(state),
                 ),
@@ -2798,11 +2740,12 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.NewScreenGate(
+              stockPart,
+              () => NewScreenGate(
                 'compras',
                 title: 'Compra',
-                fresh: (_) => erp.PurchasePage(purchaseId: id),
-                usual: (_) => erp.PurchaseInvoiceFormPage(
+                fresh: (_) => stock.PurchasePage(purchaseId: id),
+                usual: (_) => stock.PurchaseInvoiceFormPage(
                   invoiceId: id,
                   exitGuardScope: purchaseInvoiceExitKey(state),
                 ),
@@ -2817,7 +2760,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchasePaymentFormPage(invoiceId: id),
+              stockPart,
+              () => stock.PurchasePaymentFormPage(invoiceId: id),
             );
           },
         ),
@@ -2828,8 +2772,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            salesPart,
             () => MainLayout(
-              child: erp.POSDashboardPage(),
+              child: sales.POSDashboardPage(),
             ),
           ),
         ),
@@ -2838,8 +2783,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            salesPart,
             () => MainLayout(
-              child: erp.POSCartPage(),
+              child: sales.POSCartPage(),
             ),
           ),
         ),
@@ -2848,8 +2794,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            salesPart,
             () => MainLayout(
-              child: erp.POSPaymentPage(),
+              child: sales.POSPaymentPage(),
             ),
           ),
         ),
@@ -2861,8 +2808,9 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
+              salesPart,
               () => MainLayout(
-                child: erp.POSReceiptPage(transaction: transaction),
+                child: sales.POSReceiptPage(transaction: transaction),
               ),
             );
           },
@@ -2874,7 +2822,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.MyProfilePage(),
+            homePart,
+            () => home.MyProfilePage(),
           ),
         ),
         GoRoute(
@@ -2882,8 +2831,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.SettingsPage(),
+              child: office.SettingsPage(),
             ),
           ),
         ),
@@ -2892,8 +2842,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.FactoryResetPageNew(),
+              child: office.FactoryResetPageNew(),
             ),
           ),
         ),
@@ -2902,7 +2853,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BackupManagementPage(),
+            officePart,
+            () => office.BackupManagementPage(),
           ),
         ),
         GoRoute(
@@ -2910,8 +2862,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.AppearanceSettingsPage(),
+              child: office.AppearanceSettingsPage(),
             ),
           ),
         ),
@@ -2920,8 +2873,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.CompanySettingsPage(),
+              child: office.CompanySettingsPage(),
             ),
           ),
         ),
@@ -2930,8 +2884,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.BusinessHoursSettingsPage(),
+              child: office.BusinessHoursSettingsPage(),
             ),
           ),
         ),
@@ -2940,8 +2895,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.UserManagementPage(
+              child: office.UserManagementPage(
                 initialOpenRequest: state.uri.queryParameters['openRequest'],
               ),
             ),
@@ -2952,8 +2908,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.WhatsAppSettingsPage(),
+              child: office.WhatsAppSettingsPage(),
             ),
           ),
         ),
@@ -2962,10 +2919,11 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             // Deferred page classes cannot be constructed with const.
             // ignore: prefer_const_constructors
             () => MainLayout(
-              child: erp.MetaSettingsPage(),
+              child: office.MetaSettingsPage(),
             ),
           ),
         ),
@@ -2974,8 +2932,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.PaymentMethodsSettingsPage(),
+              child: office.PaymentMethodsSettingsPage(),
             ),
           ),
         ),
@@ -2984,10 +2943,11 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             // Deferred page classes cannot be constructed with const.
             // ignore: prefer_const_constructors
             () => MainLayout(
-              child: erp.PaymentTerminalsSettingsPage(),
+              child: office.PaymentTerminalsSettingsPage(),
             ),
           ),
         ),
@@ -2996,7 +2956,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BluetoothScannerPage(),
+            officePart,
+            () => office.BluetoothScannerPage(),
           ),
         ),
         GoRoute(
@@ -3004,7 +2965,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.KeyboardScannerPage(),
+            officePart,
+            () => office.KeyboardScannerPage(),
           ),
         ),
         GoRoute(
@@ -3012,8 +2974,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.RemoteScannerPage(),
+              child: office.RemoteScannerPage(),
             ),
           ),
         ),
@@ -3022,7 +2985,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => MainLayout(child: erp.PhoneLinksPage()),
+            officePart,
+            () => MainLayout(child: office.PhoneLinksPage()),
           ),
         ),
         // Los avisos en este teléfono, a pantalla completa: su flecha apunta a
@@ -3032,7 +2996,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.NoticesHerePage(
+            officePart,
+            () => office.NoticesHerePage(
               arrived: state.uri.queryParameters['llego'] == '1',
             ),
           ),
@@ -3044,7 +3009,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => MainLayout(child: erp.ShopComputersPage()),
+            officePart,
+            () => MainLayout(child: office.ShopComputersPage()),
           ),
         ),
         // El computador del taller espera que alguien se confirme en este teléfono. Lo
@@ -3055,7 +3021,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.PhoneSignInPage(
+            entryPart,
+            () => entry.PhoneSignInPage(
               key: ValueKey(state.pathParameters['signInId']),
               signInId: state.pathParameters['signInId']!,
             ),
@@ -3067,8 +3034,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            entryPart,
             () => MainLayout(
-              child: erp.PhoneLinkAcceptPage(
+              child: entry.PhoneLinkAcceptPage(
                 key: ValueKey(state.pathParameters['linkId']),
                 linkId: state.pathParameters['linkId']!,
               ),
@@ -3080,7 +3048,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.NiimbotSettingsPage(),
+            officePart,
+            () => office.NiimbotSettingsPage(),
           ),
         ),
         GoRoute(
@@ -3088,7 +3057,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.LabelPrinterPage(),
+            officePart,
+            () => office.LabelPrinterPage(),
           ),
         ),
         GoRoute(
@@ -3096,8 +3066,9 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => MainLayout(
-              child: erp.NotificationSettingsPage(),
+              child: office.NotificationSettingsPage(),
             ),
           ),
         ),
@@ -3108,9 +3079,10 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => erp.EmployeeListPage(),
+              authorizedBuilder: (_) => office.EmployeeListPage(),
             ),
           ),
         ),
@@ -3119,9 +3091,10 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => erp.EmployeeDetailPage(
+              authorizedBuilder: (_) => office.EmployeeDetailPage(
                 employeeId: state.pathParameters['id']!,
               ),
             ),
@@ -3132,9 +3105,10 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => erp.ShiftPlanningPage(),
+              authorizedBuilder: (_) => office.ShiftPlanningPage(),
             ),
           ),
         ),
@@ -3143,9 +3117,10 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => erp.AttendancesPage(
+              authorizedBuilder: (_) => office.AttendancesPage(
                 initialView: state.uri.queryParameters['view'],
                 initialDate:
                     DateTime.tryParse(state.uri.queryParameters['date'] ?? ''),
@@ -3161,12 +3136,13 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
               authorizedBuilder: (_) =>
                   // A deferred class cannot participate in a const expression.
                   // ignore: prefer_const_constructors
-                  MainLayout(child: erp.KioskModePage(embedded: true)),
+                  MainLayout(child: office.KioskModePage(embedded: true)),
             ),
           ),
         ),
@@ -3175,37 +3151,31 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => erp.MedicalLeavesPage(),
+              authorizedBuilder: (_) => office.MedicalLeavesPage(),
             ),
           ),
         ),
+        // Era una pantalla vacía («Próximamente»). Una pestaña guardada que
+        // la recuerde abre los trabajadores.
         GoRoute(
           path: '/hr/contracts',
-          pageBuilder: (context, state) => _buildPageWithNoTransition(
-            context,
-            state,
-            ErpAuthorizationGate(
-              area: ErpAuthorizationArea.hrManagement,
-              authorizedBuilder: (_) => const MainLayout(
-                title: 'Contratos',
-                child: Center(child: Text('Próximamente')),
-              ),
-            ),
-          ),
+          redirect: (context, state) => '/hr/employees',
         ),
         GoRoute(
           path: '/hr/payroll',
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.payroll,
               authorizedBuilder: (_) =>
                   // A deferred class cannot participate in a const expression.
                   // ignore: prefer_const_constructors
-                  erp.PayrollRedesignRoute(
+                  office.PayrollRedesignRoute(
                 initialVoucherId: state.uri.queryParameters['voucher'],
                 // Continuidad del origen: `?scope=advances&employee=<id>`
                 // deja al operador en la persona exacta desde la que salió,
@@ -3221,6 +3191,7 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
+            officePart,
             () => ErpAuthorizationGate(
               area: ErpAuthorizationArea.payroll,
               authorizedBuilder: (_) =>
@@ -3228,7 +3199,7 @@ class AppRouter {
                   // ignore: prefer_const_constructors
                   MainLayout(
                 title: 'Importar cartola',
-                child: erp.PayrollReconciliationPage(
+                child: office.PayrollReconciliationPage(
                   onPaymentHandoff:
                       state.extra is PayrollPaymentWorkspaceHandoff
                           ? state.extra as PayrollPaymentWorkspaceHandoff
@@ -3250,7 +3221,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => MainLayout(child: erp.ProblemReportsPage()),
+            officePart,
+            () => MainLayout(child: office.ProblemReportsPage()),
           ),
         ),
         GoRoute(
@@ -3260,7 +3232,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => MainLayout(child: erp.ProblemReportsPage(reportId: id)),
+              officePart,
+              () => MainLayout(child: office.ProblemReportsPage(reportId: id)),
             );
           },
         ),
@@ -3271,7 +3244,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WebsiteManagementPage(),
+            sitePart,
+            () => site.WebsiteManagementPage(),
           ),
           routes: [
             // Page Management (Dec 2025)
@@ -3281,7 +3255,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.PageManagementPage(),
+                sitePart,
+                () => site.PageManagementPage(),
               ),
             ),
             // Navigation Management (Dec 2025)
@@ -3291,7 +3266,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.NavigationManagementPage(),
+                sitePart,
+                () => site.NavigationManagementPage(),
               ),
             ),
             // Canonical CTA/navigation integrity view
@@ -3301,7 +3277,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.WebsiteDestinationManagementPage(),
+                sitePart,
+                () => site.WebsiteDestinationManagementPage(),
               ),
             ),
             // Integrations (Dec 2025)
@@ -3311,7 +3288,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.IntegrationsPage(),
+                sitePart,
+                () => site.IntegrationsPage(),
               ),
             ),
             // SEO Settings (Dec 2025)
@@ -3321,7 +3299,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.SeoSettingsPage(),
+                sitePart,
+                () => site.SeoSettingsPage(),
               ),
             ),
             // «Reportes» (Sitio Web › Reportes, 2026-12-05): what Google,
@@ -3332,7 +3311,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.WebsitePresencePage(),
+                sitePart,
+                () => site.WebsitePresencePage(),
               ),
             ),
             // Its address until 2026-12-05 («Presencia en internet»).
@@ -3347,7 +3327,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.ShippingZonesPage(),
+                sitePart,
+                () => site.ShippingZonesPage(),
               ),
             ),
             // Featured products live in the store catalog since 2026-10-10.
@@ -3368,10 +3349,11 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.WebsiteCatalogPage(
-                    initialTab: erp.CatalogWorkspaceTab.values.firstWhere(
+                  sitePart,
+                  () => site.WebsiteCatalogPage(
+                    initialTab: site.CatalogWorkspaceTab.values.firstWhere(
                       (value) => value.name == tab,
-                      orElse: () => erp.CatalogWorkspaceTab.products,
+                      orElse: () => site.CatalogWorkspaceTab.products,
                     ),
                   ),
                 );
@@ -3391,7 +3373,8 @@ class AppRouter {
                 return _buildDeferredPageWithNoTransition(
                   context,
                   state,
-                  () => erp.OnlineOrdersPage(
+                  sitePart,
+                  () => site.OnlineOrdersPage(
                     initialOrderId: initialOrderId,
                     initialOpenRequestId:
                         state.uri.queryParameters['openRequest'],
@@ -3406,7 +3389,8 @@ class AppRouter {
                   _buildDeferredPageWithNoTransition(
                 context,
                 state,
-                () => erp.WebsiteSettingsPage(),
+                sitePart,
+                () => site.WebsiteSettingsPage(),
               ),
             ),
           ],
@@ -3423,47 +3407,47 @@ class AppRouter {
             if (mailOAuthCallbackPending()) return '/mail/bandeja';
             return mailModeRedirect(state.uri);
           },
-          pageBuilder: (context, state) => CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: mail_work.MailWorkPage(
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            officePart,
+            () => office.MailWorkPage(
               initialProviderMessageId: state.uri.queryParameters['messageId'],
               initialMessageId: state.uri.queryParameters['mail'],
             ),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) =>
-                    _routedPageSurface(state, child),
+            pageKeyOverride: state.pageKey,
           ),
         ),
         // La bandeja de cada proveedor (Gmail y Zoho en vivo): conectar una
         // casilla, borradores, spam y papelera.
         GoRoute(
           path: '/mail/bandeja',
-          pageBuilder: (context, state) => CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: mail.MailInboxPage(
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            officePart,
+            () => office.MailInboxPage(
               initialProviderId: state.uri.queryParameters['providerId'],
               initialMessageId: state.uri.queryParameters['messageId'],
               initialOpenRequestId: state.uri.queryParameters['openRequest'],
               initialConnectProviderId: state.uri.queryParameters['connect'],
             ),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) =>
-                    _routedPageSurface(state, child),
+            pageKeyOverride: state.pageKey,
           ),
         ),
 
         // Internal File Storage
         GoRoute(
           path: '/storage',
-          pageBuilder: (context, state) => CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: storage.StoragePage(
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            officePart,
+            () => office.StoragePage(
               initialFileId: state.uri.queryParameters['file'],
               initialOpenRequestId: state.uri.queryParameters['openRequest'],
             ),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) =>
-                    _routedPageSurface(state, child),
+            pageKeyOverride: state.pageKey,
           ),
         ),
 
@@ -3477,7 +3461,8 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.WhatsAppWebModulePage(),
+            officePart,
+            () => office.WhatsAppWebModulePage(),
           ),
         ),
 
@@ -3487,23 +3472,24 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SpreadsheetDashboardPage(),
+            officePart,
+            () => office.SpreadsheetDashboardPage(),
           ),
         ),
         GoRoute(
           path: '/tools/spreadsheets/:id',
-          onExit: (context, state) async {
-            await erp.loadLibrary();
-            return erp.SpreadsheetEditorExitGuard.canExit(
+          onExit: (context, state) => officePart.mayLeave(
+            () => office.SpreadsheetEditorExitGuard.canExit(
               state.pathParameters['id'] ?? '',
-            );
-          },
+            ),
+          ),
           pageBuilder: (context, state) {
             final id = state.pathParameters['id'] ?? '';
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.SpreadsheetEditorPage(spreadsheetId: id),
+              officePart,
+              () => office.SpreadsheetEditorPage(spreadsheetId: id),
             );
           },
         ),
@@ -3516,7 +3502,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.GoogleSheetsModulePage(sheetUrl: url),
+              officePart,
+              () => office.GoogleSheetsModulePage(sheetUrl: url),
             );
           },
         ),
@@ -3529,7 +3516,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.NotionModulePage(workspaceUrl: url),
+              officePart,
+              () => office.NotionModulePage(workspaceUrl: url),
             );
           },
         ),
@@ -3543,7 +3531,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.AnalyticsDashboardPage(dashboardUrl: url),
+              officePart,
+              () => office.AnalyticsDashboardPage(dashboardUrl: url),
             );
           },
         ),
@@ -3558,7 +3547,8 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.GenericWebToolPage(url: url, name: name),
+              officePart,
+              () => office.GenericWebToolPage(url: url, name: name),
             );
           },
         ),
@@ -3581,77 +3571,121 @@ class AppRouter {
     return router;
   }
 
-  // Helper for deferred routes (Code Splitting)
-  // Shows MainLayout with loading indicator while the library chunk loads
-  // This preserves the sidebar during navigation
-  /// **El `Future` de la biblioteca diferida, memoizado — y no es un detalle.**
+  /// Los pedazos del ERP, uno por área. En la web cada uno baja la primera vez
+  /// que se abre una de sus pantallas (`ProgramPart`); en el Mac y en Android ya
+  /// vienen con la app.
   ///
-  /// `loadLibrary()` devuelve un `Future` **nuevo en cada llamada**, aunque la
-  /// biblioteca ya esté cargada. Pasárselo al `FutureBuilder` de abajo hacía
-  /// que, en cada reconstrucción de la página, el builder volviera a
-  /// `ConnectionState.waiting` y dibujara el esqueleto —un `MainLayout` pelado—
-  /// en lugar del árbol real, que es `ErpAuthorizationGate → MainLayout →
-  /// página`. Como el tipo del hijo cambia, Flutter **destruye el subárbol** y
-  /// con él el `State` de la ruta.
-  ///
-  /// Eso borraba trabajo del operador: medido en la app viva el 2026-08-01, al
-  /// cruzar los 900 px la conciliación de cartolas perdía la extracción OCR y
-  /// las decisiones ya tomadas, y volvía al paso 1. Afectaba a **toda ruta
-  /// diferida con estado en memoria**, no sólo a ésa.
-  ///
-  /// Con un único `Future` estable el builder queda en `done` para siempre y el
-  /// subárbol se conserva. Es `static final`, así que Dart lo inicializa de
-  /// forma perezosa: la carga diferida sigue siendo diferida.
-  static final Future<dynamic> _erpLibraryOnce = erp.loadLibrary();
+  /// Una página dice de cuál sale, y su constructor sólo nombra cosas de ése:
+  /// lo cuida `test/unit/erp_web_program_parts_test.dart`.
+  static final entryPart = ProgramPart('entry', () => entry.loadLibrary());
+  static final homePart = ProgramPart('home', () => home.loadLibrary());
+  static final workshopPart = ProgramPart(
+    'workshop',
+    () => _withSiteFonts(workshop.loadLibrary()),
+  );
+  static final salesPart = ProgramPart('sales', () => sales.loadLibrary());
+  static final stockPart = ProgramPart('stock', () => stock.loadLibrary());
+  static final moneyPart = ProgramPart('money', () => money.loadLibrary());
+  static final sitePart = ProgramPart(
+    'site',
+    () => _withSiteFonts(site.loadLibrary()),
+  );
+  static final officePart = ProgramPart('office', () => office.loadLibrary());
+  static final storePart = ProgramPart(
+    'store',
+    () => _withSiteFonts(store.loadLibrary()),
+  );
 
+  /// Las letras del sitio llegan con el pedazo que las usa.
+  static Future<void> _withSiteFonts(Future<dynamic> library) =>
+      Future.wait([library, loadSiteFonts()]);
+
+  static final List<ProgramPart> parts = [
+    entryPart,
+    homePart,
+    workshopPart,
+    salesPart,
+    stockPart,
+    moneyPart,
+    sitePart,
+    officePart,
+    storePart,
+  ];
+
+  /// Una página suelta de la tienda, con su encabezado y su pie.
+  static Page<dynamic> _buildStorePage(
+    BuildContext context,
+    GoRouterState state,
+    Widget Function() page, {
+    bool enablePageViewScrolling = true,
+  }) =>
+      _buildPageWithNoTransition(
+        context,
+        state,
+        ProgramPartView(
+          part: storePart,
+          frame: _storeFrame,
+          builder: (_) => store.PublicStoreWrapper(
+            enablePageViewScrolling: enablePageViewScrolling,
+            child: page(),
+          ),
+        ),
+      );
+
+  /// La tienda trae su propio marco: antes de bajarla, sólo el fondo.
+  static Widget _storeFrame(BuildContext context, Widget body) =>
+      Scaffold(body: body);
+
+  /// Una página de la tienda montada en el ERP (`store.ErpStoreShell`).
+  static Page<dynamic> _buildShellPage(String key, Widget Function() page) =>
+      buildPublicStoreShellPage(
+        key,
+        ProgramPartView(part: storePart, builder: (_) => page()),
+      );
+
+  /// Una página del ERP. Mientras su pedazo baja, el marco queda puesto con la
+  /// espera al medio, y con la vuelta si se abrió encima de otra: ahí abajo
+  /// puede haber algo a medio escribir.
   static Page<void> _buildDeferredPageWithNoTransition(
     BuildContext context,
     GoRouterState state,
+    ProgramPart part,
     Widget Function() widgetBuilder, {
     LocalKey? pageKeyOverride,
   }) {
     return CustomTransitionPage<void>(
       key: pageKeyOverride ?? workspacePageKey(state),
-      child: FutureBuilder(
-        future: _erpLibraryOnce,
-        builder: (context, snapshot) {
-          // A page older than the last deploy cannot load the ERP's part
-          // (`DeferredLoadFailure`): it says so beside the sidebar instead
-          // of building the route without its code.
-          if (snapshot.hasError) {
-            return MainLayout(
-              title: '...',
-              body: DeferredLoadNotice(
-                failure: DeferredLoadFailure.of(snapshot.error) ??
-                    DeferredLoadFailure.unavailable,
+      child: ProgramPartView(
+        part: part,
+        // A page older than the last deploy cannot load the ERP's parts
+        // (`DeferredLoadFailure`): it says so beside the sidebar instead of
+        // building the route without its code.
+        frame: (context, body) => identical(part, entryPart)
+            // Quien está entrando todavía no tiene menú.
+            ? Scaffold(body: body)
+            : MainLayout(
+                title: getRouteTitle(state.uri.toString()),
+                onBackPressed: ReturnNavigation.canReturn(context)
+                    ? () => ReturnNavigation.close(
+                          context,
+                          fallbackRoute: '/dashboard',
+                        )
+                    : null,
+                body: body,
               ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.done) {
-            // Una zona con permiso pregunta antes de construir su pantalla.
-            final path = state.uri.path;
-            final access = erpAccessOf(path);
-            if (access == null) return widgetBuilder();
-            final page = ErpRouteGate(
-              access: access,
-              builder: (_) => widgetBuilder(),
-            );
-            // Y en el computador del taller, lo delicado lo abre su dueño.
-            return erpIsPrivate(path)
-                ? ShopPrivateGate(location: path, builder: (_) => page)
-                : page;
-          }
-          // Use MainLayout as skeleton to preserve sidebar during load
-          return const MainLayout(
-            title: '...',
-            body: Center(
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: CircularProgressIndicator(),
-              ),
-            ),
+        builder: (context) {
+          // Una zona con permiso pregunta antes de construir su pantalla.
+          final path = state.uri.path;
+          final access = erpAccessOf(path);
+          if (access == null) return widgetBuilder();
+          final page = ErpRouteGate(
+            access: access,
+            builder: (_) => widgetBuilder(),
           );
+          // Y en el computador del taller, lo delicado lo abre su dueño.
+          return erpIsPrivate(path)
+              ? ShopPrivateGate(location: path, builder: (_) => page)
+              : page;
         },
       ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>

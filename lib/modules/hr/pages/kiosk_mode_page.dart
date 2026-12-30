@@ -8,6 +8,7 @@ import 'dart:async';
 
 import '../models/staff_clock.dart';
 import '../services/hr_service.dart';
+import '../widgets/forgotten_exit_dialog.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
@@ -102,6 +103,17 @@ class _KioskModePageState extends State<KioskModePage> {
   }
 
   Future<void> _handleTap(ClockPerson person) async {
+    // No marcó su salida otro día: se cierra con la entrada de hoy.
+    if (person.forgot case final forgot?) {
+      final answer = await askForgottenExit(
+        context,
+        name: person.firstName,
+        forgot: forgot,
+      );
+      if (answer == null || !mounted) return;
+      await _mark(person, leaving: false, leftAt: answer.leftAt);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -114,14 +126,18 @@ class _KioskModePageState extends State<KioskModePage> {
     await _mark(person, leaving: person.isIn);
   }
 
-  Future<void> _mark(ClockPerson person, {required bool leaving}) async {
+  Future<void> _mark(
+    ClockPerson person, {
+    required bool leaving,
+    DateTime? leftAt,
+  }) async {
     if (_marking) return;
     setState(() => _marking = true);
     final ClockMark mark;
     try {
       mark = await context
           .read<HRService>()
-          .markClock(person.employeeId, leaving: leaving);
+          .markClock(person.employeeId, leaving: leaving, leftAt: leftAt);
     } catch (_) {
       if (!mounted) return;
       _say(
@@ -129,7 +145,9 @@ class _KioskModePageState extends State<KioskModePage> {
         action: SnackBarAction(
           label: 'Reintentar',
           onPressed: () {
-            if (mounted) unawaited(_mark(person, leaving: leaving));
+            if (mounted) {
+              unawaited(_mark(person, leaving: leaving, leftAt: leftAt));
+            }
           },
         ),
       );
@@ -158,7 +176,12 @@ class _KioskModePageState extends State<KioskModePage> {
         await _showSuccessDialog(person, at, checkedIn: false);
       }
     } else {
-      await _showSuccessDialog(person, at, checkedIn: true);
+      await _showSuccessDialog(
+        person,
+        at,
+        checkedIn: true,
+        before: mark.leftSaid(DateTime.now()),
+      );
       if (!mounted) return;
       // El día parte con la lista de lo que hay que hacer (dueño,
       // 2026-12-16: «en la mañana en la apertura… registra la entrada un
@@ -176,6 +199,7 @@ class _KioskModePageState extends State<KioskModePage> {
     ClockPerson person,
     DateTime at, {
     required bool checkedIn,
+    String? before,
   }) async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : Colors.black87;
@@ -218,6 +242,14 @@ class _KioskModePageState extends State<KioskModePage> {
                 color: subtitleColor,
               ),
             ),
+            if (before != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                before,
+                style: TextStyle(fontSize: 16, color: textColor),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
         actions: [
@@ -481,9 +513,12 @@ class _KioskModePageState extends State<KioskModePage> {
   }
 }
 
-/// Adentro, desde cuándo; si no, su cargo. Una entrada de otro día lleva la
-/// fecha: es una salida que se olvidó.
+/// Adentro, desde cuándo; si no, su cargo, o qué día no marcó su salida. Una
+/// entrada de otro día lleva la fecha: también es una salida que se olvidó.
 String _underName(ClockPerson person) {
+  if (person.forgot case final forgot?) {
+    return 'Sin salida ${forgot.day(DateTime.now())}';
+  }
   final since = person.since;
   if (since == null) return person.jobTitle ?? '';
   final at = shopTime(since);

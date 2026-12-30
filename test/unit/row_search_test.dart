@@ -20,6 +20,19 @@ void main() {
         RowSearch.terms(['16'], wholeNumbers: false).matches(['160']), isTrue);
   });
 
+  test('qué tan bien lo dice el nombre: entero, dentro de otra palabra o no',
+      () {
+    final tube = RowSearch('cámara 29');
+    expect(tube.strengthIn('CAMARA 29 X 1.75/2.35'), 2);
+    expect(tube.strengthIn('Cámaras 29x2.10'), 2);
+    expect(tube.strengthIn('CAMARA 20 X 2.30'), 0);
+    expect(tube.strengthIn('CAMARA 700 X 295'), 1);
+    expect(RowSearch('piola').strengthIn('Portapiola'), 1);
+    expect(RowSearch('2.25').strengthIn('Neumático 29x2.25'), 2);
+    expect(RowSearch('6927116100292').strengthIn('CAMARA 20'), 0);
+    expect(RowSearch('piola').strengthIn(null), 0);
+  });
+
   test('vacío no exige ni recorre campos', () {
     for (final input in [null, '', ' \n\t ']) {
       final search = RowSearch(input);

@@ -100,7 +100,7 @@ flowchart LR
 | Backend Trigger | Supabase Database Triggers | Detects new messages |
 | Push Delivery | Supabase Edge Function → Firebase Cloud Messaging | Sends push to devices |
 | Mobile Handling | Flutter `firebase_messaging` + `flutter_local_notifications` | Receives and displays on Android/iOS |
-| Web Handling | Firebase Messaging Service Worker | Background push on Chrome |
+| Web Handling | Web Push + `web/notices-sw.js` (sin Firebase desde el 2026-12-26) | Avisos en un navegador |
 | Token Storage | Supabase `user_fcm_tokens` table | Stores FCM tokens per user |
 
 ### Message Flow
@@ -559,25 +559,21 @@ messages still use the single scoped in-app owner.
 
 ---
 
-### Problem 5: iPad/Safari Not Loading
+### Problem 5: la página se quedaba en el logo esperando a Firebase
 
-**Symptom**: App hangs on iPad Safari.
+**Síntoma**: en el iPad, y en cualquier navegador que no llegara a
+`www.gstatic.com`, el ERP web no pasaba del logo de carga.
 
-**Root Cause**: Safari doesn't fully support Web Push API. `firebase_messaging` package may hang during initialization.
+**Causa**: `main()` esperaba `Firebase.initializeApp()` antes de dibujar. En la
+web esa llamada importa dos módulos de Google, y si uno no baja la espera no
+termina nunca ni lanza un error, así que el `try/catch` no servía. El resguardo
+de Safari (`window.skipFCM`) se borró de `index.html` al día siguiente de
+ponerlo, el 2025-12-30.
 
-**Current Mitigation**: Safari/iOS detection in `index.html`:
-```javascript
-var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-window.skipFCM = isSafari || isIOS;
-```
-
-**Status**: ⚠️ **Partial fix**. The detection flag is set but `firebase_messaging` package still auto-initializes.
-
-**Future Fix Options**:
-1. **Option A**: Skip `Firebase.initializeApp()` on Safari entirely
-2. **Option B**: Conditional imports to exclude `firebase_messaging` from web
-3. **Option C**: Check `window.skipFCM` in Dart via `dart:js` before FCM operations
+**Arreglo (2026-12-30)**: la página no parte Firebase. Desde el 2026-12-26
+recibe sus avisos con Web Push (Problem 2) y nada más lo usaba.
+`check_it_starts.py` abre la compilación sin salida a internet, así que otra
+espera de algo ajeno antes de dibujar no pasa la compuerta.
 
 ---
 
@@ -610,7 +606,7 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 | [`supabase/functions/push-notification/index.ts`](file:///Users/Claudio/Dev/bikeshop-erp/supabase/functions/push-notification/index.ts) | Edge Function that sends FCM messages |
 | [`lib/modules/messaging/pages/employee_chat_page.dart`](file:///Users/Claudio/Dev/bikeshop-erp/lib/modules/messaging/pages/employee_chat_page.dart) | Handles deep link navigation to specific chat |
 | [`lib/main.dart`](file:///Users/Claudio/Dev/bikeshop-erp/lib/main.dart) | WorkspaceRouterView listens for notification taps |
-| [`web/index.html`](file:///Users/Claudio/Dev/bikeshop-erp/web/index.html) | Safari/iOS detection, service worker comments |
+| [`web/index.html`](file:///Users/Claudio/Dev/bikeshop-erp/web/index.html) | Logo de carga y lo que se pide antes de que parta Flutter |
 | `web/notices-sw.js` | Muestra el aviso en un navegador y abre lo que tocaron |
 
 ---
@@ -647,7 +643,7 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 ### Web Notifications Not Showing
 
 1. **Check Browser Permission**: Click tune icon next to URL → Reset permissions
-2. **Check Console**: Look for `[FCM] Service Worker registered`
+2. **Check the last answer**: `web_push_devices.told_status` (Problem 2)
 3. **iPhone**: sólo en la página agregada a la pantalla de inicio, abierta desde
    su ícono (iOS 16.4 o más). En una pestaña de Safari o Chrome no hay avisos.
 

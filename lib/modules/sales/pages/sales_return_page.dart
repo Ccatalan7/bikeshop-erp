@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/sales_models.dart';
 import '../models/sales_return.dart';
 import '../services/sales_return_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class SalesReturnPage extends StatefulWidget {
   const SalesReturnPage({
@@ -65,7 +66,7 @@ class _SalesReturnPageState extends State<SalesReturnPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _loading = false;
       });
     }
@@ -137,13 +138,13 @@ class _SalesReturnPageState extends State<SalesReturnPage> {
       if (!mounted) return;
       _showSuccess(result.replayed
           ? 'La solicitud ya existía; no se duplicó el movimiento.'
-          : '${result.number} registrada con trazabilidad completa.');
+          : '${result.number} registrada.');
       _reason.clear();
       _notes.clear();
       _idempotencyKey = const Uuid().v4();
       await _reload();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -210,7 +211,7 @@ class _SalesReturnPageState extends State<SalesReturnPage> {
       _showSuccess('Acción registrada y trazada.');
       await _reload();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

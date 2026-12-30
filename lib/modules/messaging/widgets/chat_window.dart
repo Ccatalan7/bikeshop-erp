@@ -115,6 +115,7 @@ import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
 import '../../../shared/services/supabase_functions_region.dart';
+import '../../../shared/utils/error_words.dart';
 
 class _EmojiGroup {
   final String label;
@@ -1297,7 +1298,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo abrir el chat: $e'),
+          content: Text('No se pudo abrir el chat: ${errorWords(e)}'),
           backgroundColor: roles.danger.accent,
         ),
       );
@@ -2027,7 +2028,7 @@ class _ChatWindowState extends State<ChatWindow> {
                   id: 'INV-${invoice.invoiceNumber}',
                   title: 'Invoice #${invoice.invoiceNumber}',
                   subtitle:
-                      '${invoice.customerName} - \$${invoice.total.toStringAsFixed(0)}',
+                      '${invoice.customerName} - ${ChileanUtils.formatCurrency(invoice.total)}',
                   type: SuggestionType.invoice,
                 )));
       }
@@ -3029,7 +3030,8 @@ class _ChatWindowState extends State<ChatWindow> {
           chatProvider, conversationId, pendingText, reply, composerSession);
       if (!mounted || widget.conversation.id != conversationId) return;
       _restoreComposerFocus();
-      _showErrorSnackBar(context, 'No se pudo enviar el mensaje: $e');
+      _showErrorSnackBar(
+          context, 'No se pudo enviar el mensaje: ${errorWords(e)}');
     } finally {
       if (mounted &&
           widget.conversation.id == conversationId &&
@@ -3349,7 +3351,8 @@ class _ChatWindowState extends State<ChatWindow> {
       _restoreFailedDraft(
           chatProvider, conversationId, pendingText, reply, composerSession);
       if (mounted && widget.conversation.id == conversationId) {
-        _showErrorSnackBar(context, 'No se pudo enviar el mensaje: $e');
+        _showErrorSnackBar(
+            context, 'No se pudo enviar el mensaje: ${errorWords(e)}');
       }
     }
   }
@@ -3390,7 +3393,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (ctx.mounted) {
         ScaffoldMessenger.of(ctx).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'),
+              content: Text('No se pudo: ${errorWords(e)}'),
               backgroundColor: VinabikeThemeRoles.of(context).danger.accent),
         );
       }
@@ -3446,7 +3449,7 @@ class _ChatWindowState extends State<ChatWindow> {
                 if (ctx.mounted) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     SnackBar(
-                        content: Text('Error: $e'),
+                        content: Text('No se pudo: ${errorWords(e)}'),
                         backgroundColor:
                             VinabikeThemeRoles.of(context).danger.accent),
                   );
@@ -3606,7 +3609,7 @@ class _ChatWindowState extends State<ChatWindow> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Error al preparar archivo: $e'),
+            content: Text('Error al preparar archivo: ${errorWords(e)}'),
             backgroundColor: VinabikeThemeRoles.of(context).danger.accent),
       );
     }
@@ -3662,7 +3665,8 @@ class _ChatWindowState extends State<ChatWindow> {
         if (!_isCurrentComposer(conversationId, session)) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo preparar ${_droppedFileName(file)}: $e'),
+            content: Text(
+                'No se pudo preparar ${_droppedFileName(file)}: ${errorWords(e)}'),
             backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
           ),
         );
@@ -4510,7 +4514,8 @@ class _ChatWindowState extends State<ChatWindow> {
         sizeBytes: bytes.length,
       );
     } catch (error) {
-      _showErrorSnackBar(context, 'No se puede adjuntar el archivo: $error');
+      _showErrorSnackBar(
+          context, 'No se puede adjuntar el archivo: ${errorWords(error)}');
       return const AttachmentDispatchResult.rejected();
     }
 
@@ -4562,7 +4567,7 @@ class _ChatWindowState extends State<ChatWindow> {
         if (mounted && widget.conversation.id == conversationId) {
           _showErrorSnackBar(
             context,
-            'No se pudo reservar el adjunto: $error',
+            'No se pudo reservar el adjunto: ${errorWords(error)}',
           );
         }
         return const AttachmentDispatchResult.rejected();
@@ -5054,7 +5059,8 @@ class _ChatWindowState extends State<ChatWindow> {
       );
       chatProvider.removeMessageById(optimisticMessageId);
       if (mounted) {
-        _showErrorSnackBar(context, 'No se pudo enviar el archivo: $e');
+        _showErrorSnackBar(
+            context, 'No se pudo enviar el archivo: ${errorWords(e)}');
       }
       return AttachmentDispatchOutcome.rejected;
     }
@@ -8620,7 +8626,7 @@ class _ChatWindowState extends State<ChatWindow> {
       scaffoldMessenger.hideCurrentSnackBar();
       scaffoldMessenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo descargar el respaldo: $e'),
+          content: Text('No se pudo descargar el respaldo: ${errorWords(e)}'),
           backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
         ),
       );
@@ -8646,7 +8652,8 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       scaffoldMessenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo actualizar la conversación: $e'),
+          content:
+              Text('No se pudo actualizar la conversación: ${errorWords(e)}'),
           backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
         ),
       );
@@ -9135,7 +9142,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo abrir WhatsApp: $e'),
+          content: Text('No se pudo abrir WhatsApp: ${errorWords(e)}'),
           backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
         ),
       );
@@ -9794,7 +9801,7 @@ class _ChatWindowState extends State<ChatWindow> {
         if (mounted) {
           _showErrorSnackBar(
             context,
-            'No hay datos de transferencia configurados en Sitio Web.',
+            'No hay datos de transferencia configurados en Sitio web.',
           );
         }
         return;
@@ -9805,7 +9812,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       _showErrorSnackBar(
         context,
-        'No se pudieron preparar los datos de transferencia: $e',
+        'No se pudieron preparar los datos de transferencia: ${errorWords(e)}',
       );
     }
   }
@@ -9879,7 +9886,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (!mounted) return;
       _showErrorSnackBar(
         context,
-        'No se pudo preparar la solicitud de reseña: $e',
+        'No se pudo preparar la solicitud de reseña: ${errorWords(e)}',
       );
     }
   }
@@ -10145,7 +10152,7 @@ class _ChatWindowState extends State<ChatWindow> {
     switch (actionType) {
       case 'pay_now':
         content = amount != null
-            ? 'Tienes un saldo pendiente de \$${amount.toStringAsFixed(0)}. Por favor procede con el pago.'
+            ? 'Tienes un saldo pendiente de ${ChileanUtils.formatCurrency(amount)}. Por favor procede con el pago.'
             : 'Por favor procede con el pago.';
         actionTargetId = invoiceId;
         actionKind = 'invoice';
@@ -10200,7 +10207,7 @@ class _ChatWindowState extends State<ChatWindow> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'),
+              content: Text('No se pudo: ${errorWords(e)}'),
               backgroundColor: VinabikeThemeRoles.of(context).danger.accent),
         );
       }
@@ -10961,7 +10968,8 @@ class _ChatWindowState extends State<ChatWindow> {
       debugPrint('[WhatsAppTemplates] falló la corrección: $error');
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('No se pudo corregir en Meta: $error')),
+        SnackBar(
+            content: Text('No se pudo corregir en Meta: ${errorWords(error)}')),
       );
     }
   }
@@ -11699,7 +11707,8 @@ class _ChatWindowState extends State<ChatWindow> {
           _messageController.text.trim().isEmpty) {
         _messageController.text = pendingText;
       }
-      _showErrorSnackBar(context, 'No se pudo enviar el mensaje: $e');
+      _showErrorSnackBar(
+          context, 'No se pudo enviar el mensaje: ${errorWords(e)}');
     }
   }
 
@@ -12389,7 +12398,8 @@ class _ChatWindowState extends State<ChatWindow> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('No se pudo preparar el documento: $error'),
+            content:
+                Text('No se pudo preparar el documento: ${errorWords(error)}'),
             backgroundColor: VinabikeThemeRoles.of(context).danger.accent,
           ),
         );

@@ -34,7 +34,7 @@ void main() {
       'Taller: ',
       'Inventario: ',
       'RR.HH.: ',
-      'Sitio Web: ',
+      'Sitio web: ',
       'Configuración: ',
       'Barra derecha: ',
       'Horario de atención (Semana, días cerrados y dónde se muestra)',

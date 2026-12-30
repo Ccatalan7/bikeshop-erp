@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../modules/inventory/utils/product_row_search.dart';
 import '../utils/row_search.dart';
 import '../models/product.dart';
 import '../models/supplier_product_identity.dart';
@@ -808,31 +810,13 @@ class InventoryService extends ChangeNotifier {
           .toList();
     }
 
-    final search = RowSearch(query);
+    final search = RowSearch(productSearchTerms(query).join(' '));
 
     // Con el catálogo cargado no hace falta preguntarle a la base.
     if (_hasLoaded && _products.isNotEmpty) {
-      final results = _products
-          .where((product) {
-            if (productType != null && product.productType != productType) {
-              return false;
-            }
-            // Una ficha unida está archivada: su código vive en la que quedó.
-            if (product.isMerged) return false;
-            return search.matches([
-              product.name,
-              product.sku,
-              product.brand ?? '',
-              product.model ?? '',
-              product.barcode ?? '',
-              product.categoryName ?? '',
-              product.supplierCode ?? '',
-              ...product.alternateCodes,
-            ]);
-          })
-          .take(limit)
-          .toList();
-      return _hydrateSetAvailabilityBatch(results);
+      return _hydrateSetAvailabilityBatch(
+        _found(search, _products, productType).take(limit).toList(),
+      );
     }
 
     // Sin él, la base contesta con la misma regla: lo que no vuelve no existe.
@@ -842,7 +826,8 @@ class InventoryService extends ChangeNotifier {
           'products',
           search,
           orderBy: 'name',
-          limit: limit,
+          // Se piden de más: cortar por abecedario dejaría afuera lo que hay.
+          limit: max(limit, 200),
           selectColumns: Product.listPreviewSelect,
           equals: {if (productType != null) 'product_type': productType.name},
         );
@@ -860,7 +845,7 @@ class InventoryService extends ChangeNotifier {
         for (final product in results) {
           _upsertLocalProduct(product);
         }
-        return results;
+        return _bestFirst(search, results).take(limit).toList();
       } catch (e) {
         debugPrint(
             '⚠️ [InventoryService] DB search failed, falling back to cache: $e');
@@ -868,26 +853,53 @@ class InventoryService extends ChangeNotifier {
     }
 
     // La base no contestó: se carga el catálogo y se busca en él.
-    final products = await getProducts();
-    return products
-        .where((product) {
-          if (productType != null && product.productType != productType) {
-            return false;
-          }
-          if (product.isMerged) return false;
-          return search.matches([
-            product.name,
-            product.sku,
-            product.brand ?? '',
-            product.model ?? '',
-            product.barcode ?? '',
-            product.categoryName ?? '',
-            product.supplierCode ?? '',
-            ...product.alternateCodes,
-          ]);
-        })
+    return _found(search, await getProducts(), productType)
         .take(limit)
         .toList();
+  }
+
+  List<Product> _found(
+    RowSearch search,
+    Iterable<Product> products,
+    ProductType? productType,
+  ) =>
+      _bestFirst(search, [
+        for (final product in products)
+          if ((productType == null || product.productType == productType) &&
+              // Una ficha unida está archivada: su código vive en la que quedó.
+              !product.isMerged &&
+              search.matches([
+                product.name,
+                product.sku,
+                product.brand,
+                product.model,
+                product.barcode,
+                product.categoryName,
+                product.supplierCode,
+                ...product.alternateCodes,
+              ]))
+            product,
+      ]);
+
+  /// Primero lo que lo dice en su nombre, y de eso lo que hay. Por abecedario, la
+  /// venta rápida mostraba 7 de las 26 cámaras con stock, y a «cámara 29» le
+  /// respondía primero una aro 20 con un 29 en su código (2026-12-30).
+  static List<Product> _bestFirst(RowSearch search, List<Product> found) {
+    final ranked = [
+      for (final (place, product) in found.indexed)
+        (
+          product: product,
+          place: place,
+          strength: search.strengthIn(
+              '${product.name} ${product.brand ?? ''} ${product.model ?? ''}'),
+          isThere: product.isService || product.availableStockQuantity > 0,
+        ),
+    ]..sort((a, b) => a.strength != b.strength
+        ? b.strength - a.strength
+        : a.isThere != b.isThere
+            ? (a.isThere ? -1 : 1)
+            : a.place - b.place);
+    return [for (final row in ranked) row.product];
   }
 
   Future<bool> updateStock(

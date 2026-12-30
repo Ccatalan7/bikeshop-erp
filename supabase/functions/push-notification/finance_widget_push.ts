@@ -19,8 +19,13 @@ export interface FinanceWidgetToken {
 /** A widget nobody has on the screen stops reading, and is not told. */
 export const FINANCE_WIDGET_SEEN_DAYS = 3;
 
-/** Later than this the phone looks by itself when it wakes up. */
-export const FINANCE_WIDGET_TTL_SECONDS = 10 * 60;
+/**
+ * The signal waits for the phone. With the screen off nothing reaches it, and
+ * for a week it was thrown away after ten minutes: a sale made meanwhile
+ * showed up whenever the phone next looked by itself (owner, 2026-12-30:
+ * «sigue sin actualizarse a veces»).
+ */
+export const FINANCE_WIDGET_TTL_SECONDS = 24 * 60 * 60;
 
 /** The tokens of those installations, each once. */
 export function financeWidgetTokens(

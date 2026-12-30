@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/utils/pdf_save.dart';
+import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
@@ -40,7 +42,9 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../settings/services/appearance_service.dart';
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/utils/error_words.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
+import '../../../shared/utils/figures.dart';
 
 // Purchase Invoice List Page with Split-Pane View
 
@@ -409,8 +413,15 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     final invoices =
         _getFilteredAndSortedInvoices(purchaseService.listInvoices);
 
+    final compact = ResponsiveViewport.usesCompactShell(context);
     return MainLayout(
       title: 'Facturas de compra',
+      compactHeader: compact
+          ? const MainLayoutCompactHeader(
+              title: 'Facturas de compra',
+              actions: [AppGuideButton.onBar(AppGuide.purchases)],
+            )
+          : null,
       child: Column(
         children: [
           // Header with New button
@@ -431,6 +442,11 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                       ),
                 ),
                 const Spacer(),
+                if (!compact)
+                  const AppGuideButton(
+                    AppGuide.purchases,
+                    margin: EdgeInsets.only(right: 8),
+                  ),
                 ElevatedButton.icon(
                   onPressed: _createNewInvoice,
                   icon: const Icon(Icons.add, size: 18),
@@ -675,7 +691,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         SnackBar(
           content: Text(
             'El documento se cerró, pero no se pudo actualizar la compra: '
-            '$error',
+            '${errorWords(error)}',
           ),
         ),
       );
@@ -758,7 +774,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudieron abrir las diferencias: $error'),
+          content: Text(
+              'No se pudieron abrir las diferencias: ${errorWords(error)}'),
         ),
       );
     }
@@ -1835,7 +1852,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar: $e'),
+              content: Text('Error al eliminar: ${errorWords(e)}'),
               backgroundColor: Colors.red,
             ),
           );
@@ -2218,7 +2235,8 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo abrir la recepción: $error'),
+            content:
+                Text('No se pudo abrir la recepción: ${errorWords(error)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -2289,7 +2307,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         SnackBar(
           content: Text(
             'La recepción ${result.receiptNumber} quedó registrada, pero no '
-            'se pudo actualizar la vista. Usa Actualizar. Detalle: $error',
+            'se pudo actualizar la vista. Usa Actualizar. Detalle: ${errorWords(error)}',
           ),
         ),
       );
@@ -2463,7 +2481,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
-              content: Text('No se pudo registrar el pago: $e'),
+              content: Text('No se pudo registrar el pago: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }
@@ -3736,7 +3754,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
                           : ('SKU: $displaySku'),
                       scale: scale,
                     ),
-                    _buildTableCell(item.quantity.toStringAsFixed(2),
+                    _buildTableCell(figure(item.quantity, decimals: 2),
                         scale: scale),
                     _buildTableCell(ChileanUtils.formatCurrency(item.unitCost),
                         scale: scale),
@@ -3920,7 +3938,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al generar PDF: $e'),
+              content: Text('Error al generar PDF: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }

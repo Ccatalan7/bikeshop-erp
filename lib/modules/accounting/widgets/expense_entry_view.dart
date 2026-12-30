@@ -290,7 +290,12 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
           final sides = box.maxWidth >= 840;
           final edge = sides ? 24.0 : 16.0;
           final written = [
-            _amount(context),
+            _amount(
+              context,
+              // Lo que ocupan ocho cifras y «Leer boleta», con la letra de cada uno.
+              isNarrow: box.maxWidth <
+                  384 * MediaQuery.textScalerOf(context).scale(36) / 36,
+            ),
             const SizedBox(height: 14),
             _text(widget.what, 'Qué fue', key: 'what', lines: 3),
             const SizedBox(height: 12),
@@ -371,7 +376,9 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
 
   // ───────────── Cuánto y qué fue ─────────────
 
-  Widget _amount(BuildContext context) {
+  /// Angosto (la barra derecha, un teléfono con letra grande), el monto va solo en
+  /// su línea: con «Leer boleta» al lado se perdían números desde $100.000.
+  Widget _amount(BuildContext context, {required bool isNarrow}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final big = theme.textTheme.displaySmall?.copyWith(
@@ -398,56 +405,82 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
         ),
       );
     }
-    return Row(
+    final label =
+        theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant);
+    // Un solo `Flex` en los dos anchos: al cambiar de tamaño, el campo sigue
+    // siendo el mismo y no suelta el teclado.
+    return Flex(
+      direction: isNarrow ? Axis.vertical : Axis.horizontal,
+      verticalDirection:
+          isNarrow ? VerticalDirection.up : VerticalDirection.down,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: TextField(
-            key: const ValueKey('expense-entry-amount'),
-            controller: widget.amount,
-            focusNode: _amountFocus,
-            enabled: !widget.isSaving,
-            keyboardType: TextInputType.number,
-            inputFormatters: const [ClpAmountInputFormatter()],
-            textInputAction: TextInputAction.next,
-            style: big,
-            decoration: InputDecoration(
-              isDense: true,
-              filled: false,
-              contentPadding: const EdgeInsets.symmetric(vertical: 6),
-              labelText: 'Monto',
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              labelStyle: theme.textTheme.bodyLarge
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-              floatingLabelStyle: theme.textTheme.bodyLarge
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-              hintText: '0',
-              hintStyle: big?.copyWith(color: scheme.outline),
-              prefixText: '\$',
-              prefixStyle: big,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: scheme.primary, width: 2)),
+        Flexible(
+          flex: isNarrow ? 0 : 1,
+          fit: FlexFit.tight,
+          child: Semantics(
+            label: isNarrow ? 'Monto' : null,
+            child: TextField(
+              key: const ValueKey('expense-entry-amount'),
+              controller: widget.amount,
+              focusNode: _amountFocus,
+              enabled: !widget.isSaving,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [ClpAmountInputFormatter()],
+              textInputAction: TextInputAction.next,
+              style: big,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                labelText: isNarrow ? null : 'Monto',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                labelStyle: label,
+                floatingLabelStyle: label,
+                hintText: '0',
+                hintStyle: big?.copyWith(color: scheme.outline),
+                prefixText: '\$',
+                prefixStyle: big,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: scheme.primary, width: 2)),
+              ),
             ),
           ),
         ),
-        if (widget.onRead != null)
-          VbButton(
-            key: const ValueKey('expense-entry-read'),
-            label: widget.isReading ? 'Leyendo…' : 'Leer boleta',
-            icon: Icons.document_scanner_outlined,
-            variant: VbButtonVariant.text,
-            busy: widget.isReading,
-            onPressed: widget.isSaving ? null : widget.onRead,
-          ),
-        if (widget.more.isNotEmpty)
-          VbMoreMenu(
-            key: const ValueKey('expense-entry-more'),
-            actions: widget.more,
-            enabled: !widget.isSaving,
-          ),
+        Row(
+          mainAxisSize: isNarrow ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (isNarrow)
+              Expanded(
+                child: ExcludeSemantics(
+                  child: Text('Monto',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                ),
+              ),
+            if (widget.onRead != null)
+              VbButton(
+                key: const ValueKey('expense-entry-read'),
+                label: widget.isReading ? 'Leyendo…' : 'Leer boleta',
+                icon: Icons.document_scanner_outlined,
+                variant: VbButtonVariant.text,
+                busy: widget.isReading,
+                onPressed: widget.isSaving ? null : widget.onRead,
+              ),
+            if (widget.more.isNotEmpty)
+              VbMoreMenu(
+                key: const ValueKey('expense-entry-more'),
+                actions: widget.more,
+                enabled: !widget.isSaving,
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -1,6 +1,6 @@
 enum StockAdjustmentOrigin {
   productForm('product_form', 'Formulario producto'),
-  massEditPanel('mass_edit_panel', 'Edicion masiva'),
+  massEditPanel('mass_edit_panel', 'Edición masiva'),
   manualService('manual_service', 'Ajuste manual');
 
   const StockAdjustmentOrigin(this.value, this.label);

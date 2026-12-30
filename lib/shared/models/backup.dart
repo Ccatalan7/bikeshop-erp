@@ -1,4 +1,6 @@
 /// Database backup model
+import '../utils/figures.dart';
+
 class DatabaseBackup {
   final String id;
   final String tenantId;
@@ -76,8 +78,8 @@ class DatabaseBackup {
 
   /// Get human-readable size
   String get sizeMB {
-    if (backupSizeBytes == null) return 'N/A';
-    return '${(backupSizeBytes! / 1024 / 1024).toStringAsFixed(2)} MB';
+    final bytes = backupSizeBytes;
+    return bytes == null ? 'Sin tamaño' : fileSize(bytes);
   }
 
   /// Get summary value for a specific key

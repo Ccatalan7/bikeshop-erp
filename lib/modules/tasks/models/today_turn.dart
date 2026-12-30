@@ -229,7 +229,8 @@ String todayPersonWhen(
       person.shifts.where((shift) => shift.day == day).firstOrNull?.from;
   return [
     todayDayName(day, now: now),
-    if (shift != null) agentTodayClock(shift),
+    // A una hora que ya pasó no va a llegar.
+    if (shift != null && shift.isAfter(now)) agentTodayClock(shift),
   ].join(' ');
 }
 
@@ -248,7 +249,7 @@ String todayPersonSoon(
   }
   final from =
       person.shifts.where((shift) => shift.day == day).firstOrNull?.from;
-  return from == null ? 'hoy' : agentTodayClock(from);
+  return from == null || !from.isAfter(now) ? 'hoy' : agentTodayClock(from);
 }
 
 /// Los datos de una fila para decidir si se pasa: primero qué falta, si el

@@ -19,6 +19,7 @@ import '../widgets/purchase_receipt_resolution_register.dart';
 import 'purchase_credit_note_page.dart';
 import 'purchase_receiving_page.dart';
 import 'purchase_supplier_return_page.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchaseReceiptDetailPage extends StatefulWidget {
   const PurchaseReceiptDetailPage({
@@ -100,7 +101,7 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString().replaceFirst('Bad state: ', '');
+        _error = errorSentence(error);
       });
     }
   }
@@ -236,8 +237,8 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
               const SizedBox(height: 10),
               const Text(
                 'Usa esta opción únicamente cuando el proveedor no compensará '
-                'la diferencia. La operación quedará auditada y podrá '
-                'revertirse con un asiento inverso.',
+                'la diferencia. Queda registrada y se puede deshacer '
+                'después.',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 16),
@@ -319,7 +320,9 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo registrar la pérdida: $error')),
+        SnackBar(
+            content:
+                Text('No se pudo registrar la pérdida: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _submittingResolution = false);
@@ -399,7 +402,7 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.warning_amber_rounded),
-        title: const Text('Revertir pérdida documentada'),
+        title: const Text('Deshacer la pérdida'),
         content: SizedBox(
           width: 500,
           child: Column(
@@ -407,8 +410,8 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Se publicará un asiento inverso y la diferencia volverá a '
-                'quedar abierta. No se moverá stock.',
+                'Se deshace su asiento y la diferencia vuelve a quedar '
+                'abierta. El stock no se mueve.',
               ),
               const SizedBox(height: 16),
               TextField(
@@ -427,7 +430,7 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Crear reversa'),
+            child: const Text('Deshacer'),
           ),
         ],
       ),
@@ -445,7 +448,9 @@ class _PurchaseReceiptDetailPageState extends State<PurchaseReceiptDetailPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo revertir el ajuste: $error')),
+        SnackBar(
+            content:
+                Text('No se pudo revertir el ajuste: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _submittingResolution = false);

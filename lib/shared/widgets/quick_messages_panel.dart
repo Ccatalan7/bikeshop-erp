@@ -1319,7 +1319,7 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
       builder: (context) => AlertDialog(
         title: const Text('¿Archivar chat?'),
         content: Text(
-          'El chat con "${provider.getChatTitle(conversation)}" pasará al historial sin perder mensajes ni trazabilidad.',
+          'El chat con "${provider.getChatTitle(conversation)}" pasa a los archivados. No se pierde nada.',
         ),
         actions: [
           TextButton(

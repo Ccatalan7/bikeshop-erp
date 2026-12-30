@@ -750,7 +750,7 @@ class AppFileStorageService {
     final tenantId =
         TenantService().currentTenantId ?? await TenantService().getTenantId();
     if (tenantId == null || tenantId.isEmpty) {
-      throw StateError('No se encontro el tenant activo.');
+      throw StateError('No se encontró el taller activo.');
     }
     return tenantId;
   }

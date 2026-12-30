@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/models/payment_method.dart' as pm;
 import '../../../shared/services/payment_method_service.dart';
 import '../../sales/models/sales_models.dart';
@@ -75,7 +76,7 @@ class _InvoicePaymentLayoutState extends State<InvoicePaymentLayout> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'El monto no puede ser mayor al saldo pendiente (\$${widget.invoice.balance.toStringAsFixed(0)})',
+            'El monto no puede ser mayor al saldo pendiente (${ChileanUtils.formatCurrency(widget.invoice.balance)})',
           ),
           backgroundColor: Colors.orange,
         ),
@@ -96,8 +97,7 @@ class _InvoicePaymentLayoutState extends State<InvoicePaymentLayout> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     return Column(
@@ -493,8 +493,7 @@ class _InvoicePaymentLayoutState extends State<InvoicePaymentLayout> {
     bool isBalance = false,
     Color? color,
   }) {
-    final currencyFormat =
-        NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),

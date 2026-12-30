@@ -8,6 +8,7 @@ import '../../../shared/widgets/vb_short_select.dart';
 import '../models/intelligent_purchasing_models.dart';
 import '../widgets/purchase_visual_language.dart';
 import 'intelligent_purchasing_surfaces.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Paso 3 (proveedores) y detalle de candidato — handoff-t23.
 ///
@@ -216,7 +217,7 @@ String marginLabel(PurchaseCandidate candidate) {
   final ratio = candidate.projectedGrossMarginRatio;
   // Sin precio vigente el margen es «sin base», nunca cero.
   if (ratio == null) return 'sin base';
-  return '${(ratio * 100).toStringAsFixed(1)}%';
+  return '${figure(ratio * 100)} %';
 }
 
 /// Tabla de comparación (desktop/tablet). Cabecera sunken, hairline por fila,
@@ -1121,9 +1122,7 @@ class _InspectorFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = PurchaseTokens.of(context);
     final total = unitCost == null ? null : unitCost! * quantity;
-    final quantityLabel = quantity == quantity.roundToDouble()
-        ? quantity.toStringAsFixed(0)
-        : quantity.toStringAsFixed(2);
+    final quantityLabel = figure(quantity, decimals: 2);
 
     return Container(
       color: tokens.sunken,
@@ -2484,7 +2483,7 @@ class _PlanLineEvidenceNoteState extends State<PlanLineEvidenceNote> {
             value: widget.projectedGrossMarginRatio == null
                 // Sin precio vigente el margen no es cero: no tiene base.
                 ? 'sin base'
-                : '${(widget.projectedGrossMarginRatio! * 100).toStringAsFixed(1)}%',
+                : '${figure(widget.projectedGrossMarginRatio! * 100)} %',
           ),
           if (widget.onSubstitute != null) ...[
             const SizedBox(height: 8),

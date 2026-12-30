@@ -15,6 +15,7 @@ import '../../../shared/models/product.dart' show PurchaseTreatment;
 import '../../../shared/models/tax_treatment.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
 import '../../accounting/services/accounting_service.dart';
+import '../models/job_invoice_difference.dart';
 import '../models/sales_models.dart';
 import '../../../shared/services/network/transport_failure.dart';
 
@@ -873,7 +874,7 @@ class SalesService extends ChangeNotifier {
     try {
       if (payment.id != null && payment.id!.isNotEmpty) {
         throw StateError(
-          'Los pagos existentes se corrigen mediante el comando auditado.',
+          'Un pago ya registrado se corrige en su ficha.',
         );
       }
       final payload = payment.toFirestoreMap();
@@ -931,18 +932,26 @@ class SalesService extends ChangeNotifier {
   /// Revenue and IVA remain invoice-owned; the payment journal only settles
   /// accounts receivable. The RPC also posts draft/sent invoices before cash
   /// settlement and protects retries with [Payment.idempotencyKey].
+  ///
+  /// Throws [JobInvoiceDifference] when a confirmed invoice and its workshop job
+  /// add up to different totals; the same call then takes the [total] the person
+  /// chose, with the [difference] they saw.
   Future<Payment> registerPaymentWithInvoiceTax(
     Payment payment,
-    TaxTreatment taxTreatment,
-  ) async {
+    TaxTreatment taxTreatment, {
+    JobInvoiceDifference? difference,
+    JobInvoiceTotal total = JobInvoiceTotal.invoice,
+  }) async {
     final idempotencyKey = payment.idempotencyKey?.trim();
     if (idempotencyKey == null || idempotencyKey.isEmpty) {
-      throw ArgumentError('El pago requiere una clave idempotente.');
+      throw ArgumentError('Falta la identidad del pago.');
     }
 
     try {
       final response = await _databaseService.supabase.rpc(
-        'register_sales_payment_with_invoice_tax',
+        difference == null
+            ? 'register_sales_payment_with_invoice_tax'
+            : 'charge_job_invoice_v1',
         params: {
           'p_invoice_id': payment.invoiceId,
           'p_payment_method_id': payment.paymentMethodId,
@@ -952,6 +961,11 @@ class SalesService extends ChangeNotifier {
           'p_reference': payment.reference,
           'p_notes': payment.notes,
           'p_tax_treatment': taxTreatment.toValue(),
+          if (difference != null) ...{
+            'p_total_from': total.name,
+            'p_seen_invoice_total': difference.invoiceTotal,
+            'p_seen_job_total': difference.jobTotal,
+          },
         },
       );
 
@@ -978,6 +992,8 @@ class SalesService extends ChangeNotifier {
       notifyListeners();
       return savedPayment;
     } catch (e) {
+      final differs = JobInvoiceDifference.fromRefusal(e);
+      if (differs != null) throw differs;
       throw Exception('No se pudo registrar el pago: $e');
     }
   }

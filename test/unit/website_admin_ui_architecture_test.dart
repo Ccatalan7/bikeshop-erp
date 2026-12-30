@@ -193,7 +193,8 @@ void main() {
     expect(dialog, contains("value: 'quarantine'"));
     expect(dialog, contains("value: 'scrap'"));
     expect(dialog, contains("value: 'financial_only'"));
-    expect(dialog, contains('Mercado Pago se reembolsa primero'));
+    expect(
+        dialog, contains('Primero se devuelve en Mercado Pago, una sola vez.'));
     expect(migration, contains('public.create_sales_return('));
     expect(migration, contains('public.create_sales_credit_note('));
     expect(migration, contains('public.create_sales_customer_refund('));

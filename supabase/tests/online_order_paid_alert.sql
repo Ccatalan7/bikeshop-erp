@@ -92,7 +92,7 @@ select is(
 );
 select ok(
   (
-    select body like 'WEB-PAID-1 · Camila Rojas · $45%990'
+    select body like 'WEB-PAID-1 · Camila Rojas · $45.990'
       from public.erp_notifications
      where entity_id = '9e260000-0000-4000-8000-000000000011'
   ),

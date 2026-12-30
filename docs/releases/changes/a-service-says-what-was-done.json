@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "a-service-says-what-was-done",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Servicios más claros",
+  "summary": "La factura y el presupuesto decían «¿Revisar derailleur?: No», y la ficha de un servicio traía explicaciones para programadores.",
+  "items": [
+    "Lo que se hizo sale como dato: «Desviadores: delantero y trasero · Cambio de funda: sí». Lo que no se hizo no sale.",
+    "El filtro «Estado» de Trabajos se abre bajo su botón y con todos los estados: se abría encima del menú."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/balance_sheet_page.dart",
+      "sha256": "fb3021a0d59a1d0d062105b282d282d91a4e734933899375b0549ec9b36b6e2e"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "55f73af7151ad4eac34ca8271908543a00d821b21e4814ff9d398fce7e55ee1d"
+    },
+    {
+      "path": "lib/modules/accounting/pages/income_statement_page.dart",
+      "sha256": "3eb36e86e86d350750cca00b69010e1e76e0e8e0d1447f2c626c8a00cbf0d341"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/diagnosis_field_definitions.dart",
+      "sha256": "15a6ebf9ca7528d3443e0537d2f40dca12de637e8badb9552bc5e792b9b6b7f7"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/drivetrain_canonical_data.dart",
+      "sha256": "71a963a93b0cdd4270bd2d3c69f9f6a985dae1b60c8b67c5f315c913664d3b47"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/service_answer_copy.dart",
+      "sha256": "88acb2e0100e02327d373fca0df45d45717e6dae6aaf59f94965f86cf790f26e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "ce24f5e3db1e6bcc7c5a834cff39dfc3b1628070d250ce2a7f4b02f4f9a9e9c6"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "5be4dba32201365d3033bc5234a124dda1fd52bc687c527ddcd2d75825ff3a2a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_product_compatibility_service.dart",
+      "sha256": "c8988ff2b101d9ac2159c462c42e445bdb2328b77f471977189352070b562bcf"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_wizard_service.dart",
+      "sha256": "b44a180d85e96d17a6dc6a02b449f9e42337537ca78369fb5f38afb20e9b4b73"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_system_controller.dart",
+      "sha256": "a78c036d41f4239bc2b62fba6e0182a911de57073fb9671060b2778a8a5406af"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/service_wizard_dialog.dart",
+      "sha256": "7266fc06c6a9434fb0d93e13703e30dc274b5dcc4c0945520e490afeaf4e52f7"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_form_page.dart",
+      "sha256": "edc2443b8ba50db5f75afcd4a04a97c2088ca6d0513e767ebf076f23db18b031"
+    },
+    {
+      "path": "lib/modules/hr/pages/employee_detail_page.dart",
+      "sha256": "9b0dc81c9916f425f1c8a5b401332893c9b8bc60e3cdcad8941d644bce32d24c"
+    },
+    {
+      "path": "lib/modules/hr/pages/medical_leaves_page.dart",
+      "sha256": "8a1520e87438a57e02da7228b7550a833f6878c8adfc23abc5143168733506b8"
+    },
+    {
+      "path": "lib/modules/hr/services/hr_service.dart",
+      "sha256": "caaece2c704eb96f1323a4155d75a45442f1375b04f6663b1ec086b19c327590"
+    },
+    {
+      "path": "lib/modules/inventory/pages/hierarchical_category_page.dart",
+      "sha256": "a5d41bdf9de685b4f88cfdeef5b5ea7bd49a78143920cc16644f0e423f5d3757"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_duplicates_page.dart",
+      "sha256": "9ded4f5a86c31a43f9036a98a01770d6899ab3d940196106031ff959399f0f38"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "713e8d05b6e02b7f5d1db62c4d9bbb2990c58e12bd008df3ba311d5ee761905d"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "36979f0354ee0076c0322c76e52d5c4214795447303a4b1e09030b594357a5f6"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_set_conversion_page.dart",
+      "sha256": "c86542134454094854092989e12ced393ef5d79ab8e03b0a4d720c6223f223aa"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
+      "sha256": "45d29e65f68b929fa251399c149c9d96e05a614cecd892e604554718ef1aaf0a"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_payment_page.dart",
+      "sha256": "247fd2a327a30e302718292673d8f49f2aafbadf7c3673db6456f38883f5d12e"
+    },
+    {
+      "path": "lib/modules/pos/services/pos_service.dart",
+      "sha256": "b740d5453ca823c51d1bea8daf9863fafa26b39d985f6c9f3b9569ae6d20168f"
+    },
+    {
+      "path": "lib/modules/pos/widgets/payment_method_selector.dart",
+      "sha256": "48d0f63832a3b14b18ffa9b8cab8104cfd539b5c11a4aacdb76312c12f7761e7"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "313e93fd71a3c58a8e0952161f50e7d314e3f5511dff18810c33014c0387199f"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "e4c4145bf388897d957d2d3a808d44ebeb227ec5748dd6f64503730ceaa1a1c6"
+    },
+    {
+      "path": "lib/modules/settings/pages/company_settings_page.dart",
+      "sha256": "c5aee1f7c7e075719500e91bf601a96925a56379217dc6fac6d4f1657cd5119c"
+    },
+    {
+      "path": "lib/modules/settings/pages/whatsapp_settings_page.dart",
+      "sha256": "c3e5429f295bf2de99a4c46f1706c80eb28910d021dda3adf08b5b88f7733588"
+    },
+    {
+      "path": "lib/modules/storage/models/app_stored_file.dart",
+      "sha256": "170e8c909eb0988c66c186cd6e7f3a40b70577625b12fd4f7cb838584d0a53fe"
+    },
+    {
+      "path": "lib/modules/storage/services/app_file_storage_service.dart",
+      "sha256": "ae04587a644d480a90afd0f717b4423ca827ac1e4cff063641ce47894de5808b"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
+      "sha256": "d4beabfdef9d7c00951c9d88a662f6d8a2c639f5da06dbe0718284f19b5ceca9"
+    },
+    {
+      "path": "lib/shared/models/stock_adjustment_origin.dart",
+      "sha256": "daf09b2473044f4e48a611b3235b557484dec96ab759dce5100a7976ac4dc54b"
+    },
+    {
+      "path": "lib/shared/pages/app_link_landing_page.dart",
+      "sha256": "b4c71059114b85e2fb7a12b675b4a3357000b4bc164d13b031e13f9096dd418e"
+    },
+    {
+      "path": "lib/shared/screens/login_screen.dart",
+      "sha256": "21de7430425ef8ee6613eb675b0a0fa81088b8022f9abd4042e54041c9db8cfd"
+    },
+    {
+      "path": "lib/shared/services/document_relay_service.dart",
+      "sha256": "b4d007dddfaffb7a1273b0f02601105b08a6826ed645de70fe35322ebd8f3777"
+    },
+    {
+      "path": "lib/shared/services/smart_screenshot_service.dart",
+      "sha256": "90e77101e3f7c2468253569e42318ce6cde9d79bc64d430d3158ffa52e5d1e0d"
+    },
+    {
+      "path": "lib/shared/widgets/query_performance_gauge.dart",
+      "sha256": "228a068c9dd288b03eb1911d561a852796ac309c7a54c54e281bd5cb6ff94cdb"
+    },
+    {
+      "path": "lib/shared/widgets/smart_product_field.dart",
+      "sha256": "2b213a8bfe3bd1f56ad299b4fdd899c06141b45167e09ac7f9e4e92b1050d3dd"
+    },
+    {
+      "path": "lib/shared/widgets/smart_screenshot_button.dart",
+      "sha256": "0943887ab5b809e2b241fb8fb2f15594a3cca196d54f78aa3527bda30826230c"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "6632ddab84bae50cc027a5d8e09ad8631bc5472ced7bcd02265f300ec8e034d2"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/shared/utils/auth_input_validation.dart",
+      "sha256": "dc2354e3fe2a5a2dacfe518d0e2c82850fab15f128b4f8e96b79b26ccaaaa4df"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_script.dart",
+      "sha256": "8952a9657b7d4dc32ba0e264f3bbf70fee13fa85ae1bb1b6ee2c87406766c712"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_tasks_widget.dart",
+      "sha256": "965d75d829f9087af78c618f80a6c616312badae46751e9f29c0c293b38f3ff3"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_surfaces.dart",
+      "sha256": "bbb3c78b1536daa29660a44a261292c4d2640e326994fcf5f55063f520df44f6"
+    },
+    {
+      "path": "lib/modules/website/widgets/inline_editable_text_v2.dart",
+      "sha256": "1dc1886a2b048754dde41c62ea917b3c6c7dad981451b34e5f48d1d15e053f75"
+    },
+    {
+      "path": "lib/shared/widgets/hover_zoom_image.dart",
+      "sha256": "a61fd3cf318d47297ddf54f01ff9fe9b1f8c9deb8b1d374c9e451761678c5905"
+    },
+    {
+      "path": "lib/shared/widgets/workspace_tab_bar.dart",
+      "sha256": "89543bfca4f4659912e5a39a936c86eda4a471fafb393a13175b9d3a0c26bd30"
+    },
+    {
+      "path": "lib/shared/utils/layer_rect.dart",
+      "sha256": "2ab35ae768ba565889efb5f8457844a9656940b243467bf88febeedbd944d07e"
+    }
+  ]
+}

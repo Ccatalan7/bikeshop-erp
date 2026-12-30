@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
+import '../utils/chilean_utils.dart';
 import '../../modules/messaging/services/messaging_service.dart';
 import '../../modules/messaging/utils/unsent_after_greeting.dart';
 import '../../modules/sales/models/sales_models.dart';
@@ -615,11 +616,7 @@ class WhatsAppService {
 
   final SupabaseClient _client = Supabase.instance.client;
 
-  final _currencyFormat = NumberFormat.currency(
-    symbol: '\$',
-    decimalDigits: 0,
-    locale: 'es_CL',
-  );
+  final _currencyFormat = ChileanUtils.currencyFormat;
 
   final _dateFormat = DateFormat('dd/MM/yyyy', 'es_CL');
 

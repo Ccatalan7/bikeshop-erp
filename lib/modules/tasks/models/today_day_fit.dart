@@ -137,11 +137,13 @@ bool todayDoesBike(
   AgentTodayCard card, {
   required TodayPerson person,
   required TodayTeam team,
+  required DateTime now,
 }) {
   final holder = card.item.assignee;
   if (holder != null) return holder.employeeId == person.employeeId;
   return person.isMechanic ||
-      !team.people.any((other) => other.isHere && other.isMechanic);
+      !team.people
+          .any((other) => other.isMechanic && team.countsOn(other, now: now));
 }
 
 /// `quedan 5 h 30`.

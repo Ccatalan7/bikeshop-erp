@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "the-chat-knows-the-team",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "bf81874c6193621e45788ad717a9bc35ae833d1c87f46914a181227aac87ea4f"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "01ba32ecd14458d26ba3d5219548fedc56ad2662f99a941e6720be4df2e998c9"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "94b1d9eb4d5a7c334be976044ca5cbc5d265fc60acd1ee039806b0723114ece7"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "54505c8adeb796a6e71c6bbee8d2e4d4dcbbdaddb0fc644412e1465fbe8fc782"
+    },
+    {
+      "path": "lib/shared/services/user_management_service.dart",
+      "sha256": "d1304af3e2643fa166a6aa3af24d484b79da93e451396bef863b57d4c30c1471"
+    },
+    {
+      "path": "lib/shared/widgets/quick_team_messages_panel.dart",
+      "sha256": "cee8c83f164f4a901160f6f3e854ada2d64e4aecd8eba9ddf920aa021928206a"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import '../../inventory/services/inventory_service.dart';
 import '../services/factory_reset_service.dart';
 import '../models/reset_configuration.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/utils/error_words.dart';
 
 class FactoryResetPageNew extends StatefulWidget {
   const FactoryResetPageNew({super.key});
@@ -55,7 +56,7 @@ class _FactoryResetPageNewState extends State<FactoryResetPageNew> {
     } catch (e) {
       setState(() => _isLoadingConfigs = false);
       if (mounted) {
-        _showError('Error al cargar configuraciones: $e');
+        _showError('Error al cargar configuraciones: ${errorWords(e)}');
       }
     }
   }
@@ -185,7 +186,7 @@ class _FactoryResetPageNewState extends State<FactoryResetPageNew> {
       }
     } catch (e) {
       if (mounted) {
-        _showError('Error al guardar configuración: $e');
+        _showError('Error al guardar configuración: ${errorWords(e)}');
       }
     }
   }
@@ -230,7 +231,7 @@ class _FactoryResetPageNewState extends State<FactoryResetPageNew> {
       }
     } catch (e) {
       if (mounted) {
-        _showError('Error al eliminar configuración: $e');
+        _showError('Error al eliminar configuración: ${errorWords(e)}');
       }
     }
   }
@@ -307,7 +308,7 @@ class _FactoryResetPageNewState extends State<FactoryResetPageNew> {
       context.pop();
     } catch (e) {
       if (!mounted) return;
-      _showError('Error al eliminar datos: $e');
+      _showError('Error al eliminar datos: ${errorWords(e)}');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

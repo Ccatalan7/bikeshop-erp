@@ -176,8 +176,13 @@ class FakeShopBase implements ShopComputerGateway {
   @override
   Future<({ClockMark mark, ShopComputer computer})> mark(
       ShopComputerKey computer, String employeeId,
-      {required bool leaving}) async {
-    _call('mark ${leaving ? 'out' : 'in'} $employeeId');
+      {required bool leaving, DateTime? leftAt}) async {
+    _call([
+      'mark ${leaving ? 'out' : 'in'} $employeeId',
+      if (leftAt != null) leftAt.toIso8601String(),
+    ].join(' '));
+    final before =
+        crew.firstWhere((person) => person.employeeId == employeeId).forgot;
     crew = [
       for (final person in crew)
         if (person.employeeId == employeeId)
@@ -189,7 +194,14 @@ class FakeShopBase implements ShopComputerGateway {
     final gone = crew.firstWhere((person) => person.employeeId == employeeId);
     if (leaving && gone.userId != desk) inside.remove(gone.userId);
     return (
-      mark: ClockMark(employeeId: employeeId, leaving: leaving, at: now()),
+      mark: ClockMark(
+        employeeId: employeeId,
+        leaving: leaving,
+        at: now(),
+        left: leaving || before == null
+            ? null
+            : (since: before.since, at: leftAt),
+      ),
       computer: _now,
     );
   }

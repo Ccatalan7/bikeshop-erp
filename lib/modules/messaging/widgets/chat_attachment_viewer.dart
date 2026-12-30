@@ -14,6 +14,8 @@ import '../../storage/services/app_file_storage_service.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/file_share.dart';
 import '../../../shared/utils/pdf_save.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 class ChatAttachmentViewer extends StatefulWidget {
   final String url;
@@ -369,7 +371,7 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo compartir: $error')),
+        SnackBar(content: Text('No se pudo compartir: ${errorWords(error)}')),
       );
     }
   }
@@ -395,7 +397,7 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo imprimir: $error')),
+        SnackBar(content: Text('No se pudo imprimir: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _isPrinting = false);
@@ -606,7 +608,7 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
       subtitle:
           '${widget.fileName} está listo para descargar o abrir con la app correspondiente.',
       meta:
-          '${_normalizedExtension.toUpperCase()} · ${_formatBytes(payload.bytes.length)}',
+          '${_normalizedExtension.toUpperCase()} · ${fileSize(payload.bytes.length)}',
       primaryIcon: Icons.download_outlined,
       primaryLabel: 'Descargar',
       onPrimary: () => _download(payload),
@@ -651,14 +653,6 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
       default:
         return 'application/octet-stream';
     }
-  }
-
-  static String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    final kb = bytes / 1024;
-    if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
-    final mb = kb / 1024;
-    return '${mb.toStringAsFixed(1)} MB';
   }
 
   static IconData _iconForExtension(String extension) {

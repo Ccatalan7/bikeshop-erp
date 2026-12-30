@@ -308,8 +308,7 @@ extension PayrollRowDispositionPresentation on PayrollRowDisposition {
           'Reconoce la resolución final de una importación anterior.',
         PayrollRowDisposition.ignore =>
           'Lectura duplicada o errónea de la cartola. No crea pago.',
-        PayrollRowDisposition.hold =>
-          'Queda retenido como excepción auditada de esta cartola.',
+        PayrollRowDisposition.hold => 'Queda aparte, anotado en esta cartola.',
         PayrollRowDisposition.notPayroll =>
           'Gasto ajeno a la nómina. Se conserva como evidencia.',
       };

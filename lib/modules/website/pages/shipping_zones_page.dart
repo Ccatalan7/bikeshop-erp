@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -9,6 +8,7 @@ import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../models/shipping_zone.dart';
 import '../services/shipping_zones_service.dart';
 import '../widgets/website_admin_ui.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Envíos»: what home delivery costs by destination (owner, 2026-10-14:
 /// «revisa cómo lo hacen nuestros competidores más importantes y haz lo
@@ -136,7 +136,7 @@ class _ShippingZonesPageState extends State<ShippingZonesPage>
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'No se pudieron leer las zonas: $error';
+        _error = 'No se pudieron leer las zonas: ${errorWords(error)}';
       });
     }
   }
@@ -155,7 +155,7 @@ class _ShippingZonesPageState extends State<ShippingZonesPage>
     } catch (error) {
       if (!mounted) return;
       setState(() => _bikeError =
-          'No se pudo leer qué se despacha como bicicleta: $error');
+          'No se pudo leer qué se despacha como bicicleta: ${errorWords(error)}');
     }
   }
 
@@ -263,7 +263,7 @@ class _ShippingZonesPageState extends State<ShippingZonesPage>
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = error is PostgrestException ? error.message : '$error';
+        _error = errorSentence(error);
       });
     }
   }

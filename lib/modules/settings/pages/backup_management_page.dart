@@ -12,6 +12,8 @@ import '../../../shared/utils/shop_time.dart';
 import '../services/whole_base_copies.dart';
 import '../widgets/backup_restore_dialogs.dart';
 import '../widgets/last_backup_card.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 class BackupManagementPage extends StatefulWidget {
   const BackupManagementPage({
@@ -77,7 +79,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
     final theme = Theme.of(context);
 
     return MainLayout(
-      title: 'Respaldo y Restauración',
+      title: 'Respaldo y restauración',
       body: Consumer<BackupService>(
         builder: (context, service, _) {
           if (service.isLoading && service.backups.isEmpty) {
@@ -314,7 +316,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
                 theme,
                 Icons.storage,
                 Colors.blue,
-                '${(totalSize / 1024 / 1024).toStringAsFixed(1)} MB',
+                fileSize(totalSize),
                 'Espacio Total',
               ),
             ),
@@ -646,8 +648,8 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
     if (result.success) {
       scaffoldMessenger.showSnackBar(
         SnackBar(
-          content:
-              Text('Respaldo creado: ${result.sizeMB?.toStringAsFixed(2)} MB'),
+          content: Text(
+              'Respaldo creado: ${figure(result.sizeMB ?? 0, decimals: 2)} MB'),
           backgroundColor: Colors.green,
         ),
       );
@@ -966,7 +968,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
     } catch (e) {
       scaffoldMessenger.showSnackBar(
         SnackBar(
-          content: Text('Error al descargar: $e'),
+          content: Text('Error al descargar: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -985,7 +987,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1012,7 +1014,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo actualizar la agenda: $e'),
+          content: Text('No se pudo actualizar la agenda: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1229,7 +1231,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
                     if (!dialogContext.mounted) return;
                     ScaffoldMessenger.of(dialogContext).showSnackBar(
                       SnackBar(
-                        content: Text('Error: $e'),
+                        content: Text('No se pudo: ${errorWords(e)}'),
                         backgroundColor: Colors.red,
                       ),
                     );

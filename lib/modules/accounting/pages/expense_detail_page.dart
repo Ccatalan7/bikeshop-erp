@@ -18,6 +18,8 @@ import '../services/expense_service.dart';
 import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_ownership.dart';
 import '../../mail/work/mail_record_history.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 class ExpenseDetailPage extends StatefulWidget {
   const ExpenseDetailPage({super.key, required this.expenseId});
@@ -80,7 +82,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _error = e.toString();
+          _error = errorSentence(e);
         });
       }
     }
@@ -193,7 +195,8 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo eliminar el gasto: $e')),
+          SnackBar(
+              content: Text('No se pudo eliminar el gasto: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -218,7 +221,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo contabilizar: $e')),
+          SnackBar(content: Text('No se pudo contabilizar: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -683,7 +686,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                              '${line.quantity.toStringAsFixed(1)} x ${_currencyFormat.format(line.unitPrice)}'),
+                              '${figure(line.quantity)} x ${_currencyFormat.format(line.unitPrice)}'),
                           Text('IVA (${line.taxRate.toStringAsFixed(0)}%)'),
                         ],
                       ),
@@ -753,7 +756,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                     child: Text(line.description ?? '—')),
                 Padding(
                     padding: const EdgeInsets.all(12.0),
-                    child: Text(line.quantity.toStringAsFixed(1))),
+                    child: Text(figure(line.quantity))),
                 Padding(
                     padding: const EdgeInsets.all(12.0),
                     child: Text(_currencyFormat.format(line.unitPrice))),
@@ -866,7 +869,8 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir el archivo: $error')),
+        SnackBar(
+            content: Text('No se pudo abrir el archivo: ${errorWords(error)}')),
       );
     }
   }

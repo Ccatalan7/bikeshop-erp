@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
-import '../../../shared/utils/database_refusal.dart';
+import '../../../shared/utils/error_words.dart';
 import '../../../shared/widgets/undo_payment_dialog.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/sales_invoice_reading.dart' show invoiceMoment;
@@ -55,7 +55,7 @@ Future<Invoice?> undoLastSalesPayment(
 }
 
 /// Por qué la base no dejó deshacer un pago, en una línea.
-String salesPaymentRefusal(Object error) => databaseRefusal(error, const [
+String salesPaymentRefusal(Object error) => errorWords(error, const [
       (
         'not authorized to register payments',
         'este usuario no tiene permiso para registrar pagos'

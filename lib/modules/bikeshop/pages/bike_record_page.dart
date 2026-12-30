@@ -15,6 +15,7 @@ import '../services/bike_intake_photos.dart';
 import '../services/bikeshop_service.dart';
 import '../widgets/bike_record_panel.dart';
 import 'bike_form_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// La página propia de una bici (`/taller/bicicletas/:id`).
 ///
@@ -265,7 +266,7 @@ class _BikeRecordPageState extends State<BikeRecordPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '$error Lo que ves puede no tener el último cambio.',
+                    '${errorSentence(error)} · Puede faltar el último cambio',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onErrorContainer,
                     ),

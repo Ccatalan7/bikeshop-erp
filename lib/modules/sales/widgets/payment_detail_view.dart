@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/day_or_moment.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/payment_receipt_pdf_generator.dart';
 import '../../../shared/utils/pdf_save.dart';
@@ -14,6 +15,7 @@ import '../../../shared/widgets/document_accounting_preview.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../utils/payment_edit_policy.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PaymentDetailView extends StatefulWidget {
   const PaymentDetailView({
@@ -93,7 +95,8 @@ class _PaymentDetailViewState extends State<PaymentDetailView> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar el comprobante: $error'),
+          content:
+              Text('No se pudo generar el comprobante: ${errorWords(error)}'),
           backgroundColor: const Color(0xFFB91C1C),
         ),
       );
@@ -381,7 +384,7 @@ class _PaymentDetailViewState extends State<PaymentDetailView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    ChileanUtils.formatDateTime(payment.date.toLocal()),
+                    dayOrMoment(payment.date),
                     style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 11.5,
@@ -568,7 +571,7 @@ class _PaymentDetailViewState extends State<PaymentDetailView> {
               ),
               const SizedBox(height: 14),
               if (snapshot.hasError)
-                const Text('No se pudo cargar la trazabilidad.',
+                const Text('No se pudo cargar la historia.',
                     style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12))
               else if (events.isEmpty)
                 const Text('Este pago no registra correcciones.',
@@ -615,7 +618,7 @@ class _PaymentDetailViewState extends State<PaymentDetailView> {
                 const SizedBox(height: 3),
                 Text(
                   '${ChileanUtils.formatDateTime(event.createdAt.toLocal())} · '
-                  '${event.financialFieldsChanged ? 'Corrección financiera' : 'Actualización de metadatos'}',
+                  '${event.financialFieldsChanged ? 'Corrección financiera' : 'Cambio de sus datos'}',
                   style:
                       const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                 ),

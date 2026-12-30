@@ -159,7 +159,7 @@ Future<void> _pumpInvitations(WidgetTester tester) async {
       providers: [
         ChangeNotifierProvider<TenantService>.value(value: tenantService),
         Provider<UserManagementService>.value(
-          value: _DriftUserManagementService(tenantService),
+          value: _DriftUserManagementService(),
         ),
       ],
       // `VbNotice` lee sus colores de VinabikeThemeRoles, que sólo existe si
@@ -178,8 +178,6 @@ Future<void> _pumpInvitations(WidgetTester tester) async {
 }
 
 class _DriftUserManagementService extends UserManagementService {
-  _DriftUserManagementService(super.tenantService);
-
   @override
   Future<Map<String, dynamic>> getIdentityOverview({
     String search = '',

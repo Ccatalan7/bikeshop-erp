@@ -383,10 +383,10 @@ void main() {
     });
 
     // El 29-12-2026 un cliente aceptó otro arreglo y la fila seguía pidiendo
-    // terminar la bici: con lo que escribió después, se pregunta.
-    test('si el cliente escribió después, ya no es un hecho: se pregunta', () {
-      Map<String, Object?> later(String step) {
-        final map = said(step, kind: 'job_workshop');
+    // terminar la bici: con lo que escribió después, queda por confirmar.
+    test('si el cliente escribió después, queda por confirmar', () {
+      Map<String, Object?> later(String step, {Map<String, Object?>? visit}) {
+        final map = said(step, kind: 'job_workshop', visit: visit);
         (map['said']! as Map)['after'] = {
           'text': 'ya, háganle eso también',
           'at': '2026-12-16T13:20:00Z',
@@ -397,7 +397,7 @@ void main() {
 
       final line = _line(later('finish'));
       expect(line.title, 'Camila · Marca Modelo');
-      expect(line.heading, 'Camila · Marca Modelo, ¿está lista?');
+      expect(line.heading, 'Camila · Marca Modelo, lista');
       expect(line.label, 'Por confirmar');
       expect(
           _facts(line),
@@ -405,13 +405,18 @@ void main() {
           '\$16.000');
       // Nada se frena: el botón es el mismo.
       expect(line.primary!.label, 'Terminar');
-      expect(_line(later('decline')).heading,
-          'Camila · Marca Modelo, ¿no acepta?');
       expect(
-          _line(later('approve')).heading, 'Camila · Marca Modelo, ¿aprobó?');
-      expect(_line(later('deliver')).heading,
-          'Camila · Marca Modelo, ¿se la llevó?');
+          _line(later('decline')).heading, 'Camila · Marca Modelo, no acepta');
+      expect(
+          _line(later('approve')).heading, 'Camila · Marca Modelo, aprobado');
+      expect(
+          _line(later('deliver')).heading, 'Camila · Marca Modelo, retirada');
       expect(_line(said('finish')).heading, isNull);
+      // Con visita la etiqueta es la hora: lo dudoso va entre los datos.
+      final visit = _line(later('finish',
+          visit: _visit('2026-12-16T13:00:00Z', '2026-12-16T22:00:00Z')));
+      expect(visit.label, 'Viene hoy');
+      expect(_facts(visit), startsWith('!viene hoy · por confirmar · !'));
     });
 
     test('quien no acepta no debe el presupuesto', () {
@@ -1191,7 +1196,7 @@ void main() {
           [
             'detiene 1 trabajo',
             'su bici está aquí hace 5 días',
-            '5 días sin tocarse',
+            '5 días sin movimiento',
           ]);
       expect(
           reasons([

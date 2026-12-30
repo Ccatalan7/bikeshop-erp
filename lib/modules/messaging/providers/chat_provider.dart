@@ -7,7 +7,6 @@ import 'package:vinabike_public_core/public_store/models/customer_chat_words.dar
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/services/realtime_health.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
-import '../../../shared/services/user_management_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/conversation.dart';
 import '../models/conversation_context_hint.dart';
@@ -129,7 +128,6 @@ class ChatProvider extends ChangeNotifier {
   MetaMessagingService? _metaMessagingService;
   final ConversationContextHintCache _contextHintCache =
       ConversationContextHintCache();
-  final UserManagementService? _userService;
   final TenantService _tenantService;
   late final MessageReceiptRefreshCoalescer _messageReceiptRefreshCoalescer;
 
@@ -149,7 +147,9 @@ class ChatProvider extends ChangeNotifier {
   final Map<String, int> _historyLoadEpochByConversation = {};
   final Map<String, int> _historyCursorByConversation = {};
   final Map<String, Message> _optimisticMessages = {};
-  final Map<String, Map<String, dynamic>> _userCache = {}; // id -> user data
+
+  /// Quiénes son o fueron del taller, por su cuenta.
+  final Map<String, String> _staffNames = {};
   final Map<String, ConversationDraft> _conversationDrafts = {};
   final Map<String, ChatComposerDraft> _composerDrafts = {};
   final Map<String, List<PendingChatAttachment>> _composerAttachments = {};
@@ -506,7 +506,6 @@ class ChatProvider extends ChangeNotifier {
       });
 
   ChatProvider([
-    this._userService,
     TenantService? tenantService,
     this.inboxTransport = ChatInboxTransport.postgresChanges,
   ])  : _service = MessagingService(),
@@ -534,8 +533,7 @@ class ChatProvider extends ChangeNotifier {
   /// Exercise the real inbox queue without opening sockets or reading a device.
   @visibleForTesting
   ChatProvider.forInbox(this._service, this._tenantService)
-      : _userService = null,
-        inboxTransport = ChatInboxTransport.tenantBroadcast {
+      : inboxTransport = ChatInboxTransport.tenantBroadcast {
     _messageReceiptRefreshCoalescer = MessageReceiptRefreshCoalescer(
       onRefresh: _refreshMessageReceipts,
     );
@@ -589,7 +587,7 @@ class ChatProvider extends ChangeNotifier {
       userId: userId,
       tenantId: tenantId,
     );
-    unawaited(_loadUserCache(epoch));
+    unawaited(_loadStaffNames(epoch));
     _initConversationsListener(epoch);
   }
 
@@ -687,7 +685,7 @@ class ChatProvider extends ChangeNotifier {
     _hasInboxSnapshot = false;
     _inboxType = null;
     _optimisticMessages.clear();
-    _userCache.clear();
+    _staffNames.clear();
     _conversationDrafts.clear();
     _metaConversationTransports.clear();
     _metaOutboundReceiptSnapshots.clear();
@@ -773,22 +771,21 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
-  /// Load user cache for resolving names
-  Future<void> _loadUserCache(int epoch) async {
-    if (_userService == null) return;
+  /// Los nombres del equipo. Salían de una lista de administración: a un
+  /// mecánico le fallaba en cada lectura de la bandeja, y sin saber quién es del
+  /// taller lo que contestaba un compañero parecía del cliente (R-330).
+  Future<void> _loadStaffNames(int epoch) async {
+    // La tienda, donde escribe un cliente, no la necesita.
+    if (inboxTransport != ChatInboxTransport.tenantBroadcast) return;
     try {
-      // Check if we are an employee/admin before trying to fetch sensitive tenant users
-      // This helper check prevents 400 errors for customers
-      final users = await _userService.getTenantUsers();
-      if (!_isCurrentSession(epoch)) return;
-      for (var u in users) {
-        _userCache[u['id']] = u;
-      }
+      final names = await _service.staffNames();
+      if (!_isCurrentSession(epoch) || names.isEmpty) return;
+      _staffNames
+        ..clear()
+        ..addAll(names);
       notifyListeners();
-    } catch (e) {
-      // Silently fail for customers or non-admins to avoid console spam [400 Bad Request]
-      // This is expected for the Customer Portal.
-      // debugPrint('Info: Could not load full user cache (normal for customers): $e');
+    } catch (error) {
+      debugPrint('Staff names unavailable: ${error.runtimeType}');
     }
   }
 
@@ -1467,15 +1464,7 @@ class ChatProvider extends ChangeNotifier {
 
     if (otherId.isEmpty) return 'Chat Personal';
 
-    final user = _userCache[otherId];
-    if (user != null) {
-      final name = user['employee_name'] as String?;
-      if (name != null && name.isNotEmpty) return name;
-      final email = user['email'] as String? ?? '';
-      return email.split('@').first;
-    }
-
-    return 'Usuario Desconocido';
+    return _staffNames[otherId] ?? 'Usuario Desconocido';
   }
 
   void setConversationDraft(
@@ -1777,7 +1766,7 @@ class ChatProvider extends ChangeNotifier {
       if (ids == null && _isCurrentSession(operationEpoch)) {
         _dropAlertsOfReadConversationsIfDue();
         unawaited(_prefetchRecentConversations(operationEpoch));
-        if (_userCache.isEmpty) await _loadUserCache(operationEpoch);
+        if (_staffNames.isEmpty) await _loadStaffNames(operationEpoch);
       }
     } catch (error) {
       if (!_isCurrentSession(operationEpoch)) return;
@@ -2975,21 +2964,13 @@ class ChatProvider extends ChangeNotifier {
     );
   }
 
-  /// The team member's name as the tenant directory knows it.
-  String? tenantUserDisplayName(String userId) {
-    final user = _userCache[userId];
-    if (user == null) return null;
-    final name = user['employee_name']?.toString().trim();
-    if (name != null && name.isNotEmpty) return name;
-    final email = user['email']?.toString() ?? '';
-    final local = email.split('@').first.trim();
-    return local.isEmpty ? null : local;
-  }
+  /// The team member's name, as the shop knows it.
+  String? tenantUserDisplayName(String userId) => _staffNames[userId];
 
   /// Whether [userId] is a member of the team (not a customer with a portal
   /// account). Known once the tenant's users loaded; unknown counts as no.
   bool isTenantStaffUser(String userId) =>
-      userId == _sessionUserId || _userCache.containsKey(userId);
+      userId == _sessionUserId || _staffNames.containsKey(userId);
 
   void _handleMessageStreamError(String conversationId, Object error) {
     if (_activeConversationId != conversationId) return;

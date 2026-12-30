@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../modules/accounting/services/financial_projection_refresh_coordinator.dart';
 import '../models/strategic_dashboard_metrics.dart';
 import '../services/strategic_dashboard_service.dart';
+import 'answer_order.dart';
 import 'home_deliveries.dart';
 
 /// El estado de las pestañas Taller y Productos: los últimos 31 días de
@@ -43,7 +44,7 @@ class HomeOperationsController extends ChangeNotifier {
   HomeDeliveries? deliveries;
   bool loading = false;
   bool failed = false;
-  int _request = 0;
+  final _order = AnswerOrder();
 
   DateTime get today {
     final now = _today();
@@ -64,7 +65,7 @@ class HomeOperationsController extends ChangeNotifier {
 
   Future<void> load() async {
     if (_disposed) return;
-    final request = ++_request;
+    final request = _order.ask();
     loading = true;
     failed = false;
     _notify();
@@ -74,13 +75,13 @@ class HomeOperationsController extends ChangeNotifier {
         _loadMetrics(asked),
         _loadDeliveries(asked.endDate),
       ]);
-      if (_disposed || request != _request) return;
+      if (_disposed || !_order.show(request)) return;
       metrics = results[0] as StrategicDashboardMetrics;
       deliveries = results[1] as HomeDeliveries;
-      loading = false;
+      if (_order.isLast(request)) loading = false;
       _notify();
     } catch (error) {
-      if (_disposed || request != _request) return;
+      if (_disposed || !_order.isLast(request)) return;
       debugPrint('Home operations failed: $error');
       loading = false;
       failed = true;
@@ -91,6 +92,7 @@ class HomeOperationsController extends ChangeNotifier {
   void _onProjectionChanged(FinancialProjectionRefreshSignal signal) {
     if (_disposed || !_wanted) return;
     if (signal.changes.contains(FinancialProjectionChangeKind.tenantScope)) {
+      _order.drop();
       metrics = null;
       deliveries = null;
       _notify();

@@ -8,6 +8,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_detail_view.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PaymentDetailPage extends StatefulWidget {
   const PaymentDetailPage({super.key, required this.paymentId});
@@ -65,7 +66,7 @@ class _PaymentDetailPageState extends State<PaymentDetailPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString().replaceFirst('Bad state: ', '');
+        _error = errorSentence(error);
       });
     }
   }

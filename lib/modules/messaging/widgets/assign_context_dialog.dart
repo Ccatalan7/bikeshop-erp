@@ -17,6 +17,7 @@ import '../../crm/services/customer_service.dart';
 import '../../sales/models/sales_models.dart';
 import '../../sales/services/sales_service.dart';
 import '../services/messaging_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Dialog to assign/link a conversation to a Job or Invoice
 class AssignContextDialog extends StatefulWidget {
@@ -238,7 +239,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

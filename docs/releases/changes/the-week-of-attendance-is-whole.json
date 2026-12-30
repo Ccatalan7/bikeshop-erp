@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "the-week-of-attendance-is-whole",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/widgets/attendance_week_calendar.dart",
+      "sha256": "9289ccf801e859dd9aad184847eb52c95801242373556c3fb7e65ee473b171cb"
+    },
+    {
+      "path": "lib/modules/worker_portal/pages/worker_home_page.dart",
+      "sha256": "7618f58b0c0e5351dfb2cae82238bc42e1d437e4846bf7162652b4ea7bba0464"
+    }
+  ]
+}

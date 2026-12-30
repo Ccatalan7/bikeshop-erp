@@ -93,7 +93,7 @@ void main() {
         said('Payment invariants failed for operation x (ledger 1)', '23514'),
         'los montos de la venta no cuadran: se revisa en Contabilidad');
     expect(said('canceling statement due to statement timeout', '57014'),
-        'la base está ocupada, inténtalo de nuevo');
+        'la base está ocupada; hay que reintentar');
   });
 }
 

@@ -86,7 +86,8 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "cuando conteste, cuando llegue la pieza, el sábado si no ha venido, «Mañana» u «Otro " +
   "día». Vuelve solo cuando pasa, o ese día si no pasó, y dice qué pasó. Mientras tanto " +
   "está abajo, en «Vuelven solas»; «Traer» lo devuelve al tiro. Desde la versión 1.27.0.\n" +
-  "- Qué cabe hoy en el taller: en «Hoy», tocar a quien está. Dice cuántas bicis alcanzan a " +
+  "- Qué cabe hoy en el taller: en «Hoy», tocar a quien está (o a quien tiene el " +
+  "turno, si nadie ha marcado). Dice cuántas bicis alcanzan a " +
   "quedar listas de aquí al cierre, según los días parecidos de los últimos tres meses, y " +
   "cuáles no. «Mañana» deja la que no alcanza para el próximo día abierto; después, " +
   "«Avisarle» escribe el mensaje en el chat del cliente, sin enviarlo. No dice a qué hora " +
@@ -111,6 +112,14 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "Compartir › «Viñabike ERP», y «Anotar». En el computador: «Hoy» › «Esperan la cartola» › " +
   "«Subir un comprobante», o se le pega la imagen al asistente. Encuentra qué sueldo, " +
   "cuenta o compra se pagó y la deja anotada; no mueve plata. Desde la versión 1.27.0.\n" +
+  "- Saber si llegó una transferencia de un cliente, sin esperar la cartola: el banco de " +
+  "quien paga avisa por correo menos de la mitad de las veces; ese aviso se ve en Correo y " +
+  "en la venta, y se le puede preguntar al asistente. Las demás se miran en «Movimientos» " +
+  "de la app del banco. Lo que entra después de las 14:00, en fin de semana o en feriado " +
+  "sale ahí con la fecha del día hábil siguiente (el 31 de diciembre el banco no abre). Un " +
+  "pago con tarjeta no sale como transferencia: se mira en la app de Transbank. El " +
+  "comprobante de una compra con débito puede titularse «transferencia» en la app del " +
+  "banco del cliente; si no dice a qué cuenta fue, se mira en las dos partes.\n" +
   "- Sumar al pedido de un proveedor algo que falta y viene de otro: Compras → tocar el " +
   "proveedor → «También lo vende» → «+3». Sale del pedido del otro; para dejarlo como " +
   "estaba, se saca con la equis y vuelve solo. «≈» es que a ese proveedor nunca se le ha " +
@@ -163,6 +172,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "avisos» y después el aviso que llega, que es la prueba. En Configuración → " +
   "Notificaciones se manda otro de prueba. Si dice «Bloqueados», se permiten en los " +
   "ajustes del iPhone. Esos pasos, desde la versión 1.26.0.\n" +
+  "- El widget «Ingresos y gastos», en la pantalla de inicio de un Android: se deja " +
+  "apretado un espacio vacío, «Widgets», «vb-ERP». Muestra lo que entró en el mes y, " +
+  "abajo, hoy, la semana o los 12 meses. Cambia solo, en segundos, cuando entra o sale " +
+  "plata. La hora de arriba es la última vez que miró: apenas se prende la pantalla y " +
+  "cada minuto con ella prendida (desde la versión 1.28.0; antes, cada 10 minutos). " +
+  "«Sin conexión» quiere decir que el teléfono no llegó al ERP. Es sólo para quien ve la " +
+  "contabilidad.\n" +
   "- Mensajes del equipo: «Equipo», en la barra derecha o en la primera pestaña de Mensajes " +
   "del teléfono, tiene una fila por compañero y arriba lo que alguien espera que uno " +
   "conteste. Le llega a su cuenta y a su teléfono, no al WhatsApp del taller; bajo su " +
@@ -177,7 +193,8 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "monto, la fecha y el medio son los del banco. Eliminarlo lo anula, y su movimiento " +
   "vuelve a quedar por aclarar en Conciliación. Un sueldo se corrige en su nómina. Desde la " +
   "versión 1.26.0.\n" +
-  "- Marcar la entrada y la salida: Herramientas → Kiosko RRHH, también en el teléfono. " +
+  "- Marcar la entrada y la salida: «Kiosko RRHH», en la barra derecha; en el teléfono está " +
+  "en «Herramientas». " +
   "Cada uno se marca a sí mismo y a quien no tiene cuenta; quien administra personal marca " +
   "a todos. La hora la pone el sistema. Desde la versión 1.26.0.\n" +
   "- Cada uno con su cuenta en el computador del taller: Configuración → Computador del " +
@@ -190,7 +207,7 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "última cartola todavía no puede traer: la línea «Falta que aparezcan…» se abre y dice " +
   "cuáles. Desde la versión 1.26.0.\n" +
   "- En «Hoy», si el cliente escribió después de que el taller diera su bici por lista, la " +
-  "fila pregunta «¿está lista?» y muestra los dos mensajes. Desde la versión 1.26.0.\n" +
+  "fila dice «Por confirmar» y muestra los dos mensajes. Desde la versión 1.26.0.\n" +
   "- Foto de una bici con un iPhone: el ERP va por la página, sin instalar nada. La " +
   "primera vez, en el computador, Configuración → Celulares vinculados → «Vincular " +
   "celular»; el iPhone lee el código con su cámara, se entra con la cuenta de cada " +
@@ -268,6 +285,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "carro» reemplaza a la de siempre. No ve Combo Ahorro, SuperOfertas, monedas ni cupones. " +
   "La cantidad del carro también se escribe, y lo que viene en caja se pide por caja. En " +
   "pantalla desde la versión 1.22.0.\n" +
+  "- Lo que se compró en AliExpress sin que quedara en qué publicación: el ERP la busca " +
+  "solo. En el carro dice «Por confirmar» si es la misma, y su precio de hoy ya está en el " +
+  "total; «En duda» si falta saber algo (el modelo, la medida), y ése no se suma. «Comparar» " +
+  "muestra las dos fotos, cuánto sale y cuánto deja: «Es la misma» la deja guardada y «No " +
+  "es» la descarta. Con el precio de verdad puede dejar de convenir o cambiar cuántas se " +
+  "piden: el aviso lo dice, con «Deshacer». Desde la versión 1.28.0.\n" +
   "- Lo que se compra en AliExpress entra solo, ya pagado, con la cuenta conectada: " +
   "sale «En camino» en Compras, con cuándo llega, y al llegar en «En el taller, sin " +
   "ingresar» y en Hoy. No se registra a mano: se abre con «Ingresar», se marca lo que " +
@@ -311,8 +334,18 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "avisa que su movimiento vuelve a quedar por aclarar (un depósito de tarjetas arrastra " +
   "los otros pagos que traía). Sirve también con uno que se había corregido. Con el medio " +
   "equivocado, se deshace y se cobra de nuevo; quien tiene «Acceso contable» también puede " +
-  "cambiarlo en «Editar pago». El de un pedido web pagado se corrige en el pedido, con " +
-  "«Gestionar devolución». Desde la versión 1.27.0.\n" +
+  "cambiarlo en «Editar pago». El de un pedido web se corrige en el pedido: con «La " +
+  "transferencia no llegó» si se confirmó por error, o con «Gestionar devolución» si la plata " +
+  "entró. Desde la versión 1.27.0.\n" +
+  "- Una transferencia de un pedido web que se confirmó y no llegó: Sitio web → Pedidos " +
+  "online, en «⋯» del pedido, «La transferencia no llegó». Vuelve a esperar su pago, con el " +
+  "producto apartado un día más; no se hace una devolución. Si ya se despachó o se entregó, " +
+  "la venta queda por cobrar y el pedido dice «Entregado, sin pagar». Al cliente no se le " +
+  "escribe solo: si ya había recibido «Listo para retiro», la pantalla lo avisa. Cuando " +
+  "llegue, «Confirmar pago». Le sale a quien tiene «Acceso contable». Desde la versión 1.28.0.\n" +
+  "- Cobrar un trabajo cuya factura no suma lo mismo que él: al cobrar salen las dos cifras; " +
+  "se cobra la de la factura, o «Factura al día y cobrar» la del trabajo. Desde la versión " +
+  "1.28.0.\n" +
   "- Lo que un cliente pide cotizar en la web queda en Ventas → Cotizaciones. Si se compra " +
   "en AliExpress, el ERP lo busca solo en unos quince minutos: la línea trae el costo con " +
   "envío, lo que deja al precio de la tienda y el enlace; si la misma no aparece, lo dice. " +
@@ -369,9 +402,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "días; el comprobante, al entregar; la reseña, tres horas después, una vez al año. «Está " +
   "lista» no se manda además a mano: le llega dos veces.\n" +
   "- «WhatsApp: sólo mensajes autorizados» en un chat: pasaron más de 24 horas desde lo " +
-  "último que escribió el cliente. Igual se puede escribir: sale un saludo autorizado y el " +
-  "texto queda guardado en ese chat para mandarlo cuando conteste. Un PDF sí sale. El " +
-  "presupuesto, «está lista» y el comprobante salen siempre.\n" +
+  "último que escribió el cliente. Igual se escribe y se envía: se elige un saludo " +
+  "(«Primer contacto»), y lo escrito queda arriba del chat, a la vista de todos; cuando " +
+  "contesta, «Usar» (desde la versión 1.28.0; antes quedaba sólo en ese computador). Un PDF " +
+  "sí sale. El presupuesto, «está lista» y el comprobante salen siempre.\n" +
   "- Venta Rápida, en la barra derecha: vender algo sin que haya una bici. Se busca, se " +
   "toca lo que lleva, «Cobrar» y el medio. Con tarjeta queda puesto «Incluye IVA (19%)»; en " +
   "efectivo se escribe con cuánto pagó y dice el vuelto. Queda a nombre de «Cliente " +

@@ -93,7 +93,7 @@ class SmartScreenshotService extends ChangeNotifier {
     }
     final bytes = await browser.capturePng();
     if (bytes == null || bytes.isEmpty) {
-      throw StateError('No se pudo capturar la pagina del navegador.');
+      throw StateError('No se pudo capturar la página del navegador.');
     }
     return _saveScreenshot(
       bytes: bytes,
@@ -106,7 +106,7 @@ class SmartScreenshotService extends ChangeNotifier {
     final context = captureBoundaryKey.currentContext;
     final boundary = context?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) {
-      throw StateError('No se encontro la superficie de captura.');
+      throw StateError('No se pudo capturar esta pantalla.');
     }
 
     await WidgetsBinding.instance.endOfFrame;

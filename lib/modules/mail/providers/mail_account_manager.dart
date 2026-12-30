@@ -12,6 +12,7 @@ import '../../../shared/services/mail_notification_gate.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Singleton manager for multiple email providers with unified inbox view.
 /// Persists across navigation to avoid refetching emails.
@@ -668,7 +669,7 @@ class MailAccountManager extends ChangeNotifier {
       await _cache.cacheEmails(_unifiedEmails);
     } catch (e) {
       if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
-      _error = e.toString();
+      _error = errorSentence(e);
     } finally {
       if (_isCurrentLifecycle(epoch, expectedUserId)) {
         _isLoading = false;
@@ -857,7 +858,7 @@ class MailAccountManager extends ChangeNotifier {
       }
     } catch (e) {
       if (!_isCurrentLifecycle(epoch, expectedUserId)) return;
-      _error = e.toString();
+      _error = errorSentence(e);
     } finally {
       if (_isCurrentLifecycle(epoch, expectedUserId)) {
         _isLoading = false;

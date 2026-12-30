@@ -5,6 +5,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/company_profile.dart';
 import '../services/company_profile_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class CompanySettingsPage extends StatefulWidget {
   const CompanySettingsPage({super.key});
@@ -108,7 +109,8 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
       }
     } catch (error) {
       if (!mounted) return;
-      _showSnackBar('No se pudieron cargar los datos de empresa: $error');
+      _showSnackBar(
+          'No se pudieron cargar los datos de empresa: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -218,7 +220,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
       _showSnackBar('Datos de empresa guardados');
     } catch (error) {
       if (!mounted) return;
-      _showSnackBar('No se pudo guardar: $error');
+      _showSnackBar('No se pudo guardar: ${errorWords(error)}');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -482,7 +484,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
                     ),
                     Text(
                       _legalNameController.text.trim().isEmpty
-                          ? 'Razon social pendiente'
+                          ? 'Razón social pendiente'
                           : _legalNameController.text.trim(),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -584,7 +586,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
               children: [
                 _AppTextField(
                   controller: _legalNameController,
-                  label: 'Razon social *',
+                  label: 'Razón social *',
                   hint: 'Empresa Ejemplo SpA',
                   validator: _requiredValidator,
                   onChanged: (_) => setState(() {}),
@@ -636,7 +638,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
                 ),
                 _AppTextField(
                   controller: _publicEmailController,
-                  label: 'Email publico',
+                  label: 'Email público',
                   hint: 'contacto@tuempresa.cl',
                   keyboardType: TextInputType.emailAddress,
                   validator: _optionalEmailValidator,
@@ -649,7 +651,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
               children: [
                 _AppTextField(
                   controller: _billingEmailController,
-                  label: 'Email facturacion',
+                  label: 'Email facturación',
                   hint: 'facturacion@tuempresa.cl',
                   keyboardType: TextInputType.emailAddress,
                   validator: _optionalEmailValidator,
@@ -668,7 +670,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
               children: [
                 _AppTextField(
                   controller: _phoneController,
-                  label: 'Telefono principal',
+                  label: 'Teléfono principal',
                   hint: '+56 9 1234 5678',
                   keyboardType: TextInputType.phone,
                 ),
@@ -715,12 +717,12 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
         const SizedBox(height: 16),
         _SectionCard(
           icon: Icons.location_on_outlined,
-          title: 'Direccion fisica',
+          title: 'Dirección física',
           children: [
             _AppTextField(
               controller: _addressController,
-              label: 'Direccion',
-              hint: 'Calle, numero, local',
+              label: 'Dirección',
+              hint: 'Calle, número, local',
             ),
             const SizedBox(height: 12),
             _ResponsiveFields(
@@ -744,17 +746,17 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
               children: [
                 _AppTextField(
                   controller: _regionController,
-                  label: 'Region',
-                  hint: 'Valparaiso',
+                  label: 'Región',
+                  hint: 'Valparaíso',
                 ),
                 _AppTextField(
                   controller: _postalCodeController,
-                  label: 'Codigo postal',
+                  label: 'Código postal',
                   keyboardType: TextInputType.number,
                 ),
                 _AppTextField(
                   controller: _countryController,
-                  label: 'Pais',
+                  label: 'País',
                   hint: 'Chile',
                 ),
               ],
@@ -907,7 +909,7 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
           children: [
             _AppTextField(
               controller: _bankAccountNumberController,
-              label: 'Numero de cuenta *',
+              label: 'Número de cuenta *',
               keyboardType: TextInputType.text,
               validator: _requiredValidator,
             ),
@@ -964,14 +966,14 @@ class _CompanySettingsPageState extends State<CompanySettingsPage> {
   String? _rutValidator(String? value) {
     final text = (value ?? '').trim();
     if (text.isEmpty) return 'Campo requerido';
-    if (!ChileanUtils.isValidRut(text)) return 'RUT invalido';
+    if (!ChileanUtils.isValidRut(text)) return 'RUT inválido';
     return null;
   }
 
   String? _optionalEmailValidator(String? value) {
     final text = (value ?? '').trim();
     if (text.isEmpty) return null;
-    if (!ChileanUtils.isValidEmail(text)) return 'Email invalido';
+    if (!ChileanUtils.isValidEmail(text)) return 'Email inválido';
     return null;
   }
 

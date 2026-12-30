@@ -17,6 +17,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../models/intelligent_purchasing_models.dart';
 import '../pages/intelligent_purchasing_surfaces.dart';
 import 'purchase_visual_language.dart';
+import '../../../shared/utils/figures.dart';
 
 class PurchasePriorityPanel extends StatefulWidget {
   const PurchasePriorityPanel({
@@ -906,8 +907,6 @@ String _enteredLabel(PurchasePrioritySuggestion suggestion) {
 
 String _quantityLabel(PurchasePrioritySuggestion suggestion) {
   final quantity = suggestion.suggestedQuantity;
-  final rounded = quantity == quantity.roundToDouble()
-      ? quantity.toStringAsFixed(0)
-      : quantity.toStringAsFixed(2);
+  final rounded = figure(quantity, decimals: 2);
   return suggestion.unit == 'unit' ? rounded : '$rounded ${suggestion.unit}';
 }

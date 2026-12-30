@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../models/ali_offer.dart';
 import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
@@ -963,6 +964,19 @@ class StockNeedsController extends ChangeNotifier {
     if (failure != null) unawaited(load());
     return ids;
   }
+
+  /// Dice si [found] es la misma cosa que ese producto y vuelve a leer la lista:
+  /// con su precio puede cambiar cuánto conviene pedir. Nulo si quedó.
+  Future<Object?> decideFind(
+          String productId, AliOtherListing found, bool? same) =>
+      _run('find:$productId', () async {
+        try {
+          await _service.decideFind(productId, found.itemId, found.skuId, same);
+        } finally {
+          // Si ya no estaba, la lista trae la que quedó.
+          await _read();
+        }
+      });
 
   Future<Object?> cancelAsks(String busyKey, List<String> ids) =>
       _run(busyKey, () async {

@@ -1236,7 +1236,7 @@ class _ResolutionAllocationRow extends StatelessWidget {
     final documents = _allocationDocuments(allocation);
     final statusLabel = allocation.outcome ==
             PurchaseReceiptResolutionOutcome.documentedLossReversal
-        ? 'Reversa auditada'
+        ? 'Reversa'
         : allocation.isActive
             ? 'Vigente'
             : 'Revertida';
@@ -1451,7 +1451,7 @@ class _VoidEvidence extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Recepción anulada mediante reversa auditada',
+                  'Recepción anulada',
                   style: TextStyle(
                     color: Color(0xFF713F42),
                     fontSize: 12.5,
@@ -1507,7 +1507,7 @@ class _TraceEvidence extends StatelessWidget {
           iconColor: _ReceiptDetailPalette.ink,
           collapsedIconColor: _ReceiptDetailPalette.muted,
           title: const Text(
-            'Trazabilidad técnica',
+            'Identificadores',
             style: TextStyle(
               color: _ReceiptDetailPalette.textSecondary,
               fontSize: 12.5,
@@ -1515,7 +1515,7 @@ class _TraceEvidence extends StatelessWidget {
             ),
           ),
           subtitle: const Text(
-            'IDs de operación y movimientos vinculados',
+            'De la recepción y sus movimientos',
             style: TextStyle(
               color: _ReceiptDetailPalette.muted,
               fontSize: 11.5,
@@ -1552,12 +1552,12 @@ class _TraceEvidence extends StatelessWidget {
                     ),
                   if (_hasText(receipt.voidOperationId))
                     _TraceRow(
-                      label: 'Operación de reversa',
+                      label: 'Operación de anulación',
                       value: receipt.voidOperationId!.trim(),
                     ),
                   if (_hasText(receipt.voidedBy))
                     _TraceRow(
-                      label: 'Revertida por',
+                      label: 'Anulada por',
                       value: receipt.voidedBy!.trim(),
                     ),
                   _TraceRow(

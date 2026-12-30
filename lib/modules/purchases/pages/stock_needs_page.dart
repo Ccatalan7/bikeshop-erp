@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../services/stock_needs_controller.dart';
@@ -79,6 +80,7 @@ class _StockNeedsPageState extends State<StockNeedsPage> {
                   onClear: _search.clear,
                   hintText: StockNeedsView.searchHint,
                 ),
+                actions: const [AppGuideButton.onBar(AppGuide.purchases)],
               )
             : null,
         body: body,

@@ -10,6 +10,7 @@ import '../../../shared/widgets/search_bar_widget.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../models/category_models.dart';
 import '../services/category_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum CategoryViewMode { list, cards }
 
@@ -72,7 +73,7 @@ class _CategoryListPageState extends State<CategoryListPage> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando categorías: $e'),
+            content: Text('Error cargando categorías: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -126,7 +127,7 @@ class _CategoryListPageState extends State<CategoryListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cambiando estado: $e'),
+            content: Text('Error cambiando estado: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -171,7 +172,7 @@ class _CategoryListPageState extends State<CategoryListPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error eliminando categoría: $e'),
+              content: Text('Error eliminando categoría: ${errorWords(e)}'),
               backgroundColor: Colors.red,
             ),
           );

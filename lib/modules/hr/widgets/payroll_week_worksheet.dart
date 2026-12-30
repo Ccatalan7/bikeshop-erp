@@ -325,8 +325,7 @@ class _MethodExceptionBand extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Sin método de pago canónico: $names. Elige el método al '
-              'registrar el pago; no se asume ninguno por defecto.',
+              'Sin método de pago: $names. Se elige al registrar el pago.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onTertiaryContainer,
                 height: 1.35,

@@ -148,8 +148,8 @@ void main() {
     await _expandAll(tester);
 
     // Métrica grande, costo unitario y total: los tres con el código visible.
-    expect(find.text('USD 12.50'), findsNWidgets(2));
-    expect(find.text('USD 25.00'), findsOneWidget);
+    expect(find.text('USD 12,50'), findsNWidgets(2));
+    expect(find.text('USD 25,00'), findsOneWidget);
     // Ni un solo signo de peso para un candidato que no está en pesos.
     expect(find.textContaining('\$'), findsNothing);
     expect(find.text('sin convertir'), findsOneWidget);
@@ -224,7 +224,7 @@ void main() {
     await _pump(tester, candidate: _candidate(cost: 3490));
 
     final costo = tester.widget<Text>(find.text('\$3.490'));
-    final margen = tester.widget<Text>(find.text('58.5%'));
+    final margen = tester.widget<Text>(find.text('58,5 %'));
 
     expect(
       costo.style?.fontSize,

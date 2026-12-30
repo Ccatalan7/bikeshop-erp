@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// conectar el campo al buffer.
 void main() {
   final source = File(
-    'lib/shared/widgets/global_search/global_search_overlay.dart',
+    'lib/shared/widgets/global_search/global_search_panel.dart',
   ).readAsStringSync();
 
   test('el campo del panel tiene su propio controlador', () {
@@ -37,7 +37,8 @@ void main() {
   });
 
   test('las teclas del buffer se copian mientras el campo entra', () {
-    expect(source, contains('widget.sharedText?.addListener(_adoptBufferedKeys)'));
+    expect(
+        source, contains('widget.sharedText?.addListener(_adoptBufferedKeys)'));
     expect(
       source,
       contains('widget.sharedText?.removeListener(_adoptBufferedKeys)'),

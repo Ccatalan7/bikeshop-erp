@@ -16,6 +16,7 @@ import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/unsaved_work.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/services/quick_sale_charges.dart';
 import 'package:vinabike_erp/shared/widgets/quick_sale_panel.dart';
 
 import '../support/frame_capture.dart';
@@ -35,10 +36,17 @@ final _tube = Product(
 );
 
 class _Shelf extends Fake with ChangeNotifier implements InventoryService {
+  /// Lo que se demora cada búsqueda.
+  static final slow = <String, Completer<void>>{};
+
   @override
   Future<List<Product>> searchProducts(String query,
-          {int limit = 50, ProductType? productType}) async =>
-      [_tube];
+      {int limit = 50, ProductType? productType}) async {
+    await slow[query]?.future;
+    return [
+      if (query == 'piola') _tube.copyWith(id: 'p-2', name: 'Piola') else _tube
+    ];
+  }
 }
 
 class _Methods extends Fake
@@ -233,6 +241,47 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Una búsqueda que llega tarde no pisa la de ahora',
+      (tester) async {
+    final late = _Shelf.slow['cam'] = Completer();
+    addTearDown(_Shelf.slow.clear);
+    await open(tester, 'ana');
+    await tester.enterText(find.byType(TextField).first, 'cam');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'piola');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Piola'), findsOneWidget);
+    late.complete();
+    await tester.pump();
+    expect(find.text('Piola'), findsOneWidget);
+    expect(find.text('Cámara 29'), findsNothing);
+    // Borrado lo escrito, tampoco vuelve a abrir la lista.
+    final later = _Shelf.slow['cam'] = Completer();
+    await tester.enterText(find.byType(TextField).first, 'cam');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pump();
+    later.complete();
+    await tester.pump();
+    expect(find.text('Cámara 29'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('En efectivo ofrece los billetes de más, cada monto una vez',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await goToPayment(tester);
+    await tester.tap(find.text('Efectivo'));
+    await tester.pump();
+    expect(find.text('Exacto'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, r'$5.000'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, r'$10.000'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, r'$20.000'), findsOneWidget);
+    await close(tester);
+  });
+
   final pill = find.byKey(const ValueKey('quick-sale-brought-back'));
 
   testWidgets('La que vuelve dice que no es de ahora, y se vacía de un toque',
@@ -389,13 +438,13 @@ void main() {
     sales.hold = Completer<void>();
     await tester.tap(find.text('Confirmar Pago'));
     await tester.pump();
-    expect(QuickSalePanel.isCharging, isTrue);
+    expect(QuickSaleCharges.any, isTrue);
     await close(tester);
-    expect(QuickSalePanel.isCharging, isTrue);
+    expect(QuickSaleCharges.any, isTrue);
     sales.hold!.complete();
     await tester.pump();
     await tester.pump();
-    expect(QuickSalePanel.isCharging, isFalse);
+    expect(QuickSaleCharges.any, isFalse);
     expect(equipo.saved, isEmpty, reason: 'se cobró: no vuelve');
   });
 

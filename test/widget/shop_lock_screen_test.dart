@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/hr/models/staff_clock.dart';
 import 'package:vinabike_erp/modules/shop_computer/models/shop_computer.dart';
 import 'package:vinabike_erp/modules/shop_computer/services/shop_computer_controller.dart';
 import 'package:vinabike_erp/modules/shop_computer/widgets/shop_lock_screen.dart';
@@ -238,6 +239,57 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('No se registró la salida'), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('quien se fue ayer sin marcar cierra las dos al entrar',
+      (tester) async {
+    await pump(tester, before: () {
+      base.crew = [
+        for (final person in base.crew)
+          person.employeeId == 'e-ciro'
+              ? ShopPerson(
+                  employeeId: person.employeeId,
+                  firstName: person.firstName,
+                  name: person.name,
+                  // El lunes 28 a las 10:20, y cerraba a las 19:00.
+                  forgot: ForgottenExit(
+                    since: DateTime.utc(2026, 12, 28, 13, 20),
+                    out: DateTime.utc(2026, 12, 28, 22),
+                  ),
+                )
+              : person,
+      ];
+    });
+    await tester.tap(find.text('Reloj control'));
+    await tester.pump();
+    expect(find.text('Sin salida ayer'), findsOneWidget);
+    Future<void> tapEntry() async {
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('shop-clock-e-ciro')),
+          matching: find.text('Marcar entrada')));
+      await tester.pumpAndSettle();
+    }
+
+    await tapEntry();
+    expect(find.text('Salida de ayer'), findsOneWidget);
+    expect(find.text('Ciro · entró a las 10:20'), findsOneWidget);
+    expect(find.text('19:00'), findsOneWidget);
+    await captureFrame('salida-de-ayer-pantalla-de-entrada');
+    await tester.tap(find.byTooltip('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(base.calls.where((call) => call.startsWith('mark')), isEmpty);
+
+    await tapEntry();
+    await tester.tap(find.byTooltip('15 minutos antes'));
+    await tester.pump();
+    await tester.tap(find.text('Guardar y entrar'));
+    await tester.pumpAndSettle();
+    expect(base.calls, contains('mark in e-ciro 2026-12-28T21:45:00.000Z'));
+    expect(find.text('Entrada de Ciro · 10:43\nSalida de ayer: 18:45'),
+        findsOneWidget);
+    expect(find.text('Desde 10:43'), findsOneWidget);
+    await captureFrame('salida-de-ayer-pantalla-de-entrada-lista');
     await end(tester);
   });
 

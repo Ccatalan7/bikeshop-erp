@@ -6,6 +6,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../services/whatsapp_settings_service.dart';
 import '../widgets/google_review_request_card.dart';
 import '../widgets/portal_phone_verification_card.dart';
+import '../../../shared/utils/error_words.dart';
 
 class WhatsAppSettingsPage extends StatefulWidget {
   final bool embedded;
@@ -105,7 +106,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
         return;
       }
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _isLoading = false;
       });
     }
@@ -149,7 +150,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Configuracion de WhatsApp guardada')),
+        const SnackBar(content: Text('Configuración de WhatsApp guardada')),
       );
     } catch (error) {
       if (!mounted) {
@@ -157,7 +158,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al guardar: $error'),
+          content: Text('Error al guardar: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -230,7 +231,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo actualizar el canal: $error'),
+          content: Text('No se pudo actualizar el canal: ${errorWords(error)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -282,7 +283,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
               ),
               const SizedBox(height: 16),
               Text(
-                'No se pudo cargar la configuracion de WhatsApp',
+                'No se pudo cargar la configuración de WhatsApp',
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
@@ -424,17 +425,9 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Configuracion de WhatsApp',
+                  'Configuración de WhatsApp',
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Ahora si es un panel real: configura el template de primer contacto, la tarifa referencial para la estimacion y el estado operativo de cada canal. La telemetria sigue disponible, pero como apoyo, no como protagonista.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.74),
-                    height: 1.45,
                   ),
                 ),
               ],
@@ -446,12 +439,12 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                 '${snapshot.channels.where((channel) => channel.isActive).length}',
           ),
           _HeroBadge(
-            label: 'Ultimo template',
+            label: 'Última plantilla',
             value:
-                _formatDateTime(snapshot.lastTemplateAt, empty: 'Sin envios'),
+                _formatDateTime(snapshot.lastTemplateAt, empty: 'Sin envíos'),
           ),
           _HeroBadge(
-            label: 'Costo estimado 30d',
+            label: 'Costo estimado 30 días',
             value: _usdFormat.format(snapshot.estimatedCost30dUsd),
           ),
         ],
@@ -481,14 +474,14 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Configuracion operativa',
+                        'Configuración operativa',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Estos valores si afectan el envio real del primer mensaje por WhatsApp. Se guardan por tenant en company_settings.',
+                        'El primer mensaje a un cliente',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurface
                               .withValues(alpha: 0.72),
@@ -527,13 +520,12 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                 final isWide = constraints.maxWidth >= 760;
                 final fields = [
                   _ConfigField(
-                    title: 'Template de primer contacto',
-                    description:
-                        'Nombre exacto aprobado en Meta. Este es el que usa el boton inicial del chat de factura.',
+                    title: 'Plantilla del primer mensaje',
+                    description: 'El nombre exacto con que Meta la aprobó.',
                     child: TextField(
                       controller: _templateNameController,
                       decoration: const InputDecoration(
-                        labelText: 'Nombre de template',
+                        labelText: 'Nombre',
                         hintText: 'seguimiento_servicio_bicicleta',
                         border: OutlineInputBorder(),
                       ),
@@ -541,9 +533,8 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                     ),
                   ),
                   _ConfigField(
-                    title: 'Idioma del template',
-                    description:
-                        'Codigo de idioma enviado a la Cloud API para ese template.',
+                    title: 'Idioma de la plantilla',
+                    description: 'El idioma con que Meta aprobó esa plantilla.',
                     child: TextField(
                       controller: _templateLanguageController,
                       decoration: const InputDecoration(
@@ -616,7 +607,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                       : _templateLanguageController.text.trim(),
                 ),
                 _InlineFact(
-                  label: 'Envios 30d del template configurado',
+                  label: 'Enviada en 30 días',
                   value: '$firstContactCount',
                 ),
               ],
@@ -663,7 +654,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
               runSpacing: 12,
               children: [
                 _StatTile(
-                  title: 'Costo estimado 30d',
+                  title: 'Costo estimado 30 días',
                   value: _usdFormat.format(snapshot.estimatedCost30dUsd),
                   subtitle: 'Con tarifa referencial configurada',
                   accent: const Color(0xFF14532D),
@@ -677,13 +668,13 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                 _StatTile(
                   title: 'Ventanas gratis 24h',
                   value: '${snapshot.activeCustomerServiceWindows}',
-                  subtitle: 'Con ultimo inbound del cliente',
+                  subtitle: 'El cliente escribió hace menos de un día',
                   accent: const Color(0xFF065F46),
                 ),
                 _StatTile(
                   title: 'Entregados 30d',
                   value: '${snapshot.deliveredMessages30d}',
-                  subtitle: 'Outbounds confirmados',
+                  subtitle: 'Envíos confirmados',
                   accent: const Color(0xFF1D4ED8),
                 ),
               ],
@@ -700,7 +691,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Lectura rapida',
+                    'Lectura rápida',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -708,27 +699,27 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                   const SizedBox(height: 10),
                   _buildDetailLine(
                     context,
-                    'Template configurado',
+                    'Plantilla en uso',
                     '$templateName · ${panelData.preferences.firstContactTemplateLanguage}',
                   ),
                   _buildDetailLine(
                     context,
-                    'Envios 30d de ese template',
+                    'Envíos de esa plantilla en 30 días',
                     '$templateCount',
                   ),
                   _buildDetailLine(
                     context,
-                    'Intentos Direct Send 30d',
+                    'Envíos directos en 30 días',
                     '${snapshot.directSendAttempts30d}',
                   ),
                   _buildDetailLine(
                     context,
-                    'Ultimo webhook',
+                    'Último aviso de Meta',
                     _formatDateTime(snapshot.lastWebhookAt),
                   ),
                   _buildDetailLine(
                     context,
-                    'Ultimo outbound',
+                    'Último mensaje enviado',
                     _formatDateTime(snapshot.lastOutboundAt),
                   ),
                   _buildDetailLine(
@@ -768,7 +759,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
             ),
             const SizedBox(height: 6),
             Text(
-              'Activa o desactiva cada numero desde aqui. El estado se guarda directamente sobre whatsapp_channels.',
+              'Un número apagado no envía ni recibe.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
@@ -783,7 +774,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  'No hay canales de WhatsApp configurados para este tenant.',
+                  'No hay números de WhatsApp configurados.',
                   style: theme.textTheme.bodyMedium,
                 ),
               )
@@ -840,7 +831,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                                 const SizedBox(height: 4),
                                 Text(
                                   channel.displayPhoneNumber ??
-                                      'Numero no configurado',
+                                      'Número no configurado',
                                   style: theme.textTheme.bodyMedium,
                                 ),
                               ],
@@ -880,11 +871,11 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
                           ),
                           _MetaPill(
                             label:
-                                'Inbound: ${_formatDateTime(channel.lastInboundAt, empty: 'Sin datos')}',
+                                'Último recibido: ${_formatDateTime(channel.lastInboundAt, empty: 'Sin datos')}',
                           ),
                           _MetaPill(
                             label:
-                                'Outbound: ${_formatDateTime(channel.lastOutboundAt, empty: 'Sin datos')}',
+                                'Último enviado: ${_formatDateTime(channel.lastOutboundAt, empty: 'Sin datos')}',
                           ),
                         ],
                       ),
@@ -938,7 +929,7 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'No hay mensajes cobrables confirmados en los ultimos 30 dias.',
+                  'No hay mensajes cobrables confirmados en los últimos 30 días.',
                   style: theme.textTheme.bodyMedium,
                 ),
               )
@@ -1033,13 +1024,13 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
           tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           title: Text(
-            'Actividad y diagnostico',
+            'Actividad y diagnóstico',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
           ),
           subtitle: Text(
-            'Salud del webhook, volumenes y senales para soporte operativo.',
+            'Avisos de Meta y envíos',
             style: theme.textTheme.bodySmall,
           ),
           children: [
@@ -1048,27 +1039,27 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
               runSpacing: 12,
               children: [
                 _InlineFact(
-                  label: 'Webhooks 24h',
+                  label: 'Avisos de Meta 24 h',
                   value: '${snapshot.webhookEvents24h}',
                 ),
                 _InlineFact(
-                  label: 'Inbound 24h',
+                  label: 'Recibidos 24 h',
                   value: '${snapshot.inboundEvents24h}',
                 ),
                 _InlineFact(
-                  label: 'Statuses 24h',
+                  label: 'Estados 24 h',
                   value: '${snapshot.statusEvents24h}',
                 ),
                 _InlineFact(
-                  label: 'Outbounds 30d',
+                  label: 'Enviados 30 días',
                   value: '${snapshot.outboundMessages30d}',
                 ),
                 _InlineFact(
-                  label: 'Read 30d',
+                  label: 'Leídos 30 días',
                   value: '${snapshot.readMessages30d}',
                 ),
                 _InlineFact(
-                  label: 'Failed 30d',
+                  label: 'Fallidos 30 días',
                   value: '${snapshot.failedMessages30d}',
                 ),
               ],
@@ -1076,12 +1067,12 @@ class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
             const SizedBox(height: 14),
             _buildDetailLine(
               context,
-              'Ultimo webhook global',
+              'Último aviso de Meta',
               _formatDateTime(snapshot.lastWebhookAt),
             ),
             _buildDetailLine(
               context,
-              'Ultimo outbound global',
+              'Último mensaje enviado',
               _formatDateTime(snapshot.lastOutboundAt),
             ),
           ],

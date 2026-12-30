@@ -52,6 +52,7 @@ import 'product_identity_trace.dart';
 
 export '../models/ai_assistant_turn_contracts.dart';
 export 'product_identity_ai_contract.dart';
+import '../../../shared/utils/figures.dart';
 
 String _newAIAgentId() => const Uuid().v4();
 
@@ -7797,8 +7798,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
     final locationFragment = buildProductLocationFragment(
       product['location'] ?? product['warehouse_location'],
     );
-    final stockLabel =
-        stock % 1 == 0 ? stock.toInt().toString() : stock.toStringAsFixed(2);
+    final stockLabel = figure(stock, decimals: 2);
 
     final subtitle = [
       if (brand.isNotEmpty) brand,
@@ -8210,9 +8210,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
 
     final productName =
         (widestSupport.product['name'] ?? 'Producto').toString();
-    final stockLabel = widestSupport.stock % 1 == 0
-        ? widestSupport.stock.toInt().toString()
-        : widestSupport.stock.toStringAsFixed(2);
+    final stockLabel = figure(widestSupport.stock, decimals: 2);
 
     if (widestSupport.product['sku'] == widestSpan.product['sku']) {
       return 'De las opciones actuales, la que mejor aguanta neumáticos más anchos es $productName. '

@@ -31,8 +31,6 @@ import '../../../shared/models/supplier.dart';
 import '../../../public_store/models/public_commerce_product_projection.dart';
 import '../../../public_store/models/public_product_seo_copy.dart';
 import '../../purchases/services/purchase_service.dart';
-import '../../crm/widgets/customer_picker.dart';
-import '../../crm/models/crm_models.dart' as crm;
 import '../../website/models/website_seo_settings_aliases.dart';
 import '../../website/services/website_service.dart';
 import '../../website/catalog/catalog_hide_band.dart';
@@ -87,12 +85,11 @@ import '../widgets/product_spec_field_row.dart';
 import '../widgets/hub_measure_guide.dart';
 import '../services/whatsapp_catalog_sync_service.dart';
 import '../../ai_assistant/services/ai_service.dart';
-import '../../bikeshop/config/brake_canonical_data.dart';
 import '../../bikeshop/config/drivetrain_canonical_data.dart';
-import '../../bikeshop/models/bikeshop_models.dart';
+import '../../bikeshop/config/service_answer_copy.dart';
 import '../../bikeshop/services/service_wizard_service.dart';
-import '../../bikeshop/widgets/service_wizard_dialog.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum ProductFormSection { general, website, sheet }
 
@@ -186,67 +183,22 @@ class _StockAdjustmentDialogResult {
   final DateTime effectiveAt;
 }
 
-class _ServiceWorkflowProfile {
-  const _ServiceWorkflowProfile({
+/// Lo que «Configurar» pregunta al agregar un servicio a un trabajo
+/// (`service_profiles`).
+class _ServiceProfile {
+  const _ServiceProfile({
     required this.id,
     required this.key,
     required this.name,
     required this.serviceFamily,
-    this.description,
-    this.customerSummaryTemplate,
-    this.mechanicSummaryTemplate,
     this.targetFamily,
-    this.targetPositionMode,
   });
 
   final String id;
   final String key;
   final String name;
   final String serviceFamily;
-  final String? description;
-  final String? customerSummaryTemplate;
-  final String? mechanicSummaryTemplate;
   final String? targetFamily;
-  final String? targetPositionMode;
-}
-
-class _ServiceWizardPreviewConfig {
-  const _ServiceWizardPreviewConfig({
-    required this.profile,
-    required this.initialAnswers,
-    required this.hiddenQuestionKeys,
-    required this.helperText,
-    this.contextSummary,
-    this.questionOverrides = const <String, ServiceWizardQuestionOverride>{},
-    this.diagnosisLinkedQuestionKeys = const <String>{},
-  });
-
-  final ServiceWizardProfile profile;
-  final Map<String, dynamic> initialAnswers;
-  final Set<String> hiddenQuestionKeys;
-  final String? helperText;
-  final ServiceWizardContextSummary? contextSummary;
-  final Map<String, ServiceWizardQuestionOverride> questionOverrides;
-  final Set<String> diagnosisLinkedQuestionKeys;
-}
-
-enum _ServiceWizardBackboneBucket {
-  upstreamTruth,
-  diagnosisTruth,
-  targetExecution,
-  reviewNeeded,
-}
-
-class _ServiceWizardQuestionSemantics {
-  const _ServiceWizardQuestionSemantics({
-    required this.bucket,
-    required this.summary,
-    required this.detail,
-  });
-
-  final _ServiceWizardBackboneBucket bucket;
-  final String summary;
-  final String detail;
 }
 
 class _SpecInferenceResolution {
@@ -262,16 +214,6 @@ class _SpecInferenceResolution {
   final Map<String, dynamic> autoDerivedValues;
   final Map<String, String> guidanceByField;
 }
-
-final List<ServiceQuestionOption> _serviceWizardPreviewBrakeSymptomOptions =
-    kBrakeSymptomLabels.entries
-        .map(
-          (entry) => ServiceQuestionOption(
-            value: entry.key,
-            label: entry.value,
-          ),
-        )
-        .toList(growable: false);
 
 const List<_StockAdjustmentReasonOption> _stockAdjustmentReasonOptions = [
   _StockAdjustmentReasonOption(
@@ -504,23 +446,17 @@ class _ProductFormPageState extends State<ProductFormPage>
   Map<String, ProductSpecValueOrigin> _specValueOrigins = const {};
   Map<String, dynamic> _specStoredValues = const {};
 
-  List<_ServiceWorkflowProfile> _serviceProfiles = [];
+  List<_ServiceProfile> _serviceProfiles = [];
   bool _isLoadingServiceProfiles = false;
   String? _selectedServiceProfileId;
-  final Map<String, ServiceWizardProfile> _serviceWizardProfileCache = {};
-  ServiceWizardProfile? _selectedServiceWizardProfile;
-  bool _isLoadingSelectedServiceWizardProfile = false;
 
-  crm.Customer? _selectedWizardPreviewCustomer;
-  List<Bike> _wizardPreviewBikes = [];
-  String? get _selectedWizardPreviewCustomerId =>
-      _selectedWizardPreviewCustomer?.id;
-  String? _selectedWizardPreviewBikeId;
-  BikeProfile? _selectedWizardPreviewBikeProfile;
-  BikeMemoryLocation _selectedWizardPreviewLocation = BikeMemoryLocation.none;
-  ServiceWizardResult? _lastServiceWizardPreviewResult;
-  bool _isLoadingWizardPreviewBikes = false;
-  bool _isLoadingWizardPreviewBikeProfile = false;
+  /// Ya se sabe qué preguntaba este servicio, o la persona eligió otra cosa. Sin
+  /// eso, guardar no lo toca: una lectura que fallaba o que no alcanzaba a llegar
+  /// lo dejaba sin preguntas, en silencio.
+  bool _knowsServiceProfile = false;
+
+  /// Lo que pregunta cada uno, por su id.
+  final Map<String, List<String>> _serviceQuestions = {};
 
   late TabController _tabController;
   final Set<TabController> _retiredTabControllers = <TabController>{};
@@ -558,14 +494,13 @@ class _ProductFormPageState extends State<ProductFormPage>
     _loadCategories();
     _loadSuppliers();
     unawaited(_loadSoldOutBrands());
-    unawaited(_loadServiceBackboneData());
     unawaited(_ensureStoreSettings());
 
     if (widget.productId != null) {
       _loadProduct();
     } else if (_selectedProductType == ProductType.service) {
       unawaited(_generateSku(autoTriggered: true));
-      unawaited(_ensureServiceWizardPreviewSeedData());
+      unawaited(_loadServiceProfiles());
     }
 
     // Remote scans arrive via the unified barcode stream.
@@ -669,9 +604,11 @@ class _ProductFormPageState extends State<ProductFormPage>
     super.dispose();
   }
 
-  int get _tabCount => _isServiceForm ? 4 : 3;
+  /// Un servicio no lleva ficha técnica.
+  int get _tabCount => _isServiceForm ? 2 : 3;
 
   void _createTabController({int initialIndex = 0}) {
+    if (initialIndex >= _tabCount) initialIndex = 0;
     _tabController = TabController(
       length: _tabCount,
       vsync: this,
@@ -688,10 +625,6 @@ class _ProductFormPageState extends State<ProductFormPage>
 
     if (mounted) {
       setState(() => _prevTabIndex = _tabController.index);
-    }
-
-    if (_isServiceForm && _tabController.index == 3) {
-      unawaited(_ensureServiceWizardPreviewSeedData());
     }
   }
 
@@ -806,7 +739,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando categorías: $e'),
+          content: Text('Error cargando categorías: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -899,7 +832,7 @@ class _ProductFormPageState extends State<ProductFormPage>
 
   bool get _isServiceForm => _selectedProductType == ProductType.service;
 
-  _ServiceWorkflowProfile? get _selectedServiceProfile {
+  _ServiceProfile? get _selectedServiceProfile {
     final selectedServiceProfileId = _selectedServiceProfileId;
     if (selectedServiceProfileId == null || selectedServiceProfileId.isEmpty) {
       return null;
@@ -912,58 +845,6 @@ class _ProductFormPageState extends State<ProductFormPage>
     }
 
     return null;
-  }
-
-  String get _selectedServiceProfileLabel {
-    final profile = _selectedServiceProfile;
-    if (profile == null) {
-      return 'Sin perfil estructurado';
-    }
-
-    final family =
-        _serviceFamilyLabel(profile.targetFamily ?? profile.serviceFamily);
-    return '$family · ${profile.name}';
-  }
-
-  String get _defaultServiceClientDescription {
-    final profile = _selectedServiceProfile;
-    if (profile == null) {
-      return _nameController.text.trim();
-    }
-
-    final summarized = _resolveServiceTemplate(
-      profile.customerSummaryTemplate,
-      fallback: profile.description ?? profile.name,
-    );
-    return summarized.isEmpty ? profile.name : summarized;
-  }
-
-  String get _defaultServiceMechanicSummary {
-    final profile = _selectedServiceProfile;
-    if (profile == null) {
-      return _nameController.text.trim();
-    }
-
-    final summarized = _resolveServiceTemplate(
-      profile.mechanicSummaryTemplate,
-      fallback: profile.description ?? profile.name,
-    );
-    return summarized.isEmpty ? profile.name : summarized;
-  }
-
-  String get _defaultServiceWebsiteDescription {
-    final profile = _selectedServiceProfile;
-    final base = _defaultServiceClientDescription;
-    if (profile == null) {
-      return base;
-    }
-
-    final description = profile.description?.trim();
-    if (description == null || description.isEmpty) {
-      return base;
-    }
-
-    return '$base. $description';
   }
 
   Future<void> _loadBrands() async {
@@ -987,7 +868,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       setState(() => _isLoadingBrands = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando marcas: $e'),
+          content: Text('Error cargando marcas: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1320,12 +1201,14 @@ class _ProductFormPageState extends State<ProductFormPage>
         }
 
         unawaited(_loadConversionStatus(product.id));
-        unawaited(
-          _loadServiceBackboneData(
-            productId: product.id,
-            tenantId: product.tenantId,
-          ),
-        );
+        if (product.productType == ProductType.service) {
+          unawaited(
+            _loadServiceProfiles(
+              productId: product.id,
+              tenantId: product.tenantId,
+            ),
+          );
+        }
         _syncTabControllerForCurrentMode();
         unawaited(_refreshGoogleDiagnostics());
         unawaited(_loadOnOrderTerms(product.id));
@@ -1334,7 +1217,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando producto: $e'),
+          content: Text('Error cargando producto: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1928,358 +1811,118 @@ class _ProductFormPageState extends State<ProductFormPage>
     if (def.key == 'smallest_cog_teeth') {
       final largestCog = _specNumericValue(values['largest_cog_teeth']);
       if (largestCog != null && parsed.compareTo(largestCog) >= 0) {
-        return 'Debe ser menor que el pinon mayor';
+        return 'Debe ser menor que el piñón mayor';
       }
     }
 
     if (def.key == 'largest_cog_teeth') {
       final smallestCog = _specNumericValue(values['smallest_cog_teeth']);
       if (smallestCog != null && parsed.compareTo(smallestCog) <= 0) {
-        return 'Debe ser mayor que el pinon menor';
+        return 'Debe ser mayor que el piñón menor';
       }
     }
 
     return null;
   }
 
-  Future<void> _loadServiceBackboneData({
+  Future<void> _loadServiceProfiles({
     String? productId,
     String? tenantId,
   }) async {
     final resolvedTenantId = tenantId ?? await TenantService().getTenantId();
-    if (resolvedTenantId == null) {
-      return;
-    }
-
-    if (mounted) {
-      setState(() => _isLoadingServiceProfiles = true);
-    }
-
+    if (resolvedTenantId == null || !mounted) return;
+    setState(() => _isLoadingServiceProfiles = true);
     try {
       final client = Supabase.instance.client;
-      final rawProfiles = await client
-          .from('service_profiles')
-          .select(
-            'id, key, name, service_family, description, customer_summary_template, mechanic_summary_template',
-          )
-          .or('tenant_id.is.null,tenant_id.eq.$resolvedTenantId')
-          .eq('is_active', true)
-          .order('service_family', ascending: true)
-          .order('name', ascending: true);
-
-      final rawTargets = await client
-          .from('service_profile_targets')
-          .select('service_profile_id, target_family, target_position_mode')
-          .or('tenant_id.is.null,tenant_id.eq.$resolvedTenantId');
-
-      String? mappedProfileId = _selectedServiceProfileId;
-      if (productId != null && productId.isNotEmpty) {
-        final mapping = await client
-            .from('service_product_profile_mappings')
-            .select('service_profile_id')
-            .eq('tenant_id', resolvedTenantId)
-            .eq('product_id', productId)
-            .eq('status', 'active')
-            .maybeSingle();
-        mappedProfileId = mapping?['service_profile_id']?.toString();
+      final (rows, targets, mapping) = await (
+        client
+            .from('service_profiles')
+            .select('id, key, name, service_family')
+            .or('tenant_id.is.null,tenant_id.eq.$resolvedTenantId')
+            .eq('is_active', true)
+            .order('service_family', ascending: true)
+            .order('name', ascending: true),
+        client
+            .from('service_profile_targets')
+            .select('service_profile_id, target_family')
+            .or('tenant_id.is.null,tenant_id.eq.$resolvedTenantId'),
+        productId == null || productId.isEmpty
+            ? Future<Map<String, dynamic>?>.value()
+            : client
+                .from('service_product_profile_mappings')
+                .select('service_profile_id')
+                .eq('tenant_id', resolvedTenantId)
+                .eq('product_id', productId)
+                .eq('status', 'active')
+                .maybeSingle(),
+      ).wait;
+      if (!mounted) return;
+      final targetOf = <String, String?>{};
+      for (final row in targets) {
+        targetOf.putIfAbsent('${row['service_profile_id']}',
+            () => row['target_family']?.toString());
       }
-
-      final targetsByProfileId = <String, Map<String, dynamic>>{};
-      for (final raw in rawTargets as List) {
-        final row = Map<String, dynamic>.from(raw as Map);
-        final serviceProfileId = row['service_profile_id']?.toString();
-        if (serviceProfileId == null || serviceProfileId.isEmpty) {
-          continue;
-        }
-
-        targetsByProfileId.putIfAbsent(serviceProfileId, () => row);
-      }
-
-      final profiles = (rawProfiles as List)
-          .map((raw) {
-            final row = Map<String, dynamic>.from(raw as Map);
-            final profileId = row['id']?.toString() ?? '';
-            final targetRow = targetsByProfileId[profileId];
-            return _ServiceWorkflowProfile(
-              id: profileId,
+      setState(() {
+        _serviceProfiles = [
+          for (final row in rows)
+            _ServiceProfile(
+              id: '${row['id']}',
               key: row['key']?.toString() ?? '',
               name: row['name']?.toString() ?? '',
               serviceFamily: row['service_family']?.toString() ?? 'general',
-              description: row['description']?.toString(),
-              customerSummaryTemplate:
-                  row['customer_summary_template']?.toString(),
-              mechanicSummaryTemplate:
-                  row['mechanic_summary_template']?.toString(),
-              targetFamily: targetRow?['target_family']?.toString(),
-              targetPositionMode:
-                  targetRow?['target_position_mode']?.toString(),
-            );
-          })
-          .where((profile) => profile.id.isNotEmpty)
-          .toList(growable: false);
-
-      if (!mounted) return;
-      setState(() {
-        _serviceProfiles = profiles;
-        if (mappedProfileId != null && mappedProfileId.isNotEmpty) {
-          _selectedServiceProfileId = mappedProfileId;
-        } else if (_selectedServiceProfileId != null &&
-            !_serviceProfiles.any(
-              (profile) => profile.id == _selectedServiceProfileId,
-            )) {
-          _selectedServiceProfileId = null;
+              targetFamily: targetOf['${row['id']}'],
+            ),
+        ];
+        // Lo que la persona alcanzó a elegir manda sobre lo que venía en camino.
+        if (!_knowsServiceProfile) {
+          _selectedServiceProfileId =
+              mapping?['service_profile_id']?.toString();
+          _knowsServiceProfile = true;
         }
       });
-
-      _syncPreviewLocationForSelectedServiceProfile();
-      await _loadSelectedServiceWizardProfile();
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error cargando backbone de servicios: $e');
-      }
+      await _loadServiceQuestions();
+    } catch (error) {
+      if (kDebugMode) debugPrint('Preguntas del servicio: $error');
     } finally {
-      if (mounted) {
-        setState(() => _isLoadingServiceProfiles = false);
-      }
+      if (mounted) setState(() => _isLoadingServiceProfiles = false);
     }
   }
 
-  Future<void> _loadSelectedServiceWizardProfile() async {
-    final workflowProfile = _selectedServiceProfile;
-    final profileId = workflowProfile?.id;
-    if (profileId == null || profileId.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _selectedServiceWizardProfile = null;
-          _resetServiceWizardPreviewResult();
-        });
-      }
-      return;
-    }
-
-    final cached = _serviceWizardProfileCache[profileId];
-    if (cached != null) {
-      if (mounted) {
-        setState(() {
-          _selectedServiceWizardProfile = cached;
-          _resetServiceWizardPreviewResult();
-        });
-      }
-      return;
-    }
-
-    if (mounted) {
-      setState(() => _isLoadingSelectedServiceWizardProfile = true);
-    }
-
+  /// Qué pregunta el elegido, con los mismos nombres que después se leen en la
+  /// línea del trabajo.
+  Future<void> _loadServiceQuestions() async {
+    final profile = _selectedServiceProfile;
+    if (profile == null || _serviceQuestions.containsKey(profile.id)) return;
     try {
-      final rawQuestions = await Supabase.instance.client
+      final rows = await Supabase.instance.client
           .from('service_profile_questions')
           .select()
-          .eq('service_profile_id', profileId)
+          .eq('service_profile_id', profile.id)
           .order('sort_order', ascending: true);
-
-      final fullProfile = ServiceWizardService.normalizeProfile(
-        ServiceWizardProfile(
-          id: workflowProfile!.id,
-          name: workflowProfile.name,
-          serviceFamily: workflowProfile.serviceFamily,
-          customerSummaryTemplate: workflowProfile.customerSummaryTemplate,
-          questions: (rawQuestions as List)
-              .map(
-                (raw) => ServiceProfileQuestion.fromJson(
-                  Map<String, dynamic>.from(raw as Map),
-                ),
-              )
-              .toList(growable: false),
-        ),
-      );
-
-      if (fullProfile == null) {
-        return;
-      }
-
-      _serviceWizardProfileCache[profileId] = fullProfile;
-      if (!mounted || _selectedServiceProfileId != profileId) {
-        return;
-      }
-
-      setState(() {
-        _selectedServiceWizardProfile = fullProfile;
-        _resetServiceWizardPreviewResult();
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error cargando perfil completo del wizard: $e');
-      }
-    } finally {
-      if (mounted && _selectedServiceProfileId == profileId) {
-        setState(() => _isLoadingSelectedServiceWizardProfile = false);
-      }
+      final read = ServiceWizardService.normalizeProfile(ServiceWizardProfile(
+        id: profile.id,
+        name: profile.name,
+        serviceFamily: profile.serviceFamily,
+        questions: [
+          for (final row in rows)
+            ServiceProfileQuestion.fromJson(Map<String, dynamic>.from(row)),
+        ],
+      ));
+      if (!mounted || read == null) return;
+      setState(() => _serviceQuestions[profile.id] = {
+            for (final question in read.questions)
+              serviceAnswerName(question.key, question: question.label),
+          }.toList());
+    } catch (error) {
+      if (kDebugMode) debugPrint('Preguntas del servicio: $error');
     }
-  }
-
-  Future<void> _ensureServiceWizardPreviewSeedData() async {
-    if (_selectedServiceProfile != null &&
-        _selectedServiceWizardProfile == null &&
-        !_isLoadingSelectedServiceWizardProfile) {
-      await _loadSelectedServiceWizardProfile();
-    }
-  }
-
-  Future<void> _loadWizardPreviewBikes(String? customerId) async {
-    final tenantId = await TenantService().getTenantId();
-    if (tenantId == null || customerId == null || customerId.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _wizardPreviewBikes = [];
-          _selectedWizardPreviewBikeId = null;
-          _selectedWizardPreviewBikeProfile = null;
-          _resetServiceWizardPreviewResult();
-        });
-      }
-      return;
-    }
-
-    if (mounted) {
-      setState(() => _isLoadingWizardPreviewBikes = true);
-    }
-
-    try {
-      final rawBikes = await Supabase.instance.client
-          .from('bikes')
-          .select()
-          .eq('tenant_id', tenantId)
-          .eq('customer_id', customerId)
-          .eq('is_active', true)
-          .order('created_at', ascending: false);
-
-      final bikes = (rawBikes as List)
-          .map(
-            (raw) => Bike.fromJson(Map<String, dynamic>.from(raw as Map)),
-          )
-          .toList(growable: false);
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _wizardPreviewBikes = bikes;
-        if (_selectedWizardPreviewBikeId != null &&
-            !_wizardPreviewBikes.any(
-              (bike) => bike.id == _selectedWizardPreviewBikeId,
-            )) {
-          _selectedWizardPreviewBikeId = null;
-          _selectedWizardPreviewBikeProfile = null;
-          _resetServiceWizardPreviewResult();
-        }
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error cargando bicicletas para el tester del wizard: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingWizardPreviewBikes = false);
-      }
-    }
-  }
-
-  Future<void> _loadWizardPreviewBikeProfile(String? bikeId) async {
-    if (bikeId == null || bikeId.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _selectedWizardPreviewBikeProfile = null;
-          _resetServiceWizardPreviewResult();
-        });
-      }
-      return;
-    }
-
-    if (mounted) {
-      setState(() => _isLoadingWizardPreviewBikeProfile = true);
-    }
-
-    try {
-      final rawProfile = await Supabase.instance.client
-          .from('bike_profiles')
-          .select()
-          .eq('bike_id', bikeId)
-          .maybeSingle();
-
-      if (!mounted || _selectedWizardPreviewBikeId != bikeId) {
-        return;
-      }
-
-      setState(() {
-        _selectedWizardPreviewBikeProfile = rawProfile == null
-            ? null
-            : BikeProfile.fromJson(Map<String, dynamic>.from(rawProfile));
-        _resetServiceWizardPreviewResult();
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error cargando ficha técnica de la bici del tester: $e');
-      }
-    } finally {
-      if (mounted && _selectedWizardPreviewBikeId == bikeId) {
-        setState(() => _isLoadingWizardPreviewBikeProfile = false);
-      }
-    }
-  }
-
-  void _handleWizardPreviewCustomerChanged(crm.Customer? customer) {
-    setState(() {
-      _selectedWizardPreviewCustomer = customer;
-      _wizardPreviewBikes = [];
-      _selectedWizardPreviewBikeId = null;
-      _selectedWizardPreviewBikeProfile = null;
-      _resetServiceWizardPreviewResult();
-    });
-
-    unawaited(_loadWizardPreviewBikes(_selectedWizardPreviewCustomerId));
-  }
-
-  void _handleWizardPreviewBikeChanged(String? bikeId) {
-    final normalizedId = bikeId?.trim();
-    setState(() {
-      _selectedWizardPreviewBikeId =
-          normalizedId == null || normalizedId.isEmpty ? null : normalizedId;
-      _selectedWizardPreviewBikeProfile = null;
-      _resetServiceWizardPreviewResult();
-    });
-
-    unawaited(_loadWizardPreviewBikeProfile(_selectedWizardPreviewBikeId));
-  }
-
-  void _handleWizardPreviewLocationChanged(BikeMemoryLocation location) {
-    if (_selectedWizardPreviewLocation == location) {
-      return;
-    }
-
-    setState(() {
-      _selectedWizardPreviewLocation = location;
-      _resetServiceWizardPreviewResult();
-    });
-  }
-
-  void _syncPreviewLocationForSelectedServiceProfile() {
-    if (_selectedServiceProfile?.targetPositionMode == 'front_rear') {
-      return;
-    }
-
-    _selectedWizardPreviewLocation = BikeMemoryLocation.none;
-  }
-
-  void _resetServiceWizardPreviewResult() {
-    _lastServiceWizardPreviewResult = null;
   }
 
   Future<void> _syncServiceProfileMapping({
     required String tenantId,
     required String productId,
   }) async {
+    if (_isServiceForm && !_knowsServiceProfile) return;
     final client = Supabase.instance.client;
     final selectedProfileId =
         _isServiceForm ? _selectedServiceProfileId?.trim() : null;
@@ -2352,44 +1995,6 @@ class _ProductFormPageState extends State<ProductFormPage>
     });
   }
 
-  String _resolveServiceTemplate(String? template, {String fallback = ''}) {
-    var text = template?.trim() ?? fallback.trim();
-    if (text.isEmpty) {
-      return '';
-    }
-
-    final targetPositionMode = _selectedServiceProfile?.targetPositionMode;
-    final replacements = <String, String>{
-      'which_wheel':
-          targetPositionMode == 'front_rear' ? 'delantero/trasero' : 'general',
-      'brake_type': 'según sistema',
-      'fluid_type': 'según sistema',
-      'damage_level': 'según diagnóstico',
-      'contamination_level': 'según diagnóstico',
-      'pad_condition': 'según revisión',
-      'symptom': 'según diagnóstico',
-      'replace_seals': 'según revisión',
-    };
-
-    replacements.forEach((key, value) {
-      text = text.replaceAll('{{$key}}', value);
-    });
-    text = text.replaceAll(RegExp(r'{{[^}]+}}'), '');
-    text = text.replaceAll(RegExp(r'\s+'), ' ');
-    text = text.replaceAll(RegExp(r'\s+,\s+'), ', ');
-    text = text.replaceAll(RegExp(r'\s+\.\s*'), '. ');
-    text = text.replaceAll(RegExp(r'\s+·\s+'), ' · ');
-    text = text.replaceAll(RegExp(r'\s+:\s+'), ': ');
-    text = text.replaceAll(RegExp(r'\s+/\s+'), '/');
-    text = text.trim();
-
-    if (text.endsWith(',')) {
-      text = text.substring(0, text.length - 1).trim();
-    }
-
-    return text;
-  }
-
   String _serviceFamilyLabel(String? value) {
     switch (value) {
       case 'brake':
@@ -2401,27 +2006,14 @@ class _ProductFormPageState extends State<ProductFormPage>
       case 'suspension':
         return 'Suspensión';
       case 'cockpit':
-        return 'Cockpit';
+        return 'Dirección';
+      case 'bottom_bracket':
+        return 'Motor';
       case 'general':
       case 'none':
       case null:
       case '':
         return 'General';
-      default:
-        return value.replaceAll('_', ' ');
-    }
-  }
-
-  String _servicePositionModeLabel(String? value) {
-    switch (value) {
-      case 'front_rear':
-        return 'Delantero / trasero';
-      case 'single':
-        return 'Un solo componente';
-      case 'none':
-      case null:
-      case '':
-        return 'Sin posición obligatoria';
       default:
         return value.replaceAll('_', ' ');
     }
@@ -2459,7 +2051,7 @@ class _ProductFormPageState extends State<ProductFormPage>
     return code.padRight(2, 'X');
   }
 
-  String _buildServiceSkuPrefix([_ServiceWorkflowProfile? profile]) {
+  String _buildServiceSkuPrefix([_ServiceProfile? profile]) {
     final currentProfile = profile ?? _selectedServiceProfile;
     if (currentProfile == null) {
       return 'SRV-GEN-GEN';
@@ -2512,7 +2104,8 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted || autoTriggered) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar el código del servicio: $e'),
+          content: Text(
+              'No se pudo generar el código del servicio: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2670,7 +2263,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error seleccionando imagen: $e'),
+          content: Text('Error seleccionando imagen: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2717,7 +2310,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       setState(() => _isUploadingGalleryImage = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error subiendo imagen adicional: $e'),
+          content: Text('Error subiendo imagen adicional: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2750,7 +2343,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error seleccionando imagen web: $e'),
+          content: Text('Error seleccionando imagen web: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2797,7 +2390,8 @@ class _ProductFormPageState extends State<ProductFormPage>
       setState(() => _isUploadingWebsiteGalleryImage = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error subiendo imagen web adicional: $e'),
+          content:
+              Text('Error subiendo imagen web adicional: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2844,7 +2438,8 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted || autoTriggered) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar el SKU de AliExpress: $e'),
+          content:
+              Text('No se pudo generar el SKU de AliExpress: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -2917,6 +2512,16 @@ class _ProductFormPageState extends State<ProductFormPage>
     if (cost <= 0) return 0;
     final netPrice = price / 1.19;
     return ((netPrice - cost) / cost) * 100;
+  }
+
+  /// `45,2 %`. Sin costo no hay margen que decir: la ficha de un servicio decía
+  /// «Margen 0.0%».
+  String? get _marginText {
+    final cost =
+        double.tryParse(_costController.text.replaceAll(',', '.')) ?? 0;
+    return cost > 0 && _marginPercentage.isFinite
+        ? '${_marginPercentage.toStringAsFixed(1).replaceAll('.', ',')} %'
+        : null;
   }
 
   bool get _tracksInventoryInForm =>
@@ -3272,7 +2877,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                             if (product.cost <= 0) ...[
                               const SizedBox(height: 4),
                               Text(
-                                'Este producto no tiene costo valorizado. El ajuste quedará auditado, pero no generará monto contable hasta que exista costo.',
+                                'Este producto no tiene costo valorizado. El ajuste queda registrado, sin monto en la contabilidad hasta que tenga costo.',
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall
@@ -3427,7 +3032,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo registrar el ajuste: $e'),
+          content: Text('No se pudo registrar el ajuste: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -3534,7 +3139,8 @@ class _ProductFormPageState extends State<ProductFormPage>
       setState(() => _conversionStatus = null);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando historial de conversión: $e'),
+          content:
+              Text('Error cargando historial de conversión: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -3565,7 +3171,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Se usará el snapshot guardado en la última conversión para devolver este producto a su estado original.',
+                    'Vuelve a como estaba antes de la última conversión.',
                   ),
                   const SizedBox(height: 12),
                   Container(
@@ -3687,7 +3293,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error restaurando estado original: $e'),
+          content: Text('Error restaurando estado original: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -3702,9 +3308,9 @@ class _ProductFormPageState extends State<ProductFormPage>
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Sin restauracion automatica'),
+        title: const Text('No se puede volver atrás'),
         content: const Text(
-          'Este producto no tiene una conversion registrada con snapshot. Fue creado como consumible de taller o se modifico antes de implementar el flujo reversible, por eso aqui no aparece el boton de restaurar.',
+          'Nació como consumible del taller, o se cambió antes de que el cambio quedara guardado.',
         ),
         actions: [
           TextButton(
@@ -4169,10 +3775,6 @@ class _ProductFormPageState extends State<ProductFormPage>
           _minStockController.text.trim() == '0') {
         _minStockController.text = '1';
       }
-
-      if (value != ProductType.service) {
-        _resetServiceWizardPreviewResult();
-      }
     });
 
     _syncTabControllerForCurrentMode();
@@ -4184,16 +3786,11 @@ class _ProductFormPageState extends State<ProductFormPage>
 
     if (value == ProductType.service) {
       if (_serviceProfiles.isEmpty && !_isLoadingServiceProfiles) {
-        unawaited(_loadServiceBackboneData());
-      }
-      if (_selectedServiceProfile != null &&
-          _descriptionController.text.trim().isEmpty) {
-        _descriptionController.text = _defaultServiceClientDescription;
+        unawaited(_loadServiceProfiles(productId: _existingProduct?.id));
       }
       if (_skuController.text.trim().isEmpty) {
         unawaited(_generateSku(autoTriggered: true));
       }
-      unawaited(_ensureServiceWizardPreviewSeedData());
     }
   }
 
@@ -4206,58 +3803,15 @@ class _ProductFormPageState extends State<ProductFormPage>
     final shouldRefreshSku =
         currentSku.isEmpty || _looksLikeGeneratedServiceSku(currentSku);
 
-    setState(() => _selectedServiceProfileId = nextValue);
-    _syncPreviewLocationForSelectedServiceProfile();
-    _resetServiceWizardPreviewResult();
-
-    if (_descriptionController.text.trim().isEmpty) {
-      _descriptionController.text = _defaultServiceClientDescription;
-    }
-    if (_websiteDescriptionController.text.trim().isEmpty) {
-      _websiteDescriptionController.text = _defaultServiceWebsiteDescription;
-    }
-    if (shouldRefreshSku) {
+    setState(() {
+      _selectedServiceProfileId = nextValue;
+      _knowsServiceProfile = true;
+    });
+    // El código de uno guardado ya está en presupuestos y facturas.
+    if (shouldRefreshSku && _existingProduct == null) {
       unawaited(_generateSku(autoTriggered: true));
     }
-
-    unawaited(_loadSelectedServiceWizardProfile());
-  }
-
-  void _applySuggestedServiceDescription() {
-    final suggestion = _defaultServiceClientDescription;
-    if (suggestion.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _descriptionController.text = suggestion;
-    });
-  }
-
-  void _applySuggestedWebsiteDescription() {
-    final suggestion = _defaultServiceWebsiteDescription;
-    if (suggestion.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _websiteDescriptionController.text = suggestion;
-    });
-  }
-
-  Bike? get _selectedWizardPreviewBike {
-    final selectedId = _selectedWizardPreviewBikeId;
-    if (selectedId == null || selectedId.isEmpty) {
-      return null;
-    }
-
-    for (final bike in _wizardPreviewBikes) {
-      if (bike.id == selectedId) {
-        return bike;
-      }
-    }
-
-    return null;
+    unawaited(_loadServiceQuestions());
   }
 
   String? _normalizeNullableText(String value) {
@@ -4275,669 +3829,6 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (seen.add(key)) terms.add(term);
     }
     return terms.take(20).toList(growable: false);
-  }
-
-  bool _isBrakeServiceFamily(String? family) {
-    return family == 'brake' || family == 'brakes';
-  }
-
-  bool _isDiscBrakeType(String? rawValue) {
-    return rawValue == 'mechanical_disc' || rawValue == 'hydraulic_disc';
-  }
-
-  String _formatBrakeType(String rawValue) {
-    switch (rawValue) {
-      case 'rim':
-        return 'llanta';
-      case 'mechanical_disc':
-        return 'disco mecánico';
-      case 'hydraulic_disc':
-        return 'disco hidráulico';
-      case 'roller_brake':
-        return 'roller brake';
-      case 'drum_brake':
-        return 'tambor';
-      case 'coaster_brake':
-        return 'contrapedal';
-      case 'band_brake':
-        return 'banda';
-      default:
-        return rawValue;
-    }
-  }
-
-  String? _formatRimBrakeFamily(String? rawValue) {
-    switch (rawValue) {
-      case 'v_brake':
-        return 'V-Brake';
-      case 'cantilever':
-        return 'Cantilever';
-      case 'road_caliper_short_reach':
-        return 'caliper ruta corto';
-      case 'road_caliper_long_reach':
-        return 'caliper ruta largo';
-      case 'u_brake':
-        return 'U-Brake';
-      case 'rod_brake':
-        return 'freno de varilla';
-      case 'other':
-        return 'otro sistema de llanta';
-      case 'unknown':
-        return 'familia de llanta no confirmada';
-      default:
-        return rawValue;
-    }
-  }
-
-  String _formatBrakeSystemDetail(
-    String? rawBrakeType,
-    String? rawRimBrakeFamily,
-  ) {
-    if (rawBrakeType == null || rawBrakeType.isEmpty) {
-      return 'desconocido';
-    }
-
-    if (rawBrakeType == 'rim') {
-      final rimBrakeFamily = _formatRimBrakeFamily(rawRimBrakeFamily);
-      if (rimBrakeFamily != null && rimBrakeFamily.isNotEmpty) {
-        return 'de llanta ($rimBrakeFamily)';
-      }
-    }
-
-    return _formatBrakeType(rawBrakeType);
-  }
-
-  String? _firstMatchingWizardOption(
-    ServiceProfileQuestion? question,
-    List<String> candidates,
-  ) {
-    if (question == null) {
-      return null;
-    }
-
-    final options = question.options.map((option) => option.value).toSet();
-    for (final candidate in candidates) {
-      if (options.contains(candidate)) {
-        return candidate;
-      }
-    }
-
-    return null;
-  }
-
-  String? _wizardLocationAnswer(
-    ServiceProfileQuestion? question,
-    BikeMemoryLocation location,
-  ) {
-    switch (location) {
-      case BikeMemoryLocation.front:
-        return _firstMatchingWizardOption(
-          question,
-          const ['front', 'delantero'],
-        );
-      case BikeMemoryLocation.rear:
-        return _firstMatchingWizardOption(
-          question,
-          const ['rear', 'trasero'],
-        );
-      case BikeMemoryLocation.left:
-        return _firstMatchingWizardOption(
-          question,
-          const ['left', 'izquierdo'],
-        );
-      case BikeMemoryLocation.right:
-        return _firstMatchingWizardOption(
-          question,
-          const ['right', 'derecho'],
-        );
-      case BikeMemoryLocation.center:
-        return _firstMatchingWizardOption(
-          question,
-          const ['center', 'centro'],
-        );
-      case BikeMemoryLocation.none:
-        return null;
-    }
-  }
-
-  String? _mappedRimBrakeFamilyWizardAnswer(
-    String? rawRimBrakeFamily,
-    ServiceProfileQuestion? question,
-  ) {
-    if (question == null ||
-        rawRimBrakeFamily == null ||
-        rawRimBrakeFamily.isEmpty) {
-      return null;
-    }
-
-    final hints = switch (rawRimBrakeFamily) {
-      'v_brake' => const ['v-brake', 'v brake', 'vbrake'],
-      'cantilever' => const ['cantilever', 'canti'],
-      'road_caliper_short_reach' => const [
-          'short reach',
-          'caliper corto',
-          'caliper',
-          'ruta'
-        ],
-      'road_caliper_long_reach' => const [
-          'long reach',
-          'caliper largo',
-          'caliper',
-          'ruta'
-        ],
-      'u_brake' => const ['u-brake', 'u brake', 'ubrake'],
-      'rod_brake' => const ['varilla', 'rod brake'],
-      _ => const <String>[],
-    };
-
-    if (hints.isEmpty) {
-      return null;
-    }
-
-    return _firstMatchingWizardOption(question, hints);
-  }
-
-  String? _mappedBrakeTypeWizardAnswer(
-    String? rawBrakeType,
-    String? rawRimBrakeFamily,
-    ServiceProfileQuestion? question,
-  ) {
-    if (question == null || rawBrakeType == null || rawBrakeType.isEmpty) {
-      return null;
-    }
-
-    switch (rawBrakeType) {
-      case 'hydraulic_disc':
-        return _firstMatchingWizardOption(question, const ['hidraulico']);
-      case 'mechanical_disc':
-        return _firstMatchingWizardOption(question, const ['mecanico']);
-      case 'rim':
-        final exactFamily = _mappedRimBrakeFamilyWizardAnswer(
-          rawRimBrakeFamily,
-          question,
-        );
-        if (exactFamily != null) {
-          return exactFamily;
-        }
-        if (rawRimBrakeFamily == null ||
-            rawRimBrakeFamily.isEmpty ||
-            rawRimBrakeFamily == 'unknown') {
-          final genericRim = _firstMatchingWizardOption(
-            question,
-            const ['llanta', 'rim'],
-          );
-          if (genericRim != null) {
-            return genericRim;
-          }
-          return _firstMatchingWizardOption(question, const ['mecanico']);
-        }
-        return null;
-      case 'roller_brake':
-        return _firstMatchingWizardOption(question, const ['roller']);
-      case 'drum_brake':
-        return _firstMatchingWizardOption(question, const ['tambor', 'drum']);
-      case 'coaster_brake':
-        return _firstMatchingWizardOption(
-          question,
-          const ['contrapedal', 'coaster'],
-        );
-      case 'band_brake':
-        return _firstMatchingWizardOption(question, const ['banda', 'band']);
-      default:
-        return null;
-    }
-  }
-
-  String? _mappedMechanicalBrakeTypeWizardAnswer(
-    String? rawBrakeType,
-    String? rawRimBrakeFamily,
-    ServiceProfileQuestion? question,
-  ) {
-    if (question == null || rawBrakeType == null || rawBrakeType.isEmpty) {
-      return null;
-    }
-
-    switch (rawBrakeType) {
-      case 'mechanical_disc':
-        return _firstMatchingWizardOption(
-          question,
-          const ['disco_mec', 'mecanico'],
-        );
-      case 'rim':
-        return _mappedRimBrakeFamilyWizardAnswer(rawRimBrakeFamily, question);
-      default:
-        return null;
-    }
-  }
-
-  bool _needsRimBrakeFamilyConfirmation(
-    String? rawBrakeType,
-    String? rawRimBrakeFamily,
-  ) {
-    return rawBrakeType == 'rim' &&
-        (rawRimBrakeFamily == null ||
-            rawRimBrakeFamily.isEmpty ||
-            rawRimBrakeFamily == 'unknown');
-  }
-
-  String? _mappedRotorSizeWizardAnswer(
-    ServiceProfileQuestion? question,
-    Map<String, dynamic> technicalValues,
-    BikeMemoryLocation location,
-  ) {
-    if (question == null) {
-      return null;
-    }
-
-    final rawValue = switch (location) {
-      BikeMemoryLocation.front => technicalValues['frontRotorSizeMm'],
-      BikeMemoryLocation.rear => technicalValues['rearRotorSizeMm'],
-      _ => null,
-    };
-    if (rawValue == null) {
-      return null;
-    }
-
-    final normalized = rawValue.toString().trim();
-    return _firstMatchingWizardOption(question, [normalized]);
-  }
-
-  List<String>? _mappedDerailleursWizardAnswer(
-    String? drivetrainConfig,
-    ServiceProfileQuestion? question,
-  ) {
-    if (question == null || question.questionType != 'multi_select') {
-      return null;
-    }
-
-    final normalized = drivetrainConfig?.trim().toLowerCase();
-    if (normalized == null || normalized.isEmpty) {
-      return null;
-    }
-
-    final options = question.options.map((option) => option.value).toSet();
-    if (!(options.contains('front') && options.contains('rear'))) {
-      return null;
-    }
-
-    if (normalized.startsWith('2x') || normalized.startsWith('3x')) {
-      return const ['front', 'rear'];
-    }
-
-    return null;
-  }
-
-  String? _buildDrivetrainProfileHint(Map<String, dynamic> technicalValues) {
-    final config = _normalizeNullableText(
-      technicalValues['drivetrainConfig']?.toString() ?? '',
-    );
-    final speeds = _normalizeNullableText(
-      technicalValues['drivetrainSpeeds']?.toString() ?? '',
-    );
-
-    final parts = <String>[];
-    if (config != null) {
-      parts.add(config);
-    }
-    if (speeds != null) {
-      parts.add('${speeds}v');
-    }
-
-    if (parts.isEmpty) {
-      return null;
-    }
-
-    return parts.join(' · ');
-  }
-
-  _ServiceWizardPreviewConfig? _buildServiceWizardPreviewConfig() {
-    final profile = _selectedServiceWizardProfile;
-    if (profile == null) {
-      return null;
-    }
-
-    final bike = _selectedWizardPreviewBike;
-    final technicalValues =
-        _selectedWizardPreviewBikeProfile?.technicalValues ??
-            const <String, dynamic>{};
-    final questionsByKey = {
-      for (final question in profile.questions) question.key: question,
-    };
-    final initialAnswers = ServiceWizardService.normalizeAnswersForProfile(
-      profile,
-      const <String, dynamic>{},
-    );
-    final hiddenQuestionKeys = <String>{};
-    final questionOverrides = <String, ServiceWizardQuestionOverride>{};
-    final diagnosisLinkedQuestionKeys = <String>{};
-    ServiceWizardContextSummary? contextSummary;
-
-    final wheelAnswer = _wizardLocationAnswer(
-      questionsByKey['which_wheel'],
-      _selectedWizardPreviewLocation,
-    );
-    if (wheelAnswer != null) {
-      initialAnswers['which_wheel'] = wheelAnswer;
-    }
-
-    String? helperText;
-    if (_isBrakeServiceFamily(profile.serviceFamily)) {
-      diagnosisLinkedQuestionKeys
-          .addAll(kDiagnosisLinkedBrakeWizardQuestionKeys);
-      if (_selectedWizardPreviewLocation != BikeMemoryLocation.none) {
-        hiddenQuestionKeys.add('which_wheel');
-      }
-
-      final rawBrakeType = technicalValues['brakeType']?.toString();
-      final rawRimBrakeFamily = technicalValues['rimBrakeFamily']?.toString();
-      questionOverrides['symptom'] = ServiceWizardQuestionOverride(
-        label: 'Síntomas observados',
-        helperText:
-            'Usa la misma lista del diagnóstico del freno para que el preview replique la base estructurada del taller.',
-        options: _serviceWizardPreviewBrakeSymptomOptions,
-      );
-
-      final bikeLabel = bike?.displayName ?? 'Sin bici seleccionada';
-      final bikeTypeLabel = bike?.bikeType?.displayName;
-      final targetLabel = switch (_selectedWizardPreviewLocation) {
-        BikeMemoryLocation.front => 'Freno delantero',
-        BikeMemoryLocation.rear => 'Freno trasero',
-        _ => 'Servicio de freno',
-      };
-      final needsRimBrakeFamilyConfirmation =
-          _needsRimBrakeFamilyConfirmation(rawBrakeType, rawRimBrakeFamily);
-      contextSummary = ServiceWizardContextSummary(
-        title: bikeLabel,
-        subtitle: targetLabel,
-        chips: [
-          if (bikeTypeLabel != null && bikeTypeLabel.isNotEmpty)
-            ServiceWizardContextChip(
-              icon: Icons.directions_bike_outlined,
-              label: 'Tipo de bici: $bikeTypeLabel',
-            ),
-          if (rawBrakeType != null && rawBrakeType.isNotEmpty)
-            ServiceWizardContextChip(
-              icon: Icons.tune_outlined,
-              label: needsRimBrakeFamilyConfirmation
-                  ? 'Freno confirmado: llanta · falta familia'
-                  : 'Freno confirmado: ${_formatBrakeSystemDetail(rawBrakeType, rawRimBrakeFamily)}',
-            ),
-        ],
-      );
-
-      if (needsRimBrakeFamilyConfirmation) {
-        final rimFamilyOptions = (questionsByKey['brake_type']?.options ??
-                const <ServiceQuestionOption>[])
-            .where(
-              (option) => kRimBrakeFamilyOptionValues.contains(option.value),
-            )
-            .toList(growable: false);
-        questionOverrides['brake_type'] = ServiceWizardQuestionOverride(
-          label: 'Familia de freno de llanta',
-          helperText:
-              'La plataforma ya viene confirmada desde la ficha de la bici. Aquí solo falta precisar la familia exacta.',
-          lockedSelection: const ServiceWizardLockedSelection(
-            label: 'Tipo de freno (desde la bicicleta)',
-            valueLabel: 'Llanta (rim)',
-          ),
-          options: rimFamilyOptions,
-        );
-      }
-
-      final mappedBrakeType = _mappedBrakeTypeWizardAnswer(
-        rawBrakeType,
-        rawRimBrakeFamily,
-        questionsByKey['brake_type'],
-      );
-      if (mappedBrakeType != null) {
-        initialAnswers['brake_type'] = mappedBrakeType;
-        if (!needsRimBrakeFamilyConfirmation) {
-          hiddenQuestionKeys.add('brake_type');
-        }
-      }
-
-      final mappedMechanicalBrakeType = _mappedMechanicalBrakeTypeWizardAnswer(
-        rawBrakeType,
-        rawRimBrakeFamily,
-        questionsByKey['brake_type_mech'],
-      );
-      if (mappedMechanicalBrakeType != null) {
-        initialAnswers['brake_type_mech'] = mappedMechanicalBrakeType;
-        hiddenQuestionKeys.add('brake_type_mech');
-      }
-
-      if (!_isDiscBrakeType(rawBrakeType)) {
-        initialAnswers.remove('rotor_size');
-        hiddenQuestionKeys.add('rotor_size');
-      } else {
-        final rotorSize = _mappedRotorSizeWizardAnswer(
-          questionsByKey['rotor_size'],
-          technicalValues,
-          _selectedWizardPreviewLocation,
-        );
-        if (rotorSize != null) {
-          initialAnswers['rotor_size'] = rotorSize;
-          hiddenQuestionKeys.add('rotor_size');
-        }
-      }
-
-      if (_selectedWizardPreviewLocation == BikeMemoryLocation.front) {
-        helperText = 'Se actualizará la ficha del freno delantero.';
-      } else if (_selectedWizardPreviewLocation == BikeMemoryLocation.rear) {
-        helperText = 'Se actualizará la ficha del freno trasero.';
-      } else {
-        helperText =
-            'Para dejarlo ligado a una ficha concreta, usa “Aplica a” y marca Del. o Tras.';
-      }
-
-      if (rawBrakeType != null && !_isDiscBrakeType(rawBrakeType)) {
-        if (needsRimBrakeFamilyConfirmation) {
-          helperText =
-              '$helperText La bici ya confirma plataforma llanta. Aquí solo falta precisar la familia exacta, y por eso no se muestran discos.';
-        } else {
-          final brakeDetail = _formatBrakeSystemDetail(
-            rawBrakeType,
-            rawRimBrakeFamily,
-          );
-          helperText =
-              '$helperText La bici ya confirma freno $brakeDetail, así que el wizard no repite tipo ni discos.';
-        }
-      } else if (rawBrakeType != null && rawBrakeType.isNotEmpty) {
-        helperText =
-            '$helperText La bici ya confirma freno ${_formatBrakeType(rawBrakeType)}.';
-      }
-
-      helperText =
-          '$helperText Los campos marcados como “Diagnóstico” comparten la misma base que usa la ficha estructurada del freno.';
-    } else if (profile.serviceFamily == 'drivetrain') {
-      final derailleurs = _mappedDerailleursWizardAnswer(
-        technicalValues['drivetrainConfig']?.toString(),
-        questionsByKey['derailleurs'],
-      );
-      if (derailleurs != null) {
-        initialAnswers['derailleurs'] = derailleurs;
-        hiddenQuestionKeys.add('derailleurs');
-      }
-
-      final drivetrainHint = _buildDrivetrainProfileHint(technicalValues);
-      helperText = drivetrainHint == null
-          ? 'Esta configuración puede actualizar la ficha técnica de transmisión de esta bicicleta.'
-          : 'Esta configuración puede actualizar la ficha técnica de transmisión de esta bicicleta. El perfil upstream ya marca $drivetrainHint.';
-
-      if (bike != null) {
-        contextSummary = ServiceWizardContextSummary(
-          title: bike.displayName,
-          subtitle: 'Transmisión',
-          chips: [
-            if (bike.bikeType != null)
-              ServiceWizardContextChip(
-                icon: Icons.directions_bike_outlined,
-                label: 'Tipo de bici: ${bike.bikeType!.displayName}',
-              ),
-            if (drivetrainHint != null)
-              ServiceWizardContextChip(
-                icon: Icons.settings_input_component_outlined,
-                label: 'Perfil confirmado: $drivetrainHint',
-              ),
-          ],
-        );
-      }
-    }
-
-    return _ServiceWizardPreviewConfig(
-      profile: profile,
-      initialAnswers: initialAnswers,
-      hiddenQuestionKeys: hiddenQuestionKeys,
-      helperText: helperText,
-      contextSummary: contextSummary,
-      questionOverrides: questionOverrides,
-      diagnosisLinkedQuestionKeys: diagnosisLinkedQuestionKeys,
-    );
-  }
-
-  Set<BikeMemoryLocation> _resolvePreviewBrakeDiagnosisTargets(
-    BikeMemoryLocation location,
-    Map<String, dynamic> answers,
-  ) {
-    if (location == BikeMemoryLocation.front) {
-      return {BikeMemoryLocation.front};
-    }
-    if (location == BikeMemoryLocation.rear) {
-      return {BikeMemoryLocation.rear};
-    }
-
-    switch (canonicalBrakeWheelValueFromAnswers(answers)) {
-      case 'front':
-        return {BikeMemoryLocation.front};
-      case 'rear':
-        return {BikeMemoryLocation.rear};
-      case 'both':
-        return {BikeMemoryLocation.front, BikeMemoryLocation.rear};
-      default:
-        return {};
-    }
-  }
-
-  String _resolveDiagnosisDestinationLabel(
-    ServiceWizardProfile profile,
-    Map<String, dynamic> answers,
-  ) {
-    if (_isBrakeServiceFamily(profile.serviceFamily)) {
-      final targets = _resolvePreviewBrakeDiagnosisTargets(
-        _selectedWizardPreviewLocation,
-        answers,
-      );
-      if (targets.isEmpty) {
-        return 'Sin target cerrado todavía. En el trabajo el wizard usará “Aplica a” para decidir si escribe en la ficha del freno delantero, trasero o ambas.';
-      }
-      if (targets.length == 2) {
-        return 'Escribe sobre las fichas de diagnóstico front_brake y rear_brake.';
-      }
-      if (targets.contains(BikeMemoryLocation.front)) {
-        return 'Escribe sobre la ficha de diagnóstico front_brake.';
-      }
-      return 'Escribe sobre la ficha de diagnóstico rear_brake.';
-    }
-
-    if (profile.serviceFamily == 'drivetrain') {
-      return 'Escribe sobre la ficha de diagnóstico drivetrain, elevando estado y anexando nota guiada cuando corresponde.';
-    }
-
-    return 'No hay sincronización estructurada directa definida para este perfil.';
-  }
-
-  Future<void> _openServiceWizardPreviewTester() async {
-    final config = _buildServiceWizardPreviewConfig();
-    if (config == null) {
-      return;
-    }
-
-    final productName = _nameController.text.trim().isEmpty
-        ? _selectedServiceProfile?.name ?? 'Servicio'
-        : _nameController.text.trim();
-
-    final result = await showServiceWizardDialog(
-      context,
-      productName: productName,
-      productIsService: true,
-      profile: config.profile,
-      initialAnswers: config.initialAnswers,
-      contextSummary: config.contextSummary,
-      helperText: config.helperText,
-      hiddenQuestionKeys: config.hiddenQuestionKeys,
-      questionOverrides: config.questionOverrides,
-      diagnosisLinkedQuestionKeys: config.diagnosisLinkedQuestionKeys,
-    );
-
-    if (result == null || !mounted) {
-      return;
-    }
-
-    setState(() {
-      _lastServiceWizardPreviewResult = result;
-    });
-  }
-
-  String _resolveWizardPreviewValueLabel(
-    ServiceProfileQuestion question,
-    dynamic value,
-    _ServiceWizardPreviewConfig config,
-  ) {
-    if (value is bool) {
-      return value ? 'Sí' : 'No';
-    }
-
-    final overrideOptions = config.questionOverrides[question.key]?.options;
-    if (value is List) {
-      return value
-          .map(
-            (raw) => _resolveWizardPreviewSingleValueLabel(
-              question,
-              raw.toString(),
-              overrideOptions,
-            ),
-          )
-          .join(', ');
-    }
-
-    return _resolveWizardPreviewSingleValueLabel(
-      question,
-      value.toString(),
-      overrideOptions,
-    );
-  }
-
-  String _resolveWizardPreviewSingleValueLabel(
-    ServiceProfileQuestion question,
-    String rawValue,
-    List<ServiceQuestionOption>? overrideOptions,
-  ) {
-    if (overrideOptions != null) {
-      for (final option in overrideOptions) {
-        if (option.value == rawValue) {
-          return option.label;
-        }
-      }
-    }
-
-    return ServiceWizardService.resolveLabel(question, rawValue);
-  }
-
-  String _hiddenWizardQuestionReason(String key) {
-    switch (key) {
-      case 'which_wheel':
-        return 'La ubicación ya quedó fijada por el target del servicio.';
-      case 'brake_type':
-        return 'La bici ya confirmó la plataforma o la familia de freno.';
-      case 'brake_type_mech':
-        return 'La ficha técnica ya resolvió la variante mecánica.';
-      case 'rotor_size':
-        return 'No aplica para esta bici o ya viene resuelto desde el perfil upstream.';
-      case 'derailleurs':
-        return 'La configuración de transmisión ya se dedujo desde drivetrainConfig.';
-      default:
-        return 'La respuesta ya llega predefinida desde el backbone.';
-    }
   }
 
   void _handlePurchaseTreatmentChanged(PurchaseTreatment value) {
@@ -5588,7 +4479,7 @@ class _ProductFormPageState extends State<ProductFormPage>
           whatsappSyncResult =
               await WhatsAppCatalogSyncService().syncProduct(savedProduct.id!);
         } catch (error, stackTrace) {
-          whatsappSyncError = error.toString().replaceFirst('Exception: ', '');
+          whatsappSyncError = errorSentence(error);
           ErrorReportingService.report(
             'Error sincronizando catálogo WhatsApp: $error',
             stackTrace,
@@ -5667,7 +4558,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         SnackBar(
           content: Text(e is PostgrestException
               ? (productSpecServerIssues(e.details).isEmpty
-                  ? e.message
+                  ? errorSentence(e)
                   : productSpecServerIssues(e.details)
                       .map((issue) => productSpecIssueMessage(
                           issue, _specTemplate, _specValues,
@@ -5882,14 +4773,41 @@ class _ProductFormPageState extends State<ProductFormPage>
     return ErpFrame(child: content);
   }
 
+  Widget _buildMarginChip(ThemeData theme) {
+    final margin = _marginText;
+    if (margin == null) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.percent, size: 16, color: theme.colorScheme.primary),
+          const SizedBox(width: 6),
+          Text(
+            'Margen $margin',
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHeader(ThemeData theme) {
     final openedForWebsite =
         widget.initialSection == ProductFormSection.website;
+    final kind = _isServiceForm ? 'servicio' : 'producto';
     final title = _existingProduct != null
         ? openedForWebsite
-            ? 'Editar página web del producto'
-            : 'Editar producto'
-        : 'Nuevo producto';
+            ? 'Editar página web del $kind'
+            : 'Editar $kind'
+        : 'Nuevo $kind';
     // Qué producto es; lo que hace la pantalla ya lo dice su título.
     final description =
         (_existingProduct?.name ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -5924,9 +4842,9 @@ class _ProductFormPageState extends State<ProductFormPage>
                     onPressed: _isSaving ? null : _confirmDeleteProduct,
                     icon: const Icon(
                       Icons.delete_outline,
-                      semanticLabel: 'Eliminar producto',
+                      semanticLabel: 'Eliminar',
                     ),
-                    tooltip: 'Eliminar producto',
+                    tooltip: 'Eliminar $kind',
                     color: theme.colorScheme.error,
                   ),
               ],
@@ -5944,28 +4862,9 @@ class _ProductFormPageState extends State<ProductFormPage>
             Row(
               children: [
                 Expanded(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.percent,
-                            size: 16, color: theme.colorScheme.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Margen ${_marginPercentage.toStringAsFixed(1)}%',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildMarginChip(theme),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -6017,26 +4916,7 @@ class _ProductFormPageState extends State<ProductFormPage>
             ),
           ),
           const SizedBox(width: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.percent, size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 6),
-                Text(
-                  'Margen ${_marginPercentage.toStringAsFixed(1)}%',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildMarginChip(theme),
           const SizedBox(width: 16),
           // Delete button - only for existing products
           if (_existingProduct != null) ...[
@@ -6044,9 +4924,9 @@ class _ProductFormPageState extends State<ProductFormPage>
               onPressed: _isSaving ? null : _confirmDeleteProduct,
               icon: const Icon(
                 Icons.delete_outline,
-                semanticLabel: 'Eliminar producto',
+                semanticLabel: 'Eliminar',
               ),
-              tooltip: 'Eliminar producto',
+              tooltip: 'Eliminar $kind',
               color: theme.colorScheme.error,
             ),
             const SizedBox(width: 8),
@@ -6087,18 +4967,8 @@ class _ProductFormPageState extends State<ProductFormPage>
                   icon: Icon(Icons.language),
                   text: 'Tienda Online',
                 ),
-                Tab(
-                  icon: Icon(
-                    _isServiceForm ? Icons.alt_route_outlined : Icons.tune,
-                  ),
-                  text:
-                      _isServiceForm ? 'Workflow de Servicio' : 'Ficha Técnica',
-                ),
-                if (_isServiceForm)
-                  const Tab(
-                    icon: Icon(Icons.playlist_add_check_circle_outlined),
-                    text: 'Wizard y Diagnóstico',
-                  ),
+                if (!_isServiceForm)
+                  const Tab(icon: Icon(Icons.tune), text: 'Ficha Técnica'),
               ],
             ),
           );
@@ -6128,18 +4998,8 @@ class _ProductFormPageState extends State<ProductFormPage>
                 case 1:
                   tabView = _buildWebsiteTab(theme, key: const ValueKey(1));
                 case 2:
-                  tabView = _isServiceForm
-                      ? _buildServiceWorkflowTab(
-                          theme,
-                          key: const ValueKey(2),
-                        )
-                      : _buildSpecTab(theme,
-                          key: const ValueKey(2), inlineGuide: !isWide);
-                case 3:
-                  tabView = _buildServiceWizardPreviewTab(
-                    theme,
-                    key: const ValueKey(3),
-                  );
+                  tabView = _buildSpecTab(theme,
+                      key: const ValueKey(2), inlineGuide: !isWide);
                 default:
                   tabView = const SizedBox.shrink(key: ValueKey(-1));
               }
@@ -6227,15 +5087,6 @@ class _ProductFormPageState extends State<ProductFormPage>
             ]);
           },
         ),
-        if (_isServiceForm) ...[
-          _buildSectionCard(
-            theme,
-            icon: Icons.alt_route_outlined,
-            title: 'Backbone del servicio',
-            children: _buildServiceBackboneFields(theme, compact: true),
-          ),
-          const SizedBox(height: 16),
-        ],
         _buildSectionCard(
           theme,
           icon: Icons.image_outlined,
@@ -6309,35 +5160,23 @@ class _ProductFormPageState extends State<ProductFormPage>
         _buildSectionCard(
           theme,
           icon: Icons.description_outlined,
-          title:
-              _isServiceForm ? 'Identidad del servicio' : 'Información básica',
+          title: _isServiceForm ? 'Servicio' : 'Información básica',
           children: _buildBasicInfoFields(theme),
         ),
         const SizedBox(height: 16),
         _buildSectionCard(
           theme,
           icon: Icons.attach_money_outlined,
-          title: _isServiceForm ? 'Tarifa y margen' : 'Precios y márgenes',
+          title: _isServiceForm ? 'Precio' : 'Precios y márgenes',
           children: _buildPricingFields(theme),
         ),
         const SizedBox(height: 16),
         _buildSectionCard(
           theme,
           icon: Icons.text_snippet_outlined,
-          title: _isServiceForm
-              ? 'Descripción facturable del servicio'
-              : 'Descripción del producto',
+          title: _isServiceForm ? 'Qué incluye' : 'Descripción del producto',
           children: _buildDescriptionFields(theme),
         ),
-        if (_isServiceForm) ...[
-          const SizedBox(height: 16),
-          _buildSectionCard(
-            theme,
-            icon: Icons.account_tree_outlined,
-            title: 'Resumen estructurado',
-            children: _buildServiceSummaryFields(theme),
-          ),
-        ],
         // Las otras tallas y colores de lo mismo, en una sola ficha de la
         // tienda (20261120230000). Un producto nuevo se agrupa al guardarlo.
         if (!_isServiceForm && !_isChildProduct) ...[
@@ -6361,1445 +5200,6 @@ class _ProductFormPageState extends State<ProductFormPage>
         ],
       ],
     );
-  }
-
-  Widget _buildServiceWorkflowTab(ThemeData theme, {Key? key}) {
-    return SingleChildScrollView(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionCard(
-            theme,
-            icon: Icons.alt_route_outlined,
-            title: 'Mapa del backbone',
-            children: _buildServiceBackboneFields(theme),
-          ),
-          const SizedBox(height: 16),
-          _buildSectionCard(
-            theme,
-            icon: Icons.summarize_outlined,
-            title: 'Resumen cliente e interno',
-            children: _buildServiceSummaryFields(theme),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildServiceBackboneFields(
-    ThemeData theme, {
-    bool compact = false,
-  }) {
-    if (_isLoadingServiceProfiles && _serviceProfiles.isEmpty) {
-      return const [LinearProgressIndicator(minHeight: 2)];
-    }
-
-    final profile = _selectedServiceProfile;
-    if (profile == null) {
-      return [
-        Text(
-          compact
-              ? 'Selecciona un perfil estructurado para que este servicio deje de comportarse como un producto genérico.'
-              : 'Selecciona un perfil estructurado en Detalles Generales. Eso conecta el servicio con el wizard, el targeting técnico y los resúmenes que reutiliza el taller.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
-      ];
-    }
-
-    return [
-      Text(
-        compact
-            ? 'Este servicio ya está vinculado al backbone operativo del taller.'
-            : 'El servicio se comportará como una operación estructurada: perfil, target técnico y downstream del taller quedan alineados desde este formulario.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-      const SizedBox(height: 12),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.sell_outlined,
-        title: 'Servicio facturable',
-        body: _nameController.text.trim().isEmpty
-            ? 'Usa un nombre corto y cobrable.'
-            : '${_nameController.text.trim()} · ${_skuController.text.trim().isEmpty ? 'Sin código' : _skuController.text.trim()}',
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.hub_outlined,
-        title: 'Perfil estructurado',
-        body: '${profile.name} (${profile.key})',
-        chips: [
-          _serviceFamilyLabel(profile.serviceFamily),
-          if ((profile.targetFamily ?? '').isNotEmpty)
-            'Target: ${_serviceFamilyLabel(profile.targetFamily)}',
-        ],
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.filter_alt_outlined,
-        title: 'Target técnico',
-        body:
-            '${_serviceFamilyLabel(profile.targetFamily ?? profile.serviceFamily)} · ${_servicePositionModeLabel(profile.targetPositionMode)}',
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.construction_outlined,
-        title: 'Downstream del taller',
-        body:
-            'Wizard guiado, diagnosis reutilizable, mechanic_job_items y resumen de factura.',
-      ),
-    ];
-  }
-
-  List<Widget> _buildServiceSummaryFields(ThemeData theme) {
-    final clientSummary = _defaultServiceClientDescription;
-    final mechanicSummary = _defaultServiceMechanicSummary;
-
-    return [
-      Text(
-        'El resumen cliente debe ser corto y cobrable. El resumen interno puede retener más semántica técnica para el wizard y el equipo del taller.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-      const SizedBox(height: 12),
-      _buildServiceSummaryPreview(
-        theme,
-        label: 'Resumen sugerido para cliente / factura',
-        value: clientSummary.isEmpty ? 'Aún no hay sugerencia.' : clientSummary,
-      ),
-      const SizedBox(height: 10),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed:
-              clientSummary.isEmpty ? null : _applySuggestedServiceDescription,
-          icon: const Icon(Icons.assignment_outlined),
-          label: const Text('Usar resumen cliente'),
-        ),
-      ),
-      const SizedBox(height: 16),
-      _buildServiceSummaryPreview(
-        theme,
-        label: 'Resumen interno / operativo',
-        value: mechanicSummary.isEmpty
-            ? 'Aún no hay sugerencia.'
-            : mechanicSummary,
-      ),
-      const SizedBox(height: 10),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: _defaultServiceWebsiteDescription.isEmpty
-              ? null
-              : _applySuggestedWebsiteDescription,
-          icon: const Icon(Icons.language_outlined),
-          label: const Text('Usar texto base en web'),
-        ),
-      ),
-    ];
-  }
-
-  Widget _buildServiceFlowArrow(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          Icon(
-            Icons.south,
-            size: 18,
-            color: theme.colorScheme.primary,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceFlowNode(
-    ThemeData theme, {
-    required IconData icon,
-    required String title,
-    required String body,
-    List<String> chips = const [],
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
-          ),
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: chips
-                  .map(
-                    (chip) => Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(chip),
-                    ),
-                  )
-                  .toList(growable: false),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceSummaryPreview(
-    ThemeData theme, {
-    required String label,
-    required String value,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildServiceWizardPreviewTab(ThemeData theme, {Key? key}) {
-    final previewConfig = _buildServiceWizardPreviewConfig();
-    final profile = _selectedServiceWizardProfile;
-    final previewAnswers = _lastServiceWizardPreviewResult?.answers ??
-        previewConfig?.initialAnswers ??
-        const <String, dynamic>{};
-
-    return SingleChildScrollView(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionCard(
-            theme,
-            icon: Icons.play_arrow_outlined,
-            title: 'Tester del wizard',
-            children: _buildServiceWizardTesterFields(theme),
-          ),
-          const SizedBox(height: 16),
-          _buildSectionCard(
-            theme,
-            icon: Icons.view_quilt_outlined,
-            title: 'Comportamiento esperado',
-            children: _buildServiceWizardBehaviorFields(
-              theme,
-              previewConfig: previewConfig,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildSectionCard(
-            theme,
-            icon: Icons.account_tree_outlined,
-            title: 'Semántica del backbone',
-            children: _buildServiceBackboneSemanticsFields(
-              theme,
-              profile: profile,
-              previewConfig: previewConfig,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildSectionCard(
-            theme,
-            icon: Icons.sync_alt_outlined,
-            title: 'Vinculación con diagnóstico',
-            children: _buildServiceDiagnosisLinkFields(
-              theme,
-              profile: profile,
-              previewConfig: previewConfig,
-              previewAnswers: previewAnswers,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildServiceWizardTesterFields(ThemeData theme) {
-    final selectedBike = _selectedWizardPreviewBike;
-    final selectedProfile = _selectedServiceProfile;
-
-    return [
-      Text(
-        'Este tester no guarda nada. Simula cómo abrirá el wizard dentro de un trabajo usando el perfil estructurado del servicio y, si eliges una bici, la verdad upstream de esa bicicleta.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-      const SizedBox(height: 16),
-      if (_isLoadingWizardPreviewBikes ||
-          _isLoadingWizardPreviewBikeProfile ||
-          _isLoadingSelectedServiceWizardProfile)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: LinearProgressIndicator(minHeight: 2),
-        ),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          SizedBox(
-            width: 280,
-            child: CustomerPickerField(
-              label: 'Cliente para la simulación',
-              helper: 'Opcional. Filtra las bicicletas del tester.',
-              value: _selectedWizardPreviewCustomer?.name,
-              activeOnly: true,
-              onChanged: _handleWizardPreviewCustomerChanged,
-            ),
-          ),
-          SizedBox(
-            width: 320,
-            child: DropdownButtonFormField<String>(
-              initialValue: _selectedWizardPreviewBikeId,
-              decoration: InputDecoration(
-                labelText: 'Bicicleta del cliente',
-                helperText: _selectedWizardPreviewCustomerId == null
-                    ? 'Selecciona un cliente para cargar sus bicicletas.'
-                    : 'Sin bici = wizard genérico; con bici = preview adaptado.',
-              ),
-              items: _wizardPreviewBikes
-                  .map(
-                    (bike) => DropdownMenuItem<String>(
-                      value: bike.id,
-                      child: Text(
-                          BikeProfileSummaryBuilder.buildIdentityLine(bike)),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: _selectedWizardPreviewCustomerId == null
-                  ? null
-                  : _handleWizardPreviewBikeChanged,
-            ),
-          ),
-          if (selectedProfile?.targetPositionMode == 'front_rear')
-            SizedBox(
-              width: 320,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Target técnico para el preview',
-                  helperText:
-                      'Simula si el ítem ya viene fijado en delantero o trasero.',
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Lo decide el wizard'),
-                      selected: _selectedWizardPreviewLocation ==
-                          BikeMemoryLocation.none,
-                      onSelected: (_) => _handleWizardPreviewLocationChanged(
-                        BikeMemoryLocation.none,
-                      ),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Delantero'),
-                      selected: _selectedWizardPreviewLocation ==
-                          BikeMemoryLocation.front,
-                      onSelected: (_) => _handleWizardPreviewLocationChanged(
-                        BikeMemoryLocation.front,
-                      ),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Trasero'),
-                      selected: _selectedWizardPreviewLocation ==
-                          BikeMemoryLocation.rear,
-                      onSelected: (_) => _handleWizardPreviewLocationChanged(
-                        BikeMemoryLocation.rear,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: [
-          FilledButton.icon(
-            onPressed: _selectedServiceWizardProfile == null ||
-                    _isLoadingSelectedServiceWizardProfile
-                ? null
-                : _openServiceWizardPreviewTester,
-            icon: const Icon(Icons.play_arrow_outlined),
-            label: Text(
-              selectedBike == null
-                  ? 'Probar wizard genérico'
-                  : 'Probar con esta bici',
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: _selectedWizardPreviewCustomerId == null &&
-                    _selectedWizardPreviewBikeId == null
-                ? null
-                : () {
-                    setState(() {
-                      _selectedWizardPreviewCustomer = null;
-                      _selectedWizardPreviewBikeId = null;
-                      _wizardPreviewBikes = [];
-                      _selectedWizardPreviewBikeProfile = null;
-                      _selectedWizardPreviewLocation = BikeMemoryLocation.none;
-                      _resetServiceWizardPreviewResult();
-                    });
-                  },
-            icon: const Icon(Icons.layers_clear_outlined),
-            label: const Text('Limpiar contexto de bici'),
-          ),
-        ],
-      ),
-      if (_selectedWizardPreviewCustomerId != null &&
-          !_isLoadingWizardPreviewBikes &&
-          _wizardPreviewBikes.isEmpty) ...[
-        const SizedBox(height: 12),
-        Text(
-          'Este cliente no tiene bicicletas activas para usar en la simulación.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-      if (selectedBike != null) ...[
-        const SizedBox(height: 16),
-        _buildWizardPreviewBikeSummary(theme, selectedBike),
-      ],
-      if (_lastServiceWizardPreviewResult != null) ...[
-        const SizedBox(height: 16),
-        _buildServiceSummaryPreview(
-          theme,
-          label: 'Último resultado probado en el tester',
-          value: _lastServiceWizardPreviewResult!.summary.trim().isEmpty
-              ? 'El wizard se cerró sin respuestas visibles.'
-              : _lastServiceWizardPreviewResult!.summary,
-        ),
-      ],
-    ];
-  }
-
-  Widget _buildWizardPreviewBikeSummary(ThemeData theme, Bike bike) {
-    final technicalValues =
-        _selectedWizardPreviewBikeProfile?.technicalValues ??
-            const <String, dynamic>{};
-    final technicalHighlights =
-        BikeProfileSummaryBuilder.buildTechnicalHighlights(
-      bike: bike,
-      technicalValues: technicalValues,
-    );
-    final warnings = BikeProfileSummaryBuilder.buildWarnings(
-      bike: bike,
-      technicalValues: technicalValues,
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Contexto upstream de la bici seleccionada',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            BikeProfileSummaryBuilder.buildIdentityLine(bike),
-            style: theme.textTheme.bodyMedium,
-          ),
-          if (_selectedWizardPreviewCustomer != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Cliente: ${_selectedWizardPreviewCustomer!.name}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (technicalHighlights.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: technicalHighlights
-                  .map(
-                    (line) => Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(line),
-                    ),
-                  )
-                  .toList(growable: false),
-            ),
-          ],
-          if (warnings.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ...warnings.map(
-              (warning) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.warning_amber_outlined,
-                      size: 16,
-                      color: theme.colorScheme.tertiary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        warning,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildServiceWizardBehaviorFields(
-    ThemeData theme, {
-    required _ServiceWizardPreviewConfig? previewConfig,
-  }) {
-    if (_selectedServiceProfile == null) {
-      return [
-        Text(
-          'Primero asigna un perfil estructurado al servicio. Sin eso no existe wizard real que mostrar.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ];
-    }
-
-    if (_isLoadingSelectedServiceWizardProfile && previewConfig == null) {
-      return const [LinearProgressIndicator(minHeight: 2)];
-    }
-
-    if (previewConfig == null) {
-      return [
-        Text(
-          'No se pudieron cargar las preguntas del wizard para este perfil.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
-        ),
-      ];
-    }
-
-    final visibleQuestions = previewConfig.profile.questions
-        .where(
-          (question) =>
-              !question.isAdvanced &&
-              !previewConfig.hiddenQuestionKeys.contains(question.key),
-        )
-        .toList(growable: false);
-    final hiddenQuestions = previewConfig.profile.questions
-        .where((question) =>
-            previewConfig.hiddenQuestionKeys.contains(question.key))
-        .toList(growable: false);
-
-    return [
-      Text(
-        'La vista usa el mismo perfil del taller y aplica la misma lógica upstream que luego consumirá el trabajo: contexto de bici, preguntas ocultas, bloqueos y prefills.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-      if (previewConfig.contextSummary != null) ...[
-        const SizedBox(height: 16),
-        _buildWizardContextSummaryCard(theme, previewConfig.contextSummary!),
-      ],
-      if (previewConfig.helperText != null &&
-          previewConfig.helperText!.trim().isNotEmpty) ...[
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text(
-            previewConfig.helperText!,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-          ),
-        ),
-      ],
-      const SizedBox(height: 16),
-      Text(
-        'Preguntas visibles en el wizard',
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      const SizedBox(height: 10),
-      if (visibleQuestions.isEmpty)
-        Text(
-          'Con la configuración actual no quedan preguntas visibles. Todo llega resuelto por la ficha técnica o por el target del servicio.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        )
-      else
-        ...visibleQuestions.map(
-          (question) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _buildWizardPreviewQuestionCard(
-              theme,
-              question: question,
-              previewConfig: previewConfig,
-            ),
-          ),
-        ),
-      if (hiddenQuestions.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text(
-          'Preguntas ocultas por contexto upstream',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        ...hiddenQuestions.map(
-          (question) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.visibility_off_outlined,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${question.label}: ${_hiddenWizardQuestionReason(question.key)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    ];
-  }
-
-  Widget _buildWizardContextSummaryCard(
-    ThemeData theme,
-    ServiceWizardContextSummary contextSummary,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            contextSummary.title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (contextSummary.subtitle != null &&
-              contextSummary.subtitle!.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              contextSummary.subtitle!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (contextSummary.chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: contextSummary.chips
-                  .map(
-                    (chip) => Chip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: Icon(chip.icon, size: 16),
-                      label: Text(chip.label),
-                    ),
-                  )
-                  .toList(growable: false),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWizardPreviewQuestionCard(
-    ThemeData theme, {
-    required ServiceProfileQuestion question,
-    required _ServiceWizardPreviewConfig previewConfig,
-  }) {
-    final semantics = _serviceWizardQuestionSemantics(
-      previewConfig.profile,
-      question,
-    );
-    final override = previewConfig.questionOverrides[question.key];
-    final prefillValue = previewConfig.initialAnswers[question.key];
-    final prefillLabel = prefillValue == null
-        ? null
-        : _resolveWizardPreviewValueLabel(
-            question, prefillValue, previewConfig);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  override?.label ?? question.label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                _wizardQuestionTypeLabel(question.questionType),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (question.isRequired)
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text('Obligatoria'),
-                ),
-              Chip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  _serviceWizardBackboneBucketIcon(semantics.bucket),
-                  size: 16,
-                ),
-                label:
-                    Text(_serviceWizardBackboneBucketLabel(semantics.bucket)),
-              ),
-              if (previewConfig.diagnosisLinkedQuestionKeys
-                  .contains(question.key))
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.sync_alt_outlined, size: 16),
-                  label: Text('Diagnóstico'),
-                ),
-              if (prefillLabel != null && prefillLabel.isNotEmpty)
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
-                  label: Text('Prefill: $prefillLabel'),
-                ),
-              if (override?.lockedSelection != null)
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.lock_outline, size: 16),
-                  label: Text(
-                    '${override!.lockedSelection!.label}: ${override.lockedSelection!.valueLabel}',
-                  ),
-                ),
-            ],
-          ),
-          if (override?.helperText != null &&
-              override!.helperText!.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              override.helperText!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 10),
-            Text(
-              semantics.detail,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  String _wizardQuestionTypeLabel(String value) {
-    switch (value) {
-      case 'single_select':
-        return 'Selección única';
-      case 'multi_select':
-        return 'Selección múltiple';
-      case 'boolean':
-        return 'Sí / No';
-      case 'number':
-        return 'Número';
-      default:
-        return 'Texto';
-    }
-  }
-
-  List<Widget> _buildServiceBackboneSemanticsFields(
-    ThemeData theme, {
-    required ServiceWizardProfile? profile,
-    required _ServiceWizardPreviewConfig? previewConfig,
-  }) {
-    if (profile == null || previewConfig == null) {
-      return [
-        Text(
-          'Selecciona un perfil estructurado para clasificar cada campo entre verdad upstream, diagnóstico y ejecución.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ];
-    }
-
-    final questions = profile.questions
-        .where((question) => !question.isAdvanced)
-        .toList(growable: false);
-    final grouped =
-        <_ServiceWizardBackboneBucket, List<ServiceProfileQuestion>>{
-      for (final bucket in _ServiceWizardBackboneBucket.values)
-        bucket: <ServiceProfileQuestion>[],
-    };
-
-    for (final question in questions) {
-      final semantics = _serviceWizardQuestionSemantics(profile, question);
-      grouped[semantics.bucket]!.add(question);
-    }
-
-    final visibleUpstreamQuestions =
-        grouped[_ServiceWizardBackboneBucket.upstreamTruth]!
-            .where(
-              (question) =>
-                  !previewConfig.hiddenQuestionKeys.contains(question.key),
-            )
-            .toList(growable: false);
-
-    final widgets = <Widget>[
-      Text(
-        'Aquí se separa qué pertenece a la ficha técnica upstream de la bici, qué es verdad diagnóstica de la visita y qué solo vive como target o detalle operativo del servicio.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-    ];
-
-    if (visibleUpstreamQuestions.isNotEmpty) {
-      widgets.addAll([
-        const SizedBox(height: 14),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.errorContainer.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Deriva detectada en este perfil',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onErrorContainer,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Estos campos siguen entrando por el wizard aunque arquitectónicamente pertenecen al backbone upstream. Deberían llegar desde bike profile / compatibilidad y el wizard solo debería consumirlos o confirmarlos.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onErrorContainer,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: visibleUpstreamQuestions
-                    .map(
-                      (question) => Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar:
-                            const Icon(Icons.warning_amber_outlined, size: 16),
-                        label: Text(question.label),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-            ],
-          ),
-        ),
-      ]);
-    }
-
-    for (final bucket in _ServiceWizardBackboneBucket.values) {
-      final bucketQuestions = grouped[bucket]!;
-      if (bucketQuestions.isEmpty) {
-        continue;
-      }
-
-      widgets.addAll([
-        const SizedBox(height: 16),
-        Text(
-          _serviceWizardBackboneBucketTitle(bucket),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        ...bucketQuestions.map(
-          (question) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _buildServiceBackboneQuestionRow(
-              theme,
-              profile: profile,
-              question: question,
-              previewConfig: previewConfig,
-            ),
-          ),
-        ),
-      ]);
-    }
-
-    return widgets;
-  }
-
-  Widget _buildServiceBackboneQuestionRow(
-    ThemeData theme, {
-    required ServiceWizardProfile profile,
-    required ServiceProfileQuestion question,
-    required _ServiceWizardPreviewConfig previewConfig,
-  }) {
-    final semantics = _serviceWizardQuestionSemantics(profile, question);
-    final isHidden = previewConfig.hiddenQuestionKeys.contains(question.key);
-    final hasPrefill = previewConfig.initialAnswers.containsKey(question.key);
-    final override = previewConfig.questionOverrides[question.key];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: 0.18),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  question.label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                question.key,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Chip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  _serviceWizardBackboneBucketIcon(semantics.bucket),
-                  size: 16,
-                ),
-                label:
-                    Text(_serviceWizardBackboneBucketLabel(semantics.bucket)),
-              ),
-              if (isHidden)
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.visibility_off_outlined, size: 16),
-                  label: Text('Oculta por upstream'),
-                )
-              else if (hasPrefill)
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.auto_awesome_outlined, size: 16),
-                  label: Text('Prefill activo'),
-                ),
-              if (override?.lockedSelection != null)
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.lock_outline, size: 16),
-                  label: Text('Selección bloqueada'),
-                ),
-              if (previewConfig.diagnosisLinkedQuestionKeys
-                  .contains(question.key))
-                const Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(Icons.sync_alt_outlined, size: 16),
-                  label: Text('Sync diagnóstico'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            semantics.detail,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-          ),
-        ],
-      ),
-    );
-  }
-
-  _ServiceWizardQuestionSemantics _serviceWizardQuestionSemantics(
-    ServiceWizardProfile profile,
-    ServiceProfileQuestion question,
-  ) {
-    final key = question.key;
-
-    if (key == 'which_wheel') {
-      return const _ServiceWizardQuestionSemantics(
-        bucket: _ServiceWizardBackboneBucket.targetExecution,
-        summary: 'Target técnico del ítem',
-        detail:
-            'No es verdad de la bici. Es metadata de target del servicio y debe salir del “Aplica a” o del contexto del item, no de la ficha técnica.',
-      );
-    }
-
-    if (_isBrakeServiceFamily(profile.serviceFamily)) {
-      if (kDiagnosisLinkedBrakeWizardQuestionKeys.contains(key)) {
-        return const _ServiceWizardQuestionSemantics(
-          bucket: _ServiceWizardBackboneBucket.diagnosisTruth,
-          summary: 'Verdad diagnóstica de la visita',
-          detail:
-              'Es un hallazgo del estado actual del freno. Debe sincronizar con diagnosis_sheet_data y no vivir solo como resumen del wizard.',
-        );
-      }
-
-      switch (key) {
-        case 'brake_type':
-        case 'brake_type_mech':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.upstreamTruth,
-            summary: 'Spec durable del sistema de freno',
-            detail:
-                'La plataforma o familia del freno pertenece a la verdad upstream de la bici. El wizard solo debería consumirla o confirmar el faltante, no convertirse en su primer almacenamiento.',
-          );
-        case 'rotor_size':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.upstreamTruth,
-            summary: 'Compatibilidad baseline del freno/rueda',
-            detail:
-                'El diámetro del disco es una spec durable del target técnico. Cuando la bici y la rueda ya están resueltas, este valor debería venir del perfil/catálogo y no entrar como dato nuevo en cada servicio.',
-          );
-        case 'fluid_type':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.upstreamTruth,
-            summary: 'Spec durable del sistema hidráulico',
-            detail:
-                'El tipo de fluido no debería quedar atrapado en un solo purgado o sangrado. Si pasa a ser importante operativamente, debe crecer como verdad upstream del freno hidráulico y reutilizarse en compatibilidad y servicios.',
-          );
-        case 'piston_count':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.upstreamTruth,
-            summary: 'Spec durable del caliper',
-            detail:
-                'La cantidad de pistones describe la plataforma del caliper, no un hallazgo puntual de la visita. Si se vuelve relevante para productos/servicios, debe vivir en la capa upstream.',
-          );
-        case 'include_pads':
-        case 'replace_pads':
-        case 'replace_parts':
-        case 'replace_seals':
-        case 'fluid_check':
-        case 'include_housing':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.targetExecution,
-            summary: 'Detalle operativo del servicio',
-            detail:
-                'Esto pertenece a cómo se ejecuta o cotiza el trabajo actual. Puede quedarse en el item del servicio o en la nota guiada, pero no debe promoverse a ficha técnica permanente de la bici.',
-          );
-      }
-    }
-
-    if (profile.serviceFamily == 'drivetrain') {
-      switch (key) {
-        case 'derailleurs':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.upstreamTruth,
-            summary: 'Layout durable de transmisión',
-            detail:
-                'Qué desviadores existen se deriva del drivetrainConfig y de la arquitectura upstream de la transmisión. El wizard no debería ser la primera fuente de esa verdad.',
-          );
-        case 'chain_wear':
-        case 'cable_condition':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.diagnosisTruth,
-            summary: 'Hallazgo de la visita',
-            detail:
-                'Es estado actual de la transmisión y debe reflejarse en la ficha diagnóstica compartida, no quedarse solo como texto operativo del servicio.',
-          );
-        case 'lube_type':
-        case 'derailleur_check':
-        case 'include_housing':
-          return const _ServiceWizardQuestionSemantics(
-            bucket: _ServiceWizardBackboneBucket.targetExecution,
-            summary: 'Detalle operativo del servicio',
-            detail:
-                'Define cómo se hará el trabajo o qué se incluye en la intervención actual. No es verdad durable de la bici.',
-          );
-      }
-    }
-
-    return const _ServiceWizardQuestionSemantics(
-      bucket: _ServiceWizardBackboneBucket.reviewNeeded,
-      summary: 'Pendiente de mapear',
-      detail:
-          'Este campo todavía no tiene una clasificación explícita dentro del backbone. Antes de expandirlo, hay que decidir si es verdad upstream, diagnóstico de visita o ejecución-only.',
-    );
-  }
-
-  IconData _serviceWizardBackboneBucketIcon(
-    _ServiceWizardBackboneBucket bucket,
-  ) {
-    switch (bucket) {
-      case _ServiceWizardBackboneBucket.upstreamTruth:
-        return Icons.account_tree_outlined;
-      case _ServiceWizardBackboneBucket.diagnosisTruth:
-        return Icons.medical_information_outlined;
-      case _ServiceWizardBackboneBucket.targetExecution:
-        return Icons.build_circle_outlined;
-      case _ServiceWizardBackboneBucket.reviewNeeded:
-        return Icons.help_outline;
-    }
-  }
-
-  String _serviceWizardBackboneBucketLabel(
-    _ServiceWizardBackboneBucket bucket,
-  ) {
-    switch (bucket) {
-      case _ServiceWizardBackboneBucket.upstreamTruth:
-        return 'Upstream / Perfil';
-      case _ServiceWizardBackboneBucket.diagnosisTruth:
-        return 'Diagnóstico';
-      case _ServiceWizardBackboneBucket.targetExecution:
-        return 'Target / Ejecución';
-      case _ServiceWizardBackboneBucket.reviewNeeded:
-        return 'Revisión pendiente';
-    }
-  }
-
-  String _serviceWizardBackboneBucketTitle(
-    _ServiceWizardBackboneBucket bucket,
-  ) {
-    switch (bucket) {
-      case _ServiceWizardBackboneBucket.upstreamTruth:
-        return 'Verdad upstream que debe vivir en la bici/perfil';
-      case _ServiceWizardBackboneBucket.diagnosisTruth:
-        return 'Verdad diagnóstica de la visita';
-      case _ServiceWizardBackboneBucket.targetExecution:
-        return 'Target o detalle de ejecución';
-      case _ServiceWizardBackboneBucket.reviewNeeded:
-        return 'Campos todavía sin mapping explícito';
-    }
-  }
-
-  List<Widget> _buildServiceDiagnosisLinkFields(
-    ThemeData theme, {
-    required ServiceWizardProfile? profile,
-    required _ServiceWizardPreviewConfig? previewConfig,
-    required Map<String, dynamic> previewAnswers,
-  }) {
-    if (profile == null || previewConfig == null) {
-      return [
-        Text(
-          'Selecciona un perfil estructurado para mostrar el wiring entre wizard y diagnóstico.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ];
-    }
-
-    final destinationLabel = _resolveDiagnosisDestinationLabel(
-      profile,
-      previewAnswers,
-    );
-
-    return [
-      Text(
-        'En el trabajo real, el mechanic_job_item abre este wizard, guarda un resumen en el ítem y luego sincroniza parte de las respuestas con diagnosis_sheet_data. Esta pestaña explica esa ruta sin tocar datos reales.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          height: 1.4,
-        ),
-      ),
-      const SizedBox(height: 12),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.playlist_add_check_outlined,
-        title: '1. Servicio dentro de el trabajo',
-        body:
-            'El ítem del taller resuelve su perfil y abre el wizard con contexto de bici, target y respuestas iniciales.',
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.rule_folder_outlined,
-        title: '2. Gating por verdad upstream',
-        body:
-            'La ficha técnica de la bici decide qué preguntas se esconden, cuáles quedan bloqueadas y qué respuestas llegan predefinidas.',
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.receipt_long_outlined,
-        title: '3. Resumen persistido',
-        body:
-            'El wizard devuelve respuestas estructuradas + un resumen legible que queda asociado al ítem del trabajo.',
-      ),
-      _buildServiceFlowArrow(theme),
-      _buildServiceFlowNode(
-        theme,
-        icon: Icons.medical_information_outlined,
-        title: '4. Sync hacia diagnóstico',
-        body: destinationLabel,
-      ),
-      const SizedBox(height: 16),
-      Text(
-        'Campos que impactan el diagnóstico',
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      const SizedBox(height: 10),
-      ..._buildDiagnosisLinkRows(theme, profile),
-      if (_lastServiceWizardPreviewResult != null) ...[
-        const SizedBox(height: 16),
-        _buildServiceSummaryPreview(
-          theme,
-          label: 'Ruta que seguiría el último resultado probado',
-          value: _resolveDiagnosisDestinationLabel(
-            profile,
-            _lastServiceWizardPreviewResult!.answers,
-          ),
-        ),
-      ],
-    ];
-  }
-
-  List<Widget> _buildDiagnosisLinkRows(
-    ThemeData theme,
-    ServiceWizardProfile profile,
-  ) {
-    final rows = <Map<String, String>>[];
-    final questionKeys =
-        profile.questions.map((question) => question.key).toSet();
-
-    if (_isBrakeServiceFamily(profile.serviceFamily)) {
-      if (questionKeys.contains('pad_condition') ||
-          questionKeys.contains('pad_contaminated')) {
-        rows.add({
-          'title': 'Pastillas de freno',
-          'body':
-              'pad_condition y pad_contaminated alimentan desgaste y contaminación de la hoja front_brake / rear_brake según el target.',
-        });
-      }
-      if (questionKeys.contains('rotor_condition') ||
-          questionKeys.contains('damage_level') ||
-          questionKeys.contains('contamination_level')) {
-        rows.add({
-          'title': 'Disco / severidad',
-          'body':
-              'rotor_condition, damage_level y contamination_level actualizan centrado, contaminación o severidad del disco del mismo freno.',
-        });
-      }
-      if (questionKeys.contains('symptom')) {
-        rows.add({
-          'title': 'Síntomas del freno',
-          'body':
-              'symptom se proyecta a symptom_keys para que diagnóstico y wizard hablen el mismo vocabulario.',
-        });
-      }
-    } else if (profile.serviceFamily == 'drivetrain') {
-      rows.add({
-        'title': 'Estado global de transmisión',
-        'body':
-            'chain_wear y cable_condition pueden elevar el overallStatus de drivetrain según la severidad elegida.',
-      });
-      rows.add({
-        'title': 'Nota guiada persistente',
-        'body':
-            'El wizard agrega una nota marcada en drivetrain.notes para que el equipo vea el rastro operativo sin duplicar una verdad paralela.',
-      });
-    } else {
-      rows.add({
-        'title': 'Sin sync específico todavía',
-        'body':
-            'Este perfil todavía no declara una sincronización estructurada explícita hacia diagnosis_sheet_data.',
-      });
-    }
-
-    return rows
-        .map(
-          (row) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: theme.dividerColor.withValues(alpha: 0.18),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    row['title']!,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    row['body']!,
-                    style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        )
-        .toList(growable: false);
   }
 
   // ── Ficha Técnica tab ──────────────────────────────────────────────────
@@ -9224,7 +6624,10 @@ class _ProductFormPageState extends State<ProductFormPage>
   }
 
   Widget _buildWebsiteTab(ThemeData theme, {Key? key}) {
-    final section = switch (_websiteSubTabIndex) {
+    // Google Merchant y el catálogo de WhatsApp son de productos.
+    final tab =
+        _isServiceForm && _websiteSubTabIndex > 1 ? 0 : _websiteSubTabIndex;
+    final section = switch (tab) {
       1 => (
           icon: Icons.travel_explore_outlined,
           title: 'SEO',
@@ -9254,29 +6657,31 @@ class _ProductFormPageState extends State<ProductFormPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(
+            segments: [
+              const ButtonSegment(
                 value: 0,
                 icon: Icon(Icons.tune_outlined),
                 label: Text('General'),
               ),
-              ButtonSegment(
+              const ButtonSegment(
                 value: 1,
                 icon: Icon(Icons.travel_explore_outlined),
                 label: Text('SEO'),
               ),
-              ButtonSegment(
-                value: 2,
-                icon: Icon(Icons.shopping_bag_outlined),
-                label: Text('Google Merchant'),
-              ),
-              ButtonSegment(
-                value: 3,
-                icon: Icon(Icons.chat_outlined),
-                label: Text('WhatsApp'),
-              ),
+              if (!_isServiceForm) ...const [
+                ButtonSegment(
+                  value: 2,
+                  icon: Icon(Icons.shopping_bag_outlined),
+                  label: Text('Google Merchant'),
+                ),
+                ButtonSegment(
+                  value: 3,
+                  icon: Icon(Icons.chat_outlined),
+                  label: Text('WhatsApp'),
+                ),
+              ],
             ],
-            selected: {_websiteSubTabIndex},
+            selected: {tab},
             onSelectionChanged: (selection) {
               setState(() => _websiteSubTabIndex = selection.first);
             },
@@ -9491,23 +6896,8 @@ class _ProductFormPageState extends State<ProductFormPage>
   }
 
   List<Widget> _buildServiceBasicInfoFields(ThemeData theme) {
+    final questions = _serviceQuestions[_selectedServiceProfileId];
     return [
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          'El perfil estructurado conecta este servicio con el wizard y el backbone técnico del taller. La categoría comercial define cómo se ordena en el POS y cómo aparece en la tienda online.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
       if (!widget.lockProductType) ...[
         _buildProductTypeField(),
         const SizedBox(height: 16),
@@ -9515,7 +6905,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       TextFormField(
         controller: _nameController,
         decoration: const InputDecoration(
-          labelText: 'Nombre facturable del servicio',
+          labelText: 'Nombre',
           hintText: 'Ej. Regulación de frenos delantero y trasero',
         ),
         validator: (value) {
@@ -9531,9 +6921,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         onTap: () => _showCategorySearchDialog(context),
         child: InputDecorator(
           decoration: InputDecoration(
-            labelText: 'Categoría comercial',
-            helperText:
-                'Opcional. Organiza servicios en POS y en la tienda online.',
+            labelText: 'Categoría',
             suffixIcon: const Icon(Icons.arrow_drop_down),
           ),
           child: Text(
@@ -9551,7 +6939,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                       ),
                     )
                     .fullPath)
-                : 'Seleccione una categoría...',
+                : 'Elegir categoría',
             style: TextStyle(
               color: (_selectedCategoryId != null &&
                       _selectedCategoryId!.isNotEmpty)
@@ -9562,58 +6950,54 @@ class _ProductFormPageState extends State<ProductFormPage>
         ),
       ),
       const SizedBox(height: 16),
-      if (_isLoadingServiceProfiles) ...[
-        const LinearProgressIndicator(minHeight: 2),
-        const SizedBox(height: 16),
-      ],
-      DropdownButtonFormField<String?>(
-        initialValue: _selectedServiceProfileId,
-        decoration: const InputDecoration(
-          labelText: 'Perfil estructurado de servicio',
-          helperText:
-              'Conecta este servicio con wizard, targeting técnico y resúmenes downstream.',
-          prefixIcon: Icon(Icons.hub_outlined),
-        ),
-        items: [
-          const DropdownMenuItem<String?>(
-            value: null,
-            child: Text('Sin perfil estructurado'),
-          ),
-          ..._serviceProfiles.map(
-            (profile) => DropdownMenuItem<String?>(
-              value: profile.id,
-              child: Text(
-                '${_serviceFamilyLabel(profile.targetFamily ?? profile.serviceFamily)} · ${profile.name}',
+      if (_isLoadingServiceProfiles)
+        const LinearProgressIndicator(minHeight: 2)
+      else if (!_knowsServiceProfile)
+        Row(children: [
+          Expanded(
+            child: Text(
+              'Lo que pregunta no cargó',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
-        ],
-        onChanged: _handleServiceProfileChanged,
-      ),
-      if (_selectedServiceProfile != null) ...[
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Chip(label: Text(_selectedServiceProfileLabel)),
-            Chip(
-              label: Text(
-                _servicePositionModeLabel(
-                  _selectedServiceProfile?.targetPositionMode,
+          TextButton(
+            onPressed: () => unawaited(_loadServiceProfiles(
+              productId: _existingProduct?.id,
+              tenantId: _existingProduct?.tenantId,
+            )),
+            child: const Text('Reintentar'),
+          ),
+        ])
+      else
+        DropdownButtonFormField<String?>(
+          key: ValueKey('service-asks-${_serviceProfiles.length}'),
+          initialValue: _selectedServiceProfile?.id,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: 'Al agregarlo, pregunta',
+            helperText: questions?.join(' · '),
+            helperMaxLines: 3,
+          ),
+          items: [
+            const DropdownMenuItem<String?>(value: null, child: Text('Nada')),
+            for (final profile in _serviceProfiles)
+              DropdownMenuItem<String?>(
+                value: profile.id,
+                child: Text(
+                  '${_serviceFamilyLabel(profile.targetFamily ?? profile.serviceFamily)} · ${profile.name}',
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
           ],
+          onChanged: _handleServiceProfileChanged,
         ),
-      ],
-      const SizedBox(height: 16),
+      const SizedBox(height: 24),
       _buildSkuFieldRow(
-        labelText: 'Código interno del servicio',
+        labelText: 'Código',
         hintText: 'Ej. ${_buildServiceSkuPrefix()}-001',
-        helperText:
-            'Se recomienda una secuencia SRV por familia + operación para distinguir servicios de productos físicos.',
-        buttonLabel: 'Generar SRV',
+        buttonLabel: 'Generar',
       ),
     ];
   }
@@ -9690,7 +7074,7 @@ class _ProductFormPageState extends State<ProductFormPage>
             helperText: 'Determina reportes y navegación en el POS',
             suffixIcon: const Icon(Icons.arrow_drop_down),
             errorText:
-                _selectedCategoryId == null ? 'Seleccione una categoría' : null,
+                _selectedCategoryId == null ? 'Falta la categoría' : null,
           ),
           child: Text(
             _selectedCategoryId != null
@@ -9707,7 +7091,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                       ),
                     )
                     .fullPath)
-                : 'Seleccione una categoría...',
+                : 'Elegir categoría',
             style: TextStyle(
               color: _selectedCategoryId != null ? null : Colors.grey,
             ),
@@ -10059,8 +7443,7 @@ class _ProductFormPageState extends State<ProductFormPage>
               controller: _priceController,
               readOnly: _pricesLocked,
               decoration: InputDecoration(
-                labelText:
-                    _isServiceForm ? 'Tarifa al cliente' : 'Precio de venta',
+                labelText: _isServiceForm ? 'Precio' : 'Precio de venta',
                 helperText: _pricesLocked ? 'Sin permiso para cambiarlo' : null,
                 prefixText: 'CLP ',
               ),
@@ -10073,7 +7456,7 @@ class _ProductFormPageState extends State<ProductFormPage>
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return _isServiceForm
-                      ? 'Define la tarifa del servicio'
+                      ? 'Falta el precio'
                       : 'Define el precio de venta';
                 }
                 return null;
@@ -10088,7 +7471,7 @@ class _ProductFormPageState extends State<ProductFormPage>
               readOnly: _costFollowsLedger,
               decoration: InputDecoration(
                 labelText: _isServiceForm
-                    ? 'Costo interno estimado'
+                    ? 'Costo (opcional)'
                     : _costFollowsLedger
                         ? 'Costo promedio'
                         : 'Costo unitario',
@@ -10104,10 +7487,8 @@ class _ProductFormPageState extends State<ProductFormPage>
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
               ],
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return _isServiceForm
-                      ? 'Indica el costo interno del servicio'
-                      : 'Indica el costo del producto';
+                if (!_isServiceForm && (value ?? '').trim().isEmpty) {
+                  return 'Indica el costo del producto';
                 }
                 return null;
               },
@@ -10126,43 +7507,43 @@ class _ProductFormPageState extends State<ProductFormPage>
       }),
       const SizedBox(height: 16),
       _buildTaxTreatmentField(theme),
-      const SizedBox(height: 16),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.show_chart, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  _isServiceForm
-                      ? 'Margen estimado del servicio'
-                      : 'Margen estimado',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
+      if (_marginText case final margin?) ...[
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.show_chart, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isServiceForm ? 'Margen' : 'Margen estimado',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Text(
-              '${_marginPercentage.isFinite ? _marginPercentage.toStringAsFixed(1) : '0.0'}%',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: _marginPercentage < 0
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.primary,
+                ],
               ),
-            ),
-          ],
+              Text(
+                margin,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: _marginPercentage < 0
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     ];
   }
 
@@ -10178,7 +7559,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         stockIsDerived
             ? 'Disponibilidad calculada desde componentes. El juego no duplica stock físico.'
             : stockIsManagedByAdjustments
-                ? 'El stock actual solo cambia mediante ajustes auditables con motivo, fecha, usuario y asiento contable.'
+                ? 'El stock cambia con un ajuste, que pide el motivo.'
                 : 'Controla cantidades disponibles y stock mínimo para alertas.',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
@@ -10326,7 +7707,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         title: Text(_isServiceForm ? 'Servicio activo' : 'Producto activo'),
         subtitle: Text(
           _isServiceForm
-              ? 'Los servicios inactivos no aparecen en taller, ventas ni catálogos públicos.'
+              ? 'Inactivo, no sale en el taller, en ventas ni en la tienda.'
               : 'Los productos inactivos no aparecen en el POS ni en catálogos públicos.',
         ),
         value: _isActive,
@@ -10410,15 +7791,6 @@ class _ProductFormPageState extends State<ProductFormPage>
 
   List<Widget> _buildWebsiteGeneralFields(ThemeData theme) {
     return [
-      Text(
-        _isServiceForm
-            ? 'Configura cómo se presenta este servicio en la vitrina web.'
-            : 'Configura la visibilidad y contenido del producto en la tienda online.',
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      const SizedBox(height: 16),
       if (!_hasTaxClassification) ...[
         _buildTaxPublicationWarning(theme),
         const SizedBox(height: 12),
@@ -10503,26 +7875,6 @@ class _ProductFormPageState extends State<ProductFormPage>
       const SizedBox(height: 8),
       _buildStorePageRow(theme, title: 'Página en la tienda'),
       const SizedBox(height: 16),
-      if (_isServiceForm) ...[
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest
-                .withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            'Los servicios no se envían a Google Merchant. Su publicación web se controla solo con el catálogo público.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-      ],
       const Divider(),
       const SizedBox(height: 16),
       LayoutBuilder(
@@ -10601,10 +7953,10 @@ class _ProductFormPageState extends State<ProductFormPage>
               ? 'Descripción web del servicio'
               : 'Descripción para web',
           hintText: _isServiceForm
-              ? 'Explica el alcance comercial del servicio con lenguaje claro.'
+              ? 'Qué incluye, cuánto demora y para qué bicicletas.'
               : 'Descripción optimizada para ventas online (SEO, marketing).',
           helperText: _isServiceForm
-              ? 'Puedes partir desde el resumen estructurado del servicio y luego ampliarlo para la web.'
+              ? null
               : 'Esta descripción se mostrará en la página del producto en la web.',
         ),
         maxLines: 6,
@@ -10851,7 +8203,8 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar la descripción: $error'),
+          content:
+              Text('No se pudo generar la descripción: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -11075,7 +8428,7 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
       });
     } catch (e) {
       if (!mounted || requestId != _googleDiagnosticsRequestId) return;
-      setState(() => _googleDiagnosticsError = e.toString());
+      setState(() => _googleDiagnosticsError = errorSentence(e));
     } finally {
       if (mounted && requestId == _googleDiagnosticsRequestId) {
         setState(() => _isLoadingGoogleDiagnostics = false);
@@ -11184,15 +8537,6 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
   }
 
   List<Widget> _buildWebsiteMerchantFields(ThemeData theme) {
-    if (_isServiceForm) {
-      return [
-        Text(
-          'Los servicios no se envían a Google Merchant. Para servicios, usa la pestaña SEO.',
-          style: theme.textTheme.bodyMedium,
-        ),
-      ];
-    }
-
     final hasImage = _selectedWebsiteImageBytes != null ||
         _websitePreviewImageUrl.trim().isNotEmpty;
     final price = _effectiveWebsitePrice;
@@ -11429,15 +8773,6 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
   }
 
   List<Widget> _buildWhatsappCatalogFields(ThemeData theme) {
-    if (_isServiceForm) {
-      return [
-        Text(
-          'Los servicios no se publican en el catálogo de productos de Meta. Para servicios, usa la publicación web y los flujos de mensajería interna.',
-          style: theme.textTheme.bodyMedium,
-        ),
-      ];
-    }
-
     final hasImage = _selectedWebsiteImageBytes != null ||
         _websitePreviewImageUrl.trim().isNotEmpty;
     final price = _effectiveWhatsappCatalogPrice;
@@ -12543,7 +9878,7 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
     if (value == null || value.isEmpty) return null;
     switch (value) {
       case 'not_in_feed':
-        return 'No se envia al feed';
+        return 'No se envía a Google';
       case 'not_found_or_not_ready':
         return 'No encontrado / procesando';
       case 'merchant_access_denied':
@@ -12688,49 +10023,18 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
 
   List<Widget> _buildDescriptionFields(ThemeData theme) {
     return [
-      if (_isServiceForm) ...[
-        Text(
-          'Piensa este campo como el texto que verá el cliente en la factura. Debe ser breve, preciso y entendible, no una ficha técnica larga.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _buildServiceSummaryPreview(
-          theme,
-          label: 'Base sugerida para factura',
-          value: _defaultServiceClientDescription.isEmpty
-              ? 'Selecciona un perfil estructurado para ver una sugerencia.'
-              : _defaultServiceClientDescription,
-        ),
-        const SizedBox(height: 12),
-      ],
       TextFormField(
         controller: _descriptionController,
         decoration: InputDecoration(
           labelText: _isServiceForm
-              ? 'Descripción para factura / ventas'
+              ? 'Lo lee el cliente en el presupuesto y en la factura'
               : 'Descripción detallada',
           hintText: _isServiceForm
-              ? 'Ej. Regulación completa de frenos delantero y trasero.'
+              ? 'Ej. Limpieza de transmisión, regulación de frenos y cambios.'
               : 'Materiales, especificaciones técnicas, beneficios y advertencias.',
         ),
         maxLines: 6,
       ),
-      if (_isServiceForm) ...[
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _defaultServiceClientDescription.isEmpty
-                ? null
-                : _applySuggestedServiceDescription,
-            icon: const Icon(Icons.assignment_turned_in_outlined),
-            label: const Text('Usar sugerencia estructurada'),
-          ),
-        ),
-      ],
     ];
   }
 
@@ -13214,7 +10518,7 @@ class _CategorySearchDialogState extends State<_CategorySearchDialog> {
                 autofocus: true,
                 decoration: InputDecoration(
                   labelText: 'Buscar categoría',
-                  hintText: 'Escriba para filtrar...',
+                  hintText: 'Filtrar',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../models/pos_transaction.dart';
 
 class ReceiptPreview extends StatelessWidget {
@@ -111,7 +112,7 @@ class ReceiptPreview extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '\$${item.total.toStringAsFixed(0)}',
+                            ChileanUtils.formatCurrency(item.total),
                             style: theme.textTheme.bodyMedium,
                           ),
                         ],
@@ -120,7 +121,7 @@ class ReceiptPreview extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '  ${item.quantity} x \$${item.unitPrice.toStringAsFixed(0)}',
+                            '  ${item.quantity} x ${ChileanUtils.formatCurrency(item.unitPrice)}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -146,7 +147,7 @@ class ReceiptPreview extends StatelessWidget {
               children: [
                 Text('Subtotal:', style: theme.textTheme.bodyMedium),
                 Text(
-                  '\$${transaction.subtotal.toStringAsFixed(0)}',
+                  ChileanUtils.formatCurrency(transaction.subtotal),
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
@@ -158,7 +159,7 @@ class ReceiptPreview extends StatelessWidget {
                 children: [
                   Text('Descuento:', style: theme.textTheme.bodyMedium),
                   Text(
-                    '-\$${transaction.discountAmount.toStringAsFixed(0)}',
+                    '-${ChileanUtils.formatCurrency(transaction.discountAmount)}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.tertiary,
                     ),
@@ -171,7 +172,7 @@ class ReceiptPreview extends StatelessWidget {
               children: [
                 Text('IVA (19%):', style: theme.textTheme.bodyMedium),
                 Text(
-                  '\$${transaction.taxAmount.toStringAsFixed(0)}',
+                  ChileanUtils.formatCurrency(transaction.taxAmount),
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
@@ -189,7 +190,7 @@ class ReceiptPreview extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '\$${transaction.total.toStringAsFixed(0)}',
+                  ChileanUtils.formatCurrency(transaction.total),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -208,7 +209,7 @@ class ReceiptPreview extends StatelessWidget {
                       style: theme.textTheme.bodyMedium,
                     ),
                     Text(
-                      '\$${payment.amount.toStringAsFixed(0)}',
+                      ChileanUtils.formatCurrency(payment.amount),
                       style: theme.textTheme.bodyMedium,
                     ),
                   ],
@@ -226,7 +227,7 @@ class ReceiptPreview extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '\$${transaction.changeAmount.toStringAsFixed(0)}',
+                    ChileanUtils.formatCurrency(transaction.changeAmount),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

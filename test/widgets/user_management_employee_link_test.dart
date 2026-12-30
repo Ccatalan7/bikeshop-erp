@@ -28,7 +28,6 @@ void main() {
         profileLookup: (_) async => const [],
       );
       final userService = _FakeUserManagementService(
-        tenantService,
         overview: _overview(
           employeeStates: [
             _employeeState(
@@ -141,7 +140,6 @@ void main() {
         profileLookup: (_) async => const [],
       );
       final userService = _FakeUserManagementService(
-        tenantService,
         overview: _overview(
           staffUsers: [
             {
@@ -216,7 +214,6 @@ void main() {
         profileLookup: (_) async => const [],
       );
       final userService = _FakeUserManagementService(
-        tenantService,
         overview: _overview(
           staffUsers: [
             {
@@ -290,7 +287,6 @@ void main() {
         profileLookup: (_) async => const [],
       );
       final userService = _FakeUserManagementService(
-        tenantService,
         overview: _overview(),
         identityCheck: const InvitationIdentityCheck(
           eligible: false,
@@ -344,7 +340,6 @@ void main() {
         profileLookup: (_) async => const [],
       );
       final userService = _FakeUserManagementService(
-        tenantService,
         overview: _overview(),
         invitationError: const UserManagementException(
           code: 'invitation_delivery_failed',
@@ -399,8 +394,7 @@ void main() {
 }
 
 class _FakeUserManagementService extends UserManagementService {
-  _FakeUserManagementService(
-    super.tenantService, {
+  _FakeUserManagementService({
     required this.overview,
     this.identityCheck = const InvitationIdentityCheck(
       eligible: true,

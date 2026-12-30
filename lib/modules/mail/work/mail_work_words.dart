@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'mail_work_models.dart';
+import '../../../shared/utils/figures.dart' as figures;
 
 /// Las palabras del correo que trabaja, en un solo lugar.
 abstract final class MailWords {
@@ -614,10 +615,6 @@ abstract final class MailWords {
     'otros': 'Otros',
   };
 
-  static String fileSize(int bytes) {
-    if (bytes <= 0) return '';
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
+  static String fileSize(int bytes) =>
+      bytes <= 0 ? '' : figures.fileSize(bytes);
 }

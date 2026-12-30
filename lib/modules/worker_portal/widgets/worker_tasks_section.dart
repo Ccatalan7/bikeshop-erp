@@ -9,6 +9,7 @@ import '../../../shared/widgets/vb_overlay_surfaces.dart';
 import '../../tasks/models/smart_task_service_note.dart';
 import '../../tasks/widgets/service_note_thread.dart';
 import '../services/worker_tasks_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Mis tareas» del portal del trabajador.
 ///
@@ -114,7 +115,9 @@ class _WorkerTasksSectionState extends State<WorkerTasksSection> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo completar la acción: $error')),
+          SnackBar(
+              content:
+                  Text('No se pudo completar la acción: ${errorWords(error)}')),
         );
       }
     } finally {
@@ -141,7 +144,9 @@ class _WorkerTasksSectionState extends State<WorkerTasksSection> {
       if (mounted) {
         setState(() => _optimisticDone.remove(key));
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo marcar el servicio: $error')),
+          SnackBar(
+              content:
+                  Text('No se pudo marcar el servicio: ${errorWords(error)}')),
         );
       }
     }

@@ -1646,7 +1646,7 @@ class _VideoPickerState extends State<_VideoPicker> {
       if (accepted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al subir video: $e'),
+            content: Text('Error al subir video: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1835,7 +1835,7 @@ class _ImagePickerState extends State<_ImagePicker> {
       if (accepted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
+            content: Text(errorSentence(error)),
             backgroundColor: Colors.red,
           ),
         );
@@ -1920,7 +1920,7 @@ class _ImagePickerState extends State<_ImagePicker> {
       if (accepted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al seleccionar imagen: $e'),
+            content: Text('Error al seleccionar imagen: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

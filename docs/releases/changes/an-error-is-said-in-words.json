@@ -1,0 +1,799 @@
+{
+  "schema_version": 1,
+  "id": "an-error-is-said-in-words",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/account_form_page.dart",
+      "sha256": "b2114f6cc40d1e0628bf76fbad9a032afd94cb3c86142373a5ceb1ceff8514fc"
+    },
+    {
+      "path": "lib/modules/accounting/pages/account_ledger_page.dart",
+      "sha256": "c8acf8445ab837718a237483e4dfe2cf9237263c62066c35a7795147e04208eb"
+    },
+    {
+      "path": "lib/modules/accounting/pages/account_list_page.dart",
+      "sha256": "a3f8bc949c6c4a81410334ad1525a93133843d474cec31a0387e415be07abc4f"
+    },
+    {
+      "path": "lib/modules/accounting/pages/chart_of_accounts_page.dart",
+      "sha256": "96dc918ce643af8ebdaef66f0b670fbd46d26135fb3c598ddbc312ad54d9501d"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_categories_page.dart",
+      "sha256": "809cba165a1c8eda97fd88f48ff82334bc6f364118c2a82d1a531ca70d039f61"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_detail_page.dart",
+      "sha256": "8a9ceb704a22bf617446681cf5ebe0e0b595f4168cc3b4ef63e69a9ebda5652c"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "bd3aff24fb228bfbc831b8ea0793242bdb56d02cd8ed93824949d01733809989"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_form_page.dart",
+      "sha256": "cd6c0cdf4a9b93ab681c0a7ef02178d789f6fc6c89c573714a4b0c418aeb51a6"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_list_page.dart",
+      "sha256": "8013a5c9bc9baf8e2aead9dfbc137896dcd2c7f41f105b2c0db7196d6ae94b2c"
+    },
+    {
+      "path": "lib/modules/accounting/services/accounting_service.dart",
+      "sha256": "2215a25065c296e333483c2269656e55b1a7c6db45f173e2de5e322632874c38"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_service.dart",
+      "sha256": "f57c85a6e70539d0b14b86203d0a9127460b8a5530ca6db09c952b70242116d0"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "4d78653cf57e9cdb96758f4978fb5fa932275bde7473b63592502d8d85bb6e08"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/spoke_length.dart",
+      "sha256": "d2f8a4eeeb4037b437e6f1b5853e89dbda7fcd749b1da5af98a2604daa3dad5b"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
+      "sha256": "d92b08f34b23e7db37a018fb18fd581a45038f72cd486b3d62159f67c33e81d1"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
+      "sha256": "7d3cf1d3f235e521f514952b9edcb5401ffa68d66fd62c2a51473afa96665392"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "3bcea0d827cb0b9bc49accef60630919abf595269d7fefc64197c15ab1268f8e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/job_subjects_page.dart",
+      "sha256": "f82da41020e6ae94290336d5691d4bc0f1a3c17933b8b6f5772bf3b477712609"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/spoke_length_calculator_page.dart",
+      "sha256": "eef1ccd47f317e2fdbead00b63c16f460a0c3b420a2aee3b442096dd5dc7d91b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_status_service.dart",
+      "sha256": "939608548948804bfa1b63fe5dac26400da2aef4e2118f4b60814f25076fae95"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_command_notices.dart",
+      "sha256": "98498124e73bc7ec4db9dc4499a4967a34a058fa62882d29055c8c85542b7ba1"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "fb6bcb045a18de758bff8f99256464b5ff0eb3c79f14b8f2f1574057015117b3"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "0d88d394b92f7be4e9a7673542fa99d87b0e8147e13e9f1ca14d36773a0b1869"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_undo_snackbar.dart",
+      "sha256": "24ad254e6f53284c804f72b0660493437a9e9534762d60002e7ff186f81082f8"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_list_page.dart",
+      "sha256": "af2c9fd62b057ef8d5168123dd97e07dcbe14cb0a46e7af390b1477138f765e4"
+    },
+    {
+      "path": "lib/modules/hr/pages/employee_list_page.dart",
+      "sha256": "5e7427bd1aa3b4a2c47d5f5f74fabf5d07ae54feda8c8c6320147b0280ca3c92"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payment_workspace/payroll_payment_workspace.dart",
+      "sha256": "e71151f5b1c79ecf3256065bed842a8489efe4f83fcd3925dca3acc2094d7cfd"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_advances_and_cash_surfaces.dart",
+      "sha256": "7f4360ced579d3d58bd9740ebce370d2ca42a836c66e3145416b657542ef733e"
+    },
+    {
+      "path": "lib/modules/hr/widgets/employee_advance_dialog.dart",
+      "sha256": "e7c0281b5444b3beb8223250585f32b646a82c78199a04daa79546f2b18faa16"
+    },
+    {
+      "path": "lib/modules/inventory/pages/brand_form_page.dart",
+      "sha256": "c48f673db325cfb457ac675ed226ca78340d4adc11f0d487743ea431081dcb6d"
+    },
+    {
+      "path": "lib/modules/inventory/pages/brand_page.dart",
+      "sha256": "3d0877ad60a090a215d47d7ed422ee545086695de532d6293deaeb3cfb4a19f1"
+    },
+    {
+      "path": "lib/modules/inventory/pages/category_form_page.dart",
+      "sha256": "d492e85b32c8c45f4463370c166c40aa8730ee83e209538abf3d04e9de022e36"
+    },
+    {
+      "path": "lib/modules/inventory/pages/category_list_page.dart",
+      "sha256": "5807c50293bc60a25dae2391f1c8187dd8ce4d4c474ac64235deb83d63624dd8"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_import_page.dart",
+      "sha256": "ae7a400553551685b09faec7a3f6b1bb456979b4cf0652ba87b68d9c317d111e"
+    },
+    {
+      "path": "lib/modules/inventory/pages/stock_movements_page.dart",
+      "sha256": "2fbbcb29efbfad42ee346e78812e9b7cc4310798ff366f517d6a1860f461f4ed"
+    },
+    {
+      "path": "lib/modules/inventory/services/bulk_product_edit_service.dart",
+      "sha256": "69257fba688154ae45861ffc13a72eacbae73274cb727db162ea4435636fbf4b"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_import_service.dart",
+      "sha256": "599c7ff3735438f9758f322f07b0554c08c7542d971696ae417c5cb4efffcf7d"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/bulk_product_create_dialog.dart",
+      "sha256": "1d4e4a86de86260454dda724056d26e50614023dcdb333353cfc58504292e616"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/bulk_product_edit_dialog.dart",
+      "sha256": "7006844764ad82785a29f367fb50fef703a50fb196d0f41b700ad3d6e8f9ae09"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/bulk_product_edit_history_dialog.dart",
+      "sha256": "a11cf2aca2cbef6fb3b9ed8cd3341c7ad1a2aaf83d647289253f9f273f47625c"
+    },
+    {
+      "path": "lib/modules/label_printer/label_printer_page.dart",
+      "sha256": "d2ec14d6df913d141292da86cf07ebf953b3b650b016f3d8c198fcf223e91453"
+    },
+    {
+      "path": "lib/modules/mail/providers/mail_account_manager.dart",
+      "sha256": "e87401e24ad14885067e927c10cf1b3a2ee643e939f105ab170592e953ca5e80"
+    },
+    {
+      "path": "lib/modules/mail/widgets/email_detail_view_unified.dart",
+      "sha256": "c5e373f0866998d6ed12f33b643de3ab57fabc20583befa379b606e23ab3d88f"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
+      "sha256": "3daf7da49ba6fe573b32909223150e7c8463d2a7691fa8591e23b10402160b7e"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_attachment_viewer.dart",
+      "sha256": "7e5768b2d8c017106159d370e799ba9d1a0764cbc0dd487ddacc8bdc0f83b4ad"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_voice_recorder.dart",
+      "sha256": "ccf411edfc81d1eabeba5879d4a4105e4ca4c7120e6e48d1ce702776a0cd6f01"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "28f9ce5a4b9049d7aa0dfd63a266e209b84dacfe4407e22dc9a7f8f40793cb33"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "ec98511f01ed0f7d44bd88f9baff54d989b5e386455c9633acc6746b3d129ffa"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/purchase_document_preview_dialog.dart",
+      "sha256": "81933e4be4d53da800c4deb863c62967bdf73509cdfb0642bd102fb618d602cd"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_workspace_page.dart",
+      "sha256": "ea7a977fb4b0775694fd055af3d7329fb84d9e31009ca13c462c96a68ba03927"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_credit_note_page.dart",
+      "sha256": "d1ab7e544b5a58815776d2ff77b3d863c17be587f8e98a7f8b36da45a5ce0119"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payment_edit_page.dart",
+      "sha256": "f1ec9bd8346bdfd45f31fc6601f1d9c6643a780e8b429ab958f65cd177dc5f7c"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payment_form_page.dart",
+      "sha256": "2af6a04f0a9ff87d47a010115e0458371c011ff1b3ef7e30de8bc5f537c4ab95"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payments_list_page.dart",
+      "sha256": "e59bfd4e295d1f770b8e23f2247df4a49129a901c2d8acc2c425b33737679af8"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_receipt_detail_page.dart",
+      "sha256": "edabdfb80599a369e9c912c74935490a9489b9d4e9e24713ecfbcff8200a2014"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_receiving_page.dart",
+      "sha256": "06f2e3e99304b5aa8a3c173a0a31ee13a74b6bc757c44647a1b9d7fd31123381"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_supplier_return_page.dart",
+      "sha256": "26a7bbdca8a8b84b0ed1d53e5d43ad55a9430ba9756f9a5fb0a5830017929526"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_detail_page.dart",
+      "sha256": "c2565be929068a156b82e3b162ca8700ee144a2f6e42263180f107f2187328d7"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_form_page.dart",
+      "sha256": "7fcb97fd21374283610ee3575e5bd974e7576b96a07457cf10b97fbf7bba675b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_goods_first.dart",
+      "sha256": "ba327b8db64d013057e90a84206392f3b61cb732776795e9abc1be4267988cf5"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_payment_detail_view.dart",
+      "sha256": "518c9681688d5d9e01858a31e645f3075b0aa28c588e18842cfefd9b58f28b21"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_receipt_history_panel.dart",
+      "sha256": "1ce4d0387a3491ef049535f6ffdde8c35f06a1ae3a40051788ae7b8ebc60e7c6"
+    },
+    {
+      "path": "lib/modules/sales/models/sold_items.dart",
+      "sha256": "f18efbf1cb0da5a7090f8ddf64ac1ea81232855bd89626b87edef4c5b3540d56"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "1009e81a298a215524c6d1007a391d03bc34b5a416cf79e21410abdde9ec28c2"
+    },
+    {
+      "path": "lib/modules/sales/pages/payment_detail_page.dart",
+      "sha256": "85e4a72890b73bd01995a192e4c420977501baa845d901683ffbd25e46cedc68"
+    },
+    {
+      "path": "lib/modules/sales/pages/payment_edit_page.dart",
+      "sha256": "73c55bd2d16f30572d0e7872d095367e9e615df6d0bd23970c7b61fad4a6fc81"
+    },
+    {
+      "path": "lib/modules/sales/pages/payment_form_page.dart",
+      "sha256": "2941bab1df01f05ccbc4b07d266ab8a6cf7206da7e98c7e8dd4c53c89937051d"
+    },
+    {
+      "path": "lib/modules/sales/pages/sales_credit_note_page.dart",
+      "sha256": "90a7e3f3182fce3f756b3fa2d49c02a080bcb30b919f40c34beb0a38db6a7ef4"
+    },
+    {
+      "path": "lib/modules/sales/pages/sales_reports_page.dart",
+      "sha256": "425f4dac822d6c223d7bc61a6811def680208c7db713bb8b0d4133e855e52e50"
+    },
+    {
+      "path": "lib/modules/sales/pages/sales_return_page.dart",
+      "sha256": "23ba76aaf81f779b46e1c1e6b92209390fe609cb738406991c6385ec7a6c5bdd"
+    },
+    {
+      "path": "lib/modules/sales/services/customer_quote_service.dart",
+      "sha256": "9d858c04e1f2e9d7dadb26a799ded584eb40db76f6c018277badbea260358fc4"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_detail_view.dart",
+      "sha256": "44880f66899dba5cbbcb7be7ad1497de432ce5bd867c857194901787acc30e87"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_panel.dart",
+      "sha256": "bd7466563bbd835a3219d76ecc366e841e7093f2e26a13a3324a84f2a664c64f"
+    },
+    {
+      "path": "lib/modules/sales/widgets/undo_sales_payment.dart",
+      "sha256": "e35180be2ce17f23ae94b000ebda38d62173198ea178565209326b311e0d9da6"
+    },
+    {
+      "path": "lib/modules/settings/pages/appearance_settings_page.dart",
+      "sha256": "e757e50bd792029cb22b87ea64bda162c1fec33d189c0dfe5aac1afd99c2db29"
+    },
+    {
+      "path": "lib/modules/settings/pages/backup_management_page.dart",
+      "sha256": "aabb8eed2709777203d049dce3f73fa28ce6f37c320fdbc5b0aeb74b4fc35fcb"
+    },
+    {
+      "path": "lib/modules/settings/pages/bluetooth_scanner_page.dart",
+      "sha256": "e588da616b159275408deeef21e5289f29f84c276db225248fea4b99c106d194"
+    },
+    {
+      "path": "lib/modules/settings/pages/factory_reset_page_new.dart",
+      "sha256": "2ce3f11664ecb58f2c36ba62f3285ead717d9a933e5a32b90973d0b2619c711d"
+    },
+    {
+      "path": "lib/modules/settings/widgets/google_review_request_card.dart",
+      "sha256": "61202c6b6bdb1a98fc9134a7ce3a3595d25e31ab835c6e421133487a23679a05"
+    },
+    {
+      "path": "lib/modules/settings/widgets/portal_phone_verification_card.dart",
+      "sha256": "1abbbf054c49f38d90b4569579b406c2ee03b4ff6bead1a14c556e9ae140411a"
+    },
+    {
+      "path": "lib/modules/spreadsheets/pages/spreadsheet_dashboard_page.dart",
+      "sha256": "1c192001dc6a035a5aeb4b16df321f87c30981a3e78d2bc2839b778679761f14"
+    },
+    {
+      "path": "lib/modules/storage/widgets/storage_image_crop_dialog.dart",
+      "sha256": "2456018a511a63406fac96f464e8d3e97c9e0d50df418da1cbed57c386dbc87e"
+    },
+    {
+      "path": "lib/modules/tax_reports/services/f29_service.dart",
+      "sha256": "7949f0edd8dc72eb5e378db361f6d619ab124da35439f64f62ea848b565fe807"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_featured_view.dart",
+      "sha256": "83d10f92e64233f0bbb460160f60e78abf0acf2531956aedd46554d2ca867f58"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_search_controller.dart",
+      "sha256": "445c7735f641a0b892a81b81530e98812595640c48df7b487b84ef629e1517e5"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_ui_parts.dart",
+      "sha256": "429cdb8edec82548ece95d94c29b4fdb2dfa81160093a91e404f8a07ffa5a37a"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_controller.dart",
+      "sha256": "5ef2e96e46702ce6b956df4f8331625bed3db76d0e58b61012634e385dfb305c"
+    },
+    {
+      "path": "lib/modules/website/pages/seo_settings_page.dart",
+      "sha256": "75a288efc01b436e9bc2dfb0c0e547c0238d64cefdab5b988aceacc5f859a7f1"
+    },
+    {
+      "path": "lib/modules/website/pages/shipping_zones_page.dart",
+      "sha256": "544a49c8051d769ad9de63e2928a7440c7163b8618797cf795fa27baad9c3bf7"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_controller.dart",
+      "sha256": "647b6a93cac8367726b8287e4d08493f4a062de9d6e3be77d50b1a37f4a7c53f"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_sections.dart",
+      "sha256": "332769a2547d10951a183c98890f7a238acc5b3c0d5a1bcd231a93e15e7de9c4"
+    },
+    {
+      "path": "lib/modules/website/presence/website_presence_page.dart",
+      "sha256": "3cb33c71f59531dfac5b290f5d89103ad5187f0979e2f7cfa7c93a7b2a7031d9"
+    },
+    {
+      "path": "lib/modules/website/services/google_business_service.dart",
+      "sha256": "e76623441b9242ed4a2f13765e00443d9a4533fd3bef6d2bb87a4446a89b021c"
+    },
+    {
+      "path": "lib/modules/website/services/website_backup_service.dart",
+      "sha256": "4605010052323cee8c9c8a8404eaed4bf7f08a4a3e682669028c3ed43c979963"
+    },
+    {
+      "path": "lib/modules/website/widgets/canvas_block.dart",
+      "sha256": "6969d389d538f435d86870bb81f2c3d78fcbd595a2dd2f9c7a234309150a2d3f"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/backups_dialog.dart",
+      "sha256": "acbf1529c911a0e71a935cbe6b507e5d8e83dacf26edd72b1bb7b70d9a7386c1"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/carousel_controls.dart",
+      "sha256": "92088b74335240c10a7aa7eea5103fe2f6b96eba9c3fd8c50cac27feb72068c8"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/shared_field_widgets.dart",
+      "sha256": "62c97410af9c5218637af3dc6d8b0c9bbe14ae3a49f0e63add44d1a50808e10a"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/sync_tab.dart",
+      "sha256": "24353ddbee36cd317bc8222428e45ace257e51d1948facdfdf551350d33d8826"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/theme_tab.dart",
+      "sha256": "ee50f5ffd7ba15f7f3e4238ab0be5b24e089db91df87494958dc2649d4ca3c7c"
+    },
+    {
+      "path": "lib/modules/website/widgets/inline_editable_image.dart",
+      "sha256": "f77d260dfff1f25149b277275e187bfcaf08bb9a2a7b8fe83e2e29638e32e8b1"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_correction_dialog.dart",
+      "sha256": "93c6533a3419e9c89cc3a5ee114b9f242ddf289e6b324be430b6547ef7981a6f"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_shipping_label_dialog.dart",
+      "sha256": "90f7a170012a0e359c4272f8c4aef9a73f06e903bdcb057ba7d0821d81531c07"
+    },
+    {
+      "path": "lib/modules/website/widgets/shipment_expense_fields.dart",
+      "sha256": "2e6de7a29055f992284dd92f9f925620cbae7595e1d4c561a220329af28be55d"
+    },
+    {
+      "path": "lib/modules/website/widgets/shipment_receipt_dialog.dart",
+      "sha256": "9d96ecfd332a556917eaf27656e14e87b979f281904515aaaba5b589006fcc51"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "d600f7f9351d52dc89a7798594bb7337e8b99e96e3f5a5614087054f8398417e"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_media_picker.dart",
+      "sha256": "b19690f6d4a1c62a4caf99bbc812c6487aa341e78cdb48b17bc33ab8bda40fc3"
+    },
+    {
+      "path": "lib/modules/worker_portal/widgets/worker_tasks_section.dart",
+      "sha256": "6982087b9b8d8dd3744be0e650c7efec0de0bcfcfbaf9fff3d04d5f06f33e869"
+    },
+    {
+      "path": "lib/public_store/pages/dynamic_website_page.dart",
+      "sha256": "a575f0ce39a5f1ff362ae063d42390fdda08bdd8f78808d8d9cffa85fe2dccc3"
+    },
+    {
+      "path": "lib/public_store/pages/order_confirmation_page.dart",
+      "sha256": "a48b81999df2cd9677a8cacb2ba03a49c0372d5102f33d1a6011a5eafacfdc83"
+    },
+    {
+      "path": "lib/public_store/pages/static_policy_page.dart",
+      "sha256": "d6cd6c0cf1a4925f0a87566455a5f1f4e81baf74d8ac7a458177f6fc3c7f5733"
+    },
+    {
+      "path": "lib/public_store/providers/public_store_tenant_provider.dart",
+      "sha256": "a643f93f622d0d1f75886ae18264250fa855d1b290144b140e24b55f71ba16c4"
+    },
+    {
+      "path": "lib/public_store/services/customer_account_service.dart",
+      "sha256": "58f3a3b85885e07378ccd20d68bf572e96c34e6e218fc7b48df0ff9222d78afd"
+    },
+    {
+      "path": "lib/public_store/widgets/deferred_customer_chat_context_panel.dart",
+      "sha256": "7e76bca11c7179047b797a97d047720631c9796b800714bb39866db7d19d0aea"
+    },
+    {
+      "path": "lib/public_store/widgets/deferred_quote_review_panel.dart",
+      "sha256": "beeba84ed07d0a8b5d33b385b6b46e572096c090293fa505ae38ba39c092309a"
+    },
+    {
+      "path": "lib/public_store/widgets/persistent_editor_shell.dart",
+      "sha256": "ee35b6e1e8fa892b88458a507fc9ec658d6523c85a3afdefe06487a474daa9ec"
+    },
+    {
+      "path": "lib/public_store/widgets/public_store_bootstrap.dart",
+      "sha256": "8a01efe140f1bdd8436101b270e18bf326ed4820e28392c342571fbbd685f084"
+    },
+    {
+      "path": "lib/shared/services/catalog_name_reading.dart",
+      "sha256": "1415701acd8a8243094fda175b6b6243e44f3d26f9cfb96899141bdd7bf12341"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "784b7467b453ef827c03fc3e8e0569307ceeeb1a89243561e45300f7fd32c096"
+    },
+    {
+      "path": "lib/shared/services/route_share_service.dart",
+      "sha256": "c5ebc5dd90ae812497828698fd9762debf3d85c05dffc26621f2fd1eb2749b25"
+    },
+    {
+      "path": "lib/shared/services/smart_import_service.dart",
+      "sha256": "024496c62b41ab84562d0cd640b2a640675caa6d1aed109b589e4acad95081e8"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "95897e0330ca54b899779a13696063c2ff32daee80152f3d6890a737fa2e36ab"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_resolver.dart",
+      "sha256": "1ef9cdfe50e6e7c4260f021d95a415dd3ce9ef9920475d2ce278170f3894ccaa"
+    },
+    {
+      "path": "lib/shared/utils/error_words.dart",
+      "sha256": "e890a09ee01be790467e9bf93d117f160bbcd944f97cc5646dd9f76488684837"
+    },
+    {
+      "path": "lib/shared/widgets/draft_restored_pill.dart",
+      "sha256": "2bb3ffa6b19e6cd64906fc815a0ff16b5b1495b551b8985241441c2c55bea1a7"
+    },
+    {
+      "path": "lib/shared/widgets/form_draft_scope.dart",
+      "sha256": "529be6f98a15e499fb0a0a0d0f169302fa6c823bf1ce1d03dfa3993cf76375b0"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_candidate_picker.dart",
+      "sha256": "6a7a3173bf3567434cb789b0a50191db16bb546fd7d24e9cbd3a2f469261c143"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_cleanup_page.dart",
+      "sha256": "34082affa7688db53387b1a8527d63a0373b121a81ec302f60bac1be2fdc3a8c"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_upload_widget.dart",
+      "sha256": "2507726e6356745ce53b2620dda42651976ead71cb9edb8ab9f93483a134bd81"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "ba267812a803337b5b0c33dc16eaa6a764e7da92d336589187e3faf91c82cf64"
+    },
+    {
+      "path": "lib/shared/widgets/quick_bike_finder_panel.dart",
+      "sha256": "2bfb4a688be4d80390577056a42d8ec7802b70dd63a5ad82cda092786ff383c3"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "153a5f551c5d1fa75986ed35ac8334f1ec53f883332070cb62d6e2bfa88dcecb"
+    },
+    {
+      "path": "lib/shared/widgets/save_failure_feedback.dart",
+      "sha256": "2671f7faf317bf49eacc463990507008743fb0e84b055d3540904bee7f890ef3"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/wheel_building_models.dart",
+      "sha256": "dff3611098261be58dae40f3d3a622e4577e4f391c02f01c36afd490b9a6b5ab"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_builder_wizard_page.dart",
+      "sha256": "a6552b04635973a725280b0112c2d274247824428742e6770e764cbc828c51ca"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_hubs_page.dart",
+      "sha256": "c5e72653419555c80af5c106750f1d15729810326093c43d11ba533405f40829"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_rims_page.dart",
+      "sha256": "09e009cc9dd340dce1875ba50fea5656c0e87e3d220bba9cf76b36ae16f688bc"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_spokes_page.dart",
+      "sha256": "ed3a997b48762c9ae4fd73ef597cb0c0ac8575d0dc9a2b874e544cf35cc0db3b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/wheel_building_service.dart",
+      "sha256": "7c5c04fcb03cd9b882b8b7b82b674dbf672134fb87ad9d463b8153dd4be43f53"
+    },
+    {
+      "path": "lib/modules/settings/pages/factory_reset_page.dart",
+      "sha256": "b2c2eb6551af07af615f80f0fb3bf0d76a1fbe5cf7140d70f8f0159ad10ecd29"
+    },
+    {
+      "path": "lib/scripts/run_bikes_and_wheels_seed.dart",
+      "sha256": "5d9070e32d6c4d2c07191fa48eae4bcd81ad67f15e94b0fe033b64b476185f05"
+    },
+    {
+      "path": "lib/scripts/run_wheel_seed.dart",
+      "sha256": "b2fff8af86f9b17dfc9cabc4e761fdbf78f64e907a35fab7ea66018f11e506ae"
+    },
+    {
+      "path": "lib/scripts/seed_bikes_and_wheels.dart",
+      "sha256": "3c307480f676d5e634556ab9ac0cbe6136d0337d5f6f7657219b1981f3027b61"
+    },
+    {
+      "path": "lib/scripts/seed_wheel_building_data.dart",
+      "sha256": "b19c479105a008149fe70342a66e5af4d530a40caa556c4ce19d77c492ec3908"
+    },
+    {
+      "path": "lib/shared/utils/database_refusal.dart",
+      "sha256": "cc1b388b486eae9cb20eb536a5f9548c477fbe4e6bfcd03620c2f26ccd38b231"
+    },
+    {
+      "path": "lib/modules/accounting/models/balance_sheet.dart",
+      "sha256": "5f7a693d1b2caac7217b6c5e795ca5960158a4a7c00fa7772ed4edbb5bdaac87"
+    },
+    {
+      "path": "lib/modules/accounting/models/financial_report.dart",
+      "sha256": "91b5a1835c952de2f4c15715eb100b15db6fc01aefbc02f55262aafbee3d8455"
+    },
+    {
+      "path": "lib/modules/accounting/pages/bank_reconciliation_page.dart",
+      "sha256": "99cdd34eb7cc3c1cc4ad67c0729740c24cdcb006654814b04cb42c2b970b6ed1"
+    },
+    {
+      "path": "lib/modules/accounting/pages/financial_reports_hub_page.dart",
+      "sha256": "8647841574f903ea886f262193964797104fd40a07aa97ad222559b1b4c959e9"
+    },
+    {
+      "path": "lib/modules/accounting/services/financial_reports_service.dart",
+      "sha256": "0db3c95190fc88524d4157e3ce3272141b66a5645fb89b2c8f147df51c0bfdf6"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/date_range_selector_widget.dart",
+      "sha256": "47d6d6fd21859d3ad1ee8193eea53ac74cc1f773137fd193060274db2ea3b1ac"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/period_detail_panel.dart",
+      "sha256": "f081286d9f76d7fce0e0e0927e6d3e76a7c99236a8fe906be9a9c4f9401c5457"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/report_bar.dart",
+      "sha256": "ea42d2588a73d754f9cd2e4b1e2053ae366723d557701b17707d3effb300de05"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/report_header_widget.dart",
+      "sha256": "a1378b383472e3b091dbade90d519108c1ba8ab202c6ee64b0085222564b59a9"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/report_line_widget.dart",
+      "sha256": "ae6715774000ca5ee7ff2d5fcf34b30e216e5c491da75949e173a15d3379d53a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "0e1b00e6b75114085143d208f1bd57659705b05ed21b107b67b56746d6401223"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/job_statuses_page.dart",
+      "sha256": "98fb1967cce76a93f5e4881b0346e8a7763bf28226d82e0f99b43e674b948ced"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/workshop_calendar_page.dart",
+      "sha256": "c62c5f059004546f8e8af44ea631adfff2c9f7ddef8081497234a9034b5244ea"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/task_form_dialog.dart",
+      "sha256": "a03942009eaf76d18dfb6b0d818f3fbb7d0b0e6dcfee0a3715096d788c7a88f8"
+    },
+    {
+      "path": "lib/modules/hr/pages/payroll_reconciliation_page.dart",
+      "sha256": "36b7d617d4981b20c7c15a962ea1f3a279f146fed53c17f0bb95a4b58ccc3bc9"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payroll_redesign_page.dart",
+      "sha256": "3c5e3d80f748eca925e41c08f393c8e2b38eee8f26daf27fb870c59fda70b6c4"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_generation_surface.dart",
+      "sha256": "3cd96c34c82b4679e27e60ab73364ec90b1cf4c9daf2f3bb620b9dd80dfae0d4"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_advance_registration_service.dart",
+      "sha256": "c4043a5c8c332e5056b460e2a89170bf65a34898326be2778c664ee6df780d48"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_advance_entry.dart",
+      "sha256": "7376b1dddc7b3aab962d30d6f1b9d387af652e1b8a4fe567f511078efbd12c55"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_reconciliation_row.dart",
+      "sha256": "0eb9218c5c058dcfbe3501a284e0795755121e49f8e1287267afa294a0e5649f"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_week_worksheet.dart",
+      "sha256": "69e2d2e91bcc7be8e22a5090d2032a563ac5a9ea064e16b3275907fade5067af"
+    },
+    {
+      "path": "lib/modules/inventory/models/stock_movement.dart",
+      "sha256": "cbe317a09ee2762668d2d6c7ba3589e124b91c4a27357cfb94f3c33aa9d768af"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/movement_inspector.dart",
+      "sha256": "15cc13fa5a01d009c5f6a01b00276bd177db883b10860098cbe5c8cdc0a1a6bc"
+    },
+    {
+      "path": "lib/modules/mail/providers/email_provider.dart",
+      "sha256": "05dbb955cd4e573b8fea3ac969167b3bae5ed9f8abfba120c110cdfd34b9f700"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_work_words.dart",
+      "sha256": "a709326e65903c8cbf6c5937ad4bf441dcf5627473088b265435e9a936bb39da"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_context_panel.dart",
+      "sha256": "35c2933f451010d9edd4a6d583b737369bec44c076b6ca4c7f14e38a72afc727"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_decision_surfaces.dart",
+      "sha256": "4fd5f736fb9b55b3d081cfb28c384a74f16e87609db6739ac9120f19caaa0ebf"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_list_page.dart",
+      "sha256": "9a7b626499318811c70273f3a748ed95a28934f726a6430e54dab9fb503c9641"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_plan_close.dart",
+      "sha256": "fa4756bc94766a9cb115e89b546f6d1191aa19e3e5b4494e65c1f802a1aabc40"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_priority_panel.dart",
+      "sha256": "55b49cf8d048784c8f9f38dc5d8d82b77d98514f85ec1145287c5fe8148f087c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_receipt_detail_view.dart",
+      "sha256": "7f4283353ecbf83d92a27b2be6847b125dd5f5666d57d0894237864e2dcf4c07"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_visual_language.dart",
+      "sha256": "f59c8b3232db8c2ef349fbd8e5d5cc1674551855f0d086ba94fdc22e31064f4c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_concentration_table.dart",
+      "sha256": "c889977f920ca9c1e39f251315dd39fbe4b219d3851fd2ff643fdd4a715d74f1"
+    },
+    {
+      "path": "lib/modules/sales/models/sales_models.dart",
+      "sha256": "0066a97afb61e14fdab20a82cd0cf7aba80d49006cee4a3fada08711a4c8a07d"
+    },
+    {
+      "path": "lib/modules/settings/pages/niimbot_settings_page.dart",
+      "sha256": "61d88bdc3dd80ad75c1d59468c272c9dd2197f1bdde485aa5ce43d9621e6035f"
+    },
+    {
+      "path": "lib/modules/settings/services/factory_reset_service.dart",
+      "sha256": "fd39eaa49afd65c3a97b4b73d433805f923cd03193ee7b3ce16533d956d9f928"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_products_view.dart",
+      "sha256": "d9594a4c0fa4d2afea6ee7959e0d160085f1cd994efdea14e671a2dacfffa267"
+    },
+    {
+      "path": "lib/modules/website/widgets/order_evidence_section.dart",
+      "sha256": "9ae623b0058d38720b1e40e5710ca478a4dd94e853039a64b84b907ad16eb1ae"
+    },
+    {
+      "path": "lib/shared/models/backup.dart",
+      "sha256": "9bdcec71129207a0bd80e79371e29f01aaa8142c99497f50a0774427fbc0004c"
+    },
+    {
+      "path": "lib/shared/services/query_performance_service.dart",
+      "sha256": "b0a9f11daced6e71efc22c2f1b6077b1a83d784ac564840afe9f252189bc7adb"
+    },
+    {
+      "path": "lib/shared/utils/day_or_moment.dart",
+      "sha256": "efed3fb1301a558885a65d47751e81b5d41b5bf251ad6892d8a99ad0dff4145d"
+    },
+    {
+      "path": "lib/shared/utils/figures.dart",
+      "sha256": "29a64fb02522ce4e11b8b4a424b7027c922fe805fbe3b4fece903876fc49ad5e"
+    },
+    {
+      "path": "lib/shared/utils/invoice_pdf_generator.dart",
+      "sha256": "a6f75f21ff01a6d7c6a955e07c1b717f874d097da9636eb5bb02234d22bcd507"
+    },
+    {
+      "path": "lib/shared/utils/purchase_document_pdf_generator.dart",
+      "sha256": "28990e4426c88dff286cd7f06445db8299b4ceea1956a0236a3faff7c3b9c2a4"
+    },
+    {
+      "path": "lib/shared/widgets/credit_balance_refund_dialog.dart",
+      "sha256": "7030d23434c9c2384fbe108625caff61935e59f02353e0d9006040be1e87a70d"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_product_review_workspace.dart",
+      "sha256": "06ce0c114641835b5b3be44abd0120b367dc8b45336e200a91b342d71468cdc7"
+    },
+    {
+      "path": "lib/shared/widgets/page_tools.dart",
+      "sha256": "afed11d704768da5a3b1c378318458b19a6c53780574d346e892980b7e37981d"
+    },
+    {
+      "path": "lib/shared/widgets/quick_messages_panel.dart",
+      "sha256": "2cf8fec38809e4eedce9fa70c19f2d8b008641dfe5a7ccb4130ce6fe0ff034ed"
+    },
+    {
+      "path": "lib/shared/widgets/quick_supplier_messages_panel.dart",
+      "sha256": "7f371149750a3f565a98ff3fb85eba9bc291d1c5d8856fcf95acf1f767c549e8"
+    },
+    {
+      "path": "lib/shared/widgets/report_row.dart",
+      "sha256": "09989ca1cdaeaf272776a282b7bf997eb107297f1c6ce3d4699be02c28ebc5fa"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "d53ecb8aee45e371575e6f4850482c822a2c41506d61c843194e1899dbe66e9e"
+    }
+  ]
+}

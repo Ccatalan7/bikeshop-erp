@@ -48,10 +48,6 @@ export '../../modules/bikeshop/pages/phone_intake_page.dart';
 export '../../modules/bikeshop/pages/quick_review_page.dart';
 export '../../modules/bikeshop/pages/workshop_calendar_page.dart';
 export '../../modules/bikeshop/pages/bike_brands_page.dart';
-export '../../modules/bikeshop/pages/wheel_hubs_page.dart';
-export '../../modules/bikeshop/pages/wheel_rims_page.dart';
-export '../../modules/bikeshop/pages/wheel_spokes_page.dart';
-export '../../modules/bikeshop/pages/wheel_builder_wizard_page.dart';
 export '../../modules/bikeshop/pages/spoke_length_calculator_page.dart';
 export '../../modules/inventory/pages/product_list_page.dart';
 export '../../modules/inventory/pages/product_form_page.dart';
@@ -155,6 +151,10 @@ export '../../modules/messaging/pages/employee_chat_page.dart';
 
 // Mail (Zoho Integration)
 export '../../modules/mail/pages/mail_inbox_page.dart';
+export '../../modules/mail/work/mail_work_page.dart' show MailWorkPage;
+
+// Internal file storage
+export '../../modules/storage/pages/storage_page.dart' show StoragePage;
 
 // Debug Module
 export '../../modules/problem_reports/pages/problem_reports_page.dart';
@@ -165,10 +165,3 @@ export '../../modules/spreadsheets/pages/spreadsheet_editor_page.dart';
 
 // WebView Modules
 export '../../modules/webview_modules/webview_modules.dart';
-
-// Also export MainLayout since it is used by ERP pages inside the barrel context
-// (Actually we don't need to export it if we use MainLayout from AppRouter,
-// but AppRouter will need to access Widgets from the deferred library so it's safer to keep MainLayout separate.
-// Wait, MainLayout is used IN AppRouter to wrap pages. We can keep MainLayout imported in AppRouter
-// and just pass the deferred widgets as children. That works fine.)
-export '../widgets/new_screen_gate.dart' show NewScreenGate;

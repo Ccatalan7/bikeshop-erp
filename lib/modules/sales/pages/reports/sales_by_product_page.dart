@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/utils/chilean_utils.dart';
 import '../../../../shared/widgets/main_layout.dart';
 import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
+import '../../models/sold_items.dart';
 
 class SalesByProductPage extends StatefulWidget {
   const SalesByProductPage({super.key});
@@ -40,7 +42,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
 
   Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+    final currencyFormat = ChileanUtils.currencyFormat;
 
     // 1. Filter Invoices by Date and Status
     final filteredInvoices = invoices.where((invoice) {
@@ -59,31 +61,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
       return true;
     }).toList();
 
-    // 2. Aggregate by Product
-    final Map<String, _ProductSalesData> aggregation = {};
-
-    for (final invoice in filteredInvoices) {
-      for (final item in invoice.items) {
-        // Use product ID as key, fallback to SKU or Name for ad-hoc items
-        final key =
-            item.productId ?? item.productSku ?? item.productName ?? 'Unknown';
-
-        if (!aggregation.containsKey(key)) {
-          aggregation[key] = _ProductSalesData(
-            id: item.productId,
-            sku: item.productSku ?? '',
-            name: item.productName ?? 'Item desconocido',
-            isService: item.isService,
-          );
-        }
-
-        final data = aggregation[key]!;
-        data.quantity += item.quantity;
-        data.totalAmount += item.lineTotal;
-      }
-    }
-
-    final sortedList = aggregation.values.toList();
+    final sortedList = soldItemsIn(filteredInvoices);
 
     // 3. Sort
     sortedList.sort((a, b) {
@@ -99,7 +77,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
           compare = a.quantity.compareTo(b.quantity);
           break;
         case 3: // Amount
-          compare = a.totalAmount.compareTo(b.totalAmount);
+          compare = a.total.compareTo(b.total);
           break;
         case 4: // Average Price
           compare = a.averagePrice.compareTo(b.averagePrice);
@@ -154,14 +132,6 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                           }
                         },
                       ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          // TODO: Implement CSV Export
-                        },
-                        icon: const Icon(Icons.download),
-                        label: const Text('Exportar'),
-                      ),
                     ],
                   );
                 }
@@ -193,17 +163,6 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                         }
                       },
                     ),
-
-                    const Spacer(),
-
-                    // Export Button (Placeholder)
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        // TODO: Implement CSV Export
-                      },
-                      icon: const Icon(Icons.download),
-                      label: const Text('Exportar'),
-                    ),
                   ],
                 );
               },
@@ -226,9 +185,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: InkWell(
-                                onTap: data.id != null
-                                    ? () => _navigateToDetail(context, data)
-                                    : null,
+                                onTap: () => _navigateToDetail(context, data),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Padding(
                                   padding: const EdgeInsets.all(16),
@@ -284,8 +241,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                                                     theme.textTheme.labelSmall,
                                               ),
                                               Text(
-                                                data.quantity
-                                                    .toStringAsFixed(2),
+                                                soldQuantity(data.quantity),
                                                 style:
                                                     theme.textTheme.bodyLarge,
                                               ),
@@ -302,7 +258,7 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                                               ),
                                               Text(
                                                 currencyFormat
-                                                    .format(data.totalAmount),
+                                                    .format(data.total),
                                                 style: theme
                                                     .textTheme.titleMedium
                                                     ?.copyWith(
@@ -379,15 +335,13 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
                                           color: theme.colorScheme.primary,
                                           fontWeight: FontWeight.w500,
                                         )),
-                                    onTap: data.id != null
-                                        ? () => _navigateToDetail(context, data)
-                                        : null,
+                                    onTap: () =>
+                                        _navigateToDetail(context, data),
                                   ),
                                   DataCell(Text(data.sku)),
+                                  DataCell(Text(soldQuantity(data.quantity))),
                                   DataCell(
-                                      Text(data.quantity.toStringAsFixed(2))),
-                                  DataCell(Text(
-                                      currencyFormat.format(data.totalAmount))),
+                                      Text(currencyFormat.format(data.total))),
                                   DataCell(Text(currencyFormat
                                       .format(data.averagePrice))),
                                 ],
@@ -411,32 +365,12 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
     });
   }
 
-  void _navigateToDetail(BuildContext context, _ProductSalesData data) {
-    if (data.id == null) return;
-
+  void _navigateToDetail(BuildContext context, SoldItem data) {
     // Pass date range via query params or extra
     final startStr = _dateRange?.start.toIso8601String() ?? '';
     final endStr = _dateRange?.end.toIso8601String() ?? '';
 
     context.push(
-        '/sales/reports/by-product/${data.id}?start=$startStr&end=$endStr&name=${Uri.encodeComponent(data.name)}');
+        '/sales/reports/by-product/${Uri.encodeComponent(data.key)}?start=$startStr&end=$endStr&name=${Uri.encodeComponent(data.name)}');
   }
-}
-
-class _ProductSalesData {
-  final String? id;
-  final String sku;
-  final String name;
-  final bool isService;
-  double quantity = 0;
-  double totalAmount = 0;
-
-  _ProductSalesData({
-    this.id,
-    required this.sku,
-    required this.name,
-    required this.isService,
-  });
-
-  double get averagePrice => quantity == 0 ? 0 : totalAmount / quantity;
 }

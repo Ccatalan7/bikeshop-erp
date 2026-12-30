@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+import '../utils/layer_rect.dart';
 import 'workshop_asset_content.dart';
 
 class HoverZoomImage extends StatefulWidget {
@@ -50,30 +51,24 @@ class _HoverZoomImageState extends State<HoverZoomImage> {
   }
 
   OverlayEntry _createOverlayEntry() {
-    final renderBox = context.findRenderObject() as RenderBox;
-    final widgetSize = renderBox.size;
-
-    // Get overlay origin so we can express coordinates relative to it
     final overlay = Overlay.of(context);
     final overlayBox = overlay.context.findRenderObject() as RenderBox;
     final overlaySize = overlayBox.size;
-    final overlayPos = overlayBox.localToGlobal(Offset.zero);
-
-    final widgetPos = renderBox.localToGlobal(Offset.zero);
-    final relX = widgetPos.dx - overlayPos.dx;
-    final relY = widgetPos.dy - overlayPos.dy;
+    final at = rectInLayer(
+      context.findRenderObject() as RenderBox,
+      overlayBox,
+    );
 
     // Show to the right of the thumbnail if there's room, otherwise to the left
-    final showOnRight =
-        (relX + widgetSize.width + _zoomSize + 20) < overlaySize.width - 8;
+    final showOnRight = (at.right + _zoomSize + 20) < overlaySize.width - 8;
 
     final left = showOnRight
-        ? relX + widgetSize.width + 10
-        : (relX - _zoomSize - 10)
+        ? at.right + 10
+        : (at.left - _zoomSize - 10)
             .clamp(8.0, overlaySize.width - _zoomSize - 8.0);
 
     // Center overlay vertically on the thumbnail, clamped to screen bounds
-    final top = (relY - (_zoomSize / 2) + (widgetSize.height / 2))
+    final top = (at.center.dy - _zoomSize / 2)
         .clamp(8.0, overlaySize.height - _zoomSize - 8.0);
 
     return OverlayEntry(

@@ -65,8 +65,12 @@ void main() {
       service.indexOf('Future<List<MechanicJob>> _hydrateServiceWarranties('),
       service.indexOf('Future<List<MechanicJob>> _hydrateJobTramos('),
     );
-    expect(hydrate, contains('start += _warrantyJobIdsPerRead'));
-    expect(hydrate, contains(".inFilter('tenant_id', tenantIds)"));
+    expect(hydrate, contains('jobIds.length <= _warrantyJobIdsPerRead'));
+    expect(hydrate, contains('.range(from, from + _warrantyRowsPerRead - 1)'));
+    expect(
+      '.inFilter(\'tenant_id\', tenantIds)'.allMatches(hydrate),
+      hasLength(2),
+    );
     expect(hydrate, contains('.select(_listWarrantyColumns)'));
   });
 }

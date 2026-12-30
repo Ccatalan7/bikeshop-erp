@@ -184,18 +184,18 @@ class DocumentRelayService {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw DocumentRelayException(
-        'El relay respondio HTTP ${response.statusCode}: '
+        'No se pudo traer el documento (${response.statusCode}): '
         '${_responseSnippet(response.bodyBytes)}',
       );
     }
 
     final parsed = _parseRelayResponse(response, sourceUri);
     if (parsed.bytes.isEmpty) {
-      throw const DocumentRelayException('El relay devolvio un archivo vacio.');
+      throw const DocumentRelayException('El documento llegó vacío.');
     }
     if (parsed.bytes.length > _maxPreviewBytes) {
       throw const DocumentRelayException(
-        'El documento recibido es demasiado grande para previsualizar aqui.',
+        'El documento recibido es demasiado grande para previsualizar aquí.',
       );
     }
 
@@ -217,7 +217,7 @@ class DocumentRelayService {
               ?.toString();
       if (encoded == null || encoded.trim().isEmpty) {
         throw const DocumentRelayException(
-          'El relay JSON no incluyo bytesBase64.',
+          'El documento llegó sin su contenido.',
         );
       }
 

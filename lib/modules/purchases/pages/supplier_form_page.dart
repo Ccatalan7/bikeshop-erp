@@ -22,6 +22,7 @@ import '../services/supplier_credential_service.dart';
 import '../services/supplier_relationship_service.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/services/network/operation_identity.dart';
+import '../../../shared/utils/error_words.dart';
 
 @visibleForTesting
 class SupplierCredentialCommandOutcomeUnknown implements Exception {
@@ -1135,7 +1136,7 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
       _showNotice(
         'La ficha se guardó, pero el vendedor no',
         'Revisa el nombre, el WhatsApp (al menos 8 dígitos) y el correo del '
-            'vendedor, y pulsa Guardar cambios otra vez. $error',
+            'vendedor, y pulsa Guardar cambios otra vez. ${errorSentence(error)}',
         VbNoticeTone.danger,
       );
       return false;
@@ -1159,7 +1160,7 @@ class _SupplierFormPageState extends State<SupplierFormPage> {
       if (!mounted) return false;
       _showNotice(
         'La ficha se guardó, pero «Su nombre es también una marca» no',
-        'Pulsa Guardar cambios otra vez. $error',
+        'Pulsa Guardar cambios otra vez. ${errorSentence(error)}',
         VbNoticeTone.danger,
       );
       return false;
@@ -3085,8 +3086,7 @@ class _CredentialsSection extends StatelessWidget {
         child: status == null
             ? Row(children: [
                 const Expanded(
-                    child:
-                        Text('No fue posible leer los metadatos protegidos.')),
+                    child: Text('No se pudieron leer los accesos guardados.')),
                 TextButton(onPressed: onRetry, child: const Text('Reintentar'))
               ])
             : status!.credentials.isEmpty

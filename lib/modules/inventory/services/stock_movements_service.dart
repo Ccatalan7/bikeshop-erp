@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../models/stock_movement.dart';
+import '../../../shared/utils/store_zone.dart';
+import '../../../shared/utils/error_words.dart';
 
 const String stockMovementsDefaultStoreTimezone = 'America/Santiago';
 
@@ -73,25 +74,10 @@ DateTime stockMovementStoreTime(
   );
 }
 
-bool _stockMovementTimeZonesInitialized = false;
-
-tz.Location _stockMovementLocation(String? requestedTimezone) {
-  if (!_stockMovementTimeZonesInitialized) {
-    tzdata.initializeTimeZones();
-    _stockMovementTimeZonesInitialized = true;
-  }
-
-  final timezone = requestedTimezone?.trim();
-  if (timezone != null && timezone.isNotEmpty) {
-    try {
-      return tz.getLocation(timezone);
-    } catch (_) {
-      // Tenant rows are expected to contain an IANA name. A malformed legacy
-      // value must not make the stock ledger unavailable.
-    }
-  }
-  return tz.getLocation(stockMovementsDefaultStoreTimezone);
-}
+// Tenant rows are expected to contain an IANA name. A malformed legacy value
+// must not make the stock ledger unavailable.
+tz.Location _stockMovementLocation(String? requestedTimezone) =>
+    storeZone(requestedTimezone) ?? shopLocation();
 
 enum StockMovementsViewMode {
   recent,
@@ -549,7 +535,7 @@ class StockMovementsService extends ChangeNotifier {
       );
     } catch (e) {
       if (!_ownsLoad(generation)) return;
-      _error = e.toString();
+      _error = errorSentence(e);
       // Keep rows only when they provably belong to the exact same tenant,
       // product, period and ordering. Showing scope A under controls for a
       // failed scope B is worse than an explicit unavailable state.
@@ -708,6 +694,7 @@ class StockMovementsService extends ChangeNotifier {
       }
     }
 
+    await loadStoreZone(requestedTimezone);
     final resolved = _stockMovementLocation(requestedTimezone);
     _storeLocationTenantId = tenantId;
     _storeLocation = resolved;

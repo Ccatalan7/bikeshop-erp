@@ -659,7 +659,7 @@ class _ExactSupplierRow extends StatelessWidget {
         if (layout.showEvidence)
           _Metric(
             flex: 15,
-            value: 'Catálogo legacy',
+            value: 'Catálogo anterior',
             caption: product.purchaseCount == 0
                 ? 'sin compras en este ERP'
                 : '${product.purchaseCount} compras ERP',
@@ -1177,56 +1177,57 @@ class _PortalResultTableRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 18,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  candidate.name,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      candidate.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: PurchaseType.rowTitle.copyWith(color: tokens.ink),
+                    ),
+                    if (candidate.code.isNotEmpty)
+                      Text(
+                        candidate.code,
+                        style:
+                            PurchaseType.meta.copyWith(color: tokens.inkMuted),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 7,
+                child: Text(
+                  candidate.brand ?? '—',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: PurchaseType.rowTitle.copyWith(color: tokens.ink),
+                  style: PurchaseType.body.copyWith(color: tokens.ink),
                 ),
-                if (candidate.code.isNotEmpty)
-                  Text(
-                    candidate.code,
-                    style: PurchaseType.meta.copyWith(color: tokens.inkMuted),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 7,
-            child: Text(
-              candidate.brand ?? '—',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: PurchaseType.body.copyWith(color: tokens.ink),
-            ),
-          ),
-          Expanded(
-            flex: 7,
-            child: Text(
-              PurchaseMoney.format(candidate.priceNet, 'CLP'),
-              textAlign: TextAlign.end,
-              style: PurchaseType.metricSmall.copyWith(
-                color: tokens.ink,
-                fontFeatures: PurchaseType.tabular,
               ),
-            ),
-          ),
-          Expanded(
-            flex: 8,
-            child: Text(
-              _portalMatchLabel(match),
-              textAlign: TextAlign.end,
-              style: PurchaseType.body.copyWith(color: tokens.ink),
-            ),
-          ),
-        ],
+              Expanded(
+                flex: 7,
+                child: Text(
+                  PurchaseMoney.format(candidate.priceNet, 'CLP'),
+                  textAlign: TextAlign.end,
+                  style: PurchaseType.metricSmall.copyWith(
+                    color: tokens.ink,
+                    fontFeatures: PurchaseType.tabular,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 8,
+                child: Text(
+                  _portalMatchLabel(match),
+                  textAlign: TextAlign.end,
+                  style: PurchaseType.body.copyWith(color: tokens.ink),
+                ),
+              ),
+            ],
           ),
           SupplierRequirementFindings(findings: match.requirementFindings),
         ],
@@ -1409,10 +1410,9 @@ String _findingLabel(SupplyRequirementFinding finding) {
   // entrega la cita literal —«sin tapones»—, y anteponer otro `sin` mostraba
   // «sin sin tapones». Se antepone sólo cuando la etiqueta no lo dice ya.
   final etiqueta = finding.label.trim();
-  final yaNegada = RegExp(r'^(sin|no)\b', caseSensitive: false)
-      .hasMatch(etiqueta);
-  final palabra =
-      finding.affirmed || yaNegada ? etiqueta : 'sin $etiqueta';
+  final yaNegada =
+      RegExp(r'^(sin|no)\b', caseSensitive: false).hasMatch(etiqueta);
+  final palabra = finding.affirmed || yaNegada ? etiqueta : 'sin $etiqueta';
   return switch (finding.status) {
     SupplyRequirementStatus.proven => '$palabra: lo dice el proveedor',
     SupplyRequirementStatus.contradicted => '$palabra: el proveedor dice lo '

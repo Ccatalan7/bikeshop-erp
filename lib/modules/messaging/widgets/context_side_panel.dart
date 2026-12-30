@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../sales/models/sales_models.dart';
@@ -137,7 +138,7 @@ class _JobPanel extends StatelessWidget {
                 'Mecánico', job.assignedTechnicianName ?? 'Sin asignar'),
             const SizedBox(height: 16),
             _buildSectionHeader('Finanzas'),
-            _buildInfoRow('Total', '\$${job.totalCost.toStringAsFixed(0)}'),
+            _buildInfoRow('Total', ChileanUtils.formatCurrency(job.totalCost)),
             // Add more job details here as needed
           ],
         );
@@ -382,11 +383,7 @@ Widget _buildHeaderLink(BuildContext context,
   );
 }
 
-String _formatClp(double value) => NumberFormat.currency(
-      locale: 'es_CL',
-      symbol: r'$',
-      decimalDigits: 0,
-    ).format(value);
+String _formatClp(double value) => ChileanUtils.currencyFormat.format(value);
 
 String _invoiceStatusLabel(InvoiceStatus status) => switch (status) {
       InvoiceStatus.draft => 'Borrador',

@@ -5,6 +5,7 @@ import 'dart:ui' show Color;
 import 'package:vinabike_public_core/modules/bikeshop/models/bike_type.dart';
 
 import '../config/bike_colors.dart';
+import '../config/bike_intake_answers.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import 'job_stage.dart';
 import 'workshop_operation_metrics.dart';
@@ -495,8 +496,8 @@ class BikeAggregateSaveResult extends BikeAggregate {
 
 const Map<String, String> _bikeProfileBrakeTypeLabels = {
   'rim': 'Llanta',
-  'mechanical_disc': 'Disco mecanico',
-  'hydraulic_disc': 'Disco hidraulico',
+  'mechanical_disc': 'Disco mecánico',
+  'hydraulic_disc': 'Disco hidráulico',
   'roller_brake': 'Roller brake',
   'drum_brake': 'Tambor',
   'coaster_brake': 'Contrapedal',
@@ -537,38 +538,6 @@ const Map<String, String> _bikeProfileValveTypeLabels = {
   'schrader': 'Schrader',
   'dunlop': 'Dunlop',
   'other': 'Otra',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _bikeProfileMaintenanceLabels = {
-  'regular': 'Regular',
-  'occasional': 'Ocasional',
-  'poor': 'Deficiente',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _bikeProfilePrimaryUseLabels = {
-  'urban': 'Urbano',
-  'commute': 'Traslado',
-  'sport': 'Deportivo',
-  'trail': 'Trail',
-  'downhill': 'Downhill',
-  'gravel': 'Gravel',
-  'delivery': 'Delivery',
-  'mixed': 'Mixto',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _bikeProfileYesNoUnknownLabels = {
-  'yes': 'Si',
-  'no': 'No',
-  'unknown': 'Desconocido',
-};
-
-const Map<String, String> _bikeProfileStorageLabels = {
-  'indoor': 'Interior',
-  'covered_outdoor': 'Exterior cubierto',
-  'outdoor': 'Exterior',
   'unknown': 'Desconocido',
 };
 
@@ -658,38 +627,19 @@ class BikeProfileSummaryBuilder {
   }
 
   static List<String> buildIntakeHighlights(
-      Map<String, dynamic> intakeProfile) {
-    final highlights = <String>[];
-    final primaryUse = _bikeProfileLabelFor(
-        _bikeProfilePrimaryUseLabels, intakeProfile['primaryUse']);
-    final maintenance = _bikeProfileLabelFor(
-      _bikeProfileMaintenanceLabels,
-      intakeProfile['declaredMaintenanceHistory'],
-    );
-    final accident = _bikeProfileLabelFor(
-      _bikeProfileYesNoUnknownLabels,
-      intakeProfile['accidentHistory'],
-    );
-    final storage = _bikeProfileLabelFor(
-      _bikeProfileStorageLabels,
-      intakeProfile['storageCondition'],
-    );
-
-    if (primaryUse != null) {
-      highlights.add('Uso principal: $primaryUse');
-    }
-    if (maintenance != null) {
-      highlights.add('Historial declarado: $maintenance');
-    }
-    if (accident != null) {
-      highlights.add('Accidentes: $accident');
-    }
-    if (storage != null) {
-      highlights.add('Guardado: $storage');
-    }
-
-    return highlights;
-  }
+          Map<String, dynamic> intakeProfile) =>
+      [
+        for (final key in const [
+          'primaryUse',
+          'declaredMaintenanceHistory',
+          'accidentHistory',
+          'storageCondition',
+        ])
+          if (_bikeProfileLabelFor(
+                  kBikeIntakeAnswers[key]!.options, intakeProfile[key])
+              case final answer?)
+            '${kBikeIntakeAnswers[key]!.label}: $answer',
+      ];
 
   static List<String> buildTechnicalHighlights({
     required Bike bike,
@@ -822,7 +772,7 @@ class BikeProfileSummaryBuilder {
       highlights.add('Rayos: ${bike.spokeCount}');
     }
     if (valveType != null) {
-      highlights.add('Valvula: $valveType');
+      highlights.add('Válvula: $valveType');
     }
     if (bottomBracketHighlight != null) {
       highlights.add(bottomBracketHighlight);
@@ -849,14 +799,14 @@ class BikeProfileSummaryBuilder {
 
     final drivetrainSpeeds = technicalValues['drivetrainSpeeds']?.toString();
     if (drivetrainSpeeds == null || drivetrainSpeeds.isEmpty) {
-      warnings.add('Falta confirmar velocidad de transmision');
+      warnings.add('Falta confirmar velocidad de transmisión');
     }
 
     final suspensionLayout = technicalValues['suspensionLayout']?.toString();
     if (bike.bikeType != null &&
         bike.bikeType != BikeType.other &&
         (suspensionLayout == null || suspensionLayout.isEmpty)) {
-      warnings.add('Falta confirmar configuracion de suspension');
+      warnings.add('Falta confirmar configuración de suspensión');
     }
 
     return warnings;
@@ -1005,7 +955,7 @@ class BikeRecordSnapshot {
       base.add('Color: $color');
     }
     if (bike.isUnderWarranty) {
-      base.add('Garantia activa');
+      base.add('Garantía activa');
     }
 
     return base;
@@ -1489,9 +1439,9 @@ enum StatusPhase {
   String get displayName {
     switch (this) {
       case StatusPhase.todo:
-        return 'Por Hacer';
+        return 'Por hacer';
       case StatusPhase.inProgress:
-        return 'En Progreso';
+        return 'En progreso';
       case StatusPhase.complete:
         return 'Completado';
     }

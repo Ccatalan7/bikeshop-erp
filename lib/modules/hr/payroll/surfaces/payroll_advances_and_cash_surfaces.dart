@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_accent_action.dart';
+import '../../../../shared/utils/error_words.dart';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 2d — Anticipos: superficie hermana de Nóminas, employee-first.
@@ -1019,7 +1020,8 @@ class _AdvanceLedgerPaginationControl extends StatelessWidget {
             Semantics(
               container: true,
               liveRegion: true,
-              label: 'Error al cargar movimientos anteriores: $error',
+              label:
+                  'Error al cargar movimientos anteriores: ${errorWords(error)}',
               child: ExcludeSemantics(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

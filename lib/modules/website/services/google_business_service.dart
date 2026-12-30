@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/website_editor_capability.dart';
 import '../models/website_editor_oauth_intent.dart';
+import '../../../shared/utils/error_words.dart';
 
 // ignore: avoid_web_libraries_in_flutter
 import 'package:web/web.dart'
@@ -648,7 +649,7 @@ class GoogleBusinessService with ChangeNotifier {
 
       return allLocations;
     } catch (e) {
-      _error = e.toString();
+      _error = errorSentence(e);
       debugPrint(_error);
       rethrow;
     } finally {
@@ -715,7 +716,7 @@ class GoogleBusinessService with ChangeNotifier {
       final reviews = (data['reviews'] as List?) ?? [];
       return reviews.map((r) => r as Map<String, dynamic>).toList();
     } catch (e) {
-      _error = 'Error fetching reviews: $e';
+      _error = 'No se pudieron leer las reseñas: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;

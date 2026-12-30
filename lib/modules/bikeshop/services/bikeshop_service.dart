@@ -1973,8 +1973,13 @@ class BikeshopService extends ChangeNotifier {
   /// The jobs list asked for every job's warranty in one `in.(…)`: ~560 ids
   /// made a 26 kB URL that the gateway refused with 400 (35 times a day on
   /// the workshop computer), and the list showed no warranty at all
-  /// (2026-10-31). The ids now go in pages that fit a URL.
+  /// (2026-10-31). Up to this many go by id; a bigger list is a full load and
+  /// reads the workshop's, by pages: as pages of ids it was eight reads at
+  /// once, every time the ERP opened (2026-12-30, R-331).
   static const int _warrantyJobIdsPerRead = 100;
+
+  /// The rows the API answers at most in one read.
+  static const int _warrantyRowsPerRead = 1000;
 
   /// What the list and the calendar show of a warranty («Garantía 12d»,
   /// «Venció 03/10») and filter by: ~19 kB compressed for 590 jobs instead
@@ -1996,30 +2001,31 @@ class BikeshopService extends ChangeNotifier {
     if (jobIds.isEmpty || tenantIds.isEmpty) return jobs;
 
     try {
-      final pages = await Future.wait([
-        for (var start = 0;
-            start < jobIds.length;
-            start += _warrantyJobIdsPerRead)
-          Supabase.instance.client
+      final rows = <dynamic>[];
+      if (jobIds.length <= _warrantyJobIdsPerRead) {
+        rows.addAll(
+          await Supabase.instance.client
               .from('mechanic_job_service_warranty_view')
               .select(_listWarrantyColumns)
               .inFilter('tenant_id', tenantIds)
-              .inFilter(
-                'job_id',
-                jobIds.sublist(
-                  start,
-                  start + _warrantyJobIdsPerRead > jobIds.length
-                      ? jobIds.length
-                      : start + _warrantyJobIdsPerRead,
-                ),
-              ),
-      ]);
+              .inFilter('job_id', jobIds),
+        );
+      } else {
+        for (var from = 0;; from += _warrantyRowsPerRead) {
+          final page = await Supabase.instance.client
+              .from('mechanic_job_service_warranty_view')
+              .select(_listWarrantyColumns)
+              .inFilter('tenant_id', tenantIds)
+              .order('job_id', ascending: true)
+              .range(from, from + _warrantyRowsPerRead - 1);
+          rows.addAll(page);
+          if (page.length < _warrantyRowsPerRead) break;
+        }
+      }
       final byJobId = <String, MechanicJobServiceWarranty>{
-        for (final data in pages)
-          for (final raw in data as List<dynamic>)
-            if ((raw as Map<String, dynamic>)['job_id'] != null)
-              raw['job_id'].toString():
-                  MechanicJobServiceWarranty.fromJson(raw),
+        for (final raw in rows)
+          if ((raw as Map<String, dynamic>)['job_id'] != null)
+            raw['job_id'].toString(): MechanicJobServiceWarranty.fromJson(raw),
       };
 
       return jobs

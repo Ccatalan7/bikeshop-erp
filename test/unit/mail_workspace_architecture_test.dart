@@ -26,7 +26,7 @@ void main() {
     ).readAsStringSync();
 
     expect(router, contains("path: '/mail'"));
-    expect(router, contains('child: mail.MailInboxPage('));
+    expect(router, contains('office.MailInboxPage('));
     expect(
       router,
       contains("initialProviderId: state.uri.queryParameters['providerId']"),

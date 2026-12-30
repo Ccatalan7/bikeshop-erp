@@ -170,7 +170,8 @@ class _SyncTabState extends State<_SyncTab> {
         'La sesión del editor cambió. No se guardaron los datos de Google.',
       );
     } catch (error) {
-      _showMessage('Error: $error', backgroundColor: Colors.red);
+      _showMessage('No se pudo: ${errorWords(error)}',
+          backgroundColor: Colors.red);
     } finally {
       if (mounted) setState(() => _locationsInFlight = false);
     }
@@ -220,7 +221,8 @@ class _SyncTabState extends State<_SyncTab> {
         'La sesión del editor cambió. No se guardaron las reseñas.',
       );
     } catch (error) {
-      _showMessage('Error: $error', backgroundColor: Colors.red);
+      _showMessage('No se pudo: ${errorWords(error)}',
+          backgroundColor: Colors.red);
     } finally {
       if (mounted) setState(() => _reviewsInFlight = false);
     }

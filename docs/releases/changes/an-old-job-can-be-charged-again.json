@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "an-old-job-can-be-charged-again",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "android",
+    "web"
+  ],
+  "module": "sales",
+  "title": "Cobrar un trabajo antiguo",
+  "summary": "Si se deshacía el pago de un trabajo de antes de agosto, muchas veces no dejaba registrarlo de nuevo, porque la factura decía una línea de otra forma.",
+  "items": [
+    "Si la factura y el trabajo no suman lo mismo, muestra las dos cifras: se cobra la de la factura, o se pone al día y se cobra la del trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/sales/widgets/payment_form.dart",
+      "sha256": "b9fefef9b9b269c9df688338c2a8ed2cd88758b8b8cb8ac871ca3efce14e710a"
+    },
+    {
+      "path": "lib/modules/sales/widgets/job_invoice_total_dialog.dart",
+      "sha256": "f9c4e7565273bbf863e64cd9d67916949776d59f1ef3d2139ad289ac2d9a680f"
+    },
+    {
+      "path": "lib/modules/sales/models/job_invoice_difference.dart",
+      "sha256": "7eb0ccc4cd4936a536c9cc7be7a9ab84312704009ae0c0d14d4fbec22f62ff22"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "6c880306e2f7af0c12af49e6feca5b890c770224d799bcd748260aaf3b252a80"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "54505c8adeb796a6e71c6bbee8d2e4d4dcbbdaddb0fc644412e1465fbe8fc782"
+    },
+    {
+      "path": "supabase/migrations/20261231320000_an_old_job_is_charged_again.sql",
+      "sha256": "a950e0bc3ef47ae47d376b0179ca03690871853552823da5ce2232fc17837974"
+    },
+    {
+      "path": "test/widgets/job_invoice_total_test.dart",
+      "sha256": "084c973bf4ad1de5c0bdc0d13f8ed9c820cec8563a5e026f4d5cc3f3c28f939d"
+    }
+  ]
+}

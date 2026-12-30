@@ -1025,7 +1025,7 @@ select ok(
         -- El widget del teléfono (20261223500000): se abre con una llave de 64
         -- caracteres propia de ese aparato, guardada como huella, y deja de
         -- valer si su dueño pierde el acceso.
-        'public.finance_widget_read_v1(text)'::regprocedure,
+        'public.finance_widget_read_v1(text, text)'::regprocedure,
         'public.finance_widget_unlink_v1(text)'::regprocedure,
         -- El computador del taller (20261231090000), revisado el 2026-12-30: se
         -- usa antes de que alguien entre. Todas piden el secreto de ese equipo,
@@ -1036,7 +1036,7 @@ select ok(
         'public.shop_computer_email_v1(uuid,text,uuid)'::regprocedure,
         'public.shop_sign_in_ask_v1(uuid,text,uuid,text,text)'::regprocedure,
         'public.shop_sign_in_state_v1(uuid,text,uuid)'::regprocedure,
-        'public.shop_clock_v1(uuid,text,uuid,text)'::regprocedure
+        'public.shop_clock_v1(uuid,text,uuid,text,timestamptz)'::regprocedure
       )
   ),
   'anonymous SECURITY DEFINER execution is limited to the explicit public allowlist'

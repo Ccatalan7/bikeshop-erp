@@ -24,3 +24,12 @@ Deno.test("the signal carries no figure and nothing to show", () => {
   assertEquals(message.data, { kind: "finance_widget" });
   assertEquals("notification" in message, false);
 });
+
+Deno.test("the signal waits for a phone with its screen off", () => {
+  const message = buildFinanceWidgetMessage("t1");
+  // A night, or a morning asleep: the last sale still arrives on waking up.
+  assertEquals(parseInt(message.android.ttl) >= 12 * 60 * 60, true);
+  // Several may be waiting. A shared key would take one of the four that FCM
+  // keeps for this app, and the chats use them.
+  assertEquals("collapse_key" in message.android, false);
+});

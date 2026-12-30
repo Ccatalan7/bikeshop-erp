@@ -9,6 +9,7 @@ import '../../../shared/utils/purchase_document_pdf_generator.dart';
 import '../../purchases/pages/purchase_invoice_form_page.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../settings/services/appearance_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// The document as it stands after an edit, ready to replace what the composer
 /// is holding.
@@ -159,7 +160,8 @@ class _PurchaseDocumentPreviewDialogState
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo rehacer el documento: $error'),
+          content:
+              Text('No se pudo rehacer el documento: ${errorWords(error)}'),
           backgroundColor: Colors.red,
         ),
       );

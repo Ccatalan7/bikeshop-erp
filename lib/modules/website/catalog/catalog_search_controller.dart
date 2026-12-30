@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/tenant_service.dart';
 import 'catalog_search_models.dart';
 import 'catalog_web_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Búsquedas» of the store catalog: the searches without results and the
 /// search's vocabulary, read apart from the catalog's projection (a word
@@ -82,7 +83,7 @@ class CatalogSearchController extends ChangeNotifier {
       _error = null;
     } catch (error) {
       if (generation != _generation) return;
-      _error = '$error';
+      _error = errorSentence(error);
     } finally {
       if (generation == _generation) {
         _loading = false;

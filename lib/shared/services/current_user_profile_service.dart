@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -92,6 +94,22 @@ class SupabaseCurrentUserProfileGateway implements CurrentUserProfileGateway {
   }
 }
 
+/// Una lectura del perfil en curso: de quién es y con qué taller partió.
+class _ProfileLoad {
+  _ProfileLoad(this.fingerprint);
+
+  final String fingerprint;
+
+  /// Nulo mientras no se sabe.
+  String? tenantId;
+
+  final Completer<void> _finished = Completer<void>();
+
+  Future<void> get finished => _finished.future;
+
+  void finish() => _finished.complete();
+}
+
 /// Session-scoped read model and safe self-service commands for `/profile`.
 ///
 /// Every load is bound to one Auth user, one resolved tenant, and one
@@ -129,6 +147,7 @@ class CurrentUserProfileService extends ChangeNotifier {
   String? _tenantId;
   String? _identityFingerprint;
   String? _pendingOtherSessionsRevocationUserId;
+  _ProfileLoad? _load;
 
   CurrentUserProfile? get profile => _profile;
   CurrentUserProfileLoadIssue? get loadIssue => _loadIssue;
@@ -149,6 +168,16 @@ class CurrentUserProfileService extends ChangeNotifier {
     }
 
     final fingerprint = _fingerprint(identity);
+    final running = _load;
+    if (!force && running != null && running.fingerprint == fingerprint) {
+      // Al abrir, la misma cuenta avisa de nuevo con su perfil a medio leer.
+      // Empezar otra vez botaba esa respuesta: dos viajes más antes de que el
+      // Inicio pidiera lo suyo (2026-12-30).
+      final asked = _generation;
+      if (await _isFor(running, resolveTenantId)) return running.finished;
+      if (_disposed || asked != _generation) return;
+    }
+
     final sameIdentity = _userId == identity.id;
     final previousFingerprint = _identityFingerprint;
     final wasLoading = _isLoading;
@@ -164,6 +193,7 @@ class CurrentUserProfileService extends ChangeNotifier {
     _userId = identity.id;
     _identityFingerprint = fingerprint;
     _isLoading = true;
+    final load = _load = _ProfileLoad(fingerprint);
     _notify();
 
     String? resolvedTenantId;
@@ -171,6 +201,7 @@ class CurrentUserProfileService extends ChangeNotifier {
     try {
       resolvedTenantId = await resolveTenantId();
       if (!_isCurrent(identity.id, generation)) return;
+      load.tenantId = resolvedTenantId;
 
       final scopeChanged = resolvedTenantId != null &&
           _bindResolvedTenantScope(resolvedTenantId);
@@ -186,6 +217,11 @@ class CurrentUserProfileService extends ChangeNotifier {
         return;
       }
 
+      // El taller ya se sabe: su nombre se pide junto con el perfil. Si falla,
+      // lo dice quien lo espera más abajo.
+      final tenantRows = resolvedTenantId == null
+          ? null
+          : (_gateway.getTenantRows(resolvedTenantId)..ignore());
       final context = await _gateway.getMyErpProfile();
       if (!_isCurrent(identity.id, generation)) return;
       rpcTenantId = _optionalString(context['tenantId']);
@@ -193,6 +229,7 @@ class CurrentUserProfileService extends ChangeNotifier {
         identity: identity,
         context: context,
         resolvedTenantId: resolvedTenantId,
+        tenantRows: tenantRows,
       );
       if (!_isCurrent(identity.id, generation)) return;
 
@@ -214,10 +251,28 @@ class CurrentUserProfileService extends ChangeNotifier {
       _loadIssue = issue;
       debugPrint('⚠️ [MyProfile] Scoped profile load failed');
     } finally {
+      if (identical(_load, load)) _load = null;
       if (_isCurrent(identity.id, generation)) {
         _isLoading = false;
         _notify();
       }
+      load.finish();
+    }
+  }
+
+  /// Si [load] sigue en curso y es para el taller de esta cuenta. Uno que no se
+  /// pudo saber no lo es: esa llamada lee de nuevo.
+  Future<bool> _isFor(
+    _ProfileLoad load,
+    Future<String?> Function() resolveTenantId,
+  ) async {
+    try {
+      final tenantId = await resolveTenantId();
+      return tenantId != null &&
+          tenantId == load.tenantId &&
+          identical(_load, load);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -375,13 +430,14 @@ class CurrentUserProfileService extends ChangeNotifier {
     required CurrentUserIdentity identity,
     required Map<String, dynamic> context,
     required String? resolvedTenantId,
+    required Future<List<Map<String, dynamic>>>? tenantRows,
   }) async {
     final userId = _requiredString(context, 'userId');
     final tenantId = _requiredString(context, 'tenantId');
     _requiredString(context, 'profileId');
     final role = _requiredString(context, 'role').toLowerCase();
 
-    if (resolvedTenantId == null) {
+    if (resolvedTenantId == null || tenantRows == null) {
       throw const _CurrentUserProfileUnavailable();
     }
     if (userId != identity.id ||
@@ -391,11 +447,11 @@ class CurrentUserProfileService extends ChangeNotifier {
     }
 
     final permissions = _parsePermissions(context['permissions']);
-    final tenantRows = await _gateway.getTenantRows(tenantId);
-    if (tenantRows.length != 1) {
+    final tenants = await tenantRows;
+    if (tenants.length != 1) {
       throw const FormatException('Invalid tenant context');
     }
-    final tenant = tenantRows.single;
+    final tenant = tenants.single;
     if (_requiredString(tenant, 'id') != tenantId ||
         tenant['is_active'] != true) {
       throw const FormatException('Invalid tenant context');
@@ -559,6 +615,7 @@ class CurrentUserProfileService extends ChangeNotifier {
     _userId = null;
     _tenantId = null;
     _identityFingerprint = null;
+    _load = null;
     _profile = null;
     _loadIssue = null;
     _isLoading = false;

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../models/intelligent_purchasing_models.dart';
 import 'purchase_visual_language.dart';
+import '../../../shared/utils/figures.dart';
 
 /// Totales del plan, separados por moneda, y el paso final inline.
 class PurchasePlanClose extends StatefulWidget {
@@ -93,9 +94,8 @@ class _PurchasePlanCloseState extends State<PurchasePlanClose> {
             ),
           _TotalRow(
             label: 'MARGEN PROYECTADO',
-            value: margin == null
-                ? 'sin base'
-                : '${(margin.ratio * 100).toStringAsFixed(1)} %',
+            value:
+                margin == null ? 'sin base' : '${figure(margin.ratio * 100)} %',
             note: margin == null
                 ? 'ninguna línea tiene precio de venta vigente'
                 : margin.covered == widget.lines.length

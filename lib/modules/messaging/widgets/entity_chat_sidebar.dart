@@ -13,6 +13,7 @@ import '../models/conversation.dart';
 import '../utils/conversation_channel_presentation.dart';
 import '../widgets/chat_window.dart';
 import '../../mail/work/mail_record_history.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum _EntityChatStartChannel { website, whatsapp }
 
@@ -328,7 +329,7 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error creando chat: $e')),
+          SnackBar(content: Text('Error creando chat: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -555,7 +556,7 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error eliminando chat: $e')),
+        SnackBar(content: Text('Error eliminando chat: ${errorWords(e)}')),
       );
     } finally {
       if (mounted) {

@@ -848,6 +848,19 @@ devuelve la ruta exacta). El código del recibo se mantiene estable
 —`invalid_tool_arguments`— porque es lo que permite agruparlos; el detalle viaja
 en el mensaje que recibe el modelo, que es quien tiene que corregirlo.
 
+### El motivo de un error tiene un solo dueño (2026-12-30)
+
+Una pantalla no pega `$e`: usa `errorWords` o `errorSentence`
+(`lib/shared/utils/error_words.dart`). La base contesta en inglés o en clave en
+tres de cada cuatro rechazos, y se leía «PostgrestException(message: …)». Lo
+vigila `test/unit/errors_are_worded_contract_test.dart`.
+
+- Un `raise exception` que una persona puede provocar se escribe en castellano:
+  llega tal cual. Un motivo que sólo una pantalla sabe explicar va en `known`.
+- Lo que decide por el texto (`contains('job_total_changed')`) lee la excepción,
+  no lo que dice `errorWords`.
+- El detalle técnico está en `scripts/db/hosted_logs.sh`.
+
 ### Model-visible AI tools must close the durable receipt contract
 
 **2026-08-16 — one real provider run was lost to this split contract.** Adding
@@ -4278,7 +4291,7 @@ flutter build web --release -t lib/main_store.dart -o build/web_store
 
 # ERP: Uses default main.dart, without Flutter's offline worker (2026-10-07)
 flutter build web --release --pwa-strategy=none -o build/web_erp
-cp scripts/erp_web/flutter_service_worker.js build/web_erp/flutter_service_worker.js
+python3 scripts/erp_web/finish_build.py build/web_erp
 ```
 
 ## ❌ WRONG Build Commands (WILL BREAK THE STORE!)
@@ -4442,6 +4455,10 @@ Future<void> useHeavyFeature() async {
   heavy.doSomething();
 }
 ```
+
+In the ERP a page or a panel goes behind a `ProgramPart` instead, which waits, keeps the
+page's state and says when it could not load: `docs/development/WEB_PREVIEW.md`, «Qué baja
+el ERP al entrar, y cómo se mide».
 
 ### Rule 3: Check what your imports import
 
@@ -6380,8 +6397,9 @@ el panel en «Algo salió mal» al cargar y en cada recarga, hasta borrar la
 caché a mano. Costó media ronda de verificación creer que era el código nuevo.
 
 - Todo build del ERP web va con `--pwa-strategy=none`, y el que se publica
-  copia `scripts/erp_web/flutter_service_worker.js` encima del archivo vacío
-  que deja Flutter: el navegador que todavía tiene el worker viejo se lo
+  termina con `scripts/erp_web/finish_build.py`, que pone
+  `scripts/erp_web/flutter_service_worker.js` encima del archivo vacío que
+  deja Flutter: el navegador que todavía tiene el worker viejo se lo
   cambia por ése, que borra las cachés `flutter-*` y se desregistra sin
   recargar la página. Medido en el Chrome del dueño con 2450c55e: retirado
   antes de 10 s, pero esa primera carga corrió el `main.dart.js` viejo, que

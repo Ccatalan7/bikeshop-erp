@@ -149,7 +149,7 @@ void main() {
               find.byKey(const ValueKey('main-layout-mobile-notifications')),
           'mensajes': find.byKey(const ValueKey('main-layout-mobile-messages')),
           'tareas': find.byKey(const ValueKey('main-layout-mobile-workspaces')),
-          'contexto': find.text('Activos · 42 · 3 vencidos'),
+          'contexto': _contextLine('Activos · 42 · 3 vencidos'),
           'nuevo': find.ancestor(
             of: find.text('Nuevo'),
             matching: find.byWidgetPredicate((w) => w is TextButton),
@@ -170,6 +170,29 @@ void main() {
       });
     }
   }
+
+  // Se leía «S51 · 3 por resolv…»: el dato que no cabe se suelta entero.
+  testWidgets('la línea bajo el título no corta un dato por la mitad',
+      (tester) async {
+    const parts = ['S51', '3 por resolver', r'$100.000'];
+    final line = parts.join(' · ');
+    for (final width in const [360.0, 384.0, 412.0, 700.0]) {
+      await _pump(
+        tester,
+        width: width,
+        header: MainLayoutCompactHeader(title: 'Nóminas', contextLine: line),
+      );
+      final text = _contextLine(line);
+      final shown = tester.widget<Text>(text).data!.split(' · ');
+      expect(shown, parts.take(shown.length), reason: '$width');
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse, reason: '$width');
+    }
+    // La última es ancha: están todos.
+    expect(find.text(line), findsOneWidget);
+  });
 
   testWidgets('en un teléfono el buscador toma el ancho de la pantalla',
       (tester) async {
@@ -249,6 +272,43 @@ void main() {
     );
     expect(title.didExceedMaxLines, isFalse);
   });
+
+  testWidgets('con buscador, un título largo usa dos líneas', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    Future<RenderParagraph> titled(String title, String context) async {
+      await _pump(
+        tester,
+        width: 412,
+        header: MainLayoutCompactHeader(
+          title: title,
+          contextLine: context,
+          search: MainLayoutCompactSearch(
+            controller: controller,
+            onChanged: (_) {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.textContaining(title),
+          matching: find.byType(RichText),
+        ),
+      );
+    }
+
+    // El nombre de la pantalla va entero, y su dato al final si queda lugar.
+    final both = await titled('Lo que no puede faltar', '168 cosas');
+    expect(both.didExceedMaxLines, isFalse);
+    expect(both.text.toPlainText(), 'Lo que no puede faltar · 168 cosas');
+
+    // Sin lugar, cede el dato.
+    final alone = await titled('Lo que no puede faltar',
+        '168 cosas del taller, 12 agotadas y 4 pedidas');
+    expect(alone.didExceedMaxLines, isFalse);
+    expect(alone.text.toPlainText(), 'Lo que no puede faltar');
+  });
 }
 
 Future<void> _pump(
@@ -294,3 +354,7 @@ Future<void> _pump(
   );
   await tester.pumpAndSettle();
 }
+
+/// Se busca por lo que se lee en voz alta: lo dibujado puede ser menos.
+Finder _contextLine(String line) =>
+    find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == line);

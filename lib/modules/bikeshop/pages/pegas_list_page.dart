@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/search_widget.dart';
@@ -25,6 +26,7 @@ import '../widgets/pega_detail_view.dart';
 import '../widgets/split_new_job_button.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_completion_blocked_dialog.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PegasListPage extends StatefulWidget {
   const PegasListPage({super.key});
@@ -175,7 +177,7 @@ class _PegasListPageState extends State<PegasListPage> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error cargando trabajos: $e'),
+            content: Text('Error cargando trabajos: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -224,7 +226,7 @@ class _PegasListPageState extends State<PegasListPage> {
       setState(() => _loadingDetails = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando detalles: $e'),
+          content: Text('Error cargando detalles: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -350,7 +352,7 @@ class _PegasListPageState extends State<PegasListPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error actualizando estado: $e'),
+            content: Text('Error actualizando estado: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -960,7 +962,7 @@ class _PegasListPageState extends State<PegasListPage> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '\$${job.totalCost.toStringAsFixed(0)}',
+                        ChileanUtils.formatCurrency(job.totalCost),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -1357,7 +1359,8 @@ class _PegasListPageState extends State<PegasListPage> {
             } catch (e) {
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error eliminando ítem: $e')),
+                  SnackBar(
+                      content: Text('Error eliminando ítem: ${errorWords(e)}')),
                 );
               }
             }
@@ -1731,7 +1734,7 @@ class _PegasListPageState extends State<PegasListPage> {
                         border: Border.all(color: Colors.green[200]!),
                       ),
                       child: Text(
-                        '\$${job.totalCost.toStringAsFixed(0)}',
+                        ChileanUtils.formatCurrency(job.totalCost),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,

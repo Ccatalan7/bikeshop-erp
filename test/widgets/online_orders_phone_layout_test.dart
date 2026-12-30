@@ -153,6 +153,42 @@ void main() {
     }
   }
 
+  // «Entregado, sin pagar» no le deja lugar al número en la misma línea: salía
+  // «WEB-26-000…», y por él se busca el pedido.
+  for (final (width, textScale) in const [(360.0, 1.0), (390.0, 1.3)]) {
+    testWidgets(
+        'el número del pedido sale entero en la lista (${width.toInt()})',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_host(
+        brightness: Brightness.light,
+        textScale: textScale,
+        service: _OrdersFake([
+          _transferOrder().copyWith(status: 'delivered'),
+          _paidOrderWaitingForItsSale(),
+        ]),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      for (final number in ['WEB-26-00033', 'WEB-26-00021']) {
+        final line = find.textContaining(number, findRichText: true);
+        expect(line, findsOneWidget);
+        expect(tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+            isFalse,
+            reason: number);
+      }
+      expect(tester.takeException(), isNull);
+      if (shotsDir != null) {
+        await expectLater(
+            find.byType(OnlineOrdersPage),
+            matchesGoldenFile(
+                Uri.file('$shotsDir/lista-sin-pagar-${width.toInt()}.png')));
+      }
+    });
+  }
+
   Future<void> openTransfer(
     WidgetTester tester,
     _OrdersFake service, {
@@ -430,6 +466,122 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // El menú «⋯» de la ficha, abierto.
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find
+        .descendant(
+          of: find.byType(OnlineOrderSheet),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is PopupMenuButton<String>,
+          ),
+        )
+        .first);
+    await tester.pumpAndSettle();
+  }
+
+  // R-314: una transferencia confirmada por error sólo ofrecía devolverla.
+  for (final width in [390.0, 1440.0]) {
+    testWidgets('se confirmó y no llegó: vuelve a esperar su pago a ${width}px',
+        (tester) async {
+      final service = _OrdersFake([
+        _transferOrder()
+            .copyWith(status: 'ready_for_pickup', paymentStatus: 'paid'),
+      ])
+        ..inBank = true;
+      await openTransfer(tester, service, width: width);
+      expect(find.text('Confirmar pago'), findsNothing);
+      await openMenu(tester);
+      expect(find.text('Gestionar devolución'), findsOneWidget);
+      if (shotsDir != null) {
+        await expectLater(find.byType(MaterialApp),
+            matchesGoldenFile(Uri.file('$shotsDir/menu-no-llego-$width.png')));
+      }
+      await tester.tap(find.text('La transferencia no llegó'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿No llegó la transferencia?'), findsOneWidget);
+      expect(find.text('Por aclarar'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(service.notArrived, 0);
+      await openMenu(tester);
+      await tester.tap(find.text('La transferencia no llegó'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No llegó'));
+      await tester.pumpAndSettle();
+      expect(service.notArrived, 1);
+      // La ficha sigue abierta, ya en su nuevo paso.
+      expect(
+          find.textContaining(
+              'WEB-26-00033 espera su pago · correo ya enviado'),
+          findsWidgets);
+      expect(find.text('Confirmar pago'), findsOneWidget);
+      await openMenu(tester);
+      expect(find.text('La transferencia no llegó'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('si la base no deja, dice por qué', (tester) async {
+    final service = _OrdersFake(
+        [_transferOrder().copyWith(status: 'shipped', paymentStatus: 'paid')])
+      ..refuses = const PostgrestException(
+          code: '40001',
+          hint: 'order_changed',
+          message: 'El pedido WEB-26-00033 cambió mientras lo mirabas.');
+    await openTransfer(tester, service);
+    await openMenu(tester);
+    await tester.tap(find.text('La transferencia no llegó'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No llegó'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('No se pudo marcar que no llegó: El pedido WEB-26-00033 '
+            'cambió mientras lo mirabas.'),
+        findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no se ofrece a quien no lleva la plata ni en Mercado Pago',
+      (tester) async {
+    final paid = _transferOrder()
+        .copyWith(status: 'ready_for_pickup', paymentStatus: 'paid');
+    await openTransfer(tester, _OrdersFake([paid]), profile: _counter);
+    await openMenu(tester);
+    expect(find.text('La transferencia no llegó'), findsNothing);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await openTransfer(
+        tester, _OrdersFake([paid.copyWith(paymentMethod: 'mercadopago')]));
+    await openMenu(tester);
+    expect(find.text('La transferencia no llegó'), findsNothing);
+    expect(find.text('Gestionar devolución'), findsOneWidget);
+  });
+
+  // Faltó stock al confirmar: el pedido quedó sin venta. Sin este botón no había
+  // cómo recibir su pago cuando de verdad llegara.
+  testWidgets(
+      'sin venta, a la espera de un producto, su pago se confirma igual',
+      (tester) async {
+    final service = _OrdersFake(
+        [_transferOrder(paidShort: true).copyWith(paymentStatus: 'pending')]);
+    await openTransfer(tester, service);
+    // Su panel del proveedor queda cargando: no hay reposo que esperar.
+    Future<void> wait() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    await tester.tap(find.text('Confirmar pago'));
+    await wait();
+    await tester.enterText(find.byType(TextField).last, '998877');
+    await tester.pump();
+    await tester.tap(find.text('Registrar pago'));
+    await wait();
+    expect(service.payments, ['998877']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('la ficha dice qué mirar antes de confirmar y de entregar',
       (tester) async {
     final service = _OrdersFake([_transferOrder()])
@@ -532,7 +684,7 @@ void main() {
     await tester.tap(find.text('Confirmar pedido'));
     await tester.pump();
     expect(service.stockCommands, [false, true, false]);
-    expect(find.textContaining('El correo no quedó en cola'), findsOneWidget);
+    expect(find.textContaining('El correo no salió'), findsOneWidget);
     expect(find.textContaining('Stock confirmado'), findsNothing);
     expect(find.text('Confirmar transferencia'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1180,6 +1332,24 @@ class _OrdersFake extends WebsiteService {
   final stockCommands = <bool>[];
   final counts = <(String, int, int)>[];
   final payments = <String?>[];
+  bool inBank = false;
+  int notArrived = 0;
+  PostgrestException? refuses;
+
+  @override
+  Future<bool> orderPaymentIsInBank(OnlineOrder order) async => inBank;
+
+  @override
+  Future<OnlineTransferNotArrived> markTransferNotArrived(
+    OnlineOrder order,
+  ) async {
+    if (refuses case final refusal?) throw refusal;
+    notArrived++;
+    _fixtures = [_transferOrder()];
+    notifyListeners();
+    return const OnlineTransferNotArrived(
+        changed: true, told: ['ready_for_pickup']);
+  }
 
   @override
   Future<OnlineOrderTransfer?> getOrderTransfer(OnlineOrder order) async =>

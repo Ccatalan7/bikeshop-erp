@@ -725,8 +725,11 @@ class ShopComputerController extends ChangeNotifier {
   // ------------------------------------------------------------ Salir y cerrar
 
   /// Marca la entrada o la salida de cualquiera, con la cuenta que esté o sin ninguna.
-  Future<ClockMark> clock(String employeeId, {required bool leaving}) async {
-    final answer = await _gateway.mark(_me, employeeId, leaving: leaving);
+  /// Con [leftAt], la entrada cierra también la jornada de otro día que quedó sin salida.
+  Future<ClockMark> clock(String employeeId,
+      {required bool leaving, DateTime? leftAt}) async {
+    final answer =
+        await _gateway.mark(_me, employeeId, leaving: leaving, leftAt: leftAt);
     // Marcar no tapa la pantalla: quien sale todavía tiene que pasar lo suyo.
     _computer = answer.computer;
     _notify();

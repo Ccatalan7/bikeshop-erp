@@ -487,7 +487,7 @@ class _PayrollGenerationSurfaceState extends State<PayrollGenerationSurface>
       if (request == null) {
         final operationKey = widget.createOperationKey().trim();
         if (operationKey.isEmpty) {
-          throw StateError('La clave idempotente no puede estar vacía.');
+          throw StateError('Falta la identidad de la operación.');
         }
         request = PayrollGenerationSaveRequest(
           operationKey: operationKey,

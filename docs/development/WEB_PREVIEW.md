@@ -266,8 +266,120 @@ y en Android, y ahí estas diferencias no se ven:
   reconoce el navegador de un teléfono, y `isPhoneBrowser`.
 - **`test/unit/phone_browser_web_test.dart`** corre en Chrome con la regla de Safari
   puesta a mano (`flutter test --platform chrome`).
+- **El motor de Safari, sin ventana ni teléfono:** `webkit_open.swift` abre una
+  dirección a 390 × 844, dice cuándo dibujó, cuándo se fue el logo y qué errores hubo, y
+  deja una foto. Con la sesión de `local_shop` entra al taller inventado. Es el WebKit
+  del Mac; no toca, sólo mira.
+
+  ```bash
+  swift scripts/dev/webkit_open.swift http://localhost:54334/taller/pegas foto.png 16 .tmp/local_shop/session.json
+  ```
 - Queda para un iPhone de verdad: el teclado encima de la caja, el menú Compartir
   desde el ícono, Face ID, el sonido y que lleguen los avisos.
+
+### Qué baja el ERP al entrar, y cómo se mide (2026-12-30)
+
+Un mecánico entra al ERP desde su iPhone, y cada versión nueva le baja el programa
+de nuevo. Hasta ese día bajaba el ERP completo antes de ver «Entrar»: la tienda, el
+editor del sitio, los chats, la contabilidad y los sueldos.
+
+```bash
+node scripts/dev/web_first_load.cjs https://project-vinabike.web.app --red 4g      # lo publicado
+node scripts/dev/web_first_load.cjs <la de antes> <la nueva> --veces 3              # alternadas
+node scripts/dev/web_first_load.cjs <compilación --local> --red 4g --ruta /dashboard \
+  --sesion .tmp/local_shop/session.json --lecturas                                  # qué le pide a la base, y cuándo
+```
+
+Ver el Inicio con la sesión abierta, a 390 × 844 y con el procesador a un cuarto. Entre
+paréntesis, lo que baja hasta verlo:
+
+| | 4G lento, antes | ahora | 4G, antes | ahora |
+|---|---|---|---|---|
+| Primera vez | 52,6 s (8,3 MB) | 29,2 s (4,3 MB) | 13,6 s | 7,1 s |
+| Después de publicar otra versión | 37,4 s (5,8 MB) | 15,8 s (2,3 MB) | 11,2 s | 5,4 s |
+| Segunda vez (no baja nada) | 8,3 s | 3,9 s | 7,8 s | 3,4 s |
+
+De la primera vez, 1,7 MB son el motor de Flutter (2,2 en Safari), que se guarda un año.
+De fondo llegan después el taller y los paneles: por versión, 4,4 MB en total en vez de
+5,8.
+
+**Dónde va cada cosa:**
+
+- **Una pantalla** sale del pedazo de su área: `workshopPart`, `salesPart`, `stockPart`,
+  `moneyPart`, `sitePart`, `officePart`, `homePart`, `entryPart` o `storePart`, en
+  `AppRouter`. Cada uno baja la primera vez que se abre algo suyo.
+- **Lo que abren la barra derecha, los mensajes del teléfono y el buscador** se pide en
+  `toolbar_panels.dart`. Nadie importa el panel que abre.
+- **Un servicio que parte con la app** (un proveedor de `main.dart`) trae al arranque
+  todo lo que sus métodos llaman, se usen o no. Lo pesado va aparte y se baja al usarlo:
+  el dibujo de una etiqueta en `niimbot_label.dart`, la tabla horaria del mundo en
+  `store_zone.dart`, el lector de facturas en `pdf_text.dart`.
+- **Las letras del sitio** (Oswald y Barlow) llegan con el pedazo que las usa:
+  `finish_build.py` las saca de las que el motor baja antes de la primera pantalla.
+
+Lo que cada equipo ya usó baja solo a los 4 segundos (`ProgramPart.loadUsed`), y en un
+computador el resto llega al minuto: la página queda abierta por días, y después de
+publicar otra versión un pedazo que no bajó ya no se puede bajar.
+
+**Si un pedazo no baja**, en su lugar queda `DeferredLoadNotice`, con el marco alrededor y
+la vuelta si se abrió encima de otra pantalla. Sin señal, «Reintentar» lo pide de nuevo ahí
+mismo. Si se publicó otra versión, «Recargar», que pregunta cuando hay algo sin guardar
+(`confirm_reload.dart`, la misma pregunta de «Actualizar»).
+
+Lo que queda en el programa principal (9,5 MB sin comprimir) es sobre todo Flutter. Lo más
+grande que se puede evitar son sus textos y fechas en más de cien idiomas. Una compilación
+de prueba con sólo español e inglés baja 93 KB menos: medio segundo con 4G lento y 0,08 s
+con 4G normal, sólo con cada versión nueva. Se dejó así, porque obliga a mantener propios
+los textos y las fechas.
+
+**Trampas:**
+
+- **Importar no es pesar.** dart2js incluye lo que se alcanza a llamar: usar una
+  constante o un método `static` de un archivo no trae su pantalla; crear un objeto trae
+  todos sus métodos. Qué pesa de verdad lo dice `web_bundle_attribution.py` sobre una
+  compilación con `--source-maps`.
+- **En el Mac no se nota.** Ahí todo viene con la app: una página que nombra algo de otro
+  pedazo anda en el Mac y en la web dice «Deferred library … was not loaded». Lo revisa
+  `test/unit/erp_web_program_parts_test.dart`, que también dice por qué import volvió a
+  entrar una pantalla al arranque.
+- **Una descarga no termina en el reloj falso de `testWidgets`.** Con `deferred` en el
+  lector de facturas, la pantalla que lee una se quedó esperando: 18 pruebas en rojo que
+  sólo decían «no aparece Factura leída». Difiere la variante de la web
+  (`pdf_text_web.dart`, `store_zone_world_web.dart`, `toolbar_panels_web.dart`); la otra
+  trae todo puesto.
+- **Los segundos sólo se comparan en la misma corrida y con el Mac tranquilo.** Cargado, la
+  misma página dio de 10 a 31; con carga bajo 9, las tres vueltas dan lo mismo al décimo.
+  Los megas no cambian.
+- **Muchas áreas, muchos archivos.** dart2js deja un pedazo por cada combinación de áreas que
+  comparte algo: con doce fueron 441, 380 de menos de 10 KB, y la primera pantalla pedía
+  145. Flutter no deja pasarle la opción que los funde (`--merge-fragments-threshold`), así
+  que `finish_build.py` junta los diminutos en uno.
+- **Una compilación que termina no es una página que parte.** Ese paso la dejó en el logo
+  para siempre con todas las pruebas en verde; ahora la compuerta la abre en un Chrome
+  (`check_it_starts.py`).
+- **Los viajes en fila tampoco se ven en los megas.** El Inicio necesitaba cinco, uno
+  detrás de otro, para mostrar sus gráficos: la cuenta, lo que puede hacer, su perfil por
+  segunda vez, el nombre del taller y los gráficos. Quedaron tres: con la página ya
+  guardada, de 6,3 a 5,0 s con 4G lento y de 4,2 a 3,5 con 4G normal. En el Mac y en
+  Android pasaba lo mismo, a unos 0,25 s por viaje. `--lecturas` dice cuándo sale y llega
+  cada una.
+- **Un plazo fijo no se ve en los megas.** El logo de carga tapaba el ERP 4 segundos con
+  la pantalla ya dibujada debajo, en cada apertura, desde diciembre de 2025. Salió de
+  comparar el primer cuadro con el momento en que se ve.
+- **Qué mira `check_it_starts.py`,** en la compuerta y otra vez antes de publicar. Espera
+  hasta leer «Iniciar Sesión»: mirar sólo que Flutter partió daba por buena una caída antes
+  de dibujar, y otra sin el pedazo de la entrada, y una foto a plazo fijo
+  (`--virtual-time-budget`) a veces salía antes que la pantalla. Si ningún navegador del
+  equipo abre ni una página en blanco, avisa y deja pasar.
+- **Nada ajeno antes de dibujar.** `main()` esperaba a Firebase, que la página ya no usa: si
+  sus dos módulos no bajaban de Google, quedaba en el logo, sin error. Esa revisión abre la
+  página sin salida a internet, así que otra espera como ésa no pasa.
+- **Nadie espera un pedazo para poder irse.** go_router no navega si la pregunta de salida
+  de una ruta (`onExit`) falla: con la de una compra esperando su pedazo, sin señal no se
+  salía del aviso ni al Inicio. Una pregunta que vive en un pedazo va con
+  `ProgramPart.mayLeave`.
+- **Un `catch` ancho se traga lo que no bajó.** El lector de facturas devolvía nulo, y la
+  pantalla decía que el PDF era un escaneo. `DeferredLoadFailure.of` distingue ese error.
 
 ### The whole ERP with made-up data, without a login or a database (2026-12-10)
 

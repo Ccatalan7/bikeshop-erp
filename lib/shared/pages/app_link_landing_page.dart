@@ -161,8 +161,8 @@ class _ValidLinkContent extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           triedAutoOpen
-              ? 'Si el ERP no se abrio automaticamente, usa el boton para intentarlo de nuevo.'
-              : 'Intentando abrir la pagina compartida en la app.',
+              ? 'Si el ERP no se abrió solo, ábrelo con el botón.'
+              : 'Intentando abrir la página compartida en la app.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: const Color(0xFF64748B),
             height: 1.4,
@@ -218,7 +218,7 @@ class _InvalidLinkContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Este enlace no apunta a una pagina valida del ERP.',
+          'Este enlace no apunta a una página válida del ERP.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: const Color(0xFF64748B),
             height: 1.4,

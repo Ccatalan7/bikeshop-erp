@@ -2670,7 +2670,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     }
 
     String sourceLabel(PayrollSettlementEvidence evidence) {
-      if (evidence.isReversal) return 'Corrección auditada de Nóminas';
+      if (evidence.isReversal) return 'Corrección de Nóminas';
       return switch (evidence.source) {
         PayrollSettlementEvidenceSource.manual => 'Registro manual de Nóminas',
         PayrollSettlementEvidenceSource.bankStatement =>
@@ -2841,7 +2841,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
         _data?.releaseCapabilities.auditedSettlementReversal != true) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
         content: Text(
-          'La corrección auditada todavía no está disponible en este servidor.',
+          'Esta corrección todavía no está disponible',
         ),
       ));
       return;
@@ -4399,11 +4399,10 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
                     !_structuredAdvanceAuditAvailable) ...[
                   Text(
                     !_versionedMutationsAvailable
-                        ? 'Actualización del servidor pendiente: el ledger '
-                            'queda disponible sólo para revisión.'
-                        : 'El contrato activo del servidor todavía no admite '
-                            'anticipos con motivo y respaldo auditables. El '
-                            'ledger queda disponible sólo para revisión.',
+                        ? 'Falta actualizar el ERP: los anticipos sólo se '
+                            'pueden revisar.'
+                        : 'Falta actualizar el ERP para registrar anticipos: '
+                            'por ahora sólo se pueden revisar.',
                     key: const ValueKey<String>(
                       'payroll-empty-advance-blocked-reason',
                     ),
@@ -4462,15 +4461,13 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     final unavailableReason = canRegisterForSelected
         ? null
         : !_versionedMutationsAvailable
-            ? 'Actualización del servidor pendiente: el ledger queda '
-                'disponible para revisión y registrar anticipos se habilita '
-                'cuando se instale.'
+            ? 'Falta actualizar el ERP: los anticipos sólo se pueden '
+                'revisar.'
             : !_structuredAdvanceAuditAvailable
-                ? 'El contrato activo del servidor todavía no admite '
-                    'anticipos con motivo y respaldo auditables. Puedes '
-                    'revisar el ledger, pero no registrar uno nuevo.'
-                : 'Esta persona ya no está disponible como trabajador activo. '
-                    'Su ledger se conserva para revisión, pero no admite nuevos anticipos.';
+                ? 'Falta actualizar el ERP para registrar anticipos: por '
+                    'ahora sólo se pueden revisar.'
+                : 'Ya no trabaja aquí: sus anticipos se pueden revisar, '
+                    'pero no registrar otro.';
     final openBalance =
         selectedAdvances.fold<double>(0, (s, a) => s + a.availableAmount);
 

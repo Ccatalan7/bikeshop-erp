@@ -3,9 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/modules/shop_computer/widgets/shop_private_gate.dart';
 import 'package:vinabike_erp/shared/routes/app_router.dart';
 import 'package:vinabike_erp/shared/services/auth_service.dart';
+import 'package:vinabike_erp/shared/services/program_part.dart';
+import 'package:vinabike_erp/shared/widgets/copyable_text_scope.dart';
+import 'package:vinabike_erp/shared/widgets/erp_authorization_gate.dart';
 import 'package:vinabike_erp/shared/widgets/erp_notice.dart';
+import 'package:vinabike_erp/shared/widgets/program_part_view.dart';
 
 class _NoSession extends ChangeNotifier implements AuthService {
   @override
@@ -70,6 +75,68 @@ void main() {
     }
     expect(checked, greaterThan(200));
     expect(lost, isEmpty);
+  });
+
+  // En el Mac y en Android el programa viene entero: ninguna espera su pedazo.
+  testWidgets('cada dirección construye su pantalla', (tester) async {
+    await tester.runAsync(() => ProgramPart.loadBundled(AppRouter.parts));
+    late BuildContext context;
+    await tester.pumpWidget(Builder(builder: (found) {
+      context = found;
+      return const SizedBox();
+    }));
+
+    /// La pantalla que queda detrás de la espera y de los permisos.
+    Widget? screen(Widget? widget) => switch (widget) {
+          CopyableTextScope(:final child) => screen(child),
+          ProgramPartView(:final part, :final builder) when part.isLoaded =>
+            screen(builder(context)),
+          ErpRouteGate(:final builder) => screen(builder(context)),
+          ShopPrivateGate(:final builder) => screen(builder(context)),
+          _ => widget,
+        };
+
+    final failed = <String>[];
+    var built = 0;
+    void walk(List<RouteBase> routes, String parent) {
+      for (final route in routes) {
+        if (route is! GoRoute) {
+          walk(route.routes, parent);
+          continue;
+        }
+        final path =
+            route.path.startsWith('/') ? route.path : '$parent/${route.path}';
+        final address = path.replaceAll(RegExp(r':\w+(\(.*\))?'), 'x1');
+        final state = GoRouterState(
+          router.configuration,
+          uri: Uri.parse(address),
+          matchedLocation: address,
+          fullPath: path,
+          pathParameters: {
+            for (final name in RegExp(r':(\w+)').allMatches(path))
+              name[1]!: 'x1',
+          },
+          pageKey: ValueKey(address),
+        );
+        try {
+          final page = route.pageBuilder?.call(context, state);
+          final widget = page is CustomTransitionPage
+              ? page.child
+              : route.builder?.call(context, state);
+          if (widget != null) {
+            built++;
+            if (screen(widget) is ProgramPartView) failed.add('$path espera');
+          }
+        } catch (error) {
+          failed.add('$path: $error');
+        }
+        walk(route.routes, path);
+      }
+    }
+
+    walk(router.configuration.routes, '');
+    expect(built, greaterThan(200));
+    expect(failed, isEmpty);
   });
 
   testWidgets('dice qué dirección era y lleva al Inicio', (tester) async {

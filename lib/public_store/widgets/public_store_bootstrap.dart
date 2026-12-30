@@ -10,6 +10,7 @@ import '../providers/public_store_tenant_provider.dart';
 import '../services/ga4_commerce_events.dart';
 import '../services/meta_pixel_service.dart';
 import '../services/public_inventory_service.dart';
+import '../../shared/utils/error_words.dart';
 
 /// Initializes the durable cart scope for a storefront tenant.
 ///
@@ -229,7 +230,7 @@ class _PublicStoreBootstrapState extends State<PublicStoreBootstrap>
       setState(() {
         _isBootstrapping = false;
         _hasTenant = false;
-        _error = e.toString();
+        _error = errorSentence(e);
       });
       _hideHtmlSplashAfterFrame();
     }

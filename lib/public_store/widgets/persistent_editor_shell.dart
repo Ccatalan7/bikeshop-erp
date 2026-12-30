@@ -21,6 +21,7 @@ import '../../modules/website/widgets/website_editor_command_scope.dart';
 import '../../modules/website/widgets/website_editor_dialog.dart';
 import '../../modules/website/widgets/website_html_draft_view.dart';
 import 'website_insertion_host.dart';
+import '../../shared/utils/error_words.dart';
 
 /// A persistent shell that keeps the editor panel mounted across route changes.
 ///
@@ -445,7 +446,7 @@ class _PersistentEditorShellState extends State<PersistentEditorShell> {
     } on WebsiteEditorWriteSupersededException {
       _tell('La sesión del editor cambió: no se guardó');
     } catch (error) {
-      _tell('No se pudo guardar: $error', failed: true);
+      _tell('No se pudo guardar: ${errorWords(error)}', failed: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

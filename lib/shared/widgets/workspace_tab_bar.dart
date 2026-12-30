@@ -86,7 +86,10 @@ class _WorkspaceTabBarState extends State<WorkspaceTabBar>
   Rect? _globalRectFor(GlobalKey key) {
     final renderObject = key.currentContext?.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return null;
-    return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    return Rect.fromPoints(
+      renderObject.localToGlobal(Offset.zero),
+      renderObject.localToGlobal(renderObject.size.bottomRight(Offset.zero)),
+    );
   }
 
   void _handleGlobalPointerEvent(PointerEvent event) {

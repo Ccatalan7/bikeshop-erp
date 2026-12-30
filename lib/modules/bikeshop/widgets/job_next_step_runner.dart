@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/whatsapp_service.dart';
@@ -32,6 +31,7 @@ import 'job_approval_block.dart' show showJobReasonDialog;
 import 'job_completion_blocked_dialog.dart';
 import 'job_quote_adjust_sheet.dart';
 import 'job_status_undo_snackbar.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Abre una ruta desde la pantalla que tocó el paso (la tabla con
 /// `context.push`, el chat en su espacio de trabajo) y devuelve lo que la
@@ -1132,18 +1132,9 @@ class _JobStepChoices<T> extends StatelessWidget {
 /// Lo que se le dice a la persona cuando un paso no se pudo: el motivo de la
 /// base en palabras del taller.
 String describeJobStepError(Object error) {
-  if (error is PostgrestException) {
-    final message = error.message;
-    if (message.contains('job_status_moved')) {
-      return 'El trabajo ya cambió de estado';
-    }
-    if (message.contains('job_total_changed')) {
-      return 'Cambió el monto del trabajo';
-    }
-    if (message.contains('job_status_undo_expired')) {
-      return const JobStatusUndoExpired().toString();
-    }
-    return message;
-  }
-  return '$error';
+  return errorSentence(error, [
+    ('job_status_moved', 'el trabajo ya cambió de estado'),
+    ('job_total_changed', 'cambió el monto del trabajo'),
+    ('job_status_undo_expired', const JobStatusUndoExpired().toString()),
+  ]);
 }

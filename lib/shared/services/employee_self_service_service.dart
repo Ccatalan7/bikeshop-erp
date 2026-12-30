@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/current_user_profile.dart';
 import '../models/employee_self_service.dart';
+import '../utils/store_zone.dart';
 
 /// Server-authoritative read backing the labor sections of `/profile`.
 ///
@@ -216,6 +216,7 @@ class EmployeeSelfServiceService extends ChangeNotifier {
     }
 
     final timezone = _requiredText(payload, 'timezone');
+    await loadStoreZone(timezone);
     final location = _strictLocation(timezone);
     final weekStart = _requiredDate(payload, 'week_start');
     final weekEnd = _requiredDate(payload, 'week_end');
@@ -354,7 +355,12 @@ class EmployeeSelfServiceService extends ChangeNotifier {
     required DateTime weekStartAt,
     required DateTime weekEndAt,
   }) {
-    return rows.map((row) {
+    // Una jornada de otra semana que quedó sin salida no es de ésta: la base la
+    // manda porque la cuenta abierta.
+    final ofThisWeek = rows.where((row) =>
+        row['status'] != 'review' ||
+        !_requiredDateTime(row, 'check_in').isBefore(weekStartAt));
+    return ofThisWeek.map((row) {
       if (_requiredText(row, 'employee_id') != employeeId) {
         throw const _EmployeeSelfServiceScopeMismatch(
           'RPC attendance projection widened the employee scope.',
@@ -628,34 +634,13 @@ DateTime employeeSelfServiceLocalTime(DateTime instant, String? timezone) {
   return tz.TZDateTime.from(instant.toUtc(), location);
 }
 
-tz.Location _strictLocation(String timezone) {
-  _initializeTimeZones();
-  try {
-    return tz.getLocation(timezone);
-  } catch (_) {
-    throw const _EmployeeSelfServiceScopeMismatch(
+tz.Location _strictLocation(String timezone) =>
+    storeZone(timezone) ??
+    (throw const _EmployeeSelfServiceScopeMismatch(
       'RPC returned an unknown store timezone.',
-    );
-  }
-}
+    ));
 
-tz.Location _resolveLocation(String? timezone) {
-  _initializeTimeZones();
-  if (timezone != null && timezone.isNotEmpty) {
-    try {
-      return tz.getLocation(timezone);
-    } catch (_) {
-      // Server snapshots validate this value before publication. The fallback
-      // protects standalone rendering of historical/test model instances.
-    }
-  }
-  return tz.getLocation('America/Santiago');
-}
-
-bool _timeZonesInitialized = false;
-
-void _initializeTimeZones() {
-  if (_timeZonesInitialized) return;
-  tzdata.initializeTimeZones();
-  _timeZonesInitialized = true;
-}
+// Server snapshots validate this value before publication. The fallback
+// protects standalone rendering of historical/test model instances.
+tz.Location _resolveLocation(String? timezone) =>
+    storeZone(timezone) ?? shopLocation();

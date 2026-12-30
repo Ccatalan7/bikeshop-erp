@@ -11,7 +11,11 @@ import '../../tasks/widgets/today_handoff_parts.dart'
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../models/agent_today_sheet_copy.dart'
-    show agentTodayAsksIfStands, agentTodayDoingText, agentTodayTapOpensSheet;
+    show
+        agentTodayAsksIfStands,
+        agentTodayDoingText,
+        agentTodayStillText,
+        agentTodayTapOpensSheet;
 import 'agent_today_pending.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
@@ -61,7 +65,7 @@ class AgentTodayHandlers {
             AgentTodayFact(text,
                 step: true, good: returned.came == AgentTodayCame.reply),
         if (agentTodayAsksIfStands(item))
-          const AgentTodayFact('¿sigue pendiente?', urgent: true),
+          AgentTodayFact(agentTodayStillText(item.doubt?.days), urgent: true),
         if (doingOf?.call(item) case final doing?)
           AgentTodayFact(agentTodayDoingText(doing, now: now)),
         ...todayHolderFacts(item, viewerId: viewerId, now: now),

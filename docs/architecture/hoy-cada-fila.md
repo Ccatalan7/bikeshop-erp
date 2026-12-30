@@ -101,9 +101,10 @@ casi el mismo peso.
   2 min»: al transferir, es lo que evita que dos personas paguen lo mismo.
 - **Por qué va ahí** se dice con palabras («detiene 2 trabajos», «ya pagó»,
   `agentTodayReasons`) y sólo si la fila no lo decía. El puntaje no se muestra.
-- **Lo que nadie toca hace días pregunta «¿Sigue pendiente?»** (`doubt.what = 'stale'`), en la fila y
-  arriba de su ficha, con «Ya no» ahí mismo. Abrirla ya cuenta como tocarla y la base deja de
-  preguntarlo; la ficha lo mantiene mientras se mira.
+- **Lo que nadie toca hace días dice cuántos lleva** («5 días sin movimiento», `doubt.what =
+  'stale'`), en la fila y arriba de su ficha, con «No corresponde» ahí mismo. Abrirla ya cuenta como
+  tocarla y la base deja de decirlo; la ficha lo mantiene mientras se mira. Hasta el 2026-12-30 lo
+  preguntaba («¿Sigue pendiente?»): la pantalla dice estados, no le pregunta a la persona.
 - Un trabajo sin empezar dice **hasta qué hora** se puede y llegar a tiempo («empezar antes de las
   15:30», `why[].by`), mientras todavía alcance.
 - Sin contador «2 de 6»: con el avance del día y el número de lo urgente eran tres cuentas
@@ -339,7 +340,7 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 | Precios por aprobar | Abre la página | Por qué ese precio | Uno por uno, con «Aprobar» | pendiente |
 | En el taller, por diagnosticar, en pausa | Corre el paso | Qué hay que hacer | Lo pedido, los repuestos y el paso | hecho |
 | El mensaje no llegó | «Llamar» o «Escribirle» | Por qué | El motivo y el otro camino | pendiente |
-| Viene alguien, programa atrasado, «Así se hace aquí» | Se resuelven ahí | — | Igual | — |
+| Viene alguien, programa atrasado, «Manual del taller» | Se resuelven ahí | — | Igual | — |
 
 ## Pruebas
 

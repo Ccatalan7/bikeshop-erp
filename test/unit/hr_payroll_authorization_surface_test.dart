@@ -10,7 +10,9 @@ void main() {
       RegExp(r'area: ErpAuthorizationArea\.hrManagement')
           .allMatches(routes)
           .length,
-      7,
+      // `/hr/contracts` ya no es una pantalla: lleva a los trabajadores, que
+      // piden el mismo permiso.
+      6,
     );
     expect(
       RegExp(r'area: ErpAuthorizationArea\.payroll').allMatches(routes).length,
@@ -18,12 +20,12 @@ void main() {
     );
     expect(
       routes,
-      contains('erp.PayrollRedesignRoute('),
+      contains('office.PayrollRedesignRoute('),
       reason: 'Accounting authority must reach the real payroll workspace.',
     );
     expect(
       routes,
-      contains('child: erp.PayrollReconciliationPage('),
+      contains('child: office.PayrollReconciliationPage('),
       reason: 'The reconciliation route must share accounting authority.',
     );
     for (final path in const [

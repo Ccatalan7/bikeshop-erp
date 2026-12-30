@@ -480,7 +480,7 @@ build_release() {
   next_link="$BUILD_STATE_DIR/.current-$version"
   rm -rf -- "$staging"
   echo "building $TARGET release bundle (one-time wait per code revision)…"
-  if ! "$FLUTTER" build web --release --pwa-strategy=none \
+  if ! "$FLUTTER" build web --release --no-wasm-dry-run --pwa-strategy=none \
       -t "$ENTRYPOINT" ${build_defines[@]+"${build_defines[@]}"} \
       -o "$staging"; then
     rm -rf -- "$staging"
@@ -490,6 +490,12 @@ build_release() {
   # The key is compiled in now; its file is not needed any more.
   cleanup_local_defines
   [ -f "$staging/main.dart.js" ] || { echo "build produced no main.dart.js" >&2; exit 1; }
+  # What the published ERP does to its build, so the preview is the same page.
+  if [[ "$TARGET" = erp* ]] &&
+      ! python3 "$ROOT/scripts/erp_web/finish_build.py" "$staging"; then
+    rm -rf -- "$staging"
+    return 1
+  fi
   if [[ "$TARGET" = *-local ]]; then
     # Without the local URL compiled in, lib/main.dart would fall back to
     # production. Refuse such a bundle instead of stamping it.

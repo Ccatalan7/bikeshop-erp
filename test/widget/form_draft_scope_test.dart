@@ -308,9 +308,7 @@ void main() {
     expect(find.text('Dora Pérez'), findsOneWidget);
     expect(heard, 'Dora Pérez',
         reason: 'el formulario se entera como si se hubiera escrito');
-    expect(
-        find.textContaining('Recuperamos lo que escribiste',
-            findRichText: true),
+    expect(find.textContaining('Cambios recuperados', findRichText: true),
         findsOneWidget);
 
     await tester.tap(find.text('Deshacer'));
@@ -332,7 +330,7 @@ void main() {
     expect(find.text('+56 9 3333 3333'), findsOneWidget);
     expect(find.text('Dora'), findsOneWidget);
     expect(
-      find.textContaining('no tocamos Teléfono', findRichText: true),
+      find.textContaining('Teléfono cambió mientras tanto', findRichText: true),
       findsOneWidget,
     );
   });
@@ -349,8 +347,8 @@ void main() {
     await close(tester);
     await open(tester);
     expect(find.text('Dora'), findsNothing);
-    expect(
-        find.textContaining('Recuperamos', findRichText: true), findsNothing);
+    expect(find.textContaining('Cambios recuperados', findRichText: true),
+        findsNothing);
   });
 
   testWidgets('una clave nunca queda en el borrador', (tester) async {
@@ -428,7 +426,7 @@ void main() {
     await openBike(tester);
     expect(find.text('aro: -'), findsOneWidget);
     expect(find.text('color: -'), findsOneWidget);
-    expect(find.textContaining('Recuperamos'), findsNothing);
+    expect(find.textContaining('Cambios recuperados'), findsNothing);
 
     // Lo que la persona corrige después de la foto sí es suyo.
     await tester.tap(find.text('foto'));

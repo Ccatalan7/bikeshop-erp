@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../shared/utils/chilean_utils.dart';
 import '../../../sales/models/sales_models.dart';
 import '../../../sales/services/sales_service.dart';
 
@@ -46,7 +47,7 @@ class InvoicePreviewDialog extends StatelessWidget {
             children: [
               _buildRow('Cliente:', invoice.customerName ?? 'Desconocido'),
               _buildRow('Status:', invoice.status.name.toUpperCase()),
-              _buildRow('Total:', '\$${invoice.total.toStringAsFixed(0)}'),
+              _buildRow('Total:', ChileanUtils.formatCurrency(invoice.total)),
               if (invoice.status == InvoiceStatus.overdue)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),

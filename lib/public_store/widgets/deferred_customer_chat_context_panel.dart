@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'customer_chat_context_support.dart';
 import 'customer_chat_context_panel.dart' deferred as context_panel;
+import '../../shared/utils/error_words.dart';
 
 /// Deferred wrapper for CustomerChatContextPanel to avoid loading heavy
 /// BikeshopService and SalesService in the main bundle.
@@ -62,7 +63,7 @@ class _DeferredCustomerChatContextPanelState
             ),
             child: Center(
               child: Text(
-                'Error cargando panel: ${snapshot.error}',
+                'No se pudo cargar: ${errorWords(snapshot.error)}',
                 textAlign: TextAlign.center,
               ),
             ),

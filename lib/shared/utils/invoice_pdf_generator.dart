@@ -12,6 +12,7 @@ import '../../modules/sales/models/sales_models.dart';
 import '../../modules/settings/services/appearance_service.dart';
 import '../../shared/services/database_service.dart';
 import 'chilean_utils.dart';
+import 'figures.dart';
 
 enum InvoicePdfExportMode {
   invoiceOnly,
@@ -1468,11 +1469,7 @@ class InvoicePdfGenerator {
   }
 
   static String _formatQuantity(double quantity) {
-    if (quantity.truncateToDouble() == quantity) {
-      return quantity.toStringAsFixed(0);
-    }
-
-    return quantity.toStringAsFixed(2);
+    return figure(quantity, decimals: 2);
   }
 
   static pw.Widget _buildPdfTableCell(

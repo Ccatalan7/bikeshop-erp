@@ -9,6 +9,7 @@ import '../widgets/premium_product_card.dart';
 import 'catalog_ui_parts.dart';
 import 'catalog_web_controller.dart';
 import 'catalog_web_models.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// «Destacados»: the ordered list a products block shows when it picks
 /// «Destacados». The store shows the first ones that are on sale, so a
@@ -47,7 +48,7 @@ class _CatalogFeaturedViewState extends State<CatalogFeaturedView> {
       final suggestions = await _c.featuredSuggestions(limit: 60, minStock: 2);
       if (mounted) setState(() => _suggestions = _varied(suggestions, 16));
     } catch (error) {
-      if (mounted) setState(() => _suggestionsError = '$error');
+      if (mounted) setState(() => _suggestionsError = errorSentence(error));
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../services/f29_service.dart';
@@ -15,7 +16,7 @@ class F29DashboardPage extends StatefulWidget {
 }
 
 class _F29DashboardPageState extends State<F29DashboardPage> {
-  final _currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+  final _currencyFormat = ChileanUtils.currencyFormat;
   int? _selectedYear;
   int? _selectedMonth;
 

@@ -566,7 +566,16 @@ class EmployeeHoursSummary {
 // ============================================================================
 // ATTENDANCE MODEL
 // ============================================================================
-enum AttendanceStatus { ongoing, completed, approved, rejected }
+enum AttendanceStatus {
+  ongoing,
+  completed,
+  approved,
+  rejected,
+
+  /// Se olvidó marcar la salida y nadie ha puesto la hora: no suma horas ni es
+  /// alguien adentro. Con su salida queda completa (`20261231350000`).
+  review,
+}
 
 class Attendance {
   final String? id;
@@ -671,6 +680,8 @@ class Attendance {
         return AttendanceStatus.approved;
       case 'rejected':
         return AttendanceStatus.rejected;
+      case 'review':
+        return AttendanceStatus.review;
       default:
         return AttendanceStatus.ongoing;
     }
@@ -686,6 +697,8 @@ class Attendance {
         return 'approved';
       case AttendanceStatus.rejected:
         return 'rejected';
+      case AttendanceStatus.review:
+        return 'review';
     }
   }
 

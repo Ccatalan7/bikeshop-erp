@@ -92,7 +92,7 @@ void main() {
       expect(today.remaining, 0);
       final ask = today.manual!;
       expect(ask.isQuestion, isFalse);
-      expect(ask.progress, '2 de 3');
+      expect(ask.left, 2);
       expect(ask.total, 34);
       expect(today.items.single.ask, isNull,
           reason: 'no es algo que Claude leyó en un chat');

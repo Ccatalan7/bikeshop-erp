@@ -21,6 +21,7 @@ import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import 'sales_invoice_view.dart';
 import 'undo_sales_payment.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Una factura que se mira, con sus comandos: la misma en su página, en el panel
 /// de la lista y en el teléfono.
@@ -220,7 +221,7 @@ class _SalesInvoicePanelState extends State<SalesInvoicePanel> {
     try {
       await command();
     } catch (error) {
-      _say('$failed: $error', failed: true);
+      _say('$failed: ${errorWords(error)}', failed: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

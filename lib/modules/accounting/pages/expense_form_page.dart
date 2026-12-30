@@ -29,6 +29,7 @@ import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/services/form_drafts/form_draft_store.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Expense Form - Invoice-style two-column layout
 class ExpenseFormPage extends StatefulWidget {
@@ -254,7 +255,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     } catch (e) {
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = errorSentence(e);
       });
     }
   }
@@ -801,7 +802,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                   child: Text(
                     _selectedAccount != null
                         ? '${_selectedAccount!.code} - ${_selectedAccount!.name}'
-                        : 'Seleccione una cuenta',
+                        : 'Elegir cuenta',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: _selectedAccount != null
                           ? null
@@ -1406,7 +1407,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     } catch (e) {
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al crear proveedor: $e')),
+        SnackBar(content: Text('Error al crear proveedor: ${errorWords(e)}')),
       );
       return null;
     }
@@ -1433,7 +1434,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     if (!mounted) return;
     if (tenantId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error: No se pudo obtener el tenant')),
+        const SnackBar(
+            content:
+                Text('No se pudo: la sesión venció, hay que entrar de nuevo')),
       );
       return;
     }

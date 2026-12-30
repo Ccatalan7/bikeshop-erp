@@ -13846,7 +13846,7 @@ void main() {
         {
           'errors': {
             'email': 'El correo es requerido',
-            'password': 'Por favor ingrese su contraseña',
+            'password': 'Ingresa tu contraseña',
           },
         },
       );

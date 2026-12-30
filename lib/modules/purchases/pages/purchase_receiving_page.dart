@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_receipt.dart';
 import '../services/purchase_receiving_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 typedef PurchaseReceiptPreviousLoader = Future<Map<int, int>> Function(
   String invoiceId,
@@ -241,7 +242,7 @@ class _PurchaseReceivingWorkspaceState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = errorSentence(error);
         _loading = false;
       });
     }
@@ -366,7 +367,7 @@ class _PurchaseReceivingWorkspaceState
       );
       if (mounted) await widget.onCompleted(result);
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

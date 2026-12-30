@@ -12,11 +12,17 @@ class StockPhoto extends StatefulWidget {
     super.key,
     required this.url,
     required this.fallback,
+    this.fit = BoxFit.cover,
+    this.pixels = 120,
     this.read = aliProductPhoto,
   });
 
   final String url;
   final Widget fallback;
+  final BoxFit fit;
+
+  /// El ancho a que se decodifica: el de una miniatura, si no se pide más.
+  final int pixels;
 
   /// Costura de prueba.
   final Future<Uint8List?> Function(Uri url) read;
@@ -38,13 +44,15 @@ class _StockPhotoState extends State<StockPhoto> {
     final listing = _listing;
     if (listing == null) {
       return Image.network(widget.url,
-          fit: BoxFit.cover, cacheWidth: 120, errorBuilder: failed);
+          fit: widget.fit, cacheWidth: widget.pixels, errorBuilder: failed);
     }
     return FutureBuilder<Uint8List?>(
         future: listing,
         builder: (_, photo) => photo.data == null
             ? widget.fallback
             : Image.memory(photo.data!,
-                cacheWidth: 120, fit: BoxFit.cover, errorBuilder: failed));
+                cacheWidth: widget.pixels,
+                fit: widget.fit,
+                errorBuilder: failed));
   }
 }

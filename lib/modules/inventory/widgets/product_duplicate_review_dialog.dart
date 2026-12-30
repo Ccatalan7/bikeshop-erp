@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/services/image_service.dart';
 import '../models/inventory_models.dart';
 import '../models/product_duplicate_candidate.dart';
@@ -451,7 +452,7 @@ class ProductDuplicateCandidateTile extends StatelessWidget {
                       ),
                     if (product.price > 0)
                       ProductDuplicateMetricChip(
-                        label: '\$${product.price.toStringAsFixed(0)}',
+                        label: ChileanUtils.formatCurrency(product.price),
                         tone: ProductDuplicateChipTone.neutral,
                       ),
                   ],

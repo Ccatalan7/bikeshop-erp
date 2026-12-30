@@ -15,7 +15,6 @@ import '../services/query_performance_service.dart';
 import '../services/right_toolbar_service.dart';
 import 'compact_messages_host.dart';
 import 'compact_sheet_parts.dart';
-import 'notifications_panel.dart';
 import '../services/workspace_manager.dart';
 import '../services/window_zoom_service.dart';
 import '../services/notification_service.dart';
@@ -31,10 +30,12 @@ import '../../modules/mail/work/mail_today_badge.dart';
 import 'expandable_menu_item.dart';
 import '../services/workspace_launch_options.dart';
 import 'browser_workspace_favicon.dart';
+import 'toolbar_panels.dart';
 import 'toolbar_tool_presentation.dart';
 import 'global_search/global_search_overlay.dart';
 import 'current_user_profile_tile.dart';
 import 'workspace_shell_scope.dart';
+import '../utils/error_words.dart';
 
 const List<MenuSubItem> _accountingMenuItems = [
   MenuSubItem(
@@ -79,17 +80,17 @@ const List<MenuSubItem> _accountingMenuItems = [
   ),
   MenuSubItem(
     icon: Icons.assessment_outlined,
-    title: 'Reportes Financieros',
+    title: 'Reportes financieros',
     route: '/accounting/reports',
   ),
   MenuSubItem(
     icon: Icons.trending_up,
-    title: 'Estado de Resultados',
+    title: 'Estado de resultados',
     route: '/accounting/reports/income-statement',
   ),
   MenuSubItem(
     icon: Icons.account_balance,
-    title: 'Balance General',
+    title: 'Balance general',
     route: '/accounting/reports/balance-sheet',
   ),
 ];
@@ -360,35 +361,31 @@ String _getTitleFromRoute(String route) {
     '/clientes': 'Clientes',
     '/taller/pegas': 'Trabajos',
     '/taller/bicicletas': 'Bicicletas',
-    '/taller/marcas-modelos': 'Marcas y Modelos',
+    '/taller/marcas-modelos': 'Marcas y modelos',
     '/taller/estados': 'Estados personalizados',
     '/taller/sujetos': 'Catálogo de elementos',
     '/taller/avisos': 'Avisos y garantía',
     '/taller/metricas': 'Métricas del taller',
     '/taller/manual': 'Manual del taller',
     '/taller/claude': 'Claude en los chats',
-    '/taller/wheel-builder': 'Armar una rueda',
-    '/taller/wheel-hubs': 'Mazas',
-    '/taller/wheel-rims': 'Llantas',
-    '/taller/wheel-spokes': 'Rayos',
     '/inventory/products': 'Productos',
     '/inventory/services': 'Servicios',
     '/inventory/categories': 'Categorías',
     '/inventory/count': 'Contar la bodega',
     '/sales/invoices': 'Ventas',
     '/sales/quotes': 'Cotizaciones',
-    '/sales/reports': 'Informes de Ventas',
-    '/sales/reports/by-product': 'Ventas por Artículo',
-    '/sales/reports/by-customer': 'Ventas por Cliente',
+    '/sales/reports': 'Informes de ventas',
+    '/sales/reports/by-product': 'Ventas por artículo',
+    '/sales/reports/by-customer': 'Ventas por cliente',
     '/purchases/suppliers': 'Compras',
     '/pos': 'POS',
     '/hr/employees': 'Trabajadores',
     '/hr/planning': 'Planificación',
     '/hr/attendances': 'Asistencias',
     '/hr/payroll': 'Nóminas',
-    '/website': 'Sitio Web',
+    '/website': 'Sitio web',
     '/website/product-visibility': 'Catálogo de la tienda',
-    '/website/orders': 'Órdenes / Notificaciones',
+    '/website/orders': 'Órdenes / notificaciones',
     '/website/reportes': 'Reportes del sitio',
     '/tienda': 'Editor Web',
     '/tienda?edit=true': 'Editor Web',
@@ -446,18 +443,13 @@ const List<MenuSubItem> _hrManagementMenuItems = [
   ),
   MenuSubItem(
     icon: Icons.touch_app_outlined,
-    title: 'Modo Kiosko',
+    title: 'Modo kiosko',
     route: '/hr/kiosk',
   ),
   MenuSubItem(
     icon: Icons.local_hospital_outlined,
-    title: 'Licencias Médicas',
+    title: 'Licencias médicas',
     route: '/hr/medical-leaves',
-  ),
-  MenuSubItem(
-    icon: Icons.description_outlined,
-    title: 'Contratos',
-    route: '/hr/contracts',
   ),
 ];
 
@@ -526,7 +518,7 @@ void _reorderVisibleModules(
 const List<MenuSubItem> _chatMenuItems = [
   MenuSubItem(
     icon: Icons.chat_bubble_outline,
-    title: 'Meson de ayuda',
+    title: 'Mesón de ayuda',
     route: '/chat',
   ),
 ];
@@ -924,7 +916,7 @@ List<AppDestinationModule> resolveFixedAppModules(
   return [
     AppDestinationModule(
       key: _websiteSectionKey,
-      title: 'Sitio Web',
+      title: 'Sitio web',
       icon: Icons.web_outlined,
       activeIcon: Icons.web,
       items: _websiteMenuItems,
@@ -1684,18 +1676,9 @@ class _MainLayoutState extends State<MainLayout> {
         (header.search != null || header.actions.isNotEmpty)) {
       return true;
     }
-    final title = TextPainter(
-      text: TextSpan(
-        text: _compactTitle,
-        style: _compactTitleStyle(context, chrome),
-      ),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
-    final needed = title.width;
-    title.dispose();
-    return needed > width - _compactLeadingWidth - _CompactShellActions.width;
+    return _widthOf(
+            context, _compactTitle, _compactTitleStyle(context, chrome)) >
+        width - _compactLeadingWidth - _CompactShellActions.width;
   }
 
   static const double _compactLeadingWidth = 56;
@@ -1834,40 +1817,97 @@ class _MainLayoutState extends State<MainLayout> {
     BuildContext context,
     WorkspaceChromeStyleData chrome,
   ) {
-    final contextLine = widget.compactHeader?.contextLine?.trim();
+    final contextLine = widget.compactHeader?.contextLine?.trim() ?? '';
     final title = _compactTitle;
-    if (contextLine == null || contextLine.isEmpty) {
-      return Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: _compactTitleStyle(context, chrome),
-      );
-    }
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
+    final style = _compactTitleStyle(context, chrome);
+    final quiet = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: chrome.mutedForeground,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w500,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // El título entero va antes que su dato: en dos líneas cabe junto a
+        // los cinco accesos («Lo que no p…»), con su dato al final si le queda
+        // lugar («Caja de Andes · 2 de 3»).
+        if (_widthOf(context, title, style) > box.maxWidth) {
+          final two = style?.copyWith(fontSize: 14, height: 1.2);
+          final whole = TextSpan(text: title, style: two, children: [
+            if (contextLine.isNotEmpty)
+              TextSpan(text: ' · $contextLine', style: quiet),
+          ]);
+          return Text.rich(
+            _fitsInTwoLines(context, whole, box.maxWidth)
+                ? whole
+                : TextSpan(text: title, style: two),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          );
+        }
+        final line = Text(
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: _compactTitleStyle(context, chrome),
-        ),
-        Text(
-          contextLine,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: chrome.mutedForeground,
-                fontFamily: 'monospace',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-              ),
-        ),
-      ],
+          style: style,
+        );
+        if (contextLine.isEmpty) return line;
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            line,
+            Text(
+              _whatFits(context, contextLine, quiet, box.maxWidth),
+              semanticsLabel: contextLine,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: quiet,
+            ),
+          ],
+        );
+      },
     );
+  }
+
+  bool _fitsInTwoLines(BuildContext context, TextSpan text, double width) {
+    final painter = TextPainter(
+      text: text,
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 2,
+    )..layout(maxWidth: width);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits;
+  }
+
+  double _widthOf(BuildContext context, String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// Los datos de [line] que entran completos en [width]: se suelta el último
+  /// antes que cortar uno por la mitad («1.861 registrados · …»).
+  String _whatFits(
+    BuildContext context,
+    String line,
+    TextStyle? style,
+    double width,
+  ) {
+    final parts = line.split(' · ');
+    while (parts.length > 1 &&
+        _widthOf(context, parts.join(' · '), style) > width) {
+      parts.removeLast();
+    }
+    return parts.join(' · ');
   }
 
   @override
@@ -2277,9 +2317,9 @@ class _CompactShellActions extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
-      builder: (sheetContext) => const CompactSheetFrame(
+      builder: (sheetContext) => CompactSheetFrame(
         title: 'Notificaciones',
-        child: NotificationsToolbarPanel(),
+        child: toolbarPanel(ToolbarTool.notifications),
       ),
     );
   }
@@ -2870,7 +2910,7 @@ Future<void> _handleLogout(BuildContext context) async {
     router.go('/login');
   } catch (error) {
     messenger?.showSnackBar(
-      SnackBar(content: Text('No se pudo cerrar sesión: $error')),
+      SnackBar(content: Text('No se pudo cerrar sesión: ${errorWords(error)}')),
     );
   }
 }

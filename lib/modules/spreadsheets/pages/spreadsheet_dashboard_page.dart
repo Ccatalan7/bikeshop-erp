@@ -9,6 +9,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../storage/models/app_stored_file.dart';
 import '../models/spreadsheet_model.dart';
 import '../services/spreadsheet_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class SpreadsheetDashboardPage extends StatefulWidget {
   const SpreadsheetDashboardPage({super.key, this.storeOverride});
@@ -133,7 +134,9 @@ class _SpreadsheetDashboardPageState extends State<SpreadsheetDashboardPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo importar el archivo: $error')),
+        SnackBar(
+            content:
+                Text('No se pudo importar el archivo: ${errorWords(error)}')),
       );
     } finally {
       if (mounted) setState(() => _isImporting = false);

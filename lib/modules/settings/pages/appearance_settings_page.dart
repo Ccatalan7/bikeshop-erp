@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../services/appearance_service.dart';
 import '../../../shared/services/image_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class AppearanceSettingsPage extends StatelessWidget {
   const AppearanceSettingsPage({super.key});
@@ -432,7 +433,7 @@ class AppearanceSettingsPage extends StatelessWidget {
       // Show error message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al subir logo: $e'),
+          content: Text('Error al subir logo: ${errorWords(e)}'),
           backgroundColor: Colors.red,
           duration: const Duration(seconds: 3),
         ),
@@ -483,7 +484,7 @@ class AppearanceSettingsPage extends StatelessWidget {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al eliminar logo: $e'),
+          content: Text('Error al eliminar logo: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );

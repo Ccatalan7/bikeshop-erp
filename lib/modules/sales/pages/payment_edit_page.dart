@@ -12,6 +12,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
 import '../utils/payment_edit_policy.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PaymentEditPage extends StatefulWidget {
   const PaymentEditPage({super.key, required this.paymentId});
@@ -88,7 +89,7 @@ class _PaymentEditPageState extends State<PaymentEditPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString().replaceFirst('Bad state: ', '');
+        _error = errorSentence(e);
       });
     }
   }
@@ -399,8 +400,7 @@ class _PaymentEditPageState extends State<PaymentEditPage> {
               labelText: 'Motivo de la corrección *',
               alignLabelWithHint: true,
               prefixIcon: Icon(Icons.history_edu_outlined),
-              helperText:
-                  'Quedará guardado permanentemente en la trazabilidad.',
+              helperText: 'Queda en la historia del pago',
             ),
             validator: (value) {
               final reason = value?.trim() ?? '';

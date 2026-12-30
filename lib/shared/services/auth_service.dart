@@ -430,8 +430,12 @@ class AuthService extends ChangeNotifier {
 
   Future<void> _loadAccessProfiles() async {
     final userId = _currentUser?.id;
-    await _loadStaffProfile(notify: false);
-    await _loadWorkerProfile(notify: false);
+    // Los dos a la vez: ninguno necesita al otro, y la primera pantalla espera a
+    // ambos. Cada uno atiende su propia falla.
+    await Future.wait([
+      _loadStaffProfile(notify: false),
+      _loadWorkerProfile(notify: false),
+    ]);
     _profilesOf = userId;
     notifyListeners();
   }

@@ -1431,7 +1431,7 @@ class NotificationService {
     );
     const initializationSettingsMacOS = DarwinInitializationSettings();
     const initializationSettingsLinux =
-        LinuxInitializationSettings(defaultActionName: 'Open notification');
+        LinuxInitializationSettings(defaultActionName: 'Abrir');
     const initializationSettingsWindows = WindowsInitializationSettings();
     const initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
@@ -1757,7 +1757,7 @@ class NotificationService {
     debugPrint('🖥️ Initializing Desktop Notifications...');
 
     // const initializationSettingsLinux =
-    //     LinuxInitializationSettings(defaultActionName: 'Open notification');
+    //     LinuxInitializationSettings(defaultActionName: 'Abrir');
     // const initializationSettings = InitializationSettings(
     //   macOS: initializationSettingsMacOS,
     //   linux: initializationSettingsLinux,
@@ -2267,7 +2267,7 @@ class NotificationService {
       debugPrint(
           '⚠️ MessagingStyle failed, falling back to simple notification: $e');
       showLocalNotification(
-        data['title'] ?? notification?.title ?? 'New Message',
+        data['title'] ?? notification?.title ?? 'Mensaje nuevo',
         data['body'] ?? notification?.body ?? '',
         notificationId: conversationId.hashCode,
         category: NotificationCategory.message,

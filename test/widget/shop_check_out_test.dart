@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
+import 'package:vinabike_erp/modules/hr/models/staff_clock.dart';
 import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
 import 'package:vinabike_erp/modules/shop_computer/models/shop_computer.dart';
 import 'package:vinabike_erp/modules/shop_computer/services/shop_computer_controller.dart';
@@ -53,14 +54,21 @@ void main() {
   });
 
   ShopPerson person(String id, String name,
-          {bool here = true, bool account = true}) =>
+          {bool here = true, bool account = true, ForgottenExit? forgot}) =>
       ShopPerson(
         employeeId: 'e-$id',
         firstName: name,
         name: '$name Ejemplo',
         userId: account ? id : null,
         since: here ? opened : null,
+        forgot: forgot,
       );
+
+  /// El martes 15 entró a las 10:10 y se fue sin marcar.
+  final forgot = ForgottenExit(
+    since: DateTime.utc(2026, 12, 15, 13, 10),
+    out: DateTime.utc(2026, 12, 15, 22),
+  );
 
   /// Aurora le pasa lo suyo a Benito.
   Map<String, Object?> team() => {
@@ -395,6 +403,63 @@ void main() {
     expect(base.calls, contains('mark in e-aurora'));
     expect(find.text('Sin entrada hoy'), findsNothing);
     expect(base.asks, 0);
+    await end(tester);
+  });
+
+  testWidgets('quien se fue ayer sin marcar: su entrada cierra las dos',
+      (tester) async {
+    await pump(tester, [
+      person('aurora', 'Aurora'),
+      person('benito', 'Benito', here: false, forgot: forgot),
+      person('ciro', 'Ciro', here: false, account: false, forgot: forgot),
+    ]);
+    expect(find.text('Sin salida ayer'), findsNWidgets(2));
+    await captureFrame('reloj-taller-salida-de-ayer');
+    await mark(tester, 'benito');
+    expect(find.text('Benito · entró a las 10:10'), findsOneWidget);
+    await tester.tap(find.text('Guardar y entrar'));
+    await settle(tester);
+    expect(base.calls, contains('mark in e-benito 2026-12-15T22:00:00.000Z'));
+    // Y sigue a entrar con su cuenta, como siempre.
+    expect(find.text('Entrada 14:00'), findsOneWidget);
+    await tester.tap(find.text('Entrar después'));
+    await settle(tester);
+
+    await mark(tester, 'ciro');
+    await tester.tap(find.text('Entrar sin la hora'));
+    await settle(tester);
+    expect(base.calls.last, 'mark in e-ciro');
+    expect(find.text('Entrada de Ciro · 14:00\nSalida de ayer: sin hora'),
+        findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('en «Hoy» también, y cancelar no marca nada', (tester) async {
+    await pump(
+      tester,
+      [
+        person('aurora', 'Aurora', here: false, forgot: forgot),
+        person('benito', 'Benito'),
+      ],
+      panel: const Padding(
+        padding: EdgeInsets.all(12),
+        child: Column(children: [ShopMarkEntry()]),
+      ),
+    );
+    await tester.tap(find.text('Marcar 14:00'));
+    await settle(tester);
+    expect(find.text('Salida de ayer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancelar'));
+    await settle(tester);
+    expect(base.calls.where((call) => call.startsWith('mark')), isEmpty);
+    expect(find.text('Sin entrada hoy'), findsOneWidget);
+
+    await tester.tap(find.text('Marcar 14:00'));
+    await settle(tester);
+    await tester.tap(find.text('Guardar y entrar'));
+    await settle(tester);
+    expect(base.calls.last, 'mark in e-aurora 2026-12-15T22:00:00.000Z');
+    expect(find.text('Sin entrada hoy'), findsNothing);
     await end(tester);
   });
 }

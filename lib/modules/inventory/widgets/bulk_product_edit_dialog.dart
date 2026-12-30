@@ -20,6 +20,8 @@ import '../models/category_models.dart';
 import '../models/inventory_models.dart';
 import '../services/bulk_product_edit_service.dart';
 import 'bulk_product_edit_history_dialog.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/utils/figures.dart';
 
 class BulkProductEditDialog extends StatefulWidget {
   const BulkProductEditDialog({
@@ -254,7 +256,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
       type: BulkCustomProductFieldType.integer,
       isRequired: true,
       allowClear: false,
-      helperText: 'Se aplica como ajuste auditable por conteo/revisión.',
+      helperText: 'Queda como un ajuste por conteo.',
       searchAliases: [
         'stock cantidad inventario stock disponible existencias unidades'
       ],
@@ -796,7 +798,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
       );
     } catch (error) {
       historyError =
-          'Los cambios se aplicaron, pero no se pudo guardar el historial: $error';
+          'Los cambios se aplicaron, pero no se pudo guardar el historial: ${errorWords(error)}';
     }
 
     if (!mounted) return;
@@ -968,7 +970,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
         return '${change.mode.label}: ${ChileanUtils.formatCurrency(value)}';
       case BulkNumericChangeMode.increasePercent:
       case BulkNumericChangeMode.decreasePercent:
-        return '${change.mode.label}: ${value.toStringAsFixed(2)}%';
+        return '${change.mode.label}: ${figure(value, decimals: 2)} %';
     }
   }
 
@@ -1413,7 +1415,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
           const SizedBox(height: 8),
           Text(
             _isShowingHistory
-                ? 'Consulta ejecuciones auditadas sin salir del mismo lote.'
+                ? 'Lo que se cambió de a varios, con quién y cuándo.'
                 : 'Sistematiza el control de inventario.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -1500,7 +1502,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Las ediciones masivas previas a esta implementación no quedaron guardadas como lotes auditables. Por eso este historial parte desde las nuevas ejecuciones.',
+                  'Los cambios masivos anteriores no quedaron guardados: el historial parte desde los nuevos.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     height: 1.4,
@@ -5140,7 +5142,7 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
                   (error) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
-                      '• $error',
+                      '• ${errorSentence(error)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.error,
                       ),
@@ -5510,6 +5512,6 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
   String _marginText(double price, double cost) {
     if (cost <= 0) return 'N/D';
     final pct = ((price - cost) / cost) * 100;
-    return '${pct.toStringAsFixed(1)} %';
+    return '${figure(pct)} %';
   }
 }

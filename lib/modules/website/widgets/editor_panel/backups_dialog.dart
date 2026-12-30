@@ -192,7 +192,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
           generation == _loadGeneration &&
           _isReadStampCurrent(stamp)) {
         setState(() {
-          _error = e.toString();
+          _error = errorSentence(e);
           _loadedStamp = stamp;
           _isLoading = false;
         });
@@ -318,7 +318,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -381,7 +381,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -434,7 +434,7 @@ class _BackupsDialogState extends State<_BackupsDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );

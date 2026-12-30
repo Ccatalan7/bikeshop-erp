@@ -110,7 +110,10 @@ class _TodayPersonDayState extends State<TodayPersonDay>
     final asked = _askedAt;
     if (asked != null && _now.difference(asked) < _fresh) return;
     final team = widget.today.team;
-    if (team == null || !team.people.any((person) => person.isHere)) return;
+    if (team == null ||
+        !team.people.any((person) => team.countsOn(person, now: _now))) {
+      return;
+    }
     if (!widget.today.cards.any((card) => workshopBikeOf(card) != null)) return;
     _askedAt = _now;
     unawaited(_load());
@@ -218,12 +221,14 @@ class _TodayPersonDayState extends State<TodayPersonDay>
   List<Widget>? _day(BuildContext context, TodayPerson person) {
     final fit = _fit;
     final team = widget.today.team;
-    if (fit == null || team == null || !person.isHere) return null;
+    if (fit == null || team == null || !team.countsOn(person, now: _now)) {
+      return null;
+    }
     final left = todayLeftText(fit.closesAt, now: _now);
     if (left == null) return null;
     final plan = WorkshopDayPlan.of(fit, widget.shop);
     bool isTheirs(AgentTodayCard card) =>
-        todayDoesBike(card, person: person, team: team);
+        todayDoesBike(card, person: person, team: team, now: _now);
     final fits = plan.fits.where(isTheirs).toList();
     final waits = plan.waits.where(isTheirs).toList();
     // La que ya volvió a la lista es una fila como las demás.

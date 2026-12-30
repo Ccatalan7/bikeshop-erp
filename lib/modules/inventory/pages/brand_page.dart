@@ -351,7 +351,7 @@ class _BrandPageState extends State<BrandPage>
   }
 
   String _saveProblem(Object error) {
-    final text = '$error'.replaceFirst('Exception: ', '');
+    final text = '$error';
     if (text.contains('Ya existe una marca')) {
       return 'Ya existe una marca con ese nombre. Usa otro, o abre esa.';
     }

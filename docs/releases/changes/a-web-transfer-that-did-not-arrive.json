@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "a-web-transfer-that-did-not-arrive",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "android",
+    "web"
+  ],
+  "module": "sales",
+  "title": "Una transferencia web que no llegó",
+  "summary": "Si se confirmaba por error, sólo se podía devolver una plata que nunca entró.",
+  "items": [
+    "En el menú del pedido, «La transferencia no llegó»: vuelve a esperar su pago, con el producto apartado un día más. Si ya se entregó, queda por cobrar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "4c12ca98412b3ac8c01db519dd9352fb1c18e18ab47e56b05220087cf0b24372"
+    },
+    {
+      "path": "lib/modules/website/widgets/transfer_not_arrived_dialog.dart",
+      "sha256": "d6664a381bd040dd376d95a479e61b2a359ac9a6a384e164be0274b168cf5a10"
+    },
+    {
+      "path": "lib/modules/website/models/online_order_workflow_policy.dart",
+      "sha256": "090904b3b342959f8d9e923eeab3cd40ad0dae42d30b65653a444ba956986f44"
+    },
+    {
+      "path": "lib/modules/website/models/online_order_transfer.dart",
+      "sha256": "93542cc822d3172ac626756b4f4b1f66cd51c3b3a4a9327d37f3f0345478b9ac"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "54505c8adeb796a6e71c6bbee8d2e4d4dcbbdaddb0fc644412e1465fbe8fc782"
+    },
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "8026a75b34338ec56e4be93ebf8853ee2c097983ecf354c627cdfd3273856d3d"
+    },
+    {
+      "path": "lib/shared/widgets/fact_list.dart",
+      "sha256": "223afc734d36b89c8c0a83c88a7163cd48b27c7c68bdc998044397e84f0483cf"
+    },
+    {
+      "path": "supabase/migrations/20261231321000_a_transfer_that_did_not_arrive.sql",
+      "sha256": "02a07d777fb787579998559c7d3ce7bb7df4795e0f012dcc78f037bb4bfaf280"
+    },
+    {
+      "path": "test/widgets/transfer_not_arrived_test.dart",
+      "sha256": "de1074af5abdf9ae8dd2c18ca508a7157b4138a53e690ab68c7c030684024d7c"
+    },
+    {
+      "path": "test/widgets/online_orders_phone_layout_test.dart",
+      "sha256": "3b50685d73d8210641466bfccb7e41d3c513a7cb3585a81e6e201a6b36e7bd67"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "6c880306e2f7af0c12af49e6feca5b890c770224d799bcd748260aaf3b252a80"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_sheet.dart",
+      "sha256": "52a390ec59461316cf9f1134fab309fc3af4e9f9fbab2e3daa62f46754e91a92"
+    }
+  ]
+}

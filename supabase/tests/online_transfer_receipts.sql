@@ -293,5 +293,22 @@ select pg_temp.inbox('reenvio');
 select is(pg_temp.read_receipt(),'closed','el reenvío reconoce el pago previo');
 select is((select count(*) from public.sales_payments where tenant_id=pg_temp.shop()),1::bigint,
   'un pago y uno solo');
+
+-- El abono era de otra persona (R-314): el comprobante vuelve a revisión, el
+-- movimiento a la pregunta del banco, y otra cartola no lo paga solo de nuevo.
+select set_config('request.jwt.claims','{"sub":"ba1e0000-0000-4000-8000-000000000099","role":"authenticated"}',true),
+  set_config('request.jwt.claim.sub','ba1e0000-0000-4000-8000-000000000099',true);
+select is(public.online_transfer_not_arrived_v1(id,version,'recibo-no-llego')->>'changed','true','no era ese abono') from transfer_orders;
+select is((select concat_ws(' ',payment_status,status,manual_payment_id is null) from transfer_orders),'pending confirmed t','el pedido vuelve a esperar');
+select is((select concat_ws(' ',state,payment_id is null,waiting_bank,due) from evidence where provider_message_id='correcto'),'review t f f',
+  'su comprobante vuelve a revisión');
+select is((select concat_ws(' ',d.disposition,(select count(*) from public.bank_reconciliation_allocations a where a.row_id=d.row_id))
+  from public.bank_reconciliation_row_decisions d join evidence e on e.bank_row_id=d.row_id where e.provider_message_id='correcto'),'pending 0',
+  'y el movimiento, a la pregunta del banco');
+select is((select r.order_id from public.online_transfer_reviews_internal(pg_temp.shop()) r),current_setting('transfer.order')::uuid,'el pedido avisa en Hoy que hay algo por revisar');
+select set_config('request.jwt.claims','{"role":"service_role"}',true),set_config('request.jwt.claim.sub','',true);
+select pg_temp.import_bank('f');
+select is((select count(*) from public.online_transfer_receipts where tenant_id=pg_temp.shop() and due),0::bigint,'otra cartola no despierta el comprobante');
+select is((select payment_status from transfer_orders),'pending','ni lo paga');
 select * from finish();
 rollback;

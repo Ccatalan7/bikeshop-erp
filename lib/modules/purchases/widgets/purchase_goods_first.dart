@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import '../../../shared/utils/database_refusal.dart';
+import '../../../shared/utils/error_words.dart';
 import '../../../shared/widgets/fact_list.dart';
 import '../../../shared/widgets/undo_payment_dialog.dart';
 import '../../../shared/widgets/vb_button.dart';
@@ -69,7 +69,7 @@ String purchaseOutText(PurchaseGoodsInside inside) {
 }
 
 /// Por qué la base no dejó, en una línea.
-String purchaseRefusal(Object error) => databaseRefusal(error, const [
+String purchaseRefusal(Object error) => errorWords(error, const [
       (
         'posted supplier returns',
         'tiene una devolución al proveedor, que se anula primero'

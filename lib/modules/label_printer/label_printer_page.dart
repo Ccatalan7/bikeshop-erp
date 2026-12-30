@@ -12,6 +12,7 @@ import '../../modules/inventory/services/inventory_service.dart';
 import '../../shared/services/niimbot_printer_service.dart';
 import '../../shared/services/ocr_service.dart';
 import '../../shared/widgets/main_layout.dart';
+import '../../shared/utils/error_words.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // LabelPrinterPage
@@ -133,7 +134,8 @@ class _LabelPrinterPageState extends State<LabelPrinterPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir la cámara: $e')),
+          SnackBar(
+              content: Text('No se pudo abrir la cámara: ${errorWords(e)}')),
         );
       }
       return;
@@ -172,7 +174,7 @@ class _LabelPrinterPageState extends State<LabelPrinterPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error OCR: $e')),
+          SnackBar(content: Text('Error OCR: ${errorWords(e)}')),
         );
       }
     } finally {
@@ -260,7 +262,7 @@ class _LabelPrinterPageState extends State<LabelPrinterPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
-      title: 'Impresora de Etiquetas',
+      title: 'Impresora de etiquetas',
       child: Consumer<NiimbotPrinterService>(
         builder: (context, printer, _) {
           return Column(

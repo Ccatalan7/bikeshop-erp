@@ -14,6 +14,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_payment.dart';
 import '../services/purchase_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Full-size editor for an existing supplier payment.
 ///
@@ -124,7 +125,7 @@ class _PurchasePaymentEditPageState extends State<PurchasePaymentEditPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString().replaceFirst('Bad state: ', '');
+        _error = errorSentence(error);
       });
     }
   }
@@ -504,8 +505,7 @@ class _PurchasePaymentEditPageState extends State<PurchasePaymentEditPage> {
               labelText: 'Motivo de la corrección *',
               alignLabelWithHint: true,
               prefixIcon: Icon(Icons.history_edu_outlined),
-              helperText:
-                  'Quedará guardado permanentemente en la trazabilidad.',
+              helperText: 'Queda en la historia del pago',
             ),
             validator: (value) {
               final reason = value?.trim() ?? '';

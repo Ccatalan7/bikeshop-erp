@@ -35,7 +35,7 @@ void main() {
       final normalized = ServiceWizardService.normalizeProfile(profile)!;
       final question = normalized.questions.single;
 
-      expect(question.label, 'Estado cables y fundas');
+      expect(question.label, 'Estado de piolas y fundas');
       expect(
         question.options.map((option) => option.value).toList(growable: false),
         const [
@@ -51,11 +51,11 @@ void main() {
         question.options.map((option) => option.label).toList(growable: false),
         const [
           'Funcionamiento suave / sin resistencia anormal',
-          'Alta friccion / recorrido duro',
+          'Alta fricción / recorrido duro',
           'Deshilachado',
-          'Corrosion visible',
-          'Funda danada / colapsada',
-          'Danio severo / recambio necesario',
+          'Corrosión visible',
+          'Funda dañada / colapsada',
+          'Daño severo / hay que cambiarlas',
         ],
       );
     });
@@ -70,14 +70,14 @@ void main() {
           ServiceProfileQuestion(
             id: 'question-2',
             key: 'cable_condition',
-            label: 'Estado cables y fundas',
+            label: 'Estado de piolas y fundas',
             questionType: 'single_select',
             isRequired: false,
             isAdvanced: false,
             options: [
               ServiceQuestionOption(
                 value: 'high_friction',
-                label: 'Alta friccion / recorrido duro',
+                label: 'Alta fricción / recorrido duro',
               ),
             ],
             sortOrder: 0,

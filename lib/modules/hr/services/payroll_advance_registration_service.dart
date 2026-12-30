@@ -115,7 +115,7 @@ class PayrollAdvanceRegistrationService {
     );
     if (!supported) {
       throw const PayrollVoucherPreflightException.unavailable(
-        'La actualización de anticipos auditados aún no está instalada. '
+        'Falta actualizar el ERP para registrar anticipos. '
         'No se subió ningún comprobante ni se registró dinero.',
       );
     }

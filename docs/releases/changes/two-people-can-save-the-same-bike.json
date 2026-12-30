@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "two-people-can-save-the-same-bike",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Dos personas guardan la misma bici",
+  "summary": "Si alguien guardaba la bici mientras otro la tenía abierta, la ficha quedaba bloqueada y había que recargarla y escribir todo de nuevo. Pasaba al sacarle la foto con el celular.",
+  "items": [
+    "Ahora queda lo de los dos. Si cambiaron el mismo dato, queda el último y el aviso dice cuál era el otro."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bike_edits_join.dart",
+      "sha256": "1279fb05e72f3aca96c329dd41c2ed14e39c691574e52defc46586784ea94f6e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "c34157cd4b02185b5f66f534bcb8338bf32b3c89cb8d7f94b696939120849e44"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/bike_intake_answers.dart",
+      "sha256": "83672d155230f02d8e364db370f510cd429df5c32717f34f731e14d84711d692"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "ab87e11e497dd38e09128dfce4ed4331a382e03d7ab35fa01e524e9c4e157aaa"
+    }
+  ]
+}

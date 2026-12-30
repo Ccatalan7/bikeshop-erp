@@ -14,6 +14,7 @@ import '../../shared/utils/web_url.dart';
 import '../../modules/website/models/website_models.dart';
 import '../../shared/services/public_catalog_client.dart';
 import '../models/customer_portal_presentation.dart';
+import '../../shared/utils/error_words.dart';
 
 /// Service for managing customer accounts on the public store
 ///
@@ -926,7 +927,7 @@ class CustomerAccountService extends ChangeNotifier {
 
       await _loadCustomerData();
     } catch (e) {
-      _error = 'Error al actualizar perfil: $e';
+      _error = 'Error al actualizar perfil: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -1002,7 +1003,7 @@ class CustomerAccountService extends ChangeNotifier {
       await _supabase.from('customer_addresses').insert(data);
       await loadAddresses();
     } catch (e) {
-      _error = 'Error al agregar dirección: $e';
+      _error = 'Error al agregar dirección: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -1020,7 +1021,7 @@ class CustomerAccountService extends ChangeNotifier {
 
       await loadAddresses();
     } catch (e) {
-      _error = 'Error al actualizar dirección: $e';
+      _error = 'Error al actualizar dirección: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -1038,7 +1039,7 @@ class CustomerAccountService extends ChangeNotifier {
 
       await loadAddresses();
     } catch (e) {
-      _error = 'Error al eliminar dirección: $e';
+      _error = 'Error al eliminar dirección: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -1056,7 +1057,7 @@ class CustomerAccountService extends ChangeNotifier {
 
       await loadAddresses();
     } catch (e) {
-      _error = 'Error al establecer dirección predeterminada: $e';
+      _error = 'Error al establecer dirección predeterminada: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }

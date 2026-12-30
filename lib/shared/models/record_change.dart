@@ -7,6 +7,7 @@ enum ChangeKind {
   order('order'),
   task('task'),
   expense('expense'),
+  attendance('attendance'),
   setting('setting');
 
   const ChangeKind(this.code);

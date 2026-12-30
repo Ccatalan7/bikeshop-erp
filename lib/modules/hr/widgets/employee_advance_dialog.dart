@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../services/payroll_voucher_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// **MUERTO — no lo revivas sin migrarlo primero.**
 ///
@@ -84,7 +85,8 @@ class _EmployeeAdvanceDialogState extends State<EmployeeAdvanceDialog> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cargar el formulario: $e')),
+        SnackBar(
+            content: Text('No se pudo cargar el formulario: ${errorWords(e)}')),
       );
     }
   }
@@ -144,7 +146,9 @@ class _EmployeeAdvanceDialogState extends State<EmployeeAdvanceDialog> {
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo registrar el anticipo: $e')),
+        SnackBar(
+            content:
+                Text('No se pudo registrar el anticipo: ${errorWords(e)}')),
       );
     }
   }

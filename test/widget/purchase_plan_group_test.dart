@@ -188,13 +188,13 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('plan-line-total-line-1')))
             .data,
-        'USD 37.50',
+        'USD 37,50',
       );
       expect(
         tester
             .widget<Text>(find.byKey(const ValueKey('plan-line-unit-line-1')))
             .data,
-        'USD 12.50 c/u',
+        'USD 12,50 c/u',
       );
       expect(find.text('Subtotal mercadería USD'), findsOneWidget);
       // Ninguna cifra en dólares toma la forma de un peso.

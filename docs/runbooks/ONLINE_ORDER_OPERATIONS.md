@@ -191,10 +191,11 @@ anterior.
   o nota de crédito y reembolso, preservando el documento original.
 - Su pago tampoco se deshace desde la venta ERP: el pedido seguiría «pagado» y la
   venta, debiendo (`sales_payment_undone`, 2026-12-30). La base lo dice con el
-  número del pedido y se corrige con **Gestionar devolución**. Un pedido de
-  prueba sí se suelta. Vale para Mercado Pago (`online_orders.payment_status`
-  pagado o devuelto) y para la transferencia que alguien confirmó
-  (`manual_payment_id`).
+  número del pedido, y se corrige ahí: con **Gestionar devolución** si la plata
+  entró, o con **La transferencia no llegó** si no
+  ([abajo](#se-confirmó-y-la-plata-no-llegó)). Un pedido de prueba sí se suelta.
+  Vale para Mercado Pago (`online_orders.payment_status` pagado o devuelto) y
+  para la transferencia que alguien confirmó (`manual_payment_id`).
 
 ### Reserva autoritativa de inventario
 
@@ -389,6 +390,35 @@ entregado y su devolución queda en la evidencia de corrección. La acción
 se admite antes del despacho/entrega, exige devolver todo el saldo y entonces
 pasa a `cancelled`. Los documentos internos de una corrección aplicada no se
 pueden anular por separado; requieren una futura compensación canónica.
+
+## Se confirmó y la plata no llegó
+
+Una transferencia confirmada por error (otro pedido, otra persona, un comprobante
+que no era el abono) no se devuelve: esa plata nunca entró. En el menú «⋯» del
+pedido, **La transferencia no llegó**, desde el 2026-12-30. Le sale a quien lleva
+la contabilidad, en un pedido pagado por transferencia.
+
+Deshace lo que hizo la confirmación, en una operación (`online_transfer_not_arrived_v1`):
+
+- **El pedido** vuelve a esperar su pago, con la referencia que tenía antes, y
+  deja de estar listo para retiro.
+- **El pago** queda anulado, con quién y cuándo, y sus asientos salen del libro.
+  No hay devolución ni nota de crédito.
+- **La venta** vuelve a «enviada»; el producto regresa a la bodega y queda
+  apartado un día más. Si ya se despachó o se entregó, el producto no volvió: la
+  venta queda por cobrar y el pedido dice «Entregado, sin pagar» o «Despachado,
+  sin pagar», en **Esperando pago**.
+- **El banco**: si el pago estaba calzado con un abono, ese movimiento vuelve
+  como pregunta; el comprobante, a revisión. Otra cartola no lo paga solo.
+- **El cliente**: el correo que no ha salido no sale, y el recordatorio tampoco.
+  Si ya había recibido «Listo para retiro», la pantalla lo dice: conviene
+  escribirle.
+- **Lo que venía a pedido** y no se ha mandado al proveedor deja de pedirse.
+
+Cuando llegue de verdad, **Confirmar pago** otra vez: es otro pago y otra salida,
+con su propio rastro. Un pedido con devolución o corrección en curso no pasa por
+aquí. Un pedido sin venta, porque espera un producto, también ofrece **Confirmar
+pago**: antes no había cómo recibir su transferencia.
 
 ## Encender y apagar la transferencia con stock confirmado
 

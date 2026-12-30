@@ -20,6 +20,7 @@ import '../widgets/seo_google_operations_panel.dart';
 import '../widgets/storefront_publication_band.dart';
 import '../widgets/seo_readiness_badge.dart';
 import '../widgets/website_admin_ui.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Product class boundary shared with the mobile guide.
 const double _kDesktopWidth = 900;
@@ -265,7 +266,7 @@ class _SeoSettingsPageState extends State<SeoSettingsPage> {
     } catch (error) {
       if (!mounted || generation != _projectionGeneration) return;
       setState(() {
-        _error = error.toString();
+        _error = errorSentence(error);
         _isLoading = false;
       });
     }

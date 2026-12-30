@@ -1,0 +1,40 @@
+{
+  "clave": "guia_compras",
+  "ajuste": "guide_purchases",
+  "area": "compras",
+  "titulo": "Comprar y recibir, paso a paso",
+  "pasos": [
+    "1. «Hoy» dice a quién toca pedirle: «Pedir a» y el proveedor. Todo lo que falta está en Compras, «Lo que no puede faltar».",
+    "2. Al tocarlo: cuánto es, si «Cabe» en lo que queda del mes o «Se pasa», y cada cosa con su cantidad. Se toca para cambiarla o «Sacar»; se mira la medida.",
+    "3. «Escribirle el pedido» lo deja en su chat, sin enviar: se lee y se envía. Si se pidió en su página: «Ya lo pedí», en «⋯». Si hace más de 24 horas que no escribe, sale un saludo y el pedido espera arriba con «Usar».",
+    "4. Su cotización se lee sola en unos minutos: arriba del chat sale qué no aparece, qué viene en menor cantidad y qué subió. «Preguntar» deja escrito el mensaje.",
+    "5. Lo que viene está en Compras, «Facturas de compra», arriba de la lista, con su día.",
+    "6. Llega la caja: se cuenta con la factura al lado. «Ingresar», en «Hoy» o en Compras: se marca lo que venía, y el número y el total del papel. Si venían menos: «La cobraron» o «No la cobraron». Entran la compra, su pago y el stock.",
+    "7. Lo cobrado que no venía queda en «Nos debe», arriba de su chat: «Recordárselo», y «Llegó» cuando la manda.",
+    "8. Si la caja no aparece: Compras, «Nuevo documento» y «Escanear comprobante (OCR)», que lee la foto de la factura. Lo que se compra cerca, para hoy, va en «Gastos Rápidos»."
+  ],
+  "donde": "Con las pantallas de verdad, paso a paso: el botón «Guía de compras», en Compras.",
+  "palabras": [
+    "comprar",
+    "compra",
+    "pedir",
+    "pedido",
+    "proveedor",
+    "repuestos",
+    "falta",
+    "agotado",
+    "cotización",
+    "transferir",
+    "en camino",
+    "llegó",
+    "caja",
+    "ingresar",
+    "recibir",
+    "factura",
+    "faltó",
+    "cobraron",
+    "reclamo",
+    "nos debe",
+    "guía"
+  ]
+}

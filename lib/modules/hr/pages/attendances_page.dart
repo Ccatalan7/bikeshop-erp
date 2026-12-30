@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
@@ -12,6 +11,9 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/models/record_change.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../models/hr_models.dart';
 import '../models/payroll_voucher.dart';
 import '../payroll/payroll_draft_editor_adapter.dart';
@@ -20,10 +22,12 @@ import '../services/hr_service.dart';
 import '../services/payroll_voucher_service.dart';
 import '../widgets/attendance_week_calendar.dart';
 import '../widgets/attendance_compact_actions.dart';
+import '../../../shared/utils/shop_time.dart';
+import '../../../shared/utils/error_words.dart';
 
 enum TimeView { day, week, month, quarter, year }
 
-enum AttendanceDisplayTimeZone { local, chile, utc }
+enum AttendanceDisplayTimeZone { local, chile }
 
 // Color palette for attendance blocks (Odoo-style)
 const List<Color> _employeeColors = [
@@ -72,23 +76,14 @@ class _AttendancesPageState extends State<AttendancesPage> {
 
   AttendanceDisplayTimeZone _displayTimeZone = AttendanceDisplayTimeZone.chile;
 
-  static bool _tzInitialized = false;
-  static tz.Location? _chileLocation;
-
   void _setDisplayTimeZone(AttendanceDisplayTimeZone value) {
     setState(() => _displayTimeZone = value);
   }
 
-  String _displayTimeZoneFlag() {
-    switch (_displayTimeZone) {
-      case AttendanceDisplayTimeZone.local:
-        return '📍';
-      case AttendanceDisplayTimeZone.chile:
-        return '🇨🇱';
-      case AttendanceDisplayTimeZone.utc:
-        return '🌐';
-    }
-  }
+  String _displayTimeZoneName() => switch (_displayTimeZone) {
+        AttendanceDisplayTimeZone.local => 'Este equipo',
+        AttendanceDisplayTimeZone.chile => 'Chile',
+      };
 
   IconData _displayTimeZoneIcon() {
     switch (_displayTimeZone) {
@@ -96,8 +91,6 @@ class _AttendancesPageState extends State<AttendancesPage> {
         return Icons.location_on;
       case AttendanceDisplayTimeZone.chile:
         return Icons.flag;
-      case AttendanceDisplayTimeZone.utc:
-        return Icons.public;
     }
   }
 
@@ -115,7 +108,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             children: [
               Icon(Icons.flag, size: 18),
               SizedBox(width: 8),
-              Text('🇨🇱 Chile (America/Santiago)'),
+              Text('Hora de Chile'),
             ],
           ),
         ),
@@ -125,17 +118,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             children: [
               Icon(Icons.location_on, size: 18),
               SizedBox(width: 8),
-              Text('📍 Local del dispositivo'),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: AttendanceDisplayTimeZone.utc,
-          child: Row(
-            children: [
-              Icon(Icons.public, size: 18),
-              SizedBox(width: 8),
-              Text('🌐 UTC'),
+              Text('Hora de este equipo'),
             ],
           ),
         ),
@@ -164,7 +147,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _displayTimeZoneFlag(),
+                    _displayTimeZoneName(),
                     style: theme.textTheme.labelMedium?.copyWith(color: accent),
                   ),
                   const SizedBox(width: 4),
@@ -179,15 +162,8 @@ class _AttendancesPageState extends State<AttendancesPage> {
     switch (_displayTimeZone) {
       case AttendanceDisplayTimeZone.local:
         return dateTime;
-      case AttendanceDisplayTimeZone.utc:
-        return dateTime.toUtc();
       case AttendanceDisplayTimeZone.chile:
-        if (!_tzInitialized) {
-          tzdata.initializeTimeZones();
-          _chileLocation = tz.getLocation('America/Santiago');
-          _tzInitialized = true;
-        }
-        return tz.TZDateTime.from(dateTime.toUtc(), _chileLocation!);
+        return tz.TZDateTime.from(dateTime.toUtc(), shopLocation());
     }
   }
 
@@ -292,8 +268,8 @@ class _AttendancesPageState extends State<AttendancesPage> {
       setState(() => _isLoading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error: \$e'),
+        SnackBar(
+          content: Text('No se pudo: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -580,7 +556,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Error al actualizar: $e'),
+                content: Text('Error al actualizar: ${errorWords(e)}'),
                 backgroundColor: Colors.red,
               ),
             );
@@ -613,7 +589,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             final messenger = ScaffoldMessenger.of(context);
             messenger.showSnackBar(
               SnackBar(
-                content: Text('Error al eliminar: $e'),
+                content: Text('Error al eliminar: ${errorWords(e)}'),
                 backgroundColor: Colors.red,
               ),
             );
@@ -638,7 +614,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Error al aprobar: $e'),
+                content: Text('Error al aprobar: ${errorWords(e)}'),
                 backgroundColor: Colors.red,
               ),
             );
@@ -662,7 +638,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Error al rechazar: $e'),
+                content: Text('Error al rechazar: ${errorWords(e)}'),
                 backgroundColor: Colors.red,
               ),
             );
@@ -940,7 +916,7 @@ class _AttendancesPageState extends State<AttendancesPage> {
                 .toList();
       }
 
-      return AttendanceWeekCalendar(
+      final calendar = AttendanceWeekCalendar(
         weekStart: dateRange.start,
         workers: workers,
         entriesByWorkerId: entriesByWorkerId,
@@ -958,6 +934,16 @@ class _AttendancesPageState extends State<AttendancesPage> {
             _showAttendanceDetailDialog(selectedAttendance);
           }
         },
+      );
+      return ChangeMarksScope(
+        kind: ChangeKind.attendance,
+        ids: [
+          for (final entries in _attendancesByEmployee.values)
+            for (final attendance in entries) attendance.id ?? '',
+        ],
+        slots: const ['check_out'],
+        version: _attendancesByEmployee,
+        child: calendar,
       );
     }
 
@@ -1027,11 +1013,12 @@ class _AttendancesPageState extends State<AttendancesPage> {
       return days;
     }
 
-    // For other views, return all days in range
+    // El último día va incluido: sin él, «Día» no mostraba ninguno y «Mes» se
+    // comía el 31.
     DateTime current = range.start;
-    while (current.isBefore(range.end)) {
+    while (!current.isAfter(range.end)) {
       days.add(current);
-      current = current.add(const Duration(days: 1));
+      current = DateTime(current.year, current.month, current.day + 1);
     }
 
     return days;
@@ -1334,6 +1321,8 @@ class _AttendancesPageState extends State<AttendancesPage> {
             // No check-out and not ongoing
             workedDuration = '--:--';
           }
+          final lacksExit = attendance.status == AttendanceStatus.review &&
+              attendance.checkOut == null;
 
           // Time range (this goes INSIDE parentheses)
           final checkIn = _formatTime(attendance.checkIn, withSeconds: false);
@@ -1363,6 +1352,10 @@ class _AttendancesPageState extends State<AttendancesPage> {
             blockColor = Colors.red.shade100;
             borderColor = Colors.red.shade700;
             textColor = Colors.red.shade900;
+          } else if (lacksExit) {
+            blockColor = Colors.orange.shade50;
+            borderColor = Colors.orange.shade700;
+            textColor = Colors.orange.shade900;
           } else {
             blockColor = Colors.grey.shade200;
             borderColor = Colors.grey.shade500;
@@ -1404,12 +1397,18 @@ class _AttendancesPageState extends State<AttendancesPage> {
             fontSize = 11;
             padding = const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
           }
+          if (lacksExit) {
+            displayText = _currentView == TimeView.quarter
+                ? 'Sin salida'
+                : 'Sin salida ($checkIn)';
+          }
 
           return GestureDetector(
             onTap: () => _showAttendanceDetailDialog(attendance),
             child: Tooltip(
-              message:
-                  'Duración: $workedDuration\nEntrada: $checkIn\nSalida: $checkOut',
+              message: lacksExit
+                  ? 'Entrada: $checkIn\nSalida: sin marcar'
+                  : 'Duración: $workedDuration\nEntrada: $checkIn\nSalida: $checkOut',
               child: Container(
                 margin: EdgeInsets.only(
                     bottom: _currentView == TimeView.year ? 1 : 3),
@@ -1455,8 +1454,9 @@ class _ViewButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: isSelected ? Theme.of(context).primaryColor : Colors.grey[200],
+      color: isSelected ? scheme.primary : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
@@ -1466,7 +1466,7 @@ class _ViewButton extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? Colors.white : Colors.black87,
+              color: isSelected ? scheme.onPrimary : scheme.onSurface,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -1474,6 +1474,38 @@ class _ViewButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Quién puso la salida y cuándo, si no se marcó en el momento. Una marcada al
+/// irse no lleva nada.
+class _ExitPutLater extends StatelessWidget {
+  const _ExitPutLater(this.attendanceId);
+
+  final String attendanceId;
+
+  @override
+  Widget build(BuildContext context) => ChangeMarksScope(
+        kind: ChangeKind.attendance,
+        ids: [attendanceId],
+        slots: const ['check_out'],
+        child: Builder(builder: (context) {
+          if (ChangeMarksScope.maybeOf(context)
+                  ?.of(attendanceId)['check_out'] ==
+              null) {
+            return const SizedBox.shrink();
+          }
+          return ChangeMark(
+            recordId: attendanceId,
+            slot: 'check_out',
+            showWhat: true,
+            fallback: ChangeHistoryButton(
+              kind: ChangeKind.attendance,
+              recordId: attendanceId,
+              title: 'Salida',
+            ),
+          );
+        }),
+      );
 }
 
 // Attendance Detail Dialog (Odoo-style)
@@ -1512,9 +1544,16 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
     _notes = widget.attendance.notes ?? '';
   }
 
+  /// Otro día se fue sin marcar y falta su hora.
+  bool get _lacksExit =>
+      widget.attendance.status == AttendanceStatus.review && _checkOut == null;
+
   Future<void> _pickDateTime(bool isCheckIn) async {
-    final DateTime initialDate =
-        isCheckIn ? _checkIn : (_checkOut ?? DateTime.now());
+    // La salida que falta es de ese día, no de hoy. Se lee y se escribe en la
+    // hora del taller, esté donde esté el equipo.
+    final DateTime initialDate = shopTime(isCheckIn
+        ? _checkIn
+        : (_checkOut ?? (_lacksExit ? _checkIn : DateTime.now())));
 
     // Show date picker
     final DateTime? pickedDate = await showDatePicker(
@@ -1542,7 +1581,7 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
 
     if (pickedTime == null) return;
 
-    final DateTime combined = DateTime(
+    final DateTime combined = shopClockToUtc(
       pickedDate.year,
       pickedDate.month,
       pickedDate.day,
@@ -1565,6 +1604,7 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
   }
 
   String get _workedHoursDisplay {
+    if (_lacksExit) return '--:--';
     if (_checkOut == null) {
       final ongoing = DateTime.now().difference(_checkIn);
       final hours = ongoing.inHours;
@@ -1654,7 +1694,8 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                     Row(
                       children: [
                         CircleAvatar(
-                          backgroundColor: Theme.of(context).primaryColor,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           radius: 24,
                           child: widget.employee.photoUrl != null
                               ? ClipOval(
@@ -1663,8 +1704,10 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => Text(
                                       widget.employee.initials,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -1672,8 +1715,9 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                                 )
                               : Text(
                                   widget.employee.initials,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.onPrimary,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -1741,7 +1785,8 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                           children: [
                             Expanded(
                               child: Text(
-                                DateFormat('dd/MM/yyyy HH:mm').format(_checkIn),
+                                DateFormat('dd/MM/yyyy HH:mm')
+                                    .format(shopTime(_checkIn)),
                                 style: TextStyle(
                                   fontSize: 16,
                                   color: textColor,
@@ -1759,13 +1804,24 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                     const SizedBox(height: 24),
 
                     // Check-out time
-                    Text(
-                      'Salida',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: textColor,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'Salida',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _ExitPutLater(widget.attendance.id ?? ''),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     InkWell(
@@ -1787,7 +1843,7 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                               child: Text(
                                 _checkOut != null
                                     ? DateFormat('dd/MM/yyyy HH:mm')
-                                        .format(_checkOut!)
+                                        .format(shopTime(_checkOut!))
                                     : 'No registrado',
                                 style: TextStyle(
                                   fontSize: 16,
@@ -1976,9 +2032,13 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
     final status = widget.attendance.status;
     final steps = <Widget>[
       _buildStatusChip(
-        'Por aprobar',
+        status == AttendanceStatus.review ? 'Por revisar' : 'Por aprobar',
         status == AttendanceStatus.ongoing ||
-            status == AttendanceStatus.completed,
+            status == AttendanceStatus.completed ||
+            status == AttendanceStatus.review,
+        tone: status == AttendanceStatus.review
+            ? VinabikeThemeRoles.of(context).warning
+            : null,
       ),
       _buildStatusChip('Aprobada', status == AttendanceStatus.approved),
       _buildStatusChip('Rechazado', status == AttendanceStatus.rejected),
@@ -2010,19 +2070,32 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
     );
   }
 
-  Widget _buildStatusChip(String label, bool isActive) {
+  Widget _buildStatusChip(
+    String label,
+    bool isActive, {
+    VinabikeSemanticTone? tone,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final (fill, border, ink) = switch (tone) {
+      _ when !isActive => (
+          scheme.surface,
+          scheme.outlineVariant,
+          scheme.onSurfaceVariant
+        ),
+      null => (scheme.primary, scheme.primary, scheme.onPrimary),
+      final tone => (tone.container, tone.border, tone.onContainer),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: isActive ? const Color(0xFF4DD0E1) : Colors.white,
+        color: fill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: isActive ? const Color(0xFF4DD0E1) : Colors.grey[400]!),
+        border: Border.all(color: border),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: isActive ? Colors.white : Colors.grey[700],
+          color: ink,
           fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
         ),
       ),

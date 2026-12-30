@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/services/bluetooth_scanner_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Page to manage Bluetooth barcode scanner connections
 class BluetoothScannerPage extends StatefulWidget {
@@ -204,7 +205,7 @@ class _BluetoothScannerPageState extends State<BluetoothScannerPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al buscar dispositivos: $e'),
+            content: Text('Error al buscar dispositivos: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -227,7 +228,7 @@ class _BluetoothScannerPageState extends State<BluetoothScannerPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al conectar: $e'),
+            content: Text('Error al conectar: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -252,7 +253,7 @@ class _BluetoothScannerPageState extends State<BluetoothScannerPage> {
     // Show unsupported platform message
     if (!_isPlatformSupported) {
       return MainLayout(
-        title: 'Lector de Código de Barras',
+        title: 'Lector de código de barras',
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -289,7 +290,7 @@ class _BluetoothScannerPageState extends State<BluetoothScannerPage> {
     return ChangeNotifierProvider.value(
       value: _scannerService,
       child: MainLayout(
-        title: 'Lector de Código de Barras',
+        title: 'Lector de código de barras',
         child: Consumer<BluetoothScannerService>(
           builder: (context, service, child) {
             return Column(

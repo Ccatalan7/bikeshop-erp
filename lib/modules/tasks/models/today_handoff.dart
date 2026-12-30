@@ -182,6 +182,15 @@ class TodayPerson {
   final int given;
   final int left;
 
+  /// Su turno de [day] ya partió y no hay ninguna marca suya.
+  bool isUnmarked(DateTime day, {required DateTime now}) =>
+      !isHere &&
+      !isRemote &&
+      shifts.any((shift) =>
+          shift.day == day &&
+          !(shift.from?.isAfter(now) ?? false) &&
+          (shift.until?.isAfter(now) ?? true));
+
   static TodayPerson? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _text(raw['employee_id']);
@@ -246,6 +255,14 @@ class TodayTeam {
   /// La cuenta es de alguien que no está, y hay más de una persona: no se
   /// adivina quién mira.
   final bool isDeskUnknown;
+
+  /// Con quién se cuenta a esta hora: quien marcó y, mientras no marque nadie,
+  /// quien tiene su turno ahora. La entrada se suele escribir al cerrar: a las
+  /// 12:30 no había ninguna en 21 de 76 días (2026-12-30).
+  bool countsOn(TodayPerson person, {required DateTime now}) =>
+      person.isHere ||
+      (person.isUnmarked(day, now: now) &&
+          !people.any((other) => other.isHere));
 
   TodayPerson? person(String? employeeId) {
     if (employeeId == null) return null;

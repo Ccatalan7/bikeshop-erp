@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../shared/utils/chilean_utils.dart';
 import '../../../bikeshop/models/bikeshop_models.dart';
 import '../../../bikeshop/services/bikeshop_service.dart';
 
@@ -41,7 +42,7 @@ class JobPreviewDialog extends StatelessWidget {
             children: [
               _buildRow('Status:', job.status.displayName),
               _buildRow('Prioridad:', job.priority.displayName),
-              _buildRow('Total:', '\$${job.totalCost.toStringAsFixed(0)}'),
+              _buildRow('Total:', ChileanUtils.formatCurrency(job.totalCost)),
             ],
           ),
           actions: [

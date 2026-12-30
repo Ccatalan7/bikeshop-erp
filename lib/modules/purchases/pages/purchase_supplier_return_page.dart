@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_supplier_return.dart';
 import '../services/purchase_supplier_return_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchaseSupplierReturnPage extends StatefulWidget {
   const PurchaseSupplierReturnPage({
@@ -90,7 +91,7 @@ class _PurchaseSupplierReturnPageState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = errorSentence(error);
         _loading = false;
       });
     }
@@ -197,8 +198,8 @@ class _PurchaseSupplierReturnPageState
           content: Text(
             result.replayed
                 ? 'La solicitud ya estaba procesada. No se descontó inventario dos veces.'
-                : 'La salida física y su trazabilidad quedaron registradas. '
-                    'La corrección financiera sigue pendiente de una nota de crédito.',
+                : 'Las unidades salieron del inventario. Falta la nota de '
+                    'crédito del proveedor.',
           ),
           actions: [
             FilledButton(
@@ -210,7 +211,7 @@ class _PurchaseSupplierReturnPageState
       );
       if (mounted) Navigator.pop(context, result);
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -228,15 +229,13 @@ class _PurchaseSupplierReturnPageState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'El stock se restaurará mediante movimientos enlazados. '
-              'También se revertirá la reclasificación contable entre '
-              'Inventarios y Reclamos a Proveedores. El documento original '
-              'permanecerá visible como anulado.',
+              'Las unidades vuelven al inventario y se deshace su asiento. '
+              'La devolución queda visible, anulada.',
             ),
             const SizedBox(height: 10),
             const Text(
-              'Si existe una nota de crédito vinculada, debes anular primero '
-              'sus reembolsos y luego la nota.',
+              'Si tiene una nota de crédito, primero se anulan sus '
+              'reembolsos y después la nota.',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
@@ -283,7 +282,7 @@ class _PurchaseSupplierReturnPageState
       });
       await _load();
     } catch (error) {
-      if (mounted) _showError(error.toString());
+      if (mounted) _showError(errorSentence(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

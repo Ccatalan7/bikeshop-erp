@@ -4,6 +4,7 @@ import 'package:vinabike_public_core/public_store/documents/quote_offer_pdf.dart
 
 import '../../../shared/services/tenant_service.dart';
 import '../models/customer_quote.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Comandos de las cotizaciones de clientes. Cada uno es una función de la
 /// base (20261102041700): aquí sólo se nombran el taller de la sesión y la
@@ -393,7 +394,7 @@ class QuoteOrderArrivals {
 
   String get message {
     if (error != null) {
-      return 'Llegó todo, pero la venta no se emitió: $error';
+      return 'Llegó todo, pero la venta no se emitió: ${errorWords(error)}';
     }
     final count = arrived;
     if (count == null) {

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/return_navigation.dart';
@@ -12,6 +11,7 @@ import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../models/product_set_conversion.dart';
 import '../services/product_set_conversion_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Ruta de «Convertir en juego» de una ficha. Con [setId] abre «Unir a un
 /// juego que ya existe» con ese juego elegido.
@@ -477,7 +477,7 @@ class _ProductSetConversionPageState extends State<ProductSetConversionPage> {
     final set = _selectedSet;
     final problem = build
         ? _draftProblem()
-        : (set == null ? 'Elija el juego' : set.blocker);
+        : (set == null ? 'Falta elegir el juego' : set.blocker);
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -521,13 +521,7 @@ class _ProductSetConversionPageState extends State<ProductSetConversionPage> {
     }
   }
 
-  static String _readableError(Object error) {
-    if (error is PostgrestException && error.message.trim().isNotEmpty) {
-      return error.message.trim();
-    }
-    final match = RegExp(r'message: ([^,]+)').firstMatch(error.toString());
-    return match?.group(1)?.trim() ?? 'No se pudo convertir. Intente de nuevo.';
-  }
+  static String _readableError(Object error) => errorSentence(error);
 
   @override
   Widget build(BuildContext context) {
@@ -2378,7 +2372,9 @@ class _ResultPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    build ? product.name : (set?.name ?? 'Elija el juego'),
+                    build
+                        ? product.name
+                        : (set?.name ?? 'Falta elegir el juego'),
                     style: type.strong.copyWith(fontSize: 15, height: 1.25),
                   ),
                   const SizedBox(height: 3),

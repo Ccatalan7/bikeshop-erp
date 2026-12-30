@@ -112,7 +112,7 @@ class _QueryPerformanceGaugeState extends State<QueryPerformanceGauge> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Sesion: ${service.formatBytes(service.totalEstimatedBytes)} · ${service.totalDurationMs} ms · ${service.readCount} lecturas',
+                        'Sesión: ${service.formatBytes(service.totalEstimatedBytes)} · ${service.totalDurationMs} ms · ${service.readCount} lecturas',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
@@ -123,7 +123,7 @@ class _QueryPerformanceGaugeState extends State<QueryPerformanceGauge> {
                         children: [
                           Expanded(
                             child: _GaugeStat(
-                              label: 'Ultima',
+                              label: 'Última',
                               value: lastEvent == null
                                   ? '--'
                                   : service
@@ -152,7 +152,7 @@ class _QueryPerformanceGaugeState extends State<QueryPerformanceGauge> {
                         const SizedBox(height: 12),
                         if (lastEvent != null)
                           Text(
-                            'Ultima consulta: ${lastEvent.label} · ${lastEvent.rowCount} filas · ${lastEvent.operation}',
+                            'Última consulta: ${lastEvent.label} · ${lastEvent.rowCount} filas · ${lastEvent.operation}',
                             style: theme.textTheme.bodySmall,
                           ),
                         if (topTables.isNotEmpty) ...[

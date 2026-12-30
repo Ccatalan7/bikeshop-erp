@@ -27,6 +27,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/smart_product_field.dart';
+import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
@@ -47,6 +48,7 @@ import '../widgets/undo_sales_payment.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../../../shared/services/form_drafts/document_draft_store.dart';
 import '../../../shared/widgets/draft_restored_pill.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// The main, full-screen page for creating and editing sales invoices.
 ///
@@ -145,7 +147,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   final List<_InvoiceLineEntry> _lineEntries = [];
   final List<MechanicJobBike> _availableJobBikes = [];
   String? _defaultJobBikeId; // Global default bike for new line items
-  String _debugBikeMessage = 'DEBUG: Init state';
   String? _linkedJobId;
   String? _linkedJobNumber;
 
@@ -314,7 +315,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error con escáner: $e'),
+            content: Text('Error con escáner: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -591,8 +592,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       final db = Provider.of<DatabaseService>(context, listen: false);
       try {
         if (widget.invoiceId != null) {
-          _debugBikeMessage =
-              'DEBUG: Querying mechanic_jobs for existing invoice ${widget.invoiceId}';
           final jobDataList = await db.supabase
               .from('mechanic_jobs')
               .select('id, job_number')
@@ -603,18 +602,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             final jobId = jobDataList.first['id'] as String;
             _linkedJobId = jobId;
             _linkedJobNumber = jobDataList.first['job_number']?.toString();
-            _debugBikeMessage =
-                'DEBUG: Found job $jobId for existing invoice, loading bikes...';
             await _loadJobBikes(jobId);
           } else if (_loadedInvoice != null) {
-            _debugBikeMessage =
-                'DEBUG: No direct job link for existing invoice, trying fallback...';
-            bool foundFallback = false;
             final invoiceTenantId = _loadedInvoice!.tenantId;
             for (final item in _loadedInvoice!.items) {
               if (item.jobBikeId != null && item.jobBikeId!.isNotEmpty) {
-                _debugBikeMessage =
-                    'DEBUG: Fallback found jobBikeId ${item.jobBikeId}';
                 final bikeData = await db.supabase
                     .from('mechanic_job_bikes')
                     .select('job_id')
@@ -629,17 +621,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                         await db.selectById('mechanic_jobs', jobId);
                     _linkedJobNumber = linkedJobData?['job_number']?.toString();
                   } catch (_) {}
-                  _debugBikeMessage =
-                      'DEBUG: Fallback resolved job $jobId, calling load';
                   await _loadJobBikes(jobId);
-                  foundFallback = true;
                   break;
                 }
               }
-            }
-            if (!foundFallback) {
-              _debugBikeMessage =
-                  'DEBUG: Existing invoice fallback exhausted without finding job_id';
             }
           }
         } else if (widget.preselectedJobId != null) {
@@ -651,13 +636,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 .getJobById(widget.preselectedJobId!);
             _linkedJobNumber = linkedJob?.jobNumber;
           } catch (_) {}
-          _debugBikeMessage =
-              'DEBUG: New invoice from job ${widget.preselectedJobId}, loading bikes...';
           await _loadJobBikes(widget.preselectedJobId!);
         }
       } catch (e) {
         debugPrint('Error loading job for invoice id: $e');
-        _debugBikeMessage = 'DEBUG: Catch block $e';
       }
     } catch (e) {
       if (mounted) {
@@ -665,7 +647,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             'Tus datos no fueron reemplazados; reintenta la carga.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error preparando el formulario: $e'),
+            content: Text('Error preparando el formulario: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -776,7 +758,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     messenger.showSnackBar(
       SnackBar(
         persist: false,
-        content: Text('$label que estabas armando ya quedó guardada.'),
+        content: Text('$label ya quedó guardada.'),
         duration: const Duration(seconds: 10),
         action: SnackBarAction(
           label: 'Abrir',
@@ -910,7 +892,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       child: Align(
         alignment: Alignment.centerLeft,
         child: DraftRestoredPill(
-          title: 'Recuperamos la venta que estabas armando',
+          title: 'Venta recuperada',
           savedAt: draft.savedAt,
           onUndo: _undoSaleDraft,
           onClose: () {
@@ -1158,26 +1140,16 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   Future<void> _loadJobBikes(String jobId) async {
     try {
       final bikeshopService = context.read<BikeshopService>();
-      _debugBikeMessage = 'DEBUG: Fetching bikes for $jobId';
       final bikes = await bikeshopService.getJobBikes(jobId);
       if (mounted) {
         setState(() {
-          _debugBikeMessage =
-              'DEBUG: Loaded ${bikes.length} bikes from getJobBikes';
           _availableJobBikes.clear();
           _availableJobBikes.addAll(bikes);
           _syncDefaultJobBikeIdFromContext();
         });
-      } else {
-        _debugBikeMessage = 'DEBUG: Widget not mounted after getJobBikes';
       }
     } catch (e) {
       debugPrint('Error loading bikes for job: $e');
-      if (mounted) {
-        setState(() {
-          _debugBikeMessage = 'DEBUG: Catch getJobBikes $e';
-        });
-      }
     }
   }
 
@@ -1369,7 +1341,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo actualizar el estado: $e'),
+            content: Text('No se pudo actualizar el estado: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1470,7 +1442,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al crear cliente: $e'),
+          content: Text('Error al crear cliente: ${errorWords(e)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -1651,7 +1623,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'No fue posible crear o confirmar la factura del trabajo: $e',
+                'No fue posible crear o confirmar la factura del trabajo: ${errorWords(e)}',
               ),
               backgroundColor: Colors.red,
             ),
@@ -2412,7 +2384,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
               ],
             ),
           ),
-          if (!isMobile) _buildStatusChip(theme),
+          if (!isMobile) _buildStatusChip(),
           ...actionButtons,
         ];
 
@@ -2440,13 +2412,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                               fontSize: isMobile ? 20 : null),
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (!isMobile)
-                          Text(
-                            'Emite documentos auditables y con IVA integrado.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -2468,7 +2433,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildStatusChip(theme),
+                      _buildStatusChip(),
                       Flexible(
                           child: Wrap(
                         spacing: 8,
@@ -2750,11 +2715,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             ),
           ),
           title: Text(
-            _selectedCustomer?.name ?? 'Selecciona un cliente',
+            _selectedCustomer?.name ?? 'Sin cliente',
             style: theme.textTheme.titleMedium,
           ),
           subtitle: _selectedCustomer == null
-              ? const Text('Necesario para facturación electrónica y reportes')
+              ? null
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -3085,7 +3050,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             child: ElevatedButton.icon(
               onPressed: _showMobileAddLineSheet,
               icon: const Icon(Icons.add),
-              label: const Text('Agregar Artículo'),
+              label: const Text('Agregar artículo'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
               ),
@@ -3393,7 +3358,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Agregar Artículo',
+              Text('Agregar artículo',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
               SmartProductField(
@@ -3502,38 +3467,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   }
 
   Widget _buildBikeSelector(ThemeData theme, _InvoiceLineEntry entry) {
-    if (_availableJobBikes.isEmpty) {
-      // For debugging/UX: if it's empty but we expect it, show a disabled selector
-      return Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        margin: const EdgeInsets.only(top: 4),
-        decoration: BoxDecoration(
-          color:
-              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.3)),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String?>(
-            value: null,
-            isExpanded: true,
-            hint: Text(_debugBikeMessage,
-                style: TextStyle(
-                    fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-            style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface),
-            icon: Icon(Icons.pedal_bike,
-                size: 14,
-                color:
-                    theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
-            items: const [],
-            onChanged: null,
-          ),
-        ),
-      );
-    }
-
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -3626,7 +3559,8 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
                 defaultJobBikeId: _preferredJobBikeForNewLines()?.id,
                 availableJobBikes: _availableJobBikes,
               ),
-              _buildBikeSelector(theme, entry),
+              if (_availableJobBikes.isNotEmpty)
+                _buildBikeSelector(theme, entry),
             ],
           ),
         ),
@@ -3940,40 +3874,17 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     }
   }
 
-  Color _statusColor(ThemeData theme) {
-    switch (_status) {
-      case InvoiceStatus.draft:
-        return theme.colorScheme.outline;
-      case InvoiceStatus.sent:
-        return theme.colorScheme.primary;
-      case InvoiceStatus.confirmed:
-        return Colors.purple;
-      case InvoiceStatus.paid:
-        return Colors.green;
-      case InvoiceStatus.overdue:
-        return Colors.orange;
-      case InvoiceStatus.cancelled:
-        return theme.colorScheme.error;
-    }
-  }
-
-  Widget _buildStatusChip(ThemeData theme) {
-    final color = _statusColor(theme);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        _statusDisplayName(_status),
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
+  Widget _buildStatusChip() => VbStatusBadge(
+        label: _statusDisplayName(_status),
+        large: true,
+        tone: switch (_status) {
+          InvoiceStatus.draft => VbStatusTone.neutral,
+          InvoiceStatus.sent || InvoiceStatus.confirmed => VbStatusTone.info,
+          InvoiceStatus.paid => VbStatusTone.success,
+          InvoiceStatus.overdue => VbStatusTone.warning,
+          InvoiceStatus.cancelled => VbStatusTone.danger,
+        },
+      );
 
   bool _isGeneratingPdf = false;
 
@@ -4078,7 +3989,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al generar PDF: $e'),
+              content: Text('Error al generar PDF: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
       }

@@ -293,7 +293,7 @@ void main() {
       expect(settings, contains("'/settings/meta'"));
       expect(settings, contains('context.push(route)'));
       expect(router, contains("path: '/settings/meta'"));
-      expect(router, contains('child: erp.MetaSettingsPage()'));
+      expect(router, contains('child: office.MetaSettingsPage()'));
       expect(barrel, contains("pages/meta_settings_page.dart"));
       expect(service, contains("'meta-oauth'"));
       expect(service, contains("'action': 'start'"));

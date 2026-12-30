@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../services/form_drafts/document_draft_store.dart';
+import '../services/quick_sale_charges.dart';
 import '../services/network/operation_identity.dart';
 import '../services/unsaved_work.dart';
 
@@ -27,6 +28,7 @@ import '../themes/vinabike_theme_roles.dart';
 import 'draft_restored_pill.dart' show describeDraftAge;
 import 'save_failure_feedback.dart';
 import 'vb_status_pill.dart';
+import '../utils/figures.dart';
 
 // ─── Cart item model ─────────────────────────────────────────────────
 class _CartItem {
@@ -47,12 +49,6 @@ enum _QuickSaleStep { cart, payment, confirmation }
 
 class QuickSalePanel extends StatefulWidget {
   const QuickSalePanel({super.key});
-
-  /// Los cobros en camino: siguen aunque el panel se cierre.
-  static final _charges = <Completer<void>>{};
-
-  /// Se está cobrando una: la cuenta del computador no cambia a la mitad.
-  static bool get isCharging => _charges.isNotEmpty;
 
   @override
   State<QuickSalePanel> createState() => _QuickSalePanelState();
@@ -162,7 +158,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   Future<void> _bringBack() async {
     // Se cerró a mitad de un cobro: primero se sabe en qué quedó. Cobrada, no vuelve.
     await Future.wait([
-      for (final charge in QuickSalePanel._charges) charge.future,
+      for (final charge in QuickSaleCharges.inFlight) charge.future,
     ]);
     if (!mounted) return;
     final draft = await _unfinished.read();
@@ -288,29 +284,38 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   }
 
   // ─── Search ──────────────────────────────────────────────────────
-  void _onSearchChanged(String query) {
+  /// Lo que se busca ahora. Una respuesta que llega tarde no pisa la de después,
+  /// ni vuelve a abrir la lista con el producto ya en el carro.
+  int _search = 0;
+
+  void _endSearch() {
     _debounce?.cancel();
+    _search++;
+    _searchResults = [];
+    _isSearching = false;
+  }
+
+  void _onSearchChanged(String query) {
     if (query.trim().isEmpty) {
-      setState(() {
-        _searchResults = [];
-        _isSearching = false;
-      });
+      setState(_endSearch);
       return;
     }
+    _debounce?.cancel();
+    final search = ++_search;
     setState(() => _isSearching = true);
     _debounce = Timer(const Duration(milliseconds: 250), () async {
+      var results = _searchResults;
       try {
         final inventory = context.read<InventoryService>();
-        final results = await inventory.searchProducts(query.trim());
-        if (mounted) {
-          setState(() {
-            _searchResults = results.take(20).toList(growable: false);
-            _isSearching = false;
-          });
-        }
+        results = await inventory.searchProducts(query.trim());
       } catch (_) {
-        if (mounted) setState(() => _isSearching = false);
+        // Queda lo que se veía.
       }
+      if (!mounted || search != _search) return;
+      setState(() {
+        _searchResults = results;
+        _isSearching = false;
+      });
     });
   }
 
@@ -324,7 +329,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         _cart.add(_CartItem(product: product));
       }
       _searchController.clear();
-      _searchResults = [];
+      _endSearch();
     });
     _searchFocusNode.requestFocus();
   }
@@ -599,7 +604,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
 
     setState(() => _isProcessing = true);
     final charge = Completer<void>();
-    QuickSalePanel._charges.add(charge);
+    QuickSaleCharges.inFlight.add(charge);
     Future<void>? cleared;
 
     try {
@@ -735,7 +740,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     } finally {
       // Quien espera este cobro no alcanza a leer lo que ya se cobró.
       await cleared;
-      QuickSalePanel._charges.remove(charge);
+      QuickSaleCharges.inFlight.remove(charge);
       charge.complete();
     }
   }
@@ -744,7 +749,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     setState(() {
       _cart.clear();
       _searchController.clear();
-      _searchResults = [];
+      _endSearch();
       _inspectedProduct = null;
       _inspectedCartIndex = null;
       _editingPriceIndex = null;
@@ -1796,7 +1801,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
                     Icon(Icons.trending_up, size: 14, color: marginColor),
                     const SizedBox(width: 4),
                     Text(
-                      'Margen ${margin.toStringAsFixed(1)}%',
+                      'Margen ${figure(margin)} %',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -2201,23 +2206,9 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
                   runSpacing: 6,
                   children: [
                     _quickAmountBtn('Exacto', _total, theme),
-                    if (_selectedPaymentMethod?.code == 'cash') ...[
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 1000).toStringAsFixed(0)}',
-                        _roundUp(_total, 1000),
-                        theme,
-                      ),
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 5000).toStringAsFixed(0)}',
-                        _roundUp(_total, 5000),
-                        theme,
-                      ),
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 10000).toStringAsFixed(0)}',
-                        _roundUp(_total, 10000),
-                        theme,
-                      ),
-                    ],
+                    if (_selectedPaymentMethod?.code == 'cash')
+                      for (final amount in _cashOver)
+                        _quickAmountBtn(_money(amount), amount, theme),
                   ],
                 ),
                 if (changeAmount > 0) ...[
@@ -2379,6 +2370,13 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
   double _roundUp(double value, double step) {
     return (value / step).ceil() * step;
   }
+
+  /// Con qué billetes se suele pagar un total. Cada monto una vez, y sin el que
+  /// ya dice «Exacto».
+  Set<double> get _cashOver => {
+        for (final step in const [1000.0, 5000.0, 10000.0, 20000.0])
+          if (_roundUp(_total, step) > _total) _roundUp(_total, step),
+      };
 
   // ═══════════════════════════════════════════════════════════════════
   // STEP 3 — Confirmation

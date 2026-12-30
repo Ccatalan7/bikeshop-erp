@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../hr/models/staff_clock.dart';
+
 /// Cómo quedó una cuenta en el computador del taller.
 enum ShopEntry {
   /// La confirmó en su teléfono.
@@ -37,6 +39,7 @@ class ShopPerson {
     this.left,
     this.comesAt,
     this.remote = false,
+    this.forgot,
   });
 
   factory ShopPerson.fromJson(Map<String, dynamic> json) {
@@ -54,6 +57,7 @@ class ShopPerson {
       left: _time(json['left']),
       comesAt: comes is Map ? _time(comes['from']) : null,
       remote: json['remote'] == true,
+      forgot: ForgottenExit.parse(json['forgot']),
     );
   }
 
@@ -74,6 +78,9 @@ class ShopPerson {
 
   /// No trabaja en el local.
   final bool remote;
+
+  /// La salida que no marcó otro día. Se pone al marcar la entrada.
+  final ForgottenExit? forgot;
 
   bool get isHere => since != null;
   bool get canEnter => userId != null;

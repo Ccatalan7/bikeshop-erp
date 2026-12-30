@@ -86,7 +86,10 @@ class SelfAttendance {
   final int breakMinutes;
   final String? notes;
 
-  bool get isOngoing => checkOut == null;
+  /// Otro día se fue sin marcar y falta su hora.
+  bool get lacksExit => status == 'review' && checkOut == null;
+
+  bool get isOngoing => checkOut == null && !lacksExit;
 
   bool get contributesToWorkedDuration =>
       status == 'completed' || status == 'approved';

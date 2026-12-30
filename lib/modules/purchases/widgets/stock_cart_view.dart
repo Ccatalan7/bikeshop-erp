@@ -28,12 +28,14 @@ import '../services/ali_purchase_tabs.dart';
 import '../services/stock_needs_controller.dart';
 import 'ali_account_strip.dart';
 import 'ali_coupon_box.dart';
+import 'ali_match_sheet.dart';
 import 'ali_purchase_dialog.dart';
 import 'stock_cart_add.dart';
 import 'stock_controls.dart';
 import 'stock_offers.dart';
 import 'stock_order_panel.dart';
 import 'stock_photo.dart';
+import '../../../shared/utils/figures.dart';
 
 class StockCartView extends StatelessWidget {
   const StockCartView(
@@ -93,6 +95,51 @@ class StockCartView extends StatelessWidget {
     }
   }
 
+  /// Lo del taller y lo encontrado, lado a lado. Con su precio de verdad puede
+  /// dejar de convenir, o convenir otra cantidad: se dice, porque la línea cambia
+  /// sola.
+  Future<void> _confirm(BuildContext context, _Row row) async {
+    final buy = row.buys, match = row.found ?? row.maybe;
+    if (buy == null || match == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final before = row.line.quantity;
+    final same = await showAliMatch(context,
+        buy: buy,
+        match: match,
+        quantity: before,
+        decide: (same) => controller.decideFind(buy.productId, match, same),
+        open: () => unawaited(_openListing(context, row, other: match)));
+    if (same == null) return;
+    final now = controller.orders
+        .where((o) => o.supplierId == order.supplierId)
+        .expand((o) => [for (final l in o.lines) l.edit, ...o.added])
+        .where((l) => l.key == row.line.key)
+        .firstOrNull;
+    final each = match.unitCostFor(before);
+    final said = !same
+        ? 'Descartada'
+        : now == null && each != null
+            ? 'Confirmada · Ya no conviene a ${_money(each)} c/u'
+            : now != null && now.quantity != before
+                ? 'Confirmada · De $before a ${now.quantity}'
+                : 'Confirmada';
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          persist: false,
+          content: Text(said),
+          action: SnackBarAction(
+              label: 'Deshacer',
+              onPressed: () async {
+                final failure =
+                    await controller.decideFind(buy.productId, match, null);
+                if (failure == null) return;
+                messenger.showSnackBar(
+                    const SnackBar(content: Text('No se guardó')));
+              })));
+  }
+
   /// Una compra ya hecha, por su número.
   Future<void> _follow(BuildContext context) async {
     final id = await showAliPurchaseDialog(context, service: ali?.service);
@@ -115,14 +162,14 @@ class StockCartView extends StatelessWidget {
   List<_Row> get _rows => [
         for (final x in order.lines)
           _Row(x.edit, x.need, x.net > 0 ? order.paid(x.net) : null, x.buy.ali,
-              x.buy.other, order.paid, clock()),
+              x.buy, order.paid, clock()),
         for (final line in order.added)
           _Row(
               line,
               controller.needFor(line.needKey),
               order.paidFor(line),
               line.isListing ? line.official : line.buy?.ali,
-              line.buy?.other,
+              line.buy,
               order.paid,
               clock()),
       ];
@@ -305,7 +352,9 @@ class StockCartView extends StatelessWidget {
                                       wide: wide,
                                       phone: phone,
                                       change: (v) =>
-                                          controller.editInOrder(r.line, v))),
+                                          controller.editInOrder(r.line, v),
+                                      confirm: () =>
+                                          unawaited(_confirm(context, r)))),
                           ],
                           if (group == carry && offers.isNotEmpty) ...[
                             Padding(
@@ -641,7 +690,7 @@ Future<void> _openListing(BuildContext context, _Row row,
 }
 
 class _Row {
-  const _Row(this.line, this.need, this.paid, this.offer, this._other,
+  const _Row(this.line, this.need, this.paid, this.offer, this._buys,
       this.priceOf, this.now);
   final StockCartLine line;
   final StockNeed? need;
@@ -657,13 +706,33 @@ class _Row {
   /// publicación que se eligió.
   final AliOffer? offer;
 
+  /// De una línea del catálogo, su ficha y dónde está.
+  final StockNeedBuy? _buys;
+
   /// Lo mismo en otra publicación, si conviene para lo que se lleva. A la que
   /// alguien ya eligió no se le busca otra.
-  final AliOtherListing? _other;
-  AliOtherListing? get other =>
-      !line.isListing && (_other?.worthFor(offer, line.quantity) ?? false)
-          ? _other
-          : null;
+  AliOtherListing? get other => switch (_buys?.other) {
+        final other?
+            when !line.isListing && other.worthFor(offer, line.quantity) =>
+          other,
+        _ => null,
+      };
+
+  /// La única que se conoce, y su precio es el de la línea: nunca quedó en qué
+  /// publicación se compró.
+  AliOtherListing? get found =>
+      line.isListing ? null : _buys?.foundFor(line.quantity);
+
+  /// Una que puede ser la misma, si no hay otra que sí.
+  AliOtherListing? get maybe => switch (_buys?.maybe) {
+        final maybe?
+            when !line.isListing &&
+                offer?.buyable != true &&
+                line.quantity > 0 &&
+                maybe.enoughFor(line.quantity) =>
+          maybe,
+        _ => null,
+      };
 
   /// La publicación elegida, o la que se compró antes.
   Uri? get link => line.isListing
@@ -706,6 +775,7 @@ class _Row {
           instead?.store ?? offer?.store ?? line.listing?['store']?.toString(),
       photoUrl: line.photoUrl ?? offer?.photoUrl,
       paid: instead?.totalFor(line.quantity) ?? paid,
+      toConfirm: instead != null,
     );
   }
 
@@ -732,6 +802,9 @@ class _Row {
         byEye ?? stockMonthsWith(n, line.coversNeed ? line.quantity : 0));
   }
 
+  /// La ficha de la línea, para compararla con lo encontrado.
+  StockNeedBuy? get buys => line.isListing ? null : _buys;
+
   /// Lo del catálogo que no se compra en AliExpress: su precio lo dice el
   /// proveedor.
   StockNeedBuy? get _bought =>
@@ -739,7 +812,9 @@ class _Row {
 
   /// Nunca se le ha comprado, o hace más de un año: hay que confirmarlo.
   bool get unsure =>
-      _bought != null && !stockCostIsFresh(_bought!.costOn, now: now);
+      found == null &&
+      _bought != null &&
+      !stockCostIsFresh(_bought!.costOn, now: now);
 
   /// Por qué hoy no se puede comprar.
   String? get blocked => switch ((offer, _bought)) {
@@ -753,16 +828,42 @@ class _Row {
   String? get moved => switch (offer) {
         _ when blocked != null => null,
         final offer? => aliChange(offer, line.quantity),
-        null => stockChange(_bought?.change),
+        null => stockChange(_foundChange ?? _bought?.change,
+            still: found?.listCost == null ? 0.03 : 0.15),
       };
   bool get rose =>
-      (offer?.changeFor(line.quantity) ?? _bought?.change ?? 0) > 0;
+      (offer?.changeFor(line.quantity) ??
+          _foundChange ??
+          _bought?.change ??
+          0) >
+      0;
+
+  /// Contra el costo con que se decidió pedirla: el de su última compra o, si
+  /// no hay, el de la ficha.
+  double? get _foundChange {
+    final now = found?.unitCostFor(line.quantity), before = _bought?.cost ?? 0;
+    return now == null || before <= 0 ? null : now / before - 1;
+  }
+
+  /// Desde cuándo cuenta [moved].
+  String get movedSince => found != null && _bought?.boughtOn == null
+      ? 'desde el costo de la ficha'
+      : 'desde la última compra';
 
   /// Lo que se paga por cada una, de dónde sale y lo que se pagó antes.
   List<String> get priceFacts {
     final buy = _bought;
     if (buy == null || buy.cost <= 0) return const [];
     String each(double net) => '${_money(priceOf(net))} c/u';
+    if (found?.unitCostFor(line.quantity) case final today?) {
+      return [
+        'Hoy ${each(today)}',
+        'Antes ${each(buy.cost)} · ${switch (buy.boughtOn) {
+          final day? => stockDay(day, now: now),
+          null => 'Costo de la ficha',
+        }}',
+      ];
+    }
     return [
       '${each(buy.cost)} · ${stockCostSource(buy, now: now)}',
       if (buy.today?.before case final before?)
@@ -880,10 +981,14 @@ class _CartItem extends StatelessWidget {
       required this.row,
       required this.wide,
       required this.phone,
-      required this.change});
+      required this.change,
+      required this.confirm});
   final _Row row;
   final bool wide, phone;
   final ValueChanged<int> change;
+
+  /// Comparar la que se encontró y decir si es la misma.
+  final VoidCallback confirm;
 
   @override
   Widget build(BuildContext context) {
@@ -911,17 +1016,22 @@ class _CartItem extends StatelessWidget {
       'conflict' => 'No calza',
       _ => 'Falta saber',
     };
-    final offer = row.offer;
-    final arrives = stockDays(offer?.arrivesFrom, offer?.arrivesTo);
+    final offer = row.offer, found = row.found;
+    final arrives = stockDays(offer?.arrivesFrom ?? found?.arrivesFrom,
+        offer?.arrivesTo ?? found?.arrivesTo);
     // Con el precio de hoy importa cómo viene y cuándo llega.
     final detail = [
       if (blocked != null)
         blocked
-      else if (offer != null) ...[
-        if (aliPacks(offer, line.quantity) case final packs?) packs,
+      else if (offer != null || found != null) ...[
+        if (offer != null
+                ? aliPacks(offer, line.quantity)
+                : aliOtherPacks(found!, line.quantity)
+            case final packs?)
+          packs,
         if (arrives != null) 'Llega $arrives',
       ],
-      if (view == null && n != null && offer == null) n.label,
+      if (view == null && n != null && offer == null && found == null) n.label,
       if (view != null) label,
       if (line.variant != null) line.variant!,
       if (view != null && view['verdict'] != 'match' && view['reason'] != null)
@@ -932,14 +1042,14 @@ class _CartItem extends StatelessWidget {
     final cost = row.paid != null
         ? '${row.unsure ? '≈ ' : ''}${_money(row.paid!)}'
         : line.listedTotal != null
-            ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
+            ? '${line.currency} ${figure(line.listedTotal!, decimals: 2)}'
             : 'Sin precio';
     final moved = row.moved, rose = row.rose;
     final tone = rose ? warning : success;
     final changed = moved == null
         ? null
         : Semantics(
-            label: '${rose ? 'Subió' : 'Bajó'} $moved desde la última compra',
+            label: '${rose ? 'Subió' : 'Bajó'} $moved ${row.movedSince}',
             excludeSemantics: true,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(rose ? Icons.arrow_upward : Icons.arrow_downward,
@@ -955,7 +1065,7 @@ class _CartItem extends StatelessWidget {
     final step = StockStepper(
         value: line.quantity,
         label: row.title,
-        stepSize: line.packSize ?? offer?.step ?? 1,
+        stepSize: line.packSize ?? offer?.step ?? found?.units ?? 1,
         limit: line.isListing ? 100000 : 500,
         touch: phone,
         onChanged: change);
@@ -1051,8 +1161,8 @@ class _CartItem extends StatelessWidget {
                       const SizedBox(width: 6),
                       step
                     ]),
-                    if (row.other case final other?)
-                      _Elsewhere(row: row, other: other, phone: true),
+                    if (_beside(context, phone: true) case final beside?)
+                      beside,
                   ]))));
     }
     Widget amount(String text, double width) => SizedBox(
@@ -1120,10 +1230,19 @@ class _CartItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Column(children: [
           desk,
-          if (row.other case final other?)
-            _Elsewhere(row: row, other: other, phone: false),
+          if (_beside(context, phone: false) case final beside?) beside,
         ]));
   }
+
+  /// Bajo la línea, a lo más una cosa: la que falta confirmar o la que conviene
+  /// más que la de siempre.
+  Widget? _beside(BuildContext context, {required bool phone}) =>
+      switch ((row.found ?? row.maybe, row.other)) {
+        (final match?, _) =>
+          _ToConfirm(row: row, match: match, phone: phone, onTap: confirm),
+        (_, final other?) => _Elsewhere(row: row, other: other, phone: phone),
+        _ => null,
+      };
 
   void _details(BuildContext context, String detail, String cost, Color color) {
     final line = row.line;
@@ -1156,7 +1275,7 @@ class _CartItem extends StatelessWidget {
                     if (view != null && row.offer == null) ...[
                       if (unit != null)
                         Text(
-                            '${line.currency == 'CLP' ? jobStepMoney(unit) : '${line.currency} ${unit.toStringAsFixed(2)}'} c/u con envío'),
+                            '${line.currency == 'CLP' ? jobStepMoney(unit) : '${line.currency} ${figure(unit, decimals: 2)}'} c/u con envío'),
                       if (line.packSize == null)
                         const Text('Sin unidades por paquete'),
                       if (view['shipping'] == null)
@@ -1220,6 +1339,104 @@ class _CartItem extends StatelessWidget {
           if (offer.rating case final rating?) '${stockNumber(rating)} de 5',
         ].join(' · ')),
     ];
+  }
+}
+
+/// La que encontró la búsqueda para algo que nunca quedó dónde se compró: quién
+/// la vende y compararla. Si hay duda, qué falta saber y cuánto saldría, porque
+/// la línea sigue con el costo de antes.
+class _ToConfirm extends StatelessWidget {
+  const _ToConfirm(
+      {required this.row,
+      required this.match,
+      required this.phone,
+      required this.onTap});
+  final _Row row;
+  final AliOtherListing match;
+  final bool phone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final doubt = match.doubt;
+    final tone = doubt == null ? scheme.onSurface : stockUrgentInk(context);
+    final state = doubt == null
+        ? 'Por confirmar'
+        : 'En duda · ${aliDoubt(doubt).toLowerCase()}';
+    final seller = aliSeller(match, sales: false);
+    final total =
+        doubt == null ? null : _money(match.totalFor(row.line.quantity));
+    final strong =
+        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tone);
+    final quiet = TextStyle(fontSize: phone ? 12 : 12.5, color: muted);
+    final icon = Icon(
+        doubt == null ? Icons.travel_explore : Icons.help_outline_rounded,
+        size: 16,
+        color: tone);
+    final look = Text('Comparar ›',
+        style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: scheme.primary));
+    return Semantics(
+        button: true,
+        label: [state, seller, if (total != null) total, 'Comparar'].join('. '),
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkWell(
+            key: ValueKey('cart-match-${row.line.key}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: phone ? 48 : 30),
+                child: Padding(
+                    padding: const EdgeInsets.only(left: 52),
+                    child: phone
+                        ? Row(children: [
+                            Expanded(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text(
+                                      [if (total != null) total, state]
+                                          .join(' · '),
+                                      style: strong),
+                                  Text(seller,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: quiet),
+                                ])),
+                            const SizedBox(width: 8),
+                            look,
+                          ])
+                        : Row(children: [
+                            Expanded(
+                                child: Row(children: [
+                              icon,
+                              const SizedBox(width: 6),
+                              Text(state, style: strong),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                  child: Text(seller,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: quiet)),
+                              const SizedBox(width: 10),
+                              look,
+                            ])),
+                            if (total != null)
+                              Text(total,
+                                  style: strong.copyWith(
+                                      fontSize: 14,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ])),
+                            const SizedBox(width: _Columns.closeSpace),
+                          ])))));
   }
 }
 

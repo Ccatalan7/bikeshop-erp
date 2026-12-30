@@ -10,11 +10,13 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/day_or_moment.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_payment.dart';
 import '../services/purchase_service.dart';
 import '../widgets/purchase_payment_detail_view.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchasePaymentsListPage extends StatefulWidget {
   const PurchasePaymentsListPage({super.key, this.highlightPaymentId});
@@ -162,7 +164,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
       if (!mounted) return;
       setState(() {
         _loadError =
-            'No se pudo cargar el registro de pagos de compras: $error';
+            'No se pudo cargar el registro de pagos de compras: ${errorWords(error)}';
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -376,7 +378,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
       row.payment.amount.toStringAsFixed(0),
       ChileanUtils.formatCurrency(row.payment.amount),
       ChileanUtils.formatDate(row.payment.date),
-      ChileanUtils.formatDateTime(row.payment.date),
+      dayOrMoment(row.payment.date),
     ]);
   }
 
@@ -944,9 +946,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          ChileanUtils.formatDateTime(
-                            row.payment.date.toLocal(),
-                          ),
+                          dayOrMoment(row.payment.date),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -1927,7 +1927,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
         break;
       case 'date':
         child = Text(
-          ChileanUtils.formatDateTime(row.payment.date.toLocal()),
+          dayOrMoment(row.payment.date),
           overflow: TextOverflow.ellipsis,
           style: textStyle,
         );
@@ -2011,7 +2011,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
   ) {
     return switch (columnId) {
       'code' => row.code,
-      'date' => ChileanUtils.formatDateTime(row.payment.date.toLocal()),
+      'date' => dayOrMoment(row.payment.date),
       'supplier' => [
           row.supplierName,
           if (row.supplierRut.isNotEmpty)
@@ -2176,9 +2176,7 @@ class _PurchasePaymentsListPageState extends State<PurchasePaymentsListPage> {
                   Expanded(child: _buildPaymentMethodChip(row)),
                   const SizedBox(width: 8),
                   Text(
-                    ChileanUtils.formatDateTime(
-                      row.payment.date.toLocal(),
-                    ),
+                    dayOrMoment(row.payment.date),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

@@ -22,6 +22,7 @@ import '../../modules/website/services/website_service.dart';
 import '../../modules/website/models/website_models.dart';
 import '../../shared/utils/chilean_utils.dart';
 import '../../shared/widgets/branded_loading.dart';
+import '../../shared/utils/error_words.dart';
 
 class OrderConfirmationPage extends StatefulWidget {
   final String orderId;
@@ -860,7 +861,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
             capturedWebsiteService ?? context.read<WebsiteService>();
       } catch (error) {
         _OrderConfirmationCache.loadErrors[orderId] =
-            'Error al cargar el pedido: $error';
+            'Error al cargar el pedido: ${errorWords(error)}';
         _applyCachedOrderState(
           orderId: orderId,
           routeEpoch: routeEpoch,
@@ -975,7 +976,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
       if (_OrderConfirmationCache.orderLoadGenerations[orderId] == generation) {
         _OrderConfirmationCache.loadedOrders.remove(orderId);
         _OrderConfirmationCache.loadErrors[orderId] =
-            'Error al cargar el pedido: $error';
+            'Error al cargar el pedido: ${errorWords(error)}';
       }
     }
   }

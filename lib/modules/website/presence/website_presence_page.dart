@@ -12,6 +12,7 @@ import 'presence_controller.dart';
 import 'presence_models.dart';
 import 'presence_sections.dart';
 import 'reports_sections.dart';
+import '../../../shared/utils/error_words.dart';
 
 final _dayShort = DateFormat('d MMM', 'es');
 
@@ -524,7 +525,7 @@ class _ConnectionsDialogState extends State<_ConnectionsDialog> {
     } catch (error) {
       setState(() {
         _saving = false;
-        _error = 'No se pudo guardar: $error';
+        _error = 'No se pudo guardar: ${errorWords(error)}';
       });
     }
   }

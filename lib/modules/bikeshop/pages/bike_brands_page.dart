@@ -13,6 +13,7 @@ import '../../../shared/models/bike_catalog_models.dart';
 import '../../../shared/services/bike_catalog_service.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../../../shared/utils/error_words.dart';
 
 class BikeBrandsPage extends StatefulWidget {
   const BikeBrandsPage({super.key, @visibleForTesting this.factory});
@@ -449,7 +450,7 @@ class _BrandDialogState extends State<_BrandDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -500,7 +501,7 @@ class _BrandDialogState extends State<_BrandDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar: $e'),
+              content: Text('Error al eliminar: ${errorWords(e)}'),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
@@ -682,7 +683,7 @@ class _ModelDialogState extends State<_ModelDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text('No se pudo: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -733,7 +734,7 @@ class _ModelDialogState extends State<_ModelDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar: $e'),
+              content: Text('Error al eliminar: ${errorWords(e)}'),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );

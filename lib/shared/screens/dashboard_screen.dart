@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../modules/accounting/services/financial_projection_refresh_coordinator.dart';
 import '../../modules/accounting/services/financial_reports_service.dart';
+import '../home/answer_order.dart';
 import '../home/home_deliveries.dart';
 import '../home/home_finance_controller.dart';
 import '../home/home_money.dart';
@@ -46,7 +47,8 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   HomeQueues? _queues;
   bool _queuesFailed = false;
-  int _queuesRequest = 0;
+  final _queuesOrder = AnswerOrder();
+  bool _queuesAsked = false;
   HomeView? _view;
   HomeFinanceController? _finance;
   HomeOperationsController? _operations;
@@ -74,7 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final wasActive = _surfaceActive;
     _surfaceActive = TickerMode.of(context);
-    if (_queues == null && _queuesRequest == 0) {
+    if (!_queuesAsked) {
       unawaited(_loadQueues());
     } else if (!wasActive && _surfaceActive && _queuesStale) {
       // De vuelta al Inicio desde otra pestaña del espacio de trabajo.
@@ -95,7 +97,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
-    _queuesRequest++;
     unawaited(_signals?.cancel());
     _finance?.dispose();
     _operations?.dispose();
@@ -136,6 +137,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _onProjectionChanged(FinancialProjectionRefreshSignal signal) {
     if (!mounted) return;
     if (signal.changes.contains(FinancialProjectionChangeKind.tenantScope)) {
+      _queuesOrder.drop();
       setState(() => _queues = null);
     }
     if (_surfaceActive) {
@@ -146,19 +148,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadQueues() async {
-    final request = ++_queuesRequest;
+    final request = _queuesOrder.ask();
+    _queuesAsked = true;
     _queuesStale = false;
     if (_queuesFailed) setState(() => _queuesFailed = false);
     try {
       final queues =
           await HomeQueuesService(context.read<DatabaseService>()).load();
-      if (!mounted || request != _queuesRequest) return;
+      if (!mounted || !_queuesOrder.show(request)) return;
       setState(() {
         _queues = queues;
         _queuesFailed = false;
       });
     } catch (error) {
-      if (!mounted || request != _queuesRequest) return;
+      if (!mounted || !_queuesOrder.isLast(request)) return;
       debugPrint('Home queues failed: $error');
       setState(() => _queuesFailed = true);
     }
@@ -216,18 +219,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = _readProfile(context);
-    // Sin autoridad contable conocida, Finanzas no aparece; mientras el
-    // perfil no llega se ofrece y la base decide (42501 → «Lo ve quien…»).
-    final finance = profile?.canAccessAccounting ?? true;
+    final (profile, arriving) = _readProfile(context);
+    final views = homeViewsFor(profile, arriving: arriving);
     final work = _workController(profile);
-    final views = [
-      if (finance) HomeView.finance,
-      HomeView.shop,
-      HomeView.products,
-    ];
-    var view = _view;
-    if (view == null || !views.contains(view)) {
+    var view = views == null ? null : _view;
+    if (views != null && (view == null || !views.contains(view))) {
       view = views.first;
       _view = view;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -254,12 +250,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // Todo el ancho, sin un máximo: el dueño estira la ventana y el
         // Inicio la ocupa entera (2026-12-18).
         final side = phone ? 12.0 : (width * 0.02).clamp(20.0, 32.0);
-        final financeController =
-            views.contains(HomeView.finance) ? _financeController() : null;
+        final financeController = views?.contains(HomeView.finance) ?? false
+            ? _financeController()
+            : null;
         final operations = _operationsController();
 
-        Widget content;
-        switch (view!) {
+        final Widget content;
+        switch (view) {
+          case null:
+            content = const SizedBox.shrink();
           case HomeView.finance:
             content = HomeFinanceView(
               userId: profile?.userId,
@@ -279,7 +278,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         // Los selectores de Finanzas viven en la tarjeta del gráfico; Taller y
         // Productos sólo dicen su período.
-        final Widget? controls = view == HomeView.finance
+        final Widget? controls = view == null || view == HomeView.finance
             ? null
             : HomeOperationsPeriod(controller: operations);
 
@@ -289,7 +288,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _loadQueues(),
               if (work != null) work.load(),
               if (view == HomeView.finance) financeController!.refresh(),
-              if (view != HomeView.finance) operations.load(),
+              if (view != null && view != HomeView.finance) operations.load(),
             ]);
           },
           child: SingleChildScrollView(
@@ -319,13 +318,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onOpenJob: (id) => unawaited(_openJob(id)),
                 ),
                 SizedBox(height: phone ? 8 : 10),
-                _ViewBar(
-                  views: views,
-                  selected: view,
-                  phone: phone,
-                  onSelect: _select,
-                  controls: controls,
-                ),
+                if (views != null && view != null)
+                  _ViewBar(
+                    views: views,
+                    selected: view,
+                    phone: phone,
+                    onSelect: _select,
+                    controls: controls,
+                  ),
                 SizedBox(height: phone ? 14 : 18),
                 content,
               ],
@@ -336,13 +336,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  static CurrentUserProfile? _readProfile(BuildContext context) {
+  /// Quién abrió el ERP, y si todavía viene en camino.
+  static (CurrentUserProfile?, bool) _readProfile(BuildContext context) {
     try {
-      return context.watch<CurrentUserProfileService>().profile;
+      final session = context.watch<CurrentUserProfileService>();
+      return (session.profile, session.isLoading);
     } on ProviderNotFoundException {
-      return null;
+      return (null, false);
     }
   }
+}
+
+/// Las vistas del Inicio de quien lo abrió. Nulo mientras no se sabe quién es:
+/// a un mecánico le partía en Finanzas un instante y la base le negaba los
+/// números (2026-12-30). Si no se pudo saber, se ofrece todo y la base decide
+/// (42501 → «Lo ve quien…»).
+@visibleForTesting
+List<HomeView>? homeViewsFor(
+  CurrentUserProfile? profile, {
+  required bool arriving,
+}) {
+  if (profile == null && arriving) return null;
+  return [
+    if (profile?.canAccessAccounting ?? true) HomeView.finance,
+    HomeView.shop,
+    HomeView.products,
+  ];
 }
 
 const _weekdaysLong = [

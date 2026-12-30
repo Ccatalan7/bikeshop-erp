@@ -216,7 +216,6 @@ class ShopManualAsk {
     this.body,
     this.why,
     this.note,
-    this.done = 0,
     this.left = 1,
     this.total = 1,
   });
@@ -234,15 +233,11 @@ class ShopManualAsk {
   final String? why;
   final String? note;
 
-  /// Cuántas decidió hoy quien mira, y cuántas le quedan por hoy.
-  final int done;
+  /// Cuántas le quedan por hoy a quien mira.
   final int left;
 
   /// Cuántas esperan en total: con una sola no hay «Otra».
   final int total;
-
-  /// `1 de 3`.
-  String get progress => '${done + 1} de ${done + left}';
 
   static ShopManualAsk? fromMap(Object? raw, {int left = 1}) {
     if (raw is! Map) return null;
@@ -260,7 +255,6 @@ class ShopManualAsk {
       body: body,
       why: _text(raw['why']),
       note: _text(raw['note']),
-      done: _count(raw['done']) ?? 0,
       left: left < 1 ? 1 : left,
       total: _count(raw['total']) ?? 1,
     );

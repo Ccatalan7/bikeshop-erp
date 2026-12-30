@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../../shared/utils/chilean_utils.dart';
 import '../../modules/bikeshop/models/bikeshop_models.dart';
 import '../../modules/bikeshop/services/bikeshop_service.dart';
 import '../../modules/sales/models/sales_models.dart';
@@ -273,13 +274,13 @@ class _InvoiceDetails extends StatelessWidget {
                             Text(item.productName ?? 'Item',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w500)),
-                            Text('\$${item.unitPrice.toStringAsFixed(0)}',
+                            Text(ChileanUtils.formatCurrency(item.unitPrice),
                                 style: TextStyle(
                                     color: Colors.grey[600], fontSize: 12)),
                           ],
                         ),
                       ),
-                      Text('\$${item.lineTotal.toStringAsFixed(0)}',
+                      Text(ChileanUtils.formatCurrency(item.lineTotal),
                           style: const TextStyle(fontWeight: FontWeight.bold)),
                     ],
                   ),
@@ -289,7 +290,7 @@ class _InvoiceDetails extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Total', style: TextStyle(fontSize: 16)),
-                Text('\$${invoice.total.toStringAsFixed(0)}',
+                Text(ChileanUtils.formatCurrency(invoice.total),
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.bold)),
               ],
@@ -340,7 +341,7 @@ class _InvoiceMiniSummary extends StatelessWidget {
                           color: Colors.black54,
                           fontSize: 12,
                           fontWeight: FontWeight.bold)),
-                  Text('\$${invoice.total.toStringAsFixed(0)}',
+                  Text(ChileanUtils.formatCurrency(invoice.total),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 16)),
                 ],
@@ -359,11 +360,8 @@ class _InvoiceMiniSummary extends StatelessWidget {
 
 // Helpers
 
-String _formatCurrency(double amount) => NumberFormat.currency(
-      locale: 'es_CL',
-      symbol: r'$',
-      decimalDigits: 0,
-    ).format(amount);
+String _formatCurrency(double amount) =>
+    ChileanUtils.currencyFormat.format(amount);
 
 Widget _buildSectionTitle(String title) {
   return Padding(

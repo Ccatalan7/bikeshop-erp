@@ -126,6 +126,9 @@ List<String> agentTodayReasons(
     for (final reason in item.weight?.why ?? const <AgentTodayReason>[])
       if (_reasonText(reason, now) case final text?)
         if (!said.contains(text) &&
+            // La fila y la ficha ya dicen cuántos días lleva.
+            !(reason.code == AgentTodayReasonCode.untouched &&
+                agentTodayAsksIfStands(item)) &&
             !(reason.code == AgentTodayReasonCode.promised &&
                 said.contains('prometi')) &&
             // «Llegó ayer · su bici está aquí desde ayer» es lo mismo dos veces.
@@ -151,16 +154,20 @@ String? _reasonText(AgentTodayReason reason, DateTime now) {
       'ya no alcanza para ${agentTodayWhen(at, now: now)}',
     AgentTodayReasonCode.left => 'quedó de otro turno',
     AgentTodayReasonCode.untouched when number > 1 =>
-      '$number días sin tocarse',
+      agentTodayStillText(number),
     // La hora, la plata y desde cuándo espera ya están en la fila; quién la
     // dejó, arriba.
     _ => null,
   };
 }
 
-/// Lleva días a la vista y nadie la ha tocado: se pregunta si todavía va.
+/// Lleva días a la vista y nadie la ha tocado: quizás ya no va.
 bool agentTodayAsksIfStands(AgentTodayItem item) =>
     item.doubt?.what == AgentTodayDoubtKind.stale;
+
+/// Cuántos días lleva a la vista sin que nadie la abra ni la mueva.
+String agentTodayStillText(int? days) =>
+    days == null || days < 2 ? 'sin movimiento' : '$days días sin movimiento';
 
 /// `Ana la abrió hace 2 min`: quien mira lo sabe antes de hacer lo mismo.
 String agentTodayDoingText(AgentTodayDoing doing, {required DateTime now}) {

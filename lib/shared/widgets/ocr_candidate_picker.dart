@@ -16,6 +16,8 @@ import 'vb_status_badge.dart';
 import 'vb_money_text.dart';
 import 'ocr_review_evidence.dart';
 import 'vb_searchable_select.dart';
+import '../utils/error_words.dart';
+import '../utils/figures.dart';
 
 /// What the operator decided in the picker.
 sealed class OcrCandidateDecision {
@@ -486,7 +488,8 @@ class _OcrCandidatePickerState extends State<OcrCandidatePicker> {
       setState(() {
         _searching = false;
         _searchResults = null;
-        _searchError = 'No se pudo buscar en el catálogo. $error';
+        _searchError =
+            'No se pudo buscar en el catálogo. ${errorSentence(error)}';
       });
     }
   }
@@ -953,8 +956,7 @@ class _Header extends StatelessWidget {
   }
 
   static String _number(double value) {
-    if (value == value.roundToDouble()) return value.round().toString();
-    return value.toStringAsFixed(2);
+    return figure(value, decimals: 2);
   }
 }
 

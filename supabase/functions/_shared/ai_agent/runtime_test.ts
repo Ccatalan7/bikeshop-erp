@@ -9384,10 +9384,15 @@ Deno.test("la vuelta de revisión no puede gastar un intento que la base ya no r
 // ── Al tope se contesta con lo que hay (R-238) ─────────────────────────────
 
 /// Quien puede consultar la base, con un modelo que pide [asks] consultas por
-/// vuelta hasta que se le dice que conteste.
+/// vuelta hasta que se le dice que conteste. [fails] son las que escribe mal.
 async function readUntilTold(
   asks: readonly number[],
-  options: { deadlineAt?: number; firstAttempt?: number; obeys?: boolean } = {},
+  options: {
+    deadlineAt?: number;
+    firstAttempt?: number;
+    obeys?: boolean;
+    fails?: readonly number[];
+  } = {},
 ) {
   const investigator: AgentAuthority = {
     ...authority,
@@ -9402,6 +9407,24 @@ async function readUntilTold(
   const executor: AgentToolExecutor = {
     execute: () => {
       executed++;
+      if (options.fails?.includes(executed)) {
+        const outputText = JSON.stringify({ status: "unavailable" });
+        return Promise.resolve({
+          result: {
+            authorityTenantId: tenantId,
+            asOf: "2026-12-29T12:00:00Z",
+            status: "unavailable",
+            items: [],
+            resultCount: 0,
+            hasMore: false,
+            totalMatches: 0,
+          },
+          outputText,
+          outputBytes: outputText.length,
+          succeeded: false,
+          failureCode: "tool_arguments_invalid",
+        });
+      }
       const outputText = JSON.stringify({ status: "ok", columns: ["n"], rows: [[0]] });
       return Promise.resolve({
         result: {
@@ -9485,6 +9508,20 @@ Deno.test("con las consultas justas se pasa directo a contestar", async () => {
   assertEquals(run.outcome, "No aparece ningún pago por ese monto.", "eighteen reads still answer");
   assertEquals([run.executed, run.sent.length], [18, 4], "without a step that would be refused");
   assertEquals(run.sent[3].answerOnly, true, "the fourth step is the answer");
+});
+
+Deno.test("una consulta mal escrita no bota lo que las otras contestaron", async () => {
+  // «Llegó una caja, ¿qué hago?» (2026-12-30): nueve lecturas buenas, la última
+  // mal escrita y sin vueltas para corregirla. Contestó «No supe cómo buscar eso».
+  const run = await readUntilTold([3, 3, 3, 1], { fails: [10] });
+  assertEquals(run.executed, 10, "it was the last one");
+  assertEquals(run.outcome, "No aparece ningún pago por ese monto.", "the person gets the answer");
+  const alone = await readUntilTold([1], { fails: [1] });
+  assertEquals(
+    alone.outcome,
+    "No supe cómo buscar eso. Pregúntamelo con otras palabras o de a una cosa.",
+    "with nothing else read there is nothing to say",
+  );
 });
 
 Deno.test("sin tiempo o sin intentos se contesta con lo que ya se leyó", async () => {

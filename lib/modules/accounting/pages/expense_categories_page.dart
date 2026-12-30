@@ -11,6 +11,7 @@ import '../models/account.dart';
 import '../models/expense_category.dart';
 import '../services/accounting_service.dart';
 import '../services/expense_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class ExpenseCategoriesPage extends StatefulWidget {
   const ExpenseCategoriesPage({super.key});
@@ -77,7 +78,7 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
       _applyFilters();
     } catch (e) {
       setState(() {
-        _error = e.toString();
+        _error = errorSentence(e);
       });
     } finally {
       if (mounted) {
@@ -211,7 +212,8 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('No se pudo guardar: $e'),
+                                  content: Text(
+                                      'No se pudo guardar: ${errorWords(e)}'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -283,7 +285,7 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo eliminar: $e'),
+            content: Text('No se pudo eliminar: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );

@@ -37,14 +37,14 @@ void main() {
       technicalLines: const [
         'Plataforma: MTB hardtail',
         'Suspensión: Suspensión delantera',
-        'Frenos: Disco hidraulico',
+        'Frenos: Disco hidráulico',
         'Transmision: 1x12',
         'Valvula: Presta',
       ],
       notesLines: const [],
       warnings: const [
         'Falta confirmar tipo de freno',
-        'Falta confirmar velocidad de transmision',
+        'Falta confirmar velocidad de transmisión',
       ],
       lastConfirmedAt: DateTime(2026, 7, 25),
       hasStructuredProfile: true,
@@ -156,7 +156,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Falta confirmar velocidad de transmision'),
+          find.text('Falta confirmar velocidad de transmisión'),
           findsOneWidget,
         );
         final openProfile = find.byKey(
@@ -207,7 +207,7 @@ void main() {
         );
         expect(find.text('Plataforma: MTB hardtail'), findsOneWidget);
         expect(find.text('Suspensión: Suspensión delantera'), findsOneWidget);
-        expect(find.text('Frenos: Disco hidraulico'), findsOneWidget);
+        expect(find.text('Frenos: Disco hidráulico'), findsOneWidget);
         expect(find.text('Transmision: 1x12'), findsOneWidget);
         expect(find.text('Valvula: Presta'), findsOneWidget);
         expect(find.text('Falta confirmar tipo de freno'), findsOneWidget);

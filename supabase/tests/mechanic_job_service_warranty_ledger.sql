@@ -1199,8 +1199,8 @@ select throws_ok(
       limit 1
     ) payment_method
     where job.id = '99773000-0000-4000-8000-000000000050'$$,
-  '40001',
-  'El trabajo cambió mientras se preparaba el pago. Guarda o recarga el trabajo y vuelve a cobrar; no se registró ningún pago.',
+  '23514',
+  'La factura FV-00001 suma $5.000 y el trabajo WARRANTY-CLAIM, $4.000. No se registró ningún pago: al cobrar desde la factura se elige cuál vale.',
   'payment rejects a stale workshop line projection before settlement'
 );
 select is(
@@ -1284,8 +1284,8 @@ select throws_ok(
   end;
   $block$;
   $statement$,
-  '40001',
-  'El trabajo cambió mientras se preparaba el pago. Guarda o recarga el trabajo y vuelve a cobrar; no se registró ningún pago.',
+  '23514',
+  'La factura FV-00001 suma $5.000 y el trabajo WARRANTY-CLAIM, $0. No se registró ningún pago: al cobrar desde la factura se elige cuál vale.',
   'payment rejects a raced physical-bike deletion and rolls the statement back'
 );
 select ok(

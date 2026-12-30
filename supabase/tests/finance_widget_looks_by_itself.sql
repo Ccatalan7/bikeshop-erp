@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(24);
 
 -- El widget del teléfono lee sus cifras con una llave propia (20261223500000) y
 -- la base le avisa cuando entra o sale plata, sin frenar la venta.
@@ -76,8 +76,32 @@ reset role;
 
 -- La disparan las cinco tablas de donde salen las cifras.
 select is((select count(*)::integer from pg_trigger where tgname = 'finance_widget_money_moved' and not tgisinternal
-  and tgrelid in ('public.sales_payments'::regclass, 'public.purchase_payments'::regclass, 'public.expense_payments'::regclass,
-                  'public.expenses'::regclass, 'public.employee_advances'::regclass)), 5, 'every table behind the figures tells the widget');
+  and tgrelid in ('public.sales_payments'::regclass, 'public.purchase_payments'::regclass, 'public.supplier_advances'::regclass,
+                  'public.expense_payments'::regclass, 'public.expenses'::regclass, 'public.employee_advances'::regclass)), 6,
+  'every table behind the figures tells the widget');
+
+-- Casi en vivo (20261231370000): el teléfono pregunta con la marca de lo que ya muestra. Si no se movió plata, la
+-- respuesta es la hora y nada más.
+select matches((select j->>'mark' from foto), '^[0-9a-f]{32}$', 'the figures come with their mark');
+select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+set local role anon;
+create temporary table igual as
+  select public.finance_widget_read_v1((select v from llave), (select j->>'mark' from foto)) as j;
+reset role;
+select is((select j - 'at' from igual), '{"v": 3, "same": true}'::jsonb, 'nothing moved: only the hour comes back');
+select ok((select j ? 'at' from igual), 'and the hour is there');
+select is((select public.finance_widget_mark_internal_v1('f1a70000-0000-4000-8000-000000000001',
+    (now() at time zone 'America/Santiago')::date)), (select j->>'mark' from foto), 'the mark is the one of the shop and its day');
+select isnt((select public.finance_widget_mark_internal_v1('f1a70000-0000-4000-8000-000000000001',
+    (now() at time zone 'America/Santiago')::date + 1)), (select j->>'mark' from foto), 'the next day is another mark');
+insert into public.expenses (tenant_id, expense_number, total_amount, payment_status, paid_at, issue_date)
+values ('f1a70000-0000-4000-8000-000000000001', 'GTO-WIDGET-1', 4000, 'paid', now(), now());
+select isnt((select public.finance_widget_mark_internal_v1('f1a70000-0000-4000-8000-000000000001',
+    (now() at time zone 'America/Santiago')::date)), (select j->>'mark' from foto), 'money that moves changes it');
+select ok(has_function_privilege('anon', 'public.finance_widget_read_v1(text, text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.finance_widget_read_v1(text, text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.finance_widget_mark_internal_v1(uuid, date)', 'EXECUTE'),
+  'only the phone reads, with its key');
 
 -- Quien deja de tener acceso pierde la llave.
 update public.user_profiles set role = 'mechanic' where user_id = 'f1a70000-0000-4000-8000-0000000000a1';

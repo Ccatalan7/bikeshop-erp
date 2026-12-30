@@ -74,6 +74,7 @@ import '../utils/file_download.dart';
 import 'vb_marked_date_picker.dart';
 import 'vb_notice.dart';
 import 'web_page_back.dart';
+import '../utils/error_words.dart';
 
 /// Persistent browser workspace - loads a website as a first-class workspace.
 ///
@@ -726,7 +727,8 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       }
     } catch (error) {
       _finishInitialization(
-        message: 'No se pudo inicializar el navegador embebido: $error',
+        message:
+            'No se pudo inicializar el navegador embebido: ${errorWords(error)}',
         loading: false,
       );
     }
@@ -927,7 +929,8 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       );
     } catch (error) {
       if (!mounted) return;
-      _showPortalDiscoveryMessage('No se pudo reconocer el portal: $error');
+      _showPortalDiscoveryMessage(
+          'No se pudo reconocer el portal: ${errorWords(error)}');
     } finally {
       if (mounted) setState(() => _runningPortalDiscovery = false);
     }
@@ -1043,7 +1046,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       if (!mounted) return;
       _showPortalDiscoveryMessage(
         'No se pudo confirmar durante '
-        '${_availabilityProgress ?? 'la consulta'}: $error',
+        '${_availabilityProgress ?? 'la consulta'}: ${errorWords(error)}',
       );
     } finally {
       if (mounted) {
@@ -1211,6 +1214,14 @@ class _WebViewModulePageState extends State<WebViewModulePage>
           prefs.getStringList(_profilePrefsKey(_aliExpressOrderDatesPrefsKey));
       if (stored == null || stored.isEmpty || !mounted) return;
       setState(() => _aliExpressOrderDates.addAll(stored));
+      // Lo facturado se contrasta sólo en AliExpress. Cualquier página web que
+      // se abría en el ERP leía las compras y avisaba de esto encima, también
+      // Analytics; «Compras del día» lo vuelve a leer al abrirse.
+      if (!AliExpressDailyInvoiceService.isTrustedUri(
+        Uri.tryParse(_currentUrl.isEmpty ? widget.url : _currentUrl),
+      )) {
+        return;
+      }
       // Los días restaurados también necesitan saberse facturados o no: sin
       // esto, un día ya registrado reaparecía como pendiente tras reiniciar.
       unawaited(_refreshAliExpressInvoicedDates());
@@ -1833,7 +1844,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
           !identical(controller, _controller) ||
           sourceUri.toString() != _currentUrl) {
         throw StateError(
-          'La pagina cambio mientras se extraia el pedido canario.',
+          'La página cambió mientras se leía el pedido.',
         );
       }
 
@@ -1841,13 +1852,13 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       final itemCount = rawItems is List ? rawItems.length : 0;
       if (itemCount != 1) {
         throw StateError(
-          'El canario exige exactamente una linea; AliExpress entrego '
+          'La prueba es con un pedido de una sola línea; AliExpress entregó '
           '$itemCount.',
         );
       }
       final rawItem = rawItems!.single;
       if (rawItem is! Map) {
-        throw StateError('AliExpress entrego una linea con formato invalido.');
+        throw StateError('AliExpress entregó una línea que no se pudo leer.');
       }
       final item = Map<String, dynamic>.from(rawItem);
       final declaredVariantKey = item['variantKey']?.toString().trim() ?? '';
@@ -1872,7 +1883,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
           canonicalDetail['orderNumber']?.toString().trim() ?? '';
       if (extractedOrderId.isNotEmpty && extractedOrderId != urlOrderId) {
         throw StateError(
-          'El pedido extraido no coincide con la pagina abierta.',
+          'El pedido leído no es el de la página abierta.',
         );
       }
 
@@ -1880,7 +1891,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         canonicalDetail['orderDate']?.toString().trim() ?? '',
       );
       if (extractedDate == null) {
-        throw StateError('AliExpress no entrego una fecha valida del pedido.');
+        throw StateError('AliExpress no entregó la fecha del pedido.');
       }
       final invoice = AliExpressDailyInvoiceService.buildDailyInvoice(
         date: extractedDate,
@@ -1901,7 +1912,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       if (workspaceManager.workspaces.length >=
           WorkspaceManager.maxWorkspaces) {
         throw StateError(
-          'No hay espacio para abrir el canario OCR. Cierra una pestana del ERP.',
+          'No queda espacio para otra pestaña del ERP. Cierra una.',
         );
       }
       workspaceManager.addWorkspace(
@@ -4095,8 +4106,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       }
     } on DocumentRelayNotConfiguredException {
       if (mounted) {
-        const message =
-            'El servicio chileno para rescatar este PDF todavia no esta activo.';
+        const message = 'Este PDF todavía no se puede abrir desde el ERP.';
         setState(() {
           _documentRelayAvailable = false;
           _lastErrorMessage = message;
@@ -6750,7 +6760,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     final action = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(
-        details.globalPosition & const Size(1, 1),
+        overlay.globalToLocal(details.globalPosition) & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
       items: const [

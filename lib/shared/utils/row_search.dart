@@ -80,6 +80,28 @@ class RowSearch {
     }
     return true;
   }
+
+  /// How well [name] answers, to show the best first: 2 when it has every word
+  /// from its start («29» in «29 X 1.75», «cadena» in «cadenas»), 1 when some
+  /// word is inside another, 0 when what answered was a code or another field.
+  int strengthIn(Object? name) {
+    final text = foldSearchText(name?.toString());
+    if (_wholeWords.every((word) => word.hasMatch(text))) return 2;
+    return _words.every((word) => text.contains(word.literal)) ? 1 : 0;
+  }
+
+  // In «29x2.25» the «2.25» starts after a letter, and it is whole.
+  late final List<RegExp> _wholeWords = [
+    for (final (:literal, code: _) in _words)
+      if (literal is RegExp)
+        literal
+      else
+        RegExp('(?<![${_startsInDigit.hasMatch('$literal') ? '' : 'a-z'}0-9])'
+            '${RegExp.escape('$literal')}'
+            '${_endsInDigit.hasMatch('$literal') ? '(?![0-9])' : ''}'),
+  ];
+  static final _startsInDigit = RegExp(r'^[0-9]');
+  static final _endsInDigit = RegExp(r'[0-9]$');
 }
 
 /// Shared by local filters and the global and bicycle search engines. Keep

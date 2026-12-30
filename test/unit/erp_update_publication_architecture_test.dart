@@ -194,6 +194,10 @@ void main() {
   });
 
   test('prepared state is exact-SHA, short-lived, clean, and remote-bound', () {
+    // From a symlinked clone the recorded root was not the one git answers, and
+    // only the macOS publisher refused it (2026-12-30).
+    expect(prepareHelper,
+        contains(r'PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"'));
     expect(stateHelper, contains('ERP_UPDATE_STATE_MAX_AGE_SECONDS=21600'));
     expect(stateHelper, contains('test("^[0-9a-f]{40}\$")'));
     expect(stateHelper, contains('git status --porcelain'));

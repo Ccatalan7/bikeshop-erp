@@ -60,6 +60,7 @@ import 'purchase_supplier_return_page.dart';
 import '../services/purchase_invoice_ocr_application_policy.dart';
 import '../../mail/work/mail_record_history.dart';
 import '../../../shared/routes/route_exit_guard.dart';
+import '../../../shared/utils/error_words.dart';
 
 class _OcrPurchaseLineResolution {
   const _OcrPurchaseLineResolution({
@@ -631,7 +632,8 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo abrir la recepción: $error'),
+            content:
+                Text('No se pudo abrir la recepción: ${errorWords(error)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -701,7 +703,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
           content: Text(
             'La recepción ${result.receiptNumber} quedó registrada, pero no '
             'se pudo actualizar la vista. Vuelve a abrir el documento. '
-            'Detalle: $error',
+            'Detalle: ${errorWords(error)}',
           ),
         ),
       );
@@ -825,7 +827,8 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudieron abrir las diferencias: $error'),
+          content: Text(
+              'No se pudieron abrir las diferencias: ${errorWords(error)}'),
         ),
       );
     } finally {
@@ -921,7 +924,8 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo abrir la devolución: $error'),
+            content:
+                Text('No se pudo abrir la devolución: ${errorWords(error)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -957,7 +961,8 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('No se pudo abrir la nota de crédito: $error'),
+            content: Text(
+                'No se pudo abrir la nota de crédito: ${errorWords(error)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -1120,7 +1125,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error con escáner: $e'),
+            content: Text('Error con escáner: ${errorWords(e)}'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -1835,7 +1840,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
         title: 'No se pudo validar el OCR',
         message: 'No se aplicó ningún dato porque no fue posible verificar '
             'los productos en inventario. Reintenta cuando haya conexión.\n\n'
-            'Detalle: $error',
+            'Detalle: ${errorWords(error)}',
       );
       return false;
     }
@@ -2204,7 +2209,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error preparando el formulario: $e'),
+          content: Text('Error preparando el formulario: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -2446,7 +2451,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error al cargar proveedores: $e'),
+              content: Text('Error al cargar proveedores: ${errorWords(e)}'),
               backgroundColor: Colors.red),
         );
         return;
@@ -2501,7 +2506,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Error al crear proveedor: $e'),
+            content: Text('Error al crear proveedor: ${errorWords(e)}'),
             backgroundColor: Colors.red),
       );
       return null;
@@ -2681,7 +2686,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
                     Text(
                         'Fecha: ${existingInvoice.date.day}/${existingInvoice.date.month}/${existingInvoice.date.year}'),
                     Text(
-                        'Total: \$${existingInvoice.total.toStringAsFixed(0)}'),
+                        'Total: ${ChileanUtils.formatCurrency(existingInvoice.total)}'),
                   ],
                 ),
               ),
@@ -2780,7 +2785,8 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar el documento de compra: $e'),
+          content: Text(
+              'No se pudo guardar el documento de compra: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -2962,7 +2968,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al eliminar: $e'),
+          content: Text('Error al eliminar: ${errorWords(e)}'),
           backgroundColor: Theme.of(context).colorScheme.error,
           duration: const Duration(seconds: 5),
         ),
@@ -4098,30 +4104,43 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
           },
         ),
         const SizedBox(height: 20),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(
-            backgroundColor: _selectedSupplier == null
-                ? theme.colorScheme.surfaceContainerHighest
-                : theme.colorScheme.primary.withValues(alpha: 0.12),
-            child: Icon(
-              Icons.store,
-              color: _selectedSupplier == null
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.primary,
-            ),
-          ),
-          title: Text(_selectedSupplier?.name ?? 'Selecciona un proveedor'),
-          subtitle: _selectedSupplier != null && _selectedSupplier!.rut != null
-              ? Text('RUT: ${ChileanUtils.formatRut(_selectedSupplier!.rut!)}')
-              : const Text('Necesario para trazabilidad y reportes'),
-          trailing: FilledButton.tonalIcon(
-            onPressed: canEditSupplier ? _openSupplierSelector : null,
-            icon: Icon(_selectedSupplier == null ? Icons.search : Icons.edit,
-                size: 18),
-            label: Text(
-                _selectedSupplier == null ? 'Buscar proveedor' : 'Cambiar'),
-          ),
+        LayoutBuilder(
+          builder: (context, box) {
+            final button = FilledButton.tonalIcon(
+              onPressed: canEditSupplier ? _openSupplierSelector : null,
+              icon: Icon(_selectedSupplier == null ? Icons.search : Icons.edit,
+                  size: 18),
+              label: Text(
+                  _selectedSupplier == null ? 'Buscar proveedor' : 'Cambiar'),
+            );
+            // Al lado del nombre, el botón deja una palabra por línea.
+            final beside = box.maxWidth >= 420;
+            final supplier = ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: _selectedSupplier == null
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : theme.colorScheme.primary.withValues(alpha: 0.12),
+                child: Icon(
+                  Icons.store,
+                  color: _selectedSupplier == null
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.primary,
+                ),
+              ),
+              title: Text(_selectedSupplier?.name ?? 'Sin proveedor'),
+              subtitle: _selectedSupplier?.rut == null
+                  ? null
+                  : Text(
+                      'RUT: ${ChileanUtils.formatRut(_selectedSupplier!.rut!)}'),
+              trailing: beside ? button : null,
+            );
+            if (beside) return supplier;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [supplier, const SizedBox(height: 8), button],
+            );
+          },
         ),
       ],
     );

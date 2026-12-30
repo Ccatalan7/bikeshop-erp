@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "what-fits-today-before-anyone-clocks-in",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/tasks/models/today_day_fit.dart",
+      "sha256": "68999d92a5b07c7c28dd6e40178d8328561f52a05d7867f720f27b641e4dc149"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_handoff.dart",
+      "sha256": "0eeba30f60bea0abf8355950e243b8fefe951e36f419b63318691cc3934161df"
+    },
+    {
+      "path": "lib/modules/tasks/models/today_turn.dart",
+      "sha256": "8e614a6153a9fa821e5c1e79fbde7876573b9372c72dd4a0c018593a1480a2f1"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_faces.dart",
+      "sha256": "eb5693be6a1eb043c930defe04c12287b95aedaacb8ea55b5c74009abe5ca5f3"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_person_day.dart",
+      "sha256": "3371a8957f2090b2b600ae731eca58f6d13abcab64becbf6b828f76943fdf180"
+    }
+  ]
+}

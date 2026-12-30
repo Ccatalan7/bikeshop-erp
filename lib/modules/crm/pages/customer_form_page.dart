@@ -17,6 +17,7 @@ import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/services/form_drafts/form_draft_store.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
+import '../../../shared/utils/error_words.dart';
 
 class CustomerFormPage extends StatefulWidget {
   const CustomerFormPage({super.key});
@@ -90,7 +91,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error seleccionando imagen: $e'),
+            content: Text('Error seleccionando imagen: ${errorWords(e)}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -379,7 +380,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                           if (value != null &&
                               value.isNotEmpty &&
                               !value.contains('@')) {
-                            return 'Ingrese un correo válido';
+                            return 'El correo no está bien escrito';
                           }
                           return null;
                         },

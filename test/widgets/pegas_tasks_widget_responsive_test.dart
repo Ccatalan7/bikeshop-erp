@@ -48,7 +48,7 @@ void main() {
                 value: TenantService(),
               ),
               Provider<UserManagementService>.value(
-                value: _EmptyUserManagementService(),
+                value: UserManagementService(),
               ),
             ],
             child: MaterialApp(
@@ -256,7 +256,7 @@ void main() {
                 value: TenantService(),
               ),
               Provider<UserManagementService>.value(
-                value: _EmptyUserManagementService(),
+                value: UserManagementService(),
               ),
             ],
             child: MaterialApp(
@@ -296,7 +296,7 @@ void main() {
           ChangeNotifierProvider<TaskService>.value(value: taskService),
           ChangeNotifierProvider<TenantService>.value(value: TenantService()),
           Provider<UserManagementService>.value(
-            value: _EmptyUserManagementService(),
+            value: UserManagementService(),
           ),
         ],
         child: MaterialApp(
@@ -374,7 +374,7 @@ void main() {
           ChangeNotifierProvider<TaskService>.value(value: taskService),
           ChangeNotifierProvider<TenantService>.value(value: TenantService()),
           Provider<UserManagementService>.value(
-            value: _EmptyUserManagementService(),
+            value: UserManagementService(),
           ),
         ],
         child: MaterialApp(
@@ -699,7 +699,7 @@ Widget _taskProviders({
       ChangeNotifierProvider<TaskService>.value(value: taskService),
       ChangeNotifierProvider<TenantService>.value(value: TenantService()),
       Provider<UserManagementService>.value(
-        value: _EmptyUserManagementService(),
+        value: UserManagementService(),
       ),
     ],
     child: child,
@@ -804,11 +804,4 @@ class _SeededTaskService extends TaskService {
     if (index != -1) seededTasks[index] = task;
     notifyListeners();
   }
-}
-
-class _EmptyUserManagementService extends UserManagementService {
-  _EmptyUserManagementService() : super(TenantService());
-
-  @override
-  Future<List<Map<String, dynamic>>> getTenantUsers() async => [];
 }

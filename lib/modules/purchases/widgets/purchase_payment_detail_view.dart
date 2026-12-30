@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/day_or_moment.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/utils/purchase_payment_receipt_pdf_generator.dart';
@@ -14,6 +15,7 @@ import '../../../shared/widgets/document_accounting_preview.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_payment.dart';
 import '../services/purchase_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 class PurchasePaymentDetailView extends StatefulWidget {
   const PurchasePaymentDetailView({
@@ -96,7 +98,8 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo generar el comprobante: $error'),
+          content:
+              Text('No se pudo generar el comprobante: ${errorWords(error)}'),
           backgroundColor: const Color(0xFFB91C1C),
         ),
       );
@@ -372,7 +375,7 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    ChileanUtils.formatDateTime(payment.date.toLocal()),
+                    dayOrMoment(payment.date),
                     style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 11.5,
@@ -576,9 +579,8 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
               const _EvidenceNotice(
                 icon: Icons.history_outlined,
                 message:
-                    'No se encontró un asiento identificado por el UUID de este '
-                    'pago. Un registro histórico puede conservar un vínculo '
-                    'anterior y requerir revisión contable.',
+                    'No se encontró el asiento de este pago. Si es antiguo, '
+                    'puede estar anotado con otro vínculo.',
                 foreground: Color(0xFF92400E),
                 background: Color(0xFFFFFBEB),
                 border: Color(0xFFFDE68A),
@@ -633,7 +635,7 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
               const SizedBox(height: 14),
               if (snapshot.hasError)
                 const Text(
-                  'No se pudo cargar la trazabilidad.',
+                  'No se pudo cargar la historia.',
                   style: TextStyle(
                     color: Color(0xFFB91C1C),
                     fontSize: 12,
@@ -692,7 +694,7 @@ class _PurchasePaymentDetailViewState extends State<PurchasePaymentDetailView> {
                 const SizedBox(height: 3),
                 Text(
                   '${ChileanUtils.formatDateTime(event.createdAt.toLocal())} · '
-                  '${event.financialFieldsChanged ? 'Corrección financiera' : 'Actualización de metadatos'}',
+                  '${event.financialFieldsChanged ? 'Corrección financiera' : 'Cambio de sus datos'}',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: Color(0xFF64748B),

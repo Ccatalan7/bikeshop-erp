@@ -25,6 +25,7 @@ import '../widgets/movement_inspector.dart';
 import '../widgets/stock_ledger.dart';
 import '../services/stock_movements_service.dart';
 import '../widgets/stock_movements_responsive_frame.dart';
+import '../../../shared/utils/error_words.dart';
 
 class StockMovementsPage extends StatefulWidget {
   const StockMovementsPage({super.key});
@@ -433,7 +434,7 @@ class _StockMovementsPageState extends State<StockMovementsPage> {
     } catch (e) {
       if (!_isCurrentDocumentRequest(movement, documentGeneration)) return;
       setState(() {
-        _linkedDocumentError = e.toString();
+        _linkedDocumentError = errorSentence(e);
         _isLoadingLinkedDocument = false;
       });
     }
@@ -1851,8 +1852,8 @@ class _StockMovementsPageState extends State<StockMovementsPage> {
           const Spacer(),
           if (warnings > 0)
             Tooltip(
-              message: 'Movimientos cuya evidencia de origen está incompleta. '
-                  'Casi siempre son anteriores al registro de trazabilidad.',
+              message: 'Sin el documento que los originó. Casi siempre son de '
+                  'antes de que el ERP lo guardara.',
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

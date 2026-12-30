@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import '../utils/figures.dart';
 
 const bool kShowQueryPerformanceGauge =
     kDebugMode || bool.fromEnvironment('ERP_PERF_GAUGE');
@@ -143,15 +144,7 @@ class QueryPerformanceService extends ChangeNotifier {
       ..sort((a, b) => b.estimatedBytes.compareTo(a.estimatedBytes));
   }
 
-  String formatBytes(int bytes) {
-    if (bytes >= 1024 * 1024) {
-      return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
-    }
-    if (bytes >= 1024) {
-      return '${(bytes / 1024).toStringAsFixed(0)} KB';
-    }
-    return '$bytes B';
-  }
+  String formatBytes(int bytes) => fileSize(bytes);
 }
 
 class _MutableTableSummary {

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/website_editor_capability.dart';
 import 'website_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Model for website backup
 class WebsiteBackup {
@@ -98,7 +99,7 @@ class WebsiteBackupService extends ChangeNotifier {
       rethrow;
     } catch (e) {
       readGuard();
-      _error = 'Error loading backups: $e';
+      _error = 'No se pudieron leer los respaldos: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     } finally {
@@ -142,7 +143,7 @@ class WebsiteBackupService extends ChangeNotifier {
     } on WebsiteEditorWriteSupersededException {
       rethrow;
     } catch (e) {
-      _error = 'Error creating backup: $e';
+      _error = 'No se pudo crear el respaldo: ${errorWords(e)}';
       debugPrint(_error);
       notifyListeners();
       rethrow;
@@ -181,7 +182,7 @@ class WebsiteBackupService extends ChangeNotifier {
     } on WebsiteEditorWriteSupersededException {
       rethrow;
     } catch (e) {
-      _error = 'Error restoring backup: $e';
+      _error = 'No se pudo restaurar: ${errorWords(e)}';
       debugPrint(_error);
       notifyListeners();
       rethrow;
@@ -213,7 +214,7 @@ class WebsiteBackupService extends ChangeNotifier {
     } on WebsiteEditorWriteSupersededException {
       rethrow;
     } catch (e) {
-      _error = 'Error deleting backup: $e';
+      _error = 'No se pudo borrar el respaldo: ${errorWords(e)}';
       debugPrint(_error);
       notifyListeners();
       rethrow;

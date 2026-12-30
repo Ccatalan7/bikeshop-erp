@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/utils/chilean_utils.dart';
 import '../../../../shared/widgets/main_layout.dart';
 import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
+import '../../models/sold_items.dart';
 
 class SalesByProductDetailPage extends StatelessWidget {
   final String productId;
@@ -29,7 +31,7 @@ class SalesByProductDetailPage extends StatelessWidget {
 
   Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+    final currencyFormat = ChileanUtils.currencyFormat;
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     // Filter logic
@@ -48,7 +50,7 @@ class SalesByProductDetailPage extends StatelessWidget {
       }
 
       for (final item in invoice.items) {
-        if (item.productId == productId) {
+        if (soldItemKey(item) == productId) {
           transactions.add(_TransactionItem(
             invoiceId: invoice.id,
             invoiceNumber: invoice.invoiceNumber,
@@ -89,7 +91,7 @@ class SalesByProductDetailPage extends StatelessWidget {
                           children: [
                             _SummaryStat(
                               label: 'Cantidad Total',
-                              value: totalQty.toStringAsFixed(2),
+                              value: soldQuantity(totalQty),
                               theme: theme,
                             ),
                             const Divider(height: 24),
@@ -111,7 +113,7 @@ class SalesByProductDetailPage extends StatelessWidget {
                           children: [
                             _SummaryStat(
                               label: 'Cantidad Total',
-                              value: totalQty.toStringAsFixed(2),
+                              value: soldQuantity(totalQty),
                               theme: theme,
                             ),
                             _SummaryStat(
@@ -197,8 +199,7 @@ class SalesByProductDetailPage extends StatelessWidget {
                                               Text('Cant.',
                                                   style: theme
                                                       .textTheme.labelSmall),
-                                              Text(t.quantity
-                                                  .toStringAsFixed(0)),
+                                              Text(soldQuantity(t.quantity)),
                                             ],
                                           ),
                                           Column(
@@ -272,8 +273,7 @@ class SalesByProductDetailPage extends StatelessWidget {
                                           : null,
                                     ),
                                     DataCell(Text(t.customerName)),
-                                    DataCell(
-                                        Text(t.quantity.toStringAsFixed(0))),
+                                    DataCell(Text(soldQuantity(t.quantity))),
                                     DataCell(Text(
                                         currencyFormat.format(t.unitPrice))),
                                     DataCell(

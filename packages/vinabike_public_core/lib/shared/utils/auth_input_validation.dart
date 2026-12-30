@@ -7,10 +7,10 @@ abstract final class AuthInputValidation {
   static String? validateEmail(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty) {
-      return 'Por favor ingrese su correo electrónico';
+      return 'Ingresa tu correo';
     }
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      return 'Por favor ingrese un correo válido';
+      return 'Ingresa un correo válido';
     }
     return null;
   }
@@ -21,7 +21,7 @@ abstract final class AuthInputValidation {
   }) {
     final password = value ?? '';
     if (password.isEmpty) {
-      return 'Por favor ingrese su contraseña';
+      return 'Ingresa tu contraseña';
     }
 
     if (!isNewPassword) {
@@ -46,7 +46,7 @@ abstract final class AuthInputValidation {
     required String password,
   }) {
     if (value == null || value.isEmpty) {
-      return 'Por favor confirme su contraseña';
+      return 'Confirma tu contraseña';
     }
     if (value != password) {
       return 'Las contraseñas no coinciden';
@@ -63,7 +63,7 @@ abstract final class AuthInputValidation {
   static String? validateAdminManagedPassword(String? value) {
     final password = value ?? '';
     if (password.isEmpty) {
-      return 'Ingrese una contraseña';
+      return 'Ingresa una contraseña';
     }
     if (password.length < 12 || password.length > 128) {
       return 'La contraseña debe tener entre 12 y 128 caracteres';
@@ -83,7 +83,7 @@ abstract final class AuthInputValidation {
   static String? validateShopName(String? value) {
     final shopName = value?.trim() ?? '';
     if (shopName.isEmpty) {
-      return 'Por favor ingrese el nombre de su tienda';
+      return 'Ingresa el nombre de tu tienda';
     }
     if (shopName.length < 3) {
       return 'El nombre debe tener al menos 3 caracteres';

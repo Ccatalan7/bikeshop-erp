@@ -39,10 +39,10 @@ void main() {
     expect(router, contains("path: '/tools/spreadsheets/:id'"));
     expect(
       router,
-      contains('erp.SpreadsheetEditorExitGuard.canExit('),
+      contains('office.SpreadsheetEditorExitGuard.canExit('),
     );
-    expect(router, contains('erp.SpreadsheetDashboardPage()'));
-    expect(router, contains('erp.SpreadsheetEditorPage(spreadsheetId: id)'));
+    expect(router, contains('office.SpreadsheetDashboardPage()'));
+    expect(router, contains('office.SpreadsheetEditorPage(spreadsheetId: id)'));
     expect(
       barrel,
       contains("spreadsheets/pages/spreadsheet_dashboard_page.dart"),

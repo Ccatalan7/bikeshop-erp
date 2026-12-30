@@ -22,6 +22,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
@@ -58,8 +59,8 @@ import kotlin.math.roundToInt
  * Todo lo que se muestra —montos, palabras y meses— lo arma el servidor
  * (`finance_widget_snapshot_internal_v1`) y lo trae [FinanceWidgetFeed], sin pasar
  * por la app. Acá se guarda y se dibuja: sin conexión se ve lo último que llegó,
- * con su hora. Pasada la medianoche del taller mira de nuevo, para que «Hoy» y
- * «Semana» no muestren lo de un día o una semana anteriores.
+ * con su hora, y lo dice. Pasada la medianoche del taller mira de nuevo, para que
+ * «Hoy» y «Semana» no muestren lo de un día o una semana anteriores.
  */
 class FinanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -95,7 +96,9 @@ class FinanceWidget : AppWidgetProvider() {
                 }
             }
 
-            ACTION_MIDNIGHT, ACTION_LOOK -> look(context)
+            ACTION_MIDNIGHT -> look(context)
+            // Con la pantalla apagada nadie lo ve: queda para cuando se prenda.
+            ACTION_LOOK -> if (isScreenOn(context)) look(context) else keepLooking(context, FinanceSnapshot.read(context), first = 0)
             else -> super.onReceive(context, intent)
         }
     }
@@ -121,7 +124,40 @@ class FinanceWidget : AppWidgetProvider() {
             } else {
                 keep(file, snapshot)
             }
+            answered(context, true)
             redraw(context)
+        }
+
+        /** No se movió plata: las mismas cifras, con la hora de esta mirada. */
+        fun seen(context: Context, at: String) {
+            val file = snapshotFile(context)
+            try {
+                val json = JSONObject(String(file.readFully(), Charsets.UTF_8))
+                if (!json.has(WHOLE)) json.put(WHOLE, json.optString("at"))
+                keep(file, json.put("at", at).toString())
+            } catch (_: Exception) {
+                // Sin lo guardado no hay marca: la próxima mirada trae las cifras completas.
+            }
+            answered(context, true)
+            redraw(context)
+        }
+
+        /** El servidor no contestó: queda lo último, y si el teléfono está conectado al widget lo dice. */
+        fun unanswered(context: Context, linked: Boolean) {
+            answered(context, !linked)
+            redraw(context)
+        }
+
+        /**
+         * La marca de lo que se muestra, para preguntar si cambió algo. Cada media hora va
+         * sin ella y llegan las cifras completas, aunque la marca no haya visto un cambio.
+         */
+        fun mark(context: Context): String? = try {
+            val json = JSONObject(String(snapshotFile(context).readFully(), Charsets.UTF_8))
+            val whole = OffsetDateTime.parse(json.optString(WHOLE).ifBlank { json.optString("at") })
+            json.optString("mark").takeIf { it.isNotBlank() && whole.isAfter(OffsetDateTime.now().minusMinutes(30)) }
+        } catch (_: Exception) {
+            null
         }
 
         fun redraw(context: Context) {
@@ -157,6 +193,9 @@ class FinanceWidget : AppWidgetProvider() {
 }
 
 private const val SNAPSHOT_FILE = "finance_widget.json"
+
+/** Cuándo llegaron las cifras completas, si después sólo se confirmó la hora. */
+private const val WHOLE = "whole"
 
 /** Bajo este alto, el widget va en una fila: el mes a la izquierda y las barras al lado. */
 private const val ONE_ROW_BELOW_DP = 160
@@ -200,8 +239,21 @@ private fun choices(context: Context): SharedPreferences =
 
 private fun choiceKey(id: Int) = "period_$id"
 
-/** Cada cuánto mira por su cuenta, aunque ningún aviso haya llegado. */
-private const val LOOK_EVERY_MS = 10 * 60 * 1_000L
+/** Si el servidor contestó la última vez que se miró. */
+private fun answered(context: Context, yes: Boolean) =
+    choices(context).edit().putBoolean("answered", yes).apply()
+
+private fun wasAnswered(context: Context): Boolean = choices(context).getBoolean("answered", true)
+
+private fun isScreenOn(context: Context): Boolean =
+    (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+
+/**
+ * Cada cuánto mira con la pantalla prendida, aunque ningún aviso haya llegado. Eran 10
+ * minutos: a los 8 se veía la hora de antes, y si no hubo ventas parecía pegado (dueño,
+ * 2026-12-30: «actualizado casi en vivo», «sin gastar muchos recursos ni batería»).
+ */
+private const val LOOK_EVERY_MS = 60 * 1_000L
 
 private fun alarmIntent(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
     context,
@@ -211,15 +263,16 @@ private fun alarmIntent(context: Context, action: String): PendingIntent = Pendi
 )
 
 /**
- * Las próximas dos miradas por su cuenta: en 10 minutos y pasada la medianoche del
- * taller. Ninguna despierta el teléfono: si se atrasa es porque la pantalla estaba
- * apagada, y entonces mira apenas se enciende.
+ * Las próximas dos miradas por su cuenta: en un minuto y pasada la medianoche del
+ * taller. Ninguna despierta el teléfono. Con la pantalla apagada Android guarda las
+ * que se vencen y las suelta todas al prenderla: por eso mira justo cuando alguien lo
+ * va a ver. [first] es cuánto falta para la próxima; 0 la deja vencida.
  */
-private fun keepLooking(context: Context, snapshot: FinanceSnapshot?) {
+private fun keepLooking(context: Context, snapshot: FinanceSnapshot?, first: Long = LOOK_EVERY_MS) {
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
     alarms.setInexactRepeating(
         AlarmManager.ELAPSED_REALTIME,
-        SystemClock.elapsedRealtime() + LOOK_EVERY_MS,
+        SystemClock.elapsedRealtime() + first,
         LOOK_EVERY_MS,
         alarmIntent(context, ACTION_LOOK),
     )
@@ -622,6 +675,7 @@ private class Pen(context: Context, private val face: Face, private val palette:
     private val density = context.resources.displayMetrics.density
     private val spanish = Locale("es", "CL")
     private val updated = { snapshot: FinanceSnapshot -> snapshot.updatedText(context) }
+    private val offline = !wasAnswered(context)
     private val emptyText = context.getString(R.string.finance_widget_empty)
     private val emptyLabel = context.getString(R.string.finance_widget_label)
 
@@ -703,7 +757,11 @@ private class Pen(context: Context, private val face: Face, private val palette:
         val stamp = updated(snapshot)
         if (stamp.isNotEmpty()) {
             val x = monthPaint.measureText(month) + dp(6f)
-            canvas.line("· $stamp", paint(face.medium, 11.5f, palette.ink3), x, 0f, dp(16f), room - x)
+            val stampPaint = paint(face.medium, 11.5f, palette.ink3)
+            // Sin conexión la hora es vieja por algo: se dice, entero o la parte que cabe.
+            val words = if (offline) listOf("· ${snapshot.stale} · $stamp", "· ${snapshot.stale}") else listOf("· $stamp")
+            val fits = words.firstOrNull { stampPaint.measureText(it) <= room - x } ?: words.last()
+            canvas.line(fits, stampPaint, x, 0f, dp(16f), room - x)
         }
 
         canvas.line(snapshot.hero, hero(snapshot.hero, 36f, w), 0f, dp(16f), dp(40f), w)

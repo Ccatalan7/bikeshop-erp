@@ -25,6 +25,7 @@ import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/web_data_bridge.dart';
+import '../../../shared/utils/error_words.dart';
 
 part 'website_service_support.dart';
 part 'website_page_snapshot_cache.dart';
@@ -1212,7 +1213,7 @@ class WebsiteService extends ChangeNotifier {
       _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar banners: $e';
+        _error = 'Error al cargar banners: ${errorWords(e)}';
         debugPrint(_error);
       }
     } finally {
@@ -1240,7 +1241,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadBanners();
     } catch (e) {
-      _error = 'Error al guardar banner: $e';
+      _error = 'Error al guardar banner: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1259,7 +1260,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadBanners();
     } catch (e) {
-      _error = 'Error al eliminar banner: $e';
+      _error = 'Error al eliminar banner: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1280,7 +1281,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadBanners();
     } catch (e) {
-      _error = 'Error al reordenar banners: $e';
+      _error = 'Error al reordenar banners: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1345,7 +1346,7 @@ class WebsiteService extends ChangeNotifier {
       _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar bloques: $e';
+        _error = 'Error al cargar bloques: ${errorWords(e)}';
         debugPrint(_error);
         _hasLoadedForTenant = true; // Mark loaded even on error
       }
@@ -1522,7 +1523,7 @@ class WebsiteService extends ChangeNotifier {
       _hasLoadedForTenant = true;
       _safeNotifyListeners();
     } catch (e) {
-      _error = 'Error al guardar bloques: $e';
+      _error = 'Error al guardar bloques: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1626,7 +1627,7 @@ class WebsiteService extends ChangeNotifier {
       if (e is! WebsiteEditorWriteSupersededException &&
           lease != null &&
           _ownsTenantScope(lease)) {
-        _error = 'Error al reemplazar bloques de página: $e';
+        _error = 'Error al reemplazar bloques de página: ${errorWords(e)}';
         debugPrint(_error);
         _safeNotifyListeners();
       }
@@ -1665,7 +1666,7 @@ class WebsiteService extends ChangeNotifier {
       _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar productos destacados: $e';
+        _error = 'Error al cargar productos destacados: ${errorWords(e)}';
         debugPrint(_error);
       }
     } finally {
@@ -1727,7 +1728,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadFeaturedProducts();
     } catch (e) {
-      _error = 'Error al agregar producto destacado: $e';
+      _error = 'Error al agregar producto destacado: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1745,7 +1746,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadFeaturedProducts();
     } catch (e) {
-      _error = 'Error al eliminar producto destacado: $e';
+      _error = 'Error al eliminar producto destacado: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1765,7 +1766,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadFeaturedProducts();
     } catch (e) {
-      _error = 'Error al reordenar productos destacados: $e';
+      _error = 'Error al reordenar productos destacados: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1802,7 +1803,7 @@ class WebsiteService extends ChangeNotifier {
       _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar contenido: $e';
+        _error = 'Error al cargar contenido: ${errorWords(e)}';
         debugPrint(_error);
       }
     } finally {
@@ -1829,7 +1830,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadContents();
     } catch (e) {
-      _error = 'Error al guardar contenido: $e';
+      _error = 'Error al guardar contenido: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -1865,7 +1866,7 @@ class WebsiteService extends ChangeNotifier {
       if (_ownsTenantScope(lease)) _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar configuración: $e';
+        _error = 'Error al cargar configuración: ${errorWords(e)}';
         debugPrint(_error);
       }
     } finally {
@@ -2384,7 +2385,7 @@ class WebsiteService extends ChangeNotifier {
       if (e is! WebsiteEditorWriteSupersededException &&
           lease != null &&
           _ownsTenantScope(lease)) {
-        _error = '$errorContext: $e';
+        _error = '$errorContext: ${errorWords(e)}';
         debugPrint(_error);
         _safeNotifyListeners();
       }
@@ -2757,7 +2758,7 @@ class WebsiteService extends ChangeNotifier {
       _error = null;
     } catch (e) {
       if (lease == null || _ownsTenantScope(lease)) {
-        _error = 'Error al cargar pedidos online: $e';
+        _error = 'Error al cargar pedidos online: ${errorWords(e)}';
         _ordersLoadError =
             'No se pudieron cargar los pedidos. Revisa la conexión o los permisos '
             'y vuelve a intentarlo.';
@@ -3054,7 +3055,7 @@ class WebsiteService extends ChangeNotifier {
       );
       await loadOrders();
     } catch (e) {
-      _error = 'Error al marcar el pedido de prueba: $e';
+      _error = 'Error al marcar el pedido de prueba: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3161,7 +3162,7 @@ class WebsiteService extends ChangeNotifier {
       debugPrint('🛒 [WebsiteService] Secure checkout completed');
       return result;
     } catch (e) {
-      _error = 'Error al crear pedido: $e';
+      _error = 'Error al crear pedido: ${errorWords(e)}';
       debugPrint('🛒 [WebsiteService] ❌ createOrder() error: $_error');
       _safeNotifyListeners();
       rethrow;
@@ -3228,7 +3229,7 @@ class WebsiteService extends ChangeNotifier {
       }
       return null;
     } catch (e) {
-      _error = 'Error al actualizar estado del pedido: $e';
+      _error = 'Error al actualizar estado del pedido: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3254,7 +3255,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadOrders();
     } catch (e) {
-      _error = 'Error al actualizar notas del pedido: $e';
+      _error = 'Error al actualizar notas del pedido: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3347,9 +3348,44 @@ class WebsiteService extends ChangeNotifier {
       await loadOrders();
       return response?.toString();
     } catch (e) {
-      _error = 'Error al confirmar pago del pedido: $e';
+      _error = 'Error al confirmar pago del pedido: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Si el pago del pedido está calzado con un abono de la cartola.
+  Future<bool> orderPaymentIsInBank(OnlineOrder order) async {
+    final invoiceId = order.salesInvoiceId;
+    if (invoiceId == null) return false;
+    final last = await _supabase.rpc(
+      'sales_payment_to_undo_v1',
+      params: {'p_invoice_id': invoiceId},
+    );
+    return last is Map && last['bank'] == true;
+  }
+
+  /// La transferencia se confirmó y no llegó: el pedido vuelve a esperar su pago,
+  /// sin devolución (20261231321000). Si la base no deja, su motivo llega tal cual.
+  Future<OnlineTransferNotArrived> markTransferNotArrived(
+    OnlineOrder order,
+  ) async {
+    try {
+      final result = OnlineTransferNotArrived.fromJson(await _supabase.rpc(
+        'online_transfer_not_arrived_v1',
+        params: {
+          'p_order_id': order.id,
+          'p_expected_version': order.version,
+          'p_operation_key': const Uuid().v4(),
+        },
+      ));
+      await loadOrders();
+      return result;
+    } on PostgrestException catch (error) {
+      debugPrint('[Website] transfer not undone: $error');
+      // Pudo cambiar mientras se miraba: se lee de nuevo.
+      await loadOrders();
       rethrow;
     }
   }
@@ -3362,7 +3398,7 @@ class WebsiteService extends ChangeNotifier {
       await loadOrders();
       return response as String?;
     } catch (e) {
-      _error = 'Error al procesar pedido: $e';
+      _error = 'Error al procesar pedido: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3390,7 +3426,8 @@ class WebsiteService extends ChangeNotifier {
       await loadOrders();
       return result;
     } catch (e) {
-      _error = 'Error al reintentar el procesamiento de Mercado Pago: $e';
+      _error =
+          'Error al reintentar el procesamiento de Mercado Pago: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3616,7 +3653,7 @@ class WebsiteService extends ChangeNotifier {
 
       _safeNotifyListeners();
     } catch (e) {
-      _error = 'Error al actualizar visibilidad del producto: $e';
+      _error = 'Error al actualizar visibilidad del producto: ${errorWords(e)}';
       debugPrint(_error);
       _safeNotifyListeners();
       rethrow;
@@ -3661,7 +3698,8 @@ class WebsiteService extends ChangeNotifier {
       }
       _safeNotifyListeners();
     } catch (error) {
-      _error = 'Error al actualizar publicación web de productos: $error';
+      _error =
+          'Error al actualizar publicación web de productos: ${errorWords(error)}';
       _safeNotifyListeners();
       rethrow;
     }
@@ -3688,7 +3726,7 @@ class WebsiteService extends ChangeNotifier {
       );
       _safeNotifyListeners();
     } catch (error) {
-      _error = 'Error al actualizar categorías públicas: $error';
+      _error = 'Error al actualizar categorías públicas: ${errorWords(error)}';
       _safeNotifyListeners();
       rethrow;
     }
@@ -3788,7 +3826,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadPagesForTenant(tenantId);
     } catch (e) {
-      _error = 'Error al cargar páginas: $e';
+      _error = 'Error al cargar páginas: ${errorWords(e)}';
       debugPrint(_error);
     }
   }
@@ -3805,7 +3843,7 @@ class WebsiteService extends ChangeNotifier {
       await _loadPagesForTenantWithinScope(lease);
     } catch (e) {
       if (!_ownsTenantScope(lease)) return;
-      _error = 'Error al cargar páginas: $e';
+      _error = 'Error al cargar páginas: ${errorWords(e)}';
       if (_authoritativePagesTenantId == lease.tenantId ||
           _authoritativePagesTenantId == null) {
         _hasAuthoritativePagePublication = false;
@@ -4018,7 +4056,7 @@ class WebsiteService extends ChangeNotifier {
       if (e is! WebsiteEditorWriteSupersededException &&
           lease != null &&
           _ownsTenantScope(lease)) {
-        _error = 'Error al crear página: $e';
+        _error = 'Error al crear página: ${errorWords(e)}';
         debugPrint(_error);
       }
       rethrow;
@@ -4065,7 +4103,7 @@ class WebsiteService extends ChangeNotifier {
       if (e is! WebsiteEditorWriteSupersededException &&
           lease != null &&
           _ownsTenantScope(lease)) {
-        _error = 'Error al actualizar página: $e';
+        _error = 'Error al actualizar página: ${errorWords(e)}';
         debugPrint(_error);
       }
       rethrow;
@@ -4086,7 +4124,7 @@ class WebsiteService extends ChangeNotifier {
       WebsiteService.clearPageCache();
       _safeNotifyListeners();
     } catch (e) {
-      _error = 'Error al eliminar página: $e';
+      _error = 'Error al eliminar página: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4108,7 +4146,7 @@ class WebsiteService extends ChangeNotifier {
       WebsiteService.clearPageCache();
       await loadPages();
     } catch (e) {
-      _error = 'Error al publicar página: $e';
+      _error = 'Error al publicar página: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4130,7 +4168,7 @@ class WebsiteService extends ChangeNotifier {
       WebsiteService.clearPageCache();
       await loadPages();
     } catch (e) {
-      _error = 'Error al establecer página de inicio: $e';
+      _error = 'Error al establecer página de inicio: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4158,7 +4196,7 @@ class WebsiteService extends ChangeNotifier {
       final data = List<Map<String, dynamic>>.from(response as List);
       return _normalizeBlocksList(data);
     } catch (e) {
-      _error = 'Error al cargar bloques de página: $e';
+      _error = 'Error al cargar bloques de página: ${errorWords(e)}';
       debugPrint(_error);
       return [];
     }
@@ -4376,7 +4414,7 @@ class WebsiteService extends ChangeNotifier {
 
       await loadNavigationForTenant(tenantId, notify: true);
     } catch (e) {
-      _error = 'Error al cargar navegación: $e';
+      _error = 'Error al cargar navegación: ${errorWords(e)}';
       debugPrint(_error);
     }
   }
@@ -4432,7 +4470,7 @@ class WebsiteService extends ChangeNotifier {
       }
     } catch (e) {
       if (!_ownsTenantScope(lease)) return;
-      _error = 'Error al cargar navegación: $e';
+      _error = 'Error al cargar navegación: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     } finally {
@@ -4642,7 +4680,7 @@ class WebsiteService extends ChangeNotifier {
 
       return newNav;
     } catch (e) {
-      _error = 'Error al crear navegación: $e';
+      _error = 'Error al crear navegación: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4751,7 +4789,7 @@ class WebsiteService extends ChangeNotifier {
 
       return updatedNav;
     } catch (e) {
-      _error = 'Error al actualizar navegación: $e';
+      _error = 'Error al actualizar navegación: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4877,7 +4915,7 @@ class WebsiteService extends ChangeNotifier {
       await reorderNavigationIds(orderedIds);
       await loadNavigation();
     } catch (e) {
-      _error = 'Error al reordenar navegación: $e';
+      _error = 'Error al reordenar navegación: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }
@@ -4964,7 +5002,7 @@ class WebsiteService extends ChangeNotifier {
       _buildNavigationHierarchy();
       _safeNotifyListeners();
     } catch (e) {
-      _error = 'Error al reordenar navegación: $e';
+      _error = 'Error al reordenar navegación: ${errorWords(e)}';
       debugPrint(_error);
       rethrow;
     }

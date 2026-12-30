@@ -58,7 +58,7 @@ abstract class ShopComputerGateway {
       {required String id, required String claim});
   Future<({ClockMark mark, ShopComputer computer})> mark(
       ShopComputerKey computer, String employeeId,
-      {required bool leaving});
+      {required bool leaving, DateTime? leftAt});
   Future<ShopComputer> close(ShopComputerKey computer);
   Future<ShopComputer> out(ShopComputerKey computer, String userId);
 }
@@ -160,11 +160,12 @@ class SupabaseShopComputerGateway implements ShopComputerGateway {
   @override
   Future<({ClockMark mark, ShopComputer computer})> mark(
       ShopComputerKey computer, String employeeId,
-      {required bool leaving}) async {
+      {required bool leaving, DateTime? leftAt}) async {
     final answer = await _call('shop_clock_v1', {
       ..._as(computer),
       'p_employee': employeeId,
       'p_way': leaving ? 'out' : 'in',
+      if (leftAt != null) 'p_left_at': leftAt.toUtc().toIso8601String(),
     });
     return (
       mark: ClockMark.fromJson(answer),

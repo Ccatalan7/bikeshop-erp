@@ -56,20 +56,21 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.textContaining('retirará del inventario las unidades aceptadas'),
+      find.textContaining(
+          'salen del inventario las unidades que había ingresado'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('primero debes anular esas operaciones dependientes'),
+      find.textContaining('primero se anulan ésos'),
       findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Crear reversa'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular'));
     await tester.pumpAndSettle();
 
     expect(voidedReceiptId, 'receipt-1');
     expect(voidReason, 'Recepción duplicada de prueba');
     expect(
-      find.text('Recepción REC-00001 anulada con trazabilidad completa.'),
+      find.text('Recepción REC-00001 anulada.'),
       findsOneWidget,
     );
   });
