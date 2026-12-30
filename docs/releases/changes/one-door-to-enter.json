@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "id": "one-door-to-enter",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "La entrada al ERP tiene un solo diseño",
+  "summary": "Entrar, recuperar la contraseña, cambiarla, entrar como trabajador y abrir una invitación eran cinco pantallas antiguas, cada una con su aspecto.",
+  "items": [
+    "Las cinco llevan la marca del taller, y lo que falla se lee sobre los campos.",
+    "Sin internet, recuperar la contraseña ya no dice que el enlace se envió.",
+    "El nombre de cada rol es el mismo en todas las pantallas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/auth/pages/accept_invitation_page.dart",
+      "sha256": "1ed49658771c5b67b28e473ccfe27cba81eaafb003520ae7f80eaca6c8c91c0e"
+    },
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "9763d504bfd6a19fa1919a3955e1608bcc7c68de27ac3fd588607e3ed400e83e"
+    },
+    {
+      "path": "lib/modules/settings/pages/user_management_page.dart",
+      "sha256": "e913d8ec50377c34f6b951be75483cf61285b450fdd8287f672fa5ede8f7ff2e"
+    },
+    {
+      "path": "lib/modules/worker_portal/pages/worker_login_page.dart",
+      "sha256": "ac717db0ddb4801fce03e50ad65529ae2de20bf65bbd1b7f55696adf6dda6720"
+    },
+    {
+      "path": "lib/modules/worker_portal/pages/worker_password_reset_page.dart",
+      "sha256": "badca27d9635988a80d769ce6ef31b95f3811ba851a2c62c34bab822b42c7e91"
+    },
+    {
+      "path": "lib/shared/access/erp_permissions.dart",
+      "sha256": "049ad3e16b8af16ee0dced4be9d31e2d6f05be36f221200f7be49653c1bd421e"
+    },
+    {
+      "path": "lib/shared/models/job_role.dart",
+      "sha256": "8d9066c6f073e50755a1513c8f74d605fec69fe727e6665257c8c0bcc4b9fcd9"
+    },
+    {
+      "path": "lib/shared/pages/my_profile_page.dart",
+      "sha256": "7edfd17b16469353d6cdf354bb8034dc864da5c64d5c0c0edc019561b5d2018c"
+    },
+    {
+      "path": "lib/shared/screens/login_screen.dart",
+      "sha256": "6618c72297359c6ffffbac62a343e36b4600c0f393938fe1e9b3b36e1faa20df"
+    },
+    {
+      "path": "lib/shared/screens/reset_password_screen.dart",
+      "sha256": "972954f69c858537345aab616f42bffb5e2b2838c4fe996b03cfb8b51da86e21"
+    },
+    {
+      "path": "lib/shared/screens/sign_in_frame.dart",
+      "sha256": "523f601f33c5e9ee460c79e826ecae9db7c042fe0ee57f7b130874b60e15614d"
+    },
+    {
+      "path": "lib/shared/utils/error_words.dart",
+      "sha256": "0983e07186171bd78140a92b059d56f23d9e9c8f9f8bc210c1eb117bad6ea3ad"
+    },
+    {
+      "path": "lib/shared/widgets/forgot_password_dialog.dart",
+      "sha256": "9a8780ec86d0ea2dd8a98229b081cc7c4cb9270fd7d30355bba04c69e5bb160e"
+    },
+    {
+      "path": "scripts/e2e/android_ui.py",
+      "sha256": "41db00472a161d43e2eac08a45268b0ba9506a5c5868d9404271bb904d3cab37"
+    },
+    {
+      "path": "scripts/erp_web/check_it_starts.py",
+      "sha256": "b040f45d72d129b66477b6f2af64e70e6454e5ae0a4002114fcb1f4865261aa6"
+    }
+  ]
+}

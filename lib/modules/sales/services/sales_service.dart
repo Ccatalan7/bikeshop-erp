@@ -16,6 +16,7 @@ import '../../../shared/models/tax_treatment.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
 import '../../accounting/services/accounting_service.dart';
 import '../models/job_invoice_difference.dart';
+import '../models/payment_already_noted.dart';
 import '../models/sales_models.dart';
 import '../../../shared/services/network/transport_failure.dart';
 
@@ -935,7 +936,9 @@ class SalesService extends ChangeNotifier {
   ///
   /// Throws [JobInvoiceDifference] when a confirmed invoice and its workshop job
   /// add up to different totals; the same call then takes the [total] the person
-  /// chose, with the [difference] they saw.
+  /// chose, with the [difference] they saw. Throws [PaymentAlreadyNoted] when the
+  /// bank's notice registered this transfer first; the invoice here is then
+  /// already up to date.
   Future<Payment> registerPaymentWithInvoiceTax(
     Payment payment,
     TaxTreatment taxTreatment, {
@@ -994,6 +997,17 @@ class SalesService extends ChangeNotifier {
     } catch (e) {
       final differs = JobInvoiceDifference.fromRefusal(e);
       if (differs != null) throw differs;
+      final noted = PaymentAlreadyNoted.fromRefusal(e);
+      if (noted != null) {
+        // Lo que falta es verlo aquí. Sin conexión, llega con el próximo aviso.
+        await fetchInvoice(payment.invoiceId, refresh: true)
+            .then<void>((_) {}, onError: (_) {});
+        unawaited(_refreshPaymentsQuietly());
+        invalidateInvoicesCache();
+        invalidatePaymentsCache();
+        notifyListeners();
+        throw noted;
+      }
       throw Exception('No se pudo registrar el pago: $e');
     }
   }

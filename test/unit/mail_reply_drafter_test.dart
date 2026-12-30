@@ -20,6 +20,7 @@ class _FakeProxy extends GeminiProxyService {
 
   @override
   Future<GeminiProxyGenerateResult> generateContent({
+    required AiTask task,
     required String model,
     required List<Map<String, dynamic>> contents,
     Map<String, dynamic>? systemInstruction,

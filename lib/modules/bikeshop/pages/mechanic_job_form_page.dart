@@ -17,6 +17,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/models/product_compatibility.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/gemini_proxy_service.dart' show AiTask;
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -13041,7 +13042,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       try {
         _aiAssistantService.initialize();
         draft = _sanitizeGeneratedNarrativeDraft(
-          await _aiAssistantService.generateOneShotText(prompt),
+          await _aiAssistantService.generateOneShotText(prompt,
+              task: AiTask.jobText),
         );
         if (draft.trim().isEmpty) {
           throw StateError('Empty narrative draft');

@@ -17,8 +17,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd } from "../_shared/claude_pricing.ts";
 import { claudeCallError, claudeStopReasonError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage } from "../_shared/claude_usage.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
@@ -43,10 +43,14 @@ import {
   gmailIgnored,
   type GmailMessage,
   gmailMessageToRecord,
+  gmailSenderProof,
   htmlToText,
   type MailAttachment,
   type MailRecord,
+  orderedHeaders,
   parseZohoRead,
+  type SenderProof,
+  senderProof,
   zohoAttachments,
   zohoFolderLabels,
   zohoHasAttachment,
@@ -74,8 +78,9 @@ const BACKFILL_DAYS = 120;
  * explica el saldo de hoy igual que la de ayer. El dueño creía que tenía que
  * bajarlas y subirlas a mano, y estaban en el correo (2026-12-17).
  */
-const STATEMENTS_QUERY =
-  `subject:cartola has:attachment older_than:${BACKFILL_DAYS - 1}d -in:chats -in:drafts`;
+const STATEMENTS_QUERY = `subject:cartola has:attachment older_than:${
+  BACKFILL_DAYS - 1
+}d -in:chats -in:drafts`;
 /** Una corrida del despacho deja margen bajo el límite de 150 s de la función. */
 const RUN_BUDGET_MS = 110_000;
 const USER_SYNC_BUDGET_MS = 40_000;
@@ -184,6 +189,9 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
       const deadline = new Deadline(Date.now() + RUN_BUDGET_MS);
       result = await syncMailboxes(admin, null, deadline);
       // Sólo en el despacho del servidor, nunca a pedido de una sesión.
+      await proveNotices(admin, deadline).catch(() =>
+        console.warn("[mail-sync] sender proof unavailable")
+      );
       await transferReceipts(admin, deadline).catch(() =>
         console.warn("[mail-sync] transfer receipt worker unavailable")
       );
@@ -207,6 +215,53 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
   }
   await work;
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// Los avisos de transferencia guardados antes de que se copiara quién comprobó
+// al remitente (20261231390000): se les lee la cabecera una vez. Al terminar la
+// corrida, la base decide con eso si el aviso anota el pago.
+async function proveNotices(admin: Admin, deadline: Deadline) {
+  const { data, error } = await admin.rpc("mail_notices_without_proof_v1", { p_limit: 20 });
+  if (error) throw error;
+  const pending = (data ?? []) as {
+    message_id: string;
+    mailbox_id: string;
+    provider_message_id: string;
+    provider_folder_id: string | null;
+  }[];
+  for (const boxId of new Set(pending.map((notice) => notice.mailbox_id))) {
+    const { data: box, error: missing } = await admin.from("mail_mailboxes")
+      .select(
+        "id, tenant_id, provider, address, is_active, sync_state, last_synced_at, backfilled_at",
+      )
+      .eq("id", boxId).single();
+    if (missing) throw missing;
+    const account = await loadAccountFor(admin, box as Mailbox);
+    if (!account) continue;
+    const token = await accessTokenFor(admin, account);
+    for (const notice of pending.filter((each) => each.mailbox_id === boxId)) {
+      if (deadline.passed(20_000)) return;
+      let proof: SenderProof = { by: null };
+      if (box.provider === "gmail") {
+        const message = await gmailMessage(token, notice.provider_message_id);
+        if (message) proof = gmailSenderProof(message);
+      } else {
+        const header = await zohoOptional(
+          token,
+          `${zohoBase(account)}/folders/${encodeURIComponent(notice.provider_folder_id ?? "")}` +
+            `/messages/${encodeURIComponent(notice.provider_message_id)}/header`,
+        );
+        const raw = (header?.data as Json | undefined)?.headerContent;
+        if (typeof raw === "string") proof = senderProof(orderedHeaders(raw), "zoho");
+      }
+      const saved = await admin.rpc("mail_sender_proof_v1", {
+        p_message_id: notice.message_id,
+        p_proof: proof,
+      });
+      if (saved.error) throw saved.error;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -246,18 +301,13 @@ async function transferReceipts(admin: Admin, deadline: Deadline) {
         }
       },
       usage: async (tokens) => {
-        const { error } = await admin.from("ai_usage_events").insert({
-          tenant_id: work.tenant_id,
-          source: "erp_tasks",
+        await recordClaudeUsage(admin, {
+          task: "mail_receipt_read",
+          tenantId: work.tenant_id,
+          askedBy: null,
           model,
-          input_tokens: tokens.inputTokens,
-          output_tokens: tokens.outputTokens,
-          cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-          cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-          cache_read_tokens: tokens.cacheReadTokens,
-          cost_microusd: claudeCostMicrousd(model, tokens),
+          tokens,
         });
-        if (error) console.warn("[mail-sync] receipt usage missing");
       },
     }).catch(() => ({}));
     const finished = await admin.rpc("finish_online_transfer_receipt_v1", {

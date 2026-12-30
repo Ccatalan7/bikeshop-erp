@@ -15,8 +15,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage, sessionPerson } from "../_shared/claude_usage.ts";
 
 type Json = Record<string, unknown>;
 
@@ -51,22 +51,6 @@ function tooMany(person: string): boolean {
   if (reads.size > 200) reads.clear();
   reads.set(person, { until: Date.now() + 10 * 60_000, count: 1 });
   return false;
-}
-
-async function recordUsage(shop: string, model: string, usage: unknown) {
-  const tokens = claudeTokenUsage(usage);
-  const { error } = await service.from("ai_usage_events").insert({
-    tenant_id: shop,
-    source: "erp_tasks",
-    model,
-    input_tokens: tokens.inputTokens,
-    output_tokens: tokens.outputTokens,
-    cache_write_1h_tokens: 0,
-    cache_write_5m_tokens: 0,
-    cache_read_tokens: 0,
-    cost_microusd: claudeCostMicrousd(model, tokens) ?? 0,
-  });
-  if (error) console.warn("[TRANSFER-RECEIPT-READ] The usage was not recorded");
 }
 
 Deno.serve(async (request) => {
@@ -112,7 +96,13 @@ Deno.serve(async (request) => {
         typeof anthropic.messages.create
       >[0],
     ) as unknown as Json;
-    background(recordUsage(open.shop, model, message.usage));
+    background(recordClaudeUsage(service, {
+      task: "transfer_receipt_read",
+      tenantId: open.shop,
+      askedBy: sessionPerson(authorization),
+      model,
+      usage: message.usage,
+    }));
     background(noteClaudeCall(serviceRpc, { route: "transfer_receipt", model }));
     const receipt = receiptReading(message, open.endings ?? []);
     // Si se leyó y cuánto se demoró. Nunca qué dice.

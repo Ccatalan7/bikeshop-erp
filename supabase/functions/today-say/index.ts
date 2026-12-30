@@ -9,6 +9,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import { loadClaudeModels, noteClaudeCall } from "../_shared/claude_models.ts";
+import { recordClaudeUsage, sessionPerson } from "../_shared/claude_usage.ts";
 import { chileToday } from "../_shared/global_search_interpret.ts";
 import {
   linkFromSearch,
@@ -121,18 +122,13 @@ serve(async (request) => {
       // El taller ya está comprobado: `global_search_v1` contestó por él.
       spent: (usage, microusd) =>
         service && later(
-          service.from("ai_usage_events").insert({
-            tenant_id: parsed.tenantId,
-            source: "erp_tasks",
+          recordClaudeUsage(service, {
+            task: "today_say",
+            tenantId: parsed.tenantId,
+            askedBy: sessionPerson(authorization),
             model,
-            input_tokens: usage.inputTokens,
-            output_tokens: usage.outputTokens,
-            cache_write_1h_tokens: usage.cacheWrite1hTokens,
-            cache_write_5m_tokens: usage.cacheWrite5mTokens,
-            cache_read_tokens: usage.cacheReadTokens,
-            cost_microusd: microusd,
-          }).then(({ error }) => {
-            if (error) console.warn("[TODAY-SAY] The usage was not recorded");
+            tokens: usage,
+            microusd,
           }),
         ),
     },

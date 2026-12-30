@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "a-bank-notice-notes-the-payment",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "d55dd13dcdbce607b78eb50aadd1825da1c272ea0ab5a5985409030705ebb5ec"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "3ba9ea98b7ef586ed3dc23268d14310bbf2fbd0e5215fdbddce608e6cd63e993"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_plan.dart",
+      "sha256": "3a96fc5014f90d3186e9d8c7209f06ee8a65f6492b3746fc3973112201609335"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_bank.dart",
+      "sha256": "9617e2184dc33975a8823f3254189118c03e5ff56be577d6057ba37d8acf23d4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "2caed2f22c4c2351ecb9c6e880b7aa2cf4356feecc5805ef8ea896435fe68aed"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_claim_window.dart",
+      "sha256": "984a8d1509272567db84922242249aee9515f4d8e8cda824df273822d901851d"
+    },
+    {
+      "path": "lib/modules/sales/models/payment_already_noted.dart",
+      "sha256": "4b22ffe366e21bfa44a9b54a8806be3abf8aad5c6d558f3c98ccaadaec916bf4"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "b1b438003f2258415d2174c3b70a65bb70c905630477aa03b0b0f1ae89e8f217"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_form.dart",
+      "sha256": "7b7dd80e4224cba4161919fd2c494a224158aeaf06674e56c7d44aea94410260"
+    },
+    {
+      "path": "scripts/db/bank_notice_exam.sql",
+      "sha256": "b51a82a3a07bcbeb656ec245c9156dc7c9d723d035f7181c931d5201f386395f"
+    }
+  ]
+}

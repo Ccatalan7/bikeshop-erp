@@ -553,7 +553,7 @@ def login(email: str, password: str) -> None:
     type_into(re.compile(r"Correo"), email)
     type_into(re.compile(r"Contraseña"), password, secret=True)
     hide_keyboard()
-    press("Iniciar Sesión")
+    press("Entrar", cls="Button")
     wait_gone(re.compile(r"Correo"), timeout=120, what="el login")
     on_login = False
     evidence.append("login=ok")

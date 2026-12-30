@@ -115,10 +115,11 @@ insert into public.products (id, tenant_id, name, sku, category_id, inventory_qt
   ('5e7e0000-0000-4000-8000-000000000106', '5e7e0000-0000-4000-8000-000000000001', 'EJE TRASERO PERFORADO 3/8X145MM', 'D1', '5e7e0000-0000-4000-8000-000000000013', 40, 40, 3000, 900, true, false, null),
   ('5e7e0000-0000-4000-8000-000000000107', '5e7e0000-0000-4000-8000-000000000001', 'Cambio de piola + regulación', 'S1', '5e7e0000-0000-4000-8000-000000000014', 0, 0, 6000, 0, true, true, null),
   ('5e7e0000-0000-4000-8000-000000000108', '5e7e0000-0000-4000-8000-000000000001', 'Cámara 20 X 1.50/2.20 V/AUTO', 'B2', '5e7e0000-0000-4000-8000-000000000011', 0, 0, 5000, 1500, true, false, null);
--- Doce meses: 4 cámaras 29 al mes, repartidas entre la buena, la otra marca y
+-- Doce meses, uno por mes del calendario (cada 30,4 días, el 30 de diciembre
+-- caían en nueve): 4 cámaras 29 al mes, repartidas entre la buena, la otra marca y
 -- la que se unió; 3 de 26; un cambio de piola al mes; un eje cada cuatro.
 insert into public.sales_invoices (tenant_id, invoice_number, status, date, items)
-select '5e7e0000-0000-4000-8000-000000000001', 'V-' || m, 'paid', now() - m * interval '30.4 days',
+select '5e7e0000-0000-4000-8000-000000000001', 'V-' || m, 'paid', now() - m * interval '1 month',
        jsonb_build_array(
          jsonb_build_object('product_id', '5e7e0000-0000-4000-8000-000000000101', 'quantity', 2),
          jsonb_build_object('product_id', '5e7e0000-0000-4000-8000-000000000102', 'quantity', 1),

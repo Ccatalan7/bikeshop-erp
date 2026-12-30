@@ -39,7 +39,7 @@ BROWSERS = (
     'microsoft-edge',
 )
 # El botón de lib/shared/screens/login_screen.dart.
-WANTED = 'Iniciar Sesión'
+WANTED = 'Entrar'
 # Una página buena toma tres segundos; el plazo crece en un equipo muy ocupado.
 SECONDS = float(os.environ.get('CHROME_SECONDS', 120))
 

@@ -9763,6 +9763,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           backgroundColor:
               refreshPending ? Colors.orange.shade800 : Colors.green.shade700,
           duration: Duration(seconds: refreshPending ? 9 : 4),
+          persist: false,
           action: refreshPending
               ? SnackBarAction(
                   label: 'ACTUALIZAR',
@@ -9786,6 +9787,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             ),
             backgroundColor: Colors.orange.shade900,
             duration: const Duration(seconds: 10),
+            persist: false,
             action: SnackBarAction(
               label: 'REINTENTAR',
               textColor: Colors.white,
@@ -9810,6 +9812,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             ),
             backgroundColor: Colors.orange.shade900,
             duration: const Duration(seconds: 10),
+            persist: false,
             action: SnackBarAction(
               label: 'REINTENTAR',
               textColor: Colors.white,
@@ -9867,6 +9870,8 @@ class _PegasTablePageState extends State<PegasTablePage>
         SnackBar(
           content: const Text('Factura del trabajo creada correctamente'),
           backgroundColor: Colors.green.shade700,
+          duration: const Duration(seconds: 8),
+          persist: false,
           action: SnackBarAction(
             label: 'Abrir factura',
             textColor: Colors.white,
@@ -10749,6 +10754,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           ),
           backgroundColor: Colors.orange.shade900,
           duration: const Duration(seconds: 10),
+          persist: false,
           action: SnackBarAction(
             label: 'REINTENTAR',
             textColor: Colors.white,
@@ -11390,6 +11396,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               ),
               backgroundColor: Colors.orange.shade900,
               duration: const Duration(seconds: 10),
+              persist: false,
               action: job.invoiceId == null
                   ? null
                   : SnackBarAction(
@@ -11500,6 +11507,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                 backgroundColor: outcome == WarrantyOutcome.notCovered
                     ? Colors.red.shade700
                     : Colors.green.shade700,
+                duration: const Duration(seconds: 8),
+                persist: false,
                 action: updated.invoiceId == null
                     ? null
                     : SnackBarAction(
@@ -11815,6 +11824,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           ),
           backgroundColor: Colors.orange.shade900,
           duration: const Duration(seconds: 10),
+          persist: false,
           action: SnackBarAction(
             label: 'REINTENTAR',
             textColor: Colors.white,
@@ -12249,6 +12259,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Teléfono copiado: $phone'),
+        duration: const Duration(seconds: 8),
+        persist: false,
         action: SnackBarAction(
           label: 'Abrir',
           onPressed: () {
@@ -12265,6 +12277,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Email copiado: $email'),
+        duration: const Duration(seconds: 8),
+        persist: false,
         action: SnackBarAction(
           label: 'Abrir',
           onPressed: () {
@@ -12659,6 +12673,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       SnackBar(
         content: Text(
             '${jobs.length} trabajos copiados al portapapeles (formato CSV)'),
+        duration: const Duration(seconds: 8),
+        persist: false,
         action: SnackBarAction(
           label: 'OK',
           onPressed: () {},

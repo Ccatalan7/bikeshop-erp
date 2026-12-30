@@ -1252,6 +1252,7 @@ AgentTodayLine _line(
     case AgentTodayKind.bankQuestion ||
           AgentTodayKind.bankClosed ||
           AgentTodayKind.bankCommission ||
+          AgentTodayKind.bankMissing ||
           AgentTodayKind.bankUnread:
       final data = item.bank;
       final period =

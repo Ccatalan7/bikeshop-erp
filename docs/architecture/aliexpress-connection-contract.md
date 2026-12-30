@@ -256,9 +256,9 @@ misma publicación. En AliExpress la misma pieza está en cien.
   `company_settings` lo cambia; `0` la deja sin buscar), y ninguna si quedan menos de US$5
   del mes, sea del tope de la Consola o del crédito. Lo que no cabe queda para otro día. Lo
   que un cliente pidió cotizar en la web se busca igual.
-- **El gasto dice de qué tarea fue** (`ai_usage_events.task`). Se agregó porque nadie podía
-  saber quién había hecho 18 llamadas en una hora. Las demás funciones todavía no lo
-  escriben: la que se toque, que lo agregue.
+- **El gasto dice de qué tarea fue** (`aliexpress_search`), y de ahí sale lo que lleva
+  gastado en el día. Todas las funciones lo dicen: `claude-en-la-operacion.md` «Cuánto gasta
+  y en qué».
 - **Quién decide.** Claude dice qué opciones son la misma pieza y cuántas trae cada
   paquete; el código comprueba la marca, la medida y la cuenta. Otra marca no es lo
   mismo, y lo que no se sabe queda como duda, con lo que falta saber

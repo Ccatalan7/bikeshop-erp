@@ -437,6 +437,7 @@ class OnlineOrderShipmentService
     required List<Map<String, dynamic>> parts,
   }) async {
     final result = await _gemini.generateContent(
+      task: AiTask.orderShipment,
       model: model,
       systemInstruction: {
         'parts': [

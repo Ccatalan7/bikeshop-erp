@@ -6,6 +6,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../services/payroll_voucher_service.dart';
 import '../models/payroll_voucher.dart';
 import '../../../shared/utils/error_words.dart';
+import 'payroll_format.dart' show payrollIsoWeekNumber;
 
 enum PayrollPeriodMode { week, month }
 
@@ -137,16 +138,11 @@ class _PayrollVoucherDialogState extends State<PayrollVoucherDialog> {
     final dateFormat = DateFormat('dd MMM', 'es');
     final monthFormat = DateFormat('MMMM yyyy', 'es');
     if (_periodMode == PayrollPeriodMode.week) {
-      final weekNum = _getISOWeekNumber(_dateRange!.start);
+      final weekNum = payrollIsoWeekNumber(_dateRange!.start);
       return 'Semana $weekNum: ${dateFormat.format(_dateRange!.start)} - ${dateFormat.format(_dateRange!.end)}';
     } else {
       return monthFormat.format(_dateRange!.start).toUpperCase();
     }
-  }
-
-  int _getISOWeekNumber(DateTime date) {
-    final dayOfYear = int.parse(DateFormat('D').format(date));
-    return ((dayOfYear - date.weekday + 10) / 7).floor();
   }
 
   String _formatHoursHHMM(double decimalHours) {

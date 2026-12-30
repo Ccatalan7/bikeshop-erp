@@ -3,6 +3,48 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Qué parte de la app le pregunta a Claude. Queda anotada junto al costo de cada
+/// llamada, y así se sabe quién gasta (`just db-claude`). Los mismos códigos están en
+/// `supabase/functions/gemini-proxy/usage_ledger.ts`.
+enum AiTask {
+  /// Una publicación de AliExpress abierta en el navegador del ERP.
+  aliexpressListing('aliexpress_listing'),
+
+  /// El asistente antiguo, sin el servidor de hoy.
+  appAssistant('app_assistant'),
+
+  /// Los movimientos de una cartola.
+  bankStatement('bank_statement'),
+
+  /// El relato del diagnóstico de un trabajo.
+  jobText('job_text'),
+
+  /// La respuesta que se propone a un correo.
+  mailReply('mail_reply'),
+
+  /// El comprobante de un despacho.
+  orderShipment('order_shipment'),
+
+  /// Si un producto ya está en el catálogo.
+  productMatch('product_match'),
+
+  /// El nombre de un producto, de su foto.
+  productName('product_name'),
+
+  /// Qué muestra la foto de un producto.
+  productPhoto('product_photo'),
+
+  /// La descripción de un producto para la tienda.
+  productText('product_text'),
+
+  /// Las especificaciones que trae el catálogo de un proveedor.
+  supplierSpecs('supplier_specs');
+
+  const AiTask(this.code);
+
+  final String code;
+}
+
 class GeminiProxyFunctionCall {
   const GeminiProxyFunctionCall({
     required this.name,
@@ -152,6 +194,7 @@ class GeminiProxyService {
   static const int _maxAttempts = 3;
 
   Future<GeminiProxyGenerateResult> generateContent({
+    required AiTask task,
     required String model,
     required List<Map<String, dynamic>> contents,
     Map<String, dynamic>? systemInstruction,
@@ -159,6 +202,7 @@ class GeminiProxyService {
     Map<String, dynamic>? generationConfig,
   }) async {
     final data = await _invoke('generate-content', {
+      'task': task.code,
       'model': model,
       'contents': contents,
       if (systemInstruction != null) 'systemInstruction': systemInstruction,
@@ -183,10 +227,12 @@ class GeminiProxyService {
   }
 
   Future<String> generateText({
+    required AiTask task,
     required String prompt,
     required String model,
   }) async {
     final result = await generateContent(
+      task: task,
       model: model,
       contents: [
         {

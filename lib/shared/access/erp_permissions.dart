@@ -46,6 +46,20 @@ enum ErpPermission {
       permissions[key] == true || comesWith(role, permissions);
 }
 
+/// Cómo se dice un rol, en todas las pantallas. Estaba copiado en cuatro, y a
+/// quien en «Usuarios y roles» era gerente, Configuración le decía encargado.
+String erpRoleLabel(String? role) => switch (role) {
+      'owner' => 'Propietario',
+      'admin' => 'Administrador',
+      'manager' => 'Gerente',
+      'cashier' => 'Cajero',
+      'mechanic' => 'Mecánico',
+      'accountant' => 'Contador',
+      'employee' => 'Colaborador',
+      null || '' => 'Sin rol',
+      _ => role,
+    };
+
 /// Con qué parte una cuenta de este rol.
 Map<String, bool> erpPermissionsForRole(String role) {
   final granted = switch (role) {

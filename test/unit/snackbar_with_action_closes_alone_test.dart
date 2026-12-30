@@ -8,9 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Un aviso que de verdad deba quedarse lo dice con `persist: true`.
 void main() {
-  /// Las que faltan están en un archivo de otro trabajo: sólo pueden bajar.
-  const pending = {'lib/modules/bikeshop/pages/pegas_table_page.dart': 11};
-
   test('un aviso con acción dice si se cierra solo', () {
     final silent = <String, int>{};
     for (final file in Directory('lib').listSync(recursive: true)) {
@@ -31,9 +28,6 @@ void main() {
           silent.update(file.path, (many) => many + 1, ifAbsent: () => 1);
         }
       }
-    }
-    for (final MapEntry(key: path, value: many) in pending.entries) {
-      expect(silent.remove(path) ?? 0, lessThanOrEqualTo(many), reason: path);
     }
     expect(silent, isEmpty);
   });

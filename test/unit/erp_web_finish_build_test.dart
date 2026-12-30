@@ -230,12 +230,12 @@ void main() {
 
     test('parte sólo si se ve la entrada', () async {
       final result =
-          await open(blank: opens, entry: reads(['', 'Iniciar Sesión']));
+          await open(blank: opens, entry: reads(['', 'Entrar']));
       expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect(result.stdout, contains('parte, y se ve «Iniciar Sesión»'));
+      expect(result.stdout, contains('parte, y se ve «Entrar»'));
       expect(
         File('lib/shared/screens/login_screen.dart').readAsStringSync(),
-        contains("'Iniciar Sesión'"),
+        contains("'Entrar'"),
         reason: 'es lo que busca $check',
       );
     });
@@ -267,7 +267,7 @@ void main() {
       final asked = File('${build.path}/pedido');
       final result = await open(
         blank: 'echo "\$*" > "${asked.path}"; $opens',
-        entry: reads(['Iniciar Sesión']),
+        entry: reads(['Entrar']),
       );
       expect(result.exitCode, 0, reason: '${result.stderr}');
       expect(
@@ -285,7 +285,7 @@ void main() {
         () async {
       for (final broken in ['exit 1', 'sleep 30']) {
         final result =
-            await open(blank: broken, entry: reads(['Iniciar Sesión']));
+            await open(blank: broken, entry: reads(['Entrar']));
         expect(result.exitCode, 0, reason: broken);
         expect(result.stdout, contains('::warning'), reason: broken);
       }

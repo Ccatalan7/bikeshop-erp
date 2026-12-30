@@ -145,6 +145,7 @@ class BankReconciliationCatalogCodec {
       },
       instrument: instrument(json['instrument']),
       occurredAt: DateTime.tryParse(json['occurred_at']?.toString() ?? ''),
+      notedAt: DateTime.tryParse(json['noted_at']?.toString() ?? ''),
       counterpartyKind: _counterpartyKind(json['counterparty_kind']),
       counterpartyId: _text(json['counterparty_id']),
       counterpartyNames: _strings(json['counterparty_names']),
@@ -158,6 +159,30 @@ class BankReconciliationCatalogCodec {
               beneficiary: _text(item['beneficiary']),
             ),
       ],
+    );
+  }
+
+  /// Null when it says no amount, no payer or no day: then it rules nothing
+  /// out.
+  BankTransferNotice? notice(Map<String, dynamic> json) {
+    final id = _text(json['id']);
+    final amount = _int(json['amount']);
+    final receivedAt = DateTime.tryParse(json['received_at']?.toString() ?? '');
+    final bankDay = _date(json['bank_day']);
+    final payer = _text(json['payer']);
+    if (id == null ||
+        amount == null ||
+        receivedAt == null ||
+        bankDay == null ||
+        payer == null) {
+      return null;
+    }
+    return BankTransferNotice(
+      id: id,
+      amountClp: amount,
+      receivedAt: receivedAt,
+      bankDay: bankDay,
+      payer: payer,
     );
   }
 

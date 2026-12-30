@@ -367,7 +367,7 @@ los textos y las fechas.
   la pantalla ya dibujada debajo, en cada apertura, desde diciembre de 2025. Salió de
   comparar el primer cuadro con el momento en que se ve.
 - **Qué mira `check_it_starts.py`,** en la compuerta y otra vez antes de publicar. Espera
-  hasta leer «Iniciar Sesión»: mirar sólo que Flutter partió daba por buena una caída antes
+  hasta leer «Entrar»: mirar sólo que Flutter partió daba por buena una caída antes
   de dibujar, y otra sin el pedazo de la entrada, y una foto a plazo fijo
   (`--virtual-time-budget`) a veces salía antes que la pantalla. Si ningún navegador del
   equipo abre ni una página en blanco, avisa y deja pasar.

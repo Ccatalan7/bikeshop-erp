@@ -16,6 +16,7 @@ import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/services/gemini_proxy_service.dart' show AiTask;
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/inventory_service.dart' as shared_inventory;
 import '../../../shared/services/tenant_service.dart';
@@ -8174,6 +8175,7 @@ Responde ÚNICAMENTE con el texto final de la descripción, nada más.
 
       final generated = await AIAssistantService().generateOneShotText(
         prompt,
+        task: AiTask.productText,
         modelName: 'gemini-2.5-flash',
       );
       final description = generated

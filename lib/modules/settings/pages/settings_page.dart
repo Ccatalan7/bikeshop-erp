@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/access/erp_access.dart';
+import '../../../shared/access/erp_permissions.dart';
 import '../../../shared/models/current_user_profile.dart';
 import '../../../shared/navigation/settings_destinations.dart';
 import '../../../shared/services/current_user_profile_navigation.dart';
@@ -167,7 +168,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final loaded = overview != null;
 
     final email = profile?.email ?? '';
-    final role = _roleLabel(profile?.role);
+    final role = erpRoleLabel(profile?.role);
     final tenant = profile?.tenantName.trim() ?? '';
     final subdomain = profile?.tenantSubdomain?.trim() ?? '';
     final tenantId = profile?.tenantId ?? '';
@@ -581,31 +582,18 @@ class _CopyChip extends StatelessWidget {
   }
 }
 
-String _roleLabel(String? role) => switch (role) {
-      'owner' => 'Propietario',
-      'admin' => 'Administrador',
-      'manager' => 'Encargado',
-      'employee' => 'Colaborador',
-      'mechanic' => 'Mecánico',
-      null || '' => 'Sin rol',
-      _ => role,
-    };
-
-String _rolePlural(String role) => switch (role) {
-      'owner' => 'propietarios',
-      'admin' => 'administradores',
-      'manager' => 'encargados',
-      'employee' => 'colaboradores',
-      'mechanic' => 'mecánicos',
-      _ => role,
-    };
+/// «gerentes», «contadores».
+String _rolePlural(String role) {
+  final one = erpRoleLabel(role).toLowerCase();
+  return RegExp(r'[aeiou]$').hasMatch(one) ? '${one}s' : '${one}es';
+}
 
 String _usersCaption(SettingsUsersOverview users) {
   if (users.active == 0) return 'nadie activo';
   if (users.roles.length == 1) {
     final role = users.roles.single;
     return users.active == 1
-        ? _roleLabel(role).toLowerCase()
+        ? erpRoleLabel(role).toLowerCase()
         : 'todos ${_rolePlural(role)}';
   }
   return '${users.roles.length} roles distintos';

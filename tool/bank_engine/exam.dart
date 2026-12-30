@@ -9,6 +9,7 @@
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json replay
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json hidden
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json forget
+//   dart run tool/bank_engine/exam.dart <private folder>/facts.json notices
 //
 // replay: every day, with only what was registered by then, what would it
 //   close, and is it what the person decided?
@@ -16,6 +17,8 @@
 //   engine closes with instead is a mistake.
 // forget: the replay after losing 20, 40 and 60 % of the operations at random,
 //   as when the shop has not written them down yet.
+// notices: is the sale a person chose ever ruled out by a bank notice? And how
+//   many of the others with its amount are? The first has to be zero.
 //
 // A criterion that passes the first one can fail the other two: the first
 // version did (2026-12-20). What matters is `different`, not `open`, and each
@@ -30,6 +33,7 @@ import 'package:vinabike_erp/modules/accounting/bank_reconciliation/models/bank_
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_autopilot.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_statement_repeats.dart';
+import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_transfer_notices.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -137,7 +141,8 @@ class _Exam {
               payments.contains(json['source_reference']))) {
         continue;
       }
-      final candidate = codec.candidate(json);
+      final candidate =
+          codec.candidate({...json, 'noted_at': json['created_at']});
       if (candidate == null) continue;
       operations.add(_Operation(candidate, DateTime.parse(json['created_at']),
           _at(json['deleted_at'])));
@@ -185,6 +190,10 @@ class _Exam {
         DateTime.parse(rule['created_at']),
       ));
     }
+    notices.addAll((facts['notices'] as List? ?? const [])
+        .cast<_Json>()
+        .map(codec.notice)
+        .nonNulls);
     end = DateTime.parse(facts['read_at'] as String);
   }
 
@@ -202,6 +211,7 @@ class _Exam {
   final operations = <_Operation>[];
   final terminals = <BankTerminalMatchPolicy>[];
   final rules = <(BankReconciliationRule, DateTime)>[];
+  final notices = <BankTransferNotice>[];
   final List<_Json> clearing;
   late final DateTime end;
 
@@ -224,20 +234,32 @@ class _Exam {
         sourceLineEnd: json['source_line_end'],
       );
 
-  /// The operations of the dates the open rows can look at.
-  List<BankReconciliationCandidate> _known(DateTime at, List<_Row> open,
-      Set<String> taken, bool Function(_Operation) keeps) {
+  /// The operations of the dates the open rows can look at, with the notices
+  /// that had come by then.
+  List<BankReconciliationCandidate> _known(
+      DateTime at,
+      List<_Row> open,
+      Set<String> taken,
+      List<BankReconciledRow> settled,
+      bool Function(_Operation) keeps) {
     final days = [for (final row in open) row.movement.bookingDate!]..sort();
     final from = days.first.addDays(-45), to = days.last.addDays(10);
-    return [
-      for (final operation in operations)
-        if (operation.knownAt(at) &&
-            keeps(operation) &&
-            !taken.contains(_key(operation.candidate)) &&
-            operation.candidate.occurredOn.compareTo(from) >= 0 &&
-            operation.candidate.occurredOn.compareTo(to) <= 0)
-          operation.candidate
-    ];
+    return BankTransferNotices.tie(
+      [
+        for (final operation in operations)
+          if (operation.knownAt(at) &&
+              keeps(operation) &&
+              !taken.contains(_key(operation.candidate)) &&
+              operation.candidate.occurredOn.compareTo(from) >= 0 &&
+              operation.candidate.occurredOn.compareTo(to) <= 0)
+            operation.candidate
+      ],
+      notices: [
+        for (final notice in notices)
+          if (!notice.receivedAt.isAfter(at)) notice
+      ],
+      settled: settled,
+    );
   }
 
   BankReconciledRow _done(_Row row) => BankReconciledRow(
@@ -297,7 +319,7 @@ class _Exam {
       if (open.isEmpty) continue;
       final settled = [
         for (final row in rows)
-          if (row.decidedBy(at) || closed.containsKey(row.id)) row
+          if (row.decidedBy(at) || closed.containsKey(row.id)) _done(row)
       ];
       final cards = <String, List<BankClearingDay>>{};
       for (final day in clearing) {
@@ -355,13 +377,14 @@ class _Exam {
                 for (final row in rows)
                   if (row.decidedBy(at)) ...row.targets
               },
+              settled,
               kept),
           rules: [
             for (final (rule, created) in rules)
               if (!created.isAfter(at)) rule
           ],
           decisions: decisions,
-          reconciledRows: [for (final row in settled) _done(row)],
+          reconciledRows: settled,
         ),
       );
       for (final row in open) {
@@ -409,6 +432,7 @@ class _Exam {
             if (!other.arrived.isAfter(at) && !open.contains(other)) other
         ];
         cases++;
+        final settled = [for (final other in done) _done(other)];
         final decision = _engine.decide(
           movements: [for (final other in open) other.movement],
           terminals: terminals,
@@ -422,18 +446,73 @@ class _Exam {
                 at,
                 open,
                 {for (final other in done) ...other.targets, ...row.targets},
+                settled,
                 (_) => true),
             rules: [
               for (final (rule, created) in rules)
                 if (!created.isAfter(at)) rule
             ],
-            reconciledRows: [for (final other in done) _done(other)],
+            reconciledRows: settled,
           ),
         )[row.id]!;
         if (decision.closes) wrong.add((row: row, decision: decision, at: at));
       }
     }
     return (cases, wrong);
+  }
+
+  /// Each sale a person or the engine gave to a movement, looked at when the
+  /// two were known and nothing around them was decided.
+  ({int pairs, int noticed, List<_Row> wrong, int others, int ruledOut})
+      ruledOut() {
+    var pairs = 0, noticed = 0, others = 0, ruledOut = 0;
+    final wrong = <_Row>[];
+    for (final row in rows) {
+      if (row.targets.length != 1 || row.action != 'associate_existing') {
+        continue;
+      }
+      final own = operations
+          .where((o) => _key(o.candidate) == row.targets.single)
+          .firstOrNull;
+      if (own == null ||
+          own.candidate.targetKind !=
+              BankReconciliationTargetKind.salesPayment) {
+        continue;
+      }
+      final at = own.created.isAfter(row.arrived) ? own.created : row.arrived;
+      final done = [
+        for (final other in rows)
+          if (other.id != row.id && other.decidedBy(at)) other
+      ];
+      final sales = _known(
+          at.add(const Duration(days: 1)),
+          [row],
+          {for (final other in done) ...other.targets},
+          [for (final other in done) _done(other)],
+          (_) => true);
+      pairs++;
+      for (final sale in sales) {
+        if (sale.amountClp != row.movement.amountClp ||
+            sale.direction != row.movement.direction) {
+          continue;
+        }
+        final allowed = BankTransferNotices.allow(row.movement, sale);
+        if (_key(sale) == row.targets.single) {
+          if (sale.notices.isNotEmpty) noticed++;
+          if (!allowed) wrong.add(row);
+        } else {
+          others++;
+          if (!allowed) ruledOut++;
+        }
+      }
+    }
+    return (
+      pairs: pairs,
+      noticed: noticed,
+      wrong: wrong,
+      others: others,
+      ruledOut: ruledOut
+    );
   }
 }
 
@@ -495,8 +574,9 @@ void _report(String title, List<_Closing> closings, int total) {
 
 void main(List<String> arguments) {
   if (arguments.length < 2 ||
-      !const {'replay', 'hidden', 'forget'}.contains(arguments[1])) {
-    stderr.writeln('exam.dart <facts.json> replay [days]|hidden|forget');
+      !const {'replay', 'hidden', 'forget', 'notices'}.contains(arguments[1])) {
+    stderr
+        .writeln('exam.dart <facts.json> replay [days]|hidden|forget|notices');
     exitCode = 64;
     return;
   }
@@ -513,6 +593,16 @@ void main(List<String> arguments) {
       final (cases, wrong) = exam.hidden();
       stdout.writeln('hidden: $cases cases, ${wrong.length} different');
       wrong.map(_line).forEach(stdout.writeln);
+    case 'notices':
+      final result = exam.ruledOut();
+      stdout.writeln('notices: ${result.pairs} sales in the statement, '
+          '${result.noticed} with their notice, '
+          '${result.wrong.length} ruled out by mistake; '
+          '${result.ruledOut} of the ${result.others} others with the same '
+          'amount ruled out');
+      for (final row in result.wrong) {
+        stdout.writeln('    ${row.movement.bookingDate}');
+      }
     case 'forget':
       for (final lost in const [20, 40, 60]) {
         for (final seed in const [1, 2, 3]) {

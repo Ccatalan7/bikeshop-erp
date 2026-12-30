@@ -332,7 +332,8 @@ _Sort? _sortOf(AgentTodayItem item) => switch (item.kind) {
       AgentTodayKind.bankClosed ||
       AgentTodayKind.bankQuestion ||
       AgentTodayKind.bankUnread ||
-      AgentTodayKind.bankCommission =>
+      AgentTodayKind.bankCommission ||
+      AgentTodayKind.bankMissing =>
         null,
     };
 

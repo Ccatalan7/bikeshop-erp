@@ -1369,9 +1369,13 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   lectura del caché, salida) leídas de la página oficial. Toda llamada a
   Claude del ERP se cobra con ella **llamada por llamada** (Haiku 5.5 sube de
   tarifa sobre 100.000 tokens de prompt en una llamada) y se anota: el
-  asistente en `assistant_provider_attempts`, Claude en los chats en
-  `chat_reviews.cost_usd` y el traductor `gemini-proxy` en `ai_usage_events`.
-  Un llamador nuevo que no anota deja el medidor corto. El asistente cobraba
+  asistente en `assistant_provider_attempts`, Claude en los chats en la tabla
+  de cada lectura (`cost_usd`) y las demás funciones, con el nombre de su
+  tarea, en `ai_usage_events` (`_shared/claude_usage.ts`; el traductor
+  `gemini-proxy`, por `ai_usage_record_v1`). Un llamador nuevo que no anota
+  deja el medidor corto y hace fallar `claude_usage_test.ts`. Qué gastó cada
+  tarea: `just db-claude` (`docs/architecture/claude-en-la-operacion.md`,
+  «Cuánto gasta y en qué»). El asistente cobraba
   todo como entrada nueva y salía inflado cerca del doble.
 - **El saldo no lo da ninguna API.** Los créditos del plan vencen al final de
   cada ciclo sin acumularse y llegan poco después del pago (para el dueño, el

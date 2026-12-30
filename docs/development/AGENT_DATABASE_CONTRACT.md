@@ -1250,7 +1250,9 @@ comando sí escribe de entrada: ahí fue la llave del mensaje (`client_message_i
   `language sql` el cuerpo se revisa al crearla: `set local check_function_bodies = off;`,
   o `plpgsql`, que la busca al correr.
 - **Dos ensayos a la vez que reemplazan la misma función se esperan**, y el segundo muere
-  por `lock_timeout`: de a uno.
+  por `lock_timeout`: de a uno. También si el otro sólo lee (2026-12-30): dentro de
+  `begin … rollback` una lectura deja la tabla tomada hasta el final, y el `alter table` de
+  la migración no entra. No queda nada a medias; se repite cuando el otro termina.
 - **`tenant_business_date` falla sin nadie conectado** («Active tenant membership required»), y lo que se calcula en el `declare` queda fuera del `exception`
   del bloque: una función de «Hoy» que lee el cierre del día desde el reloj se caía entera. Ahí va `(p_now at time zone workshop_time_zone_internal(taller))::date`,
   dentro del cuerpo.
@@ -2900,6 +2902,56 @@ read-back afirma que el cuerpo no tiene `exists`).
 - Un permiso por columna nuevo para `anon` (aquí `website_price_mode`) va en
   la misma migración que la función `security invoker` que lo lee, y el
   read-back afirma ambas cosas (`20261010030000`).
+
+## Una lectura que hace veinte cosas (2026-12-30, R-333)
+
+«Hoy» llama a 298 funciones por lectura y ninguna era la culpable: la parte
+más cara, el stock, era el 22 %. Se buscó qué sobraba, sin guardar ninguna
+respuesta (`20261231330000`). Lo que sirvió, en este orden:
+
+- **Contar llamadas antes que milisegundos.** El perfil por función
+  (`track_functions`) encuentra lo que sobra: la zona horaria del taller 1.707
+  veces en una lectura, de qué parte es una línea 140, los pedidos a
+  proveedores tres veces con los mismos datos. La más lenta suele estar
+  haciendo trabajo de verdad.
+- **Lo que se calcula y se bota.** Una función en un `left join lateral f(…)
+  on <condición>` corre para cada fila; la condición sólo bota su respuesta.
+  Va antes: `from (select 1 where <condición>) x cross join lateral f(…)`. Y a
+  la que arma cinco tipos de fila para que quien llama se quede con tres se le
+  dice cuáles.
+- **Una regla por fila cuesta por compilar, no por mirar.** PostgreSQL guarda
+  32 expresiones regulares compiladas por conexión y compilar una cuesta 60 a
+  130 µs. Con más de 32 en la misma lectura se compilan todas cada vez, y la
+  demora aparece en cualquier función, no en la que las trae. Lo que no
+  necesita `\m` ni repeticiones se escribe `like any (array[…])`; lo que sí,
+  pregunta antes por una raíz (R-135). «De qué parte es una línea»: 128 → 8
+  µs en la copia local, con las 6.115 líneas reales iguales.
+- **Una función `language sql` se planifica en cada ejecución de la consulta
+  que la llama, y sin saber el valor.** Dentro de otra que corre 28 veces, 28
+  planes: una regla va sin `set` para que se incruste. Y como el plan no
+  conoce el valor, `coalesce(columna, …) = …` le hace creer que viene una fila
+  y compara todo con todo: 81.668 comparaciones para 1.224 líneas vendidas. Se
+  ve con `prepare` y `set local plan_cache_mode = force_generic_plan`, no con
+  el `explain` del valor puesto. Se arregla comparando la columna sola, o
+  leyéndola antes en un `materialized`.
+- **La zona, el día o el taller, como subconsulta:** `x at time zone (select
+  zona(…))` es una vez; la llamada escrita ahí, o en un `with` de una fila sin
+  `materialized`, es una por fila.
+- **Lo que no sirvió:** guardar el plan de todas sus funciones (22 % menos, y
+  memoria en cada conexión, que es lo que falta) y elegir antes qué reglas de
+  un texto correr.
+
+**La forma vieja y la nueva, en la misma foto.** Dentro de `begin … rollback`
+se cargan las viejas en un esquema `antes` (`pg_get_functiondef` con
+`public.<nombre>(` cambiado por `antes.<nombre>(` en las 295; las `language c`
+de las extensiones no se pueden copiar) y después la migración. Una sola
+consulta llama a las dos con el mismo `p_now`: así una diferencia es del
+cambio, y no de lo que alguien movió entremedio. El mismo esquema sirve en la
+carrera, `supabase/manual_checks/probes/today_reads_while_stock_moves.sql`.
+
+**Que no vuelva.** `today_calculates_each_thing_once.sql` siembra el triple de
+filas y exige las mismas lecturas de `tenants`, de donde sale la zona. Sobre lo
+de antes daba 1.243 contra 187.
 
 ## Un `timestamptz` sin zona se guarda corrido por la zona del equipo (2026-10-29)
 

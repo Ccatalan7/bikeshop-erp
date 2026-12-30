@@ -9,13 +9,13 @@ const int serviceClaimLegalBusinessDays = 30;
 /// la garantía del taller: 30 días hábiles desde que se le entregó la bici
 /// (Ley 19.496, art. 41, «en todo caso»).
 ///
-/// Se cuentan de lunes a viernes sin feriados, con el calendario de días
-/// hábiles que ya usa el banco. Si el plazo legal contara los sábados vencería
-/// antes: así el taller, como mucho, atiende un reclamo que pudo rechazar, y
+/// Se cuentan de lunes a viernes sin feriados, con el calendario del banco
+/// pero con el 31 de diciembre, que sólo es feriado para los bancos. Si el
+/// plazo legal contara los sábados vencería antes: así el taller, como mucho, atiende un reclamo que pudo rechazar, y
 /// nunca rechaza uno que la ley le obliga a atender.
 DateTime serviceClaimLegalDeadline(DateTime deliveredAt) {
   final local = deliveredAt.toLocal();
-  final end = const BankBusinessCalendar().addBusinessDays(
+  final end = const BankBusinessCalendar.workingDays().addBusinessDays(
     BankCivilDate.fromDateTime(local),
     serviceClaimLegalBusinessDays,
   );

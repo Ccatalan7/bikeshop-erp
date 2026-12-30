@@ -364,7 +364,9 @@ Two deterministic readings cover what the name on the statement cannot:
   (evening transfer, weekend, holiday) and who paid instead of whom. On the
   owner's statements it finds exactly those four and nothing else.
 - The finder only reads person-to-person transfers, and a single operation
-  that fits two movements of the same amount is proposed for neither.
+  that fits two movements of the same amount is proposed for neither. A sale
+  with its own bank notice is only proposed for the movement that notice
+  announced («A notice rules out a sale»).
 - **Same person, another amount.** A transfer with no sale says so when the
   same person has an operation by transfer, within five days and for
   another amount, that no movement explains: a customer sent $18.000 the day
@@ -565,7 +567,9 @@ possible on its last day and took the other's sale (`20261220163000`).
 1. A registered operation, exact to the peso, when it is the only one possible.
    The name of the bank line says whose it is, or else no other operation and no
    other open movement of that amount exists twelve days around, whoever it
-   belongs to: people do pay for somebody else. With the name it may be dated up
+   belongs to: people do pay for somebody else. A sale with its bank notice only
+   competes for the movement that notice announced (see «A notice rules out a
+   sale»). With the name it may be dated up
    to three days after the bank; without it, from the same day to three before.
    A worker, or anybody paid the same amount again, has to be within three days,
    or last week's salary would take this week's transfer.
@@ -639,10 +643,11 @@ decided movement knowing only what was registered at each moment, and compares
 with what a person decided: no wrong closing over fourteen months. Two harder
 ones find what that one cannot: hide the true operation of each movement and see
 that no other takes its place, and drop 20 to 60 % of the operations at random.
-The first version passed the replay and failed both. All three run in a couple of
-minutes; the facts are the real books and stay in a private folder. Read every
-`different` one until its cause is known: two that had been taken for granted
-were the edge of the 120 days. The
+The first version passed the replay and failed both. A fourth one, `notices`,
+asks whether a bank notice ever rules out the sale a person chose. All of them
+run in a couple of minutes; the facts are the real books and stay in a private
+folder. Read every `different` one until its cause is known: two that had been
+taken for granted were the edge of the 120 days. The
 last step is production inside `begin … rollback`: reopen the rows of some weeks,
 let the engine close them, and the balance of every account may differ only by
 what stayed open.
@@ -651,6 +656,95 @@ what stayed open.
 statement already written, dated the day it was made and carrying the name the bank
 prints, which joins the names of that operation (`transfer_receipt_names_internal`).
 `transfer-receipt-contract.md` owns it.
+
+## A bank notice notes the payment (2026-12-30, `20261231390000`)
+
+Whoever transfers fills in the shop's address, and their bank mails a notice within minutes. A person used to copy it into
+the sale between a minute and two hours later, sometimes days. Now the ERP notes it, when there is only one answer.
+
+**When it notes.** All of these; anything else stays for a person, as before:
+
+- the mail comes from the bank **according to the server that received it**. The address a mail shows can be written by
+  anyone. Gmail and Zoho check every mail and write the result above it (`Authentication-Results`, RFC 8601); `mail-sync`
+  copies the first one into `mail_messages.sender_proof`, and `mail_sender_proven_internal` asks that the domain seen be the
+  one that signed (DKIM) or whose policy passed (DMARC). SPF alone does not say who is seen. Without it, nothing is noted;
+- it does not name another account. Most banks print the shop's; BCI prints only the destination bank, and that is accepted;
+- the payer has **one** open sale, one of the two names is whole inside the other (two words at least: «Ana Luz Quiroz» is not
+  «Ana Luz Medel»), and the amount is its whole balance;
+- no payment of that amount and name three days before or ten after, no other equal notice within five days, no pending web
+  order for it;
+- no transfer for that amount written down on somebody else's sale since an hour before, unless it has a notice of its own. One
+  notice in three comes from whoever paid for another person, and it must not wait for the next sale of the payer;
+- the sale is not a draft (paying one confirms it and moves stock), except a deposit where `job_deposits_mode` is on, and
+  the invoice and its job add up to the same.
+
+A sale made less than three minutes ago is left alone: somebody is charging it at the counter. What does not fit yet
+(`waiting`) is looked at again for five days, because the sale is often born when the job is finished. What a person marked
+done in Correo is theirs.
+
+**How.** At the end of each mail run, one payment per run, through `sales_payment_note_internal`: the body of
+`register_sales_payment_with_invoice_tax`, which is now the person's door to it. «Transferencia», no IVA, the date of the
+notice, the mail's id as its key, signed `system`/`bank` with no invented user. «Deshacer pago» undoes it like any other and
+it is never noted again. `bank_notice_payments` keeps what was decided with each notice and why.
+
+**If somebody charges at the same time**, one wins. The sale is taken with its lock: the mail waits less than a second and
+looks again two minutes later; the person is told «Ya está anotado: el banco avisó esta transferencia el … a las …», and the
+form closes as if they had charged it.
+
+**A notice is not the money.** That is why a web order still waits for the statement: there the payment releases the product.
+Here it only records a debt as paid and can be undone. If the statement already covers that day and does not bring it,
+«Hoy» shows it to whoever keeps the books («Pago sin abono en la cartola», `bank_notice_missing_internal`). A credit of that
+amount still unexplained is asked as usual instead.
+
+**The switch** is `company_settings.bank_notice_payment_mode`: `off`, `shadow` or `on`; `shadow` when missing. In `shadow` the
+payment is made whole, entry included, and rolled back on the spot: what is kept is that it would have been accepted. Turning
+it on does not note what stayed in `shadow`.
+
+**The exam** (`scripts/db/bank_notice_exam.sql`, read only) runs the rule over every real notice knowing only what was known at
+each moment, and compares it with what people noted later. `otra_venta` has to be zero. Run it before turning the switch on
+and after changing the rule. By hand, before writing it: of 52 notices since July, 48 carried amount and name; 14 fitted on
+arrival, and in the 13 somebody noted later it was that same sale. The rest were for a sale not made yet, for less than the
+balance, or came in somebody else's name.
+
+`supabase/tests/a_bank_notice_notes_the_payment.sql` covers the rule and
+`supabase/manual_checks/probes/two_note_the_same_transfer.sql`, two people and two mail runs at once.
+
+## A notice rules out a sale (2026-12-30, `20261231400000`)
+
+The bank offered the owner «Es esa» with a sale somebody else had paid: the movement was of the 11th, the sale had been written
+down on the 23rd, an hour after another person's notice for the same amount. The engine only had the amount, the customer and
+the date of the payment, and all it could say was «Fecha distante». The statement says who paid and on which day; a sale says who
+bought and when somebody wrote it down, up to two weeks later. The notice says both things of the first and comes within minutes.
+
+**What the engine receives.** `bank_facts_internal` adds `notices`: amount, payer, when it came and `bank_day`, the day the
+statement shows it with (`transfer_bank_day_internal`). Each sale payment says when it was written down (`noted_at`, its
+`created_at`), which is not the date it carries. The rule is in the engine, in one place (`bank_transfer_notices.dart`), because
+that is where it can be examined with the real movements.
+
+**Whose is a notice.** Of the sale by transfer with that amount and a customer whose name agrees, written down up to 45 days
+later. When it names no customer, of the only one written down in the two hours that follow, or in the quarter of an hour before:
+the customer shows the transfer at the counter and the mail comes after. A notice two sales could own, or
+whose movement is already reconciled, proves nothing. The closest one is not enough: a customer paid the same amount twice in two
+weeks and both payments were written down together, two minutes after the second notice.
+
+**What it rules out.** A sale with its notice is only of a movement for that amount, within one banking day of `bank_day` and with
+no other name. It is not offered or closed with another one, it is nobody's twin, it is not part of a larger transfer, and it is
+not «paid by somebody else». One exception: under the customer's own name it may be another transfer, whose bank mailed
+nothing, so that stays for a person unless the sale was written down with a notice in that name. And it adds the payer to
+the names of the sale: when a relative paid, the movement closes with «aviso del banco con ese nombre y monto». In Conciliación a
+person can still choose any sale by hand.
+
+**The exam (2026-12-30).** Of 349 sales already in the statement, 38 had their notice and none would have been ruled out; 15 others
+with the same amount are. Over the fourteen months it closes three more movements (464 instead of 461), all three as a person had
+decided; none changes its sale and none is lost. With the true operation hidden, 1,503 cases and no other took its place. The
+bank prints who sends every transfer (118 of 118 since July), so the movement needs no notice of its own.
+
+**Banking days** (`BankBusinessCalendar`) include the holidays the law moves and leave out 31 December, when only banks close. A
+term of the law counts that day: it uses `BankBusinessCalendar.workingDays()`, as the claim of a service does.
+
+Old engine with new facts, or the other way round, decides as before: the migration, `bank-autopilot` and the app go in any order.
+
+`test/unit/bank_transfer_notices_test.dart` covers the rule and `supabase/tests/a_notice_rules_out_a_sale.sql`, what it receives.
 
 ## Web orders paid by transfer (2026-12-21, live since 2026-12-23)
 

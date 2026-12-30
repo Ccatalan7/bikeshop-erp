@@ -23,6 +23,7 @@ import '../services/payroll_advance_registration_service.dart';
 import '../services/payroll_payment_workspace_service.dart';
 import '../services/payroll_voucher_service.dart';
 import '../widgets/payroll_advance_entry.dart' show showPayrollAdvanceEntry;
+import '../widgets/payroll_format.dart' show payrollIsoWeekNumber;
 import 'payroll_draft_editor_adapter.dart';
 import 'payroll_marked_hours.dart';
 import 'payment_workspace/payroll_payment_workspace_adapter.dart';
@@ -543,18 +544,6 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     final local = instant.toLocal();
     return '${_two(local.day)} ${_months[local.month - 1]} '
         '${_two(local.hour)}:${_two(local.minute)}';
-  }
-
-  static int _isoWeek(DateTime date) {
-    // Aritmética en UTC: con fechas locales un cambio de hora dentro del año
-    // acorta un día y corre TODA la numeración en −1 (visto en preview:
-    // "Semana 26" para la semana real 27).
-    final day = DateTime.utc(date.year, date.month, date.day);
-    final thursday = day.add(Duration(days: 3 - ((day.weekday + 6) % 7)));
-    final firstThursday = DateTime.utc(thursday.year, 1, 4);
-    final firstWeekThursday = firstThursday
-        .add(Duration(days: 3 - ((firstThursday.weekday + 6) % 7)));
-    return 1 + thursday.difference(firstWeekThursday).inDays ~/ 7;
   }
 
   static String _initialsOf(String name) {
@@ -2017,7 +2006,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     return [
       for (final v in open)
         PayrollWeekCardVM(
-          name: 'Semana ${_isoWeek(v.periodStart)}',
+          name: 'Semana ${payrollIsoWeekNumber(v.periodStart)}',
           range: _range(v.periodStart, v.periodEnd),
           // La plata que falta mover, no el saldo: un anticipo vigente ya
           // salió y contarlo otra vez es pagarlo dos veces.
@@ -2053,7 +2042,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
         if (voucher.id != null)
           PayrollHistoryWeekVM(
             id: voucher.id!,
-            title: 'Semana ${_isoWeek(voucher.periodStart)}',
+            title: 'Semana ${payrollIsoWeekNumber(voucher.periodStart)}',
             range: _range(voucher.periodStart, voucher.periodEnd),
             amount: _clp(voucher.totalAmount),
             status: voucher.status == PayrollVoucherStatus.voided
@@ -2139,7 +2128,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     final pending = included.fold<double>(0, (sum, line) => sum + line.balance);
     return PayrollHistoryDetailVM(
       id: id,
-      title: 'Semana ${_isoWeek(voucher.periodStart)}',
+      title: 'Semana ${payrollIsoWeekNumber(voucher.periodStart)}',
       range: _range(voucher.periodStart, voucher.periodEnd),
       voucherNumber: voucher.voucherNumber,
       status:
@@ -2803,7 +2792,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
           child: PayrollPaymentEvidenceSurface(
             value: PayrollPaymentEvidenceVM(
               personName: line.employeeName,
-              weekLabel: 'Semana ${_isoWeek(week.periodStart)} · '
+              weekLabel: 'Semana ${payrollIsoWeekNumber(week.periodStart)} · '
                   '${_range(week.periodStart, week.periodEnd)}',
               total: _clp(line.totalAmount),
               newMoneyPaid: _clp(line.cashPaid),
@@ -3088,10 +3077,10 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
     final moneyToPay = pending - advancesToDiscount;
     final pendingCount = lines.where((l) => l.balance > 0.01).length;
     final isDraft = week.status == PayrollVoucherStatus.draft;
-    final weekName = 'S${_isoWeek(week.periodStart)}';
+    final weekName = 'S${payrollIsoWeekNumber(week.periodStart)}';
 
     return PayrollWeekTotalsVM(
-      title: 'Semana ${_isoWeek(week.periodStart)} · '
+      title: 'Semana ${payrollIsoWeekNumber(week.periodStart)} · '
           '${_range(week.periodStart, week.periodEnd)}',
       equation: 'total ${_clp(earned)} − anticipos '
           '${_clp(advancesApplied + advancesToDiscount)} − '
@@ -3716,7 +3705,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
                         initials: _initialsOf(line.employeeName),
                         avatarColor: _avatarFor(line.employeeId),
                         weekLabel:
-                            'PAGAR SEMANA ${_isoWeek(week.periodStart)} · '
+                            'PAGAR SEMANA ${payrollIsoWeekNumber(week.periodStart)} · '
                                     '${_range(week.periodStart, week.periodEnd)}'
                                 .toUpperCase(),
                         hoursAndEarned:
@@ -3988,7 +3977,8 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
                   desktopWidth: 480,
                   background: visual.surfaceOverlay,
                   child: PayrollCashSurface(
-                    weekLabel: 'Semana ${_isoWeek(week.periodStart)}',
+                    weekLabel:
+                        'Semana ${payrollIsoWeekNumber(week.periodStart)}',
                     personName: line.employeeName,
                     initials: _initialsOf(line.employeeName),
                     avatarColor: _avatarFor(line.employeeId),
@@ -4030,7 +4020,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
                     nextCashLabel: nextCash == null
                         ? 'No quedan efectivos pendientes esta semana'
                         : 'Confirmar efectivo de ${nextCash.employeeName} · '
-                            'Semana ${_isoWeek(refreshedWeek!.periodStart)} · '
+                            'Semana ${payrollIsoWeekNumber(refreshedWeek!.periodStart)} · '
                             '${_clp(nextCash.balance)}',
                     onNextCash: nextCash == null
                         ? null
@@ -4577,7 +4567,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
       (s, l) => s + l.balance - _advanceProjection.clpFor(l.id),
     );
     final parts = <String>[
-      'S${_isoWeek(week.periodStart)}',
+      'S${payrollIsoWeekNumber(week.periodStart)}',
       if (unresolved > 0)
         '$unresolved por resolver'
       else
@@ -4782,7 +4772,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
         final unresolved = week.lines
             .where((line) => line.isIncluded && line.balance > 0.01)
             .length;
-        final weekNumber = _isoWeek(week.periodStart);
+        final weekNumber = payrollIsoWeekNumber(week.periodStart);
         return 'S$weekNumber · $unresolved por resolver · '
             '${_clp(_moneyToPayOf(week))}';
     }

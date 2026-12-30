@@ -26,6 +26,7 @@ runs is in the runbook («Where tests run»).
 | Canonical bootstrap gate | `just db-gate` |
 | Production compatibility | Guarded direct read-only queries, then authorized deploy plus live read-back |
 | Trace, fingerprint, drift, health, CPU profile | Guarded recipes under `scripts/db/` and `just db-cpu` |
+| What each task spent on Claude, by day | `just db-claude` (`claude-en-la-operacion.md`, «Cuánto gasta y en qué») |
 | Project status, secrets, functions, backups | `scripts/supabase_cli.sh` with explicit project ref |
 | Verified migration-history registration | `scripts/supabase_cli.sh migration repair --linked` after exact read-back |
 | Authenticated REST/RLS behavior | Publishable key and a synthetic authenticated user; privileged secret key only when the test explicitly requires admin behavior |

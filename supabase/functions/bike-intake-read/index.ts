@@ -12,8 +12,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError, claudeStopReasonError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage, sessionPerson } from "../_shared/claude_usage.ts";
 import { type BikePhotoSet, handleBikeIntake, type IntakePorts } from "./handler.ts";
 
 type Json = Record<string, unknown>;
@@ -96,7 +96,7 @@ function portsFor(authorization: string): IntakePorts {
             limits[stage],
           ) as unknown as Json;
           failure = claudeStopReasonError(message.stop_reason);
-          background(recordUsage(set, model, message.usage));
+          background(recordUsage(set, sessionPerson(authorization), model, message.usage));
           return message;
         } catch (error) {
           failure = claudeCallError(error);
@@ -114,26 +114,24 @@ function portsFor(authorization: string): IntakePorts {
   };
 }
 
-async function recordUsage(set: BikePhotoSet | null, model: string, usage: unknown) {
+async function recordUsage(
+  set: BikePhotoSet | null,
+  askedBy: string | null,
+  model: string,
+  usage: unknown,
+) {
   if (!set) return;
-  const tokens = claudeTokenUsage(usage);
-  const cost = claudeCostMicrousd(model, tokens);
-  if (cost === null) return;
   const searches = Number(
     ((usage as Json | null)?.server_tool_use as Json | undefined)?.web_search_requests ?? 0,
   );
-  const { error } = await service.from("ai_usage_events").insert({
-    tenant_id: set.tenantId,
-    source: "erp_tasks",
+  await recordClaudeUsage(service, {
+    task: "bike_intake_read",
+    tenantId: set.tenantId,
+    askedBy,
     model,
-    input_tokens: tokens.inputTokens,
-    output_tokens: tokens.outputTokens,
-    cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-    cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-    cache_read_tokens: tokens.cacheReadTokens,
-    cost_microusd: cost + searches * SEARCH_MICROUSD,
+    usage,
+    extraMicrousd: searches * SEARCH_MICROUSD,
   });
-  if (error) console.warn("[BIKE-INTAKE-READ] The usage was not recorded");
 }
 
 Deno.serve((request) => handleBikeIntake(request, portsFor));

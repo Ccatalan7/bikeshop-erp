@@ -833,9 +833,11 @@ class AIAssistantService extends ChangeNotifier
 
   Future<String> generateOneShotText(
     String prompt, {
+    required AiTask task,
     String modelName = 'gemini-2.5-flash-lite',
   }) async {
-    return _geminiProxy.generateText(prompt: prompt, model: modelName);
+    return _geminiProxy.generateText(
+        task: task, prompt: prompt, model: modelName);
   }
 
   /// One catalog product the shortlist offered, as the model sees it.
@@ -1130,6 +1132,7 @@ END_UNTRUSTED_CATALOG_CARDS_JSON
         try {
           final response = await _catalogScreenRequestPool.run(
             () => _geminiProxy.generateContent(
+              task: AiTask.productMatch,
               model: modelName,
               contents: <Map<String, dynamic>>[
                 <String, dynamic>{
@@ -1771,6 +1774,7 @@ END_UNTRUSTED_CATALOG_DATA_JSON
         });
       }
       final response = await _geminiProxy.generateContent(
+        task: AiTask.productMatch,
         model: modelName,
         contents: [
           {'role': 'user', 'parts': parts},
@@ -2675,6 +2679,7 @@ ${hintLines.isEmpty ? 'sin texto adicional' : hintLines.join('\n')}
 
     try {
       final response = await _geminiProxy.generateContent(
+        task: AiTask.productPhoto,
         model: modelName,
         contents: [
           {
@@ -2817,6 +2822,7 @@ ${contextLines.isEmpty ? 'sin texto adicional' : contextLines.join('\n')}
 
     try {
       final response = await _geminiProxy.generateContent(
+        task: AiTask.productMatch,
         model: modelName,
         contents: [
           {
@@ -3360,6 +3366,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       );
       providerResponse = await _geminiProxy
           .generateContent(
+            task: AiTask.productName,
             model: visionModel,
             contents: [
               {'role': 'user', 'parts': parts},

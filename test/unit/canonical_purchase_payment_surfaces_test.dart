@@ -232,7 +232,7 @@ void main() {
       'Future<List<DocumentPaymentRecord>> _loadPayments({',
     );
     expect(paymentAccounting, contains("sourceModule: 'purchase_payments'"));
-    expect(paymentAccounting, contains('sourceReferences: [paymentId]'));
+    expect(paymentAccounting, contains('documentId: paymentId'));
     expect(paymentAccounting, isNot(contains("'purchase_invoices'")));
     expect(detailView, contains('.loadPurchasePayment('));
   });

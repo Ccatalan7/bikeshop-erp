@@ -74,6 +74,7 @@ class MailReplyDrafter {
   Future<String?> _draft(String system, String prompt) async {
     try {
       final result = await _proxy.generateContent(
+        task: AiTask.mailReply,
         model: model,
         systemInstruction: {
           'parts': [

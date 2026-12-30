@@ -660,7 +660,8 @@ SupplierSpecExtractor geminiSupplierSpecExtractor({
 }) {
   final proxy = service ?? GeminiProxyService();
   return (prompt) async {
-    final text = await proxy.generateText(prompt: prompt, model: model);
+    final text = await proxy.generateText(
+        task: AiTask.supplierSpecs, prompt: prompt, model: model);
     // El modelo suele envolver el JSON en un bloque de código.
     final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```').firstMatch(text);
     return fence != null ? fence.group(1) : text;

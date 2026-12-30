@@ -167,6 +167,7 @@ Deno.test("las palabras no traen signos ni más de seis", () => {
 
 Deno.test("pregunta con el catálogo en caché y devuelve la lectura", async () => {
   let sent: Record<string, unknown> = {};
+  const spent: number[] = [];
   const result = await runGlobalSearchInterpret(
     {
       createMessage: (params) => {
@@ -187,6 +188,7 @@ Deno.test("pregunta con el catálogo en caché y devuelve la lectura", async () 
       model: "claude-haiku-5-5",
       effort: "low",
       today: "2026-12-18",
+      spent: (_usage, microusd) => void spent.push(microusd),
     },
     request("en qué se me fue la plata este mes"),
     true,
@@ -208,6 +210,8 @@ Deno.test("pregunta con el catálogo en caché y devuelve la lectura", async () 
   // El registro lleva conteos y costo, nunca lo escrito.
   assert(!JSON.stringify(result.log).includes("plata"));
   assertEquals(typeof result.log.microusd, "number");
+  // Y se anota, que antes sólo quedaba en ese registro (2026-12-30).
+  assertEquals(spent, [result.log.microusd as number]);
 });
 
 Deno.test("un rechazo o una respuesta cortada no es una lectura", async () => {

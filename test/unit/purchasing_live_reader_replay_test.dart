@@ -14,6 +14,7 @@ class _CapturedProxy extends Fake implements GeminiProxyService {
 
   @override
   Future<String> generateText({
+    required AiTask task,
     required String prompt,
     required String model,
   }) async {

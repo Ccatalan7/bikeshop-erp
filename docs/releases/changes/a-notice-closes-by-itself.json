@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "a-notice-closes-by-itself",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Los avisos de Trabajos se cierran solos",
+  "summary": "Los que traen «Deshacer» o «Reintentar» quedaban pegados y tapaban la parte de abajo de la tabla hasta que alguien los tocaba.",
+  "items": [
+    "Ahora se van solos a los pocos segundos, con tiempo para tocarlos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "093fd44a92beaa7d337c48ae2883cc30f09f6d04339af4e5fae2efe92227648b"
+    }
+  ]
+}

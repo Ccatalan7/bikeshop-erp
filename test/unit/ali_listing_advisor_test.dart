@@ -967,7 +967,8 @@ class _Capture extends Fake implements GeminiProxyService {
   late List tools;
   @override
   Future<GeminiProxyGenerateResult> generateContent(
-      {required String model,
+      {required AiTask task,
+      required String model,
       required List<Map<String, dynamic>> contents,
       Map<String, dynamic>? systemInstruction,
       List<Map<String, dynamic>> tools = const [],

@@ -69,6 +69,7 @@ class _TodayBankState extends State<_TodayBank> {
     ];
     final others = items
         .where((item) =>
+            item.kind == AgentTodayKind.bankMissing ||
             item.kind == AgentTodayKind.bankUnread ||
             item.kind == AgentTodayKind.bankCommission)
         .toList();
@@ -143,7 +144,8 @@ Widget _bankRow(BuildContext context, AgentTodayItem item,
         compact: true,
         clarify: clarify ?? open);
   }
-  if (item.kind == AgentTodayKind.bankUnread) {
+  if (item.kind == AgentTodayKind.bankUnread ||
+      item.kind == AgentTodayKind.bankMissing) {
     final line = agentTodayLine(item, now: handlers.now);
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -169,7 +171,9 @@ Widget _bankRow(BuildContext context, AgentTodayItem item,
             label: 'Abrir',
             busy: false,
             touch: handlers.touch,
-            semanticLabel: 'Abrir cartola sin leer',
+            semanticLabel: item.kind == AgentTodayKind.bankMissing
+                ? 'Abrir la venta'
+                : 'Abrir cartola sin leer',
             onPressed: open,
             width: handlers.buttonWidth),
       ]),

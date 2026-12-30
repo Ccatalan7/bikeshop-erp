@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "every-claude-call-says-its-task",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "1028d6afc7d03e27a9b386cf783806f3aae347b71442f426effb3d8413413720"
+    },
+    {
+      "path": "lib/modules/ai_assistant/providers/gemini_ai_agent_model_provider.dart",
+      "sha256": "a59f03c75e9044be4b691b2cf12a729ab2b99953c601fff814bc34876863bf04"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "60a290876a4e7804898bbf784a73b7532846f2270677c8c15cf7b25c6191667b"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "034cb2b3d035014dba5b0df307a31bbea8473a4b33f6fc44cc9ace5254bfd116"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "d637a7d1ada7e2090d4cefae71a93eeb4b2d7585ba89bf53076817bfab816c58"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_reply_drafter.dart",
+      "sha256": "f277430448c735048a2922692615f89b4725acf6cca95793ce4b60ecd0cc0e77"
+    },
+    {
+      "path": "lib/modules/website/services/online_order_shipment_service.dart",
+      "sha256": "6c3d20ed9ad1c6763b9ba596bd99c3a96458ea3726b8f38f4444fe19d7d199a3"
+    },
+    {
+      "path": "lib/shared/services/ali_listing_advisor.dart",
+      "sha256": "f79fa060af20c6b807002aeac597af33f70615498525a38dea0fe01ada627617"
+    },
+    {
+      "path": "lib/shared/services/gemini_proxy_service.dart",
+      "sha256": "489916a2a3239b8c6c52b26336cadf50c444f4e2642923c21563c23d949b8cdb"
+    },
+    {
+      "path": "lib/shared/services/supplier_spec_extraction.dart",
+      "sha256": "f2d6f12eb11c1e80e298a99e7dc79388fe696c33a84e55f6652c414f8b82346f"
+    },
+    {
+      "path": "scripts/db/claude_spend.sql",
+      "sha256": "3aad8b5644f33c43867a6da6da4a84020d990cdd6e94917eb1ef6d91eb79e560"
+    }
+  ]
+}

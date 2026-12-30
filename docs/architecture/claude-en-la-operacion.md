@@ -413,6 +413,42 @@ aviso salía con Claude ya detenido: el 21 el dueño lo supo mirando el panel.
 - apagarlo, dejando los modelos como están:
   `update public.claude_model_watch set enabled = false;`
 
+## Cuánto gasta y en qué
+
+`just db-claude` muestra lo que gastó cada tarea en el mes de la Consola, hoy y los seis
+días anteriores, y cuánto queda del tope: primero lo del taller y aparte lo nuestro. Para
+otras fechas, `ai_claude_spend_by_day_internal('<taller>', '<desde>')`.
+
+- **Si alcanza lo dice el taller** (`20261231341000`). Se compara lo que queda con el TOTAL
+  del taller por día, no con el gasto entero: un día de pruebas nuestras parece un día caro.
+  Es nuestro lo de los exámenes (`model_exam`, `chat_review_cases`), los chats viejos
+  contestados otra vez para probar (`replay`) y todo lo que se pide desde la cuenta general
+  del taller, la que no tiene ficha de trabajador y usa la app de prueba. Cada persona pide
+  desde la suya, así que una prueba hecha con la cuenta de alguien cuenta como del taller,
+  y lo que el dueño pregunta desde la general cuenta como nuestro.
+- **Una sola suma.** `private.ai_claude_calls` (`20261231340000`) junta cada gasto de las
+  nueve tablas donde se anota, con su momento, su tarea, su modelo y su costo. De ahí salen
+  el medidor del panel (`private.ai_claude_spend`) y esta consulta. Hasta el 2026-12-30
+  nadie sumaba lo que cuesta leer los chats de los proveedores, y el ERP decía que quedaba
+  más de lo que quedaba.
+- **Una sola forma de anotar.** Una función que llama a Claude y no guarda su corrida en
+  una tabla propia usa `recordClaudeUsage` (`_shared/claude_usage.ts`): exige la tarea y
+  quién la pidió (`null` si parte sola), y es la única que escribe `ai_usage_events`. Si la
+  base no contesta, quien pidió la tarea recibe su resultado igual y queda
+  `[CLAUDE-USAGE] … was not recorded` en el registro.
+- **Lo que pide la app** pasa por `gemini-proxy`: cada llamada dice su `AiTask`
+  (`gemini_proxy_service.dart`). Una app anterior a la 1.28.0 no la dice y queda como
+  `app_other`.
+- **Una tarea nueva** va en `claudeTasks`, o en `AiTask` y `appTasks` si parte de la app.
+  **Una tabla nueva con costo** va en `private.ai_claude_calls`. Tres pruebas lo cuidan:
+  `claude_usage_test.ts` falla si una función llega a Claude sin decir dónde anota,
+  `usage_ledger_test.ts` si la app y el traductor no nombran las mismas tareas, y
+  `supabase/tests/every_claude_call_says_its_task.sql` si una tabla queda fuera de la suma.
+- **Al leerla:** el mes trae cargas que no se repiten, como leer de una vez las fichas de
+  todos los productos; por eso se mira el día. `bike_photo_read` junta lo anterior a esa
+  fecha de la cámara y de la lectura de fotos, que comparten ruta, y `sin_decir` es lo que no
+  se pudo atribuir.
+
 ## Reglas para no chocar
 
 1. Se dice una sola vez: lo que una persona ya dijo, el ERP no lo repite.

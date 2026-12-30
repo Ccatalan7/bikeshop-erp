@@ -1,25 +1,26 @@
 import '../models/bank_reconciliation_models.dart';
 
-/// Chilean banking days, for acquirer settlement windows.
+/// Chilean banking days, for acquirer settlement windows and transfers, and
+/// the working days of everybody else.
 ///
 /// Transbank credits a sale a fixed number of banking days later, and a
-/// holiday (18 September, 16 July…) moves the deposit. The settlement windows
-/// keep one day of grace, so the movable holidays that Chile shifts to a
-/// Monday are approximated by their legal date.
+/// holiday (18 September, 16 July…) moves the deposit.
 class BankBusinessCalendar {
-  const BankBusinessCalendar();
+  const BankBusinessCalendar() : _banks = true;
+
+  /// For a term of the law: banks also close on 31 December, nobody else does.
+  const BankBusinessCalendar.workingDays() : _banks = false;
+
+  final bool _banks;
 
   static const List<(int, int)> _fixedHolidays = <(int, int)>[
     (1, 1),
     (5, 1),
     (5, 21),
-    (6, 29),
     (7, 16),
     (8, 15),
     (9, 18),
     (9, 19),
-    (10, 12),
-    (10, 31),
     (11, 1),
     (12, 8),
     (12, 25),
@@ -30,11 +31,36 @@ class BankBusinessCalendar {
     if (weekday == DateTime.saturday || weekday == DateTime.sunday) {
       return false;
     }
+    if (_banks && date.month == 12 && date.day == 31) return false;
     for (final (month, day) in _fixedHolidays) {
       if (date.month == month && date.day == day) return false;
     }
+    if (_isMovedHoliday(date, weekday)) return false;
     final goodFriday = _easterSunday(date.year).addDays(-2);
     return date != goodFriday;
+  }
+
+  /// The ones the law moves to a long weekend: 29 June and 12 October to a
+  /// Monday (19.668), 31 October to a Friday (20.299), what is left between a
+  /// holiday and the weekend (20.215, 20.983) and the solstice (21.357).
+  static bool _isMovedHoliday(BankCivilDate date, int weekday) {
+    bool falls(int month, int day, List<int> daysAway) => daysAway.any((away) {
+          final other = date.addDays(away);
+          return other.month == month && other.day == day;
+        });
+    return switch (weekday) {
+          DateTime.monday => falls(6, 29, const [-3, 0, 1, 2, 3]) ||
+              falls(10, 12, const [-3, 0, 1, 2, 3]) ||
+              falls(10, 31, const [0]) ||
+              falls(9, 17, const [0]) ||
+              falls(1, 2, const [0]),
+          DateTime.thursday => falls(10, 31, const [0]),
+          DateTime.friday => falls(10, 31, const [-2, 0, 4]) ||
+              falls(9, 17, const [0]) ||
+              falls(9, 20, const [0]),
+          _ => false,
+        } ||
+        falls(6, date.year % 4 < 2 ? 20 : 21, const [0]);
   }
 
   BankCivilDate addBusinessDays(BankCivilDate source, int count) {

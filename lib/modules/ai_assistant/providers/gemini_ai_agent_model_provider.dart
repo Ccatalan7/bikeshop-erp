@@ -30,6 +30,7 @@ class GeminiProxyAgentTransport implements GeminiAgentTransport {
     Map<String, dynamic>? generationConfig,
   }) {
     return _proxy.generateContent(
+      task: AiTask.appAssistant,
       model: model,
       contents: contents,
       systemInstruction: systemInstruction,

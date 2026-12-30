@@ -352,6 +352,7 @@ String? _mime(Uint8List bytes) {
 AliListingReader proxyAliListingReader({GeminiProxyService? service}) =>
     (task, input, photos) async {
       final response = await (service ?? GeminiProxyService()).generateContent(
+        task: AiTask.aliexpressListing,
         model: photos.isEmpty ? 'gemini-2.5-flash-lite' : 'gemini-2.5-flash',
         generationConfig: const {'responseMimeType': 'application/json'},
         systemInstruction: {

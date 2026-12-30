@@ -17,6 +17,7 @@ import {
 } from "../_shared/claude_models.ts";
 import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage, sessionPerson } from "../_shared/claude_usage.ts";
 
 type Json = Record<string, unknown>;
 
@@ -47,6 +48,7 @@ function background(work: Promise<unknown>) {
 /// tanto como mirarlo. De paso le pone un tope a una app que pregunte en círculos.
 interface Visit {
   shop: string;
+  who: string | null;
   until: number;
   looks: number;
   spent: { input: number; output: number; microusd: number };
@@ -68,6 +70,7 @@ async function visitOf(authorization: string): Promise<Visit | string> {
   if (visits.size > 200) visits.clear();
   const visit: Visit = {
     shop: data,
+    who: sessionPerson(authorization),
     until: Date.now() + VISIT_MS,
     looks: 0,
     spent: { input: 0, output: 0, microusd: 0 },
@@ -82,18 +85,20 @@ async function recordUsage(visit: Visit, model: string) {
   const { input, output, microusd } = visit.spent;
   visit.spent = { input: 0, output: 0, microusd: 0 };
   if (!input) return;
-  const { error } = await service.from("ai_usage_events").insert({
-    tenant_id: visit.shop,
-    source: "erp_tasks",
+  await recordClaudeUsage(service, {
+    task: "bike_camera_look",
+    tenantId: visit.shop,
+    askedBy: visit.who,
     model,
-    input_tokens: input,
-    output_tokens: output,
-    cache_write_1h_tokens: 0,
-    cache_write_5m_tokens: 0,
-    cache_read_tokens: 0,
-    cost_microusd: microusd,
+    tokens: {
+      inputTokens: input,
+      cacheReadTokens: 0,
+      cacheWrite5mTokens: 0,
+      cacheWrite1hTokens: 0,
+      outputTokens: output,
+    },
+    microusd,
   });
-  if (error) console.warn("[BIKE-CAMERA-LOOK] The usage was not recorded");
 }
 
 Deno.serve(async (request) => {

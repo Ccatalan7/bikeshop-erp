@@ -3,21 +3,73 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/access/erp_permissions.dart';
+import '../../../shared/screens/sign_in_frame.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/utils/auth_input_validation.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/widgets/vb_notice.dart';
 
-enum _InvitationAccountMode { create, existing }
+/// Lo que la base sabe de una invitación, y aceptarla.
+class InvitationDesk {
+  const InvitationDesk();
 
-/// Invitation Acceptance Page
-/// Handles employee invitation acceptance and account setup
-/// Route: /accept-invitation#token=xxx (query-string fallback for old emails)
+  SupabaseClient get _client => Supabase.instance.client;
+
+  String? get signedInEmail => _client.auth.currentUser?.email;
+
+  Future<Map<String, dynamic>?> lookUp(String token) async {
+    final found = await _client.rpc(
+      'lookup_user_invitation_identity',
+      params: {'p_token': token},
+    ).maybeSingle();
+    return found == null ? null : Map<String, dynamic>.from(found as Map);
+  }
+
+  Future<void> accept(String token) async {
+    final accepted = await _client.rpc(
+      'accept_user_invitation',
+      params: {'p_token': token},
+    );
+    if (accepted != true) {
+      throw const AuthException('La invitación ya no sirve.');
+    }
+  }
+}
+
+enum _Step {
+  checking,
+
+  /// Venció, ya se usó o el enlace llegó cortado.
+  stale,
+
+  /// No se pudo preguntar.
+  unanswered,
+
+  /// Este equipo tiene abierta la cuenta de otra persona.
+  otherAccount,
+
+  /// La cuenta invitada ya está abierta: falta aceptar.
+  accept,
+  enter,
+  create,
+
+  /// Creada; el correo todavía no se confirma.
+  confirm,
+  created,
+}
+
+/// La cuenta que recibe quien se suma al equipo.
+/// `/accept-invitation#token=xxx` (o en la dirección, en los correos antiguos).
 class AcceptInvitationPage extends StatefulWidget {
-  final String token;
-
   const AcceptInvitationPage({
     super.key,
     required this.token,
+    this.desk = const InvitationDesk(),
   });
+
+  final String token;
+  final InvitationDesk desk;
 
   @override
   State<AcceptInvitationPage> createState() => _AcceptInvitationPageState();
@@ -28,17 +80,15 @@ class _AcceptInvitationPageState extends State<AcceptInvitationPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  late final String _token = widget.token.trim();
 
-  bool _isLoading = true;
+  _Step _step = _Step.checking;
   bool _isSubmitting = false;
   bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
-  bool _hasMatchingSession = false;
-  bool _hasMismatchedSession = false;
-  _InvitationAccountMode _accountMode = _InvitationAccountMode.create;
-  String? _loadErrorMessage;
-  String? _formErrorMessage;
-  Map<String, dynamic>? _invitationData;
+  bool _accountExists = false;
+  String _shopName = '';
+  String _role = '';
+  VbNotice? _notice;
 
   @override
   void initState() {
@@ -54,508 +104,273 @@ class _AcceptInvitationPageState extends State<AcceptInvitationPage> {
     super.dispose();
   }
 
+  void _show(_Step step) {
+    if (!mounted) return;
+    setState(() {
+      _step = step;
+      _isSubmitting = false;
+    });
+  }
+
   Future<void> _loadInvitation() async {
+    if (_step != _Step.checking) {
+      setState(() {
+        _step = _Step.checking;
+        _notice = null;
+      });
+    }
+    if (_token.isEmpty) return _show(_Step.stale);
     try {
-      setState(() {
-        _isLoading = true;
-        _loadErrorMessage = null;
-        _formErrorMessage = null;
-      });
-
-      final token = widget.token.trim();
-      if (token.isEmpty) {
-        _setInvitationLoadError('Invitación no encontrada o ya fue utilizada.');
-        return;
-      }
-
-      final response = await Supabase.instance.client.rpc(
-        'lookup_user_invitation_identity',
-        params: {'p_token': token},
-      ).maybeSingle();
-
-      if (response == null) {
-        _setInvitationLoadError('Invitación no encontrada o ya fue utilizada.');
-        return;
-      }
-
-      final invitation = Map<String, dynamic>.from(response as Map);
-      final email = invitation['email']?.toString().trim() ?? '';
-      final accountExists = invitation['account_exists'];
-      if (email.isEmpty) {
-        _setInvitationLoadError('La invitación no contiene un correo válido.');
-        return;
-      }
-      if (accountExists is! bool) {
-        _setInvitationLoadError(
-          'No pudimos verificar la cuenta asociada a esta invitación.',
-        );
-        return;
-      }
-
+      final invitation = await widget.desk.lookUp(_token);
       if (!mounted) return;
-      final signedInEmail = Supabase.instance.client.auth.currentUser?.email;
-      final hasSession =
-          signedInEmail != null && signedInEmail.trim().isNotEmpty;
-      final sessionMatchesInvitation = hasSession &&
-          signedInEmail.trim().toLowerCase() == email.toLowerCase();
-      setState(() {
-        _invitationData = invitation;
-        _emailController.text = email;
-        _hasMatchingSession = sessionMatchesInvitation;
-        _hasMismatchedSession = hasSession && !sessionMatchesInvitation;
-        if (sessionMatchesInvitation || accountExists) {
-          _accountMode = _InvitationAccountMode.existing;
-        }
-        _isLoading = false;
+      final email = invitation?['email']?.toString().trim() ?? '';
+      if (invitation == null || email.isEmpty) return _show(_Step.stale);
+
+      _emailController.text = email;
+      // La base ya sabe si ese correo tiene cuenta: no hay que preguntarlo.
+      _accountExists = invitation['account_exists'] == true;
+      _shopName = invitation['shop_name']?.toString().trim() ?? '';
+      _role = invitation['role']?.toString() ?? '';
+      final signedIn = widget.desk.signedInEmail?.trim().toLowerCase() ?? '';
+      _show(switch (signedIn) {
+        '' => _withPassword,
+        final open when open == email.toLowerCase() => _Step.accept,
+        _ => _Step.otherAccount,
       });
-    } catch (_) {
-      _setInvitationLoadError(
-        'No pudimos validar la invitación. Inténtalo nuevamente.',
+    } catch (error) {
+      if (!mounted) return;
+      _notice = VbNotice(
+        title: 'No se pudo leer la invitación: ${errorWords(error)}',
+        tone: VbNoticeTone.danger,
       );
+      _show(_Step.unanswered);
     }
   }
 
-  void _setInvitationLoadError(String message) {
-    if (!mounted) return;
-    setState(() {
-      _loadErrorMessage = message;
-      _isLoading = false;
-    });
-  }
+  _Step get _withPassword => _accountExists ? _Step.enter : _Step.create;
 
-  Future<void> _acceptInvitation() async {
-    if (!_formKey.currentState!.validate()) return;
-
+  Future<void> _run(String failure, Future<void> Function() action) async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
     setState(() {
       _isSubmitting = true;
-      _formErrorMessage = null;
+      _notice = null;
     });
-
     try {
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
-      final authService = context.read<AuthService>();
-
-      if (_hasMatchingSession) {
-        await _claimInvitation(authService);
-        return;
-      }
-
-      if (_hasMismatchedSession) {
-        throw const AuthException(
-          'Cierra la sesión actual antes de aceptar esta invitación.',
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _notice = VbNotice(
+          title: '$failure: ${errorWords(error, const [
+                // El correo viene con la invitación: no es lo que falla.
+                ('nvalid login', 'la contraseña no corresponde'),
+              ])}',
+          tone: VbNoticeTone.danger,
         );
-      }
+      });
+    }
+  }
 
-      if (_accountMode == _InvitationAccountMode.existing) {
-        final user =
-            await authService.signInWithEmailAndPassword(email, password);
+  Future<void> _closeTheOther() =>
+      _run('No se pudo cerrar esa cuenta', () async {
+        await context.read<AuthService>().signOut();
+        _show(_withPassword);
+      });
+
+  Future<void> _accept() => _run('No se pudo aceptar la invitación', () async {
+        await _claim(context.read<AuthService>());
+      });
+
+  Future<void> _enter() => _run('No se pudo entrar', () async {
+        final authService = context.read<AuthService>();
+        final email = _emailController.text.trim();
+        final user = await authService.signInWithEmailAndPassword(
+          email,
+          _passwordController.text,
+        );
         if (user.email?.trim().toLowerCase() != email.toLowerCase()) {
           await authService.signOut();
-          throw const AuthException(
-            'No pudimos verificar la cuenta para esta invitación.',
-          );
+          throw const AuthException('La cuenta no es la de esta invitación.');
         }
-        await _claimInvitation(authService);
-        return;
-      }
-
-      final authResponse = await authService.signUpStaffInvitation(
-        email: email,
-        password: password,
-        invitationToken: widget.token.trim(),
-      );
-      if (authResponse.user == null) {
-        throw const AuthException(
-          'No pudimos completar el registro con esta invitación.',
-        );
-      }
-
-      final needsEmailConfirmation = authResponse.session == null;
-      // With email confirmation enabled, server-side assignment occurs when
-      // the user confirms the mailbox link, not necessarily during signup.
-      // If signup issued a session immediately, close it and require a clean
-      // login after the invitation flow.
-      if (authResponse.session != null) {
-        await authService.signOut();
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            needsEmailConfirmation
-                ? 'Cuenta creada. Revisa tu email para confirmar el acceso.'
-                : 'Cuenta creada. Ya puedes iniciar sesión.',
-          ),
-          backgroundColor:
-              needsEmailConfirmation ? Colors.orange : Colors.green,
-          duration: const Duration(seconds: 6),
-        ),
-      );
-      context.go('/login');
-    } on AuthException {
-      if (!mounted) return;
-      setState(() {
-        _formErrorMessage =
-            'No pudimos verificar las credenciales o completar la invitación. Revisa los datos e inténtalo nuevamente.';
-        _isSubmitting = false;
+        await _claim(authService);
       });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _formErrorMessage =
-            'No pudimos completar la invitación. Verifica el enlace e inténtalo nuevamente.';
-        _isSubmitting = false;
-      });
-    }
-  }
 
-  Future<void> _claimInvitation(AuthService authService) async {
-    final accepted = await Supabase.instance.client.rpc(
-      'accept_user_invitation',
-      params: {'p_token': widget.token.trim()},
-    );
-    if (accepted != true) {
-      throw const AuthException('No pudimos completar la invitación.');
-    }
-
+  Future<void> _claim(AuthService authService) async {
+    await widget.desk.accept(_token);
     await authService.refreshSession();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Invitación aceptada. Ya tienes acceso al equipo.'),
-        backgroundColor: Colors.green,
-      ),
-    );
-    context.go('/dashboard');
+    if (mounted) context.go('/dashboard');
   }
 
-  Future<void> _switchSignedInAccount() async {
-    setState(() {
-      _isSubmitting = true;
-      _formErrorMessage = null;
-    });
-    try {
-      await context.read<AuthService>().signOut();
-      if (!mounted) return;
-      setState(() {
-        _hasMatchingSession = false;
-        _hasMismatchedSession = false;
-        _accountMode = _InvitationAccountMode.existing;
-        _isSubmitting = false;
+  Future<void> _create() => _run('No se pudo crear la cuenta', () async {
+        final authService = context.read<AuthService>();
+        final authResponse = await authService.signUpStaffInvitation(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+          invitationToken: _token,
+        );
+        if (authResponse.user == null) {
+          throw const AuthException('La invitación ya no sirve.');
+        }
+        // Con el correo por confirmar, la base la asigna al abrir el enlace. Si
+        // la cuenta partió abierta, se cierra: se entra desde la puerta.
+        if (authResponse.session != null) {
+          await authService.signOut();
+        }
+        _show(authResponse.session == null ? _Step.confirm : _Step.created);
       });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _formErrorMessage =
-            'No pudimos cambiar la sesión. Inténtalo nuevamente.';
-        _isSubmitting = false;
-      });
-    }
-  }
-
-  void _changeAccountMode(_InvitationAccountMode mode) {
-    if (_accountMode == mode) return;
-    _formKey.currentState?.reset();
-    _passwordController.clear();
-    _confirmPasswordController.clear();
-    setState(() {
-      _accountMode = mode;
-      _formErrorMessage = null;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.blue.shade400,
-              Colors.blue.shade700,
-            ],
-          ),
-        ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Card(
-              elevation: 8,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 500),
-                padding: const EdgeInsets.all(32.0),
-                child: _isLoading
-                    ? const Center(
-                        child: CircularProgressIndicator(),
-                      )
-                    : _loadErrorMessage != null
-                        ? _buildErrorView()
-                        : _buildInvitationForm(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErrorView() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.error_outline,
-          size: 64,
-          color: Colors.red.shade400,
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Error',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _loadErrorMessage!,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.red.shade700),
-        ),
-        const SizedBox(height: 24),
-        ElevatedButton(
-          onPressed: () => context.go('/login'),
-          child: const Text('Ir al Login'),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInvitationForm() {
-    final shopName =
-        _invitationData!['shop_name']?.toString().trim() ?? 'tu empresa';
-    final role = _invitationData!['role']?.toString() ?? '';
-
+    final email = _emailController.text;
     return Form(
       key: _formKey,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Icon(
-            Icons.person_add,
-            size: 64,
-            color: Theme.of(context).primaryColor,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '¡Bienvenido!',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Te invitaron al equipo de $shopName. Elige cómo quieres vincular tu acceso.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 24),
-
-          // Role badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.blue.shade50,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.badge, size: 20, color: Colors.blue.shade700),
-                const SizedBox(width: 8),
-                Text(
-                  'Rol: ${_getRoleDisplayName(role)}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue.shade700,
-                  ),
+      child: AutofillGroup(
+        child: SignInFrame(
+          title: switch (_step) {
+            _Step.checking => 'Invitación',
+            _Step.unanswered => 'Invitación',
+            _Step.stale => 'La invitación ya no sirve',
+            _Step.confirm => 'Falta confirmar el correo',
+            _Step.created => 'Cuenta creada',
+            _ => _shopName.isEmpty ? 'Invitación' : 'Equipo de $_shopName',
+          },
+          subtitle: switch (_step) {
+            _Step.otherAccount ||
+            _Step.accept ||
+            _Step.enter ||
+            _Step.create when _role.isNotEmpty =>
+              'Cuenta de ${erpRoleLabel(_role).toLowerCase()}',
+            _ => null,
+          },
+          notice: _notice ??
+              (_step == _Step.otherAccount
+                  ? const VbNotice(
+                      title: 'En este equipo hay otra cuenta abierta',
+                      tone: VbNoticeTone.warning,
+                    )
+                  : null),
+          children: switch (_step) {
+            _Step.checking => const [
+                LinearProgressIndicator(
+                    semanticsLabel: 'Revisando la invitación'),
+              ],
+            _Step.unanswered => [
+                SignInButton(label: 'Reintentar', onPressed: _loadInvitation),
+              ],
+            _Step.stale => [
+                const _Says('Venció, o ya se usó. El administrador puede '
+                    'enviar otra.'),
+                _toTheDoor,
+              ],
+            _Step.confirm => [
+                _Says('El enlace va a $email. Al abrirlo, la cuenta queda '
+                    'lista.'),
+                _toTheDoor,
+              ],
+            _Step.created => [_toTheDoor],
+            _Step.otherAccount => [
+                _email,
+                const SizedBox(height: 22),
+                SignInButton(
+                  label: 'Cerrar la otra cuenta',
+                  busy: _isSubmitting,
+                  onPressed: _closeTheOther,
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Email field (read-only)
-          TextFormField(
-            controller: _emailController,
-            readOnly: true,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              prefixIcon: Icon(Icons.email),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          if (_hasMismatchedSession) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'Hay otra cuenta iniciada en este dispositivo. Cámbiala antes de continuar con la invitación.',
-                style: TextStyle(color: Colors.orange.shade900),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ] else if (_hasMatchingSession) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.green.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'La cuenta correcta ya está iniciada. Puedes aceptar la invitación sin volver a ingresar tu contraseña.',
-                style: TextStyle(color: Colors.green.shade900),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ] else ...[
-            SegmentedButton<_InvitationAccountMode>(
-              selected: {_accountMode},
-              showSelectedIcon: false,
-              onSelectionChanged: (selection) =>
-                  _changeAccountMode(selection.first),
-              segments: const [
-                ButtonSegment(
-                  value: _InvitationAccountMode.create,
-                  icon: Icon(Icons.person_add_outlined),
-                  label: Text('Crear cuenta'),
-                ),
-                ButtonSegment(
-                  value: _InvitationAccountMode.existing,
-                  icon: Icon(Icons.login),
-                  label: Text('Ya tengo cuenta'),
+            _Step.accept => [
+                _email,
+                const SizedBox(height: 22),
+                SignInButton(
+                  label: 'Aceptar la invitación',
+                  busy: _isSubmitting,
+                  onPressed: _accept,
                 ),
               ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: ValueKey('invitation-password-${_accountMode.name}'),
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              decoration: InputDecoration(
-                labelText: _accountMode == _InvitationAccountMode.create
-                    ? 'Crear contraseña'
-                    : 'Contraseña actual',
-                prefixIcon: const Icon(Icons.lock),
-                suffixIcon: IconButton(
-                  icon: Icon(_obscurePassword
-                      ? Icons.visibility
-                      : Icons.visibility_off),
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                ),
-                border: const OutlineInputBorder(),
-                helperText: _accountMode == _InvitationAccountMode.create
-                    ? AuthInputValidation.strongPasswordHelper
-                    : null,
-              ),
-              validator: (value) => AuthInputValidation.validatePassword(
-                value,
-                isNewPassword: _accountMode == _InvitationAccountMode.create,
-              ),
-            ),
-            if (_accountMode == _InvitationAccountMode.create) ...[
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _confirmPasswordController,
-                obscureText: _obscureConfirmPassword,
-                decoration: InputDecoration(
-                  labelText: 'Confirmar contraseña',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscureConfirmPassword
-                        ? Icons.visibility
-                        : Icons.visibility_off),
-                    onPressed: () => setState(() =>
-                        _obscureConfirmPassword = !_obscureConfirmPassword),
+            _Step.enter => [
+                _email,
+                const SizedBox(height: 14),
+                PasswordField(
+                  key: const ValueKey('invitation-password'),
+                  controller: _passwordController,
+                  isHidden: _obscurePassword,
+                  onHide: (hidden) => setState(() => _obscurePassword = hidden),
+                  onDone: _enter,
+                  validator: (value) => AuthInputValidation.validatePassword(
+                    value,
+                    isNewPassword: false,
                   ),
-                  border: const OutlineInputBorder(),
                 ),
-                validator: (value) =>
-                    AuthInputValidation.validatePasswordConfirmation(
-                  value,
-                  password: _passwordController.text,
+                const SizedBox(height: 22),
+                SignInButton(
+                  label: 'Entrar',
+                  busy: _isSubmitting,
+                  onPressed: _enter,
                 ),
-              ),
-            ],
-          ],
-          const SizedBox(height: 24),
-
-          // Error message
-          if (_formErrorMessage != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                _formErrorMessage!,
-                style: TextStyle(color: Colors.red.shade700),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Submit button
-          ElevatedButton(
-            onPressed: _isSubmitting
-                ? null
-                : _hasMismatchedSession
-                    ? _switchSignedInAccount
-                    : _acceptInvitation,
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: _isSubmitting
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    _hasMismatchedSession
-                        ? 'Cambiar cuenta'
-                        : _hasMatchingSession
-                            ? 'Aceptar invitación'
-                            : _accountMode == _InvitationAccountMode.create
-                                ? 'Crear cuenta'
-                                : 'Ingresar y aceptar',
+              ],
+            _Step.create => [
+                _email,
+                const SizedBox(height: 14),
+                PasswordField(
+                  key: const ValueKey('invitation-new-password'),
+                  controller: _passwordController,
+                  isNew: true,
+                  isHidden: _obscurePassword,
+                  onHide: (hidden) => setState(() => _obscurePassword = hidden),
+                  validator: (value) => AuthInputValidation.validatePassword(
+                    value,
+                    isNewPassword: true,
                   ),
-          ),
-        ],
+                ),
+                const SizedBox(height: 14),
+                PasswordField(
+                  key: const ValueKey('invitation-password-confirmation'),
+                  label: 'Contraseña, otra vez',
+                  controller: _confirmPasswordController,
+                  isHidden: _obscurePassword,
+                  onDone: _create,
+                  validator: (value) =>
+                      AuthInputValidation.validatePasswordConfirmation(
+                    value,
+                    password: _passwordController.text,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SignInButton(
+                  label: 'Crear la cuenta',
+                  busy: _isSubmitting,
+                  onPressed: _create,
+                ),
+              ],
+          },
+        ),
       ),
     );
   }
 
-  String _getRoleDisplayName(String role) {
-    const roleMap = {
-      'admin': 'Administrador',
-      'manager': 'Gerente',
-      'cashier': 'Cajero',
-      'mechanic': 'Mecánico',
-      'accountant': 'Contador',
-    };
-    return roleMap[role] ?? role;
-  }
+  /// Con qué correo se entra después. Va como campo para que el teléfono guarde
+  /// la contraseña con él.
+  Widget get _email => TextFormField(
+        controller: _emailController,
+        readOnly: true,
+        autofillHints: const [AutofillHints.username],
+        decoration: const InputDecoration(labelText: 'Correo'),
+      );
+
+  Widget get _toTheDoor => SignInButton(
+        label: 'Entrar',
+        onPressed: () => context.go('/login'),
+      );
+}
+
+class _Says extends StatelessWidget {
+  const _Says(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 22),
+        child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+      );
 }

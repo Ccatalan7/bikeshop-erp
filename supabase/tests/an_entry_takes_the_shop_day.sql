@@ -35,8 +35,8 @@ select is((
        and p.prosrc ~* 'insert\s+into\s+(public\.)?journal_entries') f
    where f.con_regla < f.asientos), 
   -- Día de la cartola, del conteo, del asiento manual o de la copia repuesta; y
-  -- cinco antiguas que nadie llama.
-  'apply_bank_reconciliation_actions_v2, apply_bank_reconciliation_actions_without_terminal_settlements, create_mechanic_job_journal_entry, create_prepaid_purchase_confirmation_entry, create_purchase_invoice_journal_entry, create_sales_invoice_journal_entry, post_cash_difference_internal, post_manual_journal_v1, record_cash_item_internal, restore_backup_legacy_rows_internal, reverse_manual_journal_v1, reverse_purchase_invoice_journal_entry, settle_prepaid_inventory_on_order',
+  -- dos antiguas que nadie llama.
+  'apply_bank_reconciliation_actions_v2, apply_bank_reconciliation_actions_without_terminal_settlements, create_mechanic_job_journal_entry, create_sales_invoice_journal_entry, post_cash_difference_internal, post_manual_journal_v1, record_cash_item_internal, restore_backup_legacy_rows_internal, reverse_manual_journal_v1',
   'una función nueva que asienta usa accounting_day_internal');
 
 -- De punta a punta lo prueba the_cash_is_counted.sql: corrida después de las 21:00 de

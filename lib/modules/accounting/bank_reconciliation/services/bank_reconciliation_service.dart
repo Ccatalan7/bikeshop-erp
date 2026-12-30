@@ -209,6 +209,7 @@ class BankReconciliationService {
     required String prompt,
   }) async {
     final result = await GeminiProxyService().generateContent(
+      task: AiTask.bankStatement,
       model: aiModel,
       systemInstruction: <String, dynamic>{
         'parts': <Map<String, dynamic>>[
@@ -713,7 +714,7 @@ class BankReconciliationService {
       },
     );
     final context = const BankReconciliationCatalogCodec().context(raw);
-    return context.withRules(await loadRules());
+    return context.copyWith(rules: await loadRules());
   }
 
   /// The company's rules for statement lines by their words. Without them

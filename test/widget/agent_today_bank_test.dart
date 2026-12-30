@@ -95,6 +95,16 @@ const _fee = <String, dynamic>{
     {'option': 0, 'label': 'Anotar comisión'}
   ],
 };
+const _missing = <String, dynamic>{
+  ..._base,
+  'kind': 'bank_missing',
+  'key': 'bank_missing:p1',
+  'title': 'Pago sin abono en la cartola',
+  'detail': r'FV-90001 · Persona Inventada · $20.000 · aviso del 18/11',
+  'invoice_id': 'venta-1',
+  'payment_id': 'p1',
+  'through': '2026-11-30',
+};
 const _reply = <String, dynamic>{
   'kind': 'chat_reply',
   'key': 'urgent',
@@ -283,6 +293,41 @@ void main() {
     expect(answers, isEmpty);
     expect(service.marks, isEmpty);
   });
+
+  testWidgets('Un pago que la cartola no trae abre su venta', (tester) async {
+    await mount(tester, [_missing, _unread]);
+    expect(find.text('Pago sin abono en la cartola'), findsOneWidget);
+    expect(
+        find.text(r'FV-90001 · Persona Inventada · $20.000 · aviso del 18/11'),
+        findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Abrir la venta'));
+    await tester.pump();
+    expect(workspaces.routes, ['/sales/invoices/venta-1']);
+    expect(answers, isEmpty, reason: 'mirar no lo deshace ni lo contesta');
+  });
+
+  for (final (name, width, panel, scale) in const [
+    ('telefono', 384.0, 384.0, 1.0),
+    ('computador', 1400.0, 405.0, 1.0),
+    ('letra-grande', 360.0, 360.0, 1.5),
+  ]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('Un pago sin abono, $name y ${brightness.name}',
+          (tester) async {
+        await mount(tester, [_missing, _unread],
+            width: width,
+            panel: panel,
+            height: 420,
+            scale: scale,
+            brightness: brightness);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.bySemanticsLabel('Abrir la venta')).height,
+            greaterThanOrEqualTo(width < 900 ? 48 : 0));
+        await captureFrame('hoy-banco-sin-abono-$name-${brightness.name}',
+            of: find.byKey(const ValueKey('bank-today-frame')));
+      });
+    }
+  }
 
   testWidgets('Anotar la comisión usa la pregunta de la terminal',
       (tester) async {

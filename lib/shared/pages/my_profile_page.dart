@@ -1168,7 +1168,7 @@ class _ProfileRailIdentity extends StatelessWidget {
       key: const ValueKey('erp-profile-identity-header'),
       container: true,
       label: '${profile.displayName}, ${profile.email}, '
-          '${_roleLabel(profile.role)}, ${profile.tenantName}',
+          '${erpRoleLabel(profile.role)}, ${profile.tenantName}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1193,7 +1193,7 @@ class _ProfileRailIdentity extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      employee?.jobTitle ?? _roleLabel(profile.role),
+                      employee?.jobTitle ?? erpRoleLabel(profile.role),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1246,8 +1246,8 @@ class _ProfileRailIdentity extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   employee == null
-                      ? '${_roleLabel(profile.role)} · sin ficha'
-                      : '${_roleLabel(profile.role)} · ${employee.employeeNumber}',
+                      ? '${erpRoleLabel(profile.role)} · sin ficha'
+                      : '${erpRoleLabel(profile.role)} · ${employee.employeeNumber}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1350,7 +1350,7 @@ class _ProfileIdentityHeader extends StatelessWidget {
       key: const ValueKey('erp-profile-identity-header'),
       container: true,
       label:
-          '${profile.displayName}, ${profile.email}, ${_roleLabel(profile.role)}, ${profile.tenantName}',
+          '${profile.displayName}, ${profile.email}, ${erpRoleLabel(profile.role)}, ${profile.tenantName}',
       child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -1472,7 +1472,7 @@ class _IdentityAccountContext extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '${profile.tenantName} · ${_roleLabel(profile.role)}',
+          '${profile.tenantName} · ${erpRoleLabel(profile.role)}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -3615,7 +3615,8 @@ class _AccessDetails extends StatelessWidget {
                   label: 'Subdominio',
                   value: profile.tenantSubdomain ?? 'Sin subdominio',
                 ),
-                _DefinitionData(label: 'Rol', value: _roleLabel(profile.role)),
+                _DefinitionData(
+                    label: 'Rol', value: erpRoleLabel(profile.role)),
               ],
             ),
           ),
@@ -4829,19 +4830,6 @@ class _ErpPasswordChangeDialogState extends State<_ErpPasswordChangeDialog> {
       ),
     );
   }
-}
-
-String _roleLabel(String role) {
-  return switch (role) {
-    'owner' => 'Propietario/a',
-    'admin' => 'Administrador/a',
-    'manager' => 'Gerente',
-    'cashier' => 'Cajero/a',
-    'mechanic' => 'Mecánico/a',
-    'accountant' => 'Contador/a',
-    'employee' => 'Trabajador/a',
-    _ => role,
-  };
 }
 
 String _employeeStatusLabel(String status) {

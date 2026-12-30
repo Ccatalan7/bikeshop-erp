@@ -10,8 +10,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage } from "../_shared/claude_usage.ts";
 import {
   parseSheetInput,
   parseSheetTicket,
@@ -90,7 +90,13 @@ async function read(readId: string, token: string): Promise<Json> {
       const message = await anthropic.messages.create(
         { ...request, model } as unknown as Parameters<typeof anthropic.messages.create>[0],
       ) as unknown as Json;
-      await recordUsage(client, input.tenantId, model, message.usage);
+      await recordClaudeUsage(client, {
+        task: "product_sheet_read",
+        tenantId: input.tenantId,
+        askedBy: null,
+        model,
+        usage: message.usage,
+      });
       return message;
     }, input);
     ({ reading, failure } = outcome);
@@ -112,27 +118,4 @@ async function read(readId: string, token: string): Promise<Json> {
     saved,
     seconds: Math.round((Date.now() - started) / 1000),
   };
-}
-
-async function recordUsage(
-  client: Client,
-  tenantId: string,
-  model: string,
-  usage: unknown,
-) {
-  const tokens = claudeTokenUsage(usage);
-  const cost = claudeCostMicrousd(model, tokens);
-  if (cost === null) return;
-  const { error } = await client.from("ai_usage_events").insert({
-    tenant_id: tenantId,
-    source: "erp_tasks",
-    model,
-    input_tokens: tokens.inputTokens,
-    output_tokens: tokens.outputTokens,
-    cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-    cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-    cache_read_tokens: tokens.cacheReadTokens,
-    cost_microusd: cost,
-  });
-  if (error) console.warn("[PRODUCT-SHEET-READ] The usage was not recorded");
 }

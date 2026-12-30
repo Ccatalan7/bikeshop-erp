@@ -89,6 +89,12 @@ db-cpu environment="production":
     #!/usr/bin/env bash
     exec bash scripts/db/query.sh "{{environment}}" --file supabase/manual_checks/diagnostics/cpu_pressure_profile.sql
 
+# What each task spent on Claude this month, today and the six days before,
+# and what is left of the monthly cap.
+db-claude environment="production":
+    #!/usr/bin/env bash
+    exec bash scripts/db/query.sh "{{environment}}" --file scripts/db/claude_spend.sql
+
 # Memory, swap and the two disks of the production database's machine
 # (Supabase's «Disk IO Budget» warning). `just db-machine --watch 5` adds
 # the rate of each of the next five minutes.

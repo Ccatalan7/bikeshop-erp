@@ -3,6 +3,7 @@ import 'bank_counterparty_identity.dart';
 import 'bank_reconciliation_matcher.dart';
 import 'bank_statement_repeats.dart';
 import 'bank_statement_rule_text.dart';
+import 'bank_transfer_notices.dart';
 
 /// Why the ERP closes a bank movement by itself.
 enum BankAutopilotClose {
@@ -386,7 +387,8 @@ class BankAutopilot {
       candidate.direction == movement.direction &&
       candidate.amountClp == movement.amountClp &&
       candidate.occurredOn.daysUntil(movement.bookingDate!).abs() <= twinDays &&
-      _identity(movement, candidate) != BankIdentityStrength.conflict;
+      _identity(movement, candidate) != BankIdentityStrength.conflict &&
+      BankTransferNotices.allow(movement, candidate);
 
   /// A rule is written in words, so it would also take a charge a hundred
   /// times larger from the same merchant.
@@ -468,10 +470,11 @@ class BankAutopilot {
     if (apart) return doubt(BankAutopilotDoubt.farWithoutName, [operation]);
     // Without a name that says so, the amount has to be the only one around
     // these days. Somebody else does pay for a customer, so a sale in another
-    // name counts as possible too.
+    // name counts as possible too, unless its own notice says who paid it.
     bool couldBe(
             BankStatementMovement line, BankReconciliationCandidate item) =>
-        !strong || _identity(line, item) == BankIdentityStrength.strong;
+        BankTransferNotices.allow(line, item) &&
+        (!strong || _identity(line, item) == BankIdentityStrength.strong);
 
     final twins = <BankReconciliationCandidate>[
       for (final other in candidates)
@@ -500,9 +503,15 @@ class BankAutopilot {
       sourceRowId: movement.sourceRowId,
       close: BankAutopilotClose.operation,
       proposal: chosen,
-      evidence: '${operation.label} · '
-          '${strong ? 'mismo nombre y monto' : 'única por ese monto'}, '
-          '${_apart(days)}',
+      evidence: '${operation.label} · ${switch (identity) {
+        BankIdentityStrength.strong
+            when !BankCounterpartyIdentity.compare(
+                    movement.party, operation.ownNames)
+                .isStrong =>
+          'aviso del banco con ese nombre y monto',
+        BankIdentityStrength.strong => 'mismo nombre y monto',
+        _ => 'única por ese monto',
+      }}, ${_apart(days)}',
     );
   }
 
@@ -529,13 +538,9 @@ class BankAutopilot {
   static BankIdentityStrength _identity(
     BankStatementMovement movement,
     BankReconciliationCandidate candidate,
-  ) {
-    final observed = movement.counterpartyObserved?.trim() ?? '';
-    return BankCounterpartyIdentity.compare(
-      observed.isNotEmpty ? observed : movement.description,
-      candidate.identityNames,
-    ).strength;
-  }
+  ) =>
+      BankCounterpartyIdentity.compare(movement.party, candidate.identityNames)
+          .strength;
 
   /// A card sale reaches the bank inside a deposit, never as a transfer for
   /// its amount.

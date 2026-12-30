@@ -8,7 +8,13 @@ import {
   UnsupportedGeminiRequest,
   wantsJson,
 } from "./claude_translation.ts";
-import { recordStop, recordUsage, usageLedgerArgs, type UsageRpc } from "./usage_ledger.ts";
+import {
+  appTask,
+  recordStop,
+  recordUsage,
+  usageLedgerArgs,
+  type UsageRpc,
+} from "./usage_ledger.ts";
 import {
   type ClaudeModelsRpc,
   loadClaudeModels,
@@ -94,8 +100,13 @@ let ledgerClient: ReturnType<typeof createClient> | undefined;
 
 /// Anota el costo de la llamada después de responder: la persona no espera
 /// a la base, y si anotar falla la respuesta ya salió.
-function scheduleUsage(userId: string, requestedModel: string, message: Record<string, unknown>) {
-  const args = usageLedgerArgs(userId, requestedModel, message);
+function scheduleUsage(
+  userId: string,
+  requestedModel: string,
+  message: Record<string, unknown>,
+  task: string,
+) {
+  const args = usageLedgerArgs(userId, requestedModel, message, task);
   if (!args) {
     console.warn("[GEMINI-PROXY] Claude model without a published price; usage not recorded");
     return;
@@ -203,7 +214,7 @@ async function callClaude(body: Record<string, unknown>, userId: string) {
     throw new ProxyError(502, "provider_invalid_response", "AI provider response is invalid");
   }
   note(claudeStopReasonError((message as Record<string, unknown>).stop_reason));
-  scheduleUsage(userId, params.model, message as Record<string, unknown>);
+  scheduleUsage(userId, params.model, message as Record<string, unknown>, appTask(body.task));
   return claudeResponseToGemini(message as Record<string, unknown>, { json: wantsJson(body) });
 }
 

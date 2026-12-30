@@ -163,6 +163,9 @@ enum AgentTodayKind {
   bankUnread('bank_unread'),
   bankCommission('bank_commission'),
 
+  /// Lo anotó un aviso del banco y la cartola de ese día no lo trae.
+  bankMissing('bank_missing'),
+
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
 
@@ -177,7 +180,8 @@ enum AgentTodayKind {
       this == bankClosed ||
       this == bankQuestion ||
       this == bankUnread ||
-      this == bankCommission;
+      this == bankCommission ||
+      this == bankMissing;
 
   static AgentTodayKind? fromCode(Object? code) {
     for (final kind in values) {

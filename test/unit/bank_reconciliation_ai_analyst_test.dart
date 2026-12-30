@@ -131,6 +131,8 @@ Map<String, String> _ids(String prompt) {
       'IVA Débito',
       'Aportes de socio',
       'Ulises Toledo',
+      'Rosa Elvira',
+      'Venta FV-90001',
     ]) {
       if (fields.contains(key)) {
         ids.putIfAbsent(
@@ -278,6 +280,73 @@ void main() {
     expect(result['mother']!.question, '¿Le pagaste a Rafael?');
     expect(result['repay']!.hasProposal, isFalse);
     expect(result['owner']!.hasProposal, isFalse);
+  });
+
+  test('a sale whose bank notice names somebody else is not linked', () async {
+    final sale = BankReconciliationCandidate(
+      targetKind: BankReconciliationTargetKind.salesPayment,
+      targetId: 'sale',
+      direction: BankMovementDirection.credit,
+      amountClp: 9000,
+      occurredOn: const BankCivilDate(2026, 12, 18),
+      label: 'Venta FV-90001',
+      counterparty: 'Escuela',
+      paymentMethodCode: 'transfer',
+    );
+    Future<bool> links(BankReconciliationCandidate candidate) async {
+      final result = await BankReconciliationAiAnalyst(
+        generate: ({required system, required prompt}) async {
+          final ids = _ids(prompt);
+          return jsonEncode({
+            'rows': [
+              {
+                'row': ids['Rosa Elvira'],
+                'explanation': 'Mismo monto.',
+                'proposal': {
+                  'type': 'link',
+                  'ops': [ids['Venta FV-90001']],
+                },
+              },
+            ],
+          });
+        },
+      ).analyze(
+        draft: BankReconciliationPreparedDraft(
+          fileSha256: 'a' * 64,
+          filename: 'cartola.pdf',
+          sourceType: 'pdf_text',
+          parserName: 'test',
+          parserVersion: '1',
+          rows: [
+            BankReconciliationRowDraft(
+              movement: _movement(
+                  'credit',
+                  const BankCivilDate(2026, 12, 11),
+                  BankMovementDirection.credit,
+                  9000,
+                  'Traspaso De: Rosa Elvira Tapia'),
+              proposals: const [],
+            ),
+          ],
+          candidateCatalog: [candidate],
+        ),
+        options: _options,
+      );
+      return result['credit']!.hasProposal;
+    }
+
+    expect(await links(sale), isTrue);
+    expect(
+        await links(sale.withNotices([
+          BankTransferNotice(
+            id: 'n',
+            amountClp: 9000,
+            receivedAt: DateTime.utc(2026, 12, 18, 17, 11),
+            bankDay: const BankCivilDate(2026, 12, 21),
+            payer: 'Bruno Salas Vidal',
+          )
+        ])),
+        isFalse);
   });
 
   test('money coming in is never split into an expense account', () async {

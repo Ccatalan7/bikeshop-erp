@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "a-purchase-knows-its-entry",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "storage",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/document_accounting_context_service.dart",
+      "sha256": "78f5328524f7e01de86e61e09bbf6a2048d71d6f6ebdb67510ef37b51c9f4a18"
+    }
+  ]
+}

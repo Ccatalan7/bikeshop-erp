@@ -11,6 +11,7 @@ import {
 } from "../_shared/claude_models.ts";
 import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage } from "../_shared/claude_usage.ts";
 import { parseTodayTicket, prepareQuote } from "../_shared/today_prepare.ts";
 
 type Json = Record<string, unknown>;
@@ -71,7 +72,11 @@ async function prepare(workId: string, token: string): Promise<Json> {
   const tenant = (data as { tenant?: string } | null)?.tenant;
   if (!context || !tenant) return { outcome: "nothing_to_prepare" };
 
-  const model = (await loadClaudeModels(rpc)).today_prepare;
+  const [{ today_prepare: model }, { data: asked }] = await Promise.all([
+    loadClaudeModels(rpc),
+    client.from("today_claude_work").select("asked_by")
+      .eq("tenant_id", tenant).eq("id", workId).maybeSingle(),
+  ]);
   const anthropic = new Anthropic({ apiKey: ANTHROPIC_API_KEY, timeout: 90_000, maxRetries: 1 });
   let result: Json | null = null;
   let failure: string | null = null;
@@ -81,22 +86,15 @@ async function prepare(workId: string, token: string): Promise<Json> {
       const message = await anthropic.messages.create(
         { ...request, model } as unknown as Parameters<typeof anthropic.messages.create>[0],
       ) as unknown as Json;
-      const tokens = claudeTokenUsage(message.usage);
-      cost = claudeCostMicrousd(model, tokens);
-      if (cost !== null) {
-        const { error: unrecorded } = await client.from("ai_usage_events").insert({
-          tenant_id: tenant,
-          source: "erp_tasks",
-          model,
-          input_tokens: tokens.inputTokens,
-          output_tokens: tokens.outputTokens,
-          cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-          cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-          cache_read_tokens: tokens.cacheReadTokens,
-          cost_microusd: cost,
-        });
-        if (unrecorded) console.warn("[TODAY-PREPARE] The usage was not recorded");
-      }
+      // Va también con el trabajo que preparó (`today_claude_finish_v1`).
+      cost = claudeCostMicrousd(model, claudeTokenUsage(message.usage));
+      await recordClaudeUsage(client, {
+        task: "today_prepare",
+        tenantId: tenant,
+        askedBy: asked?.asked_by ?? null,
+        model,
+        usage: message.usage,
+      });
       return message;
     }, context);
     ({ result, failure } = outcome);

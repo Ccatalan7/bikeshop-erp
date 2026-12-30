@@ -127,6 +127,24 @@ Json _facts({
       ],
     };
 
+final _incoming = {
+  ..._transfer,
+  'direction': 'credit',
+  'description': 'Traspaso De: Cliente Taller Norte',
+  'normalized_description': 'traspaso de cliente taller norte',
+  'counterparty_observed': null,
+};
+
+final _sale = {
+  ..._payment,
+  'direction': 'credit',
+  'target_kind': 'sales_payment',
+  'label': 'Venta 41',
+  'counterparty': 'Mostrador',
+  'payment_method_code': 'transfer',
+  'noted_at': '2026-05-08T10:00:00-04:00',
+};
+
 final _second = {
   ..._transfer,
   'id': 'another',
@@ -292,6 +310,22 @@ final _scenarios = <String, Json>{
   'overlap': _facts(
       second: {..._transfer, 'id': 'another', 'file_sha256': 'b' * 64},
       candidates: [_payment]),
+  // Two sales for the same amount: the notice of one says it is not this one.
+  'noticed': {
+    ..._facts(row: _incoming, candidates: [
+      _sale,
+      {..._sale, 'target_id': 'd', 'noted_at': '2026-05-12T16:30:00-04:00'}
+    ]),
+    'notices': [
+      {
+        'id': 'notice',
+        'amount': 34000,
+        'payer': 'Otra Persona',
+        'received_at': '2026-05-12T16:10:00-04:00',
+        'bank_day': '2026-05-13'
+      }
+    ]
+  },
   'twoCards': _facts(row: {
     ..._card,
     'mailed': true

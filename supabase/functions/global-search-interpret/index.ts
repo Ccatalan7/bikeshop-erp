@@ -17,6 +17,7 @@ import {
   runGlobalSearchInterpret,
 } from "../_shared/global_search_interpret.ts";
 import { loadClaudeModels, noteClaudeCall } from "../_shared/claude_models.ts";
+import { recordClaudeUsage, sessionPerson } from "../_shared/claude_usage.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -94,24 +95,43 @@ serve(async (request) => {
         params as unknown as Parameters<typeof anthropic.messages.create>[0],
       ) as unknown as Promise<InterpretMessage>
     : null;
+  const service = SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+    : null;
+  // Después de contestar: quien busca no espera estas anotaciones.
+  const later = (work: Promise<unknown>) =>
+    (globalThis as { EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void } })
+      .EdgeRuntime?.waitUntil?.(work);
   const answer = await runGlobalSearchInterpret(
-    { createMessage, model, effort: EFFORT, today: chileToday() },
+    {
+      createMessage,
+      model,
+      effort: EFFORT,
+      today: chileToday(),
+      // El taller ya está comprobado: `global_search_v1` contestó por él.
+      spent: (usage, microusd) =>
+        service && later(recordClaudeUsage(service, {
+          task: "search_interpret",
+          tenantId: parsed.tenantId,
+          askedBy: sessionPerson(authorization),
+          model,
+          tokens: usage,
+          microusd,
+        })),
+    },
     parsed,
     finance,
   );
   // Conteos, costo y estado: nunca lo que se escribió.
   console.log("[GLOBAL-SEARCH-INTERPRET]", JSON.stringify(answer.log));
-  if (SUPABASE_SERVICE_ROLE_KEY) {
-    const service = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    // Después de contestar: quien busca no espera esta anotación.
-    (globalThis as { EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void } })
-      .EdgeRuntime?.waitUntil?.(noteClaudeCall((fn, args) => service.rpc(fn, args), {
-        route: "search_interpret",
-        model,
-        error: answer.failure,
-      }));
+  if (service) {
+    later(noteClaudeCall((fn, args) => service.rpc(fn, args), {
+      route: "search_interpret",
+      model,
+      error: answer.failure,
+    }));
   }
   return json(answer.body, answer.status);
 });

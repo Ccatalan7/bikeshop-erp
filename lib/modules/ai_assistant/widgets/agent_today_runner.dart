@@ -439,20 +439,26 @@ void openBankFromToday(BuildContext context, AgentTodayItem item,
     {bool solos = false}) {
   final today = context.read<AgentTodayController>();
   final data = item.bank;
-  final route = Uri(
-    path: '/accounting/bank-reconciliation',
-    queryParameters: <String, String>{
-      if (item.kind == AgentTodayKind.bankQuestion && data['row_id'] != null)
-        'row': data['row_id'].toString(),
-      if (item.kind == AgentTodayKind.bankUnread && data['message_id'] != null)
-        'message': data['message_id'].toString(),
-      if (item.kind == AgentTodayKind.bankClosed && data['import_id'] != null)
-        'import': data['import_id'].toString(),
-      if (solos) 'view': 'solos',
-    },
-  );
+  final route = item.kind == AgentTodayKind.bankMissing
+      // El pago se corrige o se deshace en su venta.
+      ? '/sales/invoices/${data['invoice_id']}'
+      : Uri(
+          path: '/accounting/bank-reconciliation',
+          queryParameters: <String, String>{
+            if (item.kind == AgentTodayKind.bankQuestion &&
+                data['row_id'] != null)
+              'row': data['row_id'].toString(),
+            if (item.kind == AgentTodayKind.bankUnread &&
+                data['message_id'] != null)
+              'message': data['message_id'].toString(),
+            if (item.kind == AgentTodayKind.bankClosed &&
+                data['import_id'] != null)
+              'import': data['import_id'].toString(),
+            if (solos) 'view': 'solos',
+          },
+        ).toString();
   unawaited(context
       .read<WorkspaceManager>()
-      .pushActiveWorkspace<void>(route.toString())
+      .pushActiveWorkspace<void>(route)
       .whenComplete(today.refreshSoon));
 }

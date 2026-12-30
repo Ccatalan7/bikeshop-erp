@@ -616,8 +616,8 @@ void main() {
         expect(result.kind, ProductDuplicateDecisionKind.abstained,
             reason: probe.name);
         expect(result.recommendations, isEmpty, reason: probe.name);
-        expect(result.adjudication?.decision,
-            AIProductMatchDecisionKind.composite,
+        expect(
+            result.adjudication?.decision, AIProductMatchDecisionKind.composite,
             reason: probe.name);
         expect(result.compositeComponents.single.quantity, 2,
             reason: probe.name);
@@ -693,7 +693,8 @@ void main() {
       expect(proxy.calls, 3,
           reason: 'leaf adjudication, global screen, full adjudication');
       expect(result.kind, ProductDuplicateDecisionKind.abstained);
-      expect(result.adjudication?.decision, AIProductMatchDecisionKind.composite);
+      expect(
+          result.adjudication?.decision, AIProductMatchDecisionKind.composite);
       expect(result.compositeComponents.single.productId, 'misfiled');
       expect(result.aiCompositeProposal, contains('AE0318'));
       service.dispose();
@@ -1332,6 +1333,7 @@ class _Proxy extends GeminiProxyService {
 
   @override
   Future<GeminiProxyGenerateResult> generateContent({
+    required AiTask task,
     required String model,
     required List<Map<String, dynamic>> contents,
     Map<String, dynamic>? systemInstruction,

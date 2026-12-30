@@ -4,6 +4,7 @@ import 'bank_reconciliation_catalog_codec.dart';
 import 'bank_statement_account.dart';
 import 'bank_statement_codec.dart';
 import 'bank_statement_repeats.dart';
+import 'bank_transfer_notices.dart';
 
 /// What the review needs of one statement, read from its file or rebuilt
 /// from the rows an earlier import saved.
@@ -85,7 +86,8 @@ class BankReviewFacts {
     }
 
     final catalog = json['catalog'] as Map;
-    final context = const BankReconciliationCatalogCodec().context(catalog);
+    const codec = BankReconciliationCatalogCodec();
+    final context = codec.context(catalog);
     // Silently dropping an undecodable rival could manufacture uniqueness.
     if (context.candidates.length != (catalog['candidates'] as List).length) {
       throw const FormatException('invalid_candidates');
@@ -121,7 +123,14 @@ class BankReviewFacts {
               creditClp: money(day['credit'] ?? 0)));
     }
     return BankReviewFacts(
-      context: context.withRules(rows('rules').map(ruleFromRow).toList()),
+      context: context.copyWith(
+        rules: rows('rules').map(ruleFromRow).toList(),
+        candidates: BankTransferNotices.tie(
+          context.candidates,
+          notices: rows('notices').map(codec.notice).nonNulls.toList(),
+          settled: context.reconciledRows,
+        ),
+      ),
       held: held,
       undone: undone,
       rowIds: ids,

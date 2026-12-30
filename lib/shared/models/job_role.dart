@@ -64,24 +64,6 @@ class JobRole {
     return defaultPermissions.map((key, value) => MapEntry(key, value as bool));
   }
 
-  // Helper: Get Spanish role name
-  static String getRoleDisplayName(String systemRole) {
-    switch (systemRole) {
-      case 'admin':
-        return 'Administrador';
-      case 'manager':
-        return 'Gerente';
-      case 'cashier':
-        return 'Cajero';
-      case 'mechanic':
-        return 'Mecánico';
-      case 'accountant':
-        return 'Contador';
-      default:
-        return systemRole;
-    }
-  }
-
   // Helper: Map job title to system role (smart detection)
   static String? inferSystemRole(String jobTitle) {
     final lower = jobTitle.toLowerCase();

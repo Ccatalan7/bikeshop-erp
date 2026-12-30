@@ -74,9 +74,17 @@ void main() {
       expect(errorWords(error), isNotEmpty);
     }
     expect(errorWords(errors[1]), 'el servidor no respondió');
-    expect(errorWords(errors[3]), 'el correo o la clave no corresponden');
+    expect(errorWords(errors[3]), 'el correo o la contraseña no corresponden');
     expect(errorWords(errors[4]), 'el archivo pesa demasiado');
     expect(errorWords(errors[8]), 'sin conexión con el servidor');
+    // Entrar sin internet no es una contraseña mala.
+    for (final said in const [
+      'ClientException with SocketException: Failed host lookup: x.co',
+      'ClientException: Failed to fetch, uri=https://x.co/auth/v1/token',
+    ]) {
+      expect(errorWords(AuthRetryableFetchException(message: said)),
+          'sin conexión con el servidor');
+    }
     expect(errorWords(errors[9]), 'falta un dato o hay uno que no corresponde');
   });
 

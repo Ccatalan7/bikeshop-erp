@@ -61,12 +61,16 @@ class _UserManagementPageState extends State<UserManagementPage> {
   UserManagementOpenRequest? _openRequest;
   bool _requestedTargetUnavailable = false;
 
-  static const _roleOptions = <String, String>{
-    'admin': 'Administrador',
-    'manager': 'Gerente',
-    'cashier': 'Cajero',
-    'mechanic': 'Mecánico',
-    'accountant': 'Contador',
+  /// Los roles que se pueden dar.
+  static final _roleOptions = <String, String>{
+    for (final role in const [
+      'admin',
+      'manager',
+      'cashier',
+      'mechanic',
+      'accountant',
+    ])
+      role: erpRoleLabel(role),
   };
 
   @override
@@ -3595,9 +3599,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     return 'Cuenta cliente actualizada. Revisa el correo enviado para completar el acceso.';
   }
 
-  String _roleLabel(dynamic role) {
-    return _roleOptions[role?.toString()] ?? role?.toString() ?? 'Sin rol';
-  }
+  String _roleLabel(dynamic role) => erpRoleLabel(role?.toString());
 
   /// Estas fechas son plazos del negocio —cuándo vence una invitación, cuándo
   /// entró alguien por última vez—, así que se leen en la hora del taller y no

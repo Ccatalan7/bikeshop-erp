@@ -1,15 +1,15 @@
 {
   "dart_sdk": "3.10.4",
-  "engine_version": "416a00b07e7163ba37cdf71896b3c64829d0d753e9b0bb3615f09b838e1b3e5a",
-  "js_sha256": "fb9b2e9d0618919cb24c4e04930b1118427449991caabb6a2c05846285b11fcf",
+  "engine_version": "5d2113289ff8d46414adcf145912d4e8b79baba9fc900975d2b9352989b78ef4",
+  "js_sha256": "a051d3da79d61db39dc9932f49a65114f791c19c843a0ec1e5eac8104fdfc038",
   "sources": [
     {
       "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
-      "sha256": "7c41d5f51e407d6fa7f58abfb3af72d2c5533fcabeb3a0a0ec671d46de7f27c3"
+      "sha256": "b4feb00322ff9e58b7dd2ac9149dc216c2a8b4c7f6593d6b1b2a88306ba2de3b"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot.dart",
-      "sha256": "e587966c56d2c32ac20ac1c3032394ae12ce4c4e3e6bbe668281fa39820e9b7b"
+      "sha256": "ba9fc18dab48b87a1ec991912fcf1bc8bfa5cef3eb0ba6fc4cf4443524257aa5"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot_questions.dart",
@@ -17,7 +17,7 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_business_calendar.dart",
-      "sha256": "e00d3845b914afabe6972ed5d75298bd40d761871a585fcffd4b9184605e3ae7"
+      "sha256": "979de53d5575abd62bf9b4bfe722f81b5719f594711a1eb8d23fa42e86c0fa7c"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_counterparty_identity.dart",
@@ -29,7 +29,7 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
-      "sha256": "4c81853ddc98c57a9417d74aa3d4b72c673191acb61fa8deb601c4d35c7d1424"
+      "sha256": "48c3afdc842d1e6b3b9d024d9b54726fc59e0a0b8b4cddae8b352f46c5c3d13f"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_engine.dart",
@@ -37,15 +37,15 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart",
-      "sha256": "ec06446d19d758481df32d474e92c932a912e302704206e3cb8f04211a9cb795"
+      "sha256": "9cad9567b6b99cbe7e0de642326d981247d2bebd488131ee4f7bf30ec2a8d9f3"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_third_party.dart",
-      "sha256": "b7da3cf62016eb6df45bfcc36fdfb719e7b18201371481265e64dff0a150c13a"
+      "sha256": "a8a7259cf03fb46c68dd6fe514b35f01a33024c2bc83b162fc29cf5550aa6afa"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_facts.dart",
-      "sha256": "dba31489d777a00e743e0be5ff63b4138cc59b3b4dbf62b653b78afa4789839f"
+      "sha256": "3f95ffba5e31a035c9fad6c1ae4534fee1488e66d867eef5c1c0ae6f13d53638"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_account.dart",
@@ -70,6 +70,10 @@
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_rule_text.dart",
       "sha256": "6e062df961557febf947f152df8ff2f274307c0d845ae6c944f98ef281cefe1a"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_transfer_notices.dart",
+      "sha256": "4cd9bcabf70f86ed5338ec945ac39c5c4331305415e6c6bdc69435c1d809b201"
     },
     {
       "path": "lib/modules/hr/models/payroll_statement_reconciliation.dart",

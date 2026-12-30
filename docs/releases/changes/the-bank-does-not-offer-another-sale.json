@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "the-bank-does-not-offer-another-sale",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "El banco ya no ofrece ventas ajenas",
+  "summary": "Proponía «Es esa» con cualquier venta del mismo monto, aunque la hubiera pagado otra persona.",
+  "items": [
+    "Ahora mira el aviso que manda el banco de quien paga: una venta que ya tiene el suyo sólo calza con ese abono.",
+    "Si la pagó un familiar, el movimiento se concilia solo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "b4feb00322ff9e58b7dd2ac9149dc216c2a8b4c7f6593d6b1b2a88306ba2de3b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot.dart",
+      "sha256": "ba9fc18dab48b87a1ec991912fcf1bc8bfa5cef3eb0ba6fc4cf4443524257aa5"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_business_calendar.dart",
+      "sha256": "979de53d5575abd62bf9b4bfe722f81b5719f594711a1eb8d23fa42e86c0fa7c"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_ai_analyst.dart",
+      "sha256": "75a7f951e93c67aa0b17e5501cde576f00aef8afd1a7e5d6f638e416b736318c"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
+      "sha256": "48c3afdc842d1e6b3b9d024d9b54726fc59e0a0b8b4cddae8b352f46c5c3d13f"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart",
+      "sha256": "9cad9567b6b99cbe7e0de642326d981247d2bebd488131ee4f7bf30ec2a8d9f3"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "1028d6afc7d03e27a9b386cf783806f3aae347b71442f426effb3d8413413720"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_third_party.dart",
+      "sha256": "a8a7259cf03fb46c68dd6fe514b35f01a33024c2bc83b162fc29cf5550aa6afa"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_facts.dart",
+      "sha256": "3f95ffba5e31a035c9fad6c1ae4534fee1488e66d867eef5c1c0ae6f13d53638"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_transfer_notices.dart",
+      "sha256": "4cd9bcabf70f86ed5338ec945ac39c5c4331305415e6c6bdc69435c1d809b201"
+    }
+  ]
+}

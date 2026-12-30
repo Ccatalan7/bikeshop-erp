@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "one-number-for-the-week",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "hr",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/payroll/payroll_redesign_page.dart",
+      "sha256": "a6c0b112f390189e5698cee9f6197c4f69b4d89266b8c87c25a92ebdf2ea34ee"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_generation_surface.dart",
+      "sha256": "ace0cc04dd944b768e1899bc9f72e0718a1bc3eea449d97fc2b93bc0d08fce04"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_voucher_dialog.dart",
+      "sha256": "76bda91ed718db79d92a85130a561478cb7f6a8403c9239fccaaf0f245577a9b"
+    }
+  ]
+}

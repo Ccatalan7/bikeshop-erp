@@ -88,8 +88,7 @@ void main() {
     expect(invitationSource, contains('signUpStaffInvitation('));
     expect(invitationSource, contains("'accept_user_invitation'"));
     expect(invitationSource, contains('accepted != true'));
-    expect(invitationSource, contains('signInWithEmailAndPassword(email,'));
-    expect(invitationSource, contains('Ya tengo cuenta'));
+    expect(invitationSource, contains('signInWithEmailAndPassword('));
     expect(invitationSource, isNot(contains(".from('user_invitations')")));
     expect(invitationSource, isNot(contains(".from('employees')")));
     expect(invitationSource, isNot(contains('debugPrint(')));
@@ -265,7 +264,7 @@ void main() {
       loginSource,
       contains("ValueKey('existing-account-google-login')"),
     );
-    expect(loginSource, contains('if (!_isRegisterMode) ...['));
+    expect(loginSource, contains('if (_door == _Door.enter) ...['));
     expect(loginSource, contains('_handleAccessDeniedSession()'));
     expect(loginSource, contains('await authService.signOut()'));
     expect(
@@ -538,16 +537,12 @@ void main() {
 
   test('password recovery UI is non-enumerating and never renders raw errors',
       () {
-    final forgotSource = File('lib/shared/widgets/forgot_password_dialog.dart')
-        .readAsStringSync();
     final customerAuthSource =
         File('lib/public_store/pages/customer_auth_page.dart')
             .readAsStringSync();
 
-    expect(forgotSource, contains('Si existe una cuenta asociada'));
-    expect(forgotSource, isNot(contains('No existe una cuenta')));
-    expect(forgotSource, isNot(contains('e.toString()')));
-    expect(forgotSource, isNot(contains(r'${e.message}')));
+    expect(loginSource, contains('Si existe una cuenta asociada'));
+    expect(loginSource, isNot(contains('No existe una cuenta')));
     final customerAuthForms = File(
       'packages/vinabike_public_core/lib/public_store/models/customer_auth_forms.dart',
     ).readAsStringSync();

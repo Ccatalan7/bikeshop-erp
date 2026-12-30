@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../models/bank_reconciliation_models.dart';
+import 'bank_transfer_notices.dart';
 
 /// Asks the model and returns its raw text: the system instruction carries
 /// the rules, the prompt carries the movements and what the ERP knows.
@@ -211,6 +212,7 @@ class BankReconciliationAiAnalyst {
       final candidate = question.operations[id?.toString()];
       if (candidate == null ||
           candidate.direction != row.movement.direction ||
+          !BankTransferNotices.allow(row.movement, candidate) ||
           taken.contains(candidate.identity) ||
           chosen.any((item) => item.identity == candidate.identity)) {
         return null;

@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../services/auth_service.dart';
-import '../themes/vinabike_theme_roles.dart';
-import '../utils/auth_input_validation.dart';
-import '../widgets/app_button.dart';
-import '../widgets/forgot_password_dialog.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthApiException;
 
+import '../services/auth_service.dart';
+import '../utils/auth_input_validation.dart';
+import '../utils/error_words.dart';
+import '../widgets/vb_button.dart';
+import '../widgets/vb_notice.dart';
+import 'sign_in_frame.dart';
+
+enum _Door { enter, create, forgot }
+
+/// Entrar al ERP. Crear la cuenta de una tienda y recuperar la contraseña pasan
+/// en el mismo lugar.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -23,15 +29,56 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _shopNameController = TextEditingController();
+  _Door _door = _Door.enter;
   bool _isLoading = false;
   bool _obscurePassword = true;
-  bool _isRegisterMode = false;
+  VbNotice? _notice;
+
+  bool get _isRegisterMode => _door == _Door.create;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handleAccessDeniedSession();
+    });
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _shopNameController.dispose();
+    super.dispose();
+  }
+
+  void _start() => setState(() {
+        _isLoading = true;
+        _notice = null;
+      });
+
+  void _fail(String title, {String? body, bool stuck = false}) {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = stuck;
+      _notice = VbNotice(title: title, body: body, tone: VbNoticeTone.danger);
+    });
+  }
+
+  void _go(_Door door, {VbNotice? notice}) {
+    FocusScope.of(context).unfocus();
+    // Reiniciar el formulario borra lo escrito: el correo sirve en las tres.
+    final email = _emailController.text;
+    _formKey.currentState?.reset();
+    setState(() {
+      _door = door;
+      _emailController.text = email;
+      _isLoading = false;
+      _notice = notice;
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+      if (!_isRegisterMode) _shopNameController.clear();
     });
   }
 
@@ -47,59 +94,39 @@ class _LoginScreenState extends State<LoginScreen> {
         !authService.isWorker;
 
     if (hasUnassignedSession) {
-      setState(() => _isLoading = true);
-      var sessionCleared = false;
+      _start();
       try {
         // Google may authenticate an identity that has no active ERP/worker
         // membership. Clear it before allowing another login or owner signup.
         await authService.signOut();
-        sessionCleared = true;
       } catch (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No pudimos cerrar la sesión sin acceso. Recarga la aplicación antes de intentarlo nuevamente.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
+        // Abierta, volvería a entrar con la cuenta sin acceso.
+        _fail('No se pudo cerrar la sesión de esa cuenta',
+            body: 'Hay que recargar la aplicación antes de entrar con otra.',
+            stuck: true);
         return;
-      } finally {
-        if (mounted && sessionCleared) {
-          setState(() => _isLoading = false);
-        }
       }
     }
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Acceso denegado. Usa una cuenta que tenga acceso activo al ERP.',
-        ),
-        backgroundColor: Colors.red,
-        duration: Duration(seconds: 5),
-      ),
-    );
+    _fail('Esa cuenta no tiene acceso al ERP');
   }
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
-    _shopNameController.dispose();
-    super.dispose();
+  void _submit() {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+    switch (_door) {
+      case _Door.enter:
+        _signIn();
+      case _Door.create:
+        _register();
+      case _Door.forgot:
+        _sendResetEmail();
+    }
   }
 
   Future<void> _signIn() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
+    final authService = context.read<AuthService>();
+    _start();
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
       await authService.signInWithEmailAndPassword(
         _emailController.text.trim(),
         _passwordController.text,
@@ -107,474 +134,224 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // Con la clave correcta, el teléfono ofrece guardarla.
       TextInput.finishAutofillContext();
-      if (mounted) {
-        context.go('/dashboard');
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_mapSupabaseError(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) context.go('/dashboard');
+    } catch (error) {
+      _fail('No se pudo entrar: ${errorWords(error)}');
     }
   }
 
   Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_passwordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Las contraseñas no coinciden'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
+    final authService = context.read<AuthService>();
+    final email = _emailController.text.trim();
+    final shopName = _shopNameController.text.trim();
+    _start();
     try {
-      final authService = context.read<AuthService>();
-      final shopName = _shopNameController.text.trim();
-
       // Auth signup is the only client write. The database trigger owns the
       // tenant, staff profile, role metadata, and initial tenant data.
       final response = await authService.signUpTenantOwner(
-        email: _emailController.text.trim(),
+        email: email,
         password: _passwordController.text,
         shopName: shopName,
         subdomain: AuthInputValidation.tenantSubdomain(shopName),
       );
-
-      final user = response.user;
-      if (user == null) {
-        throw Exception('No se pudo crear la cuenta. Prueba con otro correo.');
-      }
-
-      final session = response.session;
-      if (session == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '📧 Confirma tu correo electrónico',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Te enviamos un correo a: ${_emailController.text}'),
-                  const SizedBox(height: 4),
-                  const Text(
-                      'Por favor, haz clic en el enlace de confirmación.'),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Tu tienda se preparará cuando confirmes el correo. Después podrás iniciar sesión.',
-                  ),
-                ],
-              ),
-              backgroundColor: Colors.blue,
-              duration: const Duration(seconds: 8),
-            ),
-          );
-
-          // Return to login mode
-          setState(() {
-            _isRegisterMode = false;
-            _emailController.clear();
-            _passwordController.clear();
-            _confirmPasswordController.clear();
-            _shopNameController.clear();
-          });
-        }
-        return;
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '🎉 ¡Cuenta creada exitosamente!',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                const SizedBox(height: 8),
-                Text('🏪 Tu tienda: $shopName'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 6),
-          ),
-        );
-
-        // Navigate to dashboard
+      if (!mounted) return;
+      if (response.user == null) {
+        _fail('No se pudo crear la cuenta', body: 'Falta probar otro correo.');
+      } else if (response.session != null) {
         context.go('/dashboard');
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_mapSupabaseError(e)),
-            backgroundColor: Colors.red,
+      } else {
+        _emailController.clear();
+        _go(
+          _Door.enter,
+          notice: VbNotice(
+            title: 'Falta confirmar el correo',
+            body: 'El enlace va a $email. Al abrirlo, la tienda queda lista.',
           ),
         );
       }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No pudimos crear la cuenta con estos datos. Inténtalo nuevamente.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    } catch (error) {
+      _fail('No se pudo crear la cuenta: ${errorWords(error)}');
     }
   }
 
   Future<void> _signInWithGoogle() async {
-    setState(() => _isLoading = true);
-
+    final authService = context.read<AuthService>();
+    _start();
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
+      // On web, OAuth redirects this page; on desktop it opens the browser.
+      // The auth state listener navigates, so the button stays busy.
       await authService.signInWithGoogle();
-
-      // For web, OAuth opens in new tab/window and redirects back
-      // For desktop, OAuth opens in browser
-      // The auth state listener will handle navigation automatically
-      // No need to manually navigate here - just show loading state
-
-      if (kIsWeb) {
-        // On web, show message that redirect is happening
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Redirigiendo a Google...'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } on AuthException {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No pudimos iniciar sesión con Google. Inténtalo nuevamente.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No pudimos iniciar sesión con Google. Inténtalo nuevamente.',
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    } catch (error) {
+      _fail('No se pudo entrar con Google: ${errorWords(error)}');
     }
-    // Don't set _isLoading to false here - let the auth state listener handle it
   }
 
-  String _mapSupabaseError(AuthException e) {
-    final code = e.message.toLowerCase();
-    if (code.contains('invalid login credentials')) {
-      return 'Credenciales inválidas. Verifica tu correo y contraseña.';
-    }
-    if (code.contains('email rate limit exceeded')) {
-      return 'Has intentado demasiadas veces. Espera un momento e inténtalo nuevamente.';
-    }
-    if (code.contains('password should be at least')) {
-      return 'La contraseña debe cumplir los requisitos mínimos de seguridad.';
-    }
-    return 'No pudimos completar la autenticación. Revisa los datos e inténtalo nuevamente.';
-  }
-
-  void _toggleAuthMode() {
-    FocusScope.of(context).unfocus();
-    _formKey.currentState?.reset();
-    setState(() {
-      _isRegisterMode = !_isRegisterMode;
-      _passwordController.clear();
-      _confirmPasswordController.clear();
-      if (!_isRegisterMode) {
-        _shopNameController.clear();
+  Future<void> _sendResetEmail() async {
+    final authService = context.read<AuthService>();
+    final email = _emailController.text.trim();
+    _start();
+    try {
+      await authService.sendPasswordResetEmail(email);
+    } catch (error) {
+      // Lo que el servidor contesta sobre ese correo no se dice: serviría para
+      // averiguar quién tiene cuenta.
+      final aboutTheEmail = error is AuthApiException &&
+          !error.message.toLowerCase().contains('rate limit');
+      if (!aboutTheEmail) {
+        _fail('No se pudo enviar el enlace: ${errorWords(error)}');
+        return;
       }
-    });
+    }
+    if (!mounted) return;
+    _go(
+      _Door.enter,
+      notice: VbNotice(
+        title: 'Enlace enviado',
+        body:
+            'Si existe una cuenta asociada a $email, ahí llega el enlace para '
+            'poner otra contraseña.',
+        tone: VbNoticeTone.success,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // **El login declara el contraste de la barra de estado (2026-08-03).**
-    // Al dejar de ocultarse la barra en iOS, esta pantalla quedaba con
-    // contenido CLARO sobre un fondo claro —la hora casi ilegible—, porque
-    // vive fuera del `WorkspaceShellScope`, que es quien declara el estilo
-    // dentro de la app. Se usa el mismo owner canónico
-    // (`vinabikeSystemOverlayStyleFor`), que deriva el brillo del color que la
-    // pantalla realmente pinta arriba; no se elige un estilo a mano.
-    final background = Theme.of(context).scaffoldBackgroundColor;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: vinabikeSystemOverlayStyleFor(background),
-      child: Scaffold(
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(32.0),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Form(
-                key: _formKey,
-                // El teléfono reconoce los campos y los llena con Face ID o
-                // huella: quien agrega el ERP a la pantalla de inicio de su
-                // iPhone tiene que entrar de nuevo ahí.
-                child: AutofillGroup(
-                    child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Logo
-                    const Icon(
-                      Icons.pedal_bike,
-                      size: 80,
-                      color: Colors.blue,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Title
-                    const Text(
-                      'Vinabike ERP',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Sistema de Gestión Integral',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                    const SizedBox(height: 48),
-
-                    // Shop Name Field (only in register mode)
-                    if (_isRegisterMode) ...[
-                      TextFormField(
-                        key: const ValueKey('signup-shop-name'),
-                        controller: _shopNameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre de tu Tienda',
-                          prefixIcon: Icon(Icons.store),
-                          hintText: 'Ej: Vinabike',
-                          helperText: 'Se usará para preparar tu nueva tienda',
-                        ),
-                        validator: (value) => _isRegisterMode
-                            ? AuthInputValidation.validateShopName(value)
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Email Field
-                    TextFormField(
-                      key: const ValueKey('auth-email'),
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [
-                        AutofillHints.username,
-                        AutofillHints.email,
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'Correo Electrónico',
-                        prefixIcon: Icon(Icons.email),
-                      ),
-                      validator: AuthInputValidation.validateEmail,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Password Field
-                    TextFormField(
-                      key: ValueKey(
-                        _isRegisterMode ? 'signup-password' : 'login-password',
-                      ),
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      autofillHints: [
-                        _isRegisterMode
-                            ? AutofillHints.newPassword
-                            : AutofillHints.password,
-                      ],
-                      decoration: InputDecoration(
-                        labelText: 'Contraseña',
-                        prefixIcon: const Icon(Icons.lock),
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
-                              ? 'Mostrar contraseña'
-                              : 'Ocultar contraseña',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                          ),
-                          onPressed: () {
-                            setState(
-                                () => _obscurePassword = !_obscurePassword);
-                          },
-                        ),
-                        helperText: _isRegisterMode
-                            ? AuthInputValidation.strongPasswordHelper
-                            : null,
-                      ),
-                      validator: (value) =>
-                          AuthInputValidation.validatePassword(
-                        value,
-                        isNewPassword: _isRegisterMode,
-                      ),
-                    ),
-
-                    // Forgot Password Link (only in login mode)
-                    if (!_isRegisterMode) ...[
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) =>
-                                  const ForgotPasswordDialog(),
-                            );
-                          },
-                          child: const Text('¿Olvidaste tu contraseña?'),
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 24),
-
-                    if (_isRegisterMode) ...[
-                      TextFormField(
-                        key: const ValueKey('signup-password-confirmation'),
-                        controller: _confirmPasswordController,
-                        obscureText: _obscurePassword,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirmar Contraseña',
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        validator: (value) => !_isRegisterMode
-                            ? null
-                            : AuthInputValidation.validatePasswordConfirmation(
-                                value,
-                                password: _passwordController.text,
-                              ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    // Sign In Button
-                    AppButton(
-                      text: _isRegisterMode ? 'Crear Cuenta' : 'Iniciar Sesión',
-                      onPressed: _isLoading
-                          ? null
-                          : _isRegisterMode
-                              ? _register
-                              : _signIn,
-                      isLoading: _isLoading,
-                      width: double.infinity,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // OAuth is an access path for identities already assigned to
-                    // this ERP. New tenant owners must use the explicit signup
-                    // form so the server receives the required shop metadata.
-                    if (!_isRegisterMode) ...[
-                      Row(
-                        children: [
-                          const Expanded(child: Divider()),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              'o continuar con',
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                          const Expanded(child: Divider()),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        key: const ValueKey('existing-account-google-login'),
-                        onPressed: _isLoading ? null : _signInWithGoogle,
-                        icon: Image.network(
-                          'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
-                          height: 20,
-                          width: 20,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(Icons.g_mobiledata, size: 20),
-                        ),
-                        label: const Text(
-                            'Ingresar con Google (cuenta existente)'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          minimumSize: const Size(double.infinity, 48),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _isLoading ? null : _toggleAuthMode,
-                        child: Text(
-                          _isRegisterMode
-                              ? '¿Ya tienes cuenta? Inicia sesión'
-                              : '¿No tienes cuenta? Regístrate',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                  ],
-                )),
+    return Form(
+      key: _formKey,
+      // El teléfono reconoce los campos y los llena con Face ID o huella: quien
+      // agrega el ERP a la pantalla de inicio de su iPhone entra de nuevo ahí.
+      child: AutofillGroup(
+        child: SignInFrame(
+          title: switch (_door) {
+            _Door.enter => 'Entrar',
+            _Door.create => 'Crear una cuenta',
+            _Door.forgot => 'Recuperar la contraseña',
+          },
+          notice: _notice,
+          children: [
+            if (_isRegisterMode) ...[
+              TextFormField(
+                key: const ValueKey('signup-shop-name'),
+                controller: _shopNameController,
+                textInputAction: TextInputAction.next,
+                decoration:
+                    const InputDecoration(labelText: 'Nombre de la tienda'),
+                validator: (value) => _isRegisterMode
+                    ? AuthInputValidation.validateShopName(value)
+                    : null,
               ),
+              const SizedBox(height: 14),
+            ],
+            TextFormField(
+              key: const ValueKey('auth-email'),
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: _door == _Door.forgot
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onFieldSubmitted: _door == _Door.forgot ? (_) => _submit() : null,
+              autocorrect: false,
+              autofillHints: const [
+                AutofillHints.username,
+                AutofillHints.email,
+              ],
+              decoration: const InputDecoration(labelText: 'Correo'),
+              validator: AuthInputValidation.validateEmail,
             ),
-          ),
+            if (_door != _Door.forgot) ...[
+              const SizedBox(height: 14),
+              PasswordField(
+                key: ValueKey(
+                  _isRegisterMode ? 'signup-password' : 'login-password',
+                ),
+                controller: _passwordController,
+                isNew: _isRegisterMode,
+                isHidden: _obscurePassword,
+                onHide: (hidden) => setState(() => _obscurePassword = hidden),
+                onDone: _isRegisterMode ? null : _submit,
+                validator: (value) => AuthInputValidation.validatePassword(
+                  value,
+                  isNewPassword: _isRegisterMode,
+                ),
+              ),
+            ],
+            if (_isRegisterMode) ...[
+              const SizedBox(height: 14),
+              PasswordField(
+                key: const ValueKey('signup-password-confirmation'),
+                label: 'Contraseña, otra vez',
+                controller: _confirmPasswordController,
+                isHidden: _obscurePassword,
+                onDone: _submit,
+                validator: (value) => !_isRegisterMode
+                    ? null
+                    : AuthInputValidation.validatePasswordConfirmation(
+                        value,
+                        password: _passwordController.text,
+                      ),
+              ),
+            ],
+            const SizedBox(height: 22),
+            SignInButton(
+              label: switch (_door) {
+                _Door.enter => 'Entrar',
+                _Door.create => 'Crear la cuenta',
+                _Door.forgot => 'Enviar el enlace',
+              },
+              busy: _isLoading,
+              onPressed: _submit,
+            ),
+            // Google sirve a quien ya tiene su cuenta en el ERP. Una tienda
+            // nueva se crea con el formulario: el servidor necesita su nombre.
+            if (_door == _Door.enter) ...[
+              const SizedBox(height: 12),
+              _GoogleButton(onPressed: _isLoading ? null : _signInWithGoogle),
+            ],
+            SignInLinks([
+              if (_door == _Door.enter) ...[
+                (
+                  'Olvidé mi contraseña',
+                  _isLoading ? null : () => _go(_Door.forgot)
+                ),
+                ('Crear cuenta', _isLoading ? null : () => _go(_Door.create)),
+              ] else
+                ('Volver a entrar', _isLoading ? null : () => _go(_Door.enter)),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return OutlinedButton.icon(
+      key: const ValueKey('existing-account-google-login'),
+      onPressed: onPressed,
+      icon: SvgPicture.asset(
+        'assets/icons/google_g.svg',
+        width: 18,
+        height: 18,
+      ),
+      label: const Text('Entrar con Google'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.colorScheme.onSurface,
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        minimumSize: const Size(double.infinity, 48),
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VbButton.radius),
         ),
       ),
     );

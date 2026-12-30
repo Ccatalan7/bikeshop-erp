@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/screens/sign_in_frame.dart';
 import '../../../shared/services/auth_service.dart';
 import '../../../shared/utils/auth_input_validation.dart';
+import '../../../shared/utils/error_words.dart';
+import '../../../shared/widgets/vb_notice.dart';
 
+/// La contraseña con que se entrega la cuenta es temporal: antes de abrir el
+/// portal, cada persona pone la suya.
 class WorkerPasswordResetPage extends StatefulWidget {
   const WorkerPasswordResetPage({super.key});
 
@@ -19,7 +24,7 @@ class _WorkerPasswordResetPageState extends State<WorkerPasswordResetPage> {
   final _confirmationController = TextEditingController();
   bool _isSubmitting = false;
   bool _obscurePassword = true;
-  bool _obscureConfirmation = true;
+  VbNotice? _notice;
 
   @override
   void dispose() {
@@ -28,210 +33,94 @@ class _WorkerPasswordResetPageState extends State<WorkerPasswordResetPage> {
     super.dispose();
   }
 
-  Future<void> _completeReset() async {
-    if (!_formKey.currentState!.validate()) return;
+  void _start() => setState(() {
+        _isSubmitting = true;
+        _notice = null;
+      });
 
-    setState(() => _isSubmitting = true);
+  void _fail(String what, Object error) {
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+      _notice = VbNotice(
+        title: what,
+        body: errorSentence(error),
+        tone: VbNoticeTone.danger,
+      );
+    });
+  }
+
+  Future<void> _completeReset() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    final authService = context.read<AuthService>();
+    _start();
     try {
-      final authService = context.read<AuthService>();
       await authService.completeWorkerPasswordReset(
         _passwordController.text,
       );
       await authService.signOut();
-
       if (mounted) {
         context.go('/worker/login?password_reset=complete');
       }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'No pudimos completar el cambio de contraseña. Inténtalo nuevamente.',
-          ),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+    } catch (error) {
+      _fail('No se pudo cambiar la contraseña', error);
     }
   }
 
   Future<void> _signOut() async {
-    setState(() => _isSubmitting = true);
+    final authService = context.read<AuthService>();
+    _start();
     try {
-      await context.read<AuthService>().signOut();
+      await authService.signOut();
       if (mounted) context.go('/worker/login');
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'No pudimos cerrar la sesión. Inténtalo nuevamente.',
-          ),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+    } catch (error) {
+      _fail('No se pudo cerrar la sesión', error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: Colors.grey.shade200),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Icon(
-                          Icons.password_outlined,
-                          size: 42,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Crea tu contraseña personal',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'La contraseña inicial era temporal. Debes reemplazarla antes de acceder al portal.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          key: const ValueKey('worker-new-password'),
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          autofillHints: const [AutofillHints.newPassword],
-                          maxLength: 128,
-                          decoration: InputDecoration(
-                            labelText: 'Nueva contraseña',
-                            helperText:
-                                AuthInputValidation.adminManagedPasswordHelper,
-                            counterText: '',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Mostrar contraseña'
-                                  : 'Ocultar contraseña',
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator:
-                              AuthInputValidation.validateAdminManagedPassword,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          key: const ValueKey(
-                            'worker-new-password-confirmation',
-                          ),
-                          controller: _confirmationController,
-                          obscureText: _obscureConfirmation,
-                          autofillHints: const [AutofillHints.newPassword],
-                          maxLength: 128,
-                          decoration: InputDecoration(
-                            labelText: 'Confirmar contraseña',
-                            counterText: '',
-                            prefixIcon: const Icon(Icons.lock_reset_outlined),
-                            suffixIcon: IconButton(
-                              tooltip: _obscureConfirmation
-                                  ? 'Mostrar confirmación'
-                                  : 'Ocultar confirmación',
-                              onPressed: () => setState(
-                                () => _obscureConfirmation =
-                                    !_obscureConfirmation,
-                              ),
-                              icon: Icon(
-                                _obscureConfirmation
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: (value) {
-                            final strengthError = AuthInputValidation
-                                .validateAdminManagedPassword(value);
-                            if (strengthError != null) return strengthError;
-                            return AuthInputValidation
-                                .validatePasswordConfirmation(
-                              value,
-                              password: _passwordController.text,
-                            );
-                          },
-                          onFieldSubmitted: (_) {
-                            if (!_isSubmitting) _completeReset();
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          key: const ValueKey(
-                            'complete-worker-password-reset',
-                          ),
-                          onPressed: _isSubmitting ? null : _completeReset,
-                          icon: _isSubmitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.check_circle_outline),
-                          label: const Text('Guardar y volver a ingresar'),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _isSubmitting ? null : _signOut,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          child: const Text('Cerrar sesión'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+    return Form(
+      key: _formKey,
+      child: SignInFrame(
+        title: 'Contraseña nueva',
+        notice: _notice ??
+            const VbNotice(title: 'La que venía con la cuenta es temporal'),
+        children: [
+          PasswordField(
+            key: const ValueKey('worker-new-password'),
+            controller: _passwordController,
+            isNew: true,
+            helper: AuthInputValidation.adminManagedPasswordHelper,
+            isHidden: _obscurePassword,
+            onHide: (hidden) => setState(() => _obscurePassword = hidden),
+            validator: AuthInputValidation.validateAdminManagedPassword,
           ),
-        ),
+          const SizedBox(height: 14),
+          PasswordField(
+            key: const ValueKey('worker-new-password-confirmation'),
+            label: 'Contraseña, otra vez',
+            controller: _confirmationController,
+            isHidden: _obscurePassword,
+            onDone: _completeReset,
+            validator: (value) =>
+                AuthInputValidation.validateAdminManagedPassword(value) ??
+                AuthInputValidation.validatePasswordConfirmation(
+                  value,
+                  password: _passwordController.text,
+                ),
+          ),
+          const SizedBox(height: 22),
+          SignInButton(
+            key: const ValueKey('complete-worker-password-reset'),
+            label: 'Guardar',
+            busy: _isSubmitting,
+            onPressed: _completeReset,
+          ),
+          SignInLinks([
+            ('Cerrar sesión', _isSubmitting ? null : _signOut),
+          ]),
+        ],
       ),
     );
   }

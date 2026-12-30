@@ -50,6 +50,9 @@ class _Server {
   final asked = <(String, Map<String, dynamic>)>[];
   final refusals = <Map<String, Object?>>[];
 
+  /// Las tablas que se leyeron.
+  final read = <String>[];
+
   /// La próxima llamada a esa función llega, y su respuesta se pierde.
   String? cut;
 
@@ -81,6 +84,7 @@ class _Server {
         },
       });
     }
+    read.add(name);
     return switch (name) {
       'user_profiles' => json([
           {'tenant_id': _tenantId, 'role': 'admin', 'permissions': const {}}
@@ -445,6 +449,28 @@ void main() {
       await _wait(tester);
       expect(_server.asked.last.$2['p_seen_job_total'], 45000);
       expect(find.text('Cobrado \$45.000 · factura al día'), findsOneWidget);
+      await _close(tester);
+    });
+
+    testWidgets('lo que ya anotó el aviso del banco no es un error',
+        (tester) async {
+      _server.refusals.add({
+        'code': '23514',
+        'message': 'Ya está anotado: el banco avisó esta transferencia el '
+            '30/12 a las 15:04.',
+        'hint': 'sale_noted_by_bank_notice',
+        'details': jsonEncode({'payment_id': 'pago-9'}),
+      });
+      final completed = await open(tester);
+      expect(completed, 1, reason: 'la pantalla se cierra como al cobrar');
+      expect(
+          find.text('Ya está anotado: el banco avisó esta transferencia el '
+              '30/12 a las 15:04.'),
+          findsOneWidget);
+      expect(find.textContaining('No se pudo'), findsNothing);
+      expect(_server.asked, hasLength(1), reason: 'no se cobra otra vez');
+      expect(_server.read, contains('sales_invoices'),
+          reason: 'y la venta se vuelve a leer: ya está pagada');
       await _close(tester);
     });
 

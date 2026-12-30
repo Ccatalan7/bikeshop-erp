@@ -2235,23 +2235,6 @@ corte del día no es a medianoche. Por eso una de cada tres liquidaciones no cal
 grupos de ventas y la comisión se anotó por mes. Arreglo: guardar la tasa por tramo de
 fechas e instrumento, aprendida de los abonos de una sola venta, y la hora de corte.
 
-**R-114 · Once avisos con «Deshacer» de la tabla de trabajos se quedan pegados
-(2026-12-17).** Flutter no cierra solo un aviso que trae una acción: `persist` vale
-`true` cuando `action` no es nula. Tapa la parte de abajo de la pantalla hasta que
-alguien lo toca. Arreglo: `persist: false` en los once de
-`lib/modules/bikeshop/pages/pegas_table_page.dart`, que ese día eran de otro trabajo en
-curso. El resto de la app ya lo tiene y
-`test/unit/snackbar_with_action_closes_alone_test.dart` no deja agregar otro.
-
-**R-115 · El asiento de una compra se busca por su número, no por la compra
-(2026-12-17).** `create_purchase_invoice_journal_entry` y quienes lo deshacen comparan
-`source_reference` con `invoice_number` dentro del taller. Dos proveedores con el mismo
-folio dejarían a la segunda compra sin asiento, y anular una se llevaría el de la otra.
-No ha pasado: hasta hoy cada compra tiene un número distinto. «Llegó la caja» lo esquiva
-poniéndole las letras del proveedor al número interno, pero la compra a mano no. El
-asiento ya guarda de qué compra es (`source_document_id`): falta que todos lo busquen
-por ahí, y botar la versión por `uuid` que quedó sin uso.
-
 **R-116 · Un pedido que no llega deja de contar a los 60 días
 (2026-12-18).** Dos ventanas fijas sueltan un pedido que todavía no llega:
 `stock_need_asks` cuenta lo pedido fuera del chat sólo 60 días
@@ -2688,8 +2671,8 @@ de antes, cuando el taller se agregó como columna opcional para llenarla despu�
 De paso, el análisis de los `INSERT` encontró tres funciones de asientos que escriben en
 columnas que ya no existen (`journal_entry_id`, `debit`, `credit`):
 `create_purchase_invoice_journal_entry`, `create_prepaid_purchase_confirmation_entry` y
-`settle_prepaid_inventory_on_order`. plpgsql no lo ve hasta ejecutarlas: están muertas o
-fallan cuando alguien las llama.
+`settle_prepaid_inventory_on_order`. plpgsql no lo ve hasta ejecutarlas. Nadie las
+llamaba: se borraron el 2026-12-30 (`20261231410000`).
 
 Revisado con GPT antes de construir. De lo que propuso:
 - **Tomado:**
@@ -3427,6 +3410,31 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-30 · **R-352: el ERP no sabía qué tarea gastaba en Claude, y decía que quedaba más de lo que quedaba** (`20261231340000` y
+  `20261231341000`). Diez funciones y el traductor de la app anotaban su costo sin decir de quién era, el buscador no lo anotaba, y lo que cuesta
+  leer los chats de los proveedores no lo sumaba nadie. → Una sola forma de anotar (`_shared/claude_usage.ts`), que exige la tarea, y una sola suma
+  (`private.ai_claude_calls`) para el medidor y para `just db-claude`: el gasto por tarea del mes, de hoy y de los seis días anteriores. Separa lo que
+  gasta el taller de lo nuestro (exámenes, chats viejos contestados otra vez, la app de prueba). Tres pruebas fallan si una función llega a Claude sin
+  decir dónde anota, si la app y el traductor no nombran las mismas tareas o si una tabla con costo queda fuera. **Lección:** un medidor que suma
+  tablas a mano se queda corto con cada tabla nueva; la prueba tiene que buscar las tablas, no confiar en la lista.
+- 2026-12-30 · **R-351: las cinco pantallas para entrar al ERP eran cinco diseños de la primera época, y tres decían algo que no era.** Sin internet,
+  recuperar la contraseña contestaba que el enlace ya iba en camino: la falla de red llega como una más de las del servidor, y todas se callaban para
+  no revelar quién tiene cuenta. Entrar sin internet decía «no se pudo comprobar la cuenta». Y una invitación abierta en el computador del taller, al
+  cerrar la otra sesión, pedía la contraseña de una cuenta que no existía. → Un marco para las cinco (`SignInFrame`), los errores sobre los campos con
+  `errorWords`, y si hay cuenta o no lo decide la base, sin preguntarlo. De paso, el nombre de un rol estaba copiado en cinco archivos y no coincidían
+  («Gerente», «Encargado»): `erpRoleLabel`.
+- 2026-12-30 · **R-115: el asiento de una compra se buscaba por el número de la factura** (abierta el 2026-12-17). La app acepta que dos proveedores
+  traigan el mismo folio, y la base no: la segunda compra quedaba sin asiento, volver una a borrador se llevaba el de las dos con sus pagos, y corregir
+  el número de una confirmada la dejaba con dos en el cambio siguiente. No alcanzó a pasar (97 compras, 97 asientos, ningún número repetido). → Crear,
+  deshacer y corregir buscan por el documento (`20261231410000`), y los 73 asientos de pagos que sólo decían el número quedaron con el suyo: con el
+  pago abierto, su asiento ahora sale. El libro quedó idéntico. Salieron seis funciones de 2025 que nadie llamaba. **La trampa:** dentro de un
+  disparador, un alias `old` es la fila `OLD`, y la consulta falla recién al correrla.
+- 2026-12-30 · **R-114: once avisos con «Deshacer» de la tabla de trabajos se quedaban pegados** (abierta el 2026-12-17). Flutter no cierra
+  solo un aviso que trae una acción, y tapaba la parte de abajo hasta que alguien lo tocara. → `persist: false` en los once, y ocho segundos para los
+  que no decían cuánto. `snackbar_with_action_closes_alone_test.dart` ya no guarda excepciones.
+- 2026-12-30 · **R-350: el número de la semana se calculaba en cuatro lugares.** Revisando el cambio de año: las cuatro fórmulas dan 53 para la semana
+  del 28 de diciembre y 1 para la del 4 de enero, pero una de ellas daría 53 donde es 1 en un año que parte en miércoles. → `payrollIsoWeekNumber`
+  (`payroll_format.dart`) para las cuatro, con su prueba del cambio de año.
 - 2026-12-30 · **R-347: entre una cartola y la siguiente nadie podía decir si llegó una transferencia.** El dueño:
   «pensé que habías encontrado la forma de hacer esas actualizaciones sin tener que esperar la cartola», con el asistente
   contestando que la última llegaba al 16. El banco de quien paga avisa por correo cerca de la mitad de las veces; el ERP
@@ -3559,8 +3567,7 @@ todos los demás se agregó algo por el camino.
   vaciar la lista (17 cosas en dos minutos); por texto si no hay foto; lo seguro cuenta como «Por confirmar» y lo dudoso va aparte, con
   lo que falta saber. Quedaron 9 seguras y 1 en duda: las 9 salen hoy 45 % más que el costo de su ficha, y el pedido entero, 15 % más.
   Una persona confirma o descarta en «Comparar»; hasta entonces no cambia qué se pide ni cuánto. La búsqueda tiene su tope, US$0,50 al
-  día, y se salta si quedan menos de US$5 del mes. **Falta**: que las otras funciones que llaman a Claude escriban
-  `ai_usage_events.task`; hoy el registro no dice cuál gastó.
+  día, y se salta si quedan menos de US$5 del mes.
 - 2026-12-30 · **R-334: dos personas con la misma bici abierta, y la segunda perdía lo suyo.** El 29-dic a las 17:37 un teléfono
   guardó una bici con sus fotos y, tres segundos después, el computador guardó la misma ficha: el servidor la rechazó, el
   formulario quedó bloqueado y «Recargar» botaba lo escrito. Con «Seguir en el celular» pasa de por sí, porque la ficha queda abierta en los

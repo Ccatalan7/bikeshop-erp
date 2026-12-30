@@ -109,6 +109,14 @@ select jsonb_build_object(
        and l.account_id in (select t.clearing_account_id from public.payment_terminal_profiles t
                              where t.tenant_id = c.tenant_id)),
   'mails', (select coalesce(jsonb_agg(m.received_at order by m.received_at), '[]')
-              from public.mail_messages m where m.tenant_id = c.tenant_id and m.kind = 'statement')
+              from public.mail_messages m where m.tenant_id = c.tenant_id and m.kind = 'statement'),
+  -- What the payers' banks mailed, as bank_facts_internal gives it to the engine.
+  'notices', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'amount', (m.facts->>'amount')::numeric,
+        'payer', m.facts->>'payer', 'received_at', m.received_at,
+        'bank_day', public.transfer_bank_day_internal(m.received_at at time zone coalesce(nullif(btrim(t.timezone), ''), 'America/Santiago')))
+        order by m.received_at, m.id), '[]')
+      from public.mail_messages m join public.tenants t on t.id = m.tenant_id
+     where m.tenant_id = c.tenant_id and m.kind = 'transfer' and m.direction = 'in'
+       and m.facts->>'amount' ~ '^[0-9]+(\.[0-9]+)?$' and btrim(coalesce(m.facts->>'payer', '')) <> '')
 ) as facts
 from c;

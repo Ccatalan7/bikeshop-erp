@@ -19,8 +19,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage } from "../_shared/claude_usage.ts";
 import { downloadPhoto } from "../_shared/product_photo_copy.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,24 +98,14 @@ serve(async (req) => {
         const message = await anthropic.messages.create(
           { ...request, model } as unknown as Parameters<typeof anthropic.messages.create>[0],
         ) as unknown as Record<string, unknown>;
-        const tokens = claudeTokenUsage(message.usage);
-        const cost = claudeCostMicrousd(model, tokens);
-        if (cost !== null) {
-          // Con esto la base sabe cuánto lleva gastado hoy la búsqueda (20261231239000).
-          const { error } = await db.from("ai_usage_events").insert({
-            tenant_id: tenantId,
-            source: "erp_tasks",
-            task: "aliexpress_search",
-            model,
-            input_tokens: tokens.inputTokens,
-            output_tokens: tokens.outputTokens,
-            cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-            cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-            cache_read_tokens: tokens.cacheReadTokens,
-            cost_microusd: cost,
-          });
-          if (error) console.error("[ALIEXPRESS-SEARCH] usage_unrecorded", error.code ?? "");
-        }
+        // Con esto la base sabe cuánto lleva gastado hoy la búsqueda (20261231239000).
+        await recordClaudeUsage(db, {
+          task: "aliexpress_search",
+          tenantId,
+          askedBy: null,
+          model,
+          usage: message.usage,
+        });
         return message;
       } catch (thrown) {
         failure = claudeCallError(thrown);

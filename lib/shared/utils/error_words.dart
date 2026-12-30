@@ -119,14 +119,15 @@ String? _status(int? status) => switch (status) {
     };
 
 String _signIn(AuthException error) {
+  if (_lostConnection.hasMatch(error.message)) return _offline;
   final said = '${error.code ?? ''} ${error.message}'.toLowerCase();
   for (final (part, why) in const [
-    ('invalid login', 'el correo o la clave no corresponden'),
-    ('invalid_credentials', 'el correo o la clave no corresponden'),
+    ('invalid login', 'el correo o la contraseña no corresponden'),
+    ('invalid_credentials', 'el correo o la contraseña no corresponden'),
     ('not confirmed', 'el correo no está confirmado'),
     ('already', 'ese correo ya tiene cuenta'),
-    ('weak_password', 'la clave es muy fácil'),
-    ('password should', 'la clave es muy corta'),
+    ('weak_password', 'la contraseña es muy fácil'),
+    ('password should', 'la contraseña es muy corta'),
     ('rate limit', _tooMany),
     ('jwt', _sessionEnded),
     ('session', _sessionEnded),

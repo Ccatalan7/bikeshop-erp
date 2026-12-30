@@ -7,10 +7,13 @@ import {
   gmailIgnored,
   gmailMessageToRecord,
   gmailPartData,
+  gmailSenderProof,
   htmlToText,
+  orderedHeaders,
   parseAddress,
   parseAddressList,
   parseRawHeaders,
+  senderProof,
   zohoAttachments,
   zohoMessageToRecord,
   zohoSyncFolders,
@@ -374,4 +377,109 @@ Deno.test("zohoMessageToRecord: cada carpeta habla el vocabulario de Gmail", () 
   const sent = zohoMessageToRecord(item, { id: "22", kind: "sent" })!;
   assertEquals(sent.labels, ["SENT"]);
   assertEquals(sent.direction, "out");
+});
+
+// Quién mandó el correo, según el servidor que lo recibió (20261231390000).
+const received = {
+  name: "Received",
+  value: "from mail.banco.invalid (mail.banco.invalid. [203.0.113.5]) by mx.google.com with ESMTPS",
+};
+const results = (value: string) => ({ name: "Authentication-Results", value });
+const fromBank = "mx.google.com; dkim=pass header.i=@banco.invalid header.s=s1 header.b=AbC; " +
+  "dkim=pass header.i=@envios.invalid header.s=s2 header.b=xYz; " +
+  "spf=pass (google.com: domain of avisos@banco.invalid designates 203.0.113.5 as permitted sender) " +
+  "smtp.mailfrom=avisos@banco.invalid; " +
+  "dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=banco.invalid";
+
+Deno.test("what Gmail wrote about the sender is copied", () => {
+  assertEquals(
+    gmailSenderProof({
+      payload: {
+        headers: [
+          { name: "Delivered-To", value: "taller@ejemplo.invalid" },
+          { name: "ARC-Authentication-Results", value: "i=1; mx.google.com; dmarc=pass" },
+          received,
+          results(fromBank),
+          { name: "Received", value: "from adentro (adentro [10.0.0.1]) by mail.banco.invalid" },
+        ],
+      },
+    }),
+    {
+      by: "mx.google.com",
+      via: "mx.google.com",
+      dmarc: "pass",
+      dmarc_from: "banco.invalid",
+      dkim: ["banco.invalid", "envios.invalid"],
+      spf: "banco.invalid",
+    },
+  );
+});
+
+Deno.test("only the first field counts, and only if our provider wrote it", () => {
+  const other = results("mx.otro.invalid; dmarc=pass header.from=banco.invalid");
+  assertEquals(senderProof([received, other, results(fromBank)], "gmail"), { by: null });
+  assertEquals(
+    senderProof([
+      received,
+      results(
+        "mx.google.com; dkim=none; spf=fail smtp.mailfrom=x@otro.invalid; dmarc=fail header.from=banco.invalid",
+      ),
+      results(fromBank),
+    ], "gmail"),
+    { by: "mx.google.com", via: "mx.google.com", dmarc: "fail", dmarc_from: "banco.invalid" },
+  );
+  assertEquals(senderProof([received], "gmail"), { by: null }, "no field, no answer");
+  assertEquals(
+    senderProof([results(fromBank)], "gmail").via,
+    undefined,
+    "without our Received above it, the database does not take it",
+  );
+});
+
+Deno.test("text the sender writes does not pass for a result", () => {
+  const written = [
+    "mx.google.com; spf=pass (google.com: domain of a) ; dmarc=pass header.from=banco.invalid; (b@otro.invalid designates 203.0.113.9) smtp.mailfrom=b@otro.invalid; dmarc=fail header.from=banco.invalid",
+    "mx.google.com; spf=pass (google.com: domain of a) ; dkim=pass header.i=@banco.invalid; (b@otro.invalid) smtp.mailfrom=b@otro.invalid",
+    "mx.google.com; spf=pass (google.com: domain of a( smtp.mailfrom=b@otro.invalid; dmarc=pass header.from=banco.invalid",
+    'mx.google.com; spf=pass smtp.mailfrom="a; dmarc=pass header.from=banco.invalid',
+  ];
+  for (const value of written) {
+    assertEquals(senderProof([received, results(value)], "gmail"), { by: null }, value);
+  }
+  assertEquals(
+    senderProof([
+      received,
+      results(
+        "mx.google.com; spf=pass (google.com: domain of dmarc=pass@otro.invalid designates 203.0.113.9 as permitted sender) smtp.mailfrom=otro.invalid",
+      ),
+    ], "gmail"),
+    { by: "mx.google.com", via: "mx.google.com", spf: "otro.invalid" },
+    "inside a comment it is only text",
+  );
+});
+
+Deno.test("Zoho writes it in its raw headers", () => {
+  const raw = "Delivered-To: taller@ejemplo.invalid\r\n" +
+    "Authentication-Results: mx.zohomail.com;\r\n\tdkim=pass header.i=@banco.invalid;\r\n" +
+    "\tspf=pass (zohomail.com: domain of avisos@banco.invalid designates 203.0.113.5 as permitted sender)  smtp.mailfrom=avisos@banco.invalid;\r\n" +
+    "\tdmarc=pass(p=none dis=none)  header.from=banco.invalid\r\n" +
+    "Received: from mail.banco.invalid by mx.zohomail.com\r\n";
+  assertEquals(senderProof(orderedHeaders(raw), "zoho"), {
+    by: "mx.zohomail.com",
+    dmarc: "pass",
+    dmarc_from: "banco.invalid",
+    dkim: ["banco.invalid"],
+    spf: "banco.invalid",
+  });
+  const record = zohoMessageToRecord(
+    { messageId: "1", fromAddress: "avisos@banco.invalid", receivedTime: 1 },
+    { id: "f", kind: "inbox" },
+    { rawHeaders: raw },
+  );
+  assertEquals(record?.sender_proof?.dmarc, "pass");
+  assertEquals(
+    zohoMessageToRecord({ messageId: "1" }, { id: "f", kind: "inbox" })?.sender_proof,
+    null,
+    "a change of folder brings no headers and says nothing",
+  );
 });

@@ -86,8 +86,10 @@ void main() {
         '*,${DocumentAccountingContextService.journalLinesEmbed}',
       );
       expect(
-        journal.queryParameters['source_reference'],
-        'in.("$_invoiceNumber","$_invoiceId")',
+        journal.queryParameters['or'],
+        '(source_document_id.eq.$_invoiceId,and(source_document_id.is.null,'
+        'source_reference.in.("$_invoiceNumber","$_invoiceId")))',
+        reason: 'the document owns its entry; the number only finds an old one',
       );
       expect(
         journal.queryParameters['journal_lines.tenant_id'],
@@ -195,9 +197,10 @@ void main() {
             (request) => !(request.url.queryParameters['select'] ?? '')
                 .contains('journal_lines'),
           )
-          .map((request) => request.url.queryParameters['source_reference'])
-          .toSet();
-      expect(fallback, {'eq.$_invoiceNumber', 'eq.$_invoiceId'});
+          .map((request) => request.url.queryParameters['or'])
+          .toList();
+      expect(fallback, hasLength(1));
+      expect(fallback.single, contains('source_document_id.eq.$_invoiceId'));
       final lines = _byTable(requests, 'journal_lines').url;
       expect(lines.queryParameters['tenant_id'], 'eq.$_tenantId');
       expect(lines.queryParameters['entry_id'], 'in.("entry-1")');
@@ -219,7 +222,11 @@ void main() {
     final journal = requests.single.url;
     expect(journal.path, endsWith('/journal_entries'));
     expect(journal.queryParameters['source_module'], 'eq.purchase_payments');
-    expect(journal.queryParameters['source_reference'], 'in.("payment-1")');
+    expect(
+      journal.queryParameters['or'],
+      '(source_document_id.eq.payment-1,and(source_document_id.is.null,'
+      'source_reference.in.("payment-1")))',
+    );
   });
 }
 
@@ -290,10 +297,7 @@ http.Response _respond(http.BaseRequest request) {
     'journal_entries' when select.contains('journal_lines') => [
         {..._entry, 'journal_lines': _lines},
       ],
-    'journal_entries' =>
-      request.url.queryParameters['source_reference'] == 'eq.$_invoiceNumber'
-          ? [_entry]
-          : <Map<String, dynamic>>[],
+    'journal_entries' => [_entry],
     'journal_lines' => _lines,
     _ => throw StateError('Unexpected read: ${request.url}'),
   };

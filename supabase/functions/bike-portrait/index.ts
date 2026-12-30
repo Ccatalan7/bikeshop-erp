@@ -16,8 +16,8 @@ import {
   loadClaudeModels,
   noteClaudeCall,
 } from "../_shared/claude_models.ts";
-import { claudeCostMicrousd, claudeTokenUsage } from "../_shared/claude_pricing.ts";
 import { claudeCallError, claudeStopReasonError } from "../_shared/claude_stop.ts";
+import { recordClaudeUsage } from "../_shared/claude_usage.ts";
 import { lighten } from "./lighten.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -69,19 +69,13 @@ Deno.serve(async (request) => {
           >[0],
         ) as unknown as Record<string, unknown>;
         failure = claudeStopReasonError(message.stop_reason);
-        const tokens = claudeTokenUsage(message.usage);
-        const { error } = await client.from("ai_usage_events").insert({
-          tenant_id: tenant,
-          source: "erp_tasks",
+        await recordClaudeUsage(client, {
+          task: "bike_portrait",
+          tenantId: tenant,
+          askedBy: null,
           model,
-          input_tokens: tokens.inputTokens,
-          output_tokens: tokens.outputTokens,
-          cache_write_1h_tokens: tokens.cacheWrite1hTokens,
-          cache_write_5m_tokens: tokens.cacheWrite5mTokens,
-          cache_read_tokens: tokens.cacheReadTokens,
-          cost_microusd: claudeCostMicrousd(model, tokens) ?? 0,
+          usage: message.usage,
         });
-        if (error) console.warn("[BIKE-PORTRAIT] The usage was not recorded");
         return partLooks(message);
       } catch (error) {
         failure = claudeCallError(error);

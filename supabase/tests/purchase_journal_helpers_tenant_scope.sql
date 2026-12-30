@@ -110,7 +110,7 @@ select is(
 
 select lives_ok(
   $$select public.delete_purchase_invoice_journal_entry(
-      '9d310000-0000-4000-8000-000000000002'::uuid, '777001')$$,
+      '9d310000-0000-4000-8000-000000000002'::uuid, '9d310000-0000-4000-8000-000000000022'::uuid, '777001')$$,
   'the tenant-scoped delete runs'
 );
 
@@ -120,18 +120,14 @@ select results_eq(
   'and removes only that shop''s entry'
 );
 
-select throws_ok(
-  $$select public.delete_purchase_invoice_journal_entry('777001'::text)$$,
-  '42883',
-  null,
-  'the helper that cannot tell shops apart refuses'
-);
+select hasnt_function('public', 'delete_purchase_invoice_journal_entry', array['text'],
+  'the helper that cannot tell shops apart is gone');
 
 select ok(
   not has_function_privilege('authenticated',
-    'public.delete_purchase_invoice_journal_entry(uuid,text)', 'EXECUTE')
+    'public.delete_purchase_invoice_journal_entry(uuid,uuid,text)', 'EXECUTE')
   and not has_function_privilege('anon',
-    'public.delete_purchase_invoice_journal_entry(uuid,text)', 'EXECUTE'),
+    'public.delete_purchase_invoice_journal_entry(uuid,uuid,text)', 'EXECUTE'),
   'the scoped delete is not callable from the API'
 );
 

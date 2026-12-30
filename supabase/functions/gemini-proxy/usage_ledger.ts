@@ -16,6 +16,28 @@ import {
 /// WhatsApp («Correos, documentos y fichas» en la app).
 export const USAGE_SOURCE = "erp_tasks";
 
+/// Qué parte de la app preguntó: los mismos códigos de `AiTask`
+/// (`lib/shared/services/gemini_proxy_service.dart`). Lo cuida `usage_ledger_test.ts`.
+export const appTasks = [
+  "aliexpress_listing",
+  "app_assistant",
+  "bank_statement",
+  "job_text",
+  "mail_reply",
+  "order_shipment",
+  "product_match",
+  "product_name",
+  "product_photo",
+  "product_text",
+  "supplier_specs",
+] as const;
+
+/// La tarea que manda la app, o `app_other` si es una versión que todavía no la dice
+/// (hasta la 1.27.0) o no se reconoce.
+export function appTask(value: unknown): string {
+  return appTasks.find((task) => task === value) ?? "app_other";
+}
+
 export interface UsageLedgerArgs {
   p_user_id: string;
   p_source: string;
@@ -26,6 +48,7 @@ export interface UsageLedgerArgs {
   p_cache_write_1h_tokens: number;
   p_output_tokens: number;
   p_cost_microusd: number;
+  p_task: string;
 }
 
 /// Lo que se anota de una respuesta de Claude, o null si su modelo no tiene
@@ -34,6 +57,7 @@ export function usageLedgerArgs(
   userId: string,
   requestedModel: string,
   message: Record<string, unknown>,
+  task: string,
 ): UsageLedgerArgs | null {
   const model = typeof message.model === "string" && isPricedClaudeModel(message.model)
     ? message.model
@@ -51,6 +75,7 @@ export function usageLedgerArgs(
     p_cache_write_1h_tokens: tokens.cacheWrite1hTokens,
     p_output_tokens: tokens.outputTokens,
     p_cost_microusd: cost,
+    p_task: task,
   };
 }
 

@@ -121,7 +121,8 @@ class DocumentAccountingContextService {
       ),
       _loadJournalEntries(
         sourceModule: 'sales_invoices',
-        sourceReferences: [invoiceNumber, invoiceId],
+        documentId: invoiceId,
+        number: invoiceNumber,
         tenantId: tenantId,
       ),
     ).wait;
@@ -142,7 +143,7 @@ class DocumentAccountingContextService {
     if (tenantId == null) return DocumentAccountingContext.empty;
     final journalEntries = await _loadJournalEntries(
       sourceModule: 'sales_payments',
-      sourceReferences: [paymentId],
+      documentId: paymentId,
       tenantId: tenantId,
     );
     return DocumentAccountingContext(journalEntries: journalEntries);
@@ -168,7 +169,8 @@ class DocumentAccountingContextService {
       ),
       _loadJournalEntries(
         sourceModule: 'purchase_invoices',
-        sourceReferences: [invoiceNumber, invoiceId],
+        documentId: invoiceId,
+        number: invoiceNumber,
         tenantId: tenantId,
       ),
     ).wait;
@@ -190,7 +192,7 @@ class DocumentAccountingContextService {
     if (tenantId == null) return DocumentAccountingContext.empty;
     final journalEntries = await _loadJournalEntries(
       sourceModule: 'purchase_payments',
-      sourceReferences: [paymentId],
+      documentId: paymentId,
       tenantId: tenantId,
     );
     return DocumentAccountingContext(journalEntries: journalEntries);
@@ -304,13 +306,25 @@ class DocumentAccountingContextService {
   static const journalLinesEmbed =
       'journal_lines!journal_lines_entry_id_fkey(*)';
 
-  /// Entries of [sourceModule] whose source is any of [references], each with
+  /// El asiento es del documento. El número sólo encuentra uno antiguo que no
+  /// dice de cuál es: dos proveedores pueden traer el mismo folio (R-115).
+  static String _ownedBy(String documentId, String? number) {
+    final names = [
+      for (final name in {number?.trim() ?? '', documentId})
+        if (name.isNotEmpty)
+          '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"',
+    ].join(',');
+    return 'source_document_id.eq.$documentId,'
+        'and(source_document_id.is.null,source_reference.in.($names))';
+  }
+
+  /// Entries of [sourceModule] that belong to [owned], each with
   /// its `journal_lines` rows, in one trip. If the database stops answering
   /// that embed (the named key renamed or dropped), it reads entries and then
   /// lines in two trips, as before, instead of showing an empty journal.
   Future<List<Map<String, dynamic>>> _queryJournalEntryRows({
     required String sourceModule,
-    required List<String> references,
+    required String owned,
     required String tenantId,
   }) async {
     try {
@@ -319,7 +333,7 @@ class DocumentAccountingContextService {
           .select('*, $journalLinesEmbed')
           .eq('tenant_id', tenantId)
           .eq('source_module', sourceModule)
-          .inFilter('source_reference', references)
+          .or(owned)
           .eq('journal_lines.tenant_id', tenantId)
           .order('entry_date', ascending: false);
       return (response as List)
@@ -332,23 +346,18 @@ class DocumentAccountingContextService {
       );
     }
 
-    final responses = await Future.wait([
-      for (final reference in references)
-        _client
-            .from('journal_entries')
-            .select()
-            .eq('tenant_id', tenantId)
-            .eq('source_module', sourceModule)
-            .eq('source_reference', reference)
-            .order('entry_date', ascending: false),
-    ]);
+    final response = await _client
+        .from('journal_entries')
+        .select()
+        .eq('tenant_id', tenantId)
+        .eq('source_module', sourceModule)
+        .or(owned)
+        .order('entry_date', ascending: false);
     final entriesById = <String, Map<String, dynamic>>{};
-    for (final response in responses) {
-      for (final row in response as List) {
-        final entry = Map<String, dynamic>.from(row as Map);
-        final id = entry['id']?.toString();
-        if (id != null && id.isNotEmpty) entriesById[id] = entry;
-      }
+    for (final row in response as List) {
+      final entry = Map<String, dynamic>.from(row as Map);
+      final id = entry['id']?.toString();
+      if (id != null && id.isNotEmpty) entriesById[id] = entry;
     }
     if (entriesById.isEmpty) return const [];
 
@@ -380,21 +389,16 @@ class DocumentAccountingContextService {
 
   Future<List<DocumentJournalEntryRecord>> _loadJournalEntries({
     required String sourceModule,
-    required List<String?> sourceReferences,
+    required String documentId,
     required String tenantId,
+    String? number,
   }) async {
-    final uniqueRefs = sourceReferences
-        .whereType<String>()
-        .map((ref) => ref.trim())
-        .where((ref) => ref.isNotEmpty)
-        .toSet()
-        .toList();
-    if (uniqueRefs.isEmpty) return const [];
+    if (documentId.trim().isEmpty) return const [];
 
     try {
       final entryRows = await _queryJournalEntryRows(
         sourceModule: sourceModule,
-        references: uniqueRefs,
+        owned: _ownedBy(documentId.trim(), number),
         tenantId: tenantId,
       );
       if (entryRows.isEmpty) return const [];

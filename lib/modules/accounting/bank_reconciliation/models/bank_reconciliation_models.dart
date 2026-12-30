@@ -301,6 +301,12 @@ class BankStatementMovement {
       normalizedDescription.contains('abonos debito y credito') ||
       normalizedDescription.contains('abono debito credito');
 
+  /// Who the bank says sent or received it, or the whole line.
+  String get party {
+    final observed = counterpartyObserved?.trim() ?? '';
+    return observed.isNotEmpty ? observed : description;
+  }
+
   /// Money a person sent or received ("Traspaso De: …", "App-traspaso A:
   /// …"), not a card charge or a bank's own line.
   bool get isPersonTransfer =>
@@ -356,6 +362,26 @@ class BankObservedRowEvidence {
   final String? beneficiary;
 }
 
+/// What the payer's bank mailed the shop when the transfer was made.
+class BankTransferNotice {
+  const BankTransferNotice({
+    required this.id,
+    required this.amountClp,
+    required this.receivedAt,
+    required this.bankDay,
+    required this.payer,
+  });
+
+  final String id;
+  final int amountClp;
+  final DateTime receivedAt;
+
+  /// The day the statement shows it with: a banking day, the next one after
+  /// 14:00.
+  final BankCivilDate bankDay;
+  final String payer;
+}
+
 class BankReconciliationCandidate {
   BankReconciliationCandidate({
     required this.targetKind,
@@ -376,10 +402,13 @@ class BankReconciliationCandidate {
     this.documentNumber,
     List<BankObservedRowEvidence> bankEvidence =
         const <BankObservedRowEvidence>[],
+    this.notedAt,
+    List<BankTransferNotice> notices = const <BankTransferNotice>[],
   })  : assert(targetId != ''),
         assert(amountClp > 0),
         counterpartyNames = List.unmodifiable(counterpartyNames),
-        bankEvidence = List.unmodifiable(bankEvidence);
+        bankEvidence = List.unmodifiable(bankEvidence),
+        notices = List.unmodifiable(notices);
 
   final BankReconciliationTargetKind targetKind;
   final String targetId;
@@ -405,12 +434,47 @@ class BankReconciliationCandidate {
   final String? documentNumber;
   final List<BankObservedRowEvidence> bankEvidence;
 
+  /// When somebody wrote the operation down, whatever date it carries.
+  final DateTime? notedAt;
+
+  /// The bank notices that can be of this payment, if any came: see
+  /// `BankTransferNotices`, their only owner.
+  final List<BankTransferNotice> notices;
+
   String get identity => '${targetKind.name}:$targetId';
 
-  /// Names to compare with a bank line, falling back to the display name.
-  List<String> get identityNames => counterpartyNames.isNotEmpty
+  /// The names the ERP has, falling back to the display name.
+  List<String> get ownNames => counterpartyNames.isNotEmpty
       ? counterpartyNames
       : <String>[if (counterparty != null) counterparty!];
+
+  /// Names to compare with a bank line: with a notice, also who paid.
+  List<String> get identityNames => notices.isEmpty
+      ? ownNames
+      : <String>[...ownNames, for (final notice in notices) notice.payer];
+
+  BankReconciliationCandidate withNotices(List<BankTransferNotice> value) =>
+      BankReconciliationCandidate(
+        targetKind: targetKind,
+        targetId: targetId,
+        direction: direction,
+        amountClp: amountClp,
+        occurredOn: occurredOn,
+        label: label,
+        counterparty: counterparty,
+        reference: reference,
+        paymentMethodCode: paymentMethodCode,
+        provider: provider,
+        instrument: instrument,
+        occurredAt: occurredAt,
+        counterpartyKind: counterpartyKind,
+        counterpartyId: counterpartyId,
+        counterpartyNames: counterpartyNames,
+        documentNumber: documentNumber,
+        bankEvidence: bankEvidence,
+        notedAt: notedAt,
+        notices: value,
+      );
 
   /// Card sale settled by an acquirer deposit, never by a direct transfer.
   bool get isAcquirerSale =>
@@ -1624,16 +1688,19 @@ class BankReconciliationContext {
   /// What this company decided for statement lines by their words.
   final List<BankReconciliationRule> rules;
 
-  BankReconciliationContext withRules(List<BankReconciliationRule> value) =>
+  BankReconciliationContext copyWith({
+    List<BankReconciliationCandidate>? candidates,
+    List<BankReconciliationRule>? rules,
+  }) =>
       BankReconciliationContext(
-        candidates: candidates,
+        candidates: candidates ?? this.candidates,
         payrollLines: payrollLines,
         openInvoices: openInvoices,
         parties: parties,
         decisions: decisions,
         openAdvances: openAdvances,
         reconciledRows: reconciledRows,
-        rules: value,
+        rules: rules ?? this.rules,
       );
 }
 

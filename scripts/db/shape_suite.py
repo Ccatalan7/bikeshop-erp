@@ -19,7 +19,8 @@ INVARIANTS = ROOT / "scripts/db/deploy_invariants.sql"
 STANDING = TESTS / "workshop_recovery_reviews_every_effect.sql"
 NO_SECRETS = b"delete from vault.decrypted_secrets; delete from vault.secrets;"
 CLOCKS = shape_receipt.CLOCKS
-TCP = {"supplier_relationship_foundation.sql", "search_documents_never_keep_an_old_sheet.sql"}
+TCP = {"supplier_relationship_foundation.sql", "search_documents_never_keep_an_old_sheet.sql",
+       "two_note_the_same_transfer.sql", "today_reads_while_stock_moves.sql"}
 
 
 def label(path):

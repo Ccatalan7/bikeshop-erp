@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/screens/login_screen.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 void main() {
   testWidgets('switching from signup clears stale field validation state',
@@ -9,7 +11,11 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      const MaterialApp(home: LoginScreen()),
+      MaterialApp(
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.all.first, brightness: Brightness.light),
+        home: const LoginScreen(),
+      ),
     );
 
     expect(
@@ -17,7 +23,7 @@ void main() {
       findsOneWidget,
     );
 
-    final registerToggle = find.text('¿No tienes cuenta? Regístrate');
+    final registerToggle = find.text('Crear cuenta');
     await tester.ensureVisible(registerToggle);
     await tester.tap(registerToggle);
     await tester.pump();
@@ -27,7 +33,7 @@ void main() {
       findsNothing,
     );
 
-    final createAccount = find.text('Crear Cuenta');
+    final createAccount = find.text('Crear la cuenta');
     await tester.ensureVisible(createAccount);
     await tester.tap(createAccount);
     await tester.pump();
@@ -36,7 +42,7 @@ void main() {
       findsOneWidget,
     );
 
-    final loginToggle = find.text('¿Ya tienes cuenta? Inicia sesión');
+    final loginToggle = find.text('Volver a entrar');
     await tester.ensureVisible(loginToggle);
     await tester.tap(loginToggle);
     await tester.pump();

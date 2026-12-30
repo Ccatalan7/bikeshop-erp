@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../shared/services/unsaved_work.dart';
+import '../../widgets/payroll_format.dart' show payrollIsoWeekNumber;
 import '../payroll_marked_hours.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_accent_action.dart';
@@ -46,7 +47,7 @@ class PayrollGenerationWeek {
       '${start.month.toString().padLeft(2, '0')}-'
       '${start.day.toString().padLeft(2, '0')}';
 
-  String get title => 'Semana ${_isoWeekNumber(start)}';
+  String get title => 'Semana ${payrollIsoWeekNumber(start)}';
 
   String get rangeLabel {
     if (start.year != end.year) {
@@ -77,15 +78,6 @@ class PayrollGenerationWeek {
 
   @override
   int get hashCode => start.hashCode;
-
-  static int _isoWeekNumber(DateTime date) {
-    final thursday = date.add(Duration(days: DateTime.thursday - date.weekday));
-    final fourthOfJanuary = DateTime(thursday.year, 1, 4);
-    final firstWeekMonday = fourthOfJanuary.subtract(
-      Duration(days: fourthOfJanuary.weekday - DateTime.monday),
-    );
-    return 1 + thursday.difference(firstWeekMonday).inDays ~/ 7;
-  }
 
   static String _shortMonth(int month) => const <String>[
         'ene',

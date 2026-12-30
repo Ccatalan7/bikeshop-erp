@@ -12,7 +12,7 @@
 // Es una pregunta corta, frecuente y sin datos del negocio: va con el modelo
 // más barato que la contesta bien, como `agent_open_check.ts`.
 
-import { claudeCostMicrousd, claudeTokenUsage } from "./claude_pricing.ts";
+import { claudeCostMicrousd, type ClaudeTokenUsage, claudeTokenUsage } from "./claude_pricing.ts";
 import { type ClaudeCallError, claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
 
 export const GLOBAL_SEARCH_INTERPRET_DEFAULT_EFFORT = "low";
@@ -360,6 +360,8 @@ export interface InterpretDeps {
   effort: string;
   /// La fecha de hoy en Chile, «2026-12-18».
   today: string;
+  /// Lo que costó, cuando Claude contestó y su modelo tiene precio.
+  spent?: (usage: ClaudeTokenUsage, microusd: number) => void;
 }
 
 export interface InterpretAnswer {
@@ -419,13 +421,15 @@ export async function runGlobalSearchInterpret(
     };
   }
   const usage = claudeTokenUsage(message.usage);
+  const microusd = claudeCostMicrousd(deps.model, usage);
+  if (microusd !== null) deps.spent?.(usage, microusd);
   const log: Record<string, unknown> = {
     ms: Date.now() - started,
     input: usage.inputTokens,
     output: usage.outputTokens,
     cache_read: usage.cacheReadTokens,
     cache_write: usage.cacheWrite5mTokens + usage.cacheWrite1hTokens,
-    microusd: claudeCostMicrousd(deps.model, usage),
+    microusd,
   };
   const text = message.content
     .filter((block) => block.type === "text" && typeof block.text === "string")

@@ -33,6 +33,7 @@ export type MailRecord = {
   in_inbox: boolean;
   is_bulk: boolean;
   received_at: string;
+  sender_proof?: SenderProof | null;
 };
 
 /** What the server keeps of a body: enough to read it, search it and link it. */
@@ -321,6 +322,138 @@ export function looksBulk(headers: Map<string, string>, labels: string[] = []): 
   return precedence === "bulk" || precedence === "list" || precedence === "junk";
 }
 
+/**
+ * Lo que anotó el servidor que recibió el correo al comprobar quién lo manda
+ * (`Authentication-Results`, RFC 8601): si el dominio que se ve pasó DMARC, qué
+ * dominios lo firmaron (DKIM) y cuál autorizó el envío (SPF). Aquí sólo se
+ * copia; qué basta lo decide la base (`mail_sender_proven_internal`).
+ *
+ * Vale únicamente lo que escribió nuestro proveedor, que lo pone arriba de lo
+ * que el correo ya traía: más abajo puede venir un campo igual escrito por
+ * cualquiera. Por eso se mira el primero, y no cuenta si lo anotó otro. `via`
+ * es el servidor del «Received» que tiene justo encima.
+ */
+export type SenderProof = {
+  by: string | null;
+  via?: string;
+  dmarc?: string;
+  dmarc_from?: string;
+  dkim?: string[];
+  spf?: string;
+};
+
+const RECEIVING_SERVER = {
+  gmail: /^mx\.google\.com$/,
+  zoho: /^mx\.zoho(?:mail)?\.[a-z.]+$/,
+};
+
+/** Las cabeceras en el orden en que vienen, de arriba abajo. */
+type OrderedHeader = { name: string; value: string };
+
+export function senderProof(
+  headers: OrderedHeader[],
+  provider: "gmail" | "zoho",
+): SenderProof {
+  const at = headers.findIndex((h) => h.name.toLowerCase() === "authentication-results");
+  if (at < 0) return { by: null };
+  // El campo repite la dirección de envío, y ésa la escribe quien manda. Los
+  // dos proveedores anotan las firmas, después el SPF y al final un solo DMARC:
+  // en otro orden, o con dos, no se sabe quién escribió qué.
+  const said = headers[at].value;
+  const spfAt = said.search(/\bspf\s*=/i);
+  if (
+    (said.match(/\bdmarc\s*=/gi) ?? []).length > 1 ||
+    (spfAt >= 0 && /\bdkim\s*=/i.test(said.slice(spfAt)))
+  ) return { by: null };
+  const [server, ...results] = withoutComments(said).split(";").map((s) => s.trim());
+  const by = server.split(/\s+/)[0].toLowerCase();
+  if (!RECEIVING_SERVER[provider].test(by)) return { by: null };
+
+  const proof: SenderProof = { by };
+  const above = headers.slice(0, at).reverse()
+    .find((h) => h.name.toLowerCase() === "received");
+  const via = above?.value.match(/\bby\s+([a-z0-9.-]+)/i)?.[1]?.toLowerCase();
+  if (via) proof.via = via;
+
+  const signed = new Set<string>();
+  for (const result of results) {
+    const [verdict, ...details] = result.split(/\s+/);
+    const [method, answer] = verdict.toLowerCase().split("=");
+    const detail = new Map(details.map((d) => {
+      const cut = d.indexOf("=");
+      return [d.slice(0, cut).toLowerCase(), d.slice(cut + 1).replace(/^"|"$/g, "")] as const;
+    }));
+    switch (method.split("/")[0]) {
+      case "dkim": {
+        const domain = domainOf(detail.get("header.d") ?? detail.get("header.i"));
+        if (answer === "pass" && domain) signed.add(domain);
+        break;
+      }
+      case "spf": {
+        const domain = domainOf(detail.get("smtp.mailfrom") ?? detail.get("smtp.mail"));
+        if (answer === "pass" && domain) proof.spf = domain;
+        break;
+      }
+      case "dmarc": {
+        const domain = domainOf(detail.get("header.from"));
+        if (answer) proof.dmarc = answer;
+        if (domain) proof.dmarc_from = domain;
+        break;
+      }
+    }
+  }
+  if (signed.size) proof.dkim = [...signed];
+  return proof;
+}
+
+function domainOf(value: string | undefined): string | null {
+  const domain = (value ?? "").trim().toLowerCase().replace(/^.*@/, "").replace(/\.$/, "");
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain) ? domain : null;
+}
+
+/** Quita los comentarios entre paréntesis: su texto lo puede escribir quien manda el correo. */
+function withoutComments(value: string): string {
+  let out = "";
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === "\\" && (depth || quoted)) {
+      i++;
+      continue;
+    }
+    if (ch === '"' && !depth) quoted = !quoted;
+    if (quoted) {
+      if (ch !== ";") out += ch;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")" && depth) depth--;
+    else if (!depth) out += ch;
+  }
+  // Un paréntesis o una comilla sin cerrar: no se sabe qué es comentario.
+  return depth || quoted ? "" : out.replace(/\s+/g, " ").trim();
+}
+
+/** Las cabeceras de un bloque crudo (Zoho), en orden y sin partir. */
+export function orderedHeaders(raw: string): OrderedHeader[] {
+  const headers: OrderedHeader[] = [];
+  for (const line of raw.replace(/\r\n?/g, "\n").replace(/\n[ \t]+/g, " ").split("\n")) {
+    const cut = line.indexOf(":");
+    if (cut > 0) {
+      headers.push({ name: line.slice(0, cut).trim(), value: line.slice(cut + 1).trim() });
+    }
+  }
+  return headers;
+}
+
+export function gmailSenderProof(message: GmailMessage): SenderProof {
+  return senderProof(
+    (message.payload?.headers ?? []).map((h) => ({ name: h.name ?? "", value: h.value ?? "" })),
+    "gmail",
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Gmail
 // ---------------------------------------------------------------------------
@@ -463,6 +596,7 @@ export function gmailMessageToRecord(message: GmailMessage): MailRecord | null {
     in_inbox: labels.includes("INBOX"),
     is_bulk: looksBulk(headers, labels),
     received_at: new Date(receivedMs).toISOString(),
+    sender_proof: labels.includes("SENT") ? null : gmailSenderProof(message),
   };
 }
 
@@ -671,5 +805,7 @@ export function zohoMessageToRecord(
     in_inbox: zohoFolderLabels(folder.kind).includes("INBOX"),
     is_bulk: looksBulk(headers, zohoFolderLabels(folder.kind)),
     received_at: new Date(received > 0 ? received : Date.now()).toISOString(),
+    // Sin cabeceras (un cambio de carpeta) no se sabe: queda lo que ya había.
+    sender_proof: extra.rawHeaders ? senderProof(orderedHeaders(extra.rawHeaders), "zoho") : null,
   };
 }

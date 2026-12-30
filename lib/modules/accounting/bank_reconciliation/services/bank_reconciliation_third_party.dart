@@ -1,6 +1,7 @@
 import '../models/bank_reconciliation_models.dart';
 import 'bank_business_calendar.dart';
 import 'bank_counterparty_identity.dart';
+import 'bank_transfer_notices.dart';
 
 /// A bank movement that settles, in one transfer, several operations the ERP
 /// recorded with other people: someone else paid two salaries of a week
@@ -113,7 +114,8 @@ class BankThirdPartyFinder {
               !alreadyOffered.contains(candidate.identity) &&
               !claimed.contains(candidate.identity) &&
               !used.contains(candidate.identity) &&
-              candidate.occurredOn.daysUntil(date).abs() <= windowDays)
+              candidate.occurredOn.daysUntil(date).abs() <= windowDays &&
+              BankTransferNotices.allow(movement, candidate))
           .toList(growable: false);
       if (pool.isEmpty || pool.length > maxPool) continue;
       final combinations = _combinations(
@@ -191,7 +193,8 @@ class BankThirdPartyFinder {
         calendar.businessDaysBetween(c.occurredOn, movement.bookingDate!);
     bool fits(BankStatementMovement movement, BankReconciliationCandidate c) {
       if (c.direction != movement.direction ||
-          c.amountClp != movement.amountClp) {
+          c.amountClp != movement.amountClp ||
+          !BankTransferNotices.allow(movement, c)) {
         return false;
       }
       final lag = lagOf(movement, c);

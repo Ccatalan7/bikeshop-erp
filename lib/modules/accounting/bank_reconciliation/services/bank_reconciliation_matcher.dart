@@ -4,6 +4,7 @@ import '../models/bank_reconciliation_models.dart';
 import 'bank_autopilot.dart';
 import 'bank_business_calendar.dart';
 import 'bank_counterparty_identity.dart';
+import 'bank_transfer_notices.dart';
 
 class TransbankEstimatePolicy {
   const TransbankEstimatePolicy({
@@ -175,7 +176,8 @@ class BankReconciliationMatcher {
           movement,
           candidates.where((candidate) {
             final owner = reservedFor[candidate.identity];
-            return owner == null || owner == movement.sourceRowId;
+            return (owner == null || owner == movement.sourceRowId) &&
+                BankTransferNotices.allow(movement, candidate);
           }).toList(growable: false),
         ),
     };
@@ -593,7 +595,7 @@ class BankReconciliationMatcher {
         movement.direction == BankMovementDirection.unknown) {
       return const _RowAnalysis();
     }
-    final bankText = _identityText(movement);
+    final bankText = movement.party;
     final evidenceText = _normalize(<String>[
       movement.normalizedDescription,
       movement.counterpartyObserved ?? '',
@@ -806,11 +808,6 @@ class BankReconciliationMatcher {
   bool _isPersonLike(BankReconciliationCandidate candidate) =>
       candidate.counterpartyKind == BankCounterpartyKind.employee ||
       candidate.counterpartyKind == BankCounterpartyKind.payee;
-
-  String _identityText(BankStatementMovement movement) {
-    final observed = movement.counterpartyObserved?.trim() ?? '';
-    return observed.isNotEmpty ? observed : movement.description;
-  }
 
   String _dateReason(int dateDelta) {
     final distance = dateDelta.abs();
