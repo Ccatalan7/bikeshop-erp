@@ -16,6 +16,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/module_start_page.dart';
 import '../services/meta_settings_service.dart';
 import '../services/settings_overview_service.dart';
+import '../services/whole_base_copies.dart';
 
 /// Configuración's start page: who is signed in, the state of the shop's
 /// setup in four figures, and the settings pages in three columns.
@@ -272,13 +273,11 @@ class _SettingsPageState extends State<SettingsPage> {
     final backupCaption = backup == null
         ? (loaded ? 'no se pudo leer' : null)
         : [
-            if (backup.lastBackupAt == null)
-              'nunca se ha respaldado'
-            else
-              _age(now.difference(backup.lastBackupAt!)),
-            backup.scheduled
-                ? 'respaldo automático'
-                : 'sin respaldo automático',
+            if (backup.lastAt case final last?)
+              WholeBaseCopies.age(last, now)
+            else if (backup.copies == null)
+              'no se pudo leer',
+            if (backup.copies != null) WholeBaseCopies.cadence,
           ].join(' · ');
     final expired = channels?.expiredAt(now) ?? const <MetaChannelProvider>[];
     final channelsCaption = channels == null
@@ -304,13 +303,13 @@ class _SettingsPageState extends State<SettingsPage> {
       key: const ValueKey('settings-figure-backup'),
       label: 'Último respaldo',
       shortLabel: 'Último respaldo',
-      value: backup == null
-          ? null
-          : backup.lastBackupAt == null
-              ? 'Nunca'
-              : _date(backup.lastBackupAt!),
+      value: switch (backup) {
+        SettingsBackupOverview(lastAt: final last?) => _date(last),
+        SettingsBackupOverview(copies: _?) => 'Nunca',
+        _ => null,
+      },
       caption: backupCaption,
-      captionTone: backupStale || backup?.scheduled == false
+      captionTone: backupStale
           ? ModuleStartCaptionTone.attention
           : ModuleStartCaptionTone.muted,
       kind: ModuleStartValueKind.text,
@@ -398,16 +397,11 @@ class _SettingsPageState extends State<SettingsPage> {
           : expiredSince == null
               ? 'Autorización vencida'
               : 'Autorización vencida el ${_date(expiredSince, year: false)}',
-      '/settings/backup':
-          backup == null || !(backup.isStale(now) || !backup.scheduled)
-              ? null
-              : [
-                  if (backup.lastBackupAt == null)
-                    'Sin respaldos'
-                  else
-                    'Último ${_age(now.difference(backup.lastBackupAt!))}',
-                  if (!backup.scheduled) 'sin agenda',
-                ].join(' · '),
+      '/settings/backup': backup == null || !backup.isStale(now)
+          ? null
+          : backup.lastAt == null
+              ? 'Sin respaldos'
+              : 'Último ${WholeBaseCopies.age(backup.lastAt!, now)}',
     };
 
     ModuleStartEntry entry(SettingsDestination page) {
@@ -649,14 +643,4 @@ String _date(DateTime value, {bool year = true}) {
   final local = shopTime(value);
   final day = '${local.day} ${_months[local.month - 1]}';
   return year ? '$day ${local.year}' : day;
-}
-
-String _age(Duration elapsed) {
-  final days = elapsed.inDays;
-  if (days < 1) return 'hoy';
-  if (days == 1) return 'ayer';
-  if (days < 30) return 'hace $days días';
-  if (days >= 365) return 'hace más de un año';
-  final months = days ~/ 30;
-  return months == 1 ? 'hace un mes' : 'hace $months meses';
 }

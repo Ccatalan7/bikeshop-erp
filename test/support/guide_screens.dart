@@ -22,11 +22,15 @@ class GuideScreens {
 
   static bool get _updates => Platform.environment['GUIDE_SCREENS'] == 'update';
 
-  /// [of] recorta la imagen a esa parte; [phone] la pone dentro de un celular.
+  /// [of] recorta la imagen a esa parte, y [height], a su comienzo, si abajo
+  /// no hay nada; [phone] la pone dentro de un celular.
   Future<void> screen(WidgetTester tester, String name,
-      {Finder? of, bool phone = false}) async {
+      {Finder? of, double? height, bool phone = false}) async {
     if (frameCaptureDir case final dir?) {
-      final part = of == null ? null : tester.getRect(of);
+      var part = of == null ? null : tester.getRect(of);
+      if (part != null && height != null) {
+        part = part.topLeft & Size(part.width, height);
+      }
       await captureFrame(name);
       await tester
           .runAsync(() => _dress(File('$dir/$name.png'), part, phone: phone));
@@ -90,7 +94,8 @@ Future<void> _dress(File file, Rect? part, {required bool phone}) async {
 }
 
 /// Lo que dice la pantalla, en el orden en que está armada y sin íconos. El
-/// día y la hora cambian solos: se guardan como «[día]» y «[hora]».
+/// día, la hora, el saludo y lo que queda de un plazo cambian solos: se guardan
+/// como «[día]», «[hora]», «[saludo]» y «[plazo]».
 List<String> textsOnScreen() {
   final lines = <String>[];
   void add(String raw) {
@@ -98,6 +103,8 @@ List<String> textsOnScreen() {
         .replaceAll(_icons, ' ')
         .replaceAll(_day, '[día]')
         .replaceAll(RegExp(r'\b\d{1,2}:\d{2}\b'), '[hora]')
+        .replaceAll(RegExp('Buen[oa]s (días|tardes|noches)'), '[saludo]')
+        .replaceAll(RegExp(r'\b\d{1,2}h( \d{1,2}m)?\b'), '[plazo]')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isNotEmpty && (lines.isEmpty || lines.last != text)) {
@@ -118,7 +125,8 @@ List<String> textsOnScreen() {
 final _icons =
     RegExp('[\uE000-\uF8FF\uFFFC]|[\u{F0000}-\u{10FFFF}]', unicode: true);
 final _day = RegExp(
-    r'(lunes|martes|miércoles|jueves|viernes|sábado|domingo)( \d{1,2}(/\d{1,2})?)?',
+    r'(lunes|martes|miércoles|jueves|viernes|sábado|domingo)( \d{1,2}(/\d{1,2}|'
+    r' de [a-z]+)?)?|\b\d{2}/\d{2}/\d{4}\b',
     caseSensitive: false);
 
 /// Una foto de la guía. Las de verdad no están en el repositorio, que es

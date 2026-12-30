@@ -97,7 +97,7 @@
     },
     {
       "path": "lib/modules/messaging/widgets/chat_window.dart",
-      "sha256": "285a268bd19ba9bc44d9950773b45f4b6ed946fd6967bebe122a0e810ff04088"
+      "sha256": "d42a6b3658abf7f893b44fb8360ed8322c5dcd887766d92a76eb0253a72131f5"
     },
     {
       "path": "lib/modules/messaging/widgets/team_about_card.dart",
@@ -141,7 +141,7 @@
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "14c51677dd983d4ff8da68cedf8063564cf518d33c0a6126eda59a4aa348a1c1"
+      "sha256": "f395295c3689abf9a431a055a51e02b876fdd08a1eebdd120962c473c6e3fbf1"
     },
     {
       "path": "lib/shared/services/notification_service.dart",
@@ -169,7 +169,7 @@
     },
     {
       "path": "lib/shared/widgets/quick_messages_panel.dart",
-      "sha256": "64cda38e23044518a10e6b104b2631da07630cc725471f2b596499d4fe8d9881"
+      "sha256": "c47096032b025dfb11e59a662f888d1504361c620706386d5f7068d37d3706a7"
     },
     {
       "path": "lib/shared/widgets/quick_team_messages_panel.dart",
@@ -177,7 +177,7 @@
     },
     {
       "path": "lib/shared/widgets/right_toolbar.dart",
-      "sha256": "e93d1df4cbda9a13de063c0b4c51b6d91b6fe1a4dd599b9da7859f70d941704c"
+      "sha256": "26774985d79129e2e81f5a260adb14401121b0ab2125749c490d1a5fd78c37ea"
     },
     {
       "path": "lib/shared/widgets/toolbar_tool_presentation.dart",

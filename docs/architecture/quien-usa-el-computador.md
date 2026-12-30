@@ -147,7 +147,12 @@ vuelve solo, vacío que no hay nada que perder).
 
 El cambio **espera lo que se está guardando** y no corta un cobro a la mitad
 (`ErpShopHandover`). Una venta que se mandó y no contestó vuelve con la misma llave:
-cobrarla otra vez no la duplica.
+cobrarla otra vez no la duplica, tampoco si antes se vuelve al carro sin cambiar nada.
+
+La venta rápida que vuelve lo dice, con el interruptor prendido o apagado: «Venta de
+hace 2 horas» y «Vaciar», en el carro y al cobrar. Sin eso, lo que un cliente dejó a
+medias se le cobraba al siguiente. Si el panel se cerró a mitad de un cobro, al abrirlo
+espera en qué quedó: cobrada no vuelve.
 
 ### Cómo está hecho
 

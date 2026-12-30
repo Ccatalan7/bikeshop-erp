@@ -47,3 +47,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/db/backup_store_release.sh "$RUNNER_TEMP/respaldo"
+
+      # Configuración shows the newest copy. This also says when one did not
+      # come out, and cannot change how the copy went.
+      - name: Say in the ERP how it went
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: >-
+          bash scripts/db/backup_note.sh production
+          "${{ job.status == 'success' && 'kept' || 'failed' }}"
+          "$RUNNER_TEMP/respaldo"

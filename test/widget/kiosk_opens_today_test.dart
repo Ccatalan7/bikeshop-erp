@@ -195,6 +195,27 @@ void main() {
     expect(find.text('Salida registrada'), findsNothing);
   });
 
+  testWidgets('se sale apenas queda la hora, aunque la lista demore',
+      (tester) async {
+    service.team = team();
+    staff.inside.add('p1');
+    await today.refresh();
+    await pump(tester);
+    service.holdLoad = Completer<void>();
+    await tester.tap(find.textContaining('Camila').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salir').last);
+    for (var turn = 0; turn < 6; turn++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.text('Salida registrada'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('today-check-out-close')));
+    service.holdLoad!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Salida registrada'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sin nadie a quien pasarle, sólo confirma la hora',
       (tester) async {
     service.team = team(next: false);

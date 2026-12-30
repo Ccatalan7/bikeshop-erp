@@ -145,6 +145,8 @@ if ! python3 -B "$DB_ROOT/scripts/db/shape_receipt.py" --check "$migration_relat
   echo "AVISO: $migration_filename no tiene una suite completa vigente. El despliegue continúa." >&2
   echo "  bash scripts/db/test_production_shape.sh --offline --all" >&2
 fi
+# Only a warning too: two copies of the work can number theirs out of order.
+python3 -B "$DB_ROOT/scripts/db/migration_order.py" "$migration_absolute" >&2 || true
 
 migration_applied=false
 deployment_complete=false

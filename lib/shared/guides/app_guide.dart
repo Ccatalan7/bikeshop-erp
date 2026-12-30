@@ -35,6 +35,13 @@ enum AppGuide {
     code: 'counter',
     folder: 'el-meson',
     label: 'Guía del mesón',
+  ),
+
+  /// «Contestar un chat»: quién espera, qué se le dice y qué no se promete.
+  chats(
+    code: 'chats',
+    folder: 'contestar-un-chat',
+    label: 'Guía de chats',
   );
 
   const AppGuide({

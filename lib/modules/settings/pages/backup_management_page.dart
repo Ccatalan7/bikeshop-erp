@@ -9,10 +9,19 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/utils/file_download.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../services/whole_base_copies.dart';
 import '../widgets/backup_restore_dialogs.dart';
+import '../widgets/last_backup_card.dart';
 
 class BackupManagementPage extends StatefulWidget {
-  const BackupManagementPage({super.key});
+  const BackupManagementPage({
+    super.key,
+    this.readCopies = WholeBaseCopies.read,
+    this.now = DateTime.now,
+  });
+
+  final Future<WholeBaseCopies> Function() readCopies;
+  final DateTime Function() now;
 
   @override
   State<BackupManagementPage> createState() => _BackupManagementPageState();
@@ -22,6 +31,8 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
   late BackupService _backupService;
   final TextEditingController _backupNameController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
+  WholeBaseCopies? _copies;
+  bool _copiesUnread = false;
 
   @override
   void initState() {
@@ -34,7 +45,24 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
     await Future.wait([
       _backupService.loadBackups(),
       _backupService.loadSchedule(),
+      _loadCopies(),
     ]);
+  }
+
+  Future<void> _loadCopies() async {
+    try {
+      final copies = await widget.readCopies();
+      if (mounted) {
+        setState(() {
+          _copies = copies;
+          _copiesUnread = false;
+        });
+      }
+    } catch (error) {
+      // Lo que se hace a mano en esta página no depende de esto.
+      debugPrint('No se leyó la copia de la base: ${error.runtimeType}');
+      if (mounted) setState(() => _copiesUnread = _copies == null);
+    }
   }
 
   @override
@@ -65,6 +93,18 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
                 _buildHeader(theme),
                 const SizedBox(height: 24),
 
+                LastBackupCard(
+                  copies: _copies,
+                  unread: _copiesUnread,
+                  inErpAt: service.backups
+                      .where((b) =>
+                          const {'completed', 'restored'}.contains(b.status))
+                      .map((b) => b.createdAt)
+                      .fold(null, WholeBaseCopies.newest),
+                  now: widget.now(),
+                ),
+                const SizedBox(height: 24),
+
                 // Backup schedule card
                 _buildScheduleCard(theme, service),
                 const SizedBox(height: 24),
@@ -84,8 +124,12 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
   }
 
   Widget _buildHeader(ThemeData theme) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // En un teléfono no caben los dos en una línea.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 12,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,13 +171,14 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
               children: [
                 Icon(Icons.schedule, color: theme.colorScheme.primary),
                 const SizedBox(width: 12),
-                Text(
-                  'Respaldos Automáticos',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Agenda de respaldos',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 Switch(
                   value: schedule?.enabled ?? false,
                   onChanged: (value) => _toggleSchedule(value),
@@ -151,7 +196,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
               ),
             ] else ...[
               Text(
-                'Los respaldos automáticos están desactivados',
+                'Apagada',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -160,7 +205,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
               TextButton.icon(
                 onPressed: _showScheduleSettingsDialog,
                 icon: const Icon(Icons.add),
-                label: const Text('Configurar Respaldos Automáticos'),
+                label: const Text('Configurar agenda'),
               ),
             ],
           ],
@@ -299,16 +344,23 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
       children: [
         Icon(icon, color: color, size: 32),
         const SizedBox(height: 8),
-        Text(
-          value,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
+        // Cuatro en la fila: en un teléfono «96.0 MB» se partía en dos líneas.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -420,37 +472,38 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
-          Row(
+          // En un teléfono no caben los tres en una línea.
+          Wrap(
+            spacing: 16,
+            runSpacing: 2,
             children: [
-              Icon(Icons.storage,
-                  size: 14, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Text(
-                backup.sizeMB,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              for (final (icon, text) in [
+                (Icons.storage, backup.sizeMB),
+                (
+                  Icons.inventory,
+                  '${backup.getSummaryCount('products')} productos'
                 ),
-              ),
-              const SizedBox(width: 16),
-              Icon(Icons.inventory,
-                  size: 14, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Text(
-                '${backup.getSummaryCount('products')} productos',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                (
+                  Icons.forum_outlined,
+                  '${backup.getSummaryCount('conversations')} chats'
                 ),
-              ),
-              const SizedBox(width: 16),
-              Icon(Icons.forum_outlined,
-                  size: 14, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Text(
-                '${backup.getSummaryCount('conversations')} chats',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon,
+                        size: 14, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        text,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
             ],
           ),
         ],
@@ -950,8 +1003,8 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(enabled
-              ? 'Respaldos automáticos activados'
-              : 'Respaldos automáticos desactivados'),
+              ? 'Agenda de respaldos activada'
+              : 'Agenda de respaldos desactivada'),
           backgroundColor: enabled ? Colors.green : null,
         ),
       );
@@ -994,7 +1047,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
           }
 
           return AlertDialog(
-            title: const Text('Respaldos automáticos'),
+            title: const Text('Agenda de respaldos'),
             content: SingleChildScrollView(
               child: SizedBox(
                 width: 430,
@@ -1103,7 +1156,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
                     DropdownButtonFormField<int>(
                       initialValue: keepLastNBackups,
                       decoration: const InputDecoration(
-                        labelText: 'Mantener respaldos automáticos',
+                        labelText: 'Mantener',
                         border: OutlineInputBorder(),
                       ),
                       items: const [
@@ -1121,8 +1174,7 @@ class _BackupManagementPageState extends State<BackupManagementPage> {
                     const SizedBox(height: 12),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
-                      title:
-                          const Text('Limpiar respaldos automáticos antiguos'),
+                      title: const Text('Limpiar los antiguos de la agenda'),
                       subtitle: const Text(
                         'Nunca elimina los respaldos manuales que crees tú.',
                       ),

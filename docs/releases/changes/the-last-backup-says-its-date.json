@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "the-last-backup-says-its-date",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "settings",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/database-backup.yml",
+      "sha256": "c768b34ac9015f0b65cf3eb3e30258404fc8196f366394fb48b2ef19de5c4cc0"
+    },
+    {
+      "path": "lib/modules/settings/pages/backup_management_page.dart",
+      "sha256": "d5d22ec6976f857ae03c8faf61d9c26c481a28984421eb2a355c64b584b0f73b"
+    },
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "205bcc49923d76f66f0ab08a910c577a99f28d40eeeff063e2de57407b9dc88b"
+    },
+    {
+      "path": "lib/modules/settings/services/settings_overview_service.dart",
+      "sha256": "19de994039e2464f666f4a57eaf1685dbb996cf62dc762cc6466ac08a89af386"
+    },
+    {
+      "path": "lib/modules/settings/services/whole_base_copies.dart",
+      "sha256": "db85ed2beca5698e83adb67dad76d8f9816579414dc34525cb21baa1c785d55d"
+    },
+    {
+      "path": "lib/modules/settings/widgets/last_backup_card.dart",
+      "sha256": "4f31703751c44ab3f9cfc922356f22de17d8eafb853921e908dc10c2a5352b4a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "f395295c3689abf9a431a055a51e02b876fdd08a1eebdd120962c473c6e3fbf1"
+    },
+    {
+      "path": "scripts/db/backup_note.sh",
+      "sha256": "86a185f3e2341d0930a7816c7d8750f0e733ba84e2d3300c30ef5811ae065b69"
+    },
+    {
+      "path": "supabase/migrations/20261231227000_a_copy_says_when_it_was_kept.sql",
+      "sha256": "663ce25ea42650ea4c52a3c785820b01dd04a445648ffac944ec6c5d977a957e"
+    }
+  ]
+}

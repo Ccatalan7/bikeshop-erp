@@ -62,7 +62,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "a9c7e95e6c597c22cca1b296a1c5ecc5add9db151760073d373246e14b5f101f"
+      "sha256": "e085ccf840108fd76f4a3d78327094da375d05ce686a394d6cc5aca53e6c0345"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",

@@ -17,6 +17,7 @@ import '../../modules/messaging/utils/conversation_search.dart';
 import '../../modules/messaging/widgets/chat_window.dart';
 import '../../modules/messaging/widgets/conversation_tile.dart';
 import '../../modules/messaging/widgets/new_chat_dialog.dart';
+import '../guides/app_guide.dart';
 import '../services/image_service.dart';
 import '../services/right_toolbar_service.dart';
 import '../services/workspace_manager.dart';
@@ -357,8 +358,11 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
                       ),
                 ),
               )
-            else
+            else ...[
               const Spacer(),
+              // En el computador va en el encabezado de la barra.
+              const AppGuideButton(AppGuide.chats, compact: true),
+            ],
             _buildActiveModeMenu(compact: constraints.maxWidth < 300),
             const SizedBox(width: 2),
             IconButton(

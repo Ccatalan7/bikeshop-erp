@@ -194,7 +194,11 @@ class VbStatusPillButton extends StatelessWidget {
         minimumSize: const Size(44, 40),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        // Con la letra del ERP: un estilo suelto trae la del sistema.
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
       ),
       child: Text(label),
     );

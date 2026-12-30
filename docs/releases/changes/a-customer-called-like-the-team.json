@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "a-customer-called-like-the-team",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "e085ccf840108fd76f4a3d78327094da375d05ce686a394d6cc5aca53e6c0345"
+    }
+  ]
+}

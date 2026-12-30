@@ -351,6 +351,8 @@ const Set<String> _readsWithoutReadName = {
   'transfer_receipt_sheet_v1',
   'user_tenant_id',
   'web_presence_terms_v1',
+  // Cuándo quedó la última copia de toda la base (20261231227000).
+  'whole_base_copies_v1',
   'workshop_calendar_v1',
   'workshop_customer_notice_overview_v1',
   'workshop_job_stage_detail_v1',

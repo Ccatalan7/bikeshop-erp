@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../shared/models/record_change.dart';
+import '../../../shared/utils/row_search.dart' show foldSearchText;
 import '../../accounting/models/cash_ahead.dart' show CashBill;
 import '../../accounting/models/month_review.dart' show MonthMark;
 import '../../bikeshop/models/job_next_step.dart';
@@ -1085,6 +1086,7 @@ class AgentTodayItem {
     this.job,
     this.customerId,
     this.customerName,
+    this.isNamesake = false,
     this.conversationId,
     this.visit,
     this.chat,
@@ -1143,6 +1145,9 @@ class AgentTodayItem {
   final AgentTodayJob? job;
   final String? customerId;
   final String? customerName;
+
+  /// Se llama igual que alguien del taller.
+  final bool isNamesake;
   final String? conversationId;
   final AgentTodayVisit? visit;
   final AgentTodayChat? chat;
@@ -1257,16 +1262,27 @@ class AgentTodayItem {
   /// vale para todas.
   List<String> get allKeys => [key, for (final other in same) other.key];
 
+  /// Con su apellido si alguien del taller se llama igual: «Presupuesto para
+  /// Vicente» se lee como algo que tiene que hacer él.
   String? get customerFirstName {
-    final name = customerName?.trim() ?? '';
-    return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
+    final words = (customerName?.trim() ?? '').split(RegExp(r'\s+'));
+    if (words.first.isEmpty) return null;
+    if (!isNamesake) return words.first;
+    return words.length > 1
+        ? words.take(2).join(' ')
+        : '${words.first} (cliente)';
   }
 
-  /// [byWeight]: la base ya decidió la parte de cada una.
+  static String _firstName(String? name) =>
+      foldSearchText(name).trim().split(' ').first;
+
+  /// [byWeight]: la base ya decidió la parte de cada una. [team]: los del
+  /// taller.
   static AgentTodayItem? fromMap(
     Object? raw, {
     bool byWeight = false,
     Map<String, TodayClaudeWork>? claude,
+    TodayTeam? team,
   }) {
     if (raw is! Map) return null;
     final key = _text(raw['key']);
@@ -1277,6 +1293,7 @@ class AgentTodayItem {
     final cash = AgentTodayCash.fromMap(raw['cash'],
         closing: group == AgentTodayGroup.first);
     final customer = raw['customer'];
+    final customerName = customer is Map ? _text(customer['name']) : null;
     final count = _number(raw['count'])?.toInt() ?? 0;
     final isManual = kind == AgentTodayKind.questions;
     final loose = AgentTodayLooseBike.fromMap(raw['loose']);
@@ -1300,7 +1317,10 @@ class AgentTodayItem {
       forOwner: raw['audience'] == 'owner',
       job: AgentTodayJob.fromMap(raw['job']),
       customerId: customer is Map ? _text(customer['id']) : null,
-      customerName: customer is Map ? _text(customer['name']) : null,
+      customerName: customerName,
+      isNamesake: customerName != null &&
+          (team?.people ?? const <TodayPerson>[]).any(
+              (person) => _firstName(person.name) == _firstName(customerName)),
       conversationId: _text(raw['conversation_id']) ?? loose?.conversationId,
       visit: AgentTodayVisit.fromMap(raw['visit']),
       chat: AgentTodayChat.fromMap(raw['chat']),
@@ -1899,10 +1919,11 @@ class AgentToday {
         ];
     final byWeight = raw['by_weight'] == true;
     final claude = TodayClaudeWork.byKey(raw['taken']);
+    final team = TodayTeam.fromMap(raw['team']);
     final items = list(
         raw['items'],
-        (item) =>
-            AgentTodayItem.fromMap(item, byWeight: byWeight, claude: claude));
+        (item) => AgentTodayItem.fromMap(item,
+            byWeight: byWeight, claude: claude, team: team));
     return AgentToday(
       day: day,
       readAt: readAt,
@@ -1920,12 +1941,14 @@ class AgentToday {
       statement: AgentTodayStatementWait.fromMap(raw['waiting']),
       later: _number(raw['later'])?.toInt() ?? 0,
       returns: raw['returns'] is List
-          ? list(raw['returns'],
-              (item) => AgentTodayItem.fromMap(item, byWeight: byWeight))
+          ? list(
+              raw['returns'],
+              (item) =>
+                  AgentTodayItem.fromMap(item, byWeight: byWeight, team: team))
           : null,
       done: list(raw['done'], AgentTodayDone.fromMap),
       events: list(raw['claude'], AgentTodayEvent.fromMap),
-      team: TodayTeam.fromMap(raw['team']),
+      team: team,
       hasClaude: claude != null,
     );
   }

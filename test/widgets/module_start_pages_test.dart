@@ -12,6 +12,7 @@ import 'package:vinabike_erp/modules/settings/models/company_profile.dart';
 import 'package:vinabike_erp/modules/settings/pages/settings_page.dart';
 import 'package:vinabike_erp/modules/settings/services/meta_settings_service.dart';
 import 'package:vinabike_erp/modules/settings/services/settings_overview_service.dart';
+import 'package:vinabike_erp/modules/settings/services/whole_base_copies.dart';
 import 'package:vinabike_erp/modules/website/models/website_models.dart';
 import 'package:vinabike_erp/modules/website/pages/website_management_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
@@ -20,6 +21,8 @@ import 'package:vinabike_erp/shared/services/current_user_profile_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 
 const _tenantId = '7e141014-0000-4000-8000-000000000001';
 
@@ -113,7 +116,10 @@ MetaChannelStatus _meta(MetaChannelProvider provider, DateTime expiresAt) =>
 /// la antigüedad («hace 10 meses»), que la página cuenta desde hoy, va
 /// relativo a hoy: con la fecha fija, el 2026-11-04 ya eran 11 meses y la
 /// prueba se cayó sola.
-SettingsOverview _realisticOverview({DateTime? lastBackupAt}) =>
+SettingsOverview _realisticOverview({
+  DateTime? lastBackupAt,
+  SettingsBackupOverview? backup,
+}) =>
     SettingsOverview(
       company: CompanyProfile.fromMap(const {
         'name': 'Viñabike',
@@ -122,10 +128,12 @@ SettingsOverview _realisticOverview({DateTime? lastBackupAt}) =>
         'comuna': 'Viña del Mar',
       }),
       users: const SettingsUsersOverview(active: 3, roles: {'admin'}),
-      backup: SettingsBackupOverview(
-        lastBackupAt: lastBackupAt ?? DateTime.utc(2025, 12, 9, 8, 20),
-        scheduled: false,
-      ),
+      backup: backup ??
+          SettingsBackupOverview(
+            inErpAt: DateTime.utc(2025, 11, 9, 8, 20),
+            copies: WholeBaseCopies(
+                lastAt: lastBackupAt ?? DateTime.utc(2025, 12, 9, 8, 20)),
+          ),
       channels: SettingsChannelsOverview(
         whatsappConnected: true,
         meta: [
@@ -230,10 +238,7 @@ void main() {
       expect(find.text('RUT 76.000.000-0 · Viña del Mar'), findsOneWidget);
       expect(find.text('todos administradores'), findsOneWidget);
       expect(find.text('9 dic 2025'), findsOneWidget);
-      expect(
-        find.textContaining('sin respaldo automático'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('cada 3 días'), findsOneWidget);
       expect(find.text('1 de 3'), findsOneWidget);
       expect(
         find.text('Instagram y Messenger: autorización vencida'),
@@ -327,11 +332,87 @@ void main() {
       expect(find.text('Último respaldo'), findsOneWidget);
       // The Chilean clock: 2026-09-20 00:00 UTC is still the 19th there.
       expect(find.text('Autorización vencida el 19 sep'), findsOneWidget);
-      expect(find.text('Último hace 10 meses · sin agenda'), findsOneWidget);
+      expect(find.text('Último hace 10 meses'), findsOneWidget);
       final firstGroup = tester.getTopLeft(find.text('Empresa y acceso'));
       expect(firstGroup.dy, lessThan(240));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  // R-328: la franja decía «hace 10 días · sin respaldo automático», en naranjo, con una
+  // copia de toda la base de hace dos.
+  group('Último respaldo', () {
+    // Al mediodía de cada día del taller: la antigüedad se cuenta por su calendario, y la
+    // prueba también corre de noche, cuando en UTC ya es mañana.
+    final today = shopTime(DateTime.now());
+    DateTime ago(int days) =>
+        shopClockToUtc(today.year, today.month, today.day - days, 12);
+
+    for (final (name, backup, caption, notice) in [
+      (
+        'manda la automática, que es más nueva',
+        SettingsBackupOverview(
+            inErpAt: ago(10), copies: WholeBaseCopies(lastAt: ago(2))),
+        'hace 2 días · cada 3 días',
+        null,
+      ),
+      (
+        'manda la del ERP cuando es más nueva',
+        SettingsBackupOverview(
+            inErpAt: ago(1), copies: WholeBaseCopies(lastAt: ago(8))),
+        'ayer · cada 3 días',
+        null,
+      ),
+      (
+        'avisa pasados los cinco días sin ninguna',
+        SettingsBackupOverview(
+            inErpAt: ago(10), copies: WholeBaseCopies(lastAt: ago(6))),
+        'hace 6 días · cada 3 días',
+        'Último hace 6 días',
+      ),
+      (
+        'lo que no se pudo leer no se da por faltante',
+        SettingsBackupOverview(inErpAt: ago(10)),
+        'hace 10 días',
+        null,
+      ),
+      (
+        'sin poder leer la automática, no dice «Nunca»',
+        const SettingsBackupOverview(),
+        'no se pudo leer',
+        null,
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        Future<void> open(Size size) async {
+          await setSize(tester, size);
+          await tester.pumpWidget(
+            host(
+              SettingsPage(
+                key: ValueKey(size),
+                overviewService: _Overview(_realisticOverview(backup: backup)),
+                readVersion: () async => '1.0.36+62',
+              ),
+              profile: _admin(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await open(const Size(1600, 1000));
+        expect(find.text('Nunca'), findsNothing);
+        final color = tester.widget<Text>(find.text(caption)).style?.color;
+        final orange = _theme.extension<VinabikeThemeRoles>()!.shell.dirty;
+        expect(color, notice == null ? isNot(orange) : orange);
+
+        // En el teléfono el aviso va en la fila de la página.
+        await open(const Size(390, 1600));
+        expect(find.textContaining('Último hace'),
+            notice == null ? findsNothing : findsOneWidget);
+        if (notice != null) expect(find.text(notice), findsOneWidget);
+      });
+    }
   });
 
   group('Sitio web', () {

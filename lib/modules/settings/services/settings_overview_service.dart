@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/company_profile.dart';
 import 'company_profile_service.dart';
 import 'meta_settings_service.dart';
+import 'whole_base_copies.dart';
 
 /// What the settings start page says about the shop's setup: the company,
 /// who has access, the last backup and the messaging channels.
@@ -35,20 +36,24 @@ class SettingsUsersOverview {
 
 @immutable
 class SettingsBackupOverview {
-  const SettingsBackupOverview({
-    required this.lastBackupAt,
-    required this.scheduled,
-  });
+  const SettingsBackupOverview({this.inErpAt, this.copies});
 
-  /// The newest copy that finished (completed or later restored).
-  final DateTime? lastBackupAt;
+  /// The newest backup made in the ERP that finished (completed or later
+  /// restored).
+  final DateTime? inErpAt;
 
-  /// Whether an automatic backup schedule is on.
-  final bool scheduled;
+  /// The copies of the whole database GitHub makes by itself; null when they
+  /// could not be read.
+  final WholeBaseCopies? copies;
 
-  /// A month without a copy, or no copy at all, needs the owner's eye.
-  bool isStale(DateTime now) =>
-      lastBackupAt == null || now.difference(lastBackupAt!).inDays > 30;
+  /// The newest of the two. Until 2026-12-30 only [inErpAt] counted, and the
+  /// page said «hace 10 días · sin respaldo automático» over a copy two days
+  /// old (R-328).
+  DateTime? get lastAt => WholeBaseCopies.newest(inErpAt, copies?.lastAt);
+
+  /// More than five days without a good copy needs the owner's eye. What
+  /// could not be read is not said to be missing.
+  bool isStale(DateTime now) => copies?.isLate(now, other: inErpAt) ?? false;
 }
 
 @immutable
@@ -134,6 +139,7 @@ class SettingsOverviewService {
   }
 
   Future<SettingsBackupOverview> _backup(String tenantId) async {
+    final copies = _guard(() => WholeBaseCopies.read(_client));
     final last = await _client
         .from('database_backups')
         .select('created_at')
@@ -142,13 +148,9 @@ class SettingsOverviewService {
         .order('created_at', ascending: false)
         .limit(1)
         .maybeSingle();
-    final schedules = await _client
-        .from('backup_schedules')
-        .select('enabled')
-        .eq('tenant_id', tenantId);
     return SettingsBackupOverview(
-      lastBackupAt: DateTime.tryParse('${last?['created_at'] ?? ''}'),
-      scheduled: schedules.any((row) => row['enabled'] == true),
+      inErpAt: DateTime.tryParse('${last?['created_at'] ?? ''}'),
+      copies: await copies as WholeBaseCopies?,
     );
   }
 

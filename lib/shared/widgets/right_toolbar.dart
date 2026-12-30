@@ -16,6 +16,7 @@ import '../../modules/purchases/widgets/stock_needs_panel.dart';
 import '../../modules/storage/widgets/app_files_panel.dart';
 import '../../modules/tasks/services/task_service.dart';
 import '../../modules/settings/services/appearance_service.dart';
+import '../guides/app_guide.dart';
 import '../services/notification_service.dart';
 import '../services/query_performance_service.dart';
 import '../services/desktop_update_service.dart';
@@ -811,6 +812,8 @@ class _RightToolbarState extends State<RightToolbar>
               if (_hasSheetArrows(tool)) const AgentTodaySheetArrows(),
               if (tool == ToolbarTool.aiAssistant && pageTitle == null)
                 AIAssistantHeaderActions(room: panelWidth),
+              if (tool == ToolbarTool.messages)
+                const AppGuideButton(AppGuide.chats, compact: true),
               if (tool == ToolbarTool.performance)
                 _PanelHeaderIconButton(
                   icon: Icons.push_pin_outlined,

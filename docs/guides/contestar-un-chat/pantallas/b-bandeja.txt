@@ -1,0 +1,33 @@
+4
+Mensajería
+Activos
+[]
+Nombre, teléfono, trabajo, bici o factura
+Todos
+5
+IL
+Ignacia Lobos
+[hora]
+Cuánto sale cambiar la cámara?
+2
+TV
+Tomás Vera
+[hora]
+Hola, está lista mi bici?
+PG-00846 · En Curso
+Giant Talon 2
+1
+FD
+Florencia Duarte
+[hora]
+Hola! Tienen pastillas de freno? Me sirven para la mía?
+1
+ES
+Emilia Sáez
+[hora]
+Puedo dejarla pagada por transferencia?
+LO
+Lucas Oyarce
+Ayer
+Ya, muchas gracias!
+4

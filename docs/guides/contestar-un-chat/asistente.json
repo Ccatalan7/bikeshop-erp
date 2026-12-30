@@ -1,0 +1,39 @@
+{
+  "clave": "guia_chats",
+  "ajuste": "guide_chats",
+  "area": "clientes",
+  "titulo": "Contestar un chat, paso a paso",
+  "pasos": [
+    "1. «Mensajería», en la barra derecha: en verde, lo que nadie ha abierto. El número se borra para todos al abrirlo; en «Hoy», «Responder» sigue hasta que alguien contesta, o seis días.",
+    "2. Un precio se mira antes, en «Venta Rápida» o preguntándole al «Asistente IA», y se contesta corto. Si son varias cosas: en «⋮», «Crear cotización».",
+    "3. Para saber si una pieza calza: marca, modelo y una foto de la pieza puesta. Mandar una foto o un PDF: «+» y «Foto o archivo». Instagram y Messenger reciben fotos, no PDF.",
+    "4. Si pregunta por su bici, su trabajo está arriba del chat. Se dice el día, no la hora. El aviso de que está lista sale solo al marcarla «Terminado».",
+    "5. Los datos para transferir: «+», «Mensajes para el cliente» (si tiene un trabajo, «Solicitud al cliente»), «Mensajes automáticos» y «Datos de transferencia». Se confirma cuando la plata está en la cuenta, no con el comprobante.",
+    "6. Pasadas 24 horas desde lo último que escribió: se escribe igual, se envía y se elige un saludo, «Primer contacto». El texto queda arriba del chat; cuando contesta, «Usar». El presupuesto, los avisos y un PDF salen siempre.",
+    "7. Con el taller cerrado contesta Claude. Si dejó una respuesta escrita, está al tocar «Responder» en «Hoy»: se lee, se cambia y se envía."
+  ],
+  "donde": "Con las pantallas de verdad, paso a paso: el ícono «Guía de chats», arriba de Mensajería.",
+  "palabras": [
+    "chat",
+    "contestar",
+    "responder",
+    "mensaje",
+    "whatsapp",
+    "instagram",
+    "precio",
+    "cuánto sale",
+    "tienen",
+    "está lista",
+    "para cuándo",
+    "foto",
+    "pdf",
+    "archivo",
+    "transferencia",
+    "comprobante",
+    "24 horas",
+    "autorizados",
+    "saludo",
+    "sin leer",
+    "guía"
+  ]
+}

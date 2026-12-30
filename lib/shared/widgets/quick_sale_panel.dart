@@ -23,7 +23,10 @@ import '../../modules/inventory/widgets/product_sheet_block.dart';
 import '../../modules/sales/models/sales_models.dart';
 import '../../modules/sales/services/sales_service.dart';
 import '../services/workspace_manager.dart';
+import '../themes/vinabike_theme_roles.dart';
+import 'draft_restored_pill.dart' show describeDraftAge;
 import 'save_failure_feedback.dart';
+import 'vb_status_pill.dart';
 
 // ─── Cart item model ─────────────────────────────────────────────────
 class _CartItem {
@@ -45,10 +48,11 @@ enum _QuickSaleStep { cart, payment, confirmation }
 class QuickSalePanel extends StatefulWidget {
   const QuickSalePanel({super.key});
 
-  static int _charging = 0;
+  /// Los cobros en camino: siguen aunque el panel se cierre.
+  static final _charges = <Completer<void>>{};
 
   /// Se está cobrando una: la cuenta del computador no cambia a la mitad.
-  static bool get isCharging => _charging > 0;
+  static bool get isCharging => _charges.isNotEmpty;
 
   @override
   State<QuickSalePanel> createState() => _QuickSalePanelState();
@@ -92,6 +96,10 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
 
   /// Con qué se iba a pagar la venta que volvió, mientras no se elija otra cosa.
   String? _methodLeft;
+
+  /// De cuándo es la venta que volvió, mientras se avisa. Sin decirlo, lo de un
+  /// cliente se le podía cobrar al siguiente.
+  DateTime? _broughtBack;
 
   /// Más vieja que esto ya no es la venta de nadie.
   static const _staleAfter = Duration(hours: 12);
@@ -152,6 +160,11 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
             };
 
   Future<void> _bringBack() async {
+    // Se cerró a mitad de un cobro: primero se sabe en qué quedó. Cobrada, no vuelve.
+    await Future.wait([
+      for (final charge in QuickSalePanel._charges) charge.future,
+    ]);
+    if (!mounted) return;
     final draft = await _unfinished.read();
     if (!mounted) return;
     if (draft != null &&
@@ -159,6 +172,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         DateTime.now().difference(draft.savedAt) < _staleAfter) {
       try {
         _restore(draft.data);
+        _broughtBack = draft.savedAt;
       } catch (error) {
         debugPrint('La venta a medias no se pudo leer: ${error.runtimeType}');
       }
@@ -183,10 +197,21 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       _methodLeft = data['method'] as String?;
       StableOperationKeys.release(_paymentIdempotencyKey);
       _paymentIdempotencyKey = data['key'] as String;
+      _keyIsFor = _soldNow;
       StableOperationKeys.hold(_paymentIdempotencyKey);
       if (data['paying'] == true) _step = _QuickSaleStep.payment;
     });
   }
+
+  /// Lo que se vende, sin cómo se paga.
+  String get _soldNow => [
+        for (final item in _cart)
+          '${item.product.id}×${item.quantity}×${item.unitPrice}',
+      ].join('|');
+
+  /// De qué venta es la llave. Volver al carro y avanzar de nuevo sin cambiar nada es
+  /// el mismo cobro: si el que falló alcanzó a llegar, no se repite.
+  String? _keyIsFor;
 
   /// Una llave por cobro. Mientras se sostiene, todo intento de este cobro
   /// sale con ella y la bandeja puede reenviarlo sola sin duplicarlo.
@@ -291,6 +316,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
 
   void _addToCart(Product product) {
     setState(() {
+      if (_cart.isEmpty) _broughtBack = null;
       final idx = _cart.indexWhere((i) => i.product.id == product.id);
       if (idx >= 0) {
         _cart[idx].quantity++;
@@ -469,6 +495,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     }
 
     setState(() {
+      if (_cart.isEmpty) _broughtBack = null;
       _cart.add(_CartItem(product: product));
       _inspectedCartIndex = _cart.length - 1;
       _priceOverrideController.text = product.price.toStringAsFixed(0);
@@ -512,7 +539,10 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     if (_cart.isEmpty) return;
     _amountController.text = _total.toStringAsFixed(0);
     setState(() {
-      _renewPaymentKey();
+      if (_keyIsFor != _soldNow) {
+        _renewPaymentKey();
+        _keyIsFor = _soldNow;
+      }
       _step = _QuickSaleStep.payment;
     });
   }
@@ -568,7 +598,9 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     }
 
     setState(() => _isProcessing = true);
-    QuickSalePanel._charging++;
+    final charge = Completer<void>();
+    QuickSalePanel._charges.add(charge);
+    Future<void>? cleared;
 
     try {
       final tenantId = await tenantService.getTenantId();
@@ -613,7 +645,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
           ],
           customerName: 'Cliente Mostrador',
         );
-        unawaited(_unfinished.clear());
+        cleared = _unfinished.clear();
         if (mounted) {
           setState(() {
             _invoiceNumber = saved.invoiceNumber;
@@ -683,7 +715,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         date: DateTime.now(),
       );
       await salesService.registerPayment(payment);
-      unawaited(_unfinished.clear());
+      cleared = _unfinished.clear();
 
       if (mounted) {
         setState(() {
@@ -701,7 +733,10 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         showSaveFailure(context, e, failed: 'No se pudo cobrar');
       }
     } finally {
-      QuickSalePanel._charging--;
+      // Quien espera este cobro no alcanza a leer lo que ya se cobró.
+      await cleared;
+      QuickSalePanel._charges.remove(charge);
+      charge.complete();
     }
   }
 
@@ -710,8 +745,12 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       _cart.clear();
       _searchController.clear();
       _searchResults = [];
+      _inspectedProduct = null;
+      _inspectedCartIndex = null;
+      _editingPriceIndex = null;
       _selectedPaymentMethod = null;
       _methodLeft = null;
+      _broughtBack = null;
       _taxTreatment = TaxTreatment.noTax; // reset to default for next sale
       _amountController.clear();
       _invoiceNumber = null;
@@ -719,6 +758,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       _change = 0;
       _savedInvoiceId = null;
       _renewPaymentKey();
+      _keyIsFor = null;
       _step = _QuickSaleStep.cart;
     });
     _unfinished.start();
@@ -749,6 +789,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
       children: [
         // Action bar: scanner toggle + view mode toggle
         _buildActionBar(theme, isDark),
+        _broughtBackPill(),
 
         // Search bar
         Padding(
@@ -827,6 +868,37 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
         // Totals + Cobrar button
         _buildCartFooter(theme, isDark),
       ],
+    );
+  }
+
+  /// La venta que volvió no es de ahora: se dice de cuándo es, y se vacía de un
+  /// toque.
+  Widget _broughtBackPill() {
+    final savedAt = _broughtBack;
+    if (savedAt == null || _cart.isEmpty) return const SizedBox.shrink();
+    final tone = VinabikeThemeRoles.of(context).info;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: VbStatusPill(
+        key: const ValueKey('quick-sale-brought-back'),
+        tone: tone,
+        icon: Icons.history_rounded,
+        title: 'Venta de ${describeDraftAge(savedAt)}',
+        maxLines: 2,
+        trailing: [
+          // A mitad de un cobro no se bota.
+          if (!_isProcessing)
+            VbStatusPillButton(
+              tone: tone,
+              label: 'Vaciar',
+              onPressed: _newSale,
+            ),
+          VbStatusPillClose(
+            tone: tone,
+            onPressed: () => setState(() => _broughtBack = null),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1385,7 +1457,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            height: 42,
+            height: MediaQuery.textScalerOf(context).scale(42),
             child: ElevatedButton.icon(
               onPressed: _cart.isNotEmpty ? _goToPayment : null,
               icon: const Icon(Icons.payment, size: 18),
@@ -1975,6 +2047,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
             ],
           ),
         ),
+        _broughtBackPill(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -2128,23 +2201,9 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
                   runSpacing: 6,
                   children: [
                     _quickAmountBtn('Exacto', _total, theme),
-                    if (_selectedPaymentMethod?.code == 'cash') ...[
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 1000).toStringAsFixed(0)}',
-                        _roundUp(_total, 1000),
-                        theme,
-                      ),
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 5000).toStringAsFixed(0)}',
-                        _roundUp(_total, 5000),
-                        theme,
-                      ),
-                      _quickAmountBtn(
-                        '\$${_roundUp(_total, 10000).toStringAsFixed(0)}',
-                        _roundUp(_total, 10000),
-                        theme,
-                      ),
-                    ],
+                    if (_selectedPaymentMethod?.code == 'cash')
+                      for (final amount in _cashOver)
+                        _quickAmountBtn(_money(amount), amount, theme),
                   ],
                 ),
                 if (changeAmount > 0) ...[
@@ -2184,7 +2243,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
           child: SizedBox(
             width: double.infinity,
-            height: 44,
+            height: MediaQuery.textScalerOf(context).scale(44),
             child: ElevatedButton(
               onPressed: (!_isProcessing &&
                       _selectedPaymentMethod != null &&
@@ -2307,6 +2366,13 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     return (value / step).ceil() * step;
   }
 
+  /// Con qué billetes se suele pagar un total. Cada monto una vez, y sin el que
+  /// ya dice «Exacto».
+  Set<double> get _cashOver => {
+        for (final step in const [1000.0, 5000.0, 10000.0, 20000.0])
+          if (_roundUp(_total, step) > _total) _roundUp(_total, step),
+      };
+
   // ═══════════════════════════════════════════════════════════════════
   // STEP 3 — Confirmation
   // ═══════════════════════════════════════════════════════════════════
@@ -2357,7 +2423,7 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
-              height: 42,
+              height: MediaQuery.textScalerOf(context).scale(42),
               child: ElevatedButton.icon(
                 onPressed: _newSale,
                 icon: const Icon(Icons.add, size: 18),

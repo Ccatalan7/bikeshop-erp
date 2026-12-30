@@ -313,10 +313,17 @@ class FakeShopVault implements ShopVault {
 
   String? secret_;
   bool closed;
+
+  /// El equipo no deja leer lo que guardó.
+  Object? broken;
   final Map<String, String> sessions = {};
 
   @override
-  Future<String?> secret() async => secret_;
+  Future<String?> secret() async {
+    if (broken case final error?) throw error;
+    return secret_;
+  }
+
   @override
   Future<void> keepSecret(String? secret) async => secret_ = secret;
   @override

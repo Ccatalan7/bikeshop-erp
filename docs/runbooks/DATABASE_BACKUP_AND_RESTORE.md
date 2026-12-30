@@ -43,6 +43,20 @@ Supabase on any plan.
   `environment: Production`: `SUPABASE_DB_PASSWORD` is a secret of that
   environment, not of the repository, and without it the secret arrives
   empty (caught before the first run, 2026-11-01).
+- **What the ERP says of it** (2026-12-30, R-328). The workflow's last step
+  runs `scripts/db/backup_note.sh`, which writes when the copy was kept and
+  its size, or that it did not come out, in `public.whole_base_copies`
+  (20261231227000); never where it is or how it opens. The step runs also
+  when an earlier one failed, and with `continue-on-error`: a failed note
+  does not fail a copy that was kept. Configuración and its Respaldo page
+  read it with `whole_base_copies_v1` and show the newest of this copy and
+  the ones made in the ERP, in orange only after five days without a good
+  one (`WholeBaseCopies.lateAfter`). Until that day they looked only at the
+  ones made in the ERP, and said «hace 10 días · sin respaldo automático»
+  over a copy two days old. Changing the cron means changing
+  `WholeBaseCopies.everyDays`: `test/unit/whole_base_copy_workflow_test.dart`
+  compares them. The note is written after the dump, so in the restore drill
+  that table always differs by a row.
 - **The key.** `scripts/db/backup_create_key.sh`, once: the RSA-4096 private
   key goes only to the Keychain of the Mac that runs it (service `Vinabike ERP
   respaldo de la base v1`, base64 in one line) and the public certificate is

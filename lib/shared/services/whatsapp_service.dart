@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../modules/messaging/services/messaging_service.dart';
+import '../../modules/messaging/utils/unsent_after_greeting.dart';
 import '../../modules/sales/models/sales_models.dart';
 import '../../modules/bikeshop/models/bikeshop_models.dart';
 import '../services/tenant_service.dart';
@@ -1626,6 +1627,7 @@ Viña Bike
               contextType: contextType,
               contextId: contextId,
               clientMessageId: clientMessageId,
+              unsentText: message,
             )
           : sendFirstContactTemplate(
               customerPhone: customerPhone,
@@ -1634,6 +1636,7 @@ Viña Bike
               contextType: contextType,
               contextId: contextId,
               clientMessageId: clientMessageId,
+              unsentText: message,
             );
     }
 
@@ -1670,6 +1673,7 @@ Viña Bike
               contextType: contextType,
               contextId: contextId,
               clientMessageId: clientMessageId,
+              unsentText: message,
             )
           : await sendFirstContactTemplate(
               customerPhone: customerPhone,
@@ -1678,6 +1682,7 @@ Viña Bike
               contextType: contextType,
               contextId: contextId,
               clientMessageId: clientMessageId,
+              unsentText: message,
             );
 
       if (templateReceipt.isSuccess) return templateReceipt;
@@ -1705,6 +1710,7 @@ Viña Bike
     String? contextType,
     String? contextId,
     String? clientMessageId,
+    String? unsentText,
   }) async {
     return sendTemplateMessage(
       option: customerTemplateOptions.first,
@@ -1715,6 +1721,7 @@ Viña Bike
       contextType: contextType,
       contextId: contextId,
       clientMessageId: clientMessageId,
+      unsentText: unsentText,
     );
   }
 
@@ -1726,6 +1733,7 @@ Viña Bike
     String? contextType,
     String? contextId,
     String? clientMessageId,
+    String? unsentText,
   }) async {
     final receipt = await sendTemplateMessage(
       option: supplierTemplateOptions[2],
@@ -1736,6 +1744,7 @@ Viña Bike
       contextType: contextType,
       contextId: contextId,
       clientMessageId: clientMessageId,
+      unsentText: unsentText,
     );
     return receipt.copyWith(usedFirstContactTemplate: receipt.isSuccess);
   }
@@ -1751,6 +1760,9 @@ Viña Bike
     String? contextId,
     String? clientMessageId,
     bool greetingIsChosen = false,
+
+    /// Lo que se quería decir y espera a que conteste ([unsentAfterGreeting]).
+    String? unsentText,
   }) async {
     // El mismo saludo en la vista previa, en los parámetros y en lo que se
     // archiva: el que eligió la ficha o el primer nombre.
@@ -1815,6 +1827,8 @@ Viña Bike
         'message_category': option.category.name,
         // El saludo ya está resuelto: whatsapp-send no lo recorta.
         whatsAppGreetingNameSourceKey: whatsAppGreetingFromContactPreference,
+        if (unsentText != null && unsentText.trim().isNotEmpty)
+          unsentTextKey: unsentText.trim(),
       },
     }, resolvedMessageText: renderedMessage);
 

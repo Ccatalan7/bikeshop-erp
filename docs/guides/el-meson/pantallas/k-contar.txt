@@ -1,4 +1,4 @@
-Contar la caja [día] de diciembre
+Contar la caja [día]
 $20.000
 [3]
 0

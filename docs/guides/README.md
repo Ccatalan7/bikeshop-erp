@@ -66,3 +66,4 @@ Las que hay:
 | `del-meson-al-celular` | Trabajos | Recibir una bici |
 | `del-presupuesto-a-la-entrega` | Trabajos | Mandar el presupuesto, anotar el sí, ajustarlo, reparar, cobrar y entregar |
 | `el-meson` | Venta Rápida | Vender algo sin bici, corregir el stock, anotar lo que sale de la caja y contarla |
+| `contestar-un-chat` | Mensajería, en la barra derecha y en el teléfono | Quién espera, un precio, qué bici es, una foto o un PDF, si está lista, la transferencia, pasadas 24 horas y lo que deja escrito Claude |

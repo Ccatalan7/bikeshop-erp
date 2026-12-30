@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "a-migration-out-of-order-is-seen",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "c855c78c4c8e5fcc567d3ffe965942759059a8cf7800da6801bc5afa2c1d6fa8"
+    },
+    {
+      "path": "scripts/db/migration_order.py",
+      "sha256": "305dc2764a6f93b7f750207e304146999c59fc2429ef6dcc9009e6a4819e91ee"
+    }
+  ]
+}

@@ -72,6 +72,7 @@ import '../utils/message_parser.dart';
 import '../utils/message_side.dart';
 import '../utils/team_asks.dart';
 import '../utils/team_wants.dart';
+import '../utils/unsent_after_greeting.dart';
 import '../utils/conversation_channel_presentation.dart';
 import '../utils/conversation_quote_route.dart';
 import 'assign_context_dialog.dart';
@@ -109,6 +110,7 @@ import 'team_chat_parts.dart';
 import 'team_face.dart';
 import 'team_need.dart';
 import 'team_ring_line.dart';
+import 'unsent_text_strip.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
@@ -2815,11 +2817,12 @@ class _ChatWindowState extends State<ChatWindow> {
 
       final provider = context.read<ChatProvider>();
       final composer = provider.getComposerDraft(conversationId);
-      final draft =
-          composer?.text ?? provider.getConversationDraft(conversationId)?.body;
+      final prepared = provider.getConversationDraft(conversationId)?.body;
+      final draft = composer?.text ?? prepared;
       if (composer?.reply != null)
         setState(() => _replyToMessage = composer!.reply);
       if (draft == null || draft.trim().isEmpty) return;
+      if (draft == prepared) _unsentInField = prepared;
 
       _messageController.value = TextEditingValue(
         text: draft,
@@ -3288,18 +3291,9 @@ class _ChatWindowState extends State<ChatWindow> {
 
       if (receipt.deliveryMethod == WhatsAppDeliveryMethod.cloudApi) {
         if (receipt.usedFirstContactTemplate) {
-          _restoreFailedDraft(chatProvider, conversationId, pendingText, reply,
-              composerSession);
-          chatProvider.setConversationDraft(
-            conversationId,
-            pendingText,
-            title: 'Mensaje pendiente de ventana WhatsApp',
-            subtitle:
-                'El mensaje autorizado quedó registrado. Cuando el ${isSupplierConversation ? 'proveedor' : 'cliente'} responda, puedes enviar este texto libre.',
-          );
-        } else {
-          chatProvider.clearConversationDraft(conversationId);
+          _unsentByKey[optimisticMessageId] = pendingText;
         }
+        chatProvider.clearConversationDraft(conversationId);
         chatProvider.updateMessageById(
           optimisticMessageId,
           content: receipt.resolvedMessageText ?? pendingText,
@@ -5444,6 +5438,9 @@ class _ChatWindowState extends State<ChatWindow> {
     }
     final pendingDraft =
         chatProvider.getConversationDraft(widget.conversation.id);
+    final unsent = _isWhatsAppConversation
+        ? unsentAfterGreeting(messages, written: _unsentByKey)
+        : null;
     final canWriteConversation = widget.conversation.status == 'active' ||
         widget.conversation.status == 'pending';
 
@@ -5460,7 +5457,10 @@ class _ChatWindowState extends State<ChatWindow> {
       child: Column(
         children: [
           if (_selectedMessages.isEmpty || !widget.compact)
-            _buildHeader(context, chatProvider),
+            IconButtonTheme(
+              data: _headerButtons(context),
+              child: _buildHeader(context, chatProvider),
+            ),
           if (_selectedMessages.isNotEmpty) _buildMessageSelectionToolbar(),
           if (_conversationJobs?.focus != null)
             _buildConversationJobStrip(_conversationJobs!),
@@ -5499,7 +5499,26 @@ class _ChatWindowState extends State<ChatWindow> {
               )),
             ),
           ],
-          if (pendingDraft != null) _buildPreparedHandoffBanner(pendingDraft),
+          if (pendingDraft != null)
+            _buildUnsentStrip(
+              title: pendingDraft.title,
+              detail: pendingDraft.subtitle,
+              text: pendingDraft.body,
+              canUse: true,
+              onDiscard: () =>
+                  chatProvider.clearConversationDraft(widget.conversation.id),
+            )
+          else if (unsent != null && !_discardedUnsent.contains(unsent.key))
+            _buildUnsentStrip(
+              title:
+                  unsent.answered ? 'Quedó sin enviar' : 'Espera su respuesta',
+              detail: unsent.answered
+                  ? 'Ya contestó: se puede enviar'
+                  : 'Se puede enviar cuando conteste',
+              text: unsent.text,
+              canUse: unsent.answered,
+              onDiscard: () => setState(() => _discardedUnsent.add(unsent.key)),
+            ),
 
           // Pending Chat Request Banner (for employees reviewing customer requests)
           if (widget.conversation.type == 'support' &&
@@ -5809,6 +5828,17 @@ class _ChatWindowState extends State<ChatWindow> {
     );
   }
 
+  /// En la barra derecha del computador, los botones más juntos dejan leer el
+  /// nombre completo. En el teléfono conservan sus 48.
+  IconButtonThemeData _headerButtons(BuildContext context) {
+    final theme = IconButtonTheme.of(context);
+    if (!widget.compact || MediaQuery.sizeOf(context).width < 600) return theme;
+    return IconButtonThemeData(
+      style: const ButtonStyle(visualDensity: VisualDensity.compact)
+          .merge(theme.style),
+    );
+  }
+
   Widget _buildHeader(BuildContext context, ChatProvider chatProvider) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -5905,7 +5935,9 @@ class _ChatWindowState extends State<ChatWindow> {
                         ),
                       ),
                       SizedBox(width: widget.compact ? 4 : 8),
-                      if (teamName == null || _showChatInfoPanel)
+                      // En la barra derecha también está en «⋮».
+                      if (teamName == null && !widget.compact ||
+                          _showChatInfoPanel)
                         Icon(
                           _showChatInfoPanel
                               ? Icons.keyboard_arrow_up
@@ -8837,7 +8869,11 @@ class _ChatWindowState extends State<ChatWindow> {
           ? 'Canal de tareas · 1 tarea'
           : 'Canal de tareas · $count tareas';
     }
-    final parts = <String>[conversation.channelLabel];
+    final parts = <String>[
+      widget.compact
+          ? conversation.shortChannelLabel
+          : conversation.channelLabel,
+    ];
 
     final contextLabel = _contextLabel(conversation.effectiveContextType);
     if (contextLabel != null) parts.add(contextLabel);
@@ -8926,86 +8962,48 @@ class _ChatWindowState extends State<ChatWindow> {
     _restoreComposerFocus();
   }
 
-  Widget _buildPreparedHandoffBanner(ConversationDraft draft) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        border: Border(
-          bottom:
-              BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.assignment_outlined, color: Color(0xFF093357)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  draft.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF093357),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  draft.subtitle,
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant),
-                  ),
-                  child: Text(
-                    draft.body,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, height: 1.35),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          TextButton.icon(
-            onPressed: () {
-              if (_messageController.text.trim().isEmpty) {
-                _messageController.value = TextEditingValue(
-                  text: draft.body,
-                  selection: TextSelection.collapsed(offset: draft.body.length),
-                );
-              }
-              _restoreComposerFocus();
-            },
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Editar'),
-          ),
-          IconButton(
-            tooltip: 'Descartar borrador',
-            onPressed: () {
-              context
-                  .read<ChatProvider>()
-                  .clearConversationDraft(widget.conversation.id);
-            },
-            icon: const Icon(Icons.close, size: 18),
-          ),
-        ],
-      ),
+  /// Lo que se escribió pasadas las 24 horas, mientras el servidor termina de
+  /// guardarlo con su saludo, y lo que alguien ya dijo que no va.
+  static final Map<String, String> _unsentByKey = {};
+  static final Set<String> _discardedUnsent = {};
+
+  /// El texto preparado que está en el campo, quizás ya cambiado.
+  String? _unsentInField;
+
+  Widget _buildUnsentStrip({
+    required String title,
+    required String detail,
+    required String text,
+    required bool canUse,
+    required VoidCallback onDiscard,
+  }) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _messageController,
+      builder: (context, field, _) {
+        final typed = field.text.trim();
+        final isInField =
+            typed == text || typed.isNotEmpty && _unsentInField == text;
+        return UnsentTextStrip(
+          title: title,
+          detail: detail,
+          text: isInField ? null : text,
+          onUse: canUse ? () => _useUnsentText(text) : null,
+          onDiscard: onDiscard,
+        );
+      },
     );
+  }
+
+  /// Al campo, sin borrar lo que ya se estaba escribiendo.
+  void _useUnsentText(String text) {
+    final typed = _messageController.text.trimRight();
+    final joined = typed.isEmpty ? text : '$typed\n$text';
+    _unsentInField = text;
+    _messageController.value = TextEditingValue(
+      text: joined,
+      selection: TextSelection.collapsed(offset: joined.length),
+    );
+    _restoreComposerFocus();
   }
 
   /// Show dialog to link this conversation to a Job or Invoice
@@ -10443,9 +10441,13 @@ class _ChatWindowState extends State<ChatWindow> {
           // a 390 px phone once the 24 h window closed (2026-10-09).
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final labelMaxWidth = constraints.maxWidth.isFinite
-                  ? constraints.maxWidth * 0.62
-                  : double.infinity;
+              // Cerrada no hay barra: no queda nada que medir, y el aviso
+              // entero no cabía en la barra derecha (2026-12-30).
+              final labelMaxWidth = !constraints.maxWidth.isFinite
+                  ? double.infinity
+                  : isOpen
+                      ? constraints.maxWidth * 0.62
+                      : constraints.maxWidth - 22;
               return Row(
                 children: [
                   Icon(
@@ -10456,20 +10458,22 @@ class _ChatWindowState extends State<ChatWindow> {
                     color: color,
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        minHeight: 3,
-                        value: isOpen ? progress : 1,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                  if (isOpen) ...[
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 3,
+                          value: progress,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
+                  ],
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: labelMaxWidth),
                     child: Text(
@@ -11525,6 +11529,9 @@ class _ChatWindowState extends State<ChatWindow> {
     );
 
     final pending = pendingText?.trim();
+    if (pending != null && pending.isNotEmpty) {
+      _unsentByKey[optimisticMessageId] = pending;
+    }
     if (mounted && _messageController.text.trim() == pending) {
       _messageController.clear();
     }
@@ -11622,6 +11629,7 @@ class _ChatWindowState extends State<ChatWindow> {
         contextType: contextType,
         contextId: contextId,
         clientMessageId: optimisticMessageId,
+        unsentText: pendingText,
       );
 
       if (!receipt.isSuccess) {
@@ -11668,13 +11676,12 @@ class _ChatWindowState extends State<ChatWindow> {
       }
 
       if (pendingText != null && pendingText.isNotEmpty) {
-        chatProvider.setConversationDraft(
-          conversationId,
-          pendingText,
-          title: 'Mensaje pendiente de ventana WhatsApp',
-          subtitle:
-              'Se envió "${option.label}". Cuando el ${widget.conversation.isSupplierConversation ? 'proveedor' : 'cliente'} responda, puedes enviar este texto libre.',
-        );
+        if (receipt.deliveryMethod == WhatsAppDeliveryMethod.cloudApi) {
+          chatProvider.clearConversationDraft(conversationId);
+        } else {
+          // Salió por WhatsApp, fuera de aquí: no hay mensaje que lo lleve.
+          chatProvider.setConversationDraft(conversationId, pendingText);
+        }
       }
 
       if (!mounted) return;

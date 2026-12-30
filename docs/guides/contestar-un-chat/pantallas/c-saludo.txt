@@ -1,0 +1,29 @@
+Benjamín Tapia
+Cliente WhatsApp · Activa
+Hola Benjamín! Ahora no hay. Te avisamos cuando llegue.
+[hora]
+Benjamín Tapia
+Hola, buscaba un cassette de 9 para mi bici
+[hora]
+[día]
+Inicio del canal
+WhatsApp: sólo mensajes autorizados
+[Llegó el cassette de 9! Sale $24.000. Te lo guardo?]
+Escribe un mensaje... (# para ref)
+Mensajes WhatsApp
+El texto libre queda como borrador. Elige un mensaje autorizado para contactar al cliente.
+Primer contacto
+Abre una conversación nueva con el cliente.
+Así le llegará
+Hola Benjamín, hablas con Simona de Viñabike. Te escribo por el servicio de tu bicicleta.
+[hora]
+Cancelar
+Enviar
+Actualización de taller
+Reabre una conversación por una actualización del trabajo.
+Lista para retiro
+Avisa que la bicicleta está lista o requiere coordinación.
+Recordar presupuesto enviado
+Pide respuesta sobre un presupuesto que ya se le envió.
+Plantilla de documento (PDF)
+Aprobada: un PDF puede ir a quien no escribió en 24 h.

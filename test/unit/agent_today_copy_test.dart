@@ -256,6 +256,38 @@ void main() {
     expect(line.secondary!.action, AgentTodayAction.openJob);
   });
 
+  test('un cliente que se llama como alguien del taller va con su apellido',
+      () {
+    AgentTodayItem row(String customer) => AgentToday.fromMap({
+          'day': '2026-12-16',
+          'now': '2026-12-16T15:00:00Z',
+          'items': [
+            {
+              'key': 'job:j1:quote',
+              'kind': 'job_quote',
+              'group': 'workshop',
+              'customer': {'name': customer},
+              'job': {'id': 'j1', 'number': 'PG-00101'},
+            },
+          ],
+          'team': {
+            'day': '2026-12-16',
+            'people': [
+              {'employee_id': 'e1', 'name': 'Baltásar Quilodrán'},
+            ],
+          },
+        })!
+            .items
+            .single;
+
+    expect(
+        row('BALTASAR Orellano Pinto').customerFirstName, 'BALTASAR Orellano');
+    expect(row('Baltásar').customerFirstName, 'Baltásar (cliente)');
+    expect(row('Camila Rojas').customerFirstName, 'Camila');
+    expect(agentTodayLine(row('Baltásar Orellano'), now: _now).title,
+        'Presupuesto para Baltásar Orellano');
+  });
+
   test('Instagram no tiene esa ventana y dice por dónde llegó', () {
     final line = _line({
       'kind': 'chat_reply',

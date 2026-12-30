@@ -309,11 +309,17 @@ class ShopComputerController extends ChangeNotifier {
 
   /// Al abrir la app. Si la última vez quedó cerrado, se tapa antes de preguntar.
   Future<void> start() async {
-    _key = await _deviceKey();
-    _secret = await _vault.secret();
+    try {
+      _key = await _deviceKey();
+      _secret = await _vault.secret();
+      _covers = _secret != null && await _vault.wasClosed();
+    } catch (error) {
+      // Sin leer lo suyo no se sabe si es del taller: sigue como cualquier otro
+      // equipo, y no con Contabilidad y Personas en blanco.
+      debugPrint('No se leyó lo de este computador: ${error.runtimeType}');
+    }
     if (_disposed) return;
     _started = true;
-    _covers = _secret != null && await _vault.wasClosed();
     _notify();
     await look();
     _clock?.cancel();

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "a-guide-for-answering-a-chat",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "123bcf61285b333ed0adc0bc4e59c146c5e497a82992badf36e553bce6b24005"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "26774985d79129e2e81f5a260adb14401121b0ab2125749c490d1a5fd78c37ea"
+    },
+    {
+      "path": "lib/shared/widgets/quick_messages_panel.dart",
+      "sha256": "c47096032b025dfb11e59a662f888d1504361c620706386d5f7068d37d3706a7"
+    },
+    {
+      "path": "docs/guides/contestar-un-chat/fuente/historia.js",
+      "sha256": "030c221a10850525bd5ef06584e08077cbf1e6e2dd02c5bad88e5dc5c95c6fd2"
+    },
+    {
+      "path": "test/guides/contestar_un_chat/pantallas_test.dart",
+      "sha256": "0f7483b674b08cd139b5ae23a58b81ce880276905fa2ec21cc68e712b7979a28"
+    }
+  ]
+}

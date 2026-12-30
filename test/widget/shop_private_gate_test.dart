@@ -23,6 +23,7 @@ void main() {
   late DateTime now;
   late Duration idle;
   late FakeShopBase base;
+  late FakeShopVault vault;
   late FakeShopSessions sessions;
   late ShopComputerController shop;
   late List<String> log;
@@ -47,7 +48,7 @@ void main() {
     now = DateTime.utc(2026, 12, 29, 14, 20);
     idle = Duration.zero;
     built = 0;
-    final vault = FakeShopVault(secret_: 'secreto');
+    vault = FakeShopVault(secret_: 'secreto');
     sessions = FakeShopSessions(vault)
       ..current = FakeShopSessions.session('aurora');
     base = FakeShopBase(now: () => now)
@@ -173,6 +174,16 @@ void main() {
     // Todavía no contestaba la base: no se alcanzó a ver nada.
     expect(find.byKey(const ValueKey('monto')), findsOneWidget);
     expect(find.text('Pedir a su teléfono'), findsNothing);
+    await end(tester);
+  });
+
+  testWidgets('si el equipo no deja leer lo suyo, la página tal cual',
+      (tester) async {
+    await pump(tester, before: () {
+      base.on = false;
+      vault.broken = StateError('sin disco');
+    });
+    expect(find.byKey(const ValueKey('monto')), findsOneWidget);
     await end(tester);
   });
 

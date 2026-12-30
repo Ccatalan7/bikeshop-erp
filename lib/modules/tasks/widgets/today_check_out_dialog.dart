@@ -186,7 +186,9 @@ class _TodayCheckOutDialogState extends State<TodayCheckOutDialog> {
                   ),
                 ),
               ),
-            if (!_loading) ..._below(shop, after, next, shows, leaveOpen),
+            // Si el computador no cambia de persona, «OK» está desde el principio.
+            if (!_loading || after == null)
+              ..._below(shop, after, next, shows, leaveOpen),
           ],
         ),
       ),

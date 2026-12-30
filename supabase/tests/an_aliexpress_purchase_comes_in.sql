@@ -113,6 +113,9 @@ end $$;
 create function pg_temp.pedido(p_id text, p_total numeric, p_lines jsonb, p_more jsonb default '{}') returns jsonb language sql immutable as $$
   select jsonb_build_object('order_id', p_id, 'status', 'WAIT_BUYER_ACCEPT_GOODS', 'logistics_status', 'SELLER_SEND_GOODS', 'created_text', to_char((now() - interval '10 days') at time zone 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI:SS'),
     'paid_text', to_char((now() - interval '10 days') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS".5Z"'), 'currency', 'CLP', 'total', p_total, 'store', 'Tienda', 'lines', p_lines, 'packages', '[]'::jsonb) || p_more $$;
+-- El camino de un paquete, contado desde hoy: el pedido es de hace diez días, y con fechas escritas la prueba fallaba al pasar la semana.
+create function pg_temp.hace(p_days integer) returns text language sql stable as $$
+  select to_char((date_trunc('hour', now()) - make_interval(days => p_days)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') $$;
 create function pg_temp.ref() returns text language sql stable as $$
   select 'AE' || to_char((date_trunc('second', now() - interval '10 days')) at time zone 'America/Santiago', 'DDMMYY') $$;
 
@@ -131,7 +134,7 @@ select ok(pg_temp.guarda(jsonb_build_array(
   pg_temp.pedido('8300000000015678', 9111, '[{"item_id":"1005000000000012","sku_id":"222","name":"Calipers","packs":1,"paid":9111}]', '{"family":true}'),
   pg_temp.pedido('8300000000035678', 12000, '[{"item_id":"1005000000000011","sku_id":"111","name":"Pads","packs":2,"paid":12000,"title":"Pastillas de freno","variant":"4 pares","photo_url":"https://ae01.alicdn.com/kf/a.jpg"}]', '{"family":true}'),
   pg_temp.pedido('8300000000055678', 20500, '[{"item_id":"1005000000000013","sku_id":"331","name":"Stem","packs":1,"paid":8000,"title":"Tee de aluminio","variant":"Rojo","photo_url":"https://ae01.alicdn.com/kf/b.jpg"},{"item_id":"1005000000000013","sku_id":"332","name":"Stem","packs":1,"paid":12000,"title":"Tee de aluminio","variant":"Azul 2pcs"}]',
-    '{"family":true,"neighbour":true,"packages":[{"number":"B1","eta":"2099-01-05T12:00:00Z","first":{"at":"2026-12-20T10:00:00Z"},"last":{"at":"2026-12-21T10:00:00Z","text":"Departed"}}]}'))), 'llegan todos');
+    ('{"family":true,"neighbour":true,"packages":[{"number":"B1","eta":"2099-01-05T12:00:00Z","first":{"at":"'||pg_temp.hace(8)||'"},"last":{"at":"'||pg_temp.hace(7)||'","text":"Departed"}}]}')::jsonb))), 'llegan todos');
 
 create temporary table compra on commit drop as select * from public.supplier_orders where tenant_id = pg_temp.t();
 select is((select count(*)::integer from compra), 1, 'los tres son una compra');
@@ -179,16 +182,16 @@ select is((select need_key || ' ' || units || ' ' || paid_unit from public.aliex
 
 select ok(pg_temp.guarda(jsonb_build_array(
   pg_temp.pedido('8300000000035678', 12000, '[{"item_id":"1005000000000011","sku_id":"111","packs":2,"paid":12000}]', '{"status":"FINISH","logistics_status":"WAIT_SELLER_SEND_GOODS"}'),
-  pg_temp.pedido('8300000000015678', 9111, '[{"item_id":"1005000000000012","sku_id":"222","packs":1,"paid":9111}]', '{"packages":[{"number":"B2","first":{"at":"2026-12-19T10:00:00Z"},"last":{"at":"2026-12-24T10:00:00Z","text":"Delivered"}}]}'))), 'un vendedor anula y otro entrega');
+  pg_temp.pedido('8300000000015678', 9111, '[{"item_id":"1005000000000012","sku_id":"222","packs":1,"paid":9111}]', ('{"packages":[{"number":"B2","first":{"at":"'||pg_temp.hace(9)||'"},"last":{"at":"'||pg_temp.hace(4)||'","text":"Delivered"}}]}')::jsonb))), 'un vendedor anula y otro entrega');
 select is((select total_amount from public.supplier_orders where id = (select id from compra)), 29611::numeric, 'lo anulado sale de la compra');
 select is((select lines #>> '{0,photo_url}' from public.aliexpress_orders where order_id = '8300000000035678'), 'https://ae01.alicdn.com/kf/a.jpg', 'la foto leída una vez no se pierde');
 select is((select details - 'eta'::text from public.supplier_order_events where order_id = (select id from compra) and kind = 'shipped'), '{"arrived":1,"orders":2,"parcels":2}'::jsonb, 'llegó uno de dos');
 select is((select count(*)::integer from public.supplier_order_events where order_id = (select id from compra) and kind = 'delivered'), 0, 'todavía no está completa');
 select ok(pg_temp.guarda(jsonb_build_array(
   pg_temp.pedido('8300000000055678', 20500, '[{"item_id":"1005000000000013","sku_id":"331","packs":1,"paid":8000},{"item_id":"1005000000000013","sku_id":"332","packs":1,"paid":12000}]',
-    '{"packages":[{"number":"B1","first":{"at":"2026-12-20T10:00:00Z"},"last":{"at":"2026-12-26T15:00:00Z","text":"Delivered"}}]}'))), 'llega el último');
-select is((select occurred_at from public.supplier_order_events where order_id = (select id from compra) and kind = 'delivered'), '2026-12-26 15:00:00+00'::timestamptz, 'la compra llegó con él');
-select is((select occurred_at from public.supplier_order_events where order_id = (select id from compra) and kind = 'shipped'), '2026-12-19 10:00:00+00'::timestamptz, 'y salió con el primero');
+    ('{"packages":[{"number":"B1","first":{"at":"'||pg_temp.hace(8)||'"},"last":{"at":"'||pg_temp.hace(2)||'","text":"Delivered"}}]}')::jsonb))), 'llega el último');
+select is((select occurred_at from public.supplier_order_events where order_id = (select id from compra) and kind = 'delivered'), pg_temp.hace(2)::timestamptz, 'la compra llegó con él');
+select is((select occurred_at from public.supplier_order_events where order_id = (select id from compra) and kind = 'shipped'), pg_temp.hace(9)::timestamptz, 'y salió con el primero');
 
 -- 6. Ingresarla --------------------------------------------------------------------
 

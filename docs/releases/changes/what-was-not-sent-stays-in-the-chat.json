@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "what-was-not-sent-stays-in-the-chat",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Lo escrito tras 24 horas no se pierde",
+  "summary": "Pasadas 24 horas sale primero un saludo, y lo que se quería decir quedaba sólo en ese computador: al cerrar el programa se perdía.",
+  "items": [
+    "Queda arriba del chat, a la vista de todos y en cualquier equipo. Cuando el cliente contesta, «Usar» lo baja al campo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/utils/unsent_after_greeting.dart",
+      "sha256": "b9c886c8677e5634056a7d8dd8feeb037b563c4393bca79ed153eb575f42caf8"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/unsent_text_strip.dart",
+      "sha256": "33d50e5f76b64dc14f29a31794a8fd928fadb0d673cf5b5ad1352f6bdc6418d8"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "d42a6b3658abf7f893b44fb8360ed8322c5dcd887766d92a76eb0253a72131f5"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "9bfeeca32a2b251ae84ca9f1468f1b93aae150036f4b4bf0a47d6db37e0d1bf4"
+    },
+    {
+      "path": "test/unit/unsent_after_greeting_test.dart",
+      "sha256": "1c2fb51266a80b1e61c26b17cfadd3148ead8f09ecee4d395b061b3b974fff13"
+    },
+    {
+      "path": "test/widget/chat_unsent_text_test.dart",
+      "sha256": "fc5b600dff652bf8cad3425c94341f191b6b1886307171d477702a8467b3a133"
+    }
+  ]
+}

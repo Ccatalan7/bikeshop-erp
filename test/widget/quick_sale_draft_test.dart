@@ -14,9 +14,13 @@ import 'package:vinabike_erp/shared/services/inventory_service.dart';
 import 'package:vinabike_erp/shared/services/payment_method_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/unsaved_work.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/quick_sale_panel.dart';
 
+import '../support/frame_capture.dart';
 import '../support/memory_document_drafts.dart';
+import '../support/real_fonts.dart';
 
 final _tube = Product(
   id: 'p-1',
@@ -97,6 +101,11 @@ void main() {
   late _Sales sales;
   late DocumentDraftStore before;
 
+  setUpAll(() async {
+    // Con la letra de prueba todo mide de más y no se sabe si cabe.
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
   setUp(() {
     before = DocumentDrafts.store;
     equipo = MemoryDocumentDrafts();
@@ -109,9 +118,15 @@ void main() {
     FormDrafts.currentUserId = () => null;
   });
 
-  Future<void> open(WidgetTester tester, String person) async {
+  Future<void> open(
+    WidgetTester tester,
+    String person, {
+    double width = 420,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+  }) async {
     FormDrafts.currentUserId = () => person;
-    tester.view.physicalSize = const Size(420, 900);
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
@@ -129,7 +144,16 @@ void main() {
           ),
         ),
       ],
-      child: const MaterialApp(home: Scaffold(body: QuickSalePanel())),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike, brightness: brightness),
+        home: MediaQuery.withClampedTextScaling(
+          minScaleFactor: textScale,
+          maxScaleFactor: textScale,
+          child: const Scaffold(body: QuickSalePanel()),
+        ),
+      ),
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -206,6 +230,168 @@ void main() {
 
     await open(tester, 'ana');
     expect(find.text('Busca y agrega productos'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('En efectivo ofrece los billetes de más, cada monto una vez',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await goToPayment(tester);
+    await tester.tap(find.text('Efectivo'));
+    await tester.pump();
+    expect(find.text('Exacto'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, r'$5.000'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, r'$10.000'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, r'$20.000'), findsOneWidget);
+    await close(tester);
+  });
+
+  final pill = find.byKey(const ValueKey('quick-sale-brought-back'));
+
+  testWidgets('La que vuelve dice que no es de ahora, y se vacía de un toque',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    expect(pill, findsNothing, reason: 'ésta es de ahora');
+    await close(tester);
+
+    await open(tester, 'ana');
+    expect(pill, findsOneWidget);
+    expect(find.textContaining('Venta de hace'), findsOneWidget);
+    await captureFrame('venta-rapida-vuelve');
+    // También en el pago: ahí se decide cuánto se cobra.
+    await goToPayment(tester);
+    expect(pill, findsOneWidget);
+    await captureFrame('venta-rapida-vuelve-pago');
+    await tester.tap(find.text('Vaciar'));
+    await tester.pump();
+    expect(find.text('Busca y agrega productos'), findsOneWidget);
+    expect(pill, findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(equipo.saved, isEmpty);
+
+    // La siguiente ya es otra.
+    await add(tester);
+    expect(find.text('Cámara 29'), findsOneWidget);
+    expect(pill, findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('El aviso cabe angosto, con letra grande y en oscuro',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await close(tester);
+    await open(tester, 'ana',
+        width: 360, textScale: 1.3, brightness: Brightness.dark);
+    expect(pill, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureFrame('venta-rapida-vuelve-angosto');
+    await tester.tap(find.byTooltip('Cerrar aviso'));
+    await tester.pump();
+    expect(pill, findsNothing);
+    expect(find.text('Cámara 29'), findsOneWidget,
+        reason: 'sólo se fue el aviso');
+    await close(tester);
+  });
+
+  testWidgets('Si se sacó todo lo que volvió, la que sigue es de ahora',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await close(tester);
+    await open(tester, 'ana');
+    expect(pill, findsOneWidget);
+    await tester.tap(find.byIcon(Icons.remove).first);
+    await tester.pump();
+    expect(find.text('Busca y agrega productos'), findsOneWidget);
+    await add(tester);
+    expect(pill, findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Reabrir a mitad de un cobro espera en qué quedó',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await goToPayment(tester);
+    sales.hold = Completer<void>();
+    await tester.tap(find.text('Confirmar Pago'));
+    await tester.pump();
+    await close(tester);
+
+    await open(tester, 'ana');
+    expect(find.text('Confirmar Pago'), findsNothing,
+        reason: 'todavía no se sabe');
+    sales.hold!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Confirmar Pago'), findsNothing, reason: 'se cobró');
+    expect(find.text('Busca y agrega productos'), findsOneWidget);
+    expect(sales.keys, hasLength(1));
+    await close(tester);
+  });
+
+  testWidgets('Si ese cobro no salió, la venta vuelve y es la misma',
+      (tester) async {
+    await open(tester, 'ana');
+    await add(tester);
+    await goToPayment(tester);
+    sales
+      ..hold = Completer<void>()
+      ..fail = StateError('sin señal');
+    await tester.tap(find.text('Confirmar Pago'));
+    await tester.pump();
+    await close(tester);
+
+    await open(tester, 'ana');
+    expect(find.text('Confirmar Pago'), findsNothing);
+    sales.hold!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(pill, findsOneWidget);
+    sales.fail = null;
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Confirmar Pago'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sales.keys, hasLength(2));
+    expect(sales.keys.toSet(), hasLength(1));
+    await close(tester);
+  });
+
+  testWidgets('Volver al carro sin cambiar nada es el mismo cobro',
+      (tester) async {
+    Future<void> confirm() async {
+      await goToPayment(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Confirmar Pago'));
+      await tester.pump();
+      // Hasta que se va el aviso de abajo, que tapa el botón.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    // Llegó, pero la respuesta no volvió: aquí se ve como que no se pudo.
+    sales.fail = StateError('sin señal');
+    await open(tester, 'ana');
+    await add(tester);
+    await confirm();
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pump();
+    await confirm();
+    expect(sales.keys, hasLength(2));
+    expect(sales.keys.toSet(), hasLength(1));
+
+    // Con otra cosa ya es otra venta.
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.pump();
+    await confirm();
+    expect(sales.keys.toSet(), hasLength(2));
     await close(tester);
   });
 

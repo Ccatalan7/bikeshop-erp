@@ -11,9 +11,8 @@
   "title": "En el iPhone: dictar, imprimir y oír",
   "summary": "En la página del iPhone, dictar fallaba siempre, «Imprimir» no hacía nada y las notas de voz podían correr sin sonido.",
   "items": [
-    "«Dictar» abre el teclado, que trae su micrófono, en «Hoy» y en el asistente.",
-    "Imprimir o compartir un PDF abre el menú del teléfono, con Imprimir, WhatsApp y Archivos.",
-    "Las notas de voz suenan, «Adjuntar» trae la cámara y las fotos con que se ingresa una bici se preparan más rápido."
+    "«Dictar» abre el teclado, que trae su micrófono, en «Hoy» y en el asistente. Las notas de voz suenan, y «Adjuntar» trae la cámara y las fotos.",
+    "Imprimir o compartir un PDF abre el menú del teléfono, con Imprimir, WhatsApp y Archivos."
   ],
   "evidence": [
     {
@@ -70,7 +69,7 @@
     },
     {
       "path": "lib/modules/messaging/widgets/chat_window.dart",
-      "sha256": "285a268bd19ba9bc44d9950773b45f4b6ed946fd6967bebe122a0e810ff04088"
+      "sha256": "d42a6b3658abf7f893b44fb8360ed8322c5dcd887766d92a76eb0253a72131f5"
     },
     {
       "path": "lib/modules/purchases/widgets/purchase_payment_detail_view.dart",
@@ -118,7 +117,7 @@
     },
     {
       "path": "lib/shared/services/whatsapp_service.dart",
-      "sha256": "5a757e7062d369688e721dfb6b8118fdefb44852190b16b74a2c58cc3068f924"
+      "sha256": "9bfeeca32a2b251ae84ca9f1468f1b93aae150036f4b4bf0a47d6db37e0d1bf4"
     },
     {
       "path": "lib/shared/utils/file_share.dart",

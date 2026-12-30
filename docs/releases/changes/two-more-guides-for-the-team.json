@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": "lib/shared/guides/app_guide.dart",
-      "sha256": "cc0be2aa56393f902fb3852a8e90f58a418f0e7327a86b260c0482675774bded"
+      "sha256": "123bcf61285b333ed0adc0bc4e59c146c5e497a82992badf36e553bce6b24005"
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
@@ -24,7 +24,7 @@
     },
     {
       "path": "lib/shared/widgets/quick_sale_panel.dart",
-      "sha256": "3f75183db9953800eace588ffd62ede2589151bc16fa1d674ed82e1f67015a97"
+      "sha256": "52f48215932b929772bd5d5028e14dd811f955d58d21815b1a92dc13c56d0607"
     },
     {
       "path": "scripts/guides/guide.mjs",

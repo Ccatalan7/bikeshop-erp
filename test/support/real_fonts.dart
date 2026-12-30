@@ -24,9 +24,14 @@ Future<void> loadRealFonts() async {
           ..addFont(Future.value(ByteData.view(bytes.buffer))))
         .load();
   }
-  // El ícono de WhatsApp, Instagram y Facebook en un chat.
-  await (FontLoader('packages/font_awesome_flutter/FontAwesomeBrands')
-        ..addFont(rootBundle
-            .load('packages/font_awesome_flutter/lib/fonts/fa-brands-400.ttf')))
-      .load();
+  // Los íconos de WhatsApp, Instagram, Facebook y la página en un chat.
+  for (final (family, file) in const [
+    ('FontAwesomeBrands', 'fa-brands-400.ttf'),
+    ('FontAwesomeSolid', 'fa-solid-900.ttf'),
+  ]) {
+    await (FontLoader('packages/font_awesome_flutter/$family')
+          ..addFont(
+              rootBundle.load('packages/font_awesome_flutter/lib/fonts/$file')))
+        .load();
+  }
 }

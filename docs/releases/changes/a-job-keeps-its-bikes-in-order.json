@@ -12,7 +12,7 @@
     "ios"
   ],
   "module": "workshop",
-  "title": "Cada bici conserva su lugar, sus repuestos y sus tres fotos",
+  "title": "Cada bici conserva su lugar y sus repuestos",
   "summary": "Guardar un trabajo con dos bicis las cambiaba de orden, y lo agregado antes de elegir la bici quedaba en General, fuera de su historia.",
   "items": [
     "Un trabajo con dos bicis se abre y se guarda en el mismo orden, con la misma bici principal.",

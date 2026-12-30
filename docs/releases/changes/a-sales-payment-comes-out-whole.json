@@ -16,7 +16,7 @@
   "summary": "Un pago que se había corregido no se podía deshacer, y uno ya calzado con el banco dejaba su movimiento explicado por algo que ya no existía.",
   "items": [
     "Un pago corregido ahora se puede deshacer y queda anulado, con su historia. Si estaba calzado con el banco, su movimiento vuelve a quedar por aclarar.",
-    "Antes de deshacerlo se ve cuál es, de cuánto y qué pasa en el banco. El de un pedido web pagado se corrige en el pedido, y lo dice.",
+    "La venta rápida que quedó a medias vuelve al abrirla: dice de cuándo es y se vacía de un toque. Antes había que armarla de nuevo.",
     "Una venta con nota de crédito debe sólo lo que queda, también después de deshacer su pago. Antes volvía a deberse entera."
   ],
   "evidence": [
@@ -59,6 +59,10 @@
     {
       "path": "supabase/migrations/20261231205000_a_sales_payment_leaves_nothing_behind.sql",
       "sha256": "3062e57dc600f4f144120136714fad4d41cb81838c7a5b297f654bd66156d851"
+    },
+    {
+      "path": "lib/shared/widgets/quick_sale_panel.dart",
+      "sha256": "52f48215932b929772bd5d5028e14dd811f955d58d21815b1a92dc13c56d0607"
     }
   ]
 }

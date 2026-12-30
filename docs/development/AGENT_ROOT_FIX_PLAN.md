@@ -3434,12 +3434,6 @@ todos los demás se agregó algo por el camino.
   que el cierre de la noche lo resolviera. → Anular saca todo lo que entró y lo vendido queda debiendo, a la vista; una recepción anulada no mueve el costo; y la
   compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
   `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
-- 2026-12-30 · **R-312, abierta: las migraciones ya no se pueden aplicar en el orden de su número.**
-  `20261231044000` usa `shop_people_here_internal`, que nace en `20261231160000`: entraron a producción al revés. La suite entera
-  (`test_production_shape.sh --offline --all`) se cae al aplicarlas sobre una copia del 27-dic y no corre ninguna prueba. Producción está
-  bien. Arreglo: rehacer la copia (`--reuse`) cuando nadie esté desplegando, y que `deploy_migration.sh` avise si una migración usa una
-  función que nace en otra con número mayor.
-
 - 2026-12-30 · **R-313, abierta: un trabajo antiguo que se cobró y se deshace no se puede volver a cobrar si su factura ya no calza
   con él** (`trg_sales_payments_00_workshop_snapshot_guard`). Pasa con los de antes del 8 de octubre y con ninguno posterior. Arreglo:
   ofrecer ahí mismo poner la factura al día.
@@ -3453,6 +3447,12 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-30 · **R-312: dos migraciones entraron a producción al revés de su número, y la suite de la base no podía partir.**
+  `20261231044000` usa una función que nace en `20261231160000`: cada una venía de otra copia de trabajo. Producción estaba bien, pero una
+  copia que las aplica en orden se caía antes de la primera prueba. → La copia se rehízo desde la estructura de hoy y la suite corrió
+  entera: 25.610 pruebas en 9 minutos. Quedaron dos archivos por mirar: uno se pasó de tiempo con el Mac ocupado y solo pasa; el otro
+  tenía fechas escritas y empezó a fallar ese mismo día. `deploy_migration.sh` avisa ahora si una migración usa una función que nace en
+  otra con número mayor (`migration_order.py`). **Lección:** una prueba que compara fechas cuenta sus días desde hoy.
 - 2026-12-30 · **«Hoy» enterraba la lista bajo su propio equipo.** Cada persona era un bloque alto y salía otra vez al asignar: de la
   lista se veían tres filas. El dueño: «esos blocks gigantes… se pueden tirar toda la info lateralmente. ¿Y por qué están como 5
   veces?… la lista queda la chucha para abajo». → El equipo en una línea, asignar en la misma fila, la caja para decir algo abajo, y de

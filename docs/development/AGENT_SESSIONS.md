@@ -191,6 +191,12 @@ El árbol, el índice y `main` local son compartidos:
   las que nombran a quien lo usa y las que leen `lib` entero. Con sólo las primeras,
   2.059 pruebas en verde dejaron pasar una falla que GitHub encontró: la prueba de una
   pantalla no nombra la función que escribe sus milímetros.
+- **Al juntar varias copias, `affected_tests.py` se corre otra vez sobre el
+  `main` ya juntado, antes de empujar** (2026-12-30). Cada copia había probado
+  lo suyo y las cuatro pruebas que fallaron las rompía la suma: la 1.27.0 se
+  devolvió dos veces en GitHub, casi 20 minutos cada una, por algo que en el
+  Mac se ve en tres. Con decenas de archivos cambiados la lista es larga: se
+  parte en dos mitades a la vez.
 - **`flutter test` sin archivos corre la suite completa** (2026-12-22). Una lista vacía
   por un patrón sin comillas en zsh la corrió tres minutos. El script de arriba no
   parte con la lista vacía.
