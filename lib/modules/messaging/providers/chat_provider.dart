@@ -464,6 +464,28 @@ class ChatProvider extends ChangeNotifier {
     );
   }
 
+  /// Quién del equipo le escribió directo a esta persona y no lo ha visto, el
+  /// último. Un chat de tareas o de grupo no es alguien esperándola a ella.
+  ({String from, DateTime at})? get teamMessageWaiting {
+    Conversation? latest;
+    for (final chat in _conversations) {
+      if (!chat.isInternal ||
+          chat.isGroup ||
+          chat.unreadCount == 0 ||
+          chat.lastMessageAt == null ||
+          chat.lastMessageSenderId == _sessionUserId) {
+        continue;
+      }
+      if (latest == null ||
+          chat.lastMessageAt!.isAfter(latest.lastMessageAt!)) {
+        latest = chat;
+      }
+    }
+    if (latest == null) return null;
+    final name = getChatTitle(latest).trim().split(RegExp(r'\s+')).first;
+    return name.isEmpty ? null : (from: name, at: latest.lastMessageAt!);
+  }
+
   /// Total unread messages across all conversations + pending requests
   int get totalUnreadCount => _conversations.fold(0, (sum, c) {
         // If it's a pending support chat, count it as at least 1 (even if unreadCount is 0 because user isn't participant)

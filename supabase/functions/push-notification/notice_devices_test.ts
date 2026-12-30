@@ -56,6 +56,7 @@ Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a 
     updated_at: now.toISOString(),
     rings_until: null,
   });
+  const heard = new Set<string>();
   const original = globalThis.fetch;
   globalThis.fetch = (input) => {
     const address = String(input);
@@ -70,10 +71,11 @@ Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a 
         supabase,
         [device(1), device(2), device(3)],
         { title: "Persona", body: "Hola", route: "/chat", tag: "1" },
-        { urgency: "high" },
+        { urgency: "high", heard },
       ),
       1,
     );
+    assertEquals([...heard], ["u3"], "de quién es el que lo recibió");
     assertEquals(
       told.sort((a, b) => a.p_endpoint.localeCompare(b.p_endpoint)),
       [

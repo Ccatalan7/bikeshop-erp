@@ -55,7 +55,11 @@ void main() {
     expect(said(customerButton), ('Cliente', 'Con el botón'));
     expect(
       said({'kind': 'supplier', 'source': 'mail'}),
-      ('Proveedor', 'Por correo'),
+      ('Proveedor', 'Avisó por correo'),
+    );
+    expect(
+      said({'kind': 'supplier', 'source': 'portal'}),
+      ('Proveedor', 'Según su portal'),
     );
     expect(said(null), ('Sin firma', null));
 
@@ -199,6 +203,25 @@ void main() {
       'Trabajos a realizar: Cambio de cadena y ajuste Cambio de cadena y '
       'ajuste Cambio de cadena y ajuste Cambio de…',
     );
+    // Los que entraron juntos: los primeros en una línea, y cuántos faltan.
+    expect(
+      line(changeMap('line', now,
+          what: 'added',
+          label: 'CADENA 6 VEL\nBETA C/U · Mantención de freno · '
+              'Un nombre largo que ya no cabe en la fila · Cuarto',
+          count: 4)),
+      '4 ítems agregados · CADENA 6 VEL BETA C/U · Mantención de freno y 2 más',
+    );
+    // La base corta en 240 letras: el que viene a medias no se nombra.
+    final cut = 'Mantención de cambio y freno · ' * 8;
+    expect(
+      changeSides(
+        change(changeMap('line', now,
+            what: 'added', label: cut.substring(0, 240), count: 12)),
+        now: now,
+      ).after,
+      '${List.filled(7, 'Mantención de cambio y freno').join(' · ')} y 5 más',
+    );
     expect(line(changeMap('notes', now, before: 'Avisar antes')),
         'Notas: Sin notas');
     expect(line(changeMap('created', now)), 'Recibida');
@@ -209,6 +232,100 @@ void main() {
       })),
       'Aviso de lista para retiro',
     );
+  });
+
+  // Cada código que la base permite (sus `check`) tiene sus palabras. Si se
+  // agrega uno, `one_story_per_thing.sql` lo avisa y se escribe aquí.
+  test('los códigos de la base, dichos', () {
+    String said(String aspect, {String? what, String? note, Object? actor}) {
+      final parsed = change(changeMap(aspect, now,
+          what: what,
+          note: note,
+          actor: actor as Map<String, dynamic>? ??
+              {'kind': 'system', 'source': 'rule'}));
+      return [changeField(parsed), changeHow(parsed) ?? '—'].join(' | ');
+    }
+
+    expect(
+      {
+        for (final kind in [
+          'received', 'reception_copy', 'quote_ready', 'quote_reminder', //
+          'change_approval', 'change_notice', 'part_ordered', 'part_late',
+          'ready', 'pickup_reminder', 'storage_notice', 'delivered',
+          'released', 'maintenance_reminder',
+        ])
+          said('notice', what: kind),
+      },
+      hasLength(14),
+      reason: 'cada aviso con su nombre',
+    );
+    expect(said('notice', what: 'uno_nuevo'), 'Aviso al cliente | —');
+    expect(said('notice', what: 'ready', note: 'whatsapp'),
+        'Aviso de lista para retiro | Por WhatsApp');
+    expect(said('notice', what: 'delivered', note: 'whatsapp,email'),
+        'Comprobante de entrega | Por WhatsApp y correo');
+
+    String reception(String method) => said('reception',
+        what: method, actor: {'kind': 'customer', 'source': method});
+    expect(reception('whatsapp_button'), 'Recepción aceptada | Con el botón');
+    expect(reception('quote_button'), 'Recepción aceptada | Con el botón');
+    expect(reception('signature'), 'Recepción aceptada | Firmó en el taller');
+    expect(reception('signature_link'),
+        'Recepción aceptada | Firmó con su enlace');
+
+    for (final channel in [
+      'whatsapp_button', 'whatsapp_text', 'in_person', 'phone', //
+      'workshop', 'customer_link', 'erp',
+    ]) {
+      expect(
+        said('approval', note: channel, actor: personActor('Vera E')),
+        isNot(endsWith('—')),
+        reason: channel,
+      );
+    }
+
+    expect(
+      [
+        for (final (aspect, kind) in [
+          ('ordered', 'ordered'),
+          ('invoiced', 'invoiced'),
+          ('shipment', 'ready'),
+          ('shipment', 'shipped'),
+          ('shipment', 'out_for_delivery'),
+          ('shipment', 'delivered'),
+          ('received', 'registered'),
+          ('received', 'received'),
+        ])
+          changeField(change(changeMap(aspect, now, what: kind))),
+      ],
+      [
+        'Pedido', 'Factura del proveedor', 'Listo para despacho', //
+        'Despachado', 'En reparto', 'Entregado por el transporte',
+        'Compra registrada', 'Ingresada',
+      ],
+    );
+  });
+
+  test('lo que cada fila repetiría se puede callar, y sólo eso', () {
+    final doubt = change(changeMap('quote', now,
+        what: 'sent',
+        amount: 60000,
+        actor: personActor('Vera E', there: ['Beto']),
+        then: [
+          {'aspect': 'status', 'after': 'En curso'},
+        ]));
+    expect(changeOrigin(doubt), 'Cuenta de Vera · en el taller estaba Beto');
+    expect(
+      changeLine(doubt, now: now).detail,
+      'Cuenta de Vera · en el taller estaba Beto · pasó a En curso',
+    );
+    expect(
+        changeLine(doubt, now: now, origin: false).detail, 'pasó a En curso');
+
+    // Con qué lo hizo el cliente es la prueba: no se calla.
+    final button = change(changeMap('approval', now, actor: customerButton));
+    expect(changeOrigin(button), isNull);
+    expect(changeLine(button, now: now, origin: false).detail, 'Con el botón');
   });
 
   test('en una lista, una palabra', () {
@@ -228,5 +345,58 @@ void main() {
     expect(RecordMarks.fromMap([1, 2]).isEmpty, isTrue);
     expect(ChangeActor.fromMap({'kind': 'marciano'}), isNull);
     expect(changeField(change(changeMap('algo_nuevo', now))), 'Cambio');
+  });
+
+  test('un gasto: qué se corrigió, con las palabras de su ficha', () {
+    String line(Map<String, dynamic> map) =>
+        changeLine(change(map), now: now, kind: ChangeKind.expense).title;
+    final who = personActor('Vera Ejemplo');
+    expect(line(changeMap('created', now, actor: who)), 'Anotado');
+    expect(line(changeMap('created', now, what: 'bank', actor: who)),
+        'Anotado desde el banco');
+    expect(line(changeMap('status', now, what: 'void', actor: who)), 'Anulado');
+    expect(
+      line(changeMap('description', now,
+          before: 'Pago Electricidad Valle',
+          after: 'Luz de noviembre',
+          actor: who)),
+      'Qué fue: Pago Electricidad Valle → Luz de noviembre',
+    );
+    expect(
+      line(changeMap('category', now,
+          before: 'Gastos Varios', after: 'Luz', actor: who)),
+      'Categoría: Gastos Varios → Luz',
+    );
+    expect(line(changeMap('supplier', now, after: 'Almacén Capri', actor: who)),
+        'Proveedor: Almacén Capri');
+    expect(
+        line(changeMap('supplier', now, before: 'Almacén Capri', actor: who)),
+        'Proveedor: Almacén Capri → Sin proveedor');
+    expect(
+      line(changeMap('document', now,
+          before: 'other', after: 'invoice', actor: who)),
+      'Documento: Otro → Factura',
+    );
+    expect(line(changeMap('document_number', now, after: '1400', actor: who)),
+        'N° de documento: 1400');
+    expect(
+      line(changeMap('method', now,
+          before: 'Efectivo', after: 'Transferencia', actor: who)),
+      'Medio de pago: Efectivo → Transferencia',
+    );
+    expect(
+      line(changeMap('total', now, before: '8000', after: '8500', actor: who)),
+      r'Total: $8.000 → $8.500',
+    );
+  });
+
+  test('la fecha de un gasto es un día, también si se anotó de noche', () {
+    String day(String raw) => changeValue(
+        change(changeMap('date', now, before: raw, actor: null)), raw,
+        now: now)!;
+    expect(day('2026-12-21 00:00:00+00'), '21 dic', reason: 'un día a secas');
+    expect(day('2026-12-24 01:30:00+00'), '23 dic',
+        reason: 'a las 22:30 del taller era el 23');
+    expect(day('2025-12-21 12:00:00+00'), '21 dic 25');
   });
 }

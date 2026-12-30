@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../../shared/services/app_activity.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/device_identity.dart';
+import '../../../shared/services/new_screens.dart';
 import '../../accounting/bank_reconciliation/services/bank_review_client.dart';
 import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
@@ -151,6 +152,14 @@ class AgentTodayController extends ChangeNotifier {
   int get urgentCount {
     final today = this.today;
     if (today == null) return 0;
+    // A quien lleva el negocio le suma lo suyo, igual que su lista: lo del taller
+    // va en su línea.
+    if (today.isOwner && NewScreens.shared.seemsOn('hoy')) {
+      return today
+          .of(AgentTodayGroup.first)
+          .where((item) => item.forOwner)
+          .length;
+    }
     // Lo que tiene un compañero que está en el taller no le suma a quien mira.
     final others = {
       for (final other

@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/models/record_change.dart' show ChangeKind;
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
@@ -17,10 +19,12 @@ import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../mail/work/mail_record_history.dart';
 import '../models/expense.dart';
 import '../models/expense_attachment.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_link.dart';
 import '../models/expense_page.dart';
 import '../models/expense_payment.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_entry_strips.dart';
 import '../widgets/expense_entry_view.dart' show expenseDocumentName;
 import '../widgets/expense_facts.dart';
@@ -33,8 +37,9 @@ const _list = '/accounting/expenses';
 /// tiene, cada cosa una vez. Lo que no tiene no ocupa una línea.
 ///
 /// Un sueldo se corrige en su nómina: desde aquí quedaría distinto de lo que dice
-/// la semana, y la base no deja borrarlo. Uno que nació del banco lleva a su
-/// movimiento: la base no deja corregirlo y eliminarlo lo dejaría suelto.
+/// la semana, y la base no deja borrarlo. Uno que pagó un movimiento del banco se
+/// corrige sin tocar el monto, el medio ni la fecha, y al eliminarlo su movimiento
+/// vuelve como pregunta (R-269).
 ///
 /// Sale con `company_settings.new_screens` = «gastos»; si no, la de siempre
 /// (`ExpenseDetailPage`).
@@ -52,7 +57,7 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
   Map<String, String> _methods = const {};
   List<ExpenseLink> _purchases = const [];
   String? _payrollId;
-  String? _bankRowId;
+  ExpenseBankRow? _bank;
   bool _isMine = false;
 
   /// La lista de donde se vino tiene que volver a leer.
@@ -71,22 +76,20 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
     setState(() => _error = null);
     final service = context.read<ExpenseService>();
     try {
-      final (expense, methods, purchases, payrollId) = await (
+      final (expense, methods, purchases, payrollId, bank) = await (
         service.getExpense(widget.expenseId),
         service.fetchPaymentMethods(),
         service.fetchLinksForExpense(widget.expenseId),
         service.payrollOf(widget.expenseId),
+        service.bankRowOf(widget.expenseId),
       ).wait;
-      final bankRowId = expense == null || payrollId != null
-          ? null
-          : await service.bankRowOf(expense);
       if (!mounted) return;
       setState(() {
         _expense = expense;
         _methods = methods;
         _purchases = purchases;
         _payrollId = payrollId;
-        _bankRowId = bankRowId;
+        _bank = payrollId == null ? bank : null;
         _isMine = expense != null && expenseIsMine(context, expense);
         if (expense == null) _error = 'Este gasto ya no está';
       });
@@ -115,14 +118,26 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
   Future<void> _delete() async {
     final expense = _expense!;
     if (await _confirmsDeletion(expense) != true || !mounted) return;
+    final bank = _bank;
     await _work('No se pudo eliminar', (service) async {
       await service.deleteExpense(widget.expenseId);
       if (!mounted) return;
+      final openMovement =
+          bank == null ? null : opensBankMovement(context, bank);
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-            content: Text('Eliminado · ${jobStepMoney(expense.totalAmount)} · '
-                '${_item(expense).what}')));
+          persist: false,
+          content: Text([
+            'Eliminado',
+            jobStepMoney(expense.totalAmount),
+            _item(expense).what,
+            if (bank != null) 'movimiento por aclarar',
+          ].join(' · ')),
+          action: openMovement == null
+              ? null
+              : SnackBarAction(label: 'Ver', onPressed: openMovement),
+        ));
       ReturnNavigation.close(context, fallbackRoute: _list, result: true);
     });
   }
@@ -163,8 +178,13 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
                     '${jobStepMoney(expense.totalAmount)}',
                     style: Theme.of(context).textTheme.bodyLarge),
                 const SizedBox(height: 10),
-                Text('Se borra con su pago y su asiento. No se puede deshacer.',
-                    style: quiet),
+                if (_bank case final bank?)
+                  ExpenseBankRemoval(bank, style: quiet)
+                else
+                  Text(
+                      'Se borra con su pago y su asiento. '
+                      'No se puede deshacer.',
+                      style: quiet),
                 if (purchase != null) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -284,6 +304,9 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
                   for (final payment in expense.payments)
                     _payment(payment, expense),
                 ]),
+      if (_bank case final bank? when bank.canCorrect)
+        ExpenseFact('Banco', [bank.name],
+            onTap: opensBankMovement(context, bank)),
       if (item.supplier != null && !isSalary)
         ExpenseFact('Proveedor', [expenseSaid(item.supplier!)],
             onTap: supplierId == null
@@ -328,7 +351,13 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
               ? ExpenseUnread(text: _error!, onRetry: _load)
               : expense == null
                   ? const Center(child: BrandedLoading())
-                  : _sheet(context, expense),
+                  : ChangeMarksScope(
+                      kind: ChangeKind.expense,
+                      ids: [widget.expenseId],
+                      slots: const ['last'],
+                      version: expense.updatedAt,
+                      child: _sheet(context, expense),
+                    ),
         ),
       ),
     );
@@ -419,7 +448,7 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
   Widget _amount(BuildContext context, ExpenseItem item) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    return Wrap(
+    final amount = Wrap(
       spacing: 12,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -442,6 +471,30 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
         if (item.isVoid) ExpenseMark('Anulado', roles.neutral),
         if (item.isDraft) ExpenseMark('Borrador', roles.neutral),
       ],
+    );
+    return Row(children: [
+      Expanded(child: amount),
+      Builder(builder: _corrected),
+    ]);
+  }
+
+  /// Quién lo corrigió, si no fue quien mira; si fue, su historia. Uno que nadie
+  /// tocó no lleva nada.
+  Widget _corrected(BuildContext context) {
+    final last =
+        ChangeMarksScope.maybeOf(context)?.of(widget.expenseId)['last'];
+    if (last == null || last.aspect == 'created') {
+      return const SizedBox.shrink();
+    }
+    return ChangeMark(
+      recordId: widget.expenseId,
+      slot: 'last',
+      showWhat: true,
+      fallback: ChangeHistoryButton(
+        kind: ChangeKind.expense,
+        recordId: widget.expenseId,
+        title: _expense!.expenseNumber,
+      ),
     );
   }
 
@@ -471,13 +524,15 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
             key: 'payroll', variant: VbButtonVariant.secondary),
       ];
     }
-    if (_bankRowId case final row?) {
+    if (_bank case final bank? when !bank.canCorrect) {
       return [
-        button('Ver en el banco',
-            () => context.push('/accounting/bank-reconciliation?row=$row'),
-            key: 'bank', variant: VbButtonVariant.secondary),
+        if (opensBankMovement(context, bank) case final open?)
+          button('Ver en el banco', open,
+              key: 'bank', variant: VbButtonVariant.secondary),
       ];
     }
+    // Ya no vale: queda como respaldo de su movimiento.
+    if (expense.postingStatus == ExpensePostingStatus.voided) return const [];
     if (!_isMine) {
       return [
         Text('Lo anotó otra persona',
@@ -488,7 +543,9 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
     }
     final isDraft = expense.postingStatus == ExpensePostingStatus.draft;
     return [
-      button('Eliminar', _delete, key: 'delete', variant: VbButtonVariant.text),
+      if (_bank?.canRemove ?? true)
+        button('Eliminar', _delete,
+            key: 'delete', variant: VbButtonVariant.text),
       button('Corregir', _edit,
           key: 'edit', variant: VbButtonVariant.secondary),
       if (isDraft) button('Contabilizar', _post, key: 'post'),

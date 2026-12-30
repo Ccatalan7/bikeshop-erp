@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
-import 'package:vinabike_erp/modules/hr/models/hr_models.dart';
+import 'package:vinabike_erp/modules/hr/models/staff_clock.dart';
 import 'package:vinabike_erp/modules/hr/pages/kiosk_mode_page.dart';
 import 'package:vinabike_erp/modules/hr/services/hr_service.dart';
 import 'package:vinabike_erp/modules/tasks/services/today_handoff_service.dart';
@@ -102,7 +104,7 @@ void main() {
     await pump(tester);
     await markShift(tester, 'Salir');
 
-    expect(staff.marks, ['salida turno-p1']);
+    expect(staff.marks, ['salida p1']);
     expect(toolbar.activeTool, isNull);
     expect(today.welcomeName, isNull);
   });
@@ -136,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Salir').last);
     await tester.pumpAndSettle();
-    expect(staff.marks, ['salida turno-p1'],
+    expect(staff.marks, ['salida p1'],
         reason: 'la salida queda marcada antes de ofrecer nada');
     expect(find.text('Salida registrada'), findsOneWidget);
   }
@@ -203,7 +205,8 @@ void main() {
     expect(find.text('Salida registrada'), findsNothing);
   });
 
-  testWidgets('si la entrada no se guardó, no se saluda', (tester) async {
+  testWidgets('si la entrada no se guardó, no se saluda y se reintenta',
+      (tester) async {
     staff.error = Exception('sin conexión');
     await pump(tester);
     await tester.tap(find.textContaining('Camila').first);
@@ -211,8 +214,99 @@ void main() {
     await tester.tap(find.text('Entrar').last);
     await tester.pumpAndSettle();
 
+    expect(find.text('No se registró la entrada'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
     expect(toolbar.activeTool, isNull);
     expect(today.welcomeName, isNull);
+
+    staff.error = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(staff.marks, ['entrada p1']);
+    expect(find.text('Entrada registrada'), findsOneWidget);
+  });
+
+  testWidgets('la hora que se confirma es la de la base', (tester) async {
+    await pump(tester);
+    await tester.tap(find.textContaining('Camila').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entrar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('10:43 - 16/12/2026'), findsOneWidget);
+  });
+
+  testWidgets('la salida de quien no estaba adentro no inventa una hora',
+      (tester) async {
+    staff
+      ..inside.add('p1')
+      ..missing = true;
+    await pump(tester);
+    await tester.tap(find.textContaining('Camila').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salir').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Salida registrada'), findsNothing);
+    expect(
+      find.text('Camila Andrea no tenía la entrada marcada'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('se entera cuando marcan en otro aparato, sin releer cada minuto',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('En el lugar'), findsNothing);
+    await tester.pump(const Duration(minutes: 5));
+    expect(staff.reads, 1);
+
+    staff.inside.add('p1');
+    staff.changes.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('En el lugar'), findsOneWidget);
+    expect(find.text('Entró 16-12 10:30'), findsOneWidget,
+        reason: 'una entrada de otro día dice cuál');
+    expect(staff.reads, 2);
+  });
+
+  testWidgets('sin conexión lo dice y deja reintentar', (tester) async {
+    staff.readError = Exception('sin conexión');
+    await pump(tester);
+    expect(find.text('Sin conexión'), findsOneWidget);
+    staff.readError = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Camila'), findsOneWidget);
+  });
+
+  testWidgets('en el teléfono de cada uno', (tester) async {
+    tester.view.physicalSize = const Size(384, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<HRService>.value(value: staff),
+          ChangeNotifierProvider<RightToolbarService>.value(value: toolbar),
+          ChangeNotifierProvider<AgentTodayController>.value(value: today),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
+            brightness: Brightness.light,
+          ),
+          home: const Scaffold(
+            body: KioskModePage(embedded: true, compact: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await captureFrame('reloj-telefono');
+    final tile = tester.getSize(find.byType(InkWell).first);
+    expect(tile.height, greaterThanOrEqualTo(48));
+    expect(find.text('Entrar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -229,59 +323,52 @@ class _Staff extends HRService {
 
   final marks = <String>[];
   final inside = <String>{};
+  final changes = StreamController<void>.broadcast();
   Object? error;
+  Object? readError;
+
+  /// La base dice que no estaba adentro.
+  bool missing = false;
+  int reads = 0;
 
   @override
-  Future<List<Employee>> getEmployees({
-    EmployeeStatus? status,
-    String? departmentId,
-    String? searchQuery,
-    bool forceRefresh = false,
-  }) async =>
-      [
-        Employee(
-          id: 'p1',
-          tenantId: 'taller',
-          employeeNumber: '1',
-          firstName: 'Camila Andrea',
-          lastName: 'Rojas',
-          jobTitle: 'Mecánica',
-        ),
-      ];
-
-  @override
-  Future<List<Map<String, dynamic>>> getCheckedInEmployees() async => [
-        for (final id in inside)
-          {'employee_id': id, 'attendance_id': 'turno-$id'},
-      ];
-
-  Attendance _shift(String id) => Attendance(
-        tenantId: 'taller',
-        employeeId: id,
-        checkIn: DateTime.utc(2026, 12, 16, 13, 30),
-      );
-
-  @override
-  Future<Attendance> checkIn(
-    String employeeId, {
-    String? location,
-    String? notes,
-  }) async {
-    if (error case final error?) throw error;
-    marks.add('entrada $employeeId');
-    inside.add(employeeId);
-    return _shift(employeeId);
+  void dispose() {
+    unawaited(changes.close());
+    super.dispose();
   }
 
   @override
-  Future<Attendance> checkOut(
-    String attendanceId, {
-    String? location,
-    int breakMinutes = 0,
-    String? notes,
+  Stream<void> clockChanges() => changes.stream;
+
+  @override
+  Future<List<ClockPerson>> getClockPeople() async {
+    reads++;
+    if (readError case final error?) throw error;
+    return [
+      ClockPerson(
+        employeeId: 'p1',
+        firstName: 'Camila Andrea',
+        name: 'Camila Andrea Rojas',
+        jobTitle: 'Mecánica',
+        since:
+            inside.contains('p1') ? DateTime.utc(2026, 12, 16, 13, 30) : null,
+      ),
+    ];
+  }
+
+  @override
+  Future<ClockMark> markClock(
+    String employeeId, {
+    required bool leaving,
   }) async {
-    marks.add('salida $attendanceId');
-    inside.clear();
-    return _shift('p1');
+    if (error case final error?) throw error;
+    marks.add('${leaving ? 'salida' : 'entrada'} $employeeId');
+    leaving ? inside.remove(employeeId) : inside.add(employeeId);
+    return ClockMark(
+      employeeId: employeeId,
+      leaving: leaving,
+      attendanceId: missing ? null : 'turno-$employeeId',
+      at: missing ? null : DateTime.utc(2026, 12, 16, leaving ? 17 : 13, 43),
+    );
   }
 }

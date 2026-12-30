@@ -54,6 +54,9 @@ class _Review extends BankReviewClient {
   bool looked = true;
   bool unavailable = false;
   bool missing = false;
+
+  /// Cómo se resolvió el que ya está conciliado.
+  String closedBy = 'post_journal';
   final saved = <Map<String, dynamic>>[];
   final resumed = <String>[];
 
@@ -241,7 +244,7 @@ class _Review extends BankReviewClient {
         automatic: !undone,
         canUndo: !undone,
         closeKind: undone ? null : 'cardDeposit',
-        actionKind: undone ? null : 'post_journal',
+        actionKind: undone ? null : closedBy,
         evidence: undone ? null : _evidence,
         heldByPerson: undone,
         undone: undone,
@@ -327,8 +330,10 @@ Future<_Review> _open(
   bool looked = true,
   bool unavailable = false,
   bool missing = false,
+  String closedBy = 'post_journal',
 }) async {
   final review = _Review()
+    ..closedBy = closedBy
     ..looked = looked
     ..missing = missing
     ..unavailable = unavailable;
@@ -575,6 +580,15 @@ void main() {
     expect(find.text(_second), findsNothing);
     expect(find.text('Asociada'), findsNothing);
     expect(review.saved, isEmpty);
+    _checkFrame(tester);
+  });
+
+  testWidgets('Deshacer uno dividido dice que vuelven todas sus partes',
+      (tester) async {
+    await _open(tester, sessionId: 'review', view: 'solos', closedBy: 'split');
+    await _tap(tester, _key('undo-card'));
+    expect(find.textContaining(r'Se anula cada parte de los $5.500'),
+        findsOneWidget);
     _checkFrame(tester);
   });
 

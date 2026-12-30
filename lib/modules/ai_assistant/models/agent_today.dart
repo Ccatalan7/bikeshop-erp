@@ -488,6 +488,7 @@ class AgentTodaySaid {
     this.by,
     this.at,
     this.fromCustomer = false,
+    this.after,
   });
 
   /// El paso que falta marcar en la tabla.
@@ -499,6 +500,10 @@ class AgentTodaySaid {
   final DateTime? at;
   final bool fromCustomer;
 
+  /// Lo último que escribió el cliente después de que Claude lo leyó: puede
+  /// cambiarlo (20261231127000).
+  final AgentTodayMessage? after;
+
   static AgentTodaySaid? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final step = JobStepCode.fromCode(raw['step']);
@@ -509,6 +514,7 @@ class AgentTodaySaid {
       by: _text(raw['by']),
       at: _instant(raw['at']),
       fromCustomer: raw['from_customer'] == true,
+      after: AgentTodayMessage.fromMap(raw['after']),
     );
   }
 }

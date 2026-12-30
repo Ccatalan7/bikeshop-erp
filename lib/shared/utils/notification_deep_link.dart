@@ -80,9 +80,19 @@ const phoneHandoffRoutePrefix = '/taller/bicicletas/celular/';
 /// The code a computer shows to link a phone (Configuración › Celulares).
 const phoneLinkRoutePrefix = '/settings/phones/';
 
+/// Los avisos en este teléfono, paso a paso (`NoticesHerePage`). El aviso de
+/// prueba la abre con `?llego=1`: haberlo tocado es la prueba de que suena.
+const noticesHerePath = '/settings/avisos';
+
+/// La misma página para mandársela a alguien del equipo: se abre en el navegador
+/// de su teléfono, que es donde se activan.
+const noticesHereLink = 'https://project-vinabike.web.app$noticesHerePath';
+
 /// What opens over the page the person had, and returns to it when it ends.
 bool opensOverCurrentPage(String route) =>
     isDayCloseRoute(route) ||
+    route == noticesHerePath ||
+    route.startsWith('$noticesHerePath?') ||
     route.startsWith(phoneHandoffRoutePrefix) ||
     route.startsWith(phoneLinkRoutePrefix);
 

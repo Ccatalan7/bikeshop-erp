@@ -105,6 +105,8 @@ class _LoginScreenState extends State<LoginScreen> {
         _passwordController.text,
       );
 
+      // Con la clave correcta, el teléfono ofrece guardarla.
+      TextInput.finishAutofillContext();
       if (mounted) {
         context.go('/dashboard');
       }
@@ -357,7 +359,11 @@ class _LoginScreenState extends State<LoginScreen> {
               constraints: const BoxConstraints(maxWidth: 400),
               child: Form(
                 key: _formKey,
-                child: Column(
+                // El teléfono reconoce los campos y los llena con Face ID o
+                // huella: quien agrega el ERP a la pantalla de inicio de su
+                // iPhone tiene que entrar de nuevo ahí.
+                child: AutofillGroup(
+                    child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     // Logo
@@ -409,6 +415,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       key: const ValueKey('auth-email'),
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'Correo Electrónico',
                         prefixIcon: Icon(Icons.email),
@@ -424,6 +434,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       controller: _passwordController,
                       obscureText: _obscurePassword,
+                      autofillHints: [
+                        _isRegisterMode
+                            ? AutofillHints.newPassword
+                            : AutofillHints.password,
+                      ],
                       decoration: InputDecoration(
                         labelText: 'Contraseña',
                         prefixIcon: const Icon(Icons.lock),
@@ -557,7 +572,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 32),
                   ],
-                ),
+                )),
               ),
             ),
           ),

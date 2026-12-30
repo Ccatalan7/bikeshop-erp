@@ -3,17 +3,21 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'dart:async';
 
-import '../models/hr_models.dart';
+import '../models/staff_clock.dart';
 import '../services/hr_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../ai_assistant/services/agent_today_controller.dart';
 import '../../tasks/widgets/today_check_out_dialog.dart';
 
-/// Kiosk Mode - Touch-friendly employee check-in/check-out interface
-/// Designed to be displayed full-screen on a tablet/monitor at the store entrance
+/// El reloj control: tocar a la persona marca su entrada o su salida.
+///
+/// Sirve con la cuenta de cualquiera del taller, en el computador o en su
+/// teléfono. A quién puede marcar cada una lo decide la base
+/// (`staff_clock_v1`), y la hora también.
 class KioskModePage extends StatefulWidget {
   final bool embedded;
   final bool compact;
@@ -31,175 +35,145 @@ class KioskModePage extends StatefulWidget {
 }
 
 class _KioskModePageState extends State<KioskModePage> {
-  List<Employee> _employees = [];
-  Map<String, bool> _checkedInStatus = {};
+  List<ClockPerson> _people = const [];
   bool _isLoading = true;
+  bool _failed = false;
+  bool _marking = false;
   String _searchQuery = '';
-  Timer? _refreshTimer;
+  StreamSubscription<void>? _changes;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadEmployees();
-    });
-    _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) {
-        _loadEmployees();
-      }
+      if (!mounted) return;
+      // Antes se releía cada minuto, con la lista en blanco mientras tanto.
+      _changes = context.read<HRService>().clockChanges().listen((_) {
+        if (mounted) unawaited(_load());
+      });
+      unawaited(_load());
     });
   }
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
+    unawaited(_changes?.cancel());
     super.dispose();
   }
 
-  Future<void> _loadEmployees() async {
-    setState(() => _isLoading = true);
-
+  Future<void> _load() async {
     try {
-      final hrService = context.read<HRService>();
-
-      final employees =
-          await hrService.getEmployees(status: EmployeeStatus.active);
-      final checkedIn = await hrService.getCheckedInEmployees();
-
-      final Map<String, bool> statusMap = {};
-      for (final emp in checkedIn) {
-        statusMap[emp['employee_id'] as String] = true;
-      }
-
+      final people = await context.read<HRService>().getClockPeople();
       if (!mounted) return;
-
       setState(() {
-        _employees = employees;
-        _checkedInStatus = statusMap;
+        _people = people;
         _isLoading = false;
+        _failed = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-
-      setState(() => _isLoading = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      // Con la lista a la vista se sigue pudiendo marcar.
+      setState(() {
+        _isLoading = false;
+        _failed = _people.isEmpty;
+      });
     }
   }
 
-  Future<void> _handleEmployeeTap(Employee employee) async {
-    final isCheckedIn = _checkedInStatus[employee.id] ?? false;
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _failed = false;
+    });
+    unawaited(_load());
+  }
 
-    // Show confirmation dialog
+  void _say(String text, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        action: action,
+        duration: Duration(seconds: action == null ? 3 : 8),
+      ));
+  }
+
+  Future<void> _handleTap(ClockPerson person) async {
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => _ConfirmationDialog(
-        employee: employee,
-        isCheckingOut: isCheckedIn,
+        person: person,
+        isCheckingOut: person.isIn,
       ),
     );
-
-    if (confirmed != true) return;
-
-    try {
-      final hrService = context.read<HRService>();
-
-      if (isCheckedIn) {
-        // Check out
-        final checkedInList = await hrService.getCheckedInEmployees();
-        final employeeRecord = checkedInList.firstWhere(
-          (e) => e['employee_id'] == employee.id,
-          orElse: () => <String, dynamic>{},
-        );
-
-        if (employeeRecord.isEmpty) {
-          // Attendance record not found (deleted manually) - clear cached status
-          if (!mounted) return;
-
-          setState(() {
-            _checkedInStatus.remove(employee.id);
-          });
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'No se encontró turno activo para ${employee.firstName}. '
-                'Estado actualizado.',
-              ),
-              backgroundColor: Colors.orange,
-              duration: const Duration(seconds: 3),
-            ),
-          );
-
-          // Refresh to sync state with database
-          await _loadEmployees();
-          return;
-        }
-
-        await hrService.checkOut(
-          employeeRecord['attendance_id'] as String,
-          location: 'Tienda',
-        );
-
-        if (!mounted) return;
-
-        // Lo que queda se le deja a quien sigue, con la salida ya marcada.
-        if (TodayCheckOutDialog.isOffered(context, employee.id)) {
-          await showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => TodayCheckOutDialog(
-              employeeId: employee.id!,
-              name: employee.fullName,
-            ),
-          );
-        } else {
-          await _showSuccessDialog(employee, false);
-        }
-      } else {
-        // Check in
-        await hrService.checkIn(
-          employee.id!,
-          location: 'Tienda',
-        );
-
-        if (!mounted) return;
-
-        await _showSuccessDialog(employee, true);
-        if (!mounted) return;
-        // El día parte con la lista de lo que hay que hacer (dueño,
-        // 2026-12-16: «en la mañana en la apertura… registra la entrada un
-        // coworker, que se active el sidebar, que le dé un saludo, que le
-        // presente las tareas»).
-        context.read<AgentTodayController?>()?.welcome(employee.firstName);
-        context
-            .read<RightToolbarService?>()
-            ?.openAssistant(tab: AssistantTab.today);
-      }
-
-      // Refresh employee list
-      if (!mounted) return;
-      await _loadEmployees();
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    }
+    if (confirmed != true || !mounted) return;
+    await _mark(person, leaving: person.isIn);
   }
 
-  Future<void> _showSuccessDialog(Employee employee, bool checkedIn) async {
+  Future<void> _mark(ClockPerson person, {required bool leaving}) async {
+    if (_marking) return;
+    setState(() => _marking = true);
+    final ClockMark mark;
+    try {
+      mark = await context
+          .read<HRService>()
+          .markClock(person.employeeId, leaving: leaving);
+    } catch (_) {
+      if (!mounted) return;
+      _say(
+        leaving ? 'No se registró la salida' : 'No se registró la entrada',
+        action: SnackBarAction(
+          label: 'Reintentar',
+          onPressed: () {
+            if (mounted) unawaited(_mark(person, leaving: leaving));
+          },
+        ),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _marking = false);
+    }
+    if (!mounted) return;
+
+    final at = mark.at?.toLocal();
+    if (at == null) {
+      _say('${person.firstName} no tenía la entrada marcada');
+    } else if (leaving) {
+      // Lo que queda se le deja a quien sigue, con la salida ya marcada.
+      if (TodayCheckOutDialog.isOffered(context, person.employeeId)) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => TodayCheckOutDialog(
+            employeeId: person.employeeId,
+            name: person.name,
+            at: at,
+          ),
+        );
+      } else {
+        await _showSuccessDialog(person, at, checkedIn: false);
+      }
+    } else {
+      await _showSuccessDialog(person, at, checkedIn: true);
+      if (!mounted) return;
+      // El día parte con la lista de lo que hay que hacer (dueño,
+      // 2026-12-16: «en la mañana en la apertura… registra la entrada un
+      // coworker, que se active el sidebar, que le dé un saludo, que le
+      // presente las tareas»).
+      context.read<AgentTodayController?>()?.welcome(person.firstName);
+      context
+          .read<RightToolbarService?>()
+          ?.openAssistant(tab: AssistantTab.today);
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _showSuccessDialog(
+    ClockPerson person,
+    DateTime at, {
+    required bool checkedIn,
+  }) async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : Colors.black87;
     final subtitleColor = isDark ? Colors.grey[400]! : Colors.grey[600]!;
@@ -229,13 +203,13 @@ class _KioskModePageState extends State<KioskModePage> {
             ),
             const SizedBox(height: 12),
             Text(
-              employee.fullName,
+              person.name,
               style: TextStyle(fontSize: 20, color: textColor),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              DateFormat('HH:mm - dd/MM/yyyy').format(DateTime.now()),
+              DateFormat('HH:mm - dd/MM/yyyy').format(shopTime(at)),
               style: TextStyle(
                 fontSize: 16,
                 color: subtitleColor,
@@ -262,11 +236,11 @@ class _KioskModePageState extends State<KioskModePage> {
     );
   }
 
-  List<Employee> get _filteredEmployees {
+  List<ClockPerson> get _filteredPeople {
     final search = RowSearch(_searchQuery);
-    if (search.isEmpty) return _employees;
-    return _employees
-        .where((emp) => search.matches([emp.fullName, emp.jobTitle]))
+    if (search.isEmpty) return _people;
+    return _people
+        .where((person) => search.matches([person.name, person.jobTitle ?? '']))
         .toList();
   }
 
@@ -291,7 +265,7 @@ class _KioskModePageState extends State<KioskModePage> {
       actions: [
         IconButton(
           icon: const Icon(Icons.refresh),
-          onPressed: _loadEmployees,
+          onPressed: _retry,
           tooltip: 'Actualizar',
         ),
         IconButton(
@@ -338,7 +312,7 @@ class _KioskModePageState extends State<KioskModePage> {
           const Spacer(),
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _loadEmployees,
+            onPressed: _retry,
             tooltip: 'Actualizar',
           ),
           IconButton(
@@ -381,23 +355,25 @@ class _KioskModePageState extends State<KioskModePage> {
   }
 
   Widget _buildEmptyState() {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.people_outline,
-            size: 80,
-            color: Colors.grey[400],
+            _failed ? Icons.cloud_off_outlined : Icons.people_outline,
+            size: 56,
+            color: muted,
           ),
           const SizedBox(height: 16),
           Text(
-            'No hay trabajadores disponibles',
-            style: TextStyle(
-              fontSize: 18,
-              color: Colors.grey[600],
-            ),
+            _failed ? 'Sin conexión' : 'Nadie por marcar',
+            style: TextStyle(fontSize: 18, color: muted),
           ),
+          if (_failed) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: _retry, child: const Text('Reintentar')),
+          ],
         ],
       ),
     );
@@ -408,25 +384,18 @@ class _KioskModePageState extends State<KioskModePage> {
       return const Center(child: BrandedLoading());
     }
 
-    if (_filteredEmployees.isEmpty) {
-      return _buildEmptyState();
-    }
+    final people = _filteredPeople;
+    if (people.isEmpty) return _buildEmptyState();
 
     if (widget.compact) {
       return ListView.separated(
         padding: const EdgeInsets.all(12),
-        itemCount: _filteredEmployees.length,
+        itemCount: people.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final employee = _filteredEmployees[index];
-          final isCheckedIn = _checkedInStatus[employee.id] ?? false;
-
-          return _CompactEmployeeTile(
-            employee: employee,
-            isCheckedIn: isCheckedIn,
-            onTap: () => _handleEmployeeTap(employee),
-          );
-        },
+        itemBuilder: (context, index) => _CompactEmployeeTile(
+          person: people[index],
+          onTap: () => _handleTap(people[index]),
+        ),
       );
     }
 
@@ -436,28 +405,26 @@ class _KioskModePageState extends State<KioskModePage> {
             ? 4
             : constraints.maxWidth >= 1000
                 ? 3
-                : constraints.maxWidth >= 640
+                : constraints.maxWidth >= 320
                     ? 2
                     : 1;
+        // El alto es el de lo que dice cada una: con una proporción quedaban casi
+        // vacías y en un teléfono no se veía a todos.
+        final letters = MediaQuery.textScalerOf(context).scale(90);
 
         return GridView.builder(
           padding: const EdgeInsets.all(16),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
-            childAspectRatio: constraints.maxWidth >= 1000 ? 0.9 : 1.05,
+            mainAxisExtent: 120 + letters,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
           ),
-          itemCount: _filteredEmployees.length,
-          itemBuilder: (context, index) {
-            final employee = _filteredEmployees[index];
-            final isCheckedIn = _checkedInStatus[employee.id] ?? false;
-            return _EmployeeCard(
-              employee: employee,
-              isCheckedIn: isCheckedIn,
-              onTap: () => _handleEmployeeTap(employee),
-            );
-          },
+          itemCount: people.length,
+          itemBuilder: (context, index) => _EmployeeCard(
+            person: people[index],
+            onTap: () => _handleTap(people[index]),
+          ),
         );
       },
     );
@@ -468,7 +435,13 @@ class _KioskModePageState extends State<KioskModePage> {
       color: bgColor,
       child: Column(
         children: [
-          _buildSearchBar(cardBgColor, isDark),
+          // Con la gente a la vista no hay qué buscar.
+          if (_people.length > 6) _buildSearchBar(cardBgColor, isDark),
+          SizedBox(
+            height: 2,
+            child:
+                _marking ? const LinearProgressIndicator(minHeight: 2) : null,
+          ),
           Expanded(child: _buildEmployeeList()),
         ],
       ),
@@ -501,16 +474,25 @@ class _KioskModePageState extends State<KioskModePage> {
   }
 }
 
+/// Adentro, desde cuándo; si no, su cargo. Una entrada de otro día lleva la
+/// fecha: es una salida que se olvidó.
+String _underName(ClockPerson person) {
+  final since = person.since;
+  if (since == null) return person.jobTitle ?? '';
+  final at = shopTime(since);
+  final now = shopTime(DateTime.now());
+  final today =
+      at.year == now.year && at.month == now.month && at.day == now.day;
+  return 'Entró ${DateFormat(today ? 'H:mm' : 'dd-MM H:mm').format(at)}';
+}
+
 class _EmployeeCard extends StatelessWidget {
-  final Employee employee;
-  final bool isCheckedIn;
+  final ClockPerson person;
   final VoidCallback onTap;
 
-  const _EmployeeCard({
-    required this.employee,
-    required this.isCheckedIn,
-    required this.onTap,
-  });
+  const _EmployeeCard({required this.person, required this.onTap});
+
+  bool get isCheckedIn => person.isIn;
 
   Color _getAvatarColor() {
     final colors = [
@@ -523,7 +505,7 @@ class _EmployeeCard extends StatelessWidget {
       Colors.indigo,
       Colors.pink,
     ];
-    return colors[employee.fullName.hashCode % colors.length];
+    return colors[person.name.hashCode % colors.length];
   }
 
   @override
@@ -576,17 +558,17 @@ class _EmployeeCard extends StatelessWidget {
               CircleAvatar(
                 radius: 32,
                 backgroundColor: _getAvatarColor(),
-                child: employee.photoUrl != null
+                child: person.photoUrl != null
                     ? ClipOval(
                         child: Image.network(
-                          employee.photoUrl!,
+                          person.photoUrl!,
                           fit: BoxFit.cover,
                           width: 64,
                           height: 64,
                         ),
                       )
                     : Text(
-                        employee.initials,
+                        person.initials,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 22,
@@ -597,7 +579,7 @@ class _EmployeeCard extends StatelessWidget {
               const SizedBox(height: 8),
               // Name
               Text(
-                employee.fullName,
+                person.name,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -610,7 +592,7 @@ class _EmployeeCard extends StatelessWidget {
               const SizedBox(height: 2),
               // Job title
               Text(
-                employee.jobTitle,
+                _underName(person),
                 style: TextStyle(
                   fontSize: 11,
                   color: subtitleColor,
@@ -638,11 +620,11 @@ class _EmployeeCard extends StatelessWidget {
 }
 
 class _ConfirmationDialog extends StatelessWidget {
-  final Employee employee;
+  final ClockPerson person;
   final bool isCheckingOut;
 
   const _ConfirmationDialog({
-    required this.employee,
+    required this.person,
     required this.isCheckingOut,
   });
 
@@ -669,7 +651,7 @@ class _ConfirmationDialog extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            employee.fullName,
+            person.name,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -679,7 +661,7 @@ class _ConfirmationDialog extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            employee.jobTitle,
+            person.jobTitle ?? '',
             style: TextStyle(
               fontSize: 16,
               color: subtitleColor,
@@ -688,7 +670,7 @@ class _ConfirmationDialog extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            DateFormat('HH:mm - dd/MM/yyyy').format(DateTime.now()),
+            DateFormat('HH:mm - dd/MM/yyyy').format(shopTime(DateTime.now())),
             style: TextStyle(fontSize: 16, color: textColor),
           ),
         ],
@@ -730,15 +712,12 @@ class _ConfirmationDialog extends StatelessWidget {
 }
 
 class _CompactEmployeeTile extends StatelessWidget {
-  final Employee employee;
-  final bool isCheckedIn;
+  final ClockPerson person;
   final VoidCallback onTap;
 
-  const _CompactEmployeeTile({
-    required this.employee,
-    required this.isCheckedIn,
-    required this.onTap,
-  });
+  const _CompactEmployeeTile({required this.person, required this.onTap});
+
+  bool get isCheckedIn => person.isIn;
 
   Color _getAvatarColor() {
     final colors = [
@@ -751,7 +730,7 @@ class _CompactEmployeeTile extends StatelessWidget {
       Colors.indigo,
       Colors.pink,
     ];
-    return colors[employee.fullName.hashCode % colors.length];
+    return colors[person.name.hashCode % colors.length];
   }
 
   @override
@@ -780,17 +759,17 @@ class _CompactEmployeeTile extends StatelessWidget {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: _getAvatarColor(),
-                child: employee.photoUrl != null
+                child: person.photoUrl != null
                     ? ClipOval(
                         child: Image.network(
-                          employee.photoUrl!,
+                          person.photoUrl!,
                           fit: BoxFit.cover,
                           width: 44,
                           height: 44,
                         ),
                       )
                     : Text(
-                        employee.initials,
+                        person.initials,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -803,7 +782,7 @@ class _CompactEmployeeTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      employee.fullName,
+                      person.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -812,7 +791,7 @@ class _CompactEmployeeTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      employee.jobTitle,
+                      _underName(person),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(

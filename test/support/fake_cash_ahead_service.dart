@@ -117,6 +117,56 @@ Map<String, Object?> cashAheadRaw() => {
       ],
     };
 
+/// El mismo taller el martes 29, con la cartola del 16: tres pagos que esa
+/// cartola no puede traer, y la semana que venció ayer (20261231022000). Con
+/// [weeks] en dos, tampoco trae ésa.
+Map<String, Object?> cashAheadWaitingRaw({int weeks = 1}) {
+  final waiting = [
+    _bill('planned:p1:2026-12-20', 'planned', 'Contador', 10000, '2026-12-20',
+        ref: 'p1'),
+    _bill('vat:2026-11', 'vat', 'IVA de noviembre', 90000, '2026-12-21',
+        estimated: true),
+    _bill('wages:2026-12-14', 'wages', 'Sueldos', 120000, '2026-12-21',
+        ref: 'v1'),
+    if (weeks > 1)
+      _bill('wages:2026-12-21', 'wages', 'Sueldos', 80000, '2026-12-28',
+          ref: 'v2'),
+  ];
+  final total =
+      waiting.fold<int>(0, (sum, bill) => sum + (bill['amount']! as int));
+  return {
+    ...cashAheadRaw(),
+    'today': '2026-12-29',
+    'total': 1000000,
+    'waiting': {'total': total, 'through': '2026-12-16', 'items': waiting},
+    'available': 1000000 - total,
+    'funds': {
+      'cash': 100000,
+      'cash_at': '2026-12-16T22:00:00+00:00',
+      'bank': 280000,
+      'bank_at': '2026-12-16',
+      'cards': 620000,
+      'cards_from': '2026-12-15',
+      'cards_to': '2026-12-29',
+    },
+    // Lo que espera sigue aquí, marcado, para las versiones de antes.
+    'bills': [
+      {...waiting[0], 'unclear': true, 'waits': true},
+      {...waiting[1], 'unclear': true, 'waits': true},
+      _bill('wages:2026-12-21', 'wages', 'Sueldos', 80000, '2026-12-28',
+          ref: 'v2')
+        ..addAll({if (weeks > 1) 'waits': true}),
+      _bill('wages:2026-12-28', 'wages', 'Sueldos', 100000, '2027-01-04',
+          estimated: true),
+      _bill('planned:p2:2027-01-05', 'planned', 'Máquina nueva', 1400000,
+          '2027-01-05',
+          ref: 'p2'),
+      _bill('wages:2027-01-04', 'wages', 'Sueldos', 100000, '2027-01-11',
+          estimated: true),
+    ],
+  };
+}
+
 Map<String, Object?> _bill(
   String key,
   String kind,

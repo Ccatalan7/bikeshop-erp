@@ -299,6 +299,23 @@ void main() {
     expect(tools(_profile('mechanic')), isNot(contains(ToolbarTool.quickSale)));
   });
 
+  test('el reloj control es de todo el que trabaja en el taller', () {
+    bool offers(CurrentUserProfile profile) => resolveVisibleToolbarTools(
+          canManageHr: false,
+          performanceEnabled: false,
+          performancePinned: false,
+          profile: profile,
+        ).contains(ToolbarTool.kiosk);
+    expect(offers(_profile('mechanic', const {}, _employee('active'))), isTrue);
+    expect(offers(admin), isTrue, reason: 'maneja personal');
+    expect(
+      offers(_profile('mechanic', const {}, _employee('inactive'))),
+      isFalse,
+    );
+    expect(offers(_profile('accountant')), isFalse,
+        reason: 'no tiene ficha de trabajador');
+  });
+
   test('el buscador no ofrece una página de Configuración sin permiso', () {
     final ids = buildGlobalSearchMenuEntries(
       modules: const [],
@@ -322,6 +339,7 @@ void main() {
 CurrentUserProfile _profile(
   String role, [
   Map<String, bool> permissions = const {},
+  CurrentEmployeeProfile? employee,
 ]) =>
     CurrentUserProfile(
       userId: 'user-a',
@@ -333,6 +351,26 @@ CurrentUserProfile _profile(
       tenantSubdomain: 'vinabike',
       role: role,
       permissions: permissions,
-      employeeLinkState: EmployeeLinkState.unlinked,
-      employee: null,
+      employeeLinkState: employee == null
+          ? EmployeeLinkState.unlinked
+          : EmployeeLinkState.linked,
+      employee: employee,
+    );
+
+CurrentEmployeeProfile _employee(String status) => CurrentEmployeeProfile(
+      id: 'employee-a',
+      fullName: 'Persona Ejemplo',
+      employeeNumber: '1',
+      email: null,
+      rut: null,
+      jobTitle: 'Mecánica',
+      departmentName: null,
+      status: status,
+      photoUrl: null,
+      phone: null,
+      address: null,
+      city: null,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+      updatedAt: DateTime.utc(2026, 12, 1),
     );

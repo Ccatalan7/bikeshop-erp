@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_attachment.dart';
+import 'package:vinabike_erp/modules/accounting/models/expense_bank_row.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_entry_check.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_line.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_link.dart';
@@ -618,7 +619,7 @@ void main() {
         (tester) async {
       expenses
         ..stored = stored()
-        ..bankRow = 'movimiento-9';
+        ..bankRow = const ExpenseBankRow(id: 'movimiento-9');
       await app.pump(tester, sheet, size: phone);
       expect(find.text('Corregir'), findsNothing);
       expect(find.text('Eliminar'), findsNothing);

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "an-expense-from-the-bank-is-corrected",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Un gasto que vino del banco se corrige",
+  "summary": "Se corrige qué fue, el proveedor, la cuenta y el documento. El monto, la fecha y el medio quedan como los trae el banco. Antes, al guardar salía un error en inglés.",
+  "items": [
+    "Al eliminarlo, su movimiento del banco vuelve a quedar por aclarar, también si estaba dividido. Antes seguía conciliado con un gasto que ya no existía."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/widgets/bank_question_panel.dart",
+      "sha256": "9cfa680cff453c1fe21297eff429bf5bcd76962362edaffcc938a1043f0ffeb7"
+    },
+    {
+      "path": "lib/modules/accounting/models/expense_bank_row.dart",
+      "sha256": "75aefa43866499ad4ab2af0c69437b2c7e871c225f0f160fc096d5785e876b8c"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_detail_page.dart",
+      "sha256": "e89d5a74f76dc276a904e2ec652b0443986cd5c30e4301a4d1fc3ffecbd1227d"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_entry_page.dart",
+      "sha256": "ef6a2905f9318a7ef125a9196d47a9eaa2b46c863780e0770304d0a98bc722d0"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "dd16bd69650edf1e0506f044c33a5cb18a729bd82ef557c3a9adefa04da62304"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "00a00ac81268a8cf6843785a69ff4bf62205af012800e9d73e3711897478b01d"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_sheet_page.dart",
+      "sha256": "6e517a70fcfe299b23cb2ddc78c2032f814a6afd849148d270de0ff3e999cbee"
+    },
+    {
+      "path": "lib/modules/accounting/services/expense_service.dart",
+      "sha256": "49f96fbde668f5bf462a0f1c940efb4e4d0a921751bb586156c78054c17aac5a"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_bank_movement.dart",
+      "sha256": "f115dd65d7c79957fd4cccfe3243b4b6e16c4116dc0a87fa6d84db7b3ea8ff7b"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_entry_view.dart",
+      "sha256": "6e11c4eba8a003bbdf2f667342577da469ac861215e031f9002a15f8031d7a00"
+    },
+    {
+      "path": "lib/shared/models/record_change.dart",
+      "sha256": "cdd30608c96f7babdf54ca9b1b56e913f38359a1b06f013379758fd7b8c58c20"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "e10bd07c639dc986c006ed380126adb896824f5d3130158d63f23d6bcf5c4dba"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "da1970acd612e9977a1b145c8f2a7553b4a02b30aa20694b04e63627fdd7be14"
+    },
+    {
+      "path": "supabase/migrations/20261231192000_an_expense_from_the_bank_is_corrected.sql",
+      "sha256": "a0454526bd949bf583ba38f595a4ac1837328367f63244c492fec9a7178f8fe5"
+    }
+  ]
+}

@@ -14,6 +14,9 @@ import 'purchase_month_bars.dart';
 
 const List<FontFeature> _figures = [FontFeature.tabularFigures()];
 
+/// Donde parte el texto de un renglón con su ícono.
+const double _waitingIndent = 32;
+
 /// Cuánto queda para comprar este mes, cuánto hay y qué viene.
 class CashAheadView extends StatefulWidget {
   const CashAheadView({
@@ -62,6 +65,9 @@ class _CashAheadViewState extends State<CashAheadView> {
   bool _busy = false;
   bool _shown = false;
 
+  /// Cuáles son los que faltan que aparezcan.
+  bool _showsWaiting = false;
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +90,11 @@ class _CashAheadViewState extends State<CashAheadView> {
   void _showAsked() {
     if (_shown || widget.openBill == null || widget.ahead == null) return;
     _shown = true;
+    if (widget.ahead!.waiting?.items
+            .any((bill) => bill.key == widget.openBill) ??
+        false) {
+      _showsWaiting = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _asked.currentContext;
       if (target == null || !mounted) return;
@@ -292,14 +303,20 @@ class _CashAheadViewState extends State<CashAheadView> {
 
   List<Widget> _lists(CashAhead ahead, {required bool touch}) {
     final coming = ahead.coming;
-    final wages = [
+    // Los sueldos que vienen son un renglón, en su primera fecha. Otra semana
+    // que se debe desde antes es otra deuda, y lleva el suyo.
+    final weeks = [
       for (final bill in coming)
         if (bill.kind == CashBillKind.wages) bill,
     ];
-    // Los sueldos van una vez, en su primera fecha.
+    final owed = weeks.where((week) => week.on.isBefore(ahead.today)).length;
+    final older = weeks.take(owed > 1 ? owed - 1 : 0).toList();
+    final wages = weeks.skip(older.length).toList();
     final rows = [
       for (final bill in coming)
-        if (bill.kind != CashBillKind.wages || identical(bill, wages.first))
+        if (bill.kind != CashBillKind.wages ||
+            older.contains(bill) ||
+            identical(bill, wages.first))
           bill,
     ];
     final unclear = ahead.unclear;
@@ -341,10 +358,14 @@ class _CashAheadViewState extends State<CashAheadView> {
         for (final bill in rows) ...[
           if (bill.kind == CashBillKind.wages)
             CashAmountRow(
-              key: const ValueKey('ahead-wages'),
+              key: ValueKey(older.contains(bill)
+                  ? 'ahead-wages-${bill.key}'
+                  : 'ahead-wages'),
               icon: Icons.person_outline,
               title: bill.title,
-              facts: aheadWagesFacts(wages, today: ahead.today),
+              facts: older.contains(bill)
+                  ? aheadWeekFacts(bill, today: ahead.today)
+                  : aheadWagesFacts(wages, today: ahead.today),
               amount: bill.amount,
               touch: touch,
               arrow: Icons.chevron_right,
@@ -429,9 +450,31 @@ class _CashAheadViewState extends State<CashAheadView> {
           touch: touch,
         ),
       ],
+      if (ahead.waiting case final waiting?) ...[
+        const AISurfaceRule(),
+        CashAmountRow(
+          key: const ValueKey('ahead-waiting'),
+          icon: Icons.hourglass_empty,
+          title: aheadWaitingTitle(waiting),
+          facts: _showsWaiting ? const [] : aheadWaitingFacts(waiting),
+          amount: -waiting.total,
+          touch: touch,
+          expanded: _showsWaiting,
+          arrow: _showsWaiting ? Icons.expand_less : Icons.expand_more,
+          onTap: () => setState(() {
+            _showsWaiting = !_showsWaiting;
+            _open = null;
+          }),
+        ),
+        if (_showsWaiting)
+          for (final bill in waiting.rows) ...[
+            const AISurfaceRule.inner(indent: _waitingIndent),
+            _waitingBill(ahead, bill, touch: touch),
+          ],
+      ],
       const AISurfaceRule(),
       CashAmountRow(
-          title: 'Total', amount: ahead.total, touch: touch, strong: true),
+          title: 'Total', amount: ahead.available, touch: touch, strong: true),
       if (funds.outside > 0) ...[
         const AISurfaceRule(),
         CashAmountRow(
@@ -448,61 +491,122 @@ class _CashAheadViewState extends State<CashAheadView> {
   }
 
   Widget _bill(CashAhead ahead, CashBill bill, {required bool touch}) {
-    final planned = bill.kind == CashBillKind.planned
-        ? ahead.planned.where((entry) => entry.id == bill.refId).firstOrNull
-        : null;
     final open = _open == bill.key;
     final route = bill.route;
+    return _billWithForm(
+      ahead,
+      bill,
+      touch: touch,
+      unseenUntil: bill.missing,
+      row: CashAmountRow(
+        key: ValueKey('ahead-bill-${bill.key}'),
+        icon: switch (bill.kind) {
+          CashBillKind.vat => Icons.account_balance_wallet_outlined,
+          CashBillKind.monthly => Icons.event_repeat_outlined,
+          CashBillKind.purchase ||
+          CashBillKind.order =>
+            Icons.inventory_2_outlined,
+          _ => Icons.receipt_long_outlined,
+        },
+        title: bill.title,
+        facts: bill.unclear
+            ? [
+                cashMoney(bill.amount),
+                'venció el ${aheadDay(bill.on, today: ahead.today)}',
+              ]
+            : aheadBillFacts(
+                bill,
+                today: ahead.today,
+                planned: _plannedOf(ahead, bill),
+              ),
+        amount: bill.unclear ? null : bill.amount,
+        touch: touch,
+        expanded: bill.canSettle ? open : null,
+        arrow: bill.unclear
+            ? null
+            : route != null
+                ? Icons.chevron_right
+                : open
+                    ? Icons.expand_less
+                    : Icons.expand_more,
+        reservesArrow: !bill.unclear,
+        trailing: !bill.unclear
+            ? null
+            : AIRowButton(
+                key: ValueKey('ahead-settle-${bill.key}'),
+                label: 'Ya se pagó',
+                busy: open && _busy,
+                touch: touch,
+                width: AIRowButton.columnWidth,
+                semanticLabel: 'Ya se pagó: ${bill.title}',
+                onPressed: () => _toggle(bill),
+              ),
+        onTap: bill.unclear
+            ? null
+            : route != null
+                ? () => widget.onOpenRoute(route)
+                : () => _toggle(bill),
+      ),
+    );
+  }
+
+  /// Uno de los que faltan que aparezcan: resta, y va adentro de su renglón.
+  /// La próxima cartola lo contesta sola; tocarlo lo anota antes.
+  Widget _waitingBill(CashAhead ahead, CashBill bill, {required bool touch}) {
+    final open = _open == bill.key;
+    final route = bill.route;
+    return _billWithForm(
+      ahead,
+      bill,
+      touch: touch,
+      unseenUntil: ahead.waiting?.through,
+      row: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: CashAmountRow(
+          key: ValueKey('ahead-waits-${bill.key}'),
+          indent: _waitingIndent,
+          title: bill.title,
+          facts: aheadWaitingBillFacts(bill, today: ahead.today),
+          amount: -bill.amount,
+          touch: touch,
+          expanded: bill.canSettle ? open : null,
+          arrow: route != null
+              ? Icons.chevron_right
+              : !bill.canSettle
+                  ? null
+                  : open
+                      ? Icons.expand_less
+                      : Icons.expand_more,
+          onTap: route != null
+              ? () => widget.onOpenRoute(route)
+              : bill.canSettle
+                  ? () => _toggle(bill)
+                  : null,
+        ),
+      ),
+    );
+  }
+
+  PlannedBill? _plannedOf(CashAhead ahead, CashBill bill) =>
+      bill.kind == CashBillKind.planned
+          ? ahead.planned.where((entry) => entry.id == bill.refId).firstOrNull
+          : null;
+
+  /// El renglón de un pago y, abierto, lo que se anota de él.
+  Widget _billWithForm(
+    CashAhead ahead,
+    CashBill bill, {
+    required bool touch,
+    required Widget row,
+    DateTime? unseenUntil,
+  }) {
+    final planned = _plannedOf(ahead, bill);
     return Column(
       key: bill.key == widget.openBill ? _asked : ValueKey(bill.key),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CashAmountRow(
-          key: ValueKey('ahead-bill-${bill.key}'),
-          icon: switch (bill.kind) {
-            CashBillKind.vat => Icons.account_balance_wallet_outlined,
-            CashBillKind.monthly => Icons.event_repeat_outlined,
-            CashBillKind.purchase ||
-            CashBillKind.order =>
-              Icons.inventory_2_outlined,
-            _ => Icons.receipt_long_outlined,
-          },
-          title: bill.title,
-          facts: bill.unclear
-              ? [
-                  cashMoney(bill.amount),
-                  'venció el ${aheadDay(bill.on, today: ahead.today)}',
-                ]
-              : aheadBillFacts(bill, today: ahead.today, planned: planned),
-          amount: bill.unclear ? null : bill.amount,
-          touch: touch,
-          expanded: bill.canSettle ? open : null,
-          arrow: bill.unclear
-              ? null
-              : route != null
-                  ? Icons.chevron_right
-                  : open
-                      ? Icons.expand_less
-                      : Icons.expand_more,
-          reservesArrow: !bill.unclear,
-          trailing: !bill.unclear
-              ? null
-              : AIRowButton(
-                  key: ValueKey('ahead-settle-${bill.key}'),
-                  label: 'Ya se pagó',
-                  busy: open && _busy,
-                  touch: touch,
-                  width: AIRowButton.columnWidth,
-                  semanticLabel: 'Ya se pagó: ${bill.title}',
-                  onPressed: () => _toggle(bill),
-                ),
-          onTap: bill.unclear
-              ? null
-              : route != null
-                  ? () => widget.onOpenRoute(route)
-                  : () => _toggle(bill),
-        ),
-        if (open && bill.canSettle)
+        row,
+        if (_open == bill.key && bill.canSettle)
           _editing && planned != null
               ? PlannedBillForm(
                   key: ValueKey('planned-edit-${bill.key}'),
@@ -519,6 +623,7 @@ class _CashAheadViewState extends State<CashAheadView> {
                   key: ValueKey('settle-${bill.key}'),
                   bill: bill,
                   today: ahead.today,
+                  unseenUntil: unseenUntil,
                   outside: ahead.funds.outside,
                   busy: _busy,
                   touch: touch,

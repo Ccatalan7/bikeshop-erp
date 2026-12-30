@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
 import 'notices_browser.dart';
@@ -28,6 +28,13 @@ class PlatformNoticesBrowser implements NoticesBrowser {
         (web.window.navigator as JSObject).getProperty('standalone'.toJS);
     return standalone.dartify() == true;
   }
+
+  @override
+  bool get needsIcon =>
+      defaultTargetPlatform == TargetPlatform.iOS && !onHomeScreen;
+
+  @override
+  ShareSpot get shareSpot => ShareSpot.of(web.window.navigator.userAgent);
 
   @override
   String get origin => web.window.location.origin;

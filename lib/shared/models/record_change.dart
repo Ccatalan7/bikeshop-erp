@@ -6,6 +6,7 @@ enum ChangeKind {
   invoice('invoice'),
   order('order'),
   task('task'),
+  expense('expense'),
   setting('setting');
 
   const ChangeKind(this.code);

@@ -1,0 +1,156 @@
+begin;
+select no_plan();
+
+-- Un mensaje del equipo que no pudo sonar espera (20261231044000). Necesita la forma de producción:
+-- scripts/db/test_production_shape.sh. Todo inventado.
+
+create function pg_temp.id(p_n integer) returns uuid language sql immutable as
+$$ select ('4f4d0000-0000-4000-8000-' || lpad(p_n::text, 12, '0'))::uuid $$;
+select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+
+insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
+  (pg_temp.id(1), 'Taller Espera', 'duenio-espera@example.invalid', 'America/Santiago', true);
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select pg_temp.id(n), 'authenticated', 'authenticated', 'persona' || n || '-espera@example.invalid', '', now(), '{"account_type": "erp_staff"}', '{}', now(), now()
+  from generate_series(11, 13) n;
+delete from public.user_profiles where user_id in (select pg_temp.id(n) from generate_series(11, 13) n);
+insert into public.employees (id, tenant_id, first_name, last_name, status, hire_date)
+select pg_temp.id(100 + n), pg_temp.id(1), (array['Aurora', 'Benito', 'Camila'])[n - 10], 'Inventada', 'active', current_date - 200 from generate_series(11, 13) n;
+-- 11 manda desde lejos; 12 es mecánico; 13 atiende y no lleva la contabilidad.
+insert into public.user_profiles (user_id, tenant_id, role, permissions, is_active, employee_id) values
+  (pg_temp.id(11), pg_temp.id(1), 'admin', '{}', true, pg_temp.id(111)),
+  (pg_temp.id(12), pg_temp.id(1), 'mechanic', '{}', true, pg_temp.id(112)),
+  (pg_temp.id(13), pg_temp.id(1), 'mechanic', '{}', true, pg_temp.id(113));
+insert into public.conversations (id, tenant_id, type, channel, counterparty_type, status, is_group, created_by) values
+  (pg_temp.id(21), pg_temp.id(1), 'internal', 'internal', 'internal', 'active', false, pg_temp.id(11)),
+  (pg_temp.id(22), pg_temp.id(1), 'internal', 'internal', 'internal', 'active', false, pg_temp.id(13)),
+  (pg_temp.id(23), pg_temp.id(1), 'support', 'website_portal', 'customer', 'active', false, pg_temp.id(11));
+insert into public.conversation_participants (conversation_id, user_id, tenant_id, role) values
+  (pg_temp.id(21), pg_temp.id(11), pg_temp.id(1), 'admin'), (pg_temp.id(21), pg_temp.id(12), pg_temp.id(1), 'member'),
+  (pg_temp.id(22), pg_temp.id(13), pg_temp.id(1), 'admin'), (pg_temp.id(22), pg_temp.id(12), pg_temp.id(1), 'member'),
+  (pg_temp.id(23), pg_temp.id(11), pg_temp.id(1), 'admin'), (pg_temp.id(23), pg_temp.id(12), pg_temp.id(1), 'member');
+insert into public.user_fcm_tokens (user_id, fcm_token, device_type, device_name, updated_at) values
+  (pg_temp.id(11), 'espera-11', 'android', 'Galaxy', now()), (pg_temp.id(12), 'espera-12', 'android', 'Honor', now());
+
+create function pg_temp.hours(p_open boolean) returns void language plpgsql as $$
+begin
+  delete from public.website_settings where tenant_id = pg_temp.id(1) and key = 'business_hours_json';
+  insert into public.website_settings (tenant_id, key, value)
+  select pg_temp.id(1), 'business_hours_json', jsonb_build_object('periods', jsonb_agg(jsonb_build_object(
+           'open', jsonb_build_object('day', day, 'time', '0000'),
+           'close', jsonb_build_object('day', (day + 1) % 7, 'time', '0000'))))::text
+    from generate_series(0, 6) day
+   where p_open or day <> extract(dow from now() at time zone 'America/Santiago')::integer;
+end $$;
+create function pg_temp.says(p_n integer, p_from integer, p_chat integer, p_text text, p_type text default 'text', p_metadata jsonb default '{}') returns void language sql as $$
+  insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, metadata)
+  values (pg_temp.id(p_n), pg_temp.id(p_chat), pg_temp.id(p_from), pg_temp.id(1), p_text, p_type, p_metadata) $$;
+create function pg_temp.state(p_n integer) returns text language sql as $$
+  select string_agg(right(user_id::text, 2) || case when seen_at is not null then ' visto' when rang_at is not null then ' avisado' when waits then ' espera' else ' sonando' end, ', ' order by user_id)
+    from public.team_message_notices where message_id = pg_temp.id(p_n) $$;
+create function pg_temp.due(p_now timestamptz default clock_timestamp()) returns text language sql as $$
+  select string_agg(right(user_id::text, 2) || ':' || cardinality(messages) || case when due_at <= p_now then ' ya' else ' después' end, ', ' order by user_id)
+    from public.team_message_plan_internal(p_now) plan where plan.tenant_id = pg_temp.id(1) $$;
+create function pg_temp.opening() returns timestamptz language sql as $$
+  select min(period.opens_at) from public.workshop_open_periods_internal(pg_temp.id(1), current_date - 1, current_date + 3) period where period.opens_at > clock_timestamp() $$;
+
+-- Abierto: suena como siempre.
+select pg_temp.hours(true);
+select pg_temp.says(31, 11, 21, '¿Quedó lista la bici?');
+select is(pg_temp.state(31), '12 sonando', 'con el taller abierto lo avisa el mensaje mismo');
+select is(pg_temp.due(), null, 'y no queda esperando');
+select public.team_message_rang_v1(array[pg_temp.id(31)], array[pg_temp.id(12)]);
+select is(pg_temp.state(31), '12 avisado', 'queda cuándo se le avisó');
+
+-- Cerrado.
+select pg_temp.hours(false);
+select pg_temp.says(32, 11, 21, 'Mañana llega una caja');
+select pg_temp.says(33, 11, 21, 'Revísala apenas llegue');
+select is(pg_temp.state(32) || ' / ' || pg_temp.state(33), '12 espera / 12 espera', 'cerrado, espera');
+select is(pg_temp.due(), '12:2 después', 'juntos, y no todavía');
+select is((select due_at from public.team_message_plan_internal(clock_timestamp()) where tenant_id = pg_temp.id(1)), pg_temp.opening(), 'suena al abrir');
+select is(public.team_message_next_due_internal(clock_timestamp()) <= pg_temp.opening(), true, 'la pasada sabe a qué hora');
+select ok(exists (select from public.work_wakeups where worker = 'team_messages'), 'y quedó despierta');
+select is(pg_temp.due(pg_temp.opening() + interval '1 minute'), '12:2 ya', 'al abrir le toca');
+
+-- Al dueño le suena a toda hora.
+select pg_temp.says(34, 12, 21, 'Quedó lista');
+select is(pg_temp.state(34), '11 sonando', 'a quien lleva la contabilidad, siempre');
+
+-- Llega antes de que abra.
+insert into public.attendances (tenant_id, employee_id, check_in, check_out) values (pg_temp.id(1), pg_temp.id(112), clock_timestamp() - interval '3 minutes', null);
+select is(pg_temp.due(), '12:2 ya', 'al marcar su entrada le toca');
+select is((select count(*) from public.team_message_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 1::bigint, 'está trabajando: un mensaje para él suena');
+select is((select count(*) from public.notice_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 0::bigint, 'los demás avisos siguen esperando a que abra');
+select pg_temp.says(35, 13, 22, 'Te dejé la llave en el mesón');
+select is(pg_temp.state(35), '12 sonando', 'y lo que le escriben ahora suena al tiro');
+
+-- Las palabras.
+select is((select title || ' | ' || body || ' | ' || route from public.team_message_words_internal(pg_temp.id(1), array[pg_temp.id(32)])),
+  'Aurora | Mañana llega una caja | /chat?conversation=' || pg_temp.id(21), 'uno solo dice lo que dice');
+select is((select title || ' | ' || body from public.team_message_words_internal(pg_temp.id(1), array[pg_temp.id(32), pg_temp.id(33)])),
+  E'Aurora · 2 mensajes | Mañana llega una caja\nRevísala apenas llegue', 'dos, uno bajo el otro');
+select is((select title || ' | ' || body from public.team_message_words_internal(pg_temp.id(1), array[pg_temp.id(31), pg_temp.id(32), pg_temp.id(33), pg_temp.id(35)])),
+  E'Mensajes del equipo · 4 | Aurora: ¿Quedó lista la bici?\nAurora: Mañana llega una caja\nAurora: Revísala apenas llegue\ny 1 más', 'de dos personas, con su nombre');
+select pg_temp.says(36, 11, 21, 'Archivo adjunto', 'file', '{"content_type": "audio/mp4", "transcript": {"text": "hay que pedir dos cámaras"}}');
+select pg_temp.says(37, 11, 21, 'Imagen adjunta', 'image');
+select is((select body from public.team_message_words_internal(pg_temp.id(1), array[pg_temp.id(36), pg_temp.id(37)])), E'hay que pedir dos cámaras\nFoto', 'una nota de voz dice lo que dijo');
+
+-- La pasada avisa una vez.
+select is(public.team_message_run_internal(clock_timestamp()) ->> 'asked', case when public.bike_portrait_host_internal() is null
+    or not exists (select from vault.decrypted_secrets where name = 'push_notification_webhook_secret' and nullif(decrypted_secret, '') is not null) then '0' else '1' end, 'uno por persona');
+select is((select string_agg(asked::text, ' ' order by message_sequence) from public.team_message_notices where message_id in (pg_temp.id(32), pg_temp.id(33))), '1 1', 'quedan pedidos');
+select is(pg_temp.due(), '12:2 después', 'y no se repite al minuto siguiente');
+select is(pg_temp.due(clock_timestamp() + interval '6 minutes'), '12:2 ya', 'si no llegó, a los cinco minutos');
+update public.team_message_notices set asked = 3 where message_id in (pg_temp.id(32), pg_temp.id(33));
+select is(pg_temp.due(clock_timestamp() + interval '6 minutes'), null, 'a la tercera se deja');
+update public.team_message_notices set asked = 1 where message_id in (pg_temp.id(32), pg_temp.id(33));
+select public.team_message_rang_v1(array[pg_temp.id(32), pg_temp.id(33)], array[pg_temp.id(12)]);
+select is(pg_temp.due(clock_timestamp() + interval '6 minutes'), null, 'avisado, ya no espera');
+
+-- Ninguno de sus aparatos lo recibió.
+select public.team_message_rang_v1(array[pg_temp.id(35)], '{}', array[pg_temp.id(12)]);
+select is(pg_temp.state(35), '12 espera', 'el que no llegó espera');
+select is(pg_temp.due(), '12:1 después', 'y se intenta de nuevo a los cinco minutos');
+
+-- Lo que ya esperaba no se atrasa porque la función haya contestado que no había dónde.
+select pg_temp.says(41, 11, 21, 'Una más');
+update public.team_message_notices set waits = true where message_id = pg_temp.id(41);
+select public.team_message_rang_v1(array[pg_temp.id(41)], '{}', array[pg_temp.id(12)]);
+select is((select asked_at from public.team_message_notices where message_id = pg_temp.id(41)), null, 'sigue listo para sonar');
+delete from public.team_message_notices where message_id = pg_temp.id(41);
+
+-- Lo que ya vio no suena.
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id(12), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.id(12)::text, true);
+set local role authenticated;
+select lives_ok($$ select public.mark_conversation_read('4f4d0000-0000-4000-8000-000000000022', '4f4d0000-0000-4000-8000-000000000035') $$, 'lo abre');
+select throws_ok($$ select count(*) from public.team_message_notices $$, '42501', null, 'la tabla no se lee');
+reset role;
+select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+select is(pg_temp.state(35), '12 visto', 'queda visto');
+select ok((select seen_at > created_at from public.team_message_notices where message_id = pg_temp.id(35)), 'con la hora en que lo vio');
+select is(pg_temp.due(clock_timestamp() + interval '6 minutes'), null, 'y no suena');
+
+-- Sin teléfono no hay hora; al activarlo, le toca.
+delete from public.user_fcm_tokens where user_id = pg_temp.id(12);
+select pg_temp.says(38, 11, 21, 'Otra cosa');
+select is(pg_temp.state(38), '12 espera', 'sin teléfono, espera');
+select is(pg_temp.due(), null, 'sin hora');
+delete from public.work_wakeups where worker = 'team_messages';
+insert into public.web_push_devices (endpoint, tenant_id, user_id, p256dh, auth, origin, device_key, phone_name)
+values ('https://web.push.apple.com/espera', pg_temp.id(1), pg_temp.id(12), 'B' || rpad('llave', 86, 'x'), rpad('a', 22, 'a'), 'https://erp.example', pg_temp.id(71), 'iPhone');
+select ok(exists (select from public.work_wakeups where worker = 'team_messages'), 'activar los avisos la despierta');
+select is(pg_temp.due(), '12:1 ya', 'y le toca');
+update public.team_message_notices set created_at = now() - interval '8 days' where message_id = pg_temp.id(38);
+select is(pg_temp.due(), null, 'lo de hace una semana, no');
+
+-- Lo que no es del equipo.
+select pg_temp.says(39, 11, 23, 'A un cliente de la web');
+select is(pg_temp.state(39), null, 'un chat de cliente no anota nada');
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type) values (pg_temp.id(40), pg_temp.id(21), pg_temp.id(11), pg_temp.id(1), 'Tarea', 'system');
+select is(pg_temp.state(40), null, 'ni un mensaje del sistema');
+select pg_temp.says(42, 11, 21, 'En silencio', 'text', '{"suppress_notification": true}');
+select is(pg_temp.state(42), null, 'ni uno que se guarda en silencio');
+
+select * from finish();
+rollback;

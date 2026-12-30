@@ -145,8 +145,8 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
     rule += " Con check_available_funds la app muestra debajo cuánto queda para comprar este mes," +
       " lo comprado cada mes y si cabe: no lo copies ni pongas un dibujo o un simulador de lo" +
       " mismo. Contesta corto: primero lo que preguntaron, en una frase; después, lo que lo" +
-      " explica y, si lo hay, qué no aparece pagado. Varios pagos van en una lista, uno por" +
-      " línea, con su fecha y su monto.";
+      " explica y, si lo hay, qué falta que aparezca en el banco y qué no aparece pagado. Varios" +
+      " pagos van en una lista, uno por línea, con su fecha y su monto.";
   }
   return rule;
 }

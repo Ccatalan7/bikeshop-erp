@@ -11,10 +11,12 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../models/expense.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_category.dart';
 import '../models/expense_link.dart';
 import '../models/expense_line.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_ownership.dart';
 
 class ExpenseListPage extends StatefulWidget {
@@ -192,8 +194,10 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
           : _expenseLinksByExpenseId[expense.id] ?? const <ExpenseLink>[];
       final matchesSearch = _matchesSearch(expense, purchaseLinks, search);
 
-      final matchesPosting =
-          _postingFilter == null || expense.postingStatus == _postingFilter;
+      // Uno anulado ya no es un gasto: sale sólo si se pide.
+      final matchesPosting = _postingFilter == null
+          ? expense.postingStatus != ExpensePostingStatus.voided
+          : expense.postingStatus == _postingFilter;
 
       final matchesPayment =
           _paymentFilter == null || expense.paymentStatus == _paymentFilter;
@@ -267,12 +271,17 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
     if (expense.id == null || !expenseIsMineToChange(context, expense)) return;
 
     List<ExpenseLink> links = const [];
+    ExpenseBankRow? bank;
     try {
-      links = await _expenseService.fetchLinksForExpense(expense.id!);
+      (links, bank) = await (
+        _expenseService.fetchLinksForExpense(expense.id!),
+        _expenseService.bankRowOf(expense.id!),
+      ).wait;
     } catch (_) {
       links = const [];
     }
     if (!mounted) return;
+    final movement = (bank?.canRemove ?? false) ? bank : null;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -284,10 +293,18 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Se eliminará ${expense.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
-                style: theme.textTheme.bodyMedium,
-              ),
+              if (movement != null) ...[
+                Text(
+                    '${expense.expenseNumber} · '
+                    '${_currencyFormat.format(expense.totalAmount)}',
+                    style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                ExpenseBankRemoval(movement, style: theme.textTheme.bodyMedium),
+              ] else
+                Text(
+                  'Se eliminará ${expense.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
+                  style: theme.textTheme.bodyMedium,
+                ),
               if (links.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -312,13 +329,15 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
                     style: theme.textTheme.bodySmall,
                   ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                'Esta acción no se puede deshacer.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+              if (movement == null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Esta acción no se puede deshacer.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           actions: [
@@ -326,10 +345,11 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancelar'),
             ),
-            FilledButton.tonal(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: FilledButton.styleFrom(
-                foregroundColor: Colors.red.shade700,
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
               ),
               child: const Text('Eliminar'),
             ),
@@ -352,9 +372,13 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            links.isEmpty
-                ? 'Gasto ${expense.expenseNumber} eliminado junto con su información contable relacionada.'
-                : 'Gasto ${expense.expenseNumber} eliminado y desvinculado de la factura de compra.',
+            [
+              links.isEmpty
+                  ? 'Gasto ${expense.expenseNumber} eliminado junto con su información contable relacionada.'
+                  : 'Gasto ${expense.expenseNumber} eliminado y desvinculado de la factura de compra.',
+              if (movement != null)
+                'Su movimiento del banco quedó por aclarar.',
+            ].join(' '),
           ),
           backgroundColor: Colors.green.shade600,
           behavior: SnackBarBehavior.floating,

@@ -248,6 +248,61 @@ void main() {
         findsOneWidget);
   });
 
+  group('a quien lleva el negocio', () {
+    Map<String, Object?> his(String key, int score) => {
+          ...service.items.firstWhere((item) => item['key'] == key),
+          'group': 'first',
+          'audience': 'owner',
+          'weight': {'score': score, 'why': <Object?>[]},
+        };
+
+    testWidgets('a la vista lo suyo, y el taller entero en su línea',
+        (tester) async {
+      service
+        ..isOwner = true
+        ..items = [
+          for (final item in service.items)
+            if (item['key'] != 'price:review' && item['key'] != 'ask:a1') item,
+          his('price:review', 12),
+          his('ask:a1', 8),
+        ];
+      await bar.pump(tester, size: AgentTodayBar.phone);
+      expect(find.byKey(const ValueKey('agent-today-lead-price:review')),
+          findsOneWidget);
+      expect(row('ask:a1'), findsOneWidget);
+      // Ni lo que más pesa del taller se le mete entre lo suyo.
+      expect(row('job:q2:job_quote'), findsNothing);
+      expect(find.byKey(const ValueKey('agent-today-lead-job:q1:job_quote')),
+          findsNothing);
+      expect(
+          says('16 del taller · 1 viene hoy · 6 en el taller'), findsOneWidget);
+      // El número del botón cuenta lo suyo; con la lista de siempre, como siempre.
+      expect(bar.today.urgentCount, 2);
+      NewScreens.showsNew = false;
+      addTearDown(() => NewScreens.showsNew = true);
+      expect(bar.today.urgentCount, bar.today.today!.urgent);
+      expect(bar.today.urgentCount, greaterThan(2));
+      NewScreens.showsNew = true;
+
+      await tester.scrollUntilVisible(rest, 200,
+          scrollable: find.byType(Scrollable).last);
+      await bar.tap(tester, rest);
+      expect(row('job:q1:job_quote'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sin nada suyo lo dice, y el taller sigue a un toque',
+        (tester) async {
+      service.isOwner = true;
+      await bar.pump(tester, size: AgentTodayBar.phone);
+      expect(find.text('Lo tuyo, al día'), findsOneWidget);
+      expect(find.text('Nada pendiente'), findsNothing);
+      expect(find.textContaining('18 del taller', findRichText: true),
+          findsOneWidget);
+      expect(bar.today.urgentCount, 0);
+    });
+  });
+
   testWidgets('sin el orden por peso, van las primeras de siempre',
       (tester) async {
     service.byWeight = false;

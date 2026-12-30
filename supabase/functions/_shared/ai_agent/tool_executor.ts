@@ -91,6 +91,8 @@ const availableFundsAmountFields = [
   "bank",
   "cardsToArrive",
   "takenToBankNotArrived",
+  "notOnStatementTotal",
+  "available",
   "weeklyWages",
   "monthIncome",
   "monthIncomeExpected",
@@ -588,7 +590,8 @@ const toolContracts = {
   },
   check_available_funds: {
     // v2 (2026-12-29): una compra se juzga con el presupuesto del mes, no con el saldo.
-    rpc: "assistant_available_funds_v2",
+    // v3 (2026-12-29): lo que la cartola todavía no puede traer va descontado, como en la app.
+    rpc: "assistant_available_funds_v3",
     parameters: (args: JsonObject) => ({ p_spend: args.spend }),
     fields: [
       ...availableFundsAmountFields,
@@ -599,6 +602,7 @@ const toolContracts = {
       "purchasesByMonth",
       "season",
       "coming",
+      "notOnStatement",
       "notSeenPaid",
       "spend",
       "spendState",
@@ -3448,7 +3452,13 @@ const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>
   search_shop_manual: { body: 8 },
   read_chats: { messages: 30 },
   analyze_sales_period: { chartPoints: 60 },
-  check_available_funds: { season: 4, coming: 40, notSeenPaid: 40, purchasesByMonth: 13 },
+  check_available_funds: {
+    season: 4,
+    coming: 40,
+    notOnStatement: 40,
+    notSeenPaid: 40,
+    purchasesByMonth: 13,
+  },
 };
 
 function validateEnvelope(
@@ -4480,6 +4490,7 @@ function validateAvailableFunds(result: AgentToolResultEnvelope, args: JsonObjec
     result.resultCount !== 1 || result.hasMore ||
     !availableFundsAmountFields.every((field) => finiteNumber(item[field])) ||
     amount("cash") + amount("bank") + amount("cardsToArrive") !== item.total ||
+    amount("total") - amount("notOnStatementTotal") !== item.available ||
     !day("cashCountedOn") || !day("bankStatementThrough") ||
     !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(String(item.month)) ||
     !(planned || budget.every((value) => value === null)) || item.spend !== args.spend ||

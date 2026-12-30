@@ -189,6 +189,13 @@ class CurrentUserProfile {
       role == 'manager' ||
       permissions['manage_users'] == true;
 
+  /// Marcar la entrada y la salida: quien trabaja en el taller y quien maneja
+  /// personal (`staff_clock_v1`, 20261231086000).
+  bool get canUseClock =>
+      canManageUsers ||
+      employeeLinkState == EmployeeLinkState.linked &&
+          employee?.status == 'active';
+
   bool get canAccessAccounting =>
       role == 'owner' ||
       role == 'admin' ||

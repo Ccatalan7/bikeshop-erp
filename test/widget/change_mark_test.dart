@@ -402,4 +402,83 @@ void main() {
     expect(find.text('Recibida'), findsOneWidget);
     expect(find.text('Anteriores'), findsNothing);
   });
+
+  testWidgets('quién estaba en el taller se dice una vez por día',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final vera = personActor('Vera Ejemplo', there: ['Beto']);
+    service = FakeChangeHistoryService(changes: {
+      'job-1': changesFrom([
+        changeMap('payment', ago(minutes: 5), what: 'paid', actor: vera),
+        changeMap('notice', ago(minutes: 8),
+            what: 'ready',
+            note: 'whatsapp',
+            actor: {'kind': 'system', 'source': 'rule'}),
+        changeMap('priority', ago(minutes: 10), after: 'ALTA', actor: vera),
+        changeMap('notes', ago(minutes: 20),
+            after: 'Avisar antes',
+            actor: personActor('Vera Ejemplo', there: ['Beto', 'Rosa'])),
+        changeMap('work', ago(minutes: 30), after: 'Cadena', actor: vera),
+        changeMap('created', ago(days: 1), actor: vera),
+      ]),
+    });
+    await show(
+      tester,
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: ChangeHistoryButton(
+          kind: ChangeKind.job,
+          recordId: 'job-1',
+          service: service,
+          clock: () => now,
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Historia'));
+    await tester.pumpAndSettle();
+    // Arriba de hoy, cuando cambia, cuando vuelve a cambiar, y ayer.
+    expect(find.text('Cuenta de Vera · en el taller estaba Beto'),
+        findsNWidgets(3));
+    expect(find.text('Cuenta de Vera · en el taller estaban Beto y Rosa'),
+        findsOneWidget);
+    // En voz alta cada fila se entiende sola.
+    expect(
+      find.bySemanticsLabel(RegExp(
+          'Cuenta de Vera, Prioridad: Alta, .*en el taller estaba Beto')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('por dónde avisó el proveedor, una vez mientras no cambie',
+      (tester) async {
+    Map<String, dynamic> supplier(String source) =>
+        {'kind': 'supplier', 'source': source};
+    service = FakeChangeHistoryService(changes: {
+      'job-1': changesFrom([
+        changeMap('shipment', ago(days: 1),
+            what: 'delivered', actor: supplier('mail')),
+        changeMap('shipment', ago(days: 2),
+            what: 'shipped', actor: supplier('mail')),
+        changeMap('ordered', ago(days: 4),
+            what: 'ordered', actor: supplier('portal')),
+      ]),
+    });
+    await show(
+      tester,
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: ChangeHistoryButton(
+          kind: ChangeKind.order,
+          recordId: 'job-1',
+          service: service,
+          clock: () => now,
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Historia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avisó por correo'), findsOneWidget);
+    expect(find.text('Según su portal'), findsOneWidget);
+  });
 }

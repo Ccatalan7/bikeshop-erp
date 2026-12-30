@@ -56,7 +56,9 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
 - **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
   `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario. Si
   el chat va más adelante, la fila trae `said` (qué paso, quién lo dijo, cuándo y
-  con qué palabras) y manda ese paso (`20261217040000`).
+  con qué palabras) y manda ese paso (`20261217040000`). Si el cliente escribió
+  después de esa lectura, viene en `said.after` y la fila pregunta («¿está lista?»)
+  en vez de afirmar (`20261231127000`).
 - **Ningún trabajo con alguien que viene hoy queda afuera**, esté en la etapa que
   esté, y lo que Claude leyó aparte de su trabajo va en su propia fila. Hasta el
   2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna
@@ -133,8 +135,10 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   conteste. El IVA y lo que alguien anotó se pagan juntos y más tarde: se miran doce días y se
   preguntan tres por cada cartola que llega. Una semana de sueldos que nadie guardó se sigue
   preguntando, porque la cartola no tiene con qué calzarla. Lo que se va a esperar queda como
-  `moved`, no como hecho. Interruptor: `company_settings.agent_today_statement_mode`. Prueba:
-  `supabase/tests/what_the_statement_will_answer_waits.sql`.
+  `moved`, no como hecho. «Disponible» resta esa misma plata mientras espera
+  (`cash-ahead-contract.md`, «Lo que falta que aparezca»); los plazos son de las dos y están en
+  `bill_statement_covers_internal`. Interruptor: `company_settings.agent_today_statement_mode`.
+  Prueba: `supabase/tests/what_the_statement_will_answer_waits.sql`.
 - **El mes que cerró** (`agent_today_month_internal`, `20261218013000`) también es
   para quien manda: cuánto quedó y cuánto el anterior, hasta veinte días. Abrirlo lo
   saca de la lista (`docs/architecture/month-review-contract.md`).
@@ -164,6 +168,14 @@ pondera las cosas». El orden por tipo casi no le ganaba al azar.
   marca vale igual hasta el último mensaje. Con el último mandando, la fila de una de cada ocho
   preguntas mostraba otra cosa, y las de verdad estaban entre las cinco el 72 % del tiempo en
   vez del 81 %. Un examen anterior no lo vio porque leía el primer mensaje del tramo.
+- **Que Claude lea el chat no le quita la espera** (`20261231024000`). Una fila con una lectura
+  (`said`) pesaba 38 fijos: el 2026-12-29 una pregunta bajó del segundo lugar al sexto a los doce
+  minutos, porque Claude leyó el chat y propuso otra cosa del mismo trabajo. Ahora pesa por lo
+  que es, y la lectura vale sólo si pesa más. La fila que es la lectura misma («ya está lista» en
+  el chat y falta en la tabla) sigue pesando por ella.
+- **Un «ok dale» a un precio que escribió el taller** no sale hasta que Claude lo lee, unos trece
+  minutos después. Pasó cuatro veces en 60 días y en tres el taller contestó al minuto: no se
+  agregó otra regla (2026-12-29).
 - **«¿Están abiertos hoy?» de ayer ya no sirve contestarla** (`agent_today_asks_past_internal`),
   y sólo ésa: vence con el día por el que pregunta («¿abren el sábado?», el domingo). Las
   palabras «hoy» y «a qué hora» solas no la vencen: así se hundía «¿a qué hora voy por la bici?».

@@ -1156,7 +1156,7 @@ class VinabikeApp extends StatelessWidget {
                         ConnectionStatusPrompt(),
                         AndroidUpdatePrompt(),
                         WebUpdatePrompt(),
-                        WebNoticesPrompt(),
+                        _TeamNoticesPrompt(),
                       ],
                     );
                   },
@@ -1168,6 +1168,23 @@ class VinabikeApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El pedido de avisos, con quién le escribió a esta persona sin que le sonara.
+class _TeamNoticesPrompt extends StatelessWidget {
+  const _TeamNoticesPrompt();
+
+  @override
+  Widget build(BuildContext context) =>
+      Selector<ChatProvider, TeamMessageWaiting?>(
+        selector: (_, chats) => chats.teamMessageWaiting,
+        builder: (context, waiting, _) => WebNoticesPrompt(
+          waiting: waiting,
+          open: (route) => unawaited(
+            context.read<WorkspaceManager>().pushActiveWorkspace<void>(route),
+          ),
+        ),
+      );
 }
 
 /// Conecta la bandeja «Sin guardar» con la sesión: lo que quedó en el equipo
@@ -1327,6 +1344,8 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     if (state == AppLifecycleState.resumed) {
       _isWorkspaceForeground = true;
       unawaited(_workshopOutbox.resumeNow());
+      // Pudo cambiar los avisos en los ajustes del teléfono.
+      unawaited(WebNotices.instance.cameBack());
       context.read<ChatProvider>().setApplicationForeground(true);
       context
           .read<FinancialProjectionRefreshCoordinator>()

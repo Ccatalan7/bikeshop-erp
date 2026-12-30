@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../shared/services/notification_service.dart';
 import '../../../../shared/services/web_notices/web_notices.dart';
+import '../../../../shared/utils/notification_deep_link.dart';
 
 class NotificationSettingsPage extends StatefulWidget {
   const NotificationSettingsPage({super.key});
@@ -213,22 +217,48 @@ class _ClosedPageNotices extends StatelessWidget {
         if (state == WebNoticesState.unavailable) {
           return const SizedBox.shrink();
         }
-        return SwitchListTile(
-          secondary: Icon(
-            Icons.notifications_active_outlined,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          title: const Text('Avisos con el ERP cerrado'),
-          subtitle: Text(switch (state) {
-            WebNoticesState.blocked => 'Bloqueados en los ajustes del aparato',
-            _ when notices.failed => 'No se activaron',
-            WebNoticesState.on => 'Activos en este navegador',
-            _ => 'Apagados en este navegador',
-          }),
-          value: state == WebNoticesState.on,
-          onChanged: notices.busy || state == WebNoticesState.blocked
-              ? null
-              : (on) => on ? notices.turnOn() : notices.turnOff(),
+        final accent = Theme.of(context).colorScheme.primary;
+        void steps() => unawaited(context.push(noticesHerePath));
+        if (state == WebNoticesState.needsIcon ||
+            state == WebNoticesState.blocked) {
+          return ListTile(
+            leading: Icon(Icons.notifications_off_outlined, color: accent),
+            title: const Text('Avisos con el ERP cerrado'),
+            subtitle: Text(state == WebNoticesState.needsIcon
+                ? 'Falta el ícono en la pantalla de inicio'
+                : 'Bloqueados en los ajustes del aparato'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: steps,
+          );
+        }
+        final on = state == WebNoticesState.on;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              secondary:
+                  Icon(Icons.notifications_active_outlined, color: accent),
+              title: const Text('Avisos con el ERP cerrado'),
+              subtitle: Text(notices.failed
+                  ? 'No se activaron'
+                  : on
+                      ? 'Activos en este navegador'
+                      : 'Apagados en este navegador'),
+              value: on,
+              onChanged: notices.busy
+                  ? null
+                  : (on) => on ? notices.turnOn() : notices.turnOff(),
+            ),
+            if (on)
+              ListTile(
+                leading: Icon(Icons.notification_add_outlined, color: accent),
+                title: const Text('Probar'),
+                subtitle: Text(
+                    notices.proved ? 'Ya sonó aquí' : 'Todavía sin probar'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: steps,
+              ),
+          ],
         );
       },
     );

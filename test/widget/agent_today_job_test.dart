@@ -212,6 +212,70 @@ void main() {
     expect(bar.toolbar.chats, ['conv-q1']);
   });
 
+  // El taller dio por lista la bici y después el cliente aceptó otra cosa: la
+  // fila pregunta y la ficha muestra los dos mensajes.
+  for (final (screen, size) in [
+    ('computador', AgentTodayBar.desktop),
+    ('telefono', AgentTodayBar.phone),
+  ]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          'escribió después de que la dieran por lista: $screen, '
+          '${brightness.name}', (tester) async {
+        final rows = todayJobRows();
+        final row =
+            rows.firstWhere((row) => row['key'] == 'job:w1:job_workshop')
+              ..['key'] = 'ask:a1'
+              ..['group'] = 'first'
+              ..['said'] = {
+                'step': 'finish',
+                'text': 'Está listo el cambio de eje',
+                'by': 'Pedro',
+                'at': todayAt(0, 0, 2),
+                'from_customer': false,
+                'ask_id': 'a1',
+                'after': {
+                  'text': 'Ya, háganle los frenos también',
+                  'at': todayAt(0, 0, 9),
+                  'from_customer': true,
+                },
+              }
+              ..['ask'] = {
+                'id': 'a1',
+                'type': 'estado',
+                'title': 'Marcar terminada la de Marta',
+                'quote': 'Está listo el cambio de eje',
+                'messages': [
+                  {
+                    'text': 'Está listo el cambio de eje',
+                    'by': 'Pedro',
+                    'at': todayAt(0, 0, 2),
+                    'from_customer': false,
+                  },
+                  {
+                    'text': 'Ya, háganle los frenos también',
+                    'at': todayAt(0, 0, 9),
+                    'from_customer': true,
+                  },
+                ],
+              };
+        service.items = [row, ...rows.where((other) => !identical(other, row))];
+        await bar.pump(tester, size: size, brightness: brightness);
+        await captureFrame('escribio-despues-lista-$screen-${brightness.name}');
+        await open(tester, '$start, ¿está lista?');
+        expect(inHeader('Por confirmar'), findsOneWidget);
+        inOrder(tester, [
+          'Está listo el cambio de eje',
+          'Marta · hoy 0:09',
+          'Ya, háganle los frenos también',
+        ]);
+        expect(find.text('Terminar'), findsWidgets);
+        expect(tester.takeException(), isNull);
+        await captureFrame('escribio-despues-ficha-$screen-${brightness.name}');
+      });
+    }
+  }
+
   testWidgets('para quien repara, lo primero es qué hacer', (tester) async {
     await bar.pump(tester);
     await open(tester, finish);

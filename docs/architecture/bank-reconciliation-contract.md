@@ -598,9 +598,11 @@ with opens the next (`20261220140000`).
 **Undoing** (`undo_bank_reconciliation_v1`). An association is released, an entry
 is reversed with the original's date, an expense is voided with its reversals.
 Nothing is deleted. The row returns as a question and only a person may close it
-again, also if the same movement arrives in another file. Paid salaries, splits
-and dismissals are refused by name. What a person changed is never touched. Each
-row says who undid it and when (`20261220150700`).
+again, also if the same movement arrives in another file. A split goes back
+whole: each expense voided and the entry of its other parts reversed
+(`20261231192000`; until then it was refused). Paid salaries and dismissals are
+refused by name. What a person changed is never touched. Each row says who undid
+it and when (`20261220150700`).
 
 **On screen.** Conciliación and «Hoy» read the server's rows and questions
 (`get_bank_autopilot_v1`, `agent_today_v1`) and share one panel to answer them, so
@@ -782,6 +784,44 @@ the advisor what was true a year ago.
 
 A place is nobody: `Vina Del Mar` in a card charge is the branch, not the city
 hall (`BankCounterpartyIdentity._placeWords`).
+
+## An expense the bank paid is corrected (2026-12-29, `20261231192000`)
+
+Conciliation writes an expense with its payment apart, and
+`save_expense_aggregate` refused every expense with a payment of its own: the
+form was filled in and saving answered in English. That day there were 85 of
+them (74 from one movement, 11 parts of a divided one), 49 without their
+supplier's record and none with its document. Another 15, written by hand and
+matched later, could be changed whole: with another amount the books stopped
+saying what the bank says, and nobody would notice. Removing any of the hundred
+left its movement reconciled with nothing.
+
+- **Corrected**: what it was, supplier, category and document. The amount, the
+  method and the day are the movement's, both in an expense the bank created and
+  in one it matched; a changed one is refused with that reason
+  (`expense_money_from_bank`). Turning it into an invoice divides the same total
+  into net and IVA.
+- **The books**: the accrual entry is replaced as in any expense and the previous
+  one archived. The payment's entry stays, except that its counterparty follows
+  the supplier: left behind, the supplier would be owed on one side and paid on
+  the other.
+- **Removed** through `remove_expense_v1`, one write for any expense. One the bank
+  created is voided with its reversals and the movement returns as a question; a
+  part takes the whole movement with it. One that was only matched is deleted and
+  lets its movement go. A salary is corrected in payroll.
+- **A match does not outlive what it matched.** A trigger on `expenses` and
+  `expense_payments` (`bank_row_outlives_its_expense`) refuses a direct delete of
+  what the bank created and releases the movement of anything else, whoever
+  deletes it. Reverting the payment of an old payroll also left it loose.
+- **What somebody corrected is what is proposed next month**: the account, the
+  supplier and the text of the expense as it is today, not as it was born.
+- `expense_bank_v1(expense)` tells the sheet which movement paid it, what else
+  that movement paid and what can be done. Without the accounting permission it
+  answers only for the expenses that person wrote.
+- Who and when: `change_history_v1('expense', id)`.
+
+`expense_from_bank_mode` = `off` in `company_settings` leaves all of this as it
+was; without a row it is on.
 
 ## Adjustments between the bank and the books (2026-12-17)
 

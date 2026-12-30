@@ -359,6 +359,7 @@ void main() {
     expect(state('debe'), 'Por revisar · Con saldo');
     expect(state('otra_bici'), 'Por revisar · Dos bicis en el taller');
     expect(state('cambio_despues'), 'Por revisar · La cambiaron después');
+    expect(state('ya_se_deshizo'), 'Por revisar · Ya se deshizo una vez');
     // Lo dudoso, o un tipo apagado, sólo espera a una persona.
     expect(state('no_es_seguro'), 'Por revisar');
     expect(state('act'), 'Por revisar');

@@ -187,7 +187,9 @@ List<ToolbarTool> resolveVisibleToolbarTools({
   CurrentUserProfile? profile,
 }) {
   return ToolbarTool.values.where((tool) {
-    if (tool == ToolbarTool.kiosk) return canManageHr;
+    if (tool == ToolbarTool.kiosk) {
+      return canManageHr || (profile?.canUseClock ?? false);
+    }
     if (tool == ToolbarTool.performance) {
       return performanceEnabled && performancePinned;
     }

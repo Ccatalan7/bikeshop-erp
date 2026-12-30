@@ -25,6 +25,7 @@ Future<bool> confirmBankUndo(
   final effect = switch (actionKind ?? status.actionKind ?? status.closeKind) {
     'create_expense' =>
       'Se anula el gasto por $money y se revierten sus asientos',
+    'split' => 'Se anula cada parte de los $money y se revierten sus asientos',
     'post_journal' || 'cardDeposit' => 'Se revierte el asiento por $money',
     'operation' ||
     'associate_existing' =>

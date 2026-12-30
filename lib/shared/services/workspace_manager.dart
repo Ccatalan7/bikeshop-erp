@@ -463,6 +463,7 @@ String getRouteTitle(String path) {
     '/settings/keyboard-scanner': 'Escáner USB',
     '/settings/remote-scanner': 'Escáner Remoto',
     '/settings/phones': 'Celulares vinculados',
+    '/settings/avisos': 'Avisos en este teléfono',
     '/settings/backup': 'Respaldos',
     '/settings/factory-reset': 'Reseteo de Fábrica',
 

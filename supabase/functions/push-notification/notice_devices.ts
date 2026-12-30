@@ -95,13 +95,18 @@ export function expiresIn(seconds: number | null, now: Date) {
 
 /**
  * Hace sonar los navegadores y cuenta los que lo recibieron. La base anota la
- * respuesta de cada uno y borra el que ya no existe.
+ * respuesta de cada uno y borra el que ya no existe. En [heard] queda de quién
+ * es cada uno que lo recibió.
  */
 export async function ringBrowsers(
   supabase: Database,
   devices: NoticeDevice[],
   notice: Omit<BrowserNotice, "navigate"> & { route: string },
-  options: { urgency: "high" | "normal"; ttlSeconds?: number | null },
+  options: {
+    urgency: "high" | "normal";
+    ttlSeconds?: number | null;
+    heard?: Set<string>;
+  },
 ): Promise<number> {
   if (devices.length === 0) return 0;
   const { data, error } = await supabase.rpc("web_push_identity_v1");
@@ -136,7 +141,9 @@ export async function ringBrowsers(
         p_status: status,
       });
       if (noteError) console.error("Browser push not noted", noteError);
-      return status >= 200 && status < 300;
+      const accepted = status >= 200 && status < 300;
+      if (accepted) options.heard?.add(device.user_id);
+      return accepted;
     } catch (failure) {
       console.error("Browser push failed", failure);
       return false;

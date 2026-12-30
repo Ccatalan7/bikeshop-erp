@@ -10,10 +10,12 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../models/expense.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_link.dart';
 import '../models/expense_line.dart';
 import '../models/expense_payment.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_ownership.dart';
 import '../../mail/work/mail_record_history.dart';
 
@@ -32,6 +34,9 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
 
   Expense? _expense;
   List<ExpenseLink> _expenseLinks = const [];
+
+  /// El movimiento del banco que lo pagó, si al eliminarlo vuelve como pregunta.
+  ExpenseBankRow? _bank;
   bool _isLoading = true;
   bool _isProcessing = false;
   String? _error;
@@ -58,6 +63,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
         _expenseService.getExpense(widget.expenseId),
         _expenseService.fetchPaymentMethods(),
         _expenseService.fetchLinksForExpense(widget.expenseId),
+        _expenseService.bankRowOf(widget.expenseId),
       ]);
 
       if (mounted) {
@@ -65,6 +71,8 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
           _expense = results[0] as Expense?;
           _paymentMethods = results[1] as Map<String, String>;
           _expenseLinks = results[2] as List<ExpenseLink>;
+          final bank = results[3] as ExpenseBankRow?;
+          _bank = (bank?.canRemove ?? false) ? bank : null;
           _isLoading = false;
         });
       }
@@ -85,6 +93,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
     }
 
     final links = _expenseLinks;
+    final bank = _bank;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -95,10 +104,18 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Se eliminará ${expense.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
-                style: theme.textTheme.bodyMedium,
-              ),
+              if (bank != null) ...[
+                Text(
+                    '${expense.expenseNumber} · '
+                    '${_currencyFormat.format(expense.totalAmount)}',
+                    style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                ExpenseBankRemoval(bank, style: theme.textTheme.bodyMedium),
+              ] else
+                Text(
+                  'Se eliminará ${expense.expenseNumber} y también sus líneas, pagos, adjuntos y asientos contables relacionados.',
+                  style: theme.textTheme.bodyMedium,
+                ),
               if (links.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -123,13 +140,15 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                     style: theme.textTheme.bodySmall,
                   ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                'Esta acción no se puede deshacer.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+              if (bank == null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Esta acción no se puede deshacer.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           actions: [
@@ -137,10 +156,11 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancelar'),
             ),
-            FilledButton.tonal(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: FilledButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
               ),
               child: const Text('Eliminar'),
             ),
@@ -158,9 +178,12 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            links.isEmpty
-                ? 'Gasto ${expense.expenseNumber} eliminado.'
-                : 'Gasto ${expense.expenseNumber} eliminado y desvinculado de la factura de compra.',
+            [
+              links.isEmpty
+                  ? 'Gasto ${expense.expenseNumber} eliminado.'
+                  : 'Gasto ${expense.expenseNumber} eliminado y desvinculado de la factura de compra.',
+              if (bank != null) 'Su movimiento del banco quedó por aclarar.',
+            ].join(' '),
           ),
           backgroundColor: Colors.green.shade600,
           behavior: SnackBarBehavior.floating,
@@ -282,6 +305,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
   Widget _buildProfessionalHeader(
       BuildContext context, Expense expense, bool isMobile) {
     final paymentMethodName = _buildPaymentMethodsSummary(expense);
+    final isVoid = expense.postingStatus == ExpensePostingStatus.voided;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -378,8 +402,8 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                   ],
                 ),
               ),
-              // Action Buttons
-              if (!isMobile) ...[
+              // Action Buttons. Uno anulado ya no se cambia.
+              if (!isMobile && !isVoid) ...[
                 if (expense.postingStatus != ExpensePostingStatus.posted)
                   AppButton(
                     text: 'Contabilizar',
@@ -416,7 +440,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
             ],
           ),
           // Mobile Actions (Row 5)
-          if (isMobile) ...[
+          if (isMobile && !isVoid) ...[
             const SizedBox(height: 16),
             Row(
               children: [

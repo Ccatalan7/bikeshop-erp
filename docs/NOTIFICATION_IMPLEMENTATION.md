@@ -521,21 +521,25 @@ toque) y Safari se colgaba al arrancar. La página ya no usa Firebase para esto:
 
 - **Navegador:** `lib/shared/services/web_notices/` pide el permiso desde el
   toque, registra `web/notices-sw.js` y anota la dirección con
-  `save_web_push_device_v1`. Se ofrece una vez a quien abre el ERP desde la
-  pantalla de inicio («Recibir avisos») y se cambia en Configuración ›
-  Notificaciones.
+  `save_web_push_device_v1`. En un iPhone sólo existen en la página agregada a
+  la pantalla de inicio: `/settings/avisos` muestra cómo, y se ofrece a quien no
+  le suena ningún teléfono (2026-12-29; antes la página no decía nada en Safari).
+  Se cambia en Configuración › Notificaciones.
 - **Servidor:** `push-notification/browser_push.ts` cifra y firma cada aviso
   (Web Push, RFC 8291 y 8292). La firma nace en la función y su mitad privada
   vive en la bóveda; cambiarla obliga a cada navegador a registrarse de nuevo.
 - **A quién y cuándo:** `notice_devices_v1`, para teléfonos y navegadores. Quien
   no lleva la contabilidad recibe avisos sólo con el taller abierto, y un aviso
-  que no alcanzó a llegar vence al cierre.
+  que no alcanzó a llegar vence al cierre. Un mensaje del equipo que no pudo
+  sonar espera a que abra o a que la persona marque su entrada: ver
+  `docs/architecture/mensajes-del-equipo.md`.
 - **Safari retira el permiso** si llegan tres avisos sin mostrar nada, también
   con la app al frente: por eso el service worker siempre muestra algo, y a un
   navegador no se le mandan señales silenciosas (`conversation_read`).
 - **Si alguien dice que no le llegan:** `web_push_devices.told_status` guarda lo
   que contestó el servicio la última vez (201 es aceptado; 404 y 410 borran la
-  dirección). Al activarlos llega «Avisos activados».
+  dirección). Al activarlos llega «Avisos activados»; tocarlo deja `proved_at`,
+  la única prueba de que ahí suena.
 
 ---
 
@@ -581,47 +585,8 @@ window.skipFCM = isSafari || isIOS;
 
 ### High Priority
 
-#### 1. Fix Safari/iOS Web Support
-**Goal**: App loads properly on iPad Safari.
-
-**Recommended Approach**:
-```dart
-// In main.dart, before Firebase.initializeApp()
-import 'dart:js' as js;
-
-bool get shouldSkipFCM => kIsWeb && (js.context['skipFCM'] == true);
-
-if (!shouldSkipFCM) {
-  await Firebase.initializeApp(...);
-}
-```
-
-**Alternative**: Conditional package imports:
-```yaml
-# pubspec.yaml - use firebase_messaging only on mobile
-dependencies:
-  firebase_messaging:
-    platforms:
-      android:
-      ios:
-```
-
----
-
-#### 2. User-Initiated Web Permission Request
-**Goal**: Comply with Chrome's permission policy.
-
-**Implementation**:
-1. Add "Enable Notifications" button in Settings page
-2. Button calls `NotificationService().requestWebNotificationPermission()`
-3. This method already exists but is unused
-
-**UI Location**: Settings → Notifications → "Enable Web Push" toggle
-
----
-
-#### 3. Clean Up Unused Code
-- Remove unused `_initWeb()` method in NotificationService (currently has lint warning)
+Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
+2026-12-29 sin Firebase (Problem 2 y `docs/architecture/mensajes-del-equipo.md`).
 
 ---
 
@@ -683,7 +648,8 @@ dependencies:
 
 1. **Check Browser Permission**: Click tune icon next to URL → Reset permissions
 2. **Check Console**: Look for `[FCM] Service Worker registered`
-3. **Safari**: Web Push is not supported on Safari/iOS
+3. **iPhone**: sólo en la página agregada a la pantalla de inicio, abierta desde
+   su ícono (iOS 16.4 o más). En una pestaña de Safari o Chrome no hay avisos.
 
 ### App Hangs on Load
 

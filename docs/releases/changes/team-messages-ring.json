@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "id": "team-messages-ring",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "Los mensajes del equipo suenan",
+  "summary": "A un mecánico con iPhone no le sonaba ninguno, y lo escrito con el taller cerrado no sonaba nunca.",
+  "items": [
+    "En un iPhone, el ERP muestra cómo agregarlo a la pantalla de inicio y activar los avisos, y se prueba ahí mismo tocando uno.",
+    "En el chat de un compañero se ve si está en el taller y si le suena: ahora, a qué hora, o qué le falta a su teléfono.",
+    "Lo que se escribe con el taller cerrado suena al abrir, o cuando esa persona marca su entrada. Una nota de voz se lee escrita, también en el aviso."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "a7730f3d1bf9654392a9e2559a9cbdb7a61452394a77af360d922f328866a84e"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "3b06915863550791a5073a36f8d6652aea252b0fe0e987fcce9e375c9bbdeb46"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_people.dart",
+      "sha256": "d785bfb8a7ec91c4a2513c40d89f76b62f031a5edd5394293c324b37309e7079"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "cd7973094e93443de3aa9badec32708c20a7b3a8f74276f909a2f7f53658fb52"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_face.dart",
+      "sha256": "52ba1a1194f69662c91411face6b510728ec28dbb0e99ff2b858624cb727ccee"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_ring_line.dart",
+      "sha256": "d923bb811e522d624655ed73d195330d4f971964808fa551479267fc0bfb9c5e"
+    },
+    {
+      "path": "lib/modules/settings/pages/notices_here_page.dart",
+      "sha256": "1dbe53ea55925e3cf76a6a9cda4ca2f3531900fd667e39a74ec3dc64aa5e3eb6"
+    },
+    {
+      "path": "lib/modules/settings/pages/notification_settings_page.dart",
+      "sha256": "9809dca453ad4a8a79d41088714a0c410824ba8ac7271cf7b01d963ae9edaddb"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "2d36b905fd9fd37e2b6bba90b08151d3b06736f8dfc4de135b16a3537e11ea89"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "bad810f9a9681aa3ced0ae2b0971fc381176de793109352e4a26fff3d54b0fa6"
+    },
+    {
+      "path": "lib/shared/screens/login_screen.dart",
+      "sha256": "faecf83198762d7a14cda14f8399eabeeaa4e08f7465a10947115f9b168184a9"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "e10bd07c639dc986c006ed380126adb896824f5d3130158d63f23d6bcf5c4dba"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser.dart",
+      "sha256": "cb9421ac18ea7d72e8b34a16314d6a4a37b013d9242844a514de274724d3d83d"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_stub.dart",
+      "sha256": "b0fe352646424afd4521ff70ef9344e654923d29e1a2d1f8450f7f885e21daf4"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_web.dart",
+      "sha256": "3a798ff9429af11b7a08354f57f5e83572bda5873c2b8c27d577d415534b9492"
+    },
+    {
+      "path": "lib/shared/services/web_notices/web_notices.dart",
+      "sha256": "39359aa850285adf84b0f7b5a85cef18be49d96fd5b1610c702156d7fae10d31"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "92c5c3726bfe8a6a4591e4578a9664ae49ee4229b4a2657f3db81996bdac32c6"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "80ff04966c4e0d4bf4ad6aa09afa65787f54bde59d152470b4ca4e15f171d90b"
+    },
+    {
+      "path": "lib/shared/widgets/web_notices_prompt.dart",
+      "sha256": "c7503f33b129bcfa913c04928b366849afd1b1b0c4666f6f38e9849993b343dc"
+    },
+    {
+      "path": "supabase/functions/push-notification/browser_push.ts",
+      "sha256": "29f58b0a5dc3bd1f150aeffe7af38758cbefe089b62b71192219aaf38d85a52c"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "b312f039e09958e47c58fc04d85e24fc6d7156c87729c2da456930f12263ea4c"
+    },
+    {
+      "path": "supabase/functions/push-notification/notice_devices.ts",
+      "sha256": "8241399427b868d5a65dbbae010176800415a96cef467f6bd35235ddecc91c92"
+    },
+    {
+      "path": "supabase/functions/push-notification/recipient_policy.ts",
+      "sha256": "1d1682b27b416b425829593ecffc56984129e90397ab95f2b229c4ebd771e96e"
+    },
+    {
+      "path": "supabase/functions/push-notification/team_message_push.ts",
+      "sha256": "297f9e447866938e2aa79c2e1615d4f6ef4bf0e72ece6a2b068e0b5976fd802e"
+    },
+    {
+      "path": "supabase/migrations/20261231043000_who_hears_a_message.sql",
+      "sha256": "9c8113168c4f0264b154fc35d30551a1d2c27dd942afa1f66ec8efe16189764f"
+    },
+    {
+      "path": "supabase/migrations/20261231044000_a_message_waits_until_it_can_ring.sql",
+      "sha256": "ff1c94ab734926304da84059a12936e36f40b5345ad4b64db6b9521bbaf2f13e"
+    },
+    {
+      "path": "supabase/migrations/20261231045000_a_team_voice_note_is_read.sql",
+      "sha256": "153bb122eb03b8c10201710ba1e49cdf87f52f5a06c9352c3b479e823fc05392"
+    },
+    {
+      "path": "web/index.html",
+      "sha256": "68b0756d5aa69ef52d732fd1f13d048ba348d9c0218965f8688a02d404ac4249"
+    }
+  ]
+}

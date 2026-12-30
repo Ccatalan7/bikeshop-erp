@@ -87,12 +87,15 @@ import '../models/conversation_context_hint.dart';
 import '../services/conversation_job_events.dart';
 import '../services/conversation_jobs_controller.dart';
 import '../services/conversation_jobs_service.dart';
+import '../services/team_people.dart';
 import 'conversation_job_actions.dart';
 import 'conversation_job_event_line.dart';
 import 'conversation_job_strip.dart';
 import 'supplier_advances_strip.dart';
 import 'supplier_dues_strip.dart';
 import 'supplier_quote_strip.dart';
+import 'team_face.dart';
+import 'team_ring_line.dart';
 import '../../../shared/utils/supplier_whatsapp_phone.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
@@ -5144,6 +5147,9 @@ class _ChatWindowState extends State<ChatWindow> {
           if (_selectedMessages.isNotEmpty) _buildMessageSelectionToolbar(),
           if (_conversationJobs?.focus != null)
             _buildConversationJobStrip(_conversationJobs!),
+          if (TeamPeople.shared.mateOf(widget.conversation)
+              case final teammate?)
+            TeamSilentStrip(userId: teammate, compact: widget.compact),
           if (_duesSupplierId case final supplierId?) ...[
             SupplierQuoteStrip(
               supplierId: supplierId,
@@ -5497,6 +5503,7 @@ class _ChatWindowState extends State<ChatWindow> {
     final hasJobContext = conversation.effectiveContextType == 'job' &&
         conversation.effectiveContextId != null;
     final conversationJob = _conversationJobs?.focus;
+    final teammate = TeamPeople.shared.mateOf(conversation);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -5521,9 +5528,13 @@ class _ChatWindowState extends State<ChatWindow> {
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Row(
                     children: [
-                      _ConversationHeaderAvatar(
-                        conversation: conversation,
-                        compact: widget.compact,
+                      TeamFaceOr(
+                        userId: teammate,
+                        size: widget.compact ? 34 : 40,
+                        otherwise: _ConversationHeaderAvatar(
+                          conversation: conversation,
+                          compact: widget.compact,
+                        ),
                       ),
                       SizedBox(width: widget.compact ? 9 : 12),
                       Expanded(
@@ -5541,7 +5552,15 @@ class _ChatWindowState extends State<ChatWindow> {
                             ),
                             const SizedBox(height: 2),
                             // Con la franja, el trabajo ya está debajo.
-                            if (conversationJob != null)
+                            if (teammate != null &&
+                                (conversationJob != null || !hasContext))
+                              TeamRingLine(
+                                userId: teammate,
+                                fallback: subtitle,
+                                lastMessageAt: conversation.lastMessageAt,
+                                compact: widget.compact,
+                              )
+                            else if (conversationJob != null)
                               Text(
                                 subtitle,
                                 maxLines: 1,

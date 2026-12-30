@@ -93,6 +93,15 @@ import {
   TODAY_HANDOFF_NOTICE_TYPE,
 } from "./today_handoff_push.ts";
 import {
+  buildTeamMessagesPush,
+  isVoiceNote,
+  TEAM_MESSAGE_LENGTH,
+  teamMessageDevices,
+  type TeamMessagesRecord,
+  tellWhoHeard,
+  voiceNoteWords,
+} from "./team_message_push.ts";
+import {
   buildFinanceWidgetMessage,
   FINANCE_WIDGET_SEEN_DAYS,
   financeWidgetTokens,
@@ -248,6 +257,14 @@ interface WebPushConfirmPayload {
   schema: "public";
 }
 
+/** Team messages that could not ring when written (20261231044000). */
+interface TeamMessagesPayload {
+  type: "TEAM_MESSAGES";
+  table: "messages";
+  record: TeamMessagesRecord;
+  schema: "public";
+}
+
 interface TenantMemberRow {
   user_id?: string | null;
   auth_user_id?: string | null;
@@ -360,7 +377,8 @@ Deno.serve(async (req) => {
     | PhoneHandoffPayload
     | FinanceWidgetPayload
     | WebPushIdentityPayload
-    | WebPushConfirmPayload;
+    | WebPushConfirmPayload
+    | TeamMessagesPayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -420,6 +438,9 @@ Deno.serve(async (req) => {
     payload.table === "web_push_devices"
   ) {
     return await handleWebPushConfirm(payload);
+  }
+  if (payload.type === "TEAM_MESSAGES" && payload.table === "messages") {
+    return await handleTeamMessages(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -536,9 +557,10 @@ Deno.serve(async (req) => {
     });
   }
 
+  const betweenTeammates = conversation.type === "internal";
   let devices: NoticeDevice[];
   try {
-    devices = await noticeDevices(
+    devices = await (betweenTeammates ? teamMessageDevices : noticeDevices)(
       supabase,
       conversation.tenant_id,
       recipientIds,
@@ -550,7 +572,11 @@ Deno.serve(async (req) => {
       500,
     );
   }
+  const heard = new Set<string>();
   if (devices.length === 0) {
+    if (betweenTeammates) {
+      await tellWhoHeard(supabase, [record.id], recipientIds, heard);
+    }
     return jsonResponse({
       message: "No device to ring now",
       message_id: record.id,
@@ -572,7 +598,15 @@ Deno.serve(async (req) => {
     activeStaffUserIds: new Set(activeStaffUserIds),
     customerNamesByUserId,
   });
-  const body = messagePushBody(record);
+  const words = betweenTeammates && isVoiceNote(record)
+    ? await voiceNoteWords(supabase, record.id)
+    : null;
+  const body = betweenTeammates
+    ? messagePushBody(
+      words ? { ...record, type: "text", content: `🎤 ${words}` } : record,
+      TEAM_MESSAGE_LENGTH,
+    )
+    : messagePushBody(record);
   const data = buildMessagingPushData(
     record,
     senderName,
@@ -580,7 +614,7 @@ Deno.serve(async (req) => {
     conversation.counterparty_type ?? null,
   );
 
-  return await ringDevices(supabase, devices, {
+  const answer = await ringDevices(supabase, devices, {
     subject: "Message",
     ids: { message_id: record.id, conversation_id: record.conversation_id },
     recipients: recipientIds.length,
@@ -588,32 +622,89 @@ Deno.serve(async (req) => {
     body,
     route: `/chat?conversation=${record.conversation_id}`,
     tag: record.conversation_id,
-    app: (expires) => ({
-      data,
-      android: {
-        priority: "high",
-        ...expires.android,
-        notification: {
-          title: senderName,
-          body,
-          channel_id: "chat_messages",
-          tag: record.conversation_id,
-        },
-      },
-      apns: {
-        headers: expires.apns,
-        payload: {
-          aps: {
-            contentAvailable: true,
-            mutableContent: true,
-            alert: { title: senderName, body },
-            threadId: record.conversation_id,
-          },
-        },
-      },
-    }),
+    heard,
+    app: (expires) =>
+      chatAlert(record.conversation_id, senderName, body, data, expires),
   });
+  if (betweenTeammates) {
+    await tellWhoHeard(supabase, [record.id], recipientIds, heard);
+  }
+  return answer;
 });
+
+/** How the app shows a message: one alert per chat, in the chat channel. */
+function chatAlert(
+  conversationId: string,
+  title: string,
+  body: string,
+  data: Record<string, string>,
+  expires: ReturnType<typeof expiresIn>,
+) {
+  return {
+    data,
+    android: {
+      priority: "high",
+      ...expires.android,
+      notification: {
+        title,
+        body,
+        channel_id: "chat_messages",
+        tag: conversationId,
+      },
+    },
+    apns: {
+      headers: expires.apns,
+      payload: {
+        aps: {
+          contentAvailable: true,
+          mutableContent: true,
+          alert: { title, body },
+          threadId: conversationId,
+        },
+      },
+    },
+  };
+}
+
+/** What waited rings once, together (20261231044000). */
+async function handleTeamMessages(payload: TeamMessagesPayload) {
+  const push = buildTeamMessagesPush(payload.record);
+  if (!push) {
+    return jsonResponse({ error: "Complete team messages are required" }, 400);
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  let devices: NoticeDevice[];
+  try {
+    devices = await teamMessageDevices(supabase, push.tenantId, [push.userId]);
+  } catch (error) {
+    console.error("Team message device lookup failed", error);
+    return jsonResponse({ error: "Could not resolve devices" }, 500);
+  }
+  if (devices.length === 0) {
+    return jsonResponse({ message: "No device to ring now" });
+  }
+  const heard = new Set<string>();
+  const answer = await ringDevices(supabase, devices, {
+    subject: "Team messages",
+    ids: { conversation_id: push.tag },
+    title: push.title,
+    body: push.body,
+    route: push.route,
+    tag: push.tag,
+    heard,
+    app: (expires) =>
+      chatAlert(push.tag, push.title, push.body, push.data, expires),
+  });
+  await tellWhoHeard(supabase, push.messageIds, [push.userId], heard);
+  return answer;
+}
 
 /**
  * Rings [devices], the phones with the app through Firebase and the browsers
@@ -633,6 +724,8 @@ async function ringDevices(
     tag: string;
     urgency?: "high" | "normal";
     ttlSeconds?: number;
+    /** Gets the owner of every device that took it. */
+    heard?: Set<string>;
     /** The Firebase message, without its token. */
     app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
   },
@@ -649,7 +742,11 @@ async function ringDevices(
         route: notice.route,
         tag: notice.tag,
       },
-      { urgency: notice.urgency ?? "high", ttlSeconds: notice.ttlSeconds },
+      {
+        urgency: notice.urgency ?? "high",
+        ttlSeconds: notice.ttlSeconds,
+        heard: notice.heard,
+      },
     ),
   ]);
   if (onPhones == null && onBrowsers === 0) {
@@ -681,6 +778,7 @@ async function ringPhones(
     subject: string;
     ids: Record<string, string>;
     ttlSeconds?: number;
+    heard?: Set<string>;
     app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
   },
 ): Promise<number | null> {
@@ -710,6 +808,8 @@ async function ringPhones(
           fcm_token: phone.address,
           user_id: phone.user_id,
         });
+      } else {
+        notice.heard?.add(phone.user_id);
       }
       return response.ok;
     } catch (error) {
@@ -720,7 +820,10 @@ async function ringPhones(
   return rang.filter(Boolean).length;
 }
 
-/** The one notice that says the rest will arrive, and when. */
+/**
+ * The one notice that says the rest will arrive, and when. Opening it is the
+ * proof that this browser rings: `/settings/avisos` notes it (20261231043000).
+ */
 async function handleWebPushConfirm(payload: WebPushConfirmPayload) {
   const { user_id, address, p256dh, auth, origin, at_all_hours } =
     payload.record ?? {};
@@ -751,8 +854,10 @@ async function handleWebPushConfirm(payload: WebPushConfirmPayload) {
     }],
     {
       title: "Avisos activados",
-      body: at_all_hours ? "A toda hora" : "Con el taller abierto",
-      route: "/",
+      body: `Tocar para terminar · suenan ${
+        at_all_hours ? "a toda hora" : "con el taller abierto"
+      }`,
+      route: "/settings/avisos?llego=1",
       tag: "avisos-activados",
     },
     { urgency: "high", ttlSeconds: 120 },

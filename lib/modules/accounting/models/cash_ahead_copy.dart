@@ -94,11 +94,38 @@ List<String> aheadBillFacts(
     _billWhen(bill, today: today),
     if (bill.kind == CashBillKind.purchase) 'compra por pagar',
     if (bill.kind == CashBillKind.order) 'por transferir',
+    if (_billMissing(bill) case final missing?) missing,
     if (bill.estimated) 'estimado',
     if (planned != null && repeat != BillRepeat.once)
       repeat.label.toLowerCase(),
   ];
 }
+
+/// El banco ya dijo que no está: `no está en la cartola al 30 dic`.
+String? _billMissing(CashBill bill) => switch (bill.missing) {
+      final day? => 'no está en la cartola al ${aheadShortDay(day)}',
+      null => null,
+    };
+
+/// Lo que se descuenta de lo que hay: `Falta que aparezcan 3 pagos`.
+String aheadWaitingTitle(CashWaiting waiting) => switch (waiting.rows.length) {
+      1 => 'Falta que aparezca 1 pago',
+      final several => 'Falta que aparezcan $several pagos',
+    };
+
+/// Cuáles son: `Contador · IVA de noviembre · Sueldos`.
+List<String> aheadWaitingFacts(CashWaiting waiting) =>
+    [for (final bill in waiting.rows) bill.title];
+
+/// Uno de ellos: cuándo venció, o qué día dijo alguien que salió del banco.
+List<String> aheadWaitingBillFacts(CashBill bill, {required DateTime today}) =>
+    [
+      if (bill.paidOn case final day?)
+        'Pagado el ${aheadDay(day, today: today)}'
+      else
+        _billWhen(bill, today: today),
+      if (bill.estimated) 'estimado',
+    ];
 
 /// Una compra vencida se debe desde antes: la fecha no se disfraza de hoy.
 String _billWhen(CashBill bill, {required DateTime today}) {
@@ -125,11 +152,17 @@ List<String> aheadWagesFacts(List<CashBill> wages, {required DateTime today}) {
     ];
   }
   return [
-    _billWhen(next, today: today),
-    next.estimated ? 'según las horas marcadas' : 'nómina guardada',
-    if (later != null) 'después $every',
+    ...aheadWeekFacts(next, today: today),
+    if (later != null) 'después $every'
   ];
 }
+
+/// Una semana de sueldos que se sabe cuánto es.
+List<String> aheadWeekFacts(CashBill week, {required DateTime today}) => [
+      _billWhen(week, today: today),
+      week.estimated ? 'según las horas marcadas' : 'nómina guardada',
+      if (_billMissing(week) case final missing?) missing,
+    ];
 
 /// `dic`.
 String aheadShortMonth(DateTime month) =>

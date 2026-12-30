@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'purchase_visual_language.dart';
@@ -53,20 +52,24 @@ class SupplierAvatar extends StatelessWidget {
     final radius = BorderRadius.circular(PurchaseMetrics.mediaRadius);
     final letters = Text(
       lettersFor(name),
-      style: GoogleFonts.ibmPlexMono(
-        fontSize: size >= PurchaseMetrics.mediaInspector ? 15 : 13,
-        fontWeight: FontWeight.w700,
-        color: foreground,
-      ),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: size >= PurchaseMetrics.mediaInspector ? 15 : 13,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .2,
+            color: foreground,
+          ),
     );
     final hasImage = url != null && url.isNotEmpty;
+    // Las letras traen su fondo; un logo va sobre blanco, también de noche. Con el
+    // fondo de las letras debajo, cada logo salía con un marco celeste.
+    final monogram =
+        ColoredBox(color: background, child: Center(child: letters));
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
-        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: background,
+          color: hasImage ? Colors.white : background,
           borderRadius: radius,
           border: Border.all(color: tokens.border),
         ),
@@ -74,23 +77,12 @@ class SupplierAvatar extends StatelessWidget {
         // Una marca se contiene; una cara se recorta. Un logotipo suele ser
         // mucho más ancho que alto —el de TeknoBike mide 415×77— y `cover`
         // sobre un cuadrado deja tres letras del medio.
-        // El aire existe para que la marca no toque la esquina redondeada, y en
-        // un avatar chico cada píxel cuenta: un logotipo apaisado ya llega
-        // reducido por su propia proporción.
-        padding: !hasImage || person
-            ? EdgeInsets.zero
-            : EdgeInsets.all(
-                size >= PurchaseMetrics.mediaInspector ? size * 0.10 : 2),
         child: !hasImage
-            ? letters
+            ? monogram
             : Image.network(
                 url,
                 fit: person ? BoxFit.cover : BoxFit.contain,
-                // Contenida, la imagen la mide el hueco que deja el padding:
-                // fijarle el lado completo la desborda.
-                width: person ? size : null,
-                height: person ? size : null,
-                errorBuilder: (_, __, ___) => letters,
+                errorBuilder: (_, __, ___) => monogram,
               ),
       ),
     );

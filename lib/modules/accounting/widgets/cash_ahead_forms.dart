@@ -23,11 +23,15 @@ class BillSettleForm extends StatefulWidget {
     required this.touch,
     required this.onSave,
     required this.onClose,
+    this.unseenUntil,
     this.onEdit,
   });
 
   final CashBill bill;
   final DateTime today;
+
+  /// Hasta qué día llega la cartola que no lo trae: salió después.
+  final DateTime? unseenUntil;
 
   /// El efectivo que salió de la caja para el banco, si hay.
   final int outside;
@@ -45,9 +49,18 @@ class BillSettleForm extends StatefulWidget {
 
 class _BillSettleFormState extends State<BillSettleForm> {
   late int? _amount = widget.bill.amount;
-  late DateTime _on =
-      widget.bill.on.isAfter(widget.today) ? widget.today : widget.bill.on;
+  late DateTime _on = _proposed();
   BillSource? _source;
+
+  /// El día en que vencía o, si la cartola llega hasta ahí y no lo trae, el
+  /// primero que esa cartola no cubre. Nunca uno que no ha llegado.
+  DateTime _proposed() {
+    var day = widget.bill.on;
+    if (widget.unseenUntil case final last? when !day.isAfter(last)) {
+      day = last.add(const Duration(days: 1));
+    }
+    return day.isAfter(widget.today) ? widget.today : day;
+  }
 
   bool get _ready =>
       _source == BillSource.none || (_source != null && (_amount ?? 0) > 0);

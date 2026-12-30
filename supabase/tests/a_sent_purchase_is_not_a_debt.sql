@@ -9,7 +9,7 @@ select is((select string_agg(s || ' ' || public.purchase_invoice_is_posted_inter
   'cancelled false, confirmed true, draft false, paid true, received true, sent false',
   'en el libro está lo que asienta el disparador de compras');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace
-    and proname in ('bills_ahead_internal', 'business_cut_internal', 'assistant_search_purchase_invoices_v1')
+    and proname in ('bills_ahead_all_internal', 'business_cut_internal', 'assistant_search_purchase_invoices_v1')
     and prosrc ~ 'purchase_invoice_is_posted_internal'), 3,
   'lo por pagar, lo comprado y el asistente usan esa lista');
 

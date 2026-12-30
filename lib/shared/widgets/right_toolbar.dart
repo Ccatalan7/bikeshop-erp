@@ -488,7 +488,8 @@ class _RightToolbarState extends State<RightToolbar>
         profileService.profile?.canManageUsers == true;
     final requestedTool = toolbarService.activeTool;
     final activeTool = requestedTool == null ||
-            requestedTool == ToolbarTool.kiosk && !canManageHr ||
+            requestedTool == ToolbarTool.kiosk &&
+                profileService?.profile?.canUseClock != true ||
             !toolbarToolReaches(requestedTool, profileService?.profile)
         ? null
         : requestedTool;

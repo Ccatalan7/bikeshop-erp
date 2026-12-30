@@ -554,7 +554,7 @@ Future<void> _present(BuildContext anchor, WidgetBuilder builder) {
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
       return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340, maxHeight: 520),
+        constraints: const BoxConstraints(maxWidth: 380, maxHeight: 520),
         child: Material(
           color: scheme.surface,
           elevation: 8,
@@ -566,7 +566,7 @@ Future<void> _present(BuildContext anchor, WidgetBuilder builder) {
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: SizedBox(width: 308, child: builder(context)),
+            child: SizedBox(width: 348, child: builder(context)),
           ),
         ),
       );
@@ -836,9 +836,13 @@ class _ChangeCardState extends State<_ChangeCard> {
     );
     final rows = <Widget>[];
     String? day;
+    // Lo último que se dijo de cada uno: quién estaba en el taller cambia con
+    // el día; por dónde avisa un proveedor, no.
+    final said = <ChangeActorKind, String>{};
     for (final change in changes ?? const <RecordChange>[]) {
       final heading = changeDay(change.at, now: now);
       if (heading != day) {
+        said.remove(ChangeActorKind.person);
         rows.add(Padding(
           padding: EdgeInsets.only(top: day == null ? 10 : 14, bottom: 2),
           child: Text(
@@ -850,12 +854,15 @@ class _ChangeCardState extends State<_ChangeCard> {
       } else {
         rows.add(_hairline(context));
       }
+      final origin = changeOrigin(change);
       rows.add(_HistoryRow(
         change: change,
         kind: widget.kind,
         now: now,
         valueLabel: widget.valueLabel,
+        origin: origin != null && said[change.actor!.kind] != origin,
       ));
+      if (origin != null) said[change.actor!.kind] = origin;
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1033,6 +1040,7 @@ class _HistoryRow extends StatelessWidget {
     required this.now,
     this.withDay = false,
     this.valueLabel,
+    this.origin = true,
   });
 
   final RecordChange change;
@@ -1041,17 +1049,23 @@ class _HistoryRow extends StatelessWidget {
   final bool withDay;
   final ChangeValueLabel? valueLabel;
 
+  /// Dice de quién es la cuenta y quién estaba; falso si ya lo dijo la fila de
+  /// arriba. En voz alta va siempre: las filas se leen de a una.
+  final bool origin;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final line = changeLine(change, now: now, kind: kind, label: valueLabel);
+    ({String title, String? detail}) say(bool origin) => changeLine(change,
+        now: now, kind: kind, label: valueLabel, origin: origin);
+    final line = say(origin);
     final time = shopClock(change.at);
     return Semantics(
       container: true,
       label: [
         changeActorName(change.actor),
         line.title.replaceAll('→', 'a'),
-        if (line.detail case final detail?) detail,
+        if (say(true).detail case final detail?) detail,
         changeWhen(change.at, now: now, withDay: true),
       ].join(', '),
       excludeSemantics: true,

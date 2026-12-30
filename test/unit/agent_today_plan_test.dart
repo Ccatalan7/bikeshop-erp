@@ -34,11 +34,13 @@ void main() {
     Map<String, Object?>? closing,
     List<Map<String, Object?>> done = const [],
     List<Map<String, Object?>> events = const [],
+    bool owner = false,
   }) =>
       AgentToday.fromMap({
         'day': '2026-12-29',
         'now': _now.toIso8601String(),
         'by_weight': byWeight,
+        if (owner) 'is_owner': true,
         'items': items,
         if (closing != null) 'closing': closing,
         'done': done,
@@ -169,6 +171,72 @@ void main() {
       final it = plan(day([row('a', group: 'first', score: 48, top: true)]),
           reviews: [bike('a'), bike('z')]);
       expect([for (final task in it.reviews) task.jobId], ['z']);
+    });
+  });
+
+  group('quien lleva el negocio', () {
+    const his = {'audience': 'owner'};
+
+    test('a la vista lo que sólo él puede hacer; lo del taller, en su línea',
+        () {
+      final it = plan(day(owner: true, [
+        row('caja', kind: 'cash_count', group: 'first', score: 60, top: true),
+        row('cobrar', kind: 'job_pickup', group: 'pickup', score: 44),
+        row('iva', kind: 'bill_due', group: 'first', score: 30, extra: his),
+        row('sueldo', kind: 'bill_due', group: 'calm', score: 52, extra: his),
+        for (var n = 0; n < 4; n++) question(n),
+      ]));
+      expect(it.splitsShop, isTrue);
+      expect(it.lead!.key, 'sueldo');
+      expect(keys(it.shown), ['iva']);
+      expect(keys(it.rest), ['caja', 'cobrar']);
+      // El banco es suyo: va a la vista y la línea no lo cuenta.
+      expect(it.bank, 4);
+      expect(it.hidden, 2);
+      expect(sorts(it).join(), isNot(contains('banco')));
+    });
+
+    test('sin nada suyo no sube nada del taller en su lugar', () {
+      final it = plan(day(owner: true, [
+        for (var n = 0; n < 3; n++)
+          row('$n', group: 'first', score: 50 - n, top: true),
+      ]));
+      expect(it.lead, isNull);
+      expect(it.shown, isEmpty);
+      expect(keys(it.rest), ['0', '1', '2']);
+      expect(it.hidden, 3);
+    });
+
+    test('con más de cinco suyas, las que sobran abren la línea', () {
+      final it = plan(day(owner: true, [
+        for (var n = 0; n < 7; n++)
+          row('$n',
+              kind: 'bill_due', group: 'first', score: 50 - n, extra: his),
+        row('taller', group: 'workshop', score: 90),
+      ]));
+      expect(it.lead!.key, '0');
+      expect(keys(it.shown), ['1', '2', '3', '4']);
+      expect(keys(it.rest), ['5', '6', 'taller']);
+    });
+
+    test('una parte que no se leyó se le dice igual', () {
+      final it = plan(day(owner: true, [
+        row('down',
+            kind: 'source_down', group: 'first', extra: {'source': 'chats'}),
+        row('taller', group: 'workshop', score: 20),
+      ]));
+      expect(keys(it.shown), ['down']);
+      expect(keys(it.rest), ['taller']);
+    });
+
+    test('si todo es suyo, la lista es la de siempre', () {
+      final it = plan(day(owner: true, [
+        for (var n = 0; n < 9; n++)
+          row('$n',
+              kind: 'bill_due', group: 'first', score: 50 - n, extra: his),
+      ]));
+      expect(it.splitsShop, isFalse);
+      expect(it.hidden, 4);
     });
   });
 

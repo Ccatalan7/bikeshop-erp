@@ -145,7 +145,8 @@ void main() {
     expect(compactShell, contains('resolveVisibleToolbarTools('));
     expect(
       toolProjection,
-      contains('if (tool == ToolbarTool.kiosk) return canManageHr;'),
+      contains('return canManageHr || (profile?.canUseClock ?? false);'),
+      reason: 'Cada uno marca su entrada y su salida con su cuenta.',
     );
   });
 }

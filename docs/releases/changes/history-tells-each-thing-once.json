@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "history-tells-each-thing-once",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "La historia de cada cosa, sin repetir, y los logos enteros",
+  "summary": "La historia cuenta cada cosa una sola vez y en su orden. Y el logo de un proveedor ocupa todo su cuadro, sin el marco celeste que salía alrededor.",
+  "items": [
+    "En la historia de un trabajo, un aviso enviado por WhatsApp y por correo sale una vez y dice por dónde.",
+    "Dice si el cliente aceptó con el botón o firmando su enlace. En un pedido, registrar la compra y recibir la caja ya no se leen igual.",
+    "Antes el logo de un proveedor salía más chico, con un borde celeste. Ahora llena su cuadro en la lista, en su ficha y en las marcas, también en el tema oscuro."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/widgets/supplier_avatar.dart",
+      "sha256": "6bfe5f470fd7775245cbe1b1e7f356be988355fa898b0a1a2ef4bafc6428d015"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark.dart",
+      "sha256": "c4ee7d04876f06f3c6c2d853f724df19a8f1c035ec79ba26e6b8954598b0e5b6"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "da1970acd612e9977a1b145c8f2a7553b4a02b30aa20694b04e63627fdd7be14"
+    },
+    {
+      "path": "supabase/migrations/20261231191000_a_notice_is_told_once.sql",
+      "sha256": "556c52c7a327716e941519b2f6f626c8b9dfc7f66c60e2f5c261598acb6dfa6e"
+    }
+  ]
+}

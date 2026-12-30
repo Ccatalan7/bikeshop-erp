@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "each-one-marks-their-shift",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "hr",
+  "title": "Cada uno marca su entrada y su salida con su cuenta",
+  "summary": "El reloj control aparece en la cuenta de todo el que trabaja en el taller, también en su teléfono.",
+  "items": [
+    "Está en Herramientas › Kiosko RRHH. Antes sólo lo abría quien administra personal; ahora cada uno se marca a sí mismo y a quien no tiene cuenta.",
+    "La hora la pone el sistema y no el equipo, y apretar dos veces no deja dos marcas. Si se corta la conexión, dice «No se registró» y ofrece «Reintentar».",
+    "Cada persona muestra a qué hora entró, y la lista se pone al día sola cuando alguien marca en otro aparato."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/models/staff_clock.dart",
+      "sha256": "8e303efddeec9c515639c9a63fe904d9f830f28e0cfe4e4f72f30e3cda200b9e"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "c99b0b31fbcbd709625ca5af972fbb56b31b407b5f79897f590980b1651ee9e5"
+    },
+    {
+      "path": "lib/modules/hr/services/hr_service.dart",
+      "sha256": "1e7c9b9ed8a2d43507d340b5534eb58b993c556730b93083cfa67d6311176b5c"
+    },
+    {
+      "path": "lib/modules/tasks/widgets/today_check_out_dialog.dart",
+      "sha256": "884ccd708d0e374644348bf4631108d37ca5a7f363df3cbab2818254db1fbf7a"
+    },
+    {
+      "path": "lib/shared/models/current_user_profile.dart",
+      "sha256": "f75a06fbf95282e2c3e75034fcc4a69002f8156b9d3346cb725c2055c3637848"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "f0b208b3a60913b3c318c2a9e5c1937bc1cf880cb59f56025fb6ac9543998f37"
+    },
+    {
+      "path": "lib/shared/widgets/toolbar_tool_presentation.dart",
+      "sha256": "3cbdf87220aee9d03f1363b4336a7120f3db8968b19b01bac0e36ac2a75886c6"
+    },
+    {
+      "path": "supabase/migrations/20261231086000_each_one_marks_with_their_own_account.sql",
+      "sha256": "b0b446de7ade69b0a588853b57586160316205dfb293fed52f7a8af011a59170"
+    }
+  ]
+}

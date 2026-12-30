@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "available-takes-off-what-has-not-shown",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "«Disponible» resta lo que falta que aparezca",
+  "summary": "El total contaba plata que ya había salido del banco o que se debía, porque la cartola llega hasta un día y los pagos siguen.",
+  "items": [
+    "Ahora dice cuántos pagos faltan que aparezcan, cuánto suman y cuáles son, y los resta del total. Un toque los muestra uno por uno.",
+    "Un sueldo sin pagar ya no desaparece de ahí al lunes siguiente. El asistente contesta con la misma cifra."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "72805d8b3315e22ae07a1745d2ca4f540481e34582b73dd9d667e9db0528fae5"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "b2115268b0483572972f8362d8e87e6e14b4d4512f59213779fc65e46dab9966"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_forms.dart",
+      "sha256": "b27f2ed198d706c84580fddf14ee6210edc13135c0c81d460344306298bdead7"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_view.dart",
+      "sha256": "7ffe3c45832e31340980ac4c6d6cdb4a013b47598f30f228fdefd57d743402da"
+    },
+    {
+      "path": "supabase/migrations/20261231022000_available_subtracts_what_has_not_shown.sql",
+      "sha256": "59c4247e8a21eb3cf717528a91c6ad044d9697161bf3954eb39f896df0d2f796"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "979a5931f3fd3fd2a5f615d6404318acfee4bacaf2584185dd58f3906cfa8162"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "10452afd37cc5e69da1e7d970d6cb34db6917133c1d4986b8969ebde394e7cb5"
+    }
+  ]
+}

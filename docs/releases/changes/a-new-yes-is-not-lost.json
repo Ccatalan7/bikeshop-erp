@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "a-new-yes-is-not-lost",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Lo que el cliente acepta después ya no se pierde",
+  "summary": "Si el cliente decía que sí a otro arreglo, a veces «Hoy» seguía pidiendo terminar la bici sin él.",
+  "items": [
+    "Ahora ese sí queda para agregarlo al trabajo, con su precio y en cuánto queda, y reemplaza a «Marcar terminada».",
+    "Si el cliente escribió después de que se diera por lista, la fila lo muestra y pregunta «¿está lista?»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "77f0e4ad5051767df19a9f38703b4417ad5fdf11fea63ac8e34be26040c8a094"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "32cc5f4a1a45d7080ffdce7791fc49a5dc53abad35b175dd77e58ae8feac4e13"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "4a7a3221236dbc4b9e1e0aecd48d7c4b987be90d2a6de98035d1f1c80dabf5af"
+    },
+    {
+      "path": "supabase/migrations/20261231127000_a_new_yes_is_not_a_repeat.sql",
+      "sha256": "99ebf980de82fa2e77edcf54395748ff445161353fddd1be4d64d725a4e79f64"
+    }
+  ]
+}

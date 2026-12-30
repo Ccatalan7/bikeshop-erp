@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "owners-today-is-his",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_plan.dart",
+      "sha256": "ffa3608117950f0476193e2acd6b4245a2208f7c3dc08a5ca18f3ceeca808a76"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "34a384d3e4b4d6edb54f827638d3459b8160554fd73139a2b89149248e7794c6"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "72a66c9c50eefa24a2f96953e58f97255d40ddf86f1693c0805e0a088b053fb1"
+    }
+  ]
+}

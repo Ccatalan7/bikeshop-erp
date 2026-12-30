@@ -17,7 +17,8 @@ import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
 import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
 
 // «¿Puedo comprar esto?» (2026-12-17). Lo que hay y lo que viene por pagar es una cosa; cuánto comprar sale
-// del registro de compras y de lo que entra este mes (2026-12-29). Todo aquí es inventado.
+// del registro de compras y de lo que entra este mes (2026-12-29). Lo que la cartola todavía no puede traer va
+// descontado y con su nombre. Todo aquí es inventado.
 
 const tenantId = "22222222-2222-4222-8222-222222222222";
 const authority: AgentAuthority = {
@@ -38,6 +39,8 @@ function funds(overrides: JsonObject = {}): JsonObject {
     bankStatementThrough: "2026-12-16",
     cardsToArrive: 49000,
     takenToBankNotArrived: 30000,
+    notOnStatementTotal: 60000,
+    available: 369000,
     weeklyWages: 100000,
     month: "2026-12",
     monthIncome: 1400000,
@@ -51,6 +54,7 @@ function funds(overrides: JsonObject = {}): JsonObject {
     purchasesByMonth: ["2026-11|2500000|650000|26", "2026-12|1400000|230000|16"],
     season: ["2027-01|-20"],
     coming: ["2026-12-20|Contador|10000", "2026-12-21|Sueldos, cada lunes|100000|estimado"],
+    notOnStatement: ["2026-12-13|Seguro|60000"],
     notSeenPaid: ["2026-11-20|IVA de octubre|20000|estimado"],
     spend: null,
     spendState: null,
@@ -92,12 +96,17 @@ async function ask(item: JsonObject, spend: JsonValue = null) {
 
 Deno.test("what there is, what is coming and whether a purchase fits reach the model", async () => {
   const { execution, calls } = await ask(afterBuying(50000), 50000);
-  assertEquals(calls, [{ name: "assistant_available_funds_v2", parameters: { p_spend: 50000 } }]);
+  assertEquals(calls, [{ name: "assistant_available_funds_v3", parameters: { p_spend: 50000 } }]);
   assertEquals(execution.succeeded, true);
   const seen = JSON.parse(execution.outputText).items[0];
   assertEquals([seen.spendState, seen.spendLeaves], ["fits", 298000]);
   assertEquals(seen.purchasesByMonth[0], "2026-11|2500000|650000|26");
   assertEquals(seen.coming[1], "2026-12-21|Sueldos, cada lunes|100000|estimado");
+  assertEquals(
+    [seen.available, seen.notOnStatement],
+    [369000, ["2026-12-13|Seguro|60000"]],
+    "what the statement cannot show yet is taken off, by name",
+  );
   assertEquals((await ask(funds())).execution.succeeded, true, "without an amount");
   assertEquals(
     (await ask(funds({ cashCountedOn: null, bankStatementThrough: null }))).execution.succeeded,
@@ -128,6 +137,11 @@ Deno.test("a figure that does not add up, or that answers another amount, is ref
   const refused = async (item: JsonObject, spend: JsonValue = null) =>
     (await ask(item, spend)).execution.succeeded === false;
   assertEquals(await refused(funds({ total: 500000 })), true, "the parts make the total");
+  assertEquals(
+    await refused(funds({ available: 429000 })),
+    true,
+    "what has not shown is taken off",
+  );
   assertEquals(await refused(afterBuying(60000), 50000), true, "judged with another amount");
   assertEquals(await refused(funds(), 50000), true, "asked about a purchase and got no answer");
   assertEquals(await refused(afterBuying(50000)), true, "answered one nobody asked about");
@@ -158,6 +172,8 @@ Deno.test("only who reads the books is offered it, and it says when to use it", 
     .find((one) => one.name === "check_available_funds")!;
   assertStringIncludes(tool.description, "puedo comprar esto");
   assertStringIncludes(tool.description, "no lo des por deuda");
+  assertStringIncludes(tool.description, "di `available`");
+  assertStringIncludes(tool.description, "sin preguntar si se pagaron");
   assertEquals(
     offered(["ai.read.operational"]).some((one) => one.name === "check_available_funds"),
     false,
@@ -184,8 +200,8 @@ Deno.test("the app draws the account under the answer, with the amount asked abo
     "Alcanza.\n\n```disponible\n50000\n```",
   );
   assertEquals(
-    finishAnswerPieces("Hay $429.000.", knows, evidence(null)),
-    "Hay $429.000.\n\n```disponible\n```",
+    finishAnswerPieces("Hay $369.000.", knows, evidence(null)),
+    "Hay $369.000.\n\n```disponible\n```",
   );
   assertEquals(
     finishAnswerPieces("Alcanza.", new Set<AnswerPiece>(["opciones"]), evidence(50000)),

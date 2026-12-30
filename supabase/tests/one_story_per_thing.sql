@@ -1,4 +1,4 @@
--- La historia de una cosa se lee en un solo lugar (20261231180000). Datos sintéticos, con rollback.
+-- La historia de una cosa se lee en un solo lugar (20261231180000 y 20261231191000). Datos sintéticos, con rollback.
 begin;
 select no_plan();
 select set_config('request.jwt.claims', '{}', true);
@@ -159,6 +159,69 @@ insert into public.supplier_order_events (tenant_id, supplier_id, order_id, kind
 set local session_replication_role = origin;
 select is((select string_agg(pg_temp.dice(c), E'\n' order by o) from jsonb_array_elements(pg_temp.lee('order', pg_temp.id('801')::text)->'changes') with ordinality x(c, o)),
 E'received received [person Beto]\nshipment shipped [supplier]', 'el pedido: lo que dijo el correo es del proveedor, lo que llegó es de quien lo ingresó');
+
+-- Un pedido con dos facturas: el monto las distingue, y un origen que no es una factura no bota la lectura.
+set local session_replication_role = replica;
+insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, status, subtotal, iva_amount, total, date) values
+  (pg_temp.id('804'), pg_temp.t(), 'F-1', pg_temp.id('802'), 'draft', 10000, 1900, 11900, pg_temp.h(8)),
+  (pg_temp.id('805'), pg_temp.t(), 'F-2', pg_temp.id('802'), 'draft', 20000, 3800, 23800, pg_temp.h(8));
+insert into public.supplier_order_events (tenant_id, supplier_id, order_id, kind, occurred_at, source_type, source_id) values
+  (pg_temp.t(), pg_temp.id('802'), pg_temp.id('806'), 'registered', pg_temp.h(8), 'purchase_invoice', pg_temp.id('804')::text),
+  (pg_temp.t(), pg_temp.id('802'), pg_temp.id('806'), 'registered', pg_temp.h(8.1), 'purchase_invoice', pg_temp.id('805')::text),
+  (pg_temp.t(), pg_temp.id('802'), pg_temp.id('806'), 'registered', pg_temp.h(8.2), 'purchase_invoice', 'no-es-un-id');
+set local session_replication_role = origin;
+select is((select string_agg(pg_temp.dice(c), E'\n' order by o) from jsonb_array_elements(pg_temp.lee('order', pg_temp.id('806')::text)->'changes') with ordinality x(c, o)),
+E'received registered [sin firma]\nreceived registered 23800 [sin firma]\nreceived registered 11900 [sin firma]', 'cada compra registrada dice su monto');
+
+-- Un aviso que salió por dos vías es uno; el que se mandó otra vez es otro.
+set local session_replication_role = replica;
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, job_type, status, created_at, created_by) values
+  (pg_temp.id('402'), pg_temp.t(), 'HISTORIA-2', pg_temp.id('301'), 'service', 'PENDIENTE', pg_temp.h(1), pg_temp.id('091'));
+insert into public.workshop_customer_notices (tenant_id, job_id, customer_id, source_id, source_at, kind, channel, occurrence, state, available_at, expires_at, sent_at) values
+  (pg_temp.t(), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('403'), pg_temp.h(2), 'ready', 'email', 1, 'sent', pg_temp.h(2), pg_temp.h(9), pg_temp.h(2) + interval '1 second'),
+  (pg_temp.t(), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('403'), pg_temp.h(2), 'ready', 'whatsapp', 1, 'sent', pg_temp.h(2), pg_temp.h(9), pg_temp.h(2)),
+  (pg_temp.t(), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('404'), pg_temp.h(3), 'ready', 'whatsapp', 2, 'sent', pg_temp.h(3), pg_temp.h(9), pg_temp.h(3)),
+  (pg_temp.t(), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('402'), pg_temp.h(1), 'received', 'email', 1, 'skipped', pg_temp.h(1), pg_temp.h(9), null);
+set local session_replication_role = origin;
+select is((select string_agg(concat_ws(' ', c->>'what', c->>'note', (c->>'at')::timestamptz = pg_temp.h(2)), E'\n' order by o)
+             from jsonb_array_elements(pg_temp.lee('job', pg_temp.id('402')::text)->'changes') with ordinality x(c, o) where c->>'aspect' = 'notice'),
+E'ready whatsapp f\nready whatsapp,email t', 'un aviso por WhatsApp y por correo se cuenta una vez, a la hora del primero; el que no salió, no');
+
+-- Lo que se guardó de una vez tiene la misma hora: crearlo fue lo primero.
+set local session_replication_role = replica;
+insert into public.mechanic_job_approvals (id, tenant_id, job_id, scope, channel, approved_total, snapshot, evidence, actor_id, approved_at, created_at, operation_key) values
+  (pg_temp.id('522'), pg_temp.t(), pg_temp.id('402'), 'quote', 'in_person', 5000, '{}', '{}', pg_temp.id('091'), pg_temp.h(1), pg_temp.h(1), 'hist-2');
+set local session_replication_role = origin;
+select is((select string_agg(c->>'aspect', ' ' order by o) from jsonb_array_elements(pg_temp.lee('job', pg_temp.id('402')::text)->'changes') with ordinality x(c, o) where c->>'aspect' <> 'notice'),
+  'approval created', 'un trabajo aprobado al recibirlo: la aprobación encima de la recepción');
+-- La anotación de una venta rápida termina después que su pago.
+set local session_replication_role = replica;
+insert into public.sales_invoices (id, tenant_id, invoice_number, customer_id, status, subtotal, net_amount, iva_amount, total, created_at) values
+  (pg_temp.id('702'), pg_temp.t(), 'HIST-2', pg_temp.id('301'), 'paid', 5000, 4202, 798, 5000, pg_temp.h(5));
+insert into public.sales_payments (id, tenant_id, invoice_id, amount, date, created_at, payment_method_id) values
+  (pg_temp.id('714'), pg_temp.t(), pg_temp.id('702'), 5000, pg_temp.h(5), pg_temp.h(5), pg_temp.id('712'));
+insert into public.inventory_accounting_operations (id, tenant_id, operation_key, source_channel, action, document_type, document_id, outcome, new_status, after_snapshot, started_at, created_at, actor_id) values
+  (pg_temp.id('724'), pg_temp.t(), 'h-ins-2', 'quick_sale', 'insert', 'sales_invoice', pg_temp.id('702'), 'completed', 'paid', '{"total": 5000}', pg_temp.h(5) + interval '700 milliseconds', pg_temp.h(5), pg_temp.id('092'));
+set local session_replication_role = origin;
+select is((select string_agg(c->>'aspect', ' ' order by o) from jsonb_array_elements(pg_temp.lee('invoice', pg_temp.id('702')::text)->'changes') with ordinality x(c, o)),
+  'payment created', 'y el pago encima de la creación, aunque se haya anotado antes');
+
+-- Los códigos que la base permite son los que la app sabe decir. Si esto falla, el código nuevo se escribe en
+-- lib/shared/widgets/change_mark_copy.dart y en su prueba, y después aquí: sin eso la historia dice «Aviso al cliente».
+create function pg_temp.codigos(p_table text, p_column text) returns text language sql stable as $$
+  select string_agg(distinct m.code[1], ' ' order by m.code[1])
+    from pg_constraint k cross join lateral regexp_matches(pg_get_constraintdef(k.oid), '''([a-z_]+)''::text', 'g') m(code)
+   where k.conrelid = p_table::regclass and k.contype = 'c' and pg_get_constraintdef(k.oid) ~ ('^CHECK \(\(' || p_column || ' = ANY') $$;
+select is(pg_temp.codigos('public.workshop_customer_notices', 'kind'),
+  'change_approval change_notice delivered maintenance_reminder part_late part_ordered pickup_reminder quote_ready quote_reminder ready received reception_copy released storage_notice',
+  'cada aviso tiene sus palabras');
+select is(pg_temp.codigos('public.workshop_customer_notices', 'channel'), 'email whatsapp', 'y cada vía');
+select is(pg_temp.codigos('public.mechanic_job_reception_acceptances', 'method'), 'quote_button signature signature_link whatsapp_button',
+  'cada forma de aceptar la recepción');
+select is(pg_temp.codigos('public.mechanic_job_approvals', 'channel'), 'customer_link erp in_person phone whatsapp_button whatsapp_text workshop',
+  'cada forma de aprobar');
+select is(pg_temp.codigos('public.supplier_order_events', 'kind'), 'delivered invoiced ordered out_for_delivery ready received registered shipped',
+  'y cada paso de un pedido');
 
 -- Una tarea: la dejó Claude leyendo un chat y la terminó una persona.
 set local session_replication_role = replica;

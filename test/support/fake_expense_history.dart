@@ -1,6 +1,7 @@
 import 'package:vinabike_erp/modules/accounting/models/expense.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_category.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_line.dart';
+import 'package:vinabike_erp/modules/accounting/models/expense_payment.dart';
 
 import 'fake_expense_entry.dart';
 import 'fake_expenses.dart';
@@ -56,6 +57,60 @@ final fakeExpenseHistory = <Expense>[
       ],
     ),
 ];
+
+/// Uno que pagó un movimiento del banco: nadie eligió su documento, y su texto es
+/// el de la cartola.
+Expense fakePaidByBank({
+  ExpensePostingStatus posting = ExpensePostingStatus.posted,
+  String account = '6801',
+  String? supplier = 'Electricidad Valle',
+}) =>
+    Expense(
+      id: 'g-8',
+      tenantId: 'shop',
+      expenseNumber: 'GTO-00188',
+      supplierName: supplier,
+      documentType: ExpenseDocumentType.other,
+      issueDate: DateTime.utc(2026, 12, 21, 12),
+      postingStatus: posting,
+      paymentStatus: posting == ExpensePostingStatus.voided
+          ? ExpensePaymentStatus.voided
+          : ExpensePaymentStatus.paid,
+      totalAmount: 41650,
+      subtotal: 41650,
+      amountPaid: 41650,
+      notes: 'Pago Electricidad Valle',
+      paymentMethodId: 'medio-transfer',
+      createdAt: DateTime.utc(2026, 12, 22, 14),
+      updatedAt: DateTime.utc(2026, 12, 22, 14),
+      lines: [
+        ExpenseLine(
+          id: 'l-8',
+          tenantId: 'shop',
+          expenseId: 'g-8',
+          lineIndex: 0,
+          accountId: 'cuenta-$account',
+          accountCode: account,
+          accountName: account == '6801' ? 'Gastos Varios' : 'Luz',
+          description: 'Pago Electricidad Valle',
+          quantity: 1,
+          unitPrice: 41650,
+          subtotal: 41650,
+          taxRate: 0,
+          taxAmount: 0,
+          total: 41650,
+        ),
+      ],
+      payments: [
+        ExpensePayment(
+          id: 'pago-8',
+          expenseId: 'g-8',
+          paymentMethodId: 'medio-transfer',
+          amount: 41650,
+          paymentDate: DateTime.utc(2026, 12, 21, 12),
+        ),
+      ],
+    );
 
 /// Uno con lo que no está en ninguna lista: el proveedor escrito a mano, la
 /// boleta y el seguimiento de su envío con números distintos, un medio que ya no

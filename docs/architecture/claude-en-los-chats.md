@@ -1165,6 +1165,7 @@ las notas. Lo que ya está hecho queda `skipped` con su motivo en
 | `answered` | Tarea de contestar: una persona del taller escribió en ese chat después de lo que Claude leyó |
 | `quote_sent` | Tarea de mandar el presupuesto: salió una versión, o alguien adjuntó el PDF, después |
 | `job_delivered` | Cualquiera de esas dos, y la bici se entregó después |
+| `superseded` | Claude leyó después algo que lo reemplaza (la sección que sigue) |
 
 Una tarea que Claude ya dejó **se cierra sola** cuando el ERP muestra que
 alguien lo hizo (`result.closed_reason`); la agenda lo revisa cada 5 minutos
@@ -1191,6 +1192,44 @@ preguntar y Claude no avisó porque «ya la cubre la tarea pendiente»). Ahora:
 - La instrucción de Claude (`_shared/chat_review.ts`) dice lo mismo: una
   tarea cerrada cubre lo que ya se contestó, no lo que el cliente escribió
   después, y cada tarea pide una sola cosa.
+
+### Qué es repetido y qué reemplaza a qué (2026-12-29, `20261231127000`)
+
+**Repetido es lo mismo, sin nada nuevo detrás.** Hasta ese día `finish_chat_review`
+botaba lo que tuviera el mismo tipo, trabajo y paso que una propuesta anterior y un
+mensaje en común. Un adicional cita siempre la oferta del taller, la misma que ya
+había citado la pregunta «¿cuánto sale?»: el sí a un adicional se botó, y «Hoy»
+siguió pidiendo terminar la bici, que es facturar sin él y avisarle al cliente que
+pase a retirarla. En 45 días botó cinco cosas en 258 lecturas, y las cinco eran
+nuevas. pgTAP `supabase/tests/a_new_yes_is_not_a_repeat.sql`.
+
+- `chat_review_repeats_internal` dice a cuál repite: mismo tipo, trabajo, paso,
+  clase de tarea y líneas (el mismo total y alguna palabra en común), con un mensaje
+  en común, y **ningún mensaje que la sostiene llegó después de aquella lectura**
+  (`chat_reviews.to_sequence`).
+- **Se mira el último mensaje, no la cita.** En los adicionales la cita es el precio
+  que escribió el taller (cinco de cinco), no el «ya, dale» del cliente: compararla
+  volvería a perder el sí.
+- Un «gracias» a secas no cuenta como mensaje nuevo (`chat_only_thanks_internal`).
+  «Ok, gracias» y un pulgar arriba sí: pueden ser un sí.
+- **Lo que alguien deshizo vuelve sólo con un mensaje nuevo, y preguntando**: Claude
+  no lo hace solo (`ya_se_deshizo`).
+- Lo que se bota queda en `chat_reviews.usage.botadas`: qué era, de qué trabajo, qué
+  citaba y a cuál repite. También lo que venía incompleto. Antes sólo quedaba la
+  cuenta, y hubo que deducir con qué había chocado.
+- **Vale lo último.** Un adicional aceptado después de «está lista» reemplaza a
+  «Marcar terminada»; un paso, un sí o una fecha dichos de nuevo, a su propuesta
+  anterior. Reemplazada es `skipped` con `superseded` y `superseded_by`: sigue en la
+  historia. Dos tareas sin paso no se reemplazan, porque pueden pedir dos cosas, y un
+  adicional que es sólo una sospecha («baja») tampoco reemplaza. Si el adicional se
+  descarta, la bici sigue en la lista con su paso de siempre.
+- **No depende de que Claude alcance a leer.** Lo que el cliente escribió después de
+  la lectura va en la fila de «Hoy» (`said.after`, y entre sus mensajes): deja de
+  decir «Falta en la tabla» y pregunta «¿está lista?». El botón es el mismo: avisa,
+  no frena.
+- **Volver a leer desde una lectura que perdió algo**: `dispatch_chat_reviews(array[…],
+  true, true)` y, en la misma transacción, el `from_sequence` de la lectura nueva igual
+  al de la que lo perdió. Sin ese cambio lee desde el principio.
 
 ### El chat va adelante de la tabla (2026-12-16, `20261217040000`)
 

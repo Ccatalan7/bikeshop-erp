@@ -101,6 +101,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         NewExpensePage,
         NewScreenGate,
         NiimbotSettingsPage,
+        NoticesHerePage,
         NotificationSettingsPage,
         NotionModulePage,
         OnlineOrdersPage,
@@ -138,6 +139,8 @@ import 'erp_routes_barrel.dart' deferred as erp
         PurchaseInvoiceExitGuard,
         PurchaseInvoiceFormPage,
         PurchaseInvoiceListPage,
+        PurchasePage,
+        PurchasesPage,
         PurchasePaymentDetailPage,
         PurchasePaymentEditPage,
         PurchasePaymentFormPage,
@@ -2600,7 +2603,12 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.PurchaseInvoiceListPage(),
+            () => erp.NewScreenGate(
+              'compras',
+              title: 'Facturas de compra',
+              fresh: (_) => erp.PurchasesPage(),
+              usual: (_) => erp.PurchaseInvoiceListPage(),
+            ),
           ),
         ),
         // Specific routes MUST come before dynamic :id route
@@ -2734,17 +2742,25 @@ class AppRouter {
           pageBuilder: (context, state) {
             final id = state.pathParameters['id']!;
             final referrer = state.uri.queryParameters['referrer'];
-            // Single page for create, edit, and workflow (like sales invoice)
+            Widget form(BuildContext _) => erp.PurchaseInvoiceFormPage(
+                  invoiceId: id,
+                  referrer: referrer,
+                  // `?edit=true`: the list's «Editar» already said what the
+                  // operator wants; the form must not ask a second time.
+                  startInEditMode: state.uri.queryParameters['edit'] == 'true',
+                  exitGuardScope: purchaseInvoiceExitKey(state),
+                );
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchaseInvoiceFormPage(
-                invoiceId: id,
-                referrer: referrer,
-                // `?edit=true`: the list's «Editar» already said what the
-                // operator wants; the form must not ask a second time.
-                startInEditMode: state.uri.queryParameters['edit'] == 'true',
-                exitGuardScope: purchaseInvoiceExitKey(state),
+              // Mirarla es su hoja; escribirla, el formulario.
+              () => erp.NewScreenGate(
+                'compras',
+                title: 'Compra',
+                fresh: (context) => state.uri.queryParameters['edit'] == 'true'
+                    ? form(context)
+                    : erp.PurchasePage(purchaseId: id),
+                usual: form,
               ),
             );
           },
@@ -2758,9 +2774,14 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchaseInvoiceFormPage(
-                invoiceId: id,
-                exitGuardScope: purchaseInvoiceExitKey(state),
+              () => erp.NewScreenGate(
+                'compras',
+                title: 'Compra',
+                fresh: (_) => erp.PurchasePage(purchaseId: id),
+                usual: (_) => erp.PurchaseInvoiceFormPage(
+                  invoiceId: id,
+                  exitGuardScope: purchaseInvoiceExitKey(state),
+                ),
               ),
             );
           },
@@ -2774,9 +2795,14 @@ class AppRouter {
             return _buildDeferredPageWithNoTransition(
               context,
               state,
-              () => erp.PurchaseInvoiceFormPage(
-                invoiceId: id,
-                exitGuardScope: purchaseInvoiceExitKey(state),
+              () => erp.NewScreenGate(
+                'compras',
+                title: 'Compra',
+                fresh: (_) => erp.PurchasePage(purchaseId: id),
+                usual: (_) => erp.PurchaseInvoiceFormPage(
+                  invoiceId: id,
+                  exitGuardScope: purchaseInvoiceExitKey(state),
+                ),
               ),
             );
           },
@@ -2994,6 +3020,18 @@ class AppRouter {
             context,
             state,
             () => MainLayout(child: erp.PhoneLinksPage()),
+          ),
+        ),
+        // Los avisos en este teléfono, a pantalla completa: su flecha apunta a
+        // la barra de Safari. `?llego=1` la abre el aviso de prueba.
+        GoRoute(
+          path: '/settings/avisos',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.NoticesHerePage(
+              arrived: state.uri.queryParameters['llego'] == '1',
+            ),
           ),
         ),
         // Lo que abre el código que muestra un computador (`phone_links`).

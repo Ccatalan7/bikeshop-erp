@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/row_search.dart';
 import '../models/hr_models.dart';
+import '../models/staff_clock.dart';
 
 class EmployeeRetirementResult {
   const EmployeeRetirementResult({
@@ -620,22 +622,6 @@ class HRService extends ChangeNotifier {
     }
   }
 
-  Future<Attendance?> getCurrentAttendance(String employeeId) async {
-    try {
-      final response = await _client
-          .from('attendances')
-          .select()
-          .eq('employee_id', employeeId)
-          .eq('status', 'ongoing')
-          .isFilter('check_out', null)
-          .maybeSingle();
-      return response != null ? Attendance.fromMap(response) : null;
-    } catch (e) {
-      debugPrint('Error getting current attendance: $e');
-      return null;
-    }
-  }
-
   /// Returns current presence plus attendances closed during the supplied day.
   ///
   /// Open attendance markings remain the only presence source. Completed and
@@ -702,16 +688,6 @@ class HRService extends ChangeNotifier {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getCheckedInEmployees() async {
-    try {
-      final response = await _client.rpc('get_checked_in_employees');
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      debugPrint('Error getting checked-in employees: $e');
-      return [];
-    }
-  }
-
   /// Get comprehensive hours summary for salary calculations
   Future<EmployeeHoursSummary?> getEmployeeHoursSummary(
     String employeeId,
@@ -735,87 +711,54 @@ class HRService extends ChangeNotifier {
     }
   }
 
-  // Check in employee
-  Future<Attendance> checkIn(
+  // ============================================================================
+  // RELOJ CONTROL
+  // ============================================================================
+
+  /// A quién puede marcar esta cuenta, y quién está adentro. Quien maneja
+  /// personal, a todos; el resto, a sí mismo y a quien no tiene cuenta.
+  Future<List<ClockPerson>> getClockPeople() async {
+    final answer = await _client.rpc('staff_clock_v1');
+    return [
+      for (final person in (answer as Map)['people'] as List)
+        ClockPerson.fromJson(Map<String, dynamic>.from(person as Map)),
+    ];
+  }
+
+  /// Marca la entrada o la salida. La hora la pone la base, y apretar dos
+  /// veces no hace dos marcas.
+  Future<ClockMark> markClock(
     String employeeId, {
-    String? location,
-    String? notes,
+    required bool leaving,
   }) async {
-    try {
-      // Verify no ongoing attendance exists
-      final current = await getCurrentAttendance(employeeId);
-      if (current != null) {
-        throw Exception('El trabajador ya tiene una asistencia activa');
-      }
-
-      final tenantId = await _tenantService.getTenantId();
-      if (tenantId == null) {
-        throw Exception('User does not have a tenant_id. Cannot proceed.');
-      }
-
-      final attendance = Attendance(
-        tenantId: tenantId,
-        employeeId: employeeId,
-        checkIn: DateTime.now(),
-        locationCheckIn: location ?? 'Oficina',
-        notes: notes,
-        status: AttendanceStatus.ongoing,
-      );
-
-      final response = await _client
-          .from('attendances')
-          .insert(attendance.toMap())
-          .select()
-          .single();
-
-      notifyListeners();
-      return Attendance.fromMap(response);
-    } catch (e) {
-      debugPrint('Error checking in: $e');
-      rethrow;
-    }
+    final answer = await _client.rpc('staff_clock_mark_v1', params: {
+      'p_employee': employeeId,
+      'p_way': leaving ? 'out' : 'in',
+    });
+    notifyListeners();
+    return ClockMark.fromJson(Map<String, dynamic>.from(answer as Map));
   }
 
-  // Check out employee
-  Future<Attendance> checkOut(
-    String attendanceId, {
-    String? location,
-    int breakMinutes = 0,
-    String? notes,
-  }) async {
-    try {
-      final attendance = await getAttendanceById(attendanceId);
-      if (attendance == null) {
-        throw Exception('Asistencia no encontrada');
-      }
-
-      if (attendance.checkOut != null) {
-        throw Exception('Esta asistencia ya fue cerrada');
-      }
-
-      final updatedAttendance = attendance.copyWith(
-        checkOut: DateTime.now(),
-        locationCheckOut: location ?? 'Oficina',
-        breakMinutes: breakMinutes,
-        notes: notes ?? attendance.notes,
-      );
-
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('attendances')
-          .update(updatedAttendance.toMap())
-          .eq('id', attendanceId)
-          .eq('tenant_id', tenantId)
-          .select()
-          .single();
-
-      notifyListeners();
-      return Attendance.fromMap(response);
-    } catch (e) {
-      debugPrint('Error checking out: $e');
-      rethrow;
-    }
-  }
+  /// Alguien marcó, desde cualquier aparato.
+  Stream<void> clockChanges() => Stream.multi((out) async {
+        TenantTableChangeSubscription? listener;
+        var closed = false;
+        out.onCancel = () async {
+          closed = true;
+          await listener?.unsubscribe();
+        };
+        final tenantId = await _tenantService.getTenantId();
+        if (tenantId == null || closed) return;
+        listener = await TenantTableChanges.instance.listen(
+          client: _client,
+          tenantId: tenantId,
+          table: 'attendances',
+          readRows: false,
+          onChange: (_) => out.add(null),
+          onReload: () => out.add(null),
+        );
+        if (closed) await listener.unsubscribe();
+      });
 
   Future<Attendance> createAttendance(Attendance attendance) async {
     try {

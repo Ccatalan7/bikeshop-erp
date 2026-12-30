@@ -15,10 +15,7 @@ void main() {
     ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
 
     final methodStart = service.indexOf('getDailyAttendanceBriefing({');
-    final methodEnd = service.indexOf(
-      'Future<List<Map<String, dynamic>>> getCheckedInEmployees()',
-      methodStart,
-    );
+    final methodEnd = service.indexOf('getEmployeeHoursSummary(', methodStart);
     expect(methodStart, isNot(-1));
     expect(methodEnd, greaterThan(methodStart));
     final projection = service.substring(methodStart, methodEnd);

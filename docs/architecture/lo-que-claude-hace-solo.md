@@ -10,7 +10,8 @@ vuelve solo a proponer si lo deshacen dos veces. Cómo lee los chats está en
 
 Migraciones: `20261231120000` (los tipos y la compuerta), `20261231120500` («Automático»), `20261231121000` (el botón
 «Lista para retiro»), `20261231122000` («empezar» pide el sí), `20261231123000` (cómo le ha ido a cada tipo),
-`20261231124000` (se abstiene si alguien tocó el trabajo después), `20261231125000` (desde cuándo volvió a proponer).
+`20261231124000` (se abstiene si alguien tocó el trabajo después), `20261231125000` (desde cuándo volvió a proponer),
+`20261231127000` (lo que una persona deshizo vuelve preguntando).
 
 ## El nivel de cada cosa
 
@@ -54,6 +55,7 @@ tipo apagado: queda en `result.would` (`act` o el motivo), y con eso el examen s
 | `otra_bici` | Ese cliente tiene otra en el taller, o el trabajo es de dos: no se sabe de cuál habla |
 | `mensaje_antiguo` | Lo dijo hace más de un día |
 | `cambio_despues` | Después del mensaje una persona movió el trabajo o, para «lista», se agregó, cambió o sacó una línea |
+| `ya_se_deshizo` | Una persona ya deshizo o sacó eso mismo en ese trabajo: con un mensaje nuevo vuelve, pero preguntando |
 | `garantia` | Una garantía la cierra una persona |
 | `no_lo_dijo_el_cliente`, `no_lo_dijo_el_taller` | El sí vale si lo escribe el cliente; «lista» y «reparando», si lo escribe el taller |
 | `no_esta_escrito` | El sí vino en un audio o una foto |

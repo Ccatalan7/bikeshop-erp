@@ -26,6 +26,33 @@ registro de compras; cuánta plata hay, de la caja, la cartola y las tarjetas.
   es de los últimos días.
 - **Por depositar** (1102) se muestra y no se suma: salió de la caja y la cartola
   no lo muestra.
+- **Lo que falta que aparezca** se resta (abajo). El «Total» de la página es lo que queda.
+
+### Lo que falta que aparezca en el banco (`20261231022000`, 2026-12-29)
+
+El saldo del banco llega hasta el último día de la cartola. Lo que venció después y nadie anotó
+no está en él: o ya salió, o se debe. Se mostraba aparte, como pregunta, y el total quedaba alto
+con esa plata; una semana de sueldos sin pagar, además, desaparecía al lunes siguiente.
+
+| Un pago vencido hace más de tres días | Dónde va |
+|---|---|
+| La cartola todavía no puede traerlo | Se resta: `waiting` {`total`, `through`, `items`}. En pantalla, «Falta que aparezcan 3 pagos», que se abre con cada uno |
+| Alguien dijo que salió del banco, después del último día de la cartola | Se resta igual, con `paid`: contestar no devuelve la plata. Sale cuando la cartola llega a ese día |
+| Lo mismo, pero con el día en que vencía, y la cartola llega hasta ahí sin traerlo | Se resta hasta la próxima cartola. Ese día es el que viene puesto en el formulario: no prueba que esté en ese saldo. El de ahora propone el primero que la cartola no cubre |
+| La cartola ya lo cubre y no lo trae | Se debe: está en lo que viene, con `missing`, hasta qué día se miró |
+| No hay ninguna cartola | Se pregunta y no se resta: no hay con qué saber |
+
+- `total` sigue siendo la suma de la caja, el banco y las tarjetas; `available`, lo que queda.
+  La proyección de las semanas parte de `available`.
+- Cuándo una cartola ya cubre un pago lo dice `bill_statement_covers_internal`, la misma para
+  «Hoy»: cinco días después de vencer, y doce para el IVA y lo que alguien anotó.
+- **La plata no cambia de lado sin un hecho nuevo.** «Hoy» deja de preguntar por el IVA a los tres
+  días de cada cartola, y con más de 35 días sin cartola vuelve a preguntar todo. Aquí ninguna de
+  las dos cosas mueve la cifra: sería plata que aparece o se va porque pasó un día.
+- Las versiones instaladas antes leen `bills` y muestran una sola semana de sueldos. Por eso lo que
+  espera sigue ahí con `waits`, y una semana más vieja que espera va sólo en `waiting`.
+- Interruptor: el de la regla, `company_settings.agent_today_statement_mode`. Prueba:
+  `supabase/tests/available_subtracts_what_has_not_shown.sql`.
 
 ## Qué viene (`bills_ahead_internal`)
 
@@ -34,12 +61,17 @@ registro de compras; cuánta plata hay, de la caja, la cartola y las tarjetas.
 | `vat:AAAA-MM` | El IVA de cada mes (`vat_months_internal`) |
 | `monthly:…:AAAA-MM` | Lo que se le paga al mismo, una vez al mes y casi por lo mismo: cuatro de los últimos seis meses, con hasta 15 % de diferencia. Se aprende de los gastos y deja de estar cuando se deja de pagar (`learned_monthly_bills_internal`). El del mes pasado que no aparece sigue preguntándose al cambiar de mes (con `agent_today_statement_mode`, `20261231020000`) |
 | `planned:…:fecha` | Lo que alguien agregó, una vez o cada ciertos meses (`planned_bills`) |
-| `wages:lunes` | La semana se paga el lunes siguiente (`wages_owed_internal`, 2026-12-19). Con la nómina guardada, lo que falta pagar de ella; la que terminó sin guardarse, las horas marcadas por su valor; las que vienen, el promedio de seis planillas |
+| `wages:lunes` | La semana se paga el lunes siguiente (`wages_owed_internal`, 2026-12-19). Con la nómina guardada, lo que falta pagar de ella; la que terminó sin guardarse, las horas marcadas por su valor; las que vienen, el promedio de seis planillas. Una que se debe sigue ahí aunque pase otro lunes: guardada, siempre; sin guardar, ocho semanas |
 | `purchase:…`, `order:…` | Una compra recibida con saldo y un pedido que el proveedor espera que se transfiera |
 
-**Lo vencido hace más de tres días que no aparece pagado se pregunta y no se
-descuenta.** Puede haberlo pagado otra persona, y restar dos veces un pago hecho
-deja al taller sin comprar por algo que no debe.
+**Lo vencido hace más de tres días que no aparece pagado** se resta mientras la cartola no lo
+pueda traer, y se debe cuando ya lo cubre («Lo que falta que aparezca», arriba). Corrige la regla
+del 2026-12-17, que lo preguntaba sin descontarlo por si lo había pagado otra persona: ese caso se
+contesta en un toque, y mientras tanto el total mostraba plata que no estaba. Sólo sin cartolas
+se sigue preguntando sin restar.
+
+`bills_ahead_internal` da lo que falta pagar. `bills_ahead_all_internal` es la misma cuenta con lo
+ya contestado: de dónde se dijo que salió, qué día y cuánto.
 
 ### El IVA
 
@@ -99,8 +131,8 @@ el presupuesto: con ellos se saca cuánto entra.
 
 ### La plata, semana a semana (`cash_ahead_internal`)
 
-Se proyectan seis semanas para saber si lo que hay y lo que entra cubre lo que viene. No
-decide una compra. La app muestra sólo si falta (`short`).
+Se proyectan seis semanas para saber si lo que queda (`available`) y lo que entra cubre lo que
+viene. No decide una compra. La app muestra sólo si falta (`short`).
 
 1. **Lo que entra** es el promedio por hora abierta de ocho semanas completas:
    una semana con feriado no baja la cifra. La tarjeta, menos su comisión.
@@ -148,7 +180,7 @@ Deja el registro contable, no sólo una marca. Cambia según de dónde salió:
 
 | De dónde salió | Qué queda |
 |---|---|
-| Del banco | Nada más que la marca: el movimiento lo trae la cartola |
+| Del banco | Nada más que la marca: el movimiento lo trae la cartola. Sigue restado hasta que llegue a ese día |
 | De la caja | El gasto, y el conteo que lo tenía como faltante queda explicado. El IVA, un asiento |
 | De lo que esperaba ir al banco | Un asiento contra 1102 |
 | Lo pagó otra persona | Un asiento contra los aportes de los dueños |
@@ -169,10 +201,11 @@ borra el gasto por el camino de siempre y revierte el asiento
   el pedido con IVA y si cabe (`PurchaseBudget`). En la lista, «Hasta aquí cabe en diciembre»
   va antes de la primera cosa que se pasa, con lo que más conviene arriba: es lo que queda
   fuera si no cabe todo. A quien no compra no le aparece. Un error nunca detiene un pedido.
-- El asistente, con `check_available_funds` (`assistant_available_funds_v2`): «¿puedo
+- El asistente, con `check_available_funds` (`assistant_available_funds_v3`): «¿puedo
   comprar esto?», «¿cuánto se compra al mes?», «¿qué hay que pagar?». Trae el presupuesto del
-  mes, mes a mes lo que entró y lo que se compró y, aparte, cuánto hay y hasta qué día es
-  cierto. Debajo de la respuesta, la misma cuenta leída en vivo (`AIAssistantFundsPiece`).
+  mes, mes a mes lo que entró y lo que se compró y, aparte, cuánto queda, qué falta que aparezca
+  en el banco y hasta qué día es cierto. La v2 tiene las claves de antes, y se retira cuando la
+  puerta de Claude use la v3. Debajo de la respuesta, la misma cuenta leída en vivo (`AIAssistantFundsPiece`).
 
 **Si cabe se decide con una sola resta**, lo que queda menos la compra: en la base para el
 asistente y en `PurchaseMonth.fits` mientras se escribe el monto. En pantalla va en miles,

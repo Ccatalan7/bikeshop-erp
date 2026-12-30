@@ -17,12 +17,14 @@ import '../../../shared/widgets/quick_access_expense_rail.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../models/account.dart';
 import '../models/expense.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_category.dart';
 import '../models/expense_category_match.dart';
 import '../models/expense_line.dart';
 import '../models/expense_page.dart' show expenseDayOf;
 import '../services/accounting_service.dart';
 import '../services/expense_service.dart';
+import '../widgets/expense_bank_movement.dart';
 import '../widgets/expense_entry_strips.dart';
 import '../widgets/expense_entry_view.dart';
 import '../widgets/expense_facts.dart';
@@ -67,7 +69,9 @@ class _NewExpensePageState extends State<NewExpensePage> {
 /// que se anotan.
 ///
 /// Guarda por `save_expense_aggregate`, como siempre: lo que no se toca queda como
-/// estaba, también el proveedor escrito a mano, que la de antes borraba.
+/// estaba, también el proveedor escrito a mano, que la de antes borraba. En uno que
+/// pagó un movimiento del banco, el monto, el medio y la fecha se leen y no se
+/// cambian (R-269).
 class EditExpensePage extends StatefulWidget {
   const EditExpensePage({super.key, required this.expenseId});
 
@@ -86,6 +90,7 @@ class _EditExpensePageState extends State<EditExpensePage> {
   final _note = TextEditingController();
 
   Expense? _expense;
+  ExpenseBankRow? _bank;
   List<Account> _accounts = const [];
   List<PaymentMethod> _methods = const [];
   List<Supplier> _suppliers = const [];
@@ -142,8 +147,9 @@ class _EditExpensePageState extends State<EditExpensePage> {
     final expenses = context.read<ExpenseService>();
     final methods = context.read<PaymentMethodService>();
     try {
-      final (expense, accounts, _, suppliers, categories) = await (
+      final (expense, bank, accounts, _, suppliers, categories) = await (
         expenses.getExpense(widget.expenseId),
+        expenses.bankRowOf(widget.expenseId),
         context.read<AccountingService>().getAccounts(),
         methods.loadPaymentMethods(forceRefresh: true),
         context.read<PurchaseService>().getSuppliers(),
@@ -154,6 +160,7 @@ class _EditExpensePageState extends State<EditExpensePage> {
         setState(() => _error = 'Este gasto ya no está');
         return;
       }
+      _bank = bank != null && bank.canCorrect ? bank : null;
       _fill(expense, accounts, methods.outgoingPaymentMethods,
           methods.paymentMethods, suppliers, categories);
     } catch (error) {
@@ -362,6 +369,8 @@ class _EditExpensePageState extends State<EditExpensePage> {
         supplier: _supplier,
         document: _document,
         note: _hasOwnNote ? _note : null,
+        bank: _bank,
+        onBank: _bank == null ? null : opensBankMovement(context, _bank!),
         total: _total,
         iva: _total - _net,
         documentType: _documentType,

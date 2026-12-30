@@ -17,6 +17,7 @@ import '../../../shared/models/supplier.dart' as shared_supplier;
 import '../../../shared/models/supplier_variant_resolution.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/inventory_service.dart';
+import '../../../shared/services/new_screens.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/document_emission_date.dart';
 import '../../../shared/services/number_generation_service.dart';
@@ -3284,6 +3285,11 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
     context.go('/purchases');
   }
 
+  /// Se abrió desde la hoja nueva (`PurchasePanel`) para corregir: enviar, recibir,
+  /// eliminar y lo demás se hacen allá, y aquí queda «Guardar».
+  bool get _onlyWrites =>
+      widget.startInEditMode && NewScreens.shared.seemsOn('compras');
+
   Widget _buildHeader(ThemeData theme) {
     final title = widget.invoiceId == null
         ? 'Nuevo documento de compra'
@@ -3335,6 +3341,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
 
     // Helper to build status/workflow actions
     List<Widget> buildWorkflowActions() {
+      if (_onlyWrites) return const [];
       final actionButtons = <Widget>[];
 
       // Embedded: the host opened this to edit, not to walk the document's

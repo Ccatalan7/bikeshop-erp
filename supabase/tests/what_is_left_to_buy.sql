@@ -184,7 +184,7 @@ select is((select string_agg(concat_ws(' ', w->>'income', w->>'others', w->>'bil
   '255000 5000 0 0 679000 / 510000 10000 230000 0 949000 / 510000 10000 100000 0 1349000 / 408000 10000 100000 -20 1647000',
   'lo que queda cada semana: lo vencido sin aclarar no se descuenta y enero vende 20 % menos');
 select is(pg_temp.j() - 'bills' - 'weeks' - 'funds',
-  '{"today": "2026-12-17", "total": 429000, "normal": {"income": 510000, "wages": 100000, "others": 10000, "purchases": 0}, "cushion": 100000, "budget": 433000, "tight": "2027-01-04"}'::jsonb,
+  '{"today": "2026-12-17", "total": 429000, "normal": {"income": 510000, "wages": 100000, "others": 10000, "purchases": 0}, "cushion": 100000, "budget": 433000, "tight": "2027-01-04", "available": 429000}'::jsonb,
   'y cuánto se puede comprar por semana, guardando una de sueldos');
 
 -- Un pago grande que no se alcanza: no queda para comprar, y dice cuánto falta.

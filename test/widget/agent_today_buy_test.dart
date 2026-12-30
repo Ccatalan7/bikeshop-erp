@@ -90,8 +90,19 @@ void main() {
   String shown(WidgetTester tester) =>
       tester.widget<Text>(amount).textSpan!.toPlainText();
 
-  Future<void> open(WidgetTester tester, {String supplier = 'norte'}) =>
-      bar.tap(tester, AgentTodayBar.run('stock:buy:$supplier:2026-W53'));
+  /// Pedir es del taller: quien lleva el negocio abre primero su línea, y ahí se
+  /// toca la fila.
+  Future<void> open(WidgetTester tester, {String supplier = 'norte'}) async {
+    final key = 'stock:buy:$supplier:2026-W53';
+    if (AgentTodayBar.run(key).evaluate().isNotEmpty) {
+      return bar.tap(tester, AgentTodayBar.run(key));
+    }
+    final row = find.byKey(ValueKey('agent-today-$key'));
+    if (row.evaluate().isEmpty) {
+      await bar.tap(tester, find.byKey(const ValueKey('agent-today-rest')));
+    }
+    await bar.tap(tester, row);
+  }
 
   /// El chat ocupa la barra: al volver, la ficha se monta de nuevo.
   Future<void> comeBack(WidgetTester tester) async {

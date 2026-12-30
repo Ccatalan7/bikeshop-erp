@@ -12,7 +12,7 @@ muestra. Nadie firma por su lado.
 | Quién está en el taller y frente al computador | `20261231160000` · `shop_people_here_internal`, `shop_person_at_internal`, `shop_person_here_v1` |
 | La firma | `20261231161000` · `change_actor_internal`, `sign_change`, la columna `change_actor` |
 | Qué era y qué quedó | `20261231170000` · `record_changes`, `record_change` |
-| La historia, las marcas y deshacer | `20261231180000` · `change_history_v1`, `change_marks_v1`, `undo_change_v1` |
+| La historia, las marcas y deshacer | `20261231180000` y `20261231191000` · `change_history_v1`, `change_marks_v1`, `undo_change_v1` |
 | Quién hizo cada fila de «Hoy» | `20261231190000` · `agent_today_items.done_by` |
 | La pieza | `lib/shared/widgets/change_mark.dart`; sus palabras, `change_mark_copy.dart` |
 
@@ -67,21 +67,24 @@ Los nombres de quiénes estaban los ven el dueño de la cuenta y quien lleva la 
 
 `record_changes` guarda de qué a qué en lo que antes no dejaba nada: del trabajo, plazo, prioridad, cliente, bici,
 descuento y textos; de una línea, cantidad y precio; de un producto, nombre, precio web, visible y proveedor (el precio ya
-estaba en `product_price_changes`); del taller, cualquier ajuste (de los que parecen clave, sólo el nombre). Lo que una persona corrige de una sentada, menos de diez
+estaba en `product_price_changes`); de un gasto, qué fue, categoría, proveedor, documento, monto, fecha y medio, menos lo de
+su primer minuto (se arma en varias escrituras) y los sueldos, que se corrigen en su nómina; del taller, cualquier ajuste (de
+los que parecen clave, sólo el nombre). Lo que una persona corrige de una sentada, menos de diez
 minutos, es un solo cambio; si vuelve a como estaba, no queda ninguno. Un ajuste deja cada toque.
 
 ## La lectura
 
 - `change_history_v1(tipo, id, antes_de, cuántos)`: lo último primero.
 - `change_marks_v1(tipo, ids[], datos[])`: lo último de cada dato y lo último de todo (`last`). Una lista pide `last`.
-- Tipos: `job`, `invoice`, `order`, `task`, `product`, `setting` (el id es la clave del ajuste). El producto no tiene
+- Tipos: `job`, `invoice`, `order`, `task`, `product`, `expense`, `setting` (el id es la clave del ajuste). El producto no tiene
   pantalla: en dos semanas cambiaron dos precios.
 - **El asistente la lee solo**: encuentra los cálculos de la base por su nombre y su descripción (`comment on function`),
   y con eso contesta «¿quién cambió el plazo de este trabajo?». Lo que haya que saber para no acusar a nadie va escrito
   en esa descripción.
 
 La base manda códigos, cifras y nombres; las palabras las pone la app. Lo que se movió solo lo firma `system`, con quien
-lo causó en `cause`, y en la historia va dentro de lo que lo causó (`then`).
+lo causó en `cause`, y en la historia va dentro de lo que lo causó (`then`). Un aviso que salió por WhatsApp y por correo
+es uno solo, a la hora del primero. Una compra registrada trae su monto: un pedido puede tener dos facturas.
 
 `undo_change_v1` deshace lo que aplicó Claude o lo que se movió solo, si sigue siendo lo último de ese dato; si alguien
 lo cambió después, contesta `changed_later`. Pagos y facturas se corrigen con lo suyo.
@@ -102,6 +105,9 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
   frase del chat, «Deshacer», «Ver chat» y «Toda la historia». Nada se abre al pasar el mouse.
 - **De un texto, lo que decía antes.** Lo nuevo ya está en la pantalla; el diagnóstico que alguien reescribió, no: va
   debajo, «Antes: …». Se guardan 280 letras de cada lado.
+- **La historia dice una vez lo que cada fila repetiría** (`changeOrigin`): de quién es la cuenta y quién estaba, una vez
+  por día; por dónde avisó el proveedor, mientras no cambie. En voz alta va en todas. Con qué lo hizo el cliente (su
+  botón, su firma) no se calla: es la prueba.
 - En una pantalla táctil se toca en 48 aunque mida menos (`ChangeMarkReach`), sin quitarle el toque a otro control.
 
 | Dónde | Qué lleva |
@@ -109,6 +115,7 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
 | Detalle del trabajo | Estado, prioridad, plazo y cada texto; «Historia» (el reloj) en el encabezado, haya marcas o no |
 | Factura | Estado; en «Pagado», cuántos pagos |
 | Llegó la caja | Quién la ingresó |
+| Gasto | En la línea del monto, lo último que se corrigió; si fue quien mira, el reloj. Uno que nadie tocó no lleva nada |
 | Tarea | Cada línea de «Actividad» |
 | «Hoy» | En el margen de lo hecho y lo automático, que en la lista corta son una sola historia; se toca la fila entera, y ahí se deshace |
 | «Acuerdos» y ajustes del asistente | Cada interruptor; el modo, sólo en «Acuerdos» |
@@ -126,7 +133,12 @@ sigue igual.
 ## Trampas
 
 - Lo que falla en el `declare` de una función no lo atrapa su propio `exception`: lo que puede fallar se lee en el cuerpo.
-- `now()` es la hora de la transacción: dos cosas de una misma operación tienen la misma; se ordenan por su id.
+- `now()` es la hora de la transacción: dos cosas de una misma operación tienen la misma. Crear va primero; lo demás, por
+  su id. `started_at` de `inventory_accounting_operations` es la del reloj: con ella, en 219 de 550 facturas «Creada»
+  quedaba después del pago hecho en el mismo guardado. La hora de crear es la del documento.
+- Las palabras se prueban con los códigos que la base permite (sus `check`), no con los que uno recuerda: con datos
+  inventados todo se leía bien y, con 262 historias reales, la recepción aceptada no decía cómo porque la base guarda
+  `signature_link`. Si la base suma un código, `one_story_per_thing.sql` falla y dice dónde escribirlo.
 - La letra del ERP no trae «→»; en la web sale un cuadrado hasta que baja otra. En la marca va dibujada.
 
 Pruebas: `supabase/tests/{who_is_at_the_shop,every_change_is_signed,what_changed_leaves_a_trace,one_story_per_thing,today_says_who_did_it}.sql`,

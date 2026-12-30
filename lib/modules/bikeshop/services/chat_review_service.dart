@@ -592,6 +592,7 @@ class ChatReviewItem {
   String? get heldLabel => switch (heldBy) {
         'siguieron_escribiendo' => 'Siguieron escribiendo',
         'cambio_despues' => 'La cambiaron después',
+        'ya_se_deshizo' => 'Ya se deshizo una vez',
         'no_esta_escrito' => 'No está por escrito',
         'otra_bici' => 'Dos bicis en el taller',
         'precio_por_decidir' => 'Precio por decidir',

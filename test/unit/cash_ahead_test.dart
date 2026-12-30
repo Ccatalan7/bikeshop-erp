@@ -92,6 +92,90 @@ void main() {
     );
   });
 
+  group('lo que falta que aparezca en el banco', () {
+    final tuesday = day(2026, 12, 29);
+    CashAhead read([Map<String, Object?>? raw]) =>
+        CashAhead.fromMap(raw ?? cashAheadWaitingRaw())!;
+    List<String> said(CashBill bill) =>
+        aheadWaitingBillFacts(bill, today: tuesday);
+
+    test('se resta de lo que hay, y se dice cuánto y qué es', () {
+      final ahead = read();
+      expect(
+          ahead.total, ahead.funds.cash + ahead.funds.bank + ahead.funds.cards);
+      expect(ahead.available, 780000);
+      expect(ahead.available, cashAheadWaitingRaw()['available'],
+          reason: 'la misma resta que hace la base');
+      final waiting = ahead.waiting!;
+      expect(waiting.through, day(2026, 12, 16));
+      expect(aheadWaitingTitle(waiting), 'Falta que aparezcan 3 pagos');
+      expect(aheadWaitingFacts(waiting),
+          ['Contador', 'IVA de noviembre', 'Sueldos']);
+      expect(waiting.rows.map(said), [
+        ['Venció el 20 de diciembre'],
+        ['Venció el 21 de diciembre', 'estimado'],
+        ['Venció el 21 de diciembre'],
+      ]);
+    });
+
+    test('no se pregunta ni va en lo que viene', () {
+      final ahead = read();
+      expect(ahead.unclear, isEmpty);
+      expect([for (final bill in ahead.coming) bill.on.day], [28, 4, 5, 11]);
+    });
+
+    test('dos semanas de sueldos son un renglón, como en «Hoy»', () {
+      final waiting = read(cashAheadWaitingRaw(weeks: 2)).waiting!;
+      expect(aheadWaitingTitle(waiting), 'Falta que aparezcan 3 pagos');
+      final wages = waiting.rows.last;
+      expect([wages.title, wages.amount], ['Sueldos de 2 semanas', 200000]);
+      expect(wages.route, '/hr/payroll?voucher=v1', reason: 'la más vieja');
+      expect(waiting.rows.fold(0, (sum, bill) => sum + bill.amount),
+          waiting.total);
+    });
+
+    test('uno que alguien dijo que salió del banco sigue restando', () {
+      final raw = cashAheadWaitingRaw();
+      ((raw['waiting']! as Map)['items'] as List).removeRange(1, 3);
+      (((raw['waiting']! as Map)['items'] as List).single as Map)['paid'] =
+          '2026-12-22';
+      (raw['waiting']! as Map)['total'] = 10000;
+      final ahead = read(raw);
+      expect(ahead.available, 990000);
+      expect(aheadWaitingTitle(ahead.waiting!), 'Falta que aparezca 1 pago');
+      final paid = ahead.waiting!.rows.single;
+      expect(said(paid), ['Pagado el 22 de diciembre']);
+      expect(paid.canSettle, isFalse, reason: 'ya se contestó');
+    });
+
+    test('lo que la cartola cubre y no trae se debe, y dice hasta cuándo', () {
+      final raw = cashAheadWaitingRaw();
+      final bills = (raw['bills']! as List).cast<Map<String, Object?>>();
+      bills[1]
+        ..remove('unclear')
+        ..remove('waits')
+        ..['missing'] = '2027-01-03';
+      bills[2]['missing'] = '2027-01-03';
+      final coming = read(raw).coming;
+      expect(aheadBillFacts(coming.first, today: tuesday), [
+        'Venció el 21 de diciembre',
+        'no está en la cartola al 3 ene',
+        'estimado',
+      ]);
+      expect(aheadWeekFacts(coming[1], today: tuesday), [
+        'Venció el 28 de diciembre',
+        'nómina guardada',
+        'no está en la cartola al 3 ene',
+      ]);
+    });
+
+    test('una base que todavía no lo trae muestra lo de antes', () {
+      expect(ahead.waiting, isNull);
+      expect(ahead.available, ahead.total);
+      expect(CashWaiting.fromMap({'total': 0, 'items': <Object?>[]}), isNull);
+    });
+  });
+
   test('los sueldos y las compras no se dan por pagados aquí', () {
     expect(
       {

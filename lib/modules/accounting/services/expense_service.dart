@@ -3,8 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/list_reader.dart' show ListReader;
 import '../models/expense.dart';
 import '../models/expense_attachment.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_category.dart';
 import '../models/expense_entry_check.dart';
 import '../models/expense_link.dart';
@@ -14,6 +16,17 @@ import '../models/expense_payment.dart';
 import '../models/expense_template.dart';
 import 'financial_projection_refresh_coordinator.dart';
 import '../../../shared/services/network/transport_failure.dart';
+
+/// La base no aceptó el cambio, y por qué: «El monto, el medio y la fecha son del
+/// movimiento del banco».
+class ExpenseRefused implements Exception {
+  const ExpenseRefused(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => reason;
+}
 
 class ExpenseService extends ChangeNotifier {
   ExpenseService(
@@ -227,12 +240,22 @@ class ExpenseService extends ChangeNotifier {
     return rows.firstOrNull?['voucher_id']?.toString();
   }
 
-  /// El movimiento del banco del que nació [expense], si vino de la
-  /// conciliación: su pago es el de ese movimiento.
-  Future<String?> bankRowOf(Expense expense) async {
+  /// El movimiento del banco que pagó un gasto; `null` si no tiene.
+  Future<ExpenseBankRow?> bankRowOf(String expenseId) async {
+    try {
+      final raw = await _databaseService
+          .rpc('expense_bank_v1', params: {'p_expense_id': expenseId});
+      return raw is Map
+          ? ExpenseBankRow.fromJson(Map<String, dynamic>.from(raw))
+          : null;
+    } catch (error) {
+      if (!ListReader.missing(error)) rethrow;
+    }
+    // Una base anterior a 20261231192000: sólo se puede ir a verlo.
     final payments = [
-      for (final payment in expense.payments)
-        if (payment.id case final id?) id,
+      for (final payment in await _databaseService.select('expense_payments',
+          selectColumns: 'id', where: 'expense_id=$expenseId'))
+        payment['id'].toString(),
     ];
     if (payments.isEmpty) return null;
     final rows = await _databaseService.select(
@@ -242,7 +265,8 @@ class ExpenseService extends ChangeNotifier {
       whereIn: payments,
       limit: 1,
     );
-    return rows.firstOrNull?['row_id']?.toString();
+    final id = rows.firstOrNull?['row_id']?.toString();
+    return id == null ? null : ExpenseBankRow(id: id);
   }
 
   Future<ExpenseCategory> saveCategory(ExpenseCategory category) async {
@@ -448,9 +472,15 @@ class ExpenseService extends ChangeNotifier {
       // Ya se lee como frase y dice si quedó en el equipo (y si se envía solo).
       rethrow;
     } catch (e) {
-      throw Exception('No se pudo guardar el gasto: $e');
+      throw _failure('No se pudo guardar el gasto', e);
     }
   }
+
+  /// Lo que la base le contesta a la persona, sin su código; lo demás, como venía.
+  static Exception _failure(String what, Object error) =>
+      error is PostgrestException && (error.hint ?? '').startsWith('expense_')
+          ? ExpenseRefused(error.message)
+          : Exception('$what: $error');
 
   Future<Expense> _saveExistingExpenseAtomically(Expense expense) async {
     if (expense.updatedAt == null) {
@@ -628,35 +658,51 @@ class ExpenseService extends ChangeNotifier {
     }
   }
 
+  /// Elimina un gasto con su pago y su asiento, en una sola escritura. El que
+  /// nació del banco queda anulado y su movimiento vuelve como pregunta.
   Future<void> deleteExpense(String id) async {
     try {
-      final tenantId = await _databaseService.requireSessionTenantId();
-      await _client
-          .from('expense_links')
-          .delete()
-          .eq('expense_id', id)
-          .eq('tenant_id', tenantId);
-
-      final paymentRows = await _databaseService.select(
-        'expense_payments',
-        where: 'expense_id=$id',
-      );
-
-      for (final payment in paymentRows) {
-        final paymentId = payment['id']?.toString();
-        if (paymentId == null || paymentId.isEmpty) continue;
-        await _databaseService.delete('expense_payments', paymentId);
-      }
-
-      await _databaseService.delete('expenses', id);
+      await _remove(id);
       _recordFinancialChange(
         FinancialProjectionChangeKind.expense,
         entityId: id,
       );
       _expensesChanged();
+    } on ErpConnectionException {
+      // Ya se lee como frase y dice si quedó en el equipo.
+      rethrow;
     } catch (e) {
-      throw Exception('No se pudo eliminar el gasto: $e');
+      throw _failure('No se pudo eliminar el gasto', e);
     }
+  }
+
+  Future<void> _remove(String id) async {
+    try {
+      await _databaseService.rpc('remove_expense_v1', params: {
+        'p_expense_id': id,
+        'p_operation_key': const Uuid().v4(),
+      });
+      return;
+    } catch (error) {
+      if (!ListReader.missing(error)) rethrow;
+    }
+    // Una base anterior a 20261231192000, de a una tabla.
+    final tenantId = await _databaseService.requireSessionTenantId();
+    await _client
+        .from('expense_links')
+        .delete()
+        .eq('expense_id', id)
+        .eq('tenant_id', tenantId);
+    final paymentRows = await _databaseService.select(
+      'expense_payments',
+      where: 'expense_id=$id',
+    );
+    for (final payment in paymentRows) {
+      final paymentId = payment['id']?.toString();
+      if (paymentId == null || paymentId.isEmpty) continue;
+      await _databaseService.delete('expense_payments', paymentId);
+    }
+    await _databaseService.delete('expenses', id);
   }
 
   Future<Expense> postExpense(String id) async {

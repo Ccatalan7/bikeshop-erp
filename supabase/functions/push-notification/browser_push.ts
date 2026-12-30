@@ -180,6 +180,27 @@ export async function pushAuthorization(
   }, k=${identity.publicKey}`;
 }
 
+const signed = new Map<string, { until: number; header: Promise<string> }>();
+
+/**
+ * La misma firma durante una hora: Apple pide no renovarla más seguido
+ * (developer.apple.com, «Sending web push notifications in web apps»).
+ */
+export function keptAuthorization(
+  identity: PushIdentity,
+  address: string,
+  now: Date,
+): Promise<string> {
+  const key = `${identity.publicKey} ${new URL(address).origin}`;
+  const kept = signed.get(key);
+  if (kept && kept.until > now.getTime()) return kept.header;
+  const header = pushAuthorization(identity, address, now);
+  signed.set(key, { until: now.getTime() + 60 * 60 * 1000, header });
+  // Una que no se pudo firmar no se guarda.
+  header.catch(() => signed.delete(key));
+  return header;
+}
+
 export function browserNoticeJson(notice: BrowserNotice): string {
   return JSON.stringify({
     web_push: 8030,
@@ -200,7 +221,7 @@ export async function ringBrowser(
   const response = await fetch(device.address, {
     method: "POST",
     headers: {
-      "Authorization": await pushAuthorization(
+      "Authorization": await keptAuthorization(
         identity,
         device.address,
         new Date(),

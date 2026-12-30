@@ -291,6 +291,7 @@ const Set<String> _readsWithoutReadName = {
   'smart_task_attachment_pending_cleanup_v2',
   'smart_task_attachment_recovery_status_v1',
   'smart_task_thread_v1',
+  'staff_clock_v1',
   'stock_count_v1',
   'stock_movement_detail_v1',
   'stock_needs_v1',
@@ -304,6 +305,8 @@ const Set<String> _readsWithoutReadName = {
   'aliexpress_purchase_v1',
   // Lo que un gasto dice mientras se anota (20261230001000).
   'expense_entry_check_v1',
+  // De qué movimiento del banco salió un gasto (20261231192000).
+  'expense_bank_v1',
   // Cómo le ha ido a una marca en el taller (20261230011000).
   'part_grade_record_v1',
   'stock_events_v1',
@@ -313,6 +316,7 @@ const Set<String> _readsWithoutReadName = {
   'supplier_dues_v1',
   'supplier_for_origin_v1',
   'supplier_last_availability_v1',
+  'team_people_v1',
   'supplier_last_need_portal_search_v1',
   'supplier_legacy_transport_for_origin_v1',
   'supplier_need_portal_search_by_operation_key_v1',
@@ -463,6 +467,8 @@ const Map<String, String> _rpcLabels = {
   'job_part_decide_v1': 'Repuesto del trabajo',
   'job_part_tell_v1': 'Fecha dicha al cliente',
   'record_freight_expense_v1': 'Flete',
+  'save_expense_aggregate': 'Gasto',
+  'remove_expense_v1': 'Gasto eliminado',
   'accept_month_v1': 'Cierre del mes',
   'set_bike_maintenance_reminder_v1': 'Aviso de mantención',
   'save_planned_bill_v1': 'Pago que viene',

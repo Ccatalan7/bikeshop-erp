@@ -3463,13 +3463,50 @@ todos los demás se agregó algo por el camino.
   con stock y precio, pero la lista, el carro y los pedidos usan el costo de la última compra o el de la ficha. Arreglo: un solo dueño del
   costo de hoy, que lean `stock_need_position_internal`, `stock_cart_rows_internal` y `stock_orders_internal`. Y lo que viene se cuenta
   como si llegara a tiempo: una caja atrasada tapa la falta igual que una que llega mañana.
-- 2026-12-29 · **R-269, abierta: un gasto que nació del banco no se puede corregir.** `save_expense_aggregate` rechaza un gasto con pago
-  propio y la pantalla a la que manda no existe: se llena el formulario y al guardar sale un error en inglés. Eliminarlo deja suelto su
-  movimiento. Por ahora la ficha nueva lleva a su movimiento del banco. Falta: corregir qué fue, proveedor, categoría y documento, con el
-  monto, el medio y la fecha fijos, y que eliminarlo devuelva el movimiento como pregunta.
+- 2026-12-29 · **R-292, abierta: una compra con su recepción anotada se puede devolver a borrador** desde la página de siempre: se borra su asiento y las unidades
+  siguen en el stock. No le pasó a ninguna de las 102 compras. La hoja nueva no lo ofrece, pero la base tampoco lo impide. Falta la guardia en
+  `handle_purchase_invoice_reversal` y que la pantalla ofrezca anular antes la recepción.
+
+- 2026-12-29 · **R-295, abierta: un trabajo se puede terminar con un adicional aceptado sin agregar, y nada avisa.** Ni el paso de la app ni `job_move_*` miran
+  `chat_review_actions`: la factura sale sin lo que el cliente ya aceptó. Va en el camino común del siguiente paso: avisa, ofrece agregarlo, y se puede
+  terminar igual.
 
 ### Cerrado
 
+- 2026-12-29 · **R-269: un gasto que pagó un movimiento del banco no se podía corregir, y eliminarlo dejaba el movimiento conciliado con nada**
+  (`20261231192000`). La conciliación escribe el gasto con su pago aparte y `save_expense_aggregate` rechazaba todo gasto con pago aparte: 85 (74 de un
+  movimiento y 11 partes de uno dividido), 49 sin la ficha de su proveedor y ninguno con su documento. Otros 15, anotados a mano y calzados después, se
+  podían corregir enteros: con otro monto el libro dejaba de decir lo que dice el banco. Ahora se corrige qué fue, proveedor, categoría y documento; el
+  monto, el medio y el día son del movimiento. Al eliminarlo se anula con sus reversos y el movimiento vuelve como pregunta; uno dividido vuelve entero.
+  Lo corregido es lo que se propone el mes siguiente. Ensayado con cuatro gastos reales: el asiento del pago idéntico, 0 descuadres. Interruptor:
+  `expense_from_bank_mode`. Contrato: `bank-reconciliation-contract.md`, «An expense the bank paid is corrected». **Lección:** un calce lo tiene que
+  cuidar la base en lo que calza y no cada pantalla. «Revertir pago» en una nómina antigua dejaba suelto su movimiento por el mismo hueco.
+- 2026-12-29 · **R-296: un mensaje escrito con el taller cerrado no sonaba nunca** (`20261231044000`). La función de avisos pedía los aparatos que podían
+  sonar a esa hora, no había ninguno y ahí terminaba («No device to ring now»). Ahora queda en `team_message_notices` y suena una vez, junto con los
+  demás, al abrir, al marcar la entrada o al activar los avisos. Quien ya marcó su entrada está trabajando: le suena aunque el taller no haya abierto.
+- 2026-12-29 · **R-297: un iPhone en Safari no podía recibir avisos y nadie lo decía** (`20261231043000`). Un mecánico entró siempre por Safari: ahí
+  `Notification` no existe, `WebNotices` quedaba «no disponible» y la app no ofrecía nada ni avisaba a quien le escribía. Ahora el teléfono dice en qué
+  está (`staff_browser_notices`), se le muestran los pasos (`/settings/avisos`) y quien escribe ve si le suena y por qué no. «Compartir» está en tres
+  lugares distintos según Safari 18, 26 o 27.
+- 2026-12-29 · **R-294: el sí de un cliente se botaba por «repetido»** (`20261231127000`). `finish_chat_review` comparaba tipo, trabajo y paso, y con un
+  mensaje en común botaba: un adicional cita siempre la oferta del taller, la misma que ya había citado la pregunta «¿cuánto sale?». «Hoy» siguió
+  pidiendo terminar la bici sin ese arreglo. Cinco de 258 lecturas en 45 días, y las cinco eran nuevas. Repetido es ahora lo mismo sin ningún mensaje
+  nuevo detrás. **Lección:** la cita no es la prueba. En los cinco adicionales de la historia Claude citó el precio que escribió el taller, nunca el
+  «ok» del cliente: una regla que comparara por la cita habría pasado las pruebas inventadas y vuelto a perder el sí. Y lo que se bota no se guardaba:
+  hubo que deducir con qué había chocado.
+- 2026-12-29 · **Que Claude leyera un chat bajaba la pregunta del cliente del segundo lugar al sexto** (`20261231024000`), porque una fila con lectura
+  pesaba fijo y no contaba la espera. Lo encontró la primera corrida de la revisión diaria del agente. **Lección:** un dato nuevo sobre una fila no
+  puede reemplazar lo que ya se sabía de ella; se comparan.
+- 2026-12-29 · **R-293: «Disponible» mostraba plata que ya salió o que se debe** (`20261231022000`). El saldo es el de la última cartola, y lo que venció
+  después se mostraba como pregunta sin restarse; una semana de sueldos sin pagar desaparecía al lunes siguiente. Ahora lo que la cartola todavía no
+  puede traer se resta y se nombra, y lo que ya cubre y no trae se debe. **Lección:** la primera versión devolvía la plata al contestar «Ya se pagó, del
+  banco» con la fecha que viene puesta, porque esa fecha es la del vencimiento y la cartola suele llegar más allá. Un dato que el formulario propone no
+  es algo que la persona dijo; apareció al ensayar la respuesta, no la lectura.
+- 2026-12-29 · **R-279: la historia de una cosa repetía y callaba** (`20261231191000`). Leída con 262 cosas reales antes de darla por lista: 37 avisos
+  salían dos veces seguidas porque cada vía es una fila; en 219 de 550 facturas «Creada» quedaba después del pago del mismo guardado, porque
+  `started_at` de `inventory_accounting_operations` es la hora del reloj y no la de la transacción; y la recepción aceptada no decía si fue con el
+  botón o con su enlace, porque el texto esperaba otros códigos. **Lección:** con datos inventados todo se leía bien. Las palabras de una pantalla se
+  prueban con los códigos que la base permite (sus `check`) y con una muestra de lo real; `one_story_per_thing.sql` avisa si la base suma un código.
 - 2026-12-29 · **R-270: Claude estuvo veinte días sin actuar y nadie lo notó** (`20261231120000`, `20261231123000`). El modo era un selector de un toque y
   nada anotaba quién lo cambiaba: el 9 de diciembre pasó a «Sólo propone» al recorrer la pantalla en la app de prueba. Ahora cada cosa que hace solo tiene
   su interruptor, la base comprueba por su cuenta antes de hacerla, se deshace, y a la segunda deshecha vuelve a proponer con un aviso. El examen diario

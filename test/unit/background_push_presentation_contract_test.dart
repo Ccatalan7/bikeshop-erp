@@ -21,8 +21,12 @@ void main() {
       'supabase/functions/push-notification/index.ts',
     ).readAsStringSync();
 
-    expect(source, contains('android: {'));
-    expect(source, contains('notification: {'));
-    expect(source, contains('alert: { title: senderName, body }'));
+    // Un mensaje al tiro y los que esperaban se muestran igual: `chatAlert`.
+    final alert = source.substring(source.indexOf('function chatAlert('),
+        source.indexOf('async function handleTeamMessages('));
+    expect(alert, contains('android: {'));
+    expect(alert, contains('notification: {'));
+    expect(alert, contains('alert: { title, body }'));
+    expect('chatAlert('.allMatches(source), hasLength(3));
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/modules/accounting/models/account.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense.dart';
+import 'package:vinabike_erp/modules/accounting/models/expense_bank_row.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_category.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_entry_check.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_line.dart';
@@ -187,7 +188,9 @@ class FakeExpenses extends _Fake implements ExpenseService {
   /// Lo que lleva ligado: su compra, o la nómina en que se pagó.
   List<ExpenseLink> storedLinks = const [];
   String? payroll;
-  String? bankRow;
+
+  /// El movimiento del banco que lo pagó.
+  ExpenseBankRow? bankRow;
   final deleted = <String>[];
   Object? failsWith;
 
@@ -245,7 +248,7 @@ class FakeExpenses extends _Fake implements ExpenseService {
   Future<String?> payrollOf(String expenseId) async => payroll;
 
   @override
-  Future<String?> bankRowOf(Expense expense) async => bankRow;
+  Future<ExpenseBankRow?> bankRowOf(String expenseId) async => bankRow;
 
   @override
   Future<void> deleteExpense(String id) async {

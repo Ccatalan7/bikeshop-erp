@@ -1326,6 +1326,19 @@ AgentTodayLine _saidLine(
     JobStepCode.decline => 0.0,
     _ => owes ? job.balance : job.total,
   };
+  // Escribió después de lo que leyó Claude: ya no es un hecho, es una pregunta.
+  // El 29-12-2026 un cliente aceptó otro arreglo y la fila seguía pidiendo
+  // terminar la bici.
+  final after = said.after;
+  final asks = after == null
+      ? null
+      : switch (said.step) {
+          JobStepCode.finish => '¿está lista?',
+          JobStepCode.decline => '¿no acepta?',
+          JobStepCode.approve => '¿aprobó?',
+          JobStepCode.deliver => '¿se la llevó?',
+          _ => null,
+        };
   return AgentTodayLine(
     icon: switch (said.step) {
       JobStepCode.finish => Icons.check_circle_outline,
@@ -1336,13 +1349,19 @@ AgentTodayLine _saidLine(
       _ => Icons.pause_circle_outline,
     },
     title: person,
-    label: visit == null
-        ? 'Falta en la tabla'
-        : agentTodayVisitLabel(visit, now: now),
+    heading: asks == null ? null : '$person, $asks',
+    label: visit != null
+        ? agentTodayVisitLabel(visit, now: now)
+        : after == null
+            ? 'Falta en la tabla'
+            : 'Por confirmar',
     facts: [
       if (visit != null)
         AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
             urgent: _isToday(visit, now)),
+      if (after?.at case final at?)
+        AgentTodayFact('escribió ${agentTodayWhen(at, now: now)}',
+            urgent: true),
       AgentTodayFact(_saidFact(said, now)),
       if (job.statusName case final name?) AgentTodayFact('Tabla: $name'),
       if (money > 0) AgentTodayFact(jobStepMoney(money), money: true),

@@ -296,7 +296,17 @@ class _AgentTodayViewState extends State<AgentTodayView>
             isNamed: true),
     ];
     // El banco trae sus propias preguntas y su título: lo demás va debajo.
-    final hasBank = isOpen && plan.bank > 0;
+    final hasBank = plan.bank > 0 && (isOpen || plan.splitsShop);
+    final restLine = _OpensLine(
+      key: const ValueKey('agent-today-rest'),
+      icon: plan.splitsShop ? Icons.storefront_outlined : null,
+      title:
+          plan.splitsShop ? '${plan.hidden} del taller' : '${plan.hidden} más',
+      facts: agentTodayRestSorts(plan, now: now),
+      open: _showsRest,
+      touch: handlers.touch,
+      onToggle: () => setState(() => _showsRest = !_showsRest),
+    );
     final first = [
       ..._cardRows(plan.shown, handlers,
           receipt: done,
@@ -306,16 +316,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
             isNamed: true),
       if (controller.reviewsFailed)
         _reviewsDown(context, controller, handlers.touch),
-      if (plan.hides)
-        _OpensLine(
-          key: const ValueKey('agent-today-rest'),
-          title: '${plan.hidden} más',
-          facts: agentTodayRestSorts(plan, now: now),
-          open: _showsRest,
-          touch: handlers.touch,
-          onToggle: () => setState(() => _showsRest = !_showsRest),
-        ),
-      if (isOpen && !hasBank) ...restRows,
+      if (plan.hides && !plan.splitsShop) restLine,
+      if (isOpen && !hasBank && !plan.splitsShop) ...restRows,
     ];
     final after = [
       if (hasBank)
@@ -326,7 +328,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
           client: widget.bankClient ?? _bankClient,
           handlers: handlers,
         ),
-      if (hasBank && restRows.isNotEmpty) ...[
+      if (hasBank && restRows.isNotEmpty && !plan.splitsShop) ...[
         AISurfaceTitle(title: 'Lo demás', trailing: '${restRows.length}'),
         AISurface.rows(children: _ruled(restRows)),
       ],
@@ -345,9 +347,13 @@ class _AgentTodayViewState extends State<AgentTodayView>
         ? const <Widget>[]
         : _past(context, today, now);
     final last = [
+      if (plan.splitsShop) ...[
+        ..._ruled([restLine, if (_showsRest) ...restRows]),
+        if (past.isNotEmpty) const AISurfaceRule(),
+      ],
       ...past,
       if (today.statement case final waiting?) ...[
-        if (past.isNotEmpty) const AISurfaceRule(),
+        if (past.isNotEmpty || plan.splitsShop) const AISurfaceRule(),
         ..._ruled([
           _OpensLine(
             key: const ValueKey('agent-today-statement'),
@@ -423,6 +429,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
               !controller.reviewsFailed &&
               done == null)
             const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
+          if (plan.splitsShop && lead == null && first.isEmpty && !hasBank)
+            const _Empty(icon: Icons.done_all, title: 'Lo tuyo, al día'),
           ...after,
           if (last.isNotEmpty) ...[
             const SizedBox(height: 10),

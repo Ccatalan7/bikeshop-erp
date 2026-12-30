@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/record_sheet.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
@@ -121,8 +122,12 @@ class SalesInvoiceView extends StatelessWidget {
               lines,
             ],
             if (accounting != null)
-              _Accounting(
-                invoice: invoice,
+              RecordAccounting(
+                posted: const {
+                  InvoiceStatus.confirmed,
+                  InvoiceStatus.overdue,
+                  InvoiceStatus.paid,
+                }.contains(invoice.status),
                 entries: accounting!.journalEntries,
                 now: now,
                 inset: edge,
@@ -138,10 +143,6 @@ class SalesInvoiceView extends StatelessWidget {
     });
   }
 }
-
-/// El margen de lo que no se toca.
-Widget _inset(double inset, Widget child) =>
-    Padding(padding: EdgeInsets.symmetric(horizontal: inset), child: child);
 
 /// Cómo se ve cada estado: sólo se pinta lo que pide algo.
 ({Color color, IconData? icon}) _tone(BuildContext context, InvoiceTone tone) {
@@ -352,7 +353,7 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _inset(
+        recordInset(
           inset,
           Text(
             jobStepMoney(invoice.total),
@@ -366,7 +367,7 @@ class _Summary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        _inset(
+        recordInset(
           inset,
           Row(children: [
             if (tone.icon != null) ...[
@@ -385,7 +386,7 @@ class _Summary extends StatelessWidget {
         ),
         if (gone && invoice.voidReason?.trim().isNotEmpty == true) ...[
           const SizedBox(height: 6),
-          _inset(
+          recordInset(
             inset,
             Text(
               [
@@ -400,7 +401,7 @@ class _Summary extends StatelessWidget {
         ],
         if (main != null) ...[
           const SizedBox(height: 16),
-          _inset(
+          recordInset(
             inset,
             VbButton(
               key: ValueKey('invoice-${main.name}'),
@@ -414,9 +415,10 @@ class _Summary extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 16),
-        _Facts(inset: inset, children: [
+        RecordFacts(inset: inset, children: [
           if (payments == null && invoice.paidAmount > 0)
-            _FactRow(inset: inset, label: 'Pagos', value: '…', quiet: true),
+            RecordFactRow(
+                inset: inset, label: 'Pagos', value: '…', quiet: true),
           if (payments != null && whole == null)
             for (final payment in payments)
               _PaymentRow(
@@ -428,30 +430,30 @@ class _Summary extends StatelessWidget {
                     : () => view.onPayment!(payment),
               ),
           if (payments != null && payments.isEmpty && invoice.paidAmount > 0)
-            _FactRow(
+            RecordFactRow(
                 inset: inset,
                 label: 'Pagado',
                 value: '',
                 amount: jobStepMoney(invoice.paidAmount)),
           if (invoice.creditedAmount >= 1)
-            _FactRow(
+            RecordFactRow(
                 inset: inset,
                 label: 'Nota de crédito',
                 value: '',
                 amount: '−${jobStepMoney(invoice.creditedAmount)}'),
           if (invoice.refundedAmount >= 1)
-            _FactRow(
+            RecordFactRow(
                 inset: inset,
                 label: 'Devuelto',
                 value: '',
                 amount: '−${jobStepMoney(invoice.refundedAmount)}'),
           if (invoice.customerCreditBalance >= 1)
-            _FactRow(
+            RecordFactRow(
                 inset: inset,
                 label: 'A favor',
                 value: '',
                 amount: jobStepMoney(invoice.customerCreditBalance)),
-          _FactRow(
+          RecordFactRow(
             inset: inset,
             label: 'Cliente',
             value: customer.isEmpty ? 'Mostrador' : customer,
@@ -462,19 +464,19 @@ class _Summary extends StatelessWidget {
             onTap: customer.isEmpty ? view.onPutCustomer : view.onCustomer,
           ),
           if (origin != null)
-            _FactRow(
+            RecordFactRow(
               inset: inset,
               label: origin.label,
               value: origin.value,
               onTap: view.onOrigin,
             ),
           if (owes && due != null && !due.isBefore(view.now))
-            _FactRow(
+            RecordFactRow(
                 inset: inset,
                 label: 'Vence',
                 value: invoiceDay(due, now: view.now)),
           if (reference != null)
-            _FactRow(inset: inset, label: 'Referencia', value: reference),
+            RecordFactRow(inset: inset, label: 'Referencia', value: reference),
         ]),
       ],
     );
@@ -584,91 +586,6 @@ class _PaymentRow extends StatelessWidget {
   }
 }
 
-class _Facts extends StatelessWidget {
-  const _Facts({required this.inset, required this.children});
-
-  final double inset;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final hair = VinabikeThemeRoles.of(context).hairline;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final child in children) ...[
-        Divider(height: 1, color: hair, indent: inset, endIndent: inset),
-        child,
-      ],
-    ]);
-  }
-}
-
-/// Un dato: qué es, cuál es y, si se toca, a dónde lleva.
-class _FactRow extends StatelessWidget {
-  const _FactRow({
-    required this.inset,
-    required this.label,
-    required this.value,
-    this.amount,
-    this.action,
-    this.quiet = false,
-    this.onTap,
-  });
-
-  final double inset;
-  final String label;
-  final String value;
-  final String? amount;
-  final String? action;
-  final bool quiet;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset, vertical: 8),
-          child: Row(children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 76),
-              child: Text(label,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(value,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: quiet ? null : FontWeight.w600,
-                      color: quiet ? scheme.onSurfaceVariant : null)),
-            ),
-            if (amount != null) ...[
-              const SizedBox(width: 12),
-              Text(amount!,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
-            ],
-            if (action != null)
-              Text(action!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.primary, fontWeight: FontWeight.w600))
-            else if (onTap != null) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_right,
-                  size: 20, color: scheme.onSurfaceVariant),
-            ],
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 // ───────────── Qué se vendió ─────────────
 
 class _Lines extends StatelessWidget {
@@ -717,7 +634,8 @@ class _Lines extends StatelessWidget {
     final quiet =
         theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
     if (invoice.items.isEmpty) {
-      return _inset(inset, Text('Sin productos ni servicios', style: quiet));
+      return recordInset(
+          inset, Text('Sin productos ni servicios', style: quiet));
     }
     final off =
         invoice.items.fold<double>(0, (sum, item) => sum + item.lineTotal) -
@@ -762,7 +680,7 @@ class _Lines extends StatelessWidget {
             ]),
           ),
         const SizedBox(height: 12),
-        _inset(
+        recordInset(
           inset,
           Text(
             invoice.ivaAmount >= 1
@@ -851,151 +769,6 @@ class _LineRowState extends State<_LineRow> {
               style: theme.textTheme.bodyLarge?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
-      ),
-    );
-  }
-}
-
-// ───────────── Sus asientos ─────────────
-
-/// «Contabilidad · 2 asientos»: cerrada, y dice qué trae.
-class _Accounting extends StatefulWidget {
-  const _Accounting({
-    required this.invoice,
-    required this.entries,
-    required this.now,
-    required this.inset,
-  });
-
-  final Invoice invoice;
-  final List<DocumentJournalEntryRecord> entries;
-  final DateTime now;
-  final double inset;
-
-  @override
-  State<_Accounting> createState() => _AccountingState();
-}
-
-class _AccountingState extends State<_Accounting> {
-  bool _open = false;
-
-  bool get _posted => const {
-        InvoiceStatus.confirmed,
-        InvoiceStatus.overdue,
-        InvoiceStatus.paid,
-      }.contains(widget.invoice.status);
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = widget.entries;
-    if (entries.isEmpty && !_posted) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final quiet =
-        theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
-    final label = switch (entries.length) {
-      0 => 'Contabilidad · sin asientos',
-      1 => 'Contabilidad · 1 asiento',
-      final n => 'Contabilidad · $n asientos',
-    };
-    return Padding(
-      padding: EdgeInsets.fromLTRB(widget.inset, 16, widget.inset, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: entries.isNotEmpty,
-            expanded: _open,
-            child: InkWell(
-              key: const ValueKey('invoice-accounting'),
-              borderRadius: BorderRadius.circular(8),
-              onTap:
-                  entries.isEmpty ? null : () => setState(() => _open = !_open),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(children: [
-                  Expanded(child: Text(label, style: quiet)),
-                  if (entries.isNotEmpty)
-                    Icon(
-                        _open
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                        color: scheme.onSurfaceVariant),
-                ]),
-              ),
-            ),
-          ),
-          if (_open)
-            for (final entry in entries) _Entry(entry: entry, now: widget.now),
-        ],
-      ),
-    );
-  }
-}
-
-class _Entry extends StatelessWidget {
-  const _Entry({required this.entry, required this.now});
-
-  final DocumentJournalEntryRecord entry;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final hair = VinabikeThemeRoles.of(context).hairline;
-    final quiet =
-        theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    final figure = theme.textTheme.bodyMedium
-        ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    Widget amount(double value) => SizedBox(
-          width: 96,
-          child: Text(value.abs() < .5 ? '' : jobStepMoney(value),
-              textAlign: TextAlign.end, style: figure),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Expanded(
-              child: Text(
-                [entry.entryNumber, invoiceDay(entry.date, now: now)]
-                    .where((text) => text.isNotEmpty)
-                    .join(' · '),
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            SizedBox(
-                width: 96,
-                child: Text('Debe', textAlign: TextAlign.end, style: quiet)),
-            SizedBox(
-                width: 96,
-                child: Text('Haber', textAlign: TextAlign.end, style: quiet)),
-          ]),
-          const SizedBox(height: 4),
-          for (final line in entry.lines) ...[
-            Divider(height: 1, color: hair),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Text(
-                    [line.accountCode, line.accountName]
-                        .where((text) => text.isNotEmpty)
-                        .join(' · '),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ),
-                amount(line.debitAmount),
-                amount(line.creditAmount),
-              ]),
-            ),
-          ],
-        ],
       ),
     );
   }

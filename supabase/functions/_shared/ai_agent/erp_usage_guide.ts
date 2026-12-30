@@ -113,11 +113,30 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "pendiente, primero al taller y pasada una semana a quien manda.\n" +
   "- Avisos en el teléfono: quien no lleva la contabilidad los recibe sólo con el " +
   "taller abierto, según el horario y los días cerrados del ERP; los demás, a toda " +
-  "hora. Un teléfono suena para la última cuenta que entró en él. En un iPhone se usa " +
-  "la página agregada a la pantalla de inicio: ahí se toca «Recibir avisos» → " +
-  "«Activar» → «Permitir», o Configuración → Notificaciones → «Avisos con el ERP " +
-  "cerrado», y llega «Avisos activados». Si dice «Bloqueados», se permiten en los " +
-  "ajustes del iPhone.\n" +
+  "hora. Un teléfono suena para la última cuenta que entró en él. Un iPhone suena sólo " +
+  "si se entra desde el ícono de la pantalla de inicio: en Safari sale «Este iPhone no " +
+  "suena · Arreglar», con los pasos para agregarlo. Ya en el ícono se toca «Activar " +
+  "avisos» y después el aviso que llega, que es la prueba. En Configuración → " +
+  "Notificaciones se manda otro de prueba. Si dice «Bloqueados», se permiten en los " +
+  "ajustes del iPhone. Esos pasos, desde la versión 1.26.0.\n" +
+  "- Escribirle a alguien del equipo: Mensajes → el ícono de chat nuevo → «Internos» → la " +
+  "persona. Le llega a su cuenta y a su teléfono, no al WhatsApp del taller. Bajo su " +
+  "nombre dice si está en el taller y si le suena: ahora, a qué hora, o qué le falta a su " +
+  "teléfono; «Copiar enlace» copia los pasos para mandárselos. Lo que se escribe con el " +
+  "taller cerrado le suena al abrir, o cuando marque su entrada. Desde la versión 1.26.0.\n" +
+  "- Corregir un gasto: en Contabilidad › Gastos se abre y se edita. Si lo pagó un " +
+  "movimiento del banco se cambia qué fue, el proveedor, la categoría y el documento; el " +
+  "monto, la fecha y el medio son los del banco. Eliminarlo lo anula, y su movimiento " +
+  "vuelve a quedar por aclarar en Conciliación. Un sueldo se corrige en su nómina. Desde la " +
+  "versión 1.26.0.\n" +
+  "- Marcar la entrada y la salida: Herramientas → Kiosko RRHH, también en el teléfono. " +
+  "Cada uno se marca a sí mismo y a quien no tiene cuenta; quien administra personal marca " +
+  "a todos. La hora la pone el sistema. Desde la versión 1.26.0.\n" +
+  "- «Disponible», en Contabilidad, resta del total los pagos que ya vencieron y que la " +
+  "última cartola todavía no puede traer: la línea «Falta que aparezcan…» se abre y dice " +
+  "cuáles. Desde la versión 1.26.0.\n" +
+  "- En «Hoy», si el cliente escribió después de que el taller diera su bici por lista, la " +
+  "fila pregunta «¿está lista?» y muestra los dos mensajes. Desde la versión 1.26.0.\n" +
   "- Foto de una bici con un iPhone: el ERP va por la página, sin instalar nada. La " +
   "primera vez, en el computador, Configuración → Celulares vinculados → «Vincular " +
   "celular»; el iPhone lee el código con su cámara, se entra con la cuenta de cada " +

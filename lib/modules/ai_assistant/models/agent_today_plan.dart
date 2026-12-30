@@ -24,6 +24,7 @@ class AgentTodayPlan {
     required this.bank,
     required this.others,
     required this.hides,
+    this.splitsShop = false,
   });
 
   factory AgentTodayPlan.of(
@@ -42,12 +43,21 @@ class AgentTodayPlan {
     ];
     // Lo de antes de cerrar, y lo que alguien le dejó a quien mira, ya va
     // primero.
+    final splitsShop = today.isOwner && cards.any((card) => !_isOwners(card));
     final lead = hasClosing || turn.mine.isNotEmpty
         ? null
-        : agentTodayLead(
-            placed.fold(today, (list, key) => list.without(key)),
-            now: now,
-          );
+        : splitsShop
+            ? _sorted([
+                for (final card in cards)
+                  if (_isOwners(card) &&
+                      card.item.kind != AgentTodayKind.sourceDown)
+                    card,
+              ], today.byWeight ? _byWeight : (_, __) => 0)
+                .firstOrNull
+            : agentTodayLead(
+                placed.fold(today, (list, key) => list.without(key)),
+                now: now,
+              );
     // Una parte que no se pudo leer se dice siempre: la lista está incompleta.
     final down = [
       for (final card in cards)
@@ -79,6 +89,20 @@ class AgentTodayPlan {
                 AgentToday.cardsFor(closing.other).length
             : 0);
     final room = max(0, atSight - above);
+    if (splitsShop) {
+      final his = queue.where(_isOwners).toList();
+      return AgentTodayPlan._(
+        lead: lead,
+        shown: [...down, ...his.take(room)],
+        reviews: const [],
+        rest: [...his.skip(room), ...queue.where((card) => !_isOwners(card))],
+        restReviews: bikes,
+        bank: bank,
+        others: turn.others.fold(0, (sum, one) => sum + one.cards.length),
+        hides: true,
+        splitsShop: true,
+      );
+    }
     final shown = min(room, queue.length);
     final shownBikes = min(room - shown, bikes.length);
     // Al banco se le contesta ahí mismo y ocupa lo suyo: con cinco cosas a la
@@ -126,9 +150,19 @@ class AgentTodayPlan {
   /// ¿Hay algo que abrir? Entonces el banco y lo de los compañeros van adentro.
   final bool hides;
 
+  /// Quien lleva el negocio ve a la vista lo que sólo él puede hacer, el banco
+  /// incluido; lo del taller va entero en su línea. Mirando la lista de verdad
+  /// del 29 de diciembre, tres de sus cinco eran contar la caja, armar un
+  /// presupuesto y cobrar una bici, y él no está en el taller.
+  final bool splitsShop;
+
+  static bool _isOwners(AgentTodayCard card) =>
+      card.items.any((item) => item.forOwner);
+
   /// Cuántas dice la línea.
-  int get hidden =>
-      hides ? rest.length + restReviews.length + bank + others : 0;
+  int get hidden => hides
+      ? rest.length + restReviews.length + (splitsShop ? 0 : bank) + others
+      : 0;
 
   static int _byWeight(AgentTodayCard a, AgentTodayCard b) {
     final top = _top(b) - _top(a);
@@ -159,7 +193,7 @@ List<String> agentTodayRestSorts(AgentTodayPlan plan, {required DateTime now}) {
     add(_comesToday(card.item, now) ? _Sort.visit : _sortOf(card.item));
   }
   add(_Sort.review, plan.restReviews.length);
-  add(_Sort.bank, plan.bank);
+  if (!plan.splitsShop) add(_Sort.bank, plan.bank);
   add(_Sort.others, plan.others);
   int rank(_Sort sort) => switch (sort) {
         _Sort.waiting => 1001,

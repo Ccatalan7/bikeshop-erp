@@ -24,11 +24,15 @@ class TodayCheckOutDialog extends StatefulWidget {
     super.key,
     required this.employeeId,
     required this.name,
+    this.at,
     this.clock = DateTime.now,
   });
 
   final String employeeId;
   final String name;
+
+  /// La hora que quedó marcada.
+  final DateTime? at;
   final DateTime Function() clock;
 
   /// ¿Hay algo que ofrecerle a [employeeId]? Apagado, o si no tiene cuenta, no.
@@ -41,7 +45,7 @@ class TodayCheckOutDialog extends StatefulWidget {
 }
 
 class _TodayCheckOutDialogState extends State<TodayCheckOutDialog> {
-  late final DateTime _at = widget.clock();
+  late final DateTime _at = widget.at ?? widget.clock();
   bool _loading = true;
 
   @override

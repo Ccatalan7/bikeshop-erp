@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "purchases-remade",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/purchase_reading.dart",
+      "sha256": "3030055fc262caa85606965a1c63504dfde46cbcefbff650b6d26672bfa2d917"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "9100de9298ef7780bd8a4e90249ed5e9ea21234a12f0bc66f1511960e45b5260"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchases_page.dart",
+      "sha256": "9f591de990db39d1409710a5757350b3e54fd028e4e605471dcfefbb5b30da0e"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_records.dart",
+      "sha256": "1997a12b7e3110c710e0b4f32d419c968c251c34076de7fa2025d360cf467416"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_list_view.dart",
+      "sha256": "8ec80d5e10b26b2965090d2a01275cad5d0f35f72f6c4d46ff6d7bef6b5d2940"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_panel.dart",
+      "sha256": "2e47b3c8dd8010afc8b6680dae9821e9b8686603420d671862314b90e5d7c59a"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_sheet_view.dart",
+      "sha256": "a0505c4f9dcd0ca7863b39bb752ae3751e0e5d13218d2b4770ac240e5f4bae55"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_view.dart",
+      "sha256": "9fd0ed01047c703c451cabbb52183a1e39e181f3fdde93493e8debb7dc1d9c75"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "2d36b905fd9fd37e2b6bba90b08151d3b06736f8dfc4de135b16a3537e11ea89"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "bad810f9a9681aa3ced0ae2b0971fc381176de793109352e4a26fff3d54b0fa6"
+    },
+    {
+      "path": "lib/shared/widgets/record_sheet.dart",
+      "sha256": "78a1e4fbf521deadb1ffa0cd6450632af3124da6c07783c6284186f7a1799af8"
+    }
+  ]
+}

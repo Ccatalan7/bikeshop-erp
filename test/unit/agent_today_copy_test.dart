@@ -349,6 +349,38 @@ void main() {
       expect(line.primary!.label, 'Aprobó');
     });
 
+    // El 29-12-2026 un cliente aceptó otro arreglo y la fila seguía pidiendo
+    // terminar la bici: con lo que escribió después, se pregunta.
+    test('si el cliente escribió después, ya no es un hecho: se pregunta', () {
+      Map<String, Object?> later(String step) {
+        final map = said(step, kind: 'job_workshop');
+        (map['said']! as Map)['after'] = {
+          'text': 'ya, háganle eso también',
+          'at': '2026-12-16T13:20:00Z',
+          'from_customer': true,
+        };
+        return map;
+      }
+
+      final line = _line(later('finish'));
+      expect(line.title, 'Camila · Marca Modelo');
+      expect(line.heading, 'Camila · Marca Modelo, ¿está lista?');
+      expect(line.label, 'Por confirmar');
+      expect(
+          _facts(line),
+          '!escribió hoy 10:20 · Chat: terminada 10:10 · Tabla: Pendiente · '
+          '\$16.000');
+      // Nada se frena: el botón es el mismo.
+      expect(line.primary!.label, 'Terminar');
+      expect(_line(later('decline')).heading,
+          'Camila · Marca Modelo, ¿no acepta?');
+      expect(
+          _line(later('approve')).heading, 'Camila · Marca Modelo, ¿aprobó?');
+      expect(_line(later('deliver')).heading,
+          'Camila · Marca Modelo, ¿se la llevó?');
+      expect(_line(said('finish')).heading, isNull);
+    });
+
     test('quien no acepta no debe el presupuesto', () {
       final line = _line(said('decline', kind: 'visit'));
       expect(line.money, isNull);

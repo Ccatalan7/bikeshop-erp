@@ -3,6 +3,7 @@ import {
   browserNoticeJson,
   encryptForBrowser,
   fromBase64Url,
+  keptAuthorization,
   newPushIdentity,
   pushAuthorization,
   ringBrowser,
@@ -68,6 +69,20 @@ Deno.test("la firma se comprueba con la mitad pública y nombra el servicio", as
     ),
     true,
   );
+});
+
+Deno.test("la firma se usa una hora, y cada servicio tiene la suya", async () => {
+  const identity = await newPushIdentity();
+  const at = (minutes: number, address = device.address) =>
+    keptAuthorization(
+      identity,
+      address,
+      new Date(Date.parse("2026-12-26T18:00:00Z") + minutes * 60_000),
+    );
+  const first = await at(0);
+  assertEquals(await at(59, "https://web.push.apple.com/otro"), first);
+  assertEquals(await at(5, "https://fcm.googleapis.com/x") === first, false);
+  assertEquals(await at(61) === first, false);
 });
 
 Deno.test("el mensaje lo entiende un iPhone sin ayuda de la página", () => {

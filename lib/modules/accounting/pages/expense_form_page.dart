@@ -20,6 +20,7 @@ import '../../accounting/models/account.dart';
 import '../../accounting/services/accounting_service.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../models/expense.dart';
+import '../models/expense_bank_row.dart';
 import '../models/expense_line.dart';
 import '../services/expense_entry_watch.dart';
 import '../services/expense_service.dart';
@@ -60,6 +61,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   late PurchaseService _purchaseService;
 
   Expense? _existingExpense;
+
+  /// Lo pagó un movimiento del banco: el monto, el medio y la fecha son los suyos.
+  bool _isFromBank = false;
   List<Account> _expenseAccounts = const [];
   List<PaymentMethod> _paymentMethods = const [];
   List<shared_supplier.Supplier> _suppliers = const [];
@@ -180,15 +184,17 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         _accountingService.getAccounts(),
         _paymentMethodService.loadPaymentMethods(forceRefresh: true),
         _purchaseService.getSuppliers(),
-        if (widget.expenseId != null)
-          _expenseService.getExpense(widget.expenseId!)
-        else
-          Future<Expense?>.value(null),
+        if (widget.expenseId case final id?) ...[
+          _expenseService.getExpense(id),
+          _expenseService.bankRowOf(id),
+        ],
       ]);
 
       final allAccounts = results[0] as List<Account>;
       _suppliers = results[2] as List<shared_supplier.Supplier>;
       final expense = results.length > 3 ? results[3] as Expense? : null;
+      _isFromBank = results.length > 4 &&
+          ((results[4] as ExpenseBankRow?)?.canCorrect ?? false);
 
       _expenseAccounts = allAccounts
           .where((a) => a.type == AccountType.expense && a.isActive)
@@ -818,16 +824,19 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildFieldLabel('Monto'),
+        _buildFieldLabel(_isFromBank ? 'Monto del banco' : 'Monto'),
         const SizedBox(height: 8),
         TextFormField(
           controller: _totalController,
+          readOnly: _isFromBank,
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
           textAlign: TextAlign.right,
           decoration: InputDecoration(
+            filled: _isFromBank,
+            fillColor: theme.colorScheme.onSurface.withValues(alpha: .05),
             prefixText: '\$ ',
             prefixStyle: TextStyle(
               fontSize: 16,
@@ -937,16 +946,19 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                 icon: Icons.event,
                 label: 'Fecha del gasto',
                 value: ChileanUtils.formatDate(_date),
-                action: 'Cambiar',
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _date,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime.now().add(const Duration(days: 30)),
-                  );
-                  if (picked != null) setState(() => _date = picked);
-                },
+                action: _isFromBank ? null : 'Cambiar',
+                onTap: _isFromBank
+                    ? null
+                    : () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(2020),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 30)),
+                        );
+                        if (picked != null) setState(() => _date = picked);
+                      },
               ),
 
               // Document type
@@ -1098,8 +1110,10 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                                     overflow: TextOverflow.ellipsis),
                               );
                             }).toList(),
-                            onChanged: (value) =>
-                                setState(() => _selectedPaymentMethod = value),
+                            onChanged: _isFromBank
+                                ? null
+                                : (value) => setState(
+                                    () => _selectedPaymentMethod = value),
                             validator: (value) =>
                                 value == null ? 'Requerido' : null,
                           ),

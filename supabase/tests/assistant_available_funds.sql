@@ -1,4 +1,5 @@
--- El asistente sabe cuánto hay, qué viene y si una compra cabe en el presupuesto del mes (20261230170000).
+-- El asistente sabe cuánto hay, qué viene y si una compra cabe en el presupuesto del mes (20261230170000), y descuenta lo que la
+-- cartola todavía no muestra (20261231022000).
 -- De dónde sale ese presupuesto se prueba en the_budget_comes_from_the_record.sql.
 -- Necesita la forma de producción: scripts/db/test_production_shape.sh.
 -- Todo inventado.
@@ -121,6 +122,48 @@ select is((select jsonb_agg(line order by n) from jsonb_array_elements(pg_temp.f
   'la semana guardada va con su monto, y las que vienen se dicen una vez');
 reset role;
 
+-- Lo que la cartola todavía no muestra: la v3 lo dice aparte y descontado; la v2, que es la que lee la puerta que ya está puesta, con
+-- las mismas claves de siempre.
+create function pg_temp.fondos3() returns jsonb language sql as $$ select public.assistant_available_funds_v3(null)->'items'->0 $$;
+set local role authenticated;
+select is((select concat_ws(' ', j->>'total', j->>'notOnStatementTotal', j->>'available', j->'notOnStatement', j->'notSeenPaid') from (select pg_temp.fondos3() as j) x),
+  '900000 0 900000 [] ["' || (pg_temp.hoy() - 10) || '|Seguro|20000"]', 'sin cartolas no hay qué esperar: se pregunta');
+reset role;
+insert into public.company_settings (tenant_id, key, value) values ('a5f00000-0000-4000-8000-000000000001', 'agent_today_statement_mode', 'on');
+set local session_replication_role = replica;
+insert into public.bank_statement_imports (id, tenant_id, erp_account_id, file_sha256, created_by)
+select 'a5f00000-0000-4000-8000-000000000061', 'a5f00000-0000-4000-8000-000000000001', account_id, repeat('a', 64), 'a5f00000-0000-4000-8000-000000000091'
+  from public.payment_methods where tenant_id = 'a5f00000-0000-4000-8000-000000000001' and code = 'transfer' order by id limit 1;
+insert into public.bank_statement_rows (tenant_id, import_id, source_row_id, ordinal, direction, description, normalized_description, amount, balance, booking_date,
+  source_page, source_line_start, source_line_end, fingerprint)
+values ('a5f00000-0000-4000-8000-000000000001', 'a5f00000-0000-4000-8000-000000000061', 'f1', 1, 'credit', 'ABONO', 'abono', 50000, 50000, pg_temp.hoy() - 12, 1, 1, 1, repeat('1', 64));
+-- La semana de hace dos lunes, guardada y sin pagar.
+update public.payroll_vouchers set total_amount = 70000, status = 'draft', paid_at = null
+ where tenant_id = 'a5f00000-0000-4000-8000-000000000001' and period_start = date_trunc('week', pg_temp.hoy()::timestamp)::date - 14;
+set local session_replication_role = origin;
+create temp table vieja on commit drop as select date_trunc('week', pg_temp.hoy()::timestamp)::date - 7 as vence;
+grant select on vieja to authenticated;
+set local role authenticated;
+select is((select concat_ws(' ', j->>'total', j->>'notOnStatementTotal', j->>'available', j->>'bankStatementThrough') from (select pg_temp.fondos3() as j) x),
+  '950000 90000 860000 ' || (pg_temp.hoy() - 12), 'con una cartola: cuánto hay, cuánto no se ha visto salir y cuánto queda');
+select is((select jsonb_build_array(j->'notOnStatement', j->'notSeenPaid') from (select pg_temp.fondos3() as j) x),
+  (select jsonb_build_array((select jsonb_agg(line order by on_day, line desc) from (values (pg_temp.hoy() - 10, (pg_temp.hoy() - 10) || '|Seguro|20000'), (vence, vence || '|Sueldos de la semana|70000')) l(on_day, line)), '[]'::jsonb) from vieja),
+  'qué es cada uno, y nada queda como pregunta');
+select ok((select not exists (select 1 from jsonb_array_elements_text(pg_temp.fondos3()->'coming') line, vieja where line like vence || '|%')), 'ni se repite en lo que viene');
+select is((select array_agg(k order by k collate "C") from jsonb_object_keys(pg_temp.fondos()) k),
+  array['bank', 'bankStatementThrough', 'cardsToArrive', 'cash', 'cashCountedOn', 'coming', 'month', 'monthBought', 'monthBudget', 'monthIncome', 'monthIncomeExpected', 'monthLeft', 'monthOrdered',
+        'nextMonthBudget', 'notSeenPaid', 'purchaseShare', 'purchasesByMonth', 'season', 'spend', 'spendLeaves', 'spendState', 'takenToBankNotArrived', 'total', 'weeklyWages'],
+  'la v2 trae exactamente las claves que exige la puerta puesta');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.fondos3()) k where not pg_temp.fondos() ? k), array['available', 'notOnStatement', 'notOnStatementTotal'], 'y la v3, tres más');
+select is((select jsonb_array_length(j->'notSeenPaid') || ' ' || (j->>'total') from (select pg_temp.fondos() as j) x), '2 950000', 'ahí los dos no aparecen pagados, y el total es la suma de sus partes');
+reset role;
+insert into public.bill_settlements (tenant_id, bill_key, amount, paid_on, source, settled_by)
+values ('a5f00000-0000-4000-8000-000000000001', 'planned:a5f00000-0000-4000-8000-000000000032:' || (pg_temp.hoy() - 10), 21000, pg_temp.hoy() - 9, 'bank', 'a5f00000-0000-4000-8000-000000000091');
+set local role authenticated;
+select ok((select j->'notOnStatement' ? ((pg_temp.hoy() - 10) || '|Seguro|21000|pagado') and (j->>'available')::bigint = 859000 from (select pg_temp.fondos3() as j) x), 'uno que alguien dijo que salió del banco sigue descontado, y no se pregunta');
+select ok((select j->'notSeenPaid' = jsonb_build_array(vence || '|Sueldos de la semana|70000') from vieja, (select pg_temp.fondos() as j) x), 'en la v2 tampoco');
+reset role;
+
 select pg_temp.entra('a5f00000-0000-4000-8000-000000000093');
 set local role authenticated;
 select is((select jsonb_build_object('status', r->'status', 'total', r#>'{items,0,total}', 'budget', r#>'{items,0,monthBudget}', 'coming', r#>'{items,0,coming}', 'unseen', r#>'{items,0,notSeenPaid}')
@@ -131,10 +174,10 @@ reset role;
 select is((select risk || ' ' || policy_decision || ' ' || max_result_count from assistant_runtime.assistant_tool_receipt_contract_internal_v1('check_available_funds')),
   'read allowed 1', 'con su recibo');
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
-    from unnest(array['assistant_available_funds_v2(numeric)']) f
+    from unnest(array['assistant_available_funds_v2(numeric)', 'assistant_available_funds_v3(numeric)']) f
    cross join unnest(array['anon', 'authenticated', 'service_role']) r
    where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'assistant_available_funds_v2(numeric): authenticated', 'una sola puerta');
+  'assistant_available_funds_v2(numeric): authenticated, assistant_available_funds_v3(numeric): authenticated', 'una sola puerta');
 
 select * from finish();
 rollback;

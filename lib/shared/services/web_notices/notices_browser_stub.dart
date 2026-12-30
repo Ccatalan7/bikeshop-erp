@@ -8,6 +8,12 @@ class PlatformNoticesBrowser implements NoticesBrowser {
   bool get onHomeScreen => false;
 
   @override
+  bool get needsIcon => false;
+
+  @override
+  ShareSpot get shareSpot => ShareSpot.bottom;
+
+  @override
   String get origin => '';
 
   @override

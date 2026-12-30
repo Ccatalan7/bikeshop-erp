@@ -138,6 +138,159 @@ void main() {
     expect(find.text(r'$230.000 en diciembre'), findsOneWidget);
   });
 
+  group('lo que falta que aparezca en el banco', () {
+    setUp(() => service = FakeCashAheadService(cashAheadWaitingRaw()));
+
+    testWidgets('se resta del total y se dice cuánto y qué es', (tester) async {
+      await pump(tester);
+      expect(find.text('Falta que aparezcan 3 pagos'), findsOneWidget);
+      expect(
+          find.text('Contador · IVA de noviembre · Sueldos'), findsOneWidget);
+      expect(find.text('−\$220.000'), findsOneWidget);
+      expect(find.text(r'$780.000'), findsOneWidget);
+      expect(find.text(r'$1.000.000'), findsNothing,
+          reason: 'esa plata ya salió o se debe');
+      expect(find.text('No aparece pagado'), findsNothing,
+          reason: 'lo contesta la cartola');
+      // La semana que venció ayer todavía se paga.
+      expect(
+        find.text('Venció el 28 de diciembre · nómina guardada · '
+            'después cada lunes'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('abierto, cada uno resta en la misma línea y va a lo suyo',
+        (tester) async {
+      await pump(tester);
+      await tester.tap(key('ahead-waiting'));
+      await tester.pumpAndSettle();
+      expect(find.text('Contador · IVA de noviembre · Sueldos'), findsNothing,
+          reason: 'cada uno tiene su renglón');
+      expect(find.text('Venció el 21 de diciembre · estimado'), findsOneWidget);
+      final edges = {
+        for (final amount in [
+          '−\$220.000',
+          '−\$10.000',
+          '−\$90.000',
+          '−\$120.000',
+          r'$780.000',
+        ])
+          tester.getTopRight(find.text(amount)).dx.round(),
+      };
+      expect(edges, hasLength(1), reason: '$edges');
+      await tester.tap(key('ahead-waits-wages:2026-12-14'));
+      await tester.pumpAndSettle();
+      expect(opened.last, '/hr/payroll?voucher=v1');
+    });
+
+    testWidgets('uno se puede anotar antes de que llegue la cartola',
+        (tester) async {
+      await pump(tester);
+      await tester.tap(key('ahead-waiting'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('ahead-waits-vat:2026-11'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('bill-source-owner'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('bill-save'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 600));
+      expect(service.sent, ['pagado vat:2026-11 90000 2026-12-21 owner']);
+      expect(find.text('IVA de noviembre · pagado'), findsOneWidget);
+    });
+
+    testWidgets('propone un día que esa cartola no alcanza a cubrir',
+        (tester) async {
+      (service.raw['waiting']! as Map)['through'] = '2026-12-27';
+      await pump(tester);
+      await tester.tap(key('ahead-waiting'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('ahead-waits-vat:2026-11'));
+      await tester.pumpAndSettle();
+      expect(find.text('28 de diciembre'), findsOneWidget,
+          reason: 'hasta el 27 no está');
+      await tester.tap(key('bill-source-bank'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('bill-save'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 600));
+      expect(service.sent, ['pagado vat:2026-11 90000 2026-12-28 bank']);
+      expect(find.text('IVA de noviembre · pagado, llega con la cartola'),
+          findsOneWidget);
+    });
+
+    testWidgets('uno que ya se dijo que salió del banco no pide nada más',
+        (tester) async {
+      (((service.raw['waiting']! as Map)['items'] as List).first
+          as Map)['paid'] = '2026-12-22';
+      await pump(tester);
+      await tester.tap(key('ahead-waiting'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pagado el 22 de diciembre'), findsOneWidget);
+      await tester.tap(key('ahead-waits-planned:p1:2026-12-20'));
+      await tester.pumpAndSettle();
+      expect(key('bill-save'), findsNothing);
+      expect(find.text(r'$780.000'), findsOneWidget,
+          reason: 'y sigue restando');
+    });
+
+    testWidgets('desde «Hoy» se abre con ese pago listo', (tester) async {
+      await pump(tester, bill: 'vat:2026-11', size: const Size(400, 800));
+      expect(key('bill-source-bank'), findsOneWidget);
+      expect(tester.getRect(key('ahead-waits-vat:2026-11')).top,
+          inInclusiveRange(0, 800));
+    });
+
+    testWidgets('dos semanas que se deben son dos deudas', (tester) async {
+      final bills =
+          (service.raw['bills']! as List).cast<Map<String, Object?>>();
+      bills.insert(2, {
+        ...bills[2],
+        'key': 'wages:2026-12-14',
+        'amount': 120000,
+        'on': '2026-12-21',
+        'missing': '2026-12-28',
+        'ref': 'v1',
+      });
+      service.raw.remove('waiting');
+      await pump(tester);
+      expect(find.text('Sueldos'), findsNWidgets(2));
+      expect(
+        find.text('Venció el 21 de diciembre · nómina guardada · '
+            'no está en la cartola al 28 dic'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('después cada lunes'), findsOneWidget);
+      await tester.tap(key('ahead-wages-wages:2026-12-14'));
+      await tester.pumpAndSettle();
+      expect(opened.last, '/hr/payroll?voucher=v1');
+    });
+
+    for (final (name, size, brightness, scale) in [
+      ('teléfono claro', const Size(375, 760), Brightness.light, 1.0),
+      (
+        'teléfono oscuro con letra grande',
+        const Size(360, 760),
+        Brightness.dark,
+        1.6
+      ),
+      ('escritorio oscuro', const Size(1280, 900), Brightness.dark, 1.0),
+    ]) {
+      testWidgets('cabe en $name, con todo abierto', (tester) async {
+        await pump(tester,
+            bill: 'vat:2026-11',
+            size: size,
+            brightness: brightness,
+            textScale: scale);
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+            key('ahead-waits-wages:2026-12-14'), 200,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('sin compras en tres meses no se inventa un presupuesto',
       (tester) async {
     service.raw.remove('month');

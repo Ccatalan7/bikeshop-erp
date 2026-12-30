@@ -144,17 +144,19 @@ select is(public.agent_today_shown_internal('5e7e0000-0000-4000-8000-00000000000
     - array['task:5e7e0000-0000-4000-8000-000000000501', 'task:5e7e0000-0000-4000-8000-000000000502'],
   '{"task:abc": 5, "stock_short": 5, "job:x:job_quote": 2}'::jsonb, 'cinco días, y dos desde que alguien la tomó');
 
--- 6. Quien manda: lo que sólo él decide va primero; los demás no lo ven.
+-- 6. Quien manda: lo que sólo él decide va primero; los demás no lo ven. A mediodía: de noche, contar la caja también es de lo primero.
+create function pg_temp.mediodia() returns timestamptz language sql as $$
+  select (public.tenant_business_date('5e7e0000-0000-4000-8000-000000000001') + time '12:00') at time zone 'America/Santiago' $$;
 insert into public.planned_bills (id, tenant_id, label, amount, first_on, created_by)
 select '5e7e0000-0000-4000-8000-000000000601', '5e7e0000-0000-4000-8000-000000000001', 'Permiso municipal', 60000,
        public.tenant_business_date('5e7e0000-0000-4000-8000-000000000001'), '5e7e0000-0000-4000-8000-000000000092';
-select ok(not exists (select 1 from jsonb_array_elements(public.agent_today_weights_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000091', now(),
-      public.agent_today_rows_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000091', now()))->'rows') r
+select ok(not exists (select 1 from jsonb_array_elements(public.agent_today_weights_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000091', pg_temp.mediodia(),
+      public.agent_today_rows_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000091', pg_temp.mediodia()))->'rows') r
     where r.value->>'kind' in ('bill_due', 'bill_unclear')), 'el equipo no ve los pagos');
 select set_config('request.jwt.claims', '{"sub": "5e7e0000-0000-4000-8000-000000000092", "role": "authenticated"}', true);
 select set_config('request.jwt.claim.sub', '5e7e0000-0000-4000-8000-000000000092', true);
-select is((select r.value->>'kind' from jsonb_array_elements(public.agent_today_weights_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000092', now(),
-      public.agent_today_rows_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000092', now()))->'rows') r
+select is((select r.value->>'kind' from jsonb_array_elements(public.agent_today_weights_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000092', pg_temp.mediodia(),
+      public.agent_today_rows_internal('5e7e0000-0000-4000-8000-000000000001', '5e7e0000-0000-4000-8000-000000000092', pg_temp.mediodia()))->'rows') r
     where r.value->>'new' = '1'), 'bill_due', 'a quien manda le sale primero lo suyo');
 
 -- 7. El examen: una se hizo estando primera con el orden nuevo y última con el de siempre.

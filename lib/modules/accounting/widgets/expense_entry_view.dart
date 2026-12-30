@@ -18,6 +18,7 @@ import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/account.dart';
 import '../models/expense.dart';
+import '../models/expense_bank_row.dart';
 import 'expense_rows.dart' show expenseMethodName;
 
 /// Una compra a la que se le puede anotar el flete.
@@ -96,6 +97,8 @@ class ExpenseEntryView extends StatefulWidget {
     this.isRepeated = false,
     this.note,
     this.purchase,
+    this.bank,
+    this.onBank,
     this.onRead,
     this.isReading = false,
     this.more = const [],
@@ -149,6 +152,11 @@ class ExpenseEntryView extends StatefulWidget {
 
   /// Sólo en un flete, o si alguien lo pidió.
   final ExpensePurchaseChoice? purchase;
+
+  /// Lo pagó un movimiento del banco: el monto, el medio y la fecha se leen y no
+  /// se cambian. [onBank] lleva al movimiento.
+  final ExpenseBankRow? bank;
+  final VoidCallback? onBank;
 
   /// Leer la boleta de una foto o un archivo.
   final VoidCallback? onRead;
@@ -371,6 +379,25 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
         letterSpacing: -.5,
         color: scheme.onSurface,
         fontFeatures: const [FontFeature.tabularFigures()]);
+    if (widget.bank != null) {
+      return Semantics(
+        key: const ValueKey('expense-entry-amount'),
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 2),
+            Text('Monto',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 6),
+              child: Text(jobStepMoney(widget.total), style: big),
+            ),
+          ],
+        ),
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -560,12 +587,17 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
 
   List<Widget> _parts(BuildContext context) {
     final purchase = widget.purchase;
+    final bank = widget.bank;
     final nothing = widget.isLoading ? '…' : 'Elegir';
     return [
+      if (bank != null)
+        _line(null, 'Banco', bank.name,
+            key: 'bank', onTap: widget.onBank, isFixed: widget.onBank == null),
       _line(
         _Part.date,
         'Fecha',
         expenseEntryDay(widget.date),
+        isFixed: bank != null,
         child: (context) => CalendarDatePicker(
           key: const ValueKey('expense-entry-calendar'),
           initialDate: widget.date,
@@ -584,6 +616,7 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
             ? nothing
             : expenseMethodName(widget.method!.name),
         isQuiet: widget.method == null,
+        isFixed: bank != null,
         child: _methods,
       ),
       _line(
@@ -619,30 +652,36 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
     ];
   }
 
-  /// Una cosa que ya viene puesta: se lee de un vistazo y se cambia tocándola.
+  /// Una cosa que ya viene puesta: se lee de un vistazo y se cambia tocándola,
+  /// salvo que [isFixed]. Con [onTap], lleva a otra parte.
   Widget _line(
-    _Part part,
+    _Part? part,
     String label,
     String value, {
-    required WidgetBuilder child,
+    WidgetBuilder? child,
+    String? key,
+    VoidCallback? onTap,
     bool isQuiet = false,
+    bool isFixed = false,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isOpen = _open == part;
+    final isLink = onTap != null;
+    final isOpen = part != null && _open == part;
+    final action = isLink || isFixed || widget.isSaving || widget.isLoading
+        ? onTap
+        : () => _toggle(part!);
     return Column(
       key: isOpen ? _openKey : null,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MergeSemantics(
           child: Semantics(
-            button: true,
-            expanded: isOpen,
+            button: !isFixed,
+            expanded: isFixed || isLink ? null : isOpen,
             child: InkWell(
-              key: ValueKey('expense-entry-${part.name}'),
-              onTap: widget.isSaving || widget.isLoading
-                  ? null
-                  : () => _toggle(part),
+              key: ValueKey('expense-entry-${key ?? part!.name}'),
+              onTap: action,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Row(children: [
@@ -657,18 +696,28 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: isQuiet ? scheme.onSurfaceVariant : null,
+                        color: isLink
+                            ? scheme.primary
+                            : isQuiet
+                                ? scheme.onSurfaceVariant
+                                : null,
                         fontWeight: isQuiet ? FontWeight.w400 : FontWeight.w600,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                      isOpen
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: scheme.onSurfaceVariant),
+                  if (!isFixed) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                        isLink
+                            ? Icons.chevron_right
+                            : isOpen
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
+                        size: isLink ? 20 : null,
+                        color:
+                            isLink ? scheme.primary : scheme.onSurfaceVariant),
+                  ],
                 ]),
               ),
             ),
@@ -677,7 +726,7 @@ class _ExpenseEntryViewState extends State<ExpenseEntryView> {
         if (isOpen)
           Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: Builder(builder: child)),
+              child: Builder(builder: child!)),
         Divider(height: 1, color: VinabikeThemeRoles.of(context).hairline),
       ],
     );

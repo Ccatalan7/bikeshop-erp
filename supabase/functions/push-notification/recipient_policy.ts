@@ -187,16 +187,20 @@ const genericMediaTexts = new Set([
 
 /**
  * What the notification says about a message. A photo with a caption showed
- * only «Imagen adjunta» and hid what the supplier wrote (2026-10-08).
+ * only «Imagen adjunta» and hid what the supplier wrote (2026-10-08). A
+ * teammate's message goes almost whole ([most]): the phone unfolds it.
  */
-export function messagePushBody(record: PushMessageRecord) {
+export function messagePushBody(record: PushMessageRecord, most = 120) {
   const metadata = metadataRecord(record.metadata);
   const content = cleanLine(record.content);
   const caption = cleanLine(metadata.caption);
   const filename = cleanLine(metadata.filename ?? metadata.file_name);
   const contentType = cleanLine(metadata.content_type ?? metadata.mime_type);
   const generic = content === "" || genericMediaTexts.has(content);
-  const clip = (text: string) => text.slice(0, 120);
+  const clip = (text: string) =>
+    text.length <= most || most <= 120
+      ? text.slice(0, most)
+      : `${text.slice(0, most - 1).trimEnd()}…`;
   if (record.type === "image") {
     const text = caption || (generic ? "" : content);
     return clip(text ? `📷 ${text}` : "📷 Foto");
