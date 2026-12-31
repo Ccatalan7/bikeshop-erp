@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
+  answerKeys,
   buildChatNoticeData,
   CHAT_NOTICE_LINES,
   type ChatLine,
@@ -350,4 +351,62 @@ Deno.test("si la base no contesta, el aviso sale igual", async () => {
     p_message_id: "m1",
     p_user_ids: ["aurora"],
   }]]);
+});
+
+Deno.test("Con su clave, cada persona contesta desde el aviso", async () => {
+  const asked: Record<string, unknown>[] = [];
+  const keys = await answerKeys(
+    {
+      rpc: (name, args) => {
+        asked.push({ name, ...args });
+        // A Benito la base no se la guarda: no está en ese chat.
+        return Promise.resolve({
+          data: args?.p_user_id !== "benito",
+          error: null,
+        });
+      },
+    },
+    "m2",
+    ["aurora", "benito", "aurora"],
+  );
+  assertEquals([...keys.keys()], ["aurora"]);
+  const key = keys.get("aurora")!;
+  assertEquals(
+    asked.map((
+      { name, p_message_id, p_user_id },
+    ) => [name, p_message_id, p_user_id]),
+    [
+      ["chat_notice_key_v1", "m2", "aurora"],
+      ["chat_notice_key_v1", "m2", "benito"],
+    ],
+  );
+  // Lo que se guarda es la huella, nunca la clave.
+  assert(/^[0-9a-f]{64}$/.test(key) && asked[0].p_hash !== key);
+
+  const words = unreadWords(
+    chat([message(2, "¿Está lista?")]),
+    "aurora",
+    { id: "m2", created_at: at(2), title: "Rosa", body: "¿Está lista?" },
+    false,
+  );
+  assertEquals(
+    buildChatNoticeData(record(2, "¿Está lista?"), words, "/chat", { key }).key,
+    key,
+  );
+  assertEquals(
+    "key" in buildChatNoticeData(record(2, "¿Está lista?"), words, "/chat"),
+    false,
+  );
+});
+
+Deno.test("Si la base no guarda la clave, el aviso sale sin botones", async () => {
+  const keys = await answerKeys(
+    {
+      rpc: () =>
+        Promise.resolve({ data: null, error: { message: "no existe" } }),
+    },
+    "m2",
+    ["aurora"],
+  );
+  assertEquals(keys.size, 0);
 });

@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-30 — revisión — [catálogo y fichas](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15): la guía de tallas se guardó desde la app real; un cambio de un centímetro llegó a los dos colores y a la ficha de la tienda en el mismo minuto, y se devolvió. Sale de los pendientes. [Prod]
 - 2026-12-30 — corrección — [rutas y navegación](paginas/rutas-y-navegacion.md): ocho menús del encabezado, por lo que más se vende y no de la Z a la A; ordenados en el editor. [Prod]
 - 2026-12-30 — corrección — [rutas y navegación](paginas/rutas-y-navegacion.md): las subcategorías que se agregan a un menú entran de la A a la Z (la lectura ordenaba al revés), y quedan siete menús guardados como antes. [Repo] [Prod]
 - 2026-12-28 — publicación — [SEO técnico](paginas/seo-tecnico.md#la-foto-al-lado-del-resultado-2026-12-28): lo de las fotos

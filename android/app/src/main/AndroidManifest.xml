@@ -31,10 +31,10 @@
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config">
         
-        <!-- Default Notification Channel (Matches NotificationService) -->
+        <!-- El canal de lo que dibuja Firebase cuando el que pide el servidor no está (NoticeChannels.kt). -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="default_channel" />
+            android:value="erp_notices" />
 
         <!-- Default Notification Icon -->
         <meta-data
@@ -57,6 +57,13 @@
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
+              />
+            <!-- Los enlaces los abre `DeepLinkHandler`. Sin esto Flutter también los toma, y con otra
+                 regla: al volver a la app desde recientes después de entrar por un aviso, abría una
+                 página «/open» que no existe (2026-12-30). -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
               />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -196,7 +203,8 @@
             </intent-filter>
         </receiver>
         <!-- Un mensaje: el aviso de su chat, con todo lo que falta por leer, y lo que lo saca
-             cuando se lee en otro aparato (ChatNotice.kt). -->
+             cuando se lee en otro aparato (ChatNotice.kt). «Responder» y «Marcar como leído»
+             llegan a ChatNoticeAnswer.kt. -->
         <receiver
             android:name=".ChatNoticeReceiver"
             android:exported="true"
@@ -205,6 +213,9 @@
                 <action android:name="com.google.android.c2dm.intent.RECEIVE" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".ChatNoticeAnswer"
+            android:exported="false" />
         <!-- Llegó una transferencia: el aviso con «Confirmar» y «Revisar», y lo que
              pasa al tocar «Confirmar» (BankTransferReceiver.kt). -->
         <receiver

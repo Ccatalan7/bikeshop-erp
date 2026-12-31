@@ -50,9 +50,9 @@ insert into public.mechanic_jobs (id, tenant_id, customer_id, job_number, status
    'a1980000-0000-4000-8000-000000000151', 'CIF-PG-1', 'ENTREGADO', 'a1980000-0000-4000-8000-000000000201'),
   ('a1980000-0000-4000-8000-000000000302', 'a1980000-0000-4000-8000-000000000001',
    'a1980000-0000-4000-8000-000000000151', 'CIF-PG-2', 'CANCELADO', null);
-insert into public.mechanic_job_items (job_id, product_id, product_name, quantity) values
-  ('a1980000-0000-4000-8000-000000000301', 'a1980000-0000-4000-8000-000000000101', 'Cadena de prueba', 3),
-  ('a1980000-0000-4000-8000-000000000302', 'a1980000-0000-4000-8000-000000000101', 'Cadena de prueba', 7);
+insert into public.mechanic_job_items (tenant_id, job_id, product_id, product_name, quantity) values
+  ('a1980000-0000-4000-8000-000000000001', 'a1980000-0000-4000-8000-000000000301', 'a1980000-0000-4000-8000-000000000101', 'Cadena de prueba', 3),
+  ('a1980000-0000-4000-8000-000000000001', 'a1980000-0000-4000-8000-000000000302', 'a1980000-0000-4000-8000-000000000101', 'Cadena de prueba', 7);
 
 insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_name, date, status,
   subtotal, total, balance) values

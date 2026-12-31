@@ -1172,6 +1172,10 @@ agente no escribe contraseñas reales, así que contra producción el emulador
 
 Trampas que costaron una vuelta cada una:
 
+- **El teléfono del dueño aparece solo en `adb`, por la red, al lado del
+  emulador** (2026-12-30). Una orden sin destino falla con «more than one
+  device» o, peor, le llega a él: es su teléfono, con sus datos. Toda orden va
+  con `-s emulator-…`, también las de Gradle (`ANDROID_SERIAL=emulator-…`).
 - **`adb shell am start --grant-read-uri-permission` no sirve para fotos de la
   galería:** el shell no tiene permiso sobre MediaStore y la concesión se
   rechaza en silencio (el receptor recibe el intent y no puede leer nada). Un

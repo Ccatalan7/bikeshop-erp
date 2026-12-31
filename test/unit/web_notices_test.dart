@@ -70,6 +70,14 @@ class _Browser implements NoticesBrowser {
     address = null;
   }
 
+  bool sticks = false;
+
+  @override
+  Future<void> takeAway([String? tag]) async {
+    log.add('takeAway ${tag ?? 'todos'}');
+    if (sticks) throw StateError('no se dejó');
+  }
+
   @override
   void onOpened(void Function(String route) open) => this.open = open;
 }
@@ -317,12 +325,27 @@ void main() {
     ));
     await notices.sync();
     await notices.leave();
-    expect(browser.log.last, 'forget https://web.push.apple.com/uno');
+    // Sin avisos con nombres a la vista.
+    expect(browser.log.reversed.take(2),
+        ['forget https://web.push.apple.com/uno', 'takeAway todos']);
     // Sin cuenta no se anota nada.
     server.signedIn = false;
     final before = browser.log.length;
     await notices.sync();
     expect(browser.log.length, before);
+  });
+
+  test('leer un chat saca su aviso, y que no se deje no molesta', () async {
+    final (notices, browser, _) = build(_Browser());
+    await notices.drop('7');
+    expect(browser.log, ['takeAway 7']);
+    browser.sticks = true;
+    await notices.drop('8');
+    expect(browser.log.last, 'takeAway 8');
+
+    final (none, nowhere, _) = build(_Browser(supported: false));
+    await none.drop('7');
+    expect(nowhere.log, isEmpty);
   });
 
   test('sin soporte no hace nada', () async {
@@ -424,7 +447,7 @@ void main() {
 
   test('la página muestra siempre algo y abre sólo el ERP', () {
     final worker = File('web/notices-sw.js').readAsStringSync();
-    expect(worker, contains('event.waitUntil(\n    self.registration'));
+    expect(worker, contains('self.registration.showNotification('));
     expect(worker, contains('target.origin === home.origin'));
     expect(worker, contains("'vinabike-notice-opened'"));
     expect(

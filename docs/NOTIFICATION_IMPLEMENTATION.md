@@ -217,14 +217,7 @@ android: {
 },
 ```
 
-**NotificationService** creates Android channel:
-```dart
-const chatChannel = AndroidNotificationChannel(
-  'chat_messages',
-  'Chat Messages',
-  importance: Importance.high,
-);
-```
+El canal es del teléfono, y desde el 2026-12-30 no se llama siempre así: §1.12.
 
 #### 1.3 FCM Token Registration with Auth
 
@@ -334,7 +327,7 @@ cancelado (Mercado Pago escribe `paid` y después lo clasifica como
 `online_order_paid_after_cancellation`, «Pago de un pedido cancelado:
 devolverlo», severidad `warning`, y el teléfono no suena. Un fallo al
 registrar el aviso nunca deshace el pago (`supabase/tests/online_order_paid_alert.sql`). Con la app cerrada lo muestra el sistema en el canal
-`chat_messages`, y al tocarlo se abre `/website/orders?order=<id>` (`route`).
+«Otros avisos» (§1.12), y al tocarlo se abre `/website/orders?order=<id>` (`route`).
 En el navegador, el service worker abre el `route` del aviso; antes abría
 siempre Mensajes.
 
@@ -394,7 +387,7 @@ type, entity_type, entity_id)` admite una sola fila por nómina, y una fila
 para todo el tenant se la mostraría también a quien la guardó y, en otro
 taller, a mecánicos sin acceso a Nóminas. Con la app en segundo plano o la
 pantalla bloqueada, el push lo muestra el sistema en el canal
-`chat_messages`. Con la app **en primer plano**, Android lo entrega a
+«Otros avisos» (§1.12). Con la app **en primer plano**, Android lo entrega a
 `onMessage` y no lo muestra. Hasta la versión siguiente a la 1.0.61, el
 `_handleChatPush` del shell lo ignoraba por no traer `conversation_id`, y el
 aviso no se veía. Desde el 2026-11-21, `StaffAlertPush`
@@ -520,6 +513,9 @@ transferencia está en `docs/architecture/bank-reconciliation-contract.md`; aqu�
   mismo, sin anotar dos veces.
 - Con el teléfono bloqueado, Android pide desbloquearlo antes de «Confirmar»
   (`setAuthenticationRequired`).
+- **Abrirla no es contestarla:** el aviso se queda hasta que alguien la conteste o lo descarte
+  (`setAutoCancel(false)`). El dueño abrió el primero de verdad y se le fue sin contestar (2026-12-30).
+  Se vuelve a mandar con `bank_notice_tell_internal`.
 - Cuando otra persona contesta primero llega `step: done`: el aviso lo dice sin sonar y se va solo
   a la media hora. A quien ya lo había descartado no se le muestra de nuevo.
 - **Para probarlo en un emulador** no hace falta el servidor: `adb shell am broadcast -a
@@ -561,14 +557,103 @@ lo hace WhatsApp». Hasta ese día cada mensaje pisaba al anterior.
 - **Al cerrar la sesión** no quedan avisos, logos ni nombres en ese teléfono (`forget`).
 - **En un navegador** va lo mismo en palabras: arriba el último y debajo «Antes: …». Un iPhone corta
   a las cuatro líneas.
+- **En un iPhone, uno por chat se consigue a mano (R-356).** Un navegador reemplaza el aviso que tiene
+  la misma etiqueta; el iPhone los apila ([WebKit 258922](https://bugs.webkit.org/show_bug.cgi?id=258922),
+  abierto al 2026-12-30). El mensaje va con [`mutable`](https://w3c.github.io/push-api/): la página se
+  entera antes de que se muestre y saca el anterior (`takeAway` en `web/notices-sw.js`); si no alcanza,
+  el iPhone lo muestra igual. Al leer un chat en la página se va su aviso, y al cerrar la sesión, todos
+  (`WebNotices.drop`, `leave`). Botones no hay: Safari no los admite. **Sin probar en un iPhone.**
 - **Un archivo dice qué es:** «🎤 Audio» y lo que se oye, «📷 Foto», «🎥 Video», «💟 Sticker» o «📄» con
   su nombre. Un mensaje suena apenas se guarda, antes de bajar su archivo, y a esa hora sólo se sabe
   `message_type`: por mirar `content_type`, 29 audios salieron «📄 Audio recibido». Lo dicen
   `messagePushBody` y `_saidInMessage`, y `test/fixtures/said_in_a_notice.json` prueba a los dos con
   los mismos casos.
 - **Para probarlo en un emulador:** como en 1.9, con `-n com.vinabike.erp/.ChatNoticeReceiver` y los
-  datos que arma `buildChatNoticeData`. Mientras un aviso está en el globo de arriba, Android lo saca
-  del grupo: los chats se ven sueltos y se juntan solos a los segundos.
+  datos que arma `buildChatNoticeData`. Con `-p com.vinabike.erp` en vez de `-n` llega a todos los
+  receptores, como un aviso de verdad (hay que quitarle el permiso también a
+  `FlutterFirebaseMessagingReceiver`). Cuatro trampas del 2026-12-30:
+  - mientras un aviso está en el globo de arriba, Android lo saca del grupo: los chats se ven sueltos y
+    se juntan solos a los segundos;
+  - un teléfono de verdad en la misma red se conecta solo y aparece en `adb devices` junto al emulador:
+    toda orden va con `-s emulator-…`;
+  - el emulador `Medium_Phone` no tiene espacio para la app de prueba (210 MB). Uno propio, con
+    `disk.dataPartition.size=10G` y su `ANDROID_AVD_HOME`, no toca el de los demás;
+  - recién reinstalada la app, Android borra todos sus avisos unos segundos después, y se lleva el
+    primero de la prueba. Se ve en `logcat -b events`: `notification_cancel_all` con motivo 5.
+
+#### 1.11 Contestar un chat desde su aviso (2026-12-30)
+
+«Responder» y «Marcar como leído», como en WhatsApp, sin abrir la app (`ChatNoticeAnswer.kt`).
+
+- **Sin la sesión de la persona**, por lo mismo que en 1.9. `push-notification` pone en cada aviso una
+  clave (`answerKeys`): una por persona y mensaje, sólo a la app que dibuja sus avisos. La base guarda
+  su huella cinco días (`chat_notice_keys`, `20261231480000`). Sirve para ese chat, para cinco
+  respuestas, y con los permisos que esa persona tenga ese día.
+- **La recibe `chat-notice-answer`**, y sale por el camino de siempre a nombre de esa persona: WhatsApp
+  por su cola, un chat del equipo o de la página como un mensaje más, Instagram y Messenger por
+  `deliverPreparedMetaSend`. Contestar también lo marca leído.
+- **Su llave empieza con `temp-`**, como las del chat: por ella la base sabe que escribió una persona y
+  deja de esperar respuesta (`chat_message_class_internal`). Con otra, el ERP la contaría como automática.
+- **Una respuesta es un solo mensaje.** El teléfono le pone su número (`reply_id`). Si no llegó la
+  contestación, «Reintentar» repite el mismo; si el servidor dijo que no salió, es uno nuevo.
+- **Un envío que Android cortó al cerrar la app** deja de contar a los 30 segundos. El aviso no se dibuja
+  solo: lo dice («No se sabe si salió») cuando entra otro mensaje, y al abrir el chat el texto está en su caja.
+- **Lo escrito no se pierde.** Hasta que sale se ve en el aviso, con el motivo encima («Sin conexión»,
+  «Pasaron 24 horas: contéstale desde el chat»). Un mensaje nuevo o leerlo en otro aparato no se lo
+  lleva. Al abrir el chat pasa a su caja (`AndroidChatNotices.takeUnsent`); al descartar el aviso, se va.
+- **En un chat, Android no muestra `subText`** ni otro campo que los mensajes: por eso el motivo va como
+  el nombre de quien escribe.
+- **Marcar leído saca el aviso al tiro.** Si el servidor no lo anotó, vuelve sin sonar y lo dice.
+- Con el teléfono bloqueado, «Responder» pide desbloquearlo. Las respuestas que propone Android están
+  apagadas: salen con un toque y le llegan a un cliente.
+- **Para saber si la función está arriba** sin mandar nada: con una clave de 64 ceros contesta
+  `{"state":"gone"}`.
+
+#### 1.12 Los canales, el sonido y lo que se apaga (2026-12-30)
+
+Con la app cerrada un chat vibraba y no sonaba: su canal nació sin sonido porque la app abierta pone
+el suyo. Y «Activar notificaciones», «Mensajes» y «Correo» los miraba sólo la app abierta: con ella
+cerrada llegaba todo igual.
+
+- **Los canales son del teléfono** (`NoticeChannels.kt`). La app le dice lo elegido en Configuración al
+  partir y en cada cambio (`AndroidChatNotices.choose`). Recién actualizada y sin abrir, sigue el de antes.
+- **Se elige con `NotificationPreferences`**, el mismo control en la barra del computador y en
+  Configuración › Notificaciones, que es donde llega un teléfono. Hasta ese día el selector y el
+  interruptor «Mensajes» estaban sólo en la barra. En un navegador no salen el sonido, el volumen ni la
+  vibración: ahí no hacen nada.
+- **El de los chats lleva su sonido en el nombre** (`chats.notify_mtb_freehub`): Android no deja
+  cambiárselo a uno ya creado. Al elegir otro nace uno nuevo, con lo que la persona haya bajado o
+  bloqueado en los ajustes de Android, y el de antes se borra. Borrarlo se lleva sus avisos, así que
+  espera a no tener ninguno a la vista.
+- **Los sonidos son los archivos de la app:** al compilar, `NoticeSounds` (`android/app/build.gradle.kts`)
+  copia `assets/sounds` a `res/raw`, que es de donde los lee Android. El canal los busca por su nombre,
+  porque su número cambia en cada versión.
+- **Lo que dibuja Firebase** (pedidos, nóminas, pendientes) lo manda el servidor a `chat_messages`, que
+  es el que conocen las apps anteriores. En ésta ese canal existe sólo si no debe sonar. Cuando no está,
+  Firebase usa el del manifiesto, `erp_notices`, que suena como el teléfono. Los dos se llaman «Otros
+  avisos» y nunca hay más de uno. Con un nombre que no exista caería en el canal propio de Firebase, que
+  no asoma arriba.
+- **Con la app al frente suena ella**, y el teléfono pone el aviso callado.
+- **Lo apagado lo sabe el servidor** (`user_fcm_tokens.turned_off`, `20261231510000`): no se lo manda, un
+  mensaje del equipo le espera, y quien le escribe ve que no le suena. De qué es un aviso lo dice la
+  pantalla que abre (`/chat`, `/mail`). El teléfono también lo mira antes de dibujar un chat, por si el
+  cambio se hizo sin conexión. «Entrar con el teléfono» suena igual: lo pide la misma persona.
+  `gmail-push-webhook` busca los teléfonos por su cuenta y no llega desde enero de 2026: si vuelve,
+  tiene que mirar esa columna.
+- **Para comprobar que suena** sin oírlo: `adb shell logcat -b events` anota cada aviso como
+  `notification_alert: [aviso, vibró, sonó, …]`. Desde Android 15 los avisos seguidos se callan solos:
+  para mirarlos de a uno, `adb shell settings put system notification_cooldown_enabled 0`.
+
+#### 1.13 El enlace con que un aviso abre la app (2026-12-30)
+
+Un aviso, el widget y un traspaso abren la app con `vinabike://app/open?route=<ruta>`. Lo sigue sólo
+`DeepLinkHandler` (`app_links`). Flutter también sigue los enlaces desde la 3.27 si no se le dice que no, y
+buscaba una página «/open»: por eso el manifiesto lleva `flutter_deeplinking_enabled` en `false` dentro de
+`MainActivity`, y en la app cada pestaña parte en lo suyo (`overridePlatformDefaultLocation`).
+
+Se prueba de tres maneras, y la segunda es la que se escapó: con la app cerrada, volviendo desde recientes
+después de que Android la cerró (`adb shell am kill com.vinabike.erp`), y con la app detrás. En las tres se
+vuelve atrás para ver qué quedó debajo.
 
 ## Problems Encountered & Solutions
 
@@ -697,6 +782,7 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 | [`web/index.html`](file:///Users/Claudio/Dev/bikeshop-erp/web/index.html) | Logo de carga y lo que se pide antes de que parta Flutter |
 | `web/notices-sw.js` | Muestra el aviso en un navegador y abre lo que tocaron |
 | `android/app/src/main/kotlin/com/vinabike/erp/ChatNotice.kt` y `ChatFace.kt` | Dibujan en Android el aviso de cada chat y su cara |
+| `ChatNoticeAnswer.kt`, `supabase/functions/chat-notice-answer` | «Responder» y «Marcar como leído» sin abrir la app |
 | `lib/shared/services/android_chat_notices.dart` | Lo que la app abierta le pide a Android sobre esos avisos |
 | `supabase/functions/push-notification/chat_message_push.ts` | Qué lleva el aviso de un chat |
 
@@ -723,7 +809,8 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
    outcome. The current CLI has no `functions logs` command; use the provider
    Logs Explorer only when runtime-log evidence is required.
 
-3. **Check Android Channel**: Ensure `chat_messages` channel exists in device settings.
+3. **El canal**: en los ajustes de Android de la app debe haber un «Mensajes de chat» y un «Otros avisos», sin bloquear (§1.12).
+4. **Lo que se apagó en ese teléfono**: `user_fcm_tokens.turned_off` (§1.12).
 
 ### Deep Link Not Working
 
@@ -761,6 +848,8 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 - [ ] Android: Send message → notification appears grouped by conversation
 - [ ] Android: Several unread messages → closed shows the last one, open shows all of them
 - [ ] Android: Read the chat on another device → its notification goes away
+- [ ] Android: Reply from the notification → the message is in the chat once, signed by that person
+- [ ] Android: Reply without a connection → the text stays, and «Reintentar» sends it
 - [ ] Android: Tap notification → opens specific chat (not dashboard)
 - [ ] iOS: Same as Android tests
 - [ ] Web (Chrome): Permission prompt on user action works

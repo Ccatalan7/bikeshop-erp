@@ -317,6 +317,9 @@ class NotificationSoundOption {
     this.group = NotificationSoundGroup.regular,
     this.volumeScale = 1,
   });
+
+  /// El mismo archivo en Android (`res/raw`), que se nombra sin su extensión.
+  String get resource => assetPath.split('/').last.split('.').first;
 }
 
 class NotificationService {
@@ -777,22 +780,48 @@ class NotificationService {
     };
   }
 
+  /// Lo elegido vale también con la app cerrada: ahí suena el teléfono.
+  Future<void> _tellThePhone() => AndroidChatNotices.choose(
+        sound: _soundEnabled && _soundVolume > 0
+            ? soundOptionById(_messageSoundId).resource
+            : '',
+        vibrates: _vibrationEnabled,
+        chats: notificationsEnabledFor(NotificationCategory.message),
+      );
+
+  /// Lo que está apagado en este teléfono (20261231510000). El servidor no se lo
+  /// manda, y a quien le escribe no le dice que suena.
+  List<String> get turnedOff => [
+        if (!_notificationsEnabled) 'all',
+        if (!_messageNotificationsEnabled) 'messages',
+        if (!_emailNotificationsEnabled) 'email',
+      ];
+
+  Future<void> _turned() async {
+    await _tellThePhone();
+    final token = _fcmToken;
+    if (token != null) await _saveTokenToDatabase(token);
+  }
+
   Future<void> setNotificationsEnabled(bool value) async {
     _notificationsEnabled = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notifications_enabled', value);
+    await _turned();
   }
 
   Future<void> setSoundEnabled(bool value) async {
     _soundEnabled = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notification_sound', value);
+    await _tellThePhone();
   }
 
   Future<void> setVibrationEnabled(bool value) async {
     _vibrationEnabled = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notification_vibration', value);
+    await _tellThePhone();
   }
 
   Future<void> setCategoryNotificationsEnabled(
@@ -807,12 +836,11 @@ class NotificationService {
       case NotificationCategory.message:
         _messageNotificationsEnabled = value;
         await prefs.setBool('notification_messages_enabled', value);
-        return;
       case NotificationCategory.email:
         _emailNotificationsEnabled = value;
         await prefs.setBool('notification_email_enabled', value);
-        return;
     }
+    await _turned();
   }
 
   Future<void> setSoundForCategory(
@@ -828,6 +856,7 @@ class NotificationService {
       case NotificationCategory.message:
         _messageSoundId = validSoundId;
         await prefs.setString('notification_message_sound', validSoundId);
+        await _tellThePhone();
         return;
       case NotificationCategory.email:
         _emailSoundId = validSoundId;
@@ -840,6 +869,7 @@ class NotificationService {
     _soundVolume = value.clamp(0.0, 1.0).toDouble();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('notification_sound_volume', _soundVolume);
+    await _tellThePhone();
   }
 
   Future<List<Map<String, dynamic>>> loadOnlineOrderAlerts(
@@ -1464,22 +1494,8 @@ class NotificationService {
     _isInitialized = true;
     debugPrint('✅ [NotificationService] Local notifications initialized');
 
-    // Create dedicated chat notification channel on Android
+    // Los de los chats y los demás avisos son del teléfono (`NoticeChannels.kt`).
     if (defaultTargetPlatform == TargetPlatform.android) {
-      const chatChannel = AndroidNotificationChannel(
-        'chat_messages',
-        'Mensajes de chat',
-        description: 'Notificaciones de mensajes de chat',
-        importance: Importance.high,
-        enableVibration: true,
-        playSound: false,
-      );
-
-      await _localNotifications
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(chatChannel);
-
       const mailChannel = AndroidNotificationChannel(
         'mail_messages',
         'Correos',
@@ -1497,6 +1513,7 @@ class NotificationService {
 
     // Load user settings
     await _loadSettings();
+    await _tellThePhone();
 
     // Listen for auth changes to save token when user logs in
     await _authStateSubscription?.cancel();
@@ -1582,6 +1599,7 @@ class NotificationService {
       await _tokenRefreshSubscription?.cancel();
       _tokenRefreshSubscription =
           FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+        _fcmToken = newToken;
         _saveTokenToDatabase(newToken);
       });
 
@@ -2171,7 +2189,8 @@ class NotificationService {
     if (AndroidChatNotices.areDrawnHere) {
       return AndroidChatNotices.drop(conversationId);
     }
-    if (kIsWeb || !_isInitialized) return;
+    if (kIsWeb) return WebNotices.instance.drop(conversationId);
+    if (!_isInitialized) return;
     try {
       await dismissConversationNotificationsWith(
         _localNotifications,
@@ -2262,7 +2281,8 @@ class NotificationService {
       const notificationDetails = NotificationDetails(
         android: AndroidNotificationDetails(
           'default_channel',
-          'General Notifications',
+          'Con el ERP abierto',
+          channelAction: AndroidNotificationChannelAction.update,
           importance: Importance.max,
           priority: Priority.high,
           playSound: false,
@@ -2317,6 +2337,7 @@ class NotificationService {
         'device_name':
             DeviceIdentity.isPhone ? await DeviceIdentity.name() : null,
         'device_key': await DeviceIdentity.key(),
+        'turned_off': turnedOff,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id, fcm_token');
 

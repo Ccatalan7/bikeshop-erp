@@ -160,7 +160,7 @@ void main() {
     await pump(tester, null);
     expect(find.byKey(const ValueKey('team-ring-line')), findsNothing);
     expect(find.byKey(const ValueKey('team-silent-strip')), findsNothing);
-    expect(find.textContaining('Activa'), findsOneWidget);
+    expect(find.text('Chat interno'), findsOneWidget);
     await pump(tester, {'rings': 'no'}, group: true);
     expect(find.byKey(const ValueKey('team-ring-line')), findsNothing);
     expect(find.byKey(const ValueKey('team-silent-strip')), findsNothing);

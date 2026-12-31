@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "the-old-jobs-page-is-gone",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "fffb784d1c88031f0e9ac08a8efc51391a4a1fba018e09961b04c47b8961af3a"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_list_page.dart",
+      "sha256": "36ce092cbda5b5eb38689eb3b863b1a3a6842ce309e611a63b4d44b33c556e4d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "ba20c183ffab6616088edf3c317ffdd159eca33552de90822ecb98fef8032614"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/split_new_job_button.dart",
+      "sha256": "ce2dafbe6f88c447fbfa46a17849b3937b6e1e617c30867186e70309477512b6"
+    }
+  ]
+}

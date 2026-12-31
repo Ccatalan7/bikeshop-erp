@@ -831,7 +831,8 @@ void main() {
       reopened.dispose();
     });
 
-    test('lo que una versión anterior anotó y sólo lee no vuelve', () async {
+    test('lo que una versión anterior anotó y no es de nadie no vuelve',
+        () async {
       Map<String, Object?> left(String id, String rpc) => {
             'id': id,
             'created_at': '2026-12-28T17:00:00Z',
@@ -847,6 +848,14 @@ void main() {
       store.values['lectura'] = jsonEncode(left('lectura', 'agent_today_v1'));
       store.values['a-medias'] = jsonEncode(
           {...left('a-medias', 'agent_today_v1'), 'in_flight': true});
+      // La cuenta de pantallas: «1 cambio sin guardar» en el teléfono del dueño
+      // (2026-12-30).
+      store.values['cuenta'] = jsonEncode(
+          {...left('cuenta', 'note_screen_opens_v1'), 'in_flight': true});
+      store.values['telefono'] = jsonEncode({
+        ...left('telefono', 'x'),
+        'url': '$_base/rest/v1/user_fcm_tokens?on_conflict=user_id,fcm_token',
+      });
       store.values['guardado'] =
           jsonEncode(left('guardado', 'record_freight_expense_v1'));
       final opened = UnsavedChangesJournal(
@@ -857,6 +866,24 @@ void main() {
       expect([for (final change in opened.pending) change.id], ['guardado']);
       expect(store.values.keys, ['guardado']);
       opened.dispose();
+    });
+
+    test('lo que la app hace sola no queda «sin guardar»', () async {
+      for (final alone in [
+        _post('/rest/v1/rpc/note_screen_opens_v1', {
+          'p_opens': {'/dashboard': 1}
+        }),
+        _post('/rest/v1/rpc/mark_conversation_read', {'p_conversation_id': id}),
+        _post('/rest/v1/user_fcm_tokens', {'device_type': 'android'}),
+      ]) {
+        await failing(
+            _ScriptedSender(List.generate(6, (_) => _notSent())), alone);
+        expect(journal.pendingCount, 0, reason: alone.url.path);
+      }
+      expect(store.values, isEmpty);
+      await failing(_ScriptedSender(List.generate(6, (_) => _notSent())),
+          _post('/rest/v1/customers', {'name': 'Hugo'}));
+      expect(journal.pending.single.detail, 'Hugo');
     });
 
     test('la identidad de un registro nuevo dura hasta soltarla', () async {

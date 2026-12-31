@@ -3278,10 +3278,6 @@ class MechanicJob {
     return deliveredAt!.difference(arrivalDate).inDays;
   }
 
-  bool get isActive {
-    return !['FINALIZADO', 'ENTREGADO', 'CANCELADO'].contains(status.dbValue);
-  }
-
   /// Display label for the job subject (for non-bike jobs)
   String? get subjectDisplayName {
     if (subjectData != null) return subjectData!.name;

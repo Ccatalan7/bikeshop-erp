@@ -1,12 +1,40 @@
+import 'dart:io';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/messaging/models/message.dart';
+import 'package:vinabike_erp/modules/messaging/models/message_reaction.dart';
+import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
+import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
 import 'package:vinabike_erp/shared/services/notification_service.dart';
+import 'package:vinabike_erp/shared/services/tenant_service.dart';
 
 import '../support/silent_realtime.dart';
+
+class _Chats extends Fake implements MessagingService {
+  @override
+  String? get currentUserId => 'aurora';
+
+  @override
+  Future<List<Message>> getRecentMessages(String conversationId,
+          {int limit = 60}) async =>
+      [];
+
+  @override
+  Stream<List<Message>> getMessagesStream(String conversationId,
+          {String? staffTenantId}) =>
+      const Stream.empty();
+
+  @override
+  Stream<Map<String, List<MessageReaction>>> getReactionsStream(
+          String conversationId,
+          {String? staffTenantId}) =>
+      const Stream.empty();
+}
 
 /// En Android el aviso de un chat lo dibuja el teléfono (`ChatNotice.kt`): la app
 /// abierta decide si se muestra y se lo pide. Todo inventado.
@@ -109,6 +137,129 @@ void main() {
     });
     expect(asked, isEmpty);
     expect(heard, isEmpty);
+  });
+
+  test('lo que se contestó desde el aviso y no salió espera en su chat',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    var kept = 'Sí, a las cinco';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(phone, (call) async {
+      if (call.method != 'unsent' || call.arguments != 'chat') return null;
+      final text = kept.isEmpty ? null : kept;
+      kept = '';
+      return text;
+    });
+    final tenant = TenantService.testing(
+        currentUserId: () => null, profileLookup: (_) async => []);
+    final chats = ChatProvider.forInbox(_Chats(), tenant)
+      ..setActiveConversation('chat')
+      ..setActiveConversation('otro');
+    await pumpEventQueue();
+    final draft = chats.getConversationDraft('chat');
+    expect(draft?.body, 'Sí, a las cinco');
+    expect(draft?.title, 'Quedó sin enviar');
+    expect(chats.getConversationDraft('otro'), isNull);
+
+    // Descartado, no vuelve: el teléfono la entrega una vez.
+    chats
+      ..clearConversationDraft('chat')
+      ..setActiveConversation('chat');
+    await pumpEventQueue();
+    expect(chats.getConversationDraft('chat'), isNull);
+    chats.dispose();
+    tenant.dispose();
+  });
+
+  test('lo que se elige en Configuración vale con la app cerrada', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final service = NotificationService();
+    Future<Object?> after(Future<void> change) async {
+      asked.clear();
+      await change;
+      expect(asked.single.$1, 'settings');
+      return asked.single.$2;
+    }
+
+    Map<String, Object> chosen({
+      String sound = 'notify_mtb_freehub',
+      bool vibrates = true,
+      bool chats = true,
+    }) =>
+        {'sound': sound, 'vibrates': vibrates, 'chats': chats};
+
+    const chat = NotificationCategory.message;
+    expect(await after(service.setSoundForCategory(chat, 'bike_bell_ping')),
+        chosen(sound: 'notify_bike_bell_ping'));
+    expect(await after(service.setSoundForCategory(chat, 'classic')),
+        chosen(sound: 'notification'));
+    expect(await after(service.setSoundForCategory(chat, 'mtb_freehub')),
+        chosen());
+
+    // Sin sonido, o con el volumen en cero.
+    expect(await after(service.setSoundEnabled(false)), chosen(sound: ''));
+    expect(await after(service.setSoundEnabled(true)), chosen());
+    expect(await after(service.setSoundVolume(0)), chosen(sound: ''));
+    expect(await after(service.setSoundVolume(0.56)), chosen());
+    expect(await after(service.setVibrationEnabled(false)),
+        chosen(vibrates: false));
+    expect(await after(service.setVibrationEnabled(true)), chosen());
+
+    // Apagados, el teléfono no muestra un chat y el servidor no lo manda.
+    expect(service.turnedOff, isEmpty);
+    expect(await after(service.setCategoryNotificationsEnabled(chat, false)),
+        chosen(chats: false));
+    expect(service.turnedOff, ['messages']);
+    expect(await after(service.setCategoryNotificationsEnabled(chat, true)),
+        chosen());
+    expect(await after(service.setNotificationsEnabled(false)),
+        chosen(chats: false));
+    expect(service.turnedOff, ['all']);
+    await service.setNotificationsEnabled(true);
+    await service.setCategoryNotificationsEnabled(
+        NotificationCategory.email, false);
+    expect(service.turnedOff, ['email']);
+    await service.setCategoryNotificationsEnabled(
+        NotificationCategory.email, true);
+  });
+
+  test('Android tiene cada sonido que se puede elegir', () {
+    // Un canal con un sonido que no existe suena como el teléfono, sin decirlo.
+    expect(File('android/app/build.gradle.kts').readAsStringSync(),
+        contains('fileTree("../../assets/sounds")'));
+    final names = [
+      for (final file in Directory('assets/sounds').listSync())
+        if (!file.uri.pathSegments.last.startsWith('.'))
+          file.uri.pathSegments.last.split('.').first,
+    ];
+    // Android los nombra sin extensión, y sólo con minúsculas, números y «_».
+    expect(names.toSet(), hasLength(names.length));
+    expect(names, everyElement(matches(RegExp(r'^[a-z][a-z0-9_]*$'))));
+    expect(
+        names,
+        containsAll(
+            NotificationService.soundOptions.map((option) => option.resource)));
+  });
+
+  test('lo que dibuja Firebase tiene dónde caer cuando debe sonar', () {
+    // El servidor pide un canal que no suena; si no está, Firebase usa el del
+    // manifiesto. Con otro nombre, un pedido caería en el de Firebase, sin asomar.
+    final channels =
+        File('android/app/src/main/kotlin/com/vinabike/erp/NoticeChannels.kt')
+            .readAsStringSync();
+    String named(String key) =>
+        RegExp('const val $key = "([^"]+)"').firstMatch(channels)!.group(1)!;
+    expect(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      matches(RegExp('default_notification_channel_id"\\s+android:value='
+          '"${named('OTHERS')}"')),
+    );
+    final asked = RegExp(r'channel_id: "([^"]+)"')
+        .allMatches(File('supabase/functions/push-notification/index.ts')
+            .readAsStringSync())
+        .map((one) => one.group(1));
+    expect(asked, isNotEmpty);
+    expect(asked.toSet(), {named('SILENT')});
   });
 
   test('al cerrar la sesión no quedan avisos ni nombres en el teléfono',

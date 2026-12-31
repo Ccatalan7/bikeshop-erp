@@ -842,8 +842,6 @@ los estados por etapas del rediseño, con el código vivo de la base.
   vuelve a borrador o se anula, borra su asiento y marca sus pagos como
   borrados, en vez de reversarlos. Hay un pago marcado así en una factura
   anulada (2026-07-16); falta ver si vino de este camino.
-- `mark_whatsapp_job_quote_sent` cambia el estado sin pasar por
-  `transition_mechanic_job_status`. Nadie la llama.
 
 Raíz: cada efecto vive en un disparador distinto, y el estado del trabajo y
 el de la factura se escriben el uno al otro.
@@ -876,10 +874,11 @@ Avance del 2026-12-07 (aplicado en producción a las 10:03 y 10:04):
   las 41 anuladas tiene asiento, así que no dejó daño.
 - **En sombra (B5.1 y B5.2, `20261207180000`):** las puertas anotan lo que
   harían. El comando de verdad se enciende después de la semana en sombra.
-- **Abierto:**
-  - el borrado del asiento en `handle_sales_invoice_change`, que debería ser
-    un reverso;
-  - `mark_whatsapp_job_quote_sent`, que nadie llama.
+- **Se fue sin que nadie la llamara (`20261231530000`):** `mark_whatsapp_job_quote_sent`, que
+  cambiaba el estado sin su comando. Queda una pariente dormida, `mark_whatsapp_conversation_quote_sent`:
+  `whatsapp-send` la llama sólo si le piden `markQuoteSent`, y ninguna pantalla lo pide. Si algún día se
+  usa, falla: anota un evento (`whatsapp_quote_sent`) que la historia del trabajo no acepta.
+- **Abierto:** el borrado del asiento en `handle_sales_invoice_change`, que debería ser un reverso.
 
 **R-27 · El chat de WhatsApp no muestra el trabajo del que se habla
 (2026-12-06).** Medido al diseñar el chat del rediseño, con la app de debug
@@ -2634,91 +2633,9 @@ app ni la llave de servicio alcanzan, y lo que importaba de ella lo prueba la nu
 su ejemplo de columna obligatoria es `products.tenant_id`, y en producción esa columna
 acepta nulo (R-130). La consulta previa hace bien en no marcarla.
 
-**R-130 · Tablas del negocio que aceptan una fila sin taller (2026-12-18).** Lo destapó
-`restore_backup_legacy_columns` (R-126). De 487 tablas de `public` con `tenant_id`, 52 lo
-aceptan nulo:
-- **28 del negocio** tienen filas y ninguna sin taller en toda su historia: `products`,
-  `customers`, `journal_entries`, `journal_lines`, `mechanic_jobs`, `mechanic_job_items`,
-  `mechanic_job_timeline`, `sales_payments`, `expenses` y sus líneas y pagos, `accounts`,
-  `bikes`, `suppliers`, `purchase_invoices`, `purchase_payments`, `online_orders` y otras
-  once. La más grande tiene unas 11 mil filas. Ninguna tiene `default`; sólo los asientos
-  llenan el taller con un disparador.
-- **14 son globales a propósito o mezcladas:** las fichas técnicas (`spec_*`), los
-  perfiles de servicio (`service_profile*`), `catalog_search_terms`, `website_content`,
-  `product_brands` (137 globales de 282), los eventos del proveedor de correo sin taller
-  (86 de 124) y la categoría huérfana de abril (R-35).
-- **10 están vacías** (`orders`, `order_items`, `payments`, `work_orders`, `warehouses`,
-  `contracts`, `departments`, `categories`, `product_images`,
-  `job_quote_capture_failures`).
-
-Una fila sin taller queda escondida para todos por RLS, sin aviso: ya pasó con la
-categoría de gastos de abril (R-35). Las tablas más nuevas nacen con `NOT NULL`; éstas son
-de antes, cuando el taller se agregó como columna opcional para llenarla después.
-
-De paso, el análisis de los `INSERT` encontró tres funciones de asientos que escriben en
-columnas que ya no existen (`journal_entry_id`, `debit`, `credit`):
-`create_purchase_invoice_journal_entry`, `create_prepaid_purchase_confirmation_entry` y
-`settle_prepaid_inventory_on_order`. plpgsql no lo ve hasta ejecutarlas. Nadie las
-llamaba: se borraron el 2026-12-30 (`20261231410000`).
-
-Revisado con GPT antes de construir. De lo que propuso:
-- **Tomado:**
-  - la sombra va sin `OF tenant_id`, porque un `BEFORE` puede vaciarlo aunque el comando
-    no lo nombre;
-  - no guarda el texto de la consulta, sólo su huella;
-  - queda fuera `transactional_email_worker_runtime`: es una fila de configuración, sin
-    taller a propósito mientras está apagada;
-  - `web_presence_runs` anotaba sin taller el error de un secreto que falta, y ese error
-    no lo habría visto nadie. Se arregló antes de sumarla (`20261218225000`): el error se
-    anota en cada taller que ya tiene recolecciones;
-  - `job_quote_capture_failures` no está muerta: es la del presupuesto en sombra de esa
-    misma noche.
-- **Su hallazgo más fuerte:** la guardia de la recuperación de trabajos
-  (`workshop_restore_effects_review_internal`) rechaza cualquier disparador de INSERT que
-  no conoce, en las tablas que escribe al devolver un trabajo. De las 26, cinco son de
-  ésas (`customers`, `bikes`, `mechanic_jobs`, `mechanic_job_items` y
-  `mechanic_job_timeline`): sin el enganche de R-31, un respaldo ya no habría devuelto un
-  trabajo borrado. La sombra lleva el enganche en las 26, y la migración se niega a
-  terminar si la guardia rechaza alguna tabla por ella.
-- **No tomado:** empezar por cinco tablas para medir el costo. Un disparador `AFTER` con
-  `WHEN` evalúa la condición al escribir y no encola nada si es falsa, y con el taller
-  puesto lo es siempre.
-- **Ya estaba:** su revisión de llaves que vacían el taller. La prueba de R-35 la hacía
-  para llaves compuestas al borrar; ahora cubre también las de una columna y al cambiar
-  la fila apuntada. En producción no hay ninguna.
-- **Se vio de paso:** ningún evento de correo sin taller se ve como global, porque su
-  regla de lectura exige el taller. Las 6 filas de `website_content` no las ve nadie: son
-  huérfanas, no globales.
-- **Una falsa alarma, corregida por GPT.** Al releer, apliqué la guardia de la
-  recuperación a sus 76 tablas y rechazaba 27, con 154 disparadores sin revisar. Las 27
-  son las que la recuperación conserva sin escribir (`preserve`), y para ésas la guardia
-  no se mira; de las 43 que sí escribe, no rechaza ninguna. `restore_workshop_graph`
-  (24/24) prueba que un trabajo borrado con su factura vuelve. Una guardia se mide sólo
-  donde el motor la aplica.
-- **Pendiente antes de otro taller:** `product_brands` tiene tres contratos que chocan
-  (nombre único en toda la base, lectura de toda marca activa y guardar un producto sólo
-  con marca global o propia). Va en su propio expediente.
-
-→ `20261218224000_rows_without_a_tenant_in_shadow.sql` (26 tablas) y
-`20261218225000_web_presence_error_has_its_tenant.sql` (la 27.ª), con sus pruebas
-(`rows_without_a_tenant_in_shadow`, 12; `web_presence_error_has_its_tenant`, 4) y sus vueltas
-atrás probadas en la copia. Desplegadas el mismo día a las 20:03 y 20:17, al primer intento;
-releídas: 27 tablas en la sombra, nada anotado, y la recuperación no rechaza ninguna tabla
-que escriba. La copia trae la estructura sin filas, así que la prueba siembra la fila del
-interruptor, que en producción sembró la migración. Lo que la sombra no ve: un
-`INSERT … ON CONFLICT DO NOTHING` sin taller que choca, porque Postgres revisa `NOT NULL`
-antes del choque. Ninguna función de la base inserta en las 26 sin taller, salvo los
-asientos, que lo llenan con su `BEFORE`, y las reglas de inserción de la app lo exigen.
-Antes del `NOT NULL` se revisan además los `insert` y `upsert` de las funciones Edge que
-escriben con la llave de servicio.
-
-**Siguiente paso, el 2026-12-26:** leer `private.rows_without_tenant`. Si está vacía, `NOT
-NULL` en las 27 por lotes, fuera de horario, con `nowait` y reintentos. Si no, cada fila
-dice qué camino escribió sin taller, y ése se arregla primero. Las 10 vacías y las tres
-funciones de asientos rotas van en otro bloque.
-
-Leída el 2026-12-27: vacía. Se puede hacer el `NOT NULL` en las 27, en una sesión de
-trabajo y fuera de horario.
+**R-358 · Las marcas tienen tres contratos que chocan (2026-12-30, abierto, antes de otro taller).** Salió de R-130: en
+`product_brands` el nombre es único en toda la base, cualquiera lee toda marca activa, y un producto se guarda sólo con
+una marca global o propia. Con un solo taller no molesta. Va antes de que entre otro.
 
 **R-132 · La ficha de producto de la tienda es lo que más pesa en la base (2026-12-18).**
 `pg_stat_statements`, acumulado desde el 2026-12-04 (14 días y medio):
@@ -3392,6 +3309,70 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-30 · **R-359: al volver a la app, el teléfono decía «Página no encontrada /open».** Le pasó al dueño dos veces en
+  una tarde. Los avisos de la 1.29.0 abren la app con un enlace (`vinabike://app/open?route=…`). Lo sigue
+  `DeepLinkHandler`, y desde la 3.27 también Flutter, que no conoce esa dirección. Con la app detrás, la página mala quedaba
+  debajo del chat; y si Android cerraba la app, volver desde recientes la abría otra vez, porque `app_links` ignora ese
+  reingreso y Flutter no. → `flutter_deeplinking_enabled` en `false` en el manifiesto, y en la app cada pestaña parte en lo
+  suyo (`overridePlatformDefaultLocation`).
+  - **Lección:** un paquete que abre enlaces pide apagar el de Flutter. Un aviso se prueba también volviendo desde recientes
+    con la app cerrada por Android, no sólo tocándolo.
+  - **De paso, «1 cambio sin guardar».** Lo más probable es que fuera la cuenta de las pantallas que se abren
+    (`note_screen_opens_v1`): en el servidor es lo único de ese rato que falta, y no es un cambio de nadie. Lo que la app hace
+    sola va en `_notChangeRpcs` o `_notChangeTables`, y lo que ya estaba anotado en un teléfono se borra al abrirla.
+- 2026-12-30 · **R-357: con la app cerrada un chat vibraba y no sonaba, y apagar los avisos en Configuración no los apagaba.**
+  El canal de Android nació sin sonido porque la app abierta pone el suyo, y lo apagado se guardaba en el teléfono y lo
+  miraba sólo la app abierta. → Los canales son del teléfono (`NoticeChannels.kt`): el de los chats lleva en su nombre el
+  sonido elegido, porque Android no deja cambiárselo a uno ya creado, y queda uno solo. Lo apagado lo sabe la base
+  (`user_fcm_tokens.turned_off`, 20261231510000): no se manda, el mensaje del equipo espera, y quien escribe ve «no le
+  suena». El sonido se elige ahora también desde el teléfono, en Configuración › Notificaciones.
+  - **Lección:** por el canal de los chats pasaban también los pedidos, las nóminas y los pendientes, que dibuja Firebase.
+    Borrarlo los mandaba al canal propio de Firebase, que no asoma. Si el que pide el servidor no existe, Firebase usa el del
+    manifiesto: ahí quedó «Otros avisos».
+  - **Lección:** Android 15 en adelante calla los avisos seguidos. Una prueba que manda dos en tres segundos dice que el
+    segundo no suena.
+- 2026-12-30 · **R-130: 36 tablas del negocio aceptaban una fila sin taller.** Una fila así queda escondida para todos por
+  RLS, sin error ni aviso: pasó en abril con una categoría de gastos (R-35). Doce días en sombra en 27 tablas, con el
+  taller trabajando, y no entró ninguna. → `NOT NULL` en ésas y en nueve que están vacías (20261231520000, 0,6 s con el
+  taller cerrado), y la sombra se fue entera. Quedan 16 que lo aceptan a propósito: fichas técnicas, perfiles de servicio,
+  marcas y lo de máquina. La lista está en `a_business_row_says_its_shop.sql`: una tabla nueva que no exija su taller la
+  hace fallar.
+  - **Lección:** el plan decía que a una línea de asiento el taller se lo ponía su `BEFORE`. La prueba lo desmintió, y las
+    dos funciones que las escribían así resultaron de 2025 y sin nadie que las llamara; se fueron en la misma migración.
+    Antes de exigir una columna se busca quién escribe sin nombrarla, y no se le cree a la nota.
+  - **Lección:** la guardia de la recuperación de trabajos rechaza todo disparador de `INSERT` que no conoce, en las tablas
+    que repone. Uno nuevo ahí lleva el enganche de R-31, o un respaldo no devuelve un trabajo borrado.
+  - **Lección:** `INSERT … ON CONFLICT DO NOTHING` revisa `NOT NULL` antes del choque: el que antes no hacía nada, ahora falla.
+- 2026-12-30 · **R-356: en un iPhone los avisos de un chat se apilaban y no se iban al leerlo.** El dueño: «¿las
+  notificaciones deberían aparecerle de la misma forma a Braulio?». Usa la página, no la app: con tres mensajes veía tres
+  avisos, porque el iPhone no reemplaza el que tiene la misma etiqueta, y abrir el chat no los sacaba. → La página saca el
+  anterior al llegar uno nuevo, los de un chat al leerlo y todos al cerrar la sesión. El detalle, en
+  `docs/NOTIFICATION_IMPLEMENTATION.md` 1.10. **Falta verlo en su teléfono:** escribirle dos veces y contar cuántos quedan.
+- 2026-12-30 · **R-354: el aviso de un chat mostraba sólo el último mensaje.** El dueño: «que siempre la notificación
+  muestre el último mensaje, pero si uno aprieta el drop down que muestre toda la historia de los mensajes nuevos hacia
+  atrás». Cada aviso traía un mensaje y pisaba al anterior. → En Android queda uno por conversación, con todo lo que esa
+  persona no ha leído, su cara y cuántos son; se va al leer el chat en cualquier aparato. Lo arma la base con la misma marca
+  de la bandeja (`chat_notice_v1`, 20261231430000), viaja completo en cada aviso y lo dibuja el teléfono (`ChatNotice.kt`),
+  con la app abierta, detrás o cerrada: no junta mensajes, así que uno que no llegó no deja un hueco. En un navegador va lo
+  mismo en palabras. De paso:
+  - Un audio decía «📄 Audio recibido», también en WhatsApp (29 en dos meses): un mensaje suena antes de que se baje su
+    archivo, y a esa hora sólo se sabe `message_type`. Ahora «🎤 Audio», «📷 Foto», «🎥 Video», «💟 Sticker». El servidor y la
+    app se prueban con los mismos casos (`test/fixtures/said_in_a_notice.json`).
+  - Un chat del equipo leído en el computador se quedaba avisado en el teléfono: la señal existía sólo para clientes y
+    proveedores.
+  - **Lección:** desde Android 15, terminado el receptor de un aviso se corta la red de una app que no está a la vista. Lo que
+    baje un aviso (un logo) hay que bajarlo con el receptor en pie (`goAsync`). No da error que se vea: simplemente no llega.
+  - **Se contesta desde el aviso** (segunda parte, el mismo día). Trae «Responder» y «Marcar como leído», sin abrir la app y sin la
+    sesión de la persona: cada aviso lleva una clave suya, la base guarda sólo la huella y vence a los cinco días
+    (20261231480000, función `chat-notice-answer`). Sale por el camino de siempre y a su nombre; tocarlo dos veces es un
+    solo mensaje; pasadas las 24 horas de WhatsApp no se manda y se dice. Lo que no salió se queda escrito en el aviso con
+    «Reintentar», o en la caja del chat al abrirlo.
+  - **Lección:** en el aviso de un chat Android no muestra más textos que los mensajes. El motivo («Sin conexión») va como el
+    nombre de quien escribe. Y los botones de dos avisos con el mismo número interno comparten sus datos, así que una
+    respuesta iría al otro chat: cada uno lleva el chat en su dirección.
+  - **Lección, en el teléfono del dueño:** el título decía «Usuario», la ficha de cliente de la cuenta del taller. Alguien del
+    equipo se nombra por su ficha de trabajo o por el nombre que la cuenta se puso (`team_member_name_internal`,
+    20261231500000).
 - 2026-12-30 · **R-53: la huella de las páginas de la tienda se planificaba en cada llamada.** Era SQL con `SET`, y Postgres
   17 la planifica de nuevo cada vez: 55.156 llamadas a 3,75 ms. → plpgsql con el plan genérico, como R-40 (20261231490000,
   en la base): de 1,5 a 0,87 ms, con la misma fórmula. La migración compara la huella de cada taller antes y después, así

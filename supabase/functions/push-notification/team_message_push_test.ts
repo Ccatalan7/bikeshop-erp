@@ -89,9 +89,10 @@ Deno.test("un mensaje del equipo pregunta por quien está trabajando", async () 
     (await teamMessageDevices(before, "taller", ["benito"])).length,
     1,
   );
+  // Y dice que es de un chat, por quien los apagó en su teléfono.
   assertEquals(before.calls[1], {
     name: "notice_devices_v1",
-    args: { p_tenant_id: "taller", p_user_ids: ["benito"], p_route: null },
+    args: { p_tenant_id: "taller", p_user_ids: ["benito"], p_route: "/chat" },
   });
 });
 

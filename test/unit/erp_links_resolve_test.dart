@@ -39,6 +39,19 @@ void main() {
     expect(matched('/inventory/products/x1/edit'), ':id/edit');
   });
 
+  test('una pestaña parte en lo suyo, no en el enlace que abrió la app', () {
+    // El enlace de un aviso (`vinabike://app/open?route=…`) no es una página: con
+    // él de primera dirección, el teléfono decía «Página no encontrada».
+    final platform =
+        TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;
+    platform.defaultRouteNameTestValue = 'vinabike://app/open?route=%2Fchat';
+    addTearDown(platform.clearDefaultRouteNameTestValue);
+    final tab = AppRouter.createRouter(_NoSession(),
+        initialLocationOverride: '/taller/pegas');
+    addTearDown(tab.dispose);
+    expect(tab.routeInformationProvider.value.uri.path, '/taller/pegas');
+  });
+
   // Lo que el código abre con `go`, `push` o `route:`. Un `$id` cuenta como
   // cualquier identificador.
   test('todo enlace que escribe el ERP abre una pantalla', () {
@@ -53,9 +66,6 @@ void main() {
     for (final file in Directory('lib').listSync(recursive: true)) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
       if (file.path.startsWith('lib/public_store')) continue;
-      // Ninguna ruta la abre: su retiro está propuesto en
-      // `docs/development/INSPECCION_DEL_ERP.md`.
-      if (file.path.endsWith('/pegas_list_page.dart')) continue;
       final code = file
           .readAsStringSync()
           .replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '');

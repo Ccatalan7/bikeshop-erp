@@ -34,6 +34,9 @@ Conversation _conversation(String id) => Conversation(
     channel: 'internal',
     title: id,
     status: 'active',
+    // Quien trabaja en el taller y también compra.
+    contextType: id == 'chat-buyer' ? 'customer' : null,
+    contextId: id == 'chat-buyer' ? 'one-customer' : null,
     updatedAt: DateTime(2026, 9, 4),
     participantIds: const []);
 
@@ -137,6 +140,14 @@ void main() {
     await tester.tapAt(tester.getCenter(find.text(_original.content)));
     await tester.pump();
     expect(find.text('1 seleccionado'), findsNothing);
+  });
+
+  testWidgets('alguien del equipo no sale como cliente ni con estado',
+      (tester) async {
+    await pump(tester, _Chats(), ValueNotifier('chat-buyer'));
+    expect(find.text('Chat interno'), findsOneWidget);
+    expect(find.textContaining('Cliente'), findsNothing);
+    expect(find.textContaining('Activa'), findsNothing);
   });
 
   testWidgets('selection is cleared on conversation change', (tester) async {

@@ -27,7 +27,7 @@ export interface BrowserNotice {
   body: string;
   /** La página que abre, completa. */
   navigate: string;
-  /** Uno nuevo con la misma etiqueta reemplaza al anterior. */
+  /** Uno nuevo con la misma etiqueta saca al anterior (`notices-sw.js`). */
   tag: string;
 }
 
@@ -201,9 +201,14 @@ export function keptAuthorization(
   return header;
 }
 
+/**
+ * `mutable` hace que la página se entere antes de que se muestre, para sacar el
+ * anterior de ese chat. Si no contesta, el iPhone lo muestra igual.
+ */
 export function browserNoticeJson(notice: BrowserNotice): string {
   return JSON.stringify({
     web_push: 8030,
+    mutable: true,
     notification: { ...notice, lang: "es-CL", dir: "ltr", silent: false },
   });
 }

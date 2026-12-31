@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-notices-behave",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Los avisos del teléfono se comportan",
+  "summary": "Volver a la app después de abrir un aviso podía mostrar «Página no encontrada», y un contador interno que no llegaba salía como un cambio sin guardar.",
+  "items": [
+    "Al volver a la app después de abrir un aviso se ve lo que estaba abierto, y no «Página no encontrada».",
+    "El aviso de una transferencia se queda hasta que se confirma o se descarta.",
+    "En un iPhone queda un aviso por chat, y se va al leerlo."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "ad448c21ad7561a95e3270c896c87bc92526919f390809396f8bac3a99600ed7"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/BankTransferReceiver.kt",
+      "sha256": "25763975e049ac6b282c258d536d7244a3a35699187dad208767405461989e7e"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "4d0630f129f7c9b1c8f74d8448a58372317ac4b0782fe6338f9990b85173f07d"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "9f7ee187243bd6fc3cda43b53ed5f95ce7953dd458f013b51b433b04e3097ace"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "0690b650e55c0611045124c2ee1b8623e5f36e40c7e2e6e9775e5fd4e1565b75"
+    },
+    {
+      "path": "lib/shared/services/network/unsaved_changes_journal.dart",
+      "sha256": "504328d99892f08f430213228b4a45a7746a3acb96076e938186256327e790f7"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "2766a119867aee4008c156803bd316b77e8e2d144dee9d515768b87f75aed847"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser.dart",
+      "sha256": "a37abcfd3860e5476e99070cfe28a8e94ee7a862039771690689e002ebe5483b"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_stub.dart",
+      "sha256": "0c5f3f0056b4ce2e5978a8a4a574b2ff5112a3ddcf4aeb756ecdab796ce66b04"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_web.dart",
+      "sha256": "da990302b2078f27e8749212a83a88fdd2691aafb08a7b7ed799a388367e624f"
+    },
+    {
+      "path": "lib/shared/services/web_notices/web_notices.dart",
+      "sha256": "a56f674bbc836b876ad6fdd0d7c7b1b0c5bf294b1549ac430f179deff713ef12"
+    },
+    {
+      "path": "supabase/functions/push-notification/browser_push.ts",
+      "sha256": "58a72e7f92a2921c633a0e0ab5f09792453faa832c5d7df2a0752926a98c04b2"
+    },
+    {
+      "path": "test/unit/notices_worker_test.dart",
+      "sha256": "6deeb517983c0c763aa9b79bb921b572332fdfd57f64c69ebdad5f705993628e"
+    },
+    {
+      "path": "test/unit/web_notices_test.dart",
+      "sha256": "0299338b182d6e44b429f224cc2e1430ae1e00d88511117f250fd660ecede7c9"
+    },
+    {
+      "path": "test/widget/chat_reply_and_draft_test.dart",
+      "sha256": "4b4e7c09501321740f6951ea988f8bb420d8ea624267de3e9079a910be1a6611"
+    },
+    {
+      "path": "web/notices-sw.js",
+      "sha256": "ff214ed230d178f1630d0eb974628737e5885a991e9f25fe7c7deec37b17658a"
+    }
+  ]
+}

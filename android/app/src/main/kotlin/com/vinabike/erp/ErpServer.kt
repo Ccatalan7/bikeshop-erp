@@ -14,6 +14,7 @@ import java.net.URL
  */
 internal object ErpServer {
     private const val FILE = "erp_server.json"
+    private const val BASE = "rest/v1/rpc/"
 
     /** Un aviso de Google, o un botón de una notificación, da unos 10 segundos en total. */
     private const val WAIT_MS = 4_500
@@ -32,18 +33,25 @@ internal object ErpServer {
         }
     }
 
-    /** Llama a [function]. Nulo si no hubo conexión, o si la app no se ha abierto nunca. */
-    fun ask(context: Context, function: String, question: JSONObject): Pair<Int, String>? {
+    /** Llama a [function], de la base. Nulo si no hubo conexión, o si la app no se ha abierto nunca. */
+    fun ask(context: Context, function: String, question: JSONObject): Pair<Int, String>? =
+        post(context, "$BASE$function", question)
+
+    /** Lo mismo a cualquier [path] del servidor: las funciones que no son de la base. */
+    fun post(context: Context, path: String, question: JSONObject): Pair<Int, String>? {
         val server = try {
             JSONObject(String(file(context).readFully(), Charsets.UTF_8))
         } catch (_: Exception) {
             return null
         }
-        return ask(server.optString("url"), server.optString("api_key"), function, question)
+        return post(server.optString("url"), server.optString("api_key"), path, question)
     }
 
-    fun ask(url: String, apiKey: String, function: String, question: JSONObject): Pair<Int, String>? = try {
-        val connection = URL("$url/rest/v1/rpc/$function").openConnection() as HttpURLConnection
+    fun ask(url: String, apiKey: String, function: String, question: JSONObject): Pair<Int, String>? =
+        post(url, apiKey, "$BASE$function", question)
+
+    private fun post(url: String, apiKey: String, path: String, question: JSONObject): Pair<Int, String>? = try {
+        val connection = URL("$url/$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = WAIT_MS

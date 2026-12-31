@@ -198,12 +198,8 @@ select ok(
   'anonymous callers cannot reserve messaging storage'
 );
 select ok(
-  not has_function_privilege(
-    'service_role',
-    'public.mark_whatsapp_job_quote_sent(uuid,text,jsonb)',
-    'EXECUTE'
-  ),
-  'the legacy job-id-only quote mutation is retired'
+  to_regprocedure('public.mark_whatsapp_job_quote_sent(uuid,text,jsonb)') is null,
+  'the legacy job-id-only quote mutation is gone (20261231530000)'
 );
 select ok(
   has_function_privilege(

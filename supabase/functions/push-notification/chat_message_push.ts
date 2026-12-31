@@ -11,7 +11,7 @@
  *
  * Reglas puras, con su prueba en `chat_message_push_test.ts`.
  */
-import { hasButtons } from "./bank_transfer_push.ts";
+import { hasButtons, newButtonKey } from "./bank_transfer_push.ts";
 import {
   buildMessagingPushData,
   isSilentMessagingRow,
@@ -95,6 +95,31 @@ export async function unreadChat(
   if (!error) return data as UnreadChat | null;
   console.error("Unread messages lookup failed", error);
   return null;
+}
+
+/**
+ * La clave con que cada persona contesta desde el aviso de ese mensaje, sin
+ * abrir la app (20261231480000). La base guarda sólo su huella. Quien no la
+ * recibe ve el aviso sin botones.
+ */
+export async function answerKeys(
+  supabase: Database,
+  messageId: string,
+  userIds: string[],
+): Promise<Map<string, string>> {
+  const kept = await Promise.all(
+    [...new Set(userIds)].map(async (userId) => {
+      const { key, hash } = await newButtonKey();
+      const { data, error } = await supabase.rpc("chat_notice_key_v1", {
+        p_message_id: messageId,
+        p_user_id: userId,
+        p_hash: hash,
+      });
+      if (error) console.error("Chat notice key not kept", error);
+      return data === true ? [userId, key] as const : null;
+    }),
+  );
+  return new Map(kept.filter((one) => one !== null));
 }
 
 /** Lo que dice un mensaje en el aviso. */
@@ -193,6 +218,7 @@ export function waitedNotice(
   last: PushMessageRecord,
   chat: UnreadChat | null,
   note: string | null,
+  key?: string | null,
 ): Record<string, string> {
   const mine = chat?.people.find((person) => person.user_id === waited.userId);
   const unread = mine?.messages ?? [];
@@ -223,7 +249,7 @@ export function waitedNotice(
     last,
     words,
     teamChatRoute(last.conversation_id),
-    { counterpartyType: "internal", again: Boolean(why) },
+    { counterpartyType: "internal", again: Boolean(why), key },
   );
 }
 
@@ -255,7 +281,12 @@ export function buildChatNoticeData(
   record: PushMessageRecord,
   words: UnreadWords,
   route: string,
-  options: { counterpartyType?: string | null; again?: boolean } = {},
+  options: {
+    counterpartyType?: string | null;
+    again?: boolean;
+    /** Con ella el aviso trae «Responder» y «Marcar como leído». */
+    key?: string | null;
+  } = {},
 ): Record<string, string> {
   const last = words.lines[words.lines.length - 1];
   const { click_action: _, ...known } = buildMessagingPushData(
@@ -273,6 +304,7 @@ export function buildChatNoticeData(
     ...(words.photo ? { photo: words.photo } : {}),
     ...(words.group ? { group: "1" } : {}),
     ...(options.again ? { again: "1" } : {}),
+    ...(options.key ? { key: options.key } : {}),
   };
   let lines = words.lines;
   const written = () => ({ ...about, messages: JSON.stringify(lines) });

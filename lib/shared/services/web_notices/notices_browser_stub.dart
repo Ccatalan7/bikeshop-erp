@@ -33,5 +33,8 @@ class PlatformNoticesBrowser implements NoticesBrowser {
   Future<void> unsubscribe() async {}
 
   @override
+  Future<void> takeAway([String? tag]) async {}
+
+  @override
   void onOpened(void Function(String route) open) {}
 }

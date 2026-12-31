@@ -6,7 +6,11 @@
  * El que espera llega después, junto con los otros de esa persona y con las
  * palabras que armó la base (`TEAM_MESSAGES`).
  */
-import { type NoticeDevice, noticeDevices } from "./notice_devices.ts";
+import {
+  CHAT_ROUTE,
+  type NoticeDevice,
+  noticeDevices,
+} from "./notice_devices.ts";
 
 /** Lo que se usa del cliente de Supabase. */
 interface Database {
@@ -28,7 +32,7 @@ export async function teamMessageDevices(
   });
   if (!error) return (data ?? []) as NoticeDevice[];
   console.error("Team message devices lookup failed", error);
-  return await noticeDevices(supabase, tenantId, userIds);
+  return await noticeDevices(supabase, tenantId, userIds, CHAT_ROUTE);
 }
 
 /**

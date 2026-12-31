@@ -320,6 +320,11 @@ class AppRouter {
 
     final router = GoRouter(
       initialLocation: effectiveInitialLocation,
+      // En la web manda la dirección del navegador. En la app, la pestaña: lo que
+      // trae el sistema es el enlace con que se abrió, que lo sigue
+      // `DeepLinkHandler`, y cada pestaña nueva partiría en él.
+      overridePlatformDefaultLocation:
+          !kIsWeb && effectiveInitialLocation != null,
       debugLogDiagnostics: false,
       // Only use refreshListenable on ERP (admin) routes
       // On public store, auth changes shouldn't cause route refreshes

@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "a-chat-is-answered-from-its-notice",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android"
+  ],
+  "module": "messaging",
+  "title": "Un chat suena y se contesta desde su aviso",
+  "summary": "Para contestar un mensaje o marcarlo leído había que abrir la app, y con ella cerrada el teléfono sólo vibraba.",
+  "items": [
+    "El aviso de un chat trae «Responder» y «Marcar como leído», como el de WhatsApp.",
+    "Sin conexión, lo escrito se queda en el aviso con «Reintentar», y si se abre el chat aparece ahí.",
+    "Con la app cerrada, un chat suena con el sonido elegido en Configuración, que ahora se elige en el teléfono, y apagar ahí los avisos también vale."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/build.gradle.kts",
+      "sha256": "85af7b849d50ffb8de3c77c6bb785d0a109001b28c19f51a47b35c195c7b1a7d"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "ad448c21ad7561a95e3270c896c87bc92526919f390809396f8bac3a99600ed7"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ChatNotice.kt",
+      "sha256": "a73cac3c9d5159651539c5fa52e317b847e9b0c038d4ca9cfb81fe63f9c44655"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ChatNoticeAnswer.kt",
+      "sha256": "269b83a3416c3d9e1945ad78d3dd72df34817d657b3fb9836c7dbbf29ed0137e"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ErpServer.kt",
+      "sha256": "2f1b4f06e5e6c4d8dae0b6c9e22b4c10b205bf5aad92697137f1c395637f9f96"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/NoticeChannels.kt",
+      "sha256": "1bcbfae3c25b0bb632a4258eaa48ebc46e8eef34aea15be339df196f796b06a6"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "66a8a6511edce8af6745667c87f884fa485f56b22ecce19a358dd61da2be29c0"
+    },
+    {
+      "path": "lib/modules/settings/pages/notification_settings_page.dart",
+      "sha256": "dd22618df38e421df466109b6e32443d7ba5743b23212ea67b1d6261173ad789"
+    },
+    {
+      "path": "lib/shared/services/android_chat_notices.dart",
+      "sha256": "4e25acab25d6e5659aa8e3b362181a7c840587affd0ebe7d61b7764647c11447"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "2766a119867aee4008c156803bd316b77e8e2d144dee9d515768b87f75aed847"
+    },
+    {
+      "path": "lib/shared/widgets/quick_ui_settings_button.dart",
+      "sha256": "dc2ec00b01508ec10f76426dea2c1317df7cb022691462a9018f652f535008d0"
+    },
+    {
+      "path": "supabase/config.toml",
+      "sha256": "a74eb69046ffab68a5d20f88d9c093e6eba30f7aba3530f9e5684e1e42e5fa4b"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_notice_answer.ts",
+      "sha256": "c40b54f273d8c60c1dd2a27cb745b200cb74dd22dc86e81a1877528381c12ae6"
+    },
+    {
+      "path": "supabase/functions/chat-notice-answer/index.ts",
+      "sha256": "5044b8e82e85c848bad0421e0b92e49427f4ae49600bc99747144b8ee1d70b2d"
+    },
+    {
+      "path": "supabase/functions/push-notification/chat_message_push.ts",
+      "sha256": "18fa693d90804915192d2eb4a4fc119bebe16a72e1f9acd22689bf56c8808daf"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "f1cbb41ebe21988bc83bf3d6951ffe818d10cf0e44ae8a9a8214cb48026eca56"
+    },
+    {
+      "path": "supabase/functions/push-notification/notice_devices.ts",
+      "sha256": "b92dac0a049b0fb0cd672613910f55bc1a644f5c6b04a343641a537fddd8ea29"
+    },
+    {
+      "path": "supabase/functions/push-notification/team_message_push.ts",
+      "sha256": "3a1daaef7caa91abaeef8f15a101deb915d19807c239d465ddfba0a252a99969"
+    },
+    {
+      "path": "supabase/migrations/20261231480000_a_chat_is_answered_from_its_notice.sql",
+      "sha256": "1097dd15f16eb7d8585ee1591c5c12223af8071986606034a79465c13a87d98d"
+    },
+    {
+      "path": "supabase/migrations/20261231510000_a_phone_says_what_it_turned_off.sql",
+      "sha256": "bb47758d17c39c73ae3987b889eac14d122fd6bf0dde37bccf7a74300bd5c576"
+    }
+  ]
+}

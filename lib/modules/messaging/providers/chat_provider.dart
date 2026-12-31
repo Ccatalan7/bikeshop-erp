@@ -23,6 +23,7 @@ import '../utils/message_receipt_refresh_coalescer.dart';
 import '../utils/message_timeline_merge.dart';
 import '../models/message_reply.dart';
 import '../models/chat_attachment_draft.dart';
+import '../../../shared/services/android_chat_notices.dart';
 import '../../../shared/services/notification_service.dart';
 import '../../../shared/services/whatsapp_service.dart';
 
@@ -2236,8 +2237,24 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
+  /// Lo que alguien contestó desde el aviso de este chat en el teléfono y no
+  /// salió, para revisarlo y mandarlo desde aquí.
+  Future<void> _bringUnsentReply(String conversationId) async {
+    // El teléfono la entrega una vez: antes de la sesión se perdería.
+    if (!_isCurrentSession(_sessionEpoch)) return;
+    final text = await AndroidChatNotices.takeUnsent(conversationId);
+    if (text == null) return;
+    addConversationDraft(
+      conversationId,
+      text,
+      title: 'Quedó sin enviar',
+      subtitle: 'Escrito desde el aviso',
+    );
+  }
+
   /// Open a conversation and subscribe to updates
   void setActiveConversation(String conversationId) {
+    unawaited(_bringUnsentReply(conversationId));
     if (_activeConversationId == conversationId) {
       unawaited(refreshMetaConversationState(conversationId));
       if (_messagesSubscription == null) {

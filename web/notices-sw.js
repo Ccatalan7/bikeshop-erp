@@ -11,15 +11,18 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  // El navegador ya lo entendió y lo muestra él.
-  if (event.notification) return;
+  // El navegador ya lo entendió y lo muestra él: aquí sólo se saca el anterior.
+  if (event.notification) {
+    event.waitUntil(takeAway(event.notification.tag));
+    return;
+  }
   let notice = {};
   try {
     notice = event.data.json().notification || {};
   } catch (_) {
     // Sin cuerpo o en otro formato: se muestra igual.
   }
-  event.waitUntil(
+  event.waitUntil(takeAway(notice.tag).then(() =>
     self.registration.showNotification(notice.title || 'Viñabike', {
       body: notice.body || '',
       tag: notice.tag || undefined,
@@ -29,8 +32,20 @@ self.addEventListener('push', (event) => {
       badge: '/icons/Icon-192.png',
       data: { navigate: notice.navigate || '/' },
     }),
-  );
+  ));
 });
+
+// Uno por chat. Con la misma etiqueta un navegador reemplaza el anterior, y un
+// iPhone no: los deja apilados (WebKit 258922, abierto en julio de 2026).
+async function takeAway(tag) {
+  if (!tag) return;
+  try {
+    const shown = await self.registration.getNotifications({ tag });
+    for (const old of shown) old.close();
+  } catch (_) {
+    // No se dejó: quedan los dos, y el nuevo trae lo del anterior.
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

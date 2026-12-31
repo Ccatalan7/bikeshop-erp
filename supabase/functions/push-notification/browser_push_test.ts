@@ -95,6 +95,7 @@ Deno.test("el mensaje lo entiende un iPhone sin ayuda de la página", () => {
     })),
     {
       web_push: 8030,
+      mutable: true,
       notification: {
         title: "Persona",
         body: "Hola",

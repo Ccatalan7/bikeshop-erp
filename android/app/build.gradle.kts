@@ -113,6 +113,33 @@ flutter {
     source = "../.."
 }
 
+/**
+ * Los sonidos de los avisos en `res/raw`, que es de donde los toca Android con la app cerrada
+ * (NoticeChannels.kt). Son los mismos archivos que toca la app: aquí se copian al compilar.
+ */
+abstract class NoticeSounds : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sounds: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val res: DirectoryProperty
+
+    @TaskAction
+    fun put() {
+        val raw = res.get().dir("raw").asFile
+        raw.deleteRecursively()
+        sounds.forEach { it.copyTo(raw.resolve(it.name)) }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val noticeSounds = tasks.register<NoticeSounds>("${variant.name}NoticeSounds") {
+        sounds.from(fileTree("../../assets/sounds") { exclude(".*") })
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(noticeSounds, NoticeSounds::res)
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Comprimir videos de más de 16 MB antes de mandarlos por WhatsApp

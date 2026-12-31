@@ -32,6 +32,7 @@ de quien lleva la asistencia.
 | Cerrado, pero marcó su entrada | Sí: está trabajando. Sólo los mensajes del equipo; los demás avisos esperan |
 | Cerrado | Al abrir, o cuando marque su entrada si llega antes |
 | Ningún teléfono con avisos | No, y se dice qué falta: el ícono, activarlos, o están bloqueados |
+| Los apagó en la Configuración de su teléfono | No, y se dice en cuál. Los demás avisos le llegan si apagó sólo los mensajes |
 
 El dueño de «a quién le suena ahora» es `notice_devices_internal`. `notice_devices_v1` (los avisos de
 siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le preguntan.
@@ -43,7 +44,8 @@ siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le pregunta
 
 - La anota un disparador al guardar el mensaje. Si falla, el mensaje se guarda igual.
 - El trabajador `team_messages` de la pasada de cada minuto lo manda una vez y junto con los demás de
-  esa persona: al abrir, al marcar su entrada o al activar los avisos. Lo despiertan esas tres cosas.
+  esa persona: al abrir, al marcar su entrada o al activar los avisos, también si los había apagado
+  en su teléfono (`user_fcm_tokens.turned_off`). Lo despiertan esas tres cosas.
 - Lo que ya vio no suena. Lo de hace más de una semana, tampoco. Un intento que no llegó a ningún
   aparato se repite a los cinco minutos, tres veces en total.
 - `seen_at` es la hora en que lo vio. `conversation_participants.last_read_at` no sirve para eso:
@@ -55,7 +57,8 @@ siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le pregunta
 
 Uno por conversación: cerrado muestra el último mensaje y, al abrirlo, los nuevos hacia atrás. En
 Android lo dibuja el teléfono; en un navegador va en palabras. Lo que la persona lee en el computador
-sale también de su teléfono. Cómo funciona: `docs/NOTIFICATION_IMPLEMENTATION.md` §1.10.
+sale también de su teléfono. Ahí mismo se contesta y se marca leído; contestar una pregunta desde el
+aviso la contesta igual que en el chat. Cómo funciona: `docs/NOTIFICATION_IMPLEMENTATION.md` §1.10 y §1.11.
 
 ## Una nota de voz se lee
 
@@ -220,7 +223,8 @@ Pruebas: `supabase/tests/who_hears_a_message.sql`,
 `test/widget/today_since_test.dart`,
 `test/unit/web_notices_test.dart`, `test/widget/team_ring_line_test.dart`,
 `test/widget/notices_here_page_test.dart`, `team_message_push_test.ts` y, para lo que falta por leer,
-`supabase/tests/a_chat_notice_says_what_is_unread.sql` y `chat_message_push_test.ts`.
+`supabase/tests/a_chat_notice_says_what_is_unread.sql`, `supabase/tests/a_chat_is_answered_from_its_notice.sql`,
+`chat_message_push_test.ts` y `chat_notice_answer_test.ts`.
 
 ## Orden al publicar
 

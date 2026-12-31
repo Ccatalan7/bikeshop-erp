@@ -83,6 +83,10 @@ abstract class NoticesBrowser {
 
   Future<void> unsubscribe();
 
+  /// Saca los avisos que siguen a la vista en este aparato: los de esa
+  /// etiqueta o, sin ninguna, todos.
+  Future<void> takeAway([String? tag]);
+
   /// Tocaron un aviso con la página abierta: la ruta que abre.
   void onOpened(void Function(String route) open);
 }

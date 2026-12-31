@@ -1,4 +1,4 @@
-import { externalSenderName } from "./external_sender_name.ts";
+import { customerNameOf, externalSenderName } from "./external_sender_name.ts";
 
 function assertEquals(actual: unknown, expected: unknown) {
   if (actual !== expected) {
@@ -105,4 +105,12 @@ Deno.test("other external messages are a customer, and line breaks never reach t
     }),
     "Camila Rojas",
   );
+});
+
+Deno.test("entre el equipo no se usa la ficha de cliente de nadie", () => {
+  const names = new Map([["alguien", "Usuario"]]);
+  assertEquals(customerNameOf("alguien", true, names), null);
+  // En un chat con clientes, sí; y quien no tiene ficha, nada.
+  assertEquals(customerNameOf("alguien", false, names), "Usuario");
+  assertEquals(customerNameOf("otra persona", false, names), null);
 });

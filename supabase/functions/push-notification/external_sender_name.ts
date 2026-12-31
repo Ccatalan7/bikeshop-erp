@@ -35,3 +35,16 @@ export function externalSenderName(params: {
   }
   return "Cliente";
 }
+
+/**
+ * El nombre de la ficha de cliente de quien escribe, si se le dice por ella.
+ * Entre el equipo, nunca: quien también compra tiene una, y el aviso de un
+ * mensaje de la cuenta del taller decía «Usuario» (2026-12-30).
+ */
+export function customerNameOf(
+  senderId: string,
+  betweenTeammates: boolean,
+  names: ReadonlyMap<string, string>,
+): string | null {
+  return betweenTeammates ? null : names.get(senderId) ?? null;
+}

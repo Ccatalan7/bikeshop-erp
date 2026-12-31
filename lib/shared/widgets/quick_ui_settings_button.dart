@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -121,7 +122,7 @@ class _QuickSettingsDialog extends StatelessWidget {
                         _ToolbarSettingsTab(
                           appearanceService: appearanceService,
                         ),
-                        const _NotificationsSettingsTab(),
+                        const NotificationPreferences(),
                       ],
                     );
                   },
@@ -277,15 +278,20 @@ class _ToolbarSettingsTab extends StatelessWidget {
   }
 }
 
-class _NotificationsSettingsTab extends StatefulWidget {
-  const _NotificationsSettingsTab();
+/// Cómo avisa el ERP en este aparato: en la barra del computador y en
+/// Configuración › Notificaciones, que es donde se llega desde un teléfono.
+class NotificationPreferences extends StatefulWidget {
+  const NotificationPreferences({super.key, this.inPage = false});
+
+  /// Dentro de una página que ya se desplaza.
+  final bool inPage;
 
   @override
-  State<_NotificationsSettingsTab> createState() =>
-      _NotificationsSettingsTabState();
+  State<NotificationPreferences> createState() =>
+      _NotificationPreferencesState();
 }
 
-class _NotificationsSettingsTabState extends State<_NotificationsSettingsTab> {
+class _NotificationPreferencesState extends State<NotificationPreferences> {
   final _notificationService = NotificationService();
 
   bool _loading = true;
@@ -402,6 +408,8 @@ class _NotificationsSettingsTabState extends State<_NotificationsSettingsTab> {
 
     return ListView(
       padding: const EdgeInsets.all(16),
+      shrinkWrap: widget.inPage,
+      physics: widget.inPage ? const NeverScrollableScrollPhysics() : null,
       children: [
         const _SectionLabel(
           icon: Icons.notifications_active_outlined,
@@ -414,68 +422,71 @@ class _NotificationsSettingsTabState extends State<_NotificationsSettingsTab> {
           value: _notificationsEnabled,
           onChanged: _setNotificationsEnabled,
         ),
-        const SizedBox(height: 8),
-        _SettingsSwitchTile(
-          icon: Icons.volume_up_outlined,
-          title: 'Sonidos',
-          value: _soundEnabled,
-          onChanged: _setSoundEnabled,
-        ),
-        const SizedBox(height: 8),
-        _SettingsSwitchTile(
-          icon: Icons.vibration_outlined,
-          title: 'Vibración',
-          value: _vibrationEnabled,
-          onChanged: _setVibrationEnabled,
-        ),
-        const SizedBox(height: 16),
-        Material(
-          color: theme.colorScheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.tune_outlined,
-                      size: 19,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Volumen',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+        // Un navegador no toca ni vibra: ahí suena el aviso del aparato.
+        if (!kIsWeb) ...[
+          const SizedBox(height: 8),
+          _SettingsSwitchTile(
+            icon: Icons.volume_up_outlined,
+            title: 'Sonidos',
+            value: _soundEnabled,
+            onChanged: _setSoundEnabled,
+          ),
+          const SizedBox(height: 8),
+          _SettingsSwitchTile(
+            icon: Icons.vibration_outlined,
+            title: 'Vibración',
+            value: _vibrationEnabled,
+            onChanged: _setVibrationEnabled,
+          ),
+          const SizedBox(height: 16),
+          Material(
+            color: theme.colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.tune_outlined,
+                        size: 19,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Volumen',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      '${(_soundVolume * 100).round()}%',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
+                      Text(
+                        '${(_soundVolume * 100).round()}%',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _soundVolume,
-                  min: 0,
-                  max: 1,
-                  divisions: 20,
-                  onChanged: _soundEnabled
-                      ? (value) => setState(() => _soundVolume = value)
-                      : null,
-                  onChangeEnd: _soundEnabled ? _setSoundVolume : null,
-                ),
-              ],
+                    ],
+                  ),
+                  Slider(
+                    value: _soundVolume,
+                    min: 0,
+                    max: 1,
+                    divisions: 20,
+                    onChanged: _soundEnabled
+                        ? (value) => setState(() => _soundVolume = value)
+                        : null,
+                    onChangeEnd: _soundEnabled ? _setSoundVolume : null,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 20),
         const _SectionLabel(
           icon: Icons.mark_chat_unread_outlined,
@@ -611,82 +622,87 @@ class _NotificationChannelCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => _openSoundPicker(context),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
+            if (!kIsWeb) ...[
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _openSoundPicker(context),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
                           ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Sonido',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Sonido',
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    selectedOption.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      selectedOption.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ],
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'Probar sonido',
-                  onPressed: onPreview,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                selectedOption.description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'Probar sonido',
+                    onPressed: onPreview,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  selectedOption.description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

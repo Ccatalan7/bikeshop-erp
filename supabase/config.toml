@@ -636,6 +636,12 @@ verify_jwt = false
 # conversation is read or Claude is asked.
 verify_jwt = false
 
+[functions.chat-notice-answer]
+# «Responder» and «Marcar como leído» on a phone's notification, without the person's
+# session. The per-person key that push-notification put in that notice is resolved by the
+# service-only RPCs (20261231480000), which know whose it is and for which chat.
+verify_jwt = false
+
 [functions.supplier-feed-sync]
 # Started by the database schedule, which cannot attach a Supabase JWT. Its
 # DB-generated, hashed, single-use ticket is verified by the service-only

@@ -46,6 +46,9 @@ class _Phone implements NoticesBrowser {
   @override
   Future<void> unsubscribe() async => _address = null;
   @override
+  Future<void> takeAway([String? tag]) async {}
+
+  @override
   void onOpened(void Function(String route) open) {}
 }
 

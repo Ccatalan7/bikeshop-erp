@@ -3492,31 +3492,6 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  /// Get dashboard statistics
-  Future<Map<String, int>> getDashboardStats() async {
-    try {
-      final allJobs = await getJobs(includeCompleted: true);
-
-      return {
-        'total': allJobs.length,
-        'pendiente':
-            allJobs.where((j) => j.status == JobStatus.pendiente).length,
-        'en_curso': allJobs.where((j) => j.status == JobStatus.enCurso).length,
-        'esperando_repuestos': allJobs
-            .where((j) => j.status == JobStatus.esperandoRepuestos)
-            .length,
-        'finalizado':
-            allJobs.where((j) => j.status == JobStatus.finalizado).length,
-        'entregado':
-            allJobs.where((j) => j.status == JobStatus.entregado).length,
-        'overdue': allJobs.where((j) => j.isOverdue && j.isActive).length,
-      };
-    } catch (e) {
-      if (kDebugMode) print('Error fetching dashboard stats: $e');
-      return {};
-    }
-  }
-
   /// Creates (or returns) the invoice owned by a billable workshop job.
   ///
   /// The guarded server command rejects quotations and incomplete/misclassified

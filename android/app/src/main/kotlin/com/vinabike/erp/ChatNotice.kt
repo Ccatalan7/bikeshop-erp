@@ -3,14 +3,12 @@ package com.vinabike.erp
 import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * · Con la app al frente decide ella, que sabe si ese chat está a la vista
  *   (`android_chat_notices.dart`). Si en [WAIT_FOR_IT] no se hizo cargo, se muestra igual.
  * · Leído en cualquier aparato, sale de éste.
+ * · Se contesta y se marca leído ahí mismo (`ChatNoticeAnswer.kt`).
  */
 class ChatNoticeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -112,10 +111,24 @@ internal class ChatNotice(
     val isGroup: Boolean,
     /** Una pregunta que vuelve a sonar aunque ya se haya visto. */
     val again: Boolean,
+    /** Con ella se contesta sin abrir la app (`ChatNoticeAnswer`). Sin ella no hay botones. */
+    val key: String?,
+    /** Lo mismo como llegó, para volver a armarlo. */
+    private val sent: Map<String, String>,
 ) {
     class Line(val text: String, val at: Long, val who: String?)
 
+    fun putInto(intent: Intent): Intent = intent.apply { sent.forEach { (key, value) -> putExtra(key, value) } }
+
+    fun kept(): Bundle = Bundle().apply { sent.forEach { (key, value) -> putString(key, value) } }
+
     companion object {
+        /** Todo menos `again`: ya sonó. */
+        private val KEYS = listOf(
+            "conversation_id", "message_id", "id", "message_sequence", "title", "messages", "body", "content",
+            "unread", "group", "photo", "route", "counterparty_type", "sender_id", "key",
+        )
+
         fun of(read: (String) -> String?): ChatNotice? {
             fun text(key: String) = read(key)?.trim()?.ifEmpty { null }
             val chat = text("conversation_id") ?: return null
@@ -136,6 +149,8 @@ internal class ChatNotice(
                 tone = text("sender_id")?.takeIf { isTeam && !isGroup } ?: chat,
                 isGroup = isGroup,
                 again = text("again") == "1",
+                key = text("key"),
+                sent = KEYS.mapNotNull { key -> text(key)?.let { key to it } }.toMap(),
             )
         }
 
@@ -153,7 +168,6 @@ internal class ChatNotice(
 
 /** Los avisos de chats que muestra este teléfono, y el que los resume. */
 internal object ChatNotices {
-    private const val CHANNEL = "chat_messages"
     private const val GROUP = "com.vinabike.erp.chats"
 
     /** El mismo lugar en que Firebase ponía el de antes: uno nuevo lo reemplaza. */
@@ -165,9 +179,13 @@ internal object ChatNotices {
     private const val SHOWN = "shown."
     private const val READ = "read."
 
+    /** Lo que se contestó desde el aviso de un chat y todavía no sale. */
+    private const val REPLY = "reply."
+
     private const val TITLE = "vinabike.title"
     private const val LAST = "vinabike.last"
     private const val UNREAD = "vinabike.unread"
+    private const val NOTICE = "vinabike.notice"
 
     private val taken = LinkedHashSet<String>()
 
@@ -196,6 +214,7 @@ internal object ChatNotices {
     /** Uno que llegó tarde no pisa a uno más nuevo ni trae de vuelta lo que ya se leyó. */
     @Synchronized
     private fun place(context: Context, notice: ChatNotice, quietly: Boolean) {
+        if (!NoticeChannels.areChatsOn(context)) return
         val marks = marks(context)
         val shown = marks.getLong(SHOWN + notice.chat, 0)
         if (notice.sequence > 0) {
@@ -225,7 +244,55 @@ internal object ChatNotices {
             // Entró otro después de esa lectura: sigue sin leer.
             if (marks.getLong(SHOWN + chat, 0) > through) return
         }
+        // Lo que alguien escribió y no salió se queda a la vista.
+        if (marks.contains(REPLY + chat)) return
         drop(context, setOf(chat))
+    }
+
+    /** Lo que se contestó en el aviso de [notice], y en qué quedó. */
+    @Synchronized
+    fun replying(context: Context, notice: ChatNotice, reply: ChatReply) {
+        marks(context).edit().putString(REPLY + notice.chat, reply.written()).apply()
+        repeat(context, notice)
+    }
+
+    /** Salió: ese chat queda leído hasta ahí. */
+    @Synchronized
+    fun replied(context: Context, notice: ChatNotice) {
+        marks(context).edit().remove(REPLY + notice.chat).apply()
+        read(context, notice.chat, notice.sequence.takeIf { it > 0 })
+        // Entró otro mientras tanto: su aviso ya no trae la respuesta.
+        if (isOn(context, notice.chat)) repeat(context, notice)
+    }
+
+    /** El aviso de ese chat otra vez, sin sonar: el que se ve ahora, que puede ser más nuevo que [notice]. */
+    @Synchronized
+    fun repeat(context: Context, notice: ChatNotice) {
+        val now = active(context).firstOrNull { it.tag == notice.chat }?.notification?.extras?.getBundle(NOTICE)
+        post(context, now?.let { ChatNotice.of(it::getString) } ?: notice, rings = false)
+    }
+
+    /** No se pudo marcar leído: vuelve sin sonar, y dice por qué. */
+    @Synchronized
+    fun putBack(context: Context, notice: ChatNotice, words: String) {
+        val marks = marks(context)
+        if (marks.getLong(SHOWN + notice.chat, 0) > notice.sequence) return
+        marks.edit().putLong(READ + notice.chat, notice.sequence - 1).apply()
+        post(context, notice, rings = false, stillUnread = words)
+    }
+
+    fun unsent(context: Context, chat: String): ChatReply? =
+        ChatReply.read(marks(context).getString(REPLY + chat, null))?.takeUnless { it.isGoing }
+
+    /** Se descartó el aviso, con lo que no había salido. */
+    fun letGo(context: Context, chat: String) = marks(context).edit().remove(REPLY + chat).apply()
+
+    /** Se abrió ese chat en la app: lo que no salió sigue ahí, en su caja. */
+    @Synchronized
+    fun takeUnsent(context: Context, chat: String): String? = unsent(context, chat)?.let {
+        letGo(context, chat)
+        drop(context, setOf(chat))
+        it.text
     }
 
     /** Los que ya se leyeron, según la bandeja recién traída: la señal pudo no llegar. */
@@ -266,6 +333,7 @@ internal object ChatNotices {
                     ChatNotice.of { data[it] as? String }?.let { show(context, it, quietly = true) }
                 }
                 "drop" -> drop(context, setOf(call.arguments as String))
+                "unsent" -> return@setMethodCallHandler result.success(takeUnsent(context, call.arguments as String))
                 "readAll" -> readAll(
                     context,
                     (call.arguments as Map<*, *>).entries.associate { (chat, through) ->
@@ -273,16 +341,25 @@ internal object ChatNotices {
                     },
                 )
                 "forget" -> forget(context)
+                "settings" -> {
+                    val chosen = call.arguments as Map<*, *>
+                    NoticeChannels.choose(
+                        context,
+                        sound = chosen["sound"] as String,
+                        vibrates = chosen["vibrates"] as Boolean,
+                        chats = chosen["chats"] as Boolean,
+                    )
+                }
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
         }
     }
 
-    private fun post(context: Context, notice: ChatNotice, rings: Boolean): Boolean {
+    /** [stillUnread]: por qué no se pudo marcar leído. */
+    private fun post(context: Context, notice: ChatNotice, rings: Boolean, stillUnread: String? = null): Boolean {
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return false
-        channel(notifications)
         val face = ChatFace.of(context, notice.tone, notice.title, ChatFace.kept(context, notice.photo), isMarked = true)
         val opens = opens(context, notice.route)
         val icon = IconCompat.createWithAdaptiveBitmap(face)
@@ -301,13 +378,17 @@ internal object ChatNotices {
             .build()
         runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, shortcut) }
 
-        val style = NotificationCompat.MessagingStyle(person("me", "Tú", null))
+        // Lo que se contestó va al final, y encima en qué quedó: en un chat Android no muestra otro texto.
+        val reply = ChatReply.read(marks(context).getString(REPLY + notice.chat, null))
+        val style = NotificationCompat.MessagingStyle(person("me", reply?.words ?: "Tú", null))
             .setGroupConversation(notice.isGroup)
         if (notice.isGroup) style.conversationTitle = notice.title
         notice.lines.forEach { style.addMessage(it.text, it.at, writers[it.who] ?: other) }
+        if (reply != null) style.addMessage(reply.text, reply.at, null as Person?)
+        if (stillUnread != null) style.addMessage("Sigue sin leer", System.currentTimeMillis(), person("why", stillUnread, null))
 
         val last = notice.lines.last()
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val builder = NotificationCompat.Builder(context, NoticeChannels.forChats(context))
             .setSmallIcon(R.drawable.ic_notice)
             .setColor(ContextCompat.getColor(context, R.color.notice_brand))
             .setStyle(style)
@@ -320,7 +401,9 @@ internal object ChatNotices {
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
+            // Desde Android 8 lo dice el canal; esto es para los de antes.
+            .setSound(NoticeChannels.sound(context))
+            .setDefaults(if (NoticeChannels.vibrates(context)) NotificationCompat.DEFAULT_VIBRATE else 0)
             .setGroup(GROUP)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setOnlyAlertOnce(!rings)
@@ -332,10 +415,11 @@ internal object ChatNotices {
                     putString(TITLE, notice.title)
                     putString(LAST, last.text)
                     putInt(UNREAD, notice.unread)
+                    putBundle(NOTICE, notice.kept())
                 },
             )
-            .build()
-        if (runCatching { notifications.notify(notice.chat, CHAT, notification) }.isFailure) return false
+        ChatNoticeAnswer.addButtons(context, builder, notice, reply)
+        if (runCatching { notifications.notify(notice.chat, CHAT, builder.build()) }.isFailure) return false
         val others = chats(context).filterNot { it.tag == notice.chat }.map(::said)
         summarize(context, listOf(Said(notice.title, last.text, notice.unread)) + others)
         return true
@@ -362,7 +446,7 @@ internal object ChatNotices {
             if (chats.size == 1) "" else " de ${chats.size} chats"
         val lines = NotificationCompat.InboxStyle().setBigContentTitle(total)
         chats.take(6).forEach { lines.addLine("${it.title}: ${it.last}") }
-        val summary = NotificationCompat.Builder(context, CHANNEL)
+        val summary = NotificationCompat.Builder(context, NoticeChannels.forChats(context))
             .setSmallIcon(R.drawable.ic_notice)
             .setColor(ContextCompat.getColor(context, R.color.notice_brand))
             .setContentTitle(total)
@@ -382,19 +466,6 @@ internal object ChatNotices {
 
     private fun person(key: String, name: String, icon: IconCompat?): Person =
         Person.Builder().setKey(key).setName(name).setIcon(icon).build()
-
-    /** La app lo crea al partir (`notification_service.dart`); esto es por si todavía no. */
-    private fun channel(notifications: NotificationManagerCompat) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        if (notifications.getNotificationChannel(CHANNEL) != null) return
-        notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Mensajes de chat", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Notificaciones de mensajes de chat"
-                enableVibration(true)
-                setSound(null, null)
-            },
-        )
-    }
 
     private fun opens(context: Context, route: String): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse("vinabike://app/open?route=${Uri.encode(route)}"))

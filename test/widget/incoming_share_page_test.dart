@@ -624,8 +624,9 @@ void main() {
 
     final (:chats, toolbar: _) = await open(tester, batch);
     expect(find.text('Comprimiendo para WhatsApp'), findsOneWidget);
-    // La compresión corre en un isolate de verdad.
-    for (var attempt = 0; attempt < 40; attempt++) {
+    // La compresión corre en un isolate de verdad: con el Mac cargado, 4 s no
+    // alcanzaban (2026-12-30). Sigue apenas está.
+    for (var attempt = 0; attempt < 300; attempt++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );

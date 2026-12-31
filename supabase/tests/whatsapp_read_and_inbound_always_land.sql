@@ -220,9 +220,7 @@ select is(
     select coalesce(string_agg(distinct written.proname || ' → ' || written.event_type, ', '), '')
       from written
      where written.event_type not in (select event_type from allowed)
-       and written.proname not in (
-         'mark_whatsapp_job_quote_sent', 'mark_whatsapp_conversation_quote_sent'
-       )
+       and written.proname <> 'mark_whatsapp_conversation_quote_sent'
   ),
   '',
   'no function writes a job history event the table does not have'

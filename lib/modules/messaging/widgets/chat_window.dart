@@ -8882,9 +8882,14 @@ class _ChatWindowState extends State<ChatWindow> {
           : conversation.channelLabel,
     ];
 
-    final contextLabel = _contextLabel(conversation.effectiveContextType);
+    // Entre el equipo no hay cliente ni estado: quien también tiene ficha de
+    // cliente salía como «Interno · Cliente · Activa».
+    final context = conversation.effectiveContextType;
+    final contextLabel = conversation.isInternal && context == 'customer'
+        ? null
+        : _contextLabel(context);
     if (contextLabel != null) parts.add(contextLabel);
-    parts.add(_statusLabel(conversation.status));
+    if (!conversation.isInternal) parts.add(_statusLabel(conversation.status));
 
     return parts.join(' · ');
   }

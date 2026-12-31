@@ -29,11 +29,10 @@ select is(
   0,
   'no run is left without a tenant'
 );
-select ok(
-  exists (select 1 from pg_trigger t
-           where t.tgrelid = 'public.web_presence_runs'::regclass
-             and t.tgname = 'zz_row_without_tenant_shadow'),
-  'the runs join the shadow of rows without a tenant'
+-- Desde 20261231520000 la tabla lo exige: antes entraba a la sombra de R-130.
+select throws_ok(
+  $$insert into public.web_presence_runs (task, status) values ('collect', 'error')$$,
+  '23502', null, 'a run without its shop is refused'
 );
 
 select * from finish();

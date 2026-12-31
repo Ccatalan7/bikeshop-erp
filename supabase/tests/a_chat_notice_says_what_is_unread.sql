@@ -120,6 +120,22 @@ select is(pg_temp.told(1302, 12), '12: 2 · ¿Quedó lista? / Pásala al mesón'
 select is(pg_temp.told(1302, 11), null, 'lo que uno mismo escribió no se le avisa');
 select is(pg_temp.notice(1302, 12)->'people'->0->'messages'->0->>'who', 'Aurora Inventada', 'con el nombre de quien escribe');
 select is(pg_temp.notice(1302, 12)->>'photo', 'https://fotos.example.invalid/aurora.jpg', 'y su foto');
+select is(pg_temp.notice(1302, 12)->>'title', 'Aurora Inventada', 'y se titula con él');
+-- La cuenta del computador: sin ficha de trabajo, con una de cliente, y con el nombre que se puso en el ERP (20261231500000).
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
+  (pg_temp.id(16), 'authenticated', 'authenticated', 'persona16-avisos@example.invalid', '', now(), '{"account_type": "erp_staff"}',
+   '{"full_name": "Nombre De Google", "display_name": "El Mesón"}', now(), now());
+delete from public.user_profiles where user_id = pg_temp.id(16);
+insert into public.user_profiles (user_id, tenant_id, role, permissions, is_active) values (pg_temp.id(16), pg_temp.id(1), 'admin', '{}', true);
+insert into public.customers (id, tenant_id, name, auth_user_id, is_active) values (pg_temp.id(202), pg_temp.id(1), 'Usuario', pg_temp.id(16), true);
+insert into public.conversations (id, tenant_id, type, channel, counterparty_type, status, is_group, created_by) values
+  (pg_temp.id(27), pg_temp.id(1), 'internal', 'internal', 'internal', 'active', false, pg_temp.id(16));
+insert into public.conversation_participants (conversation_id, user_id, tenant_id, role, last_read_at) values
+  (pg_temp.id(27), pg_temp.id(11), pg_temp.id(1), 'member', now() - interval '1 day'), (pg_temp.id(27), pg_temp.id(16), pg_temp.id(1), 'admin', now() - interval '1 day');
+select pg_temp.says(1390, 27, 16, 'Llegó la caja');
+select is(pg_temp.notice(1390, 11)->>'title', 'El Mesón', 'se llama como en el chat, no como su ficha de cliente ni su cuenta de Google');
+select is(pg_temp.notice(1390, 11)->'people'->0->'messages'->0->>'who', 'El Mesón', 'también dentro del aviso');
+select is(public.team_member_name_internal(pg_temp.id(15), pg_temp.id(1)), null, 'alguien de otro taller no tiene nombre en éste');
 select is(pg_temp.told(1302, 13), null, 'quien no está en ese chat no recibe nada');
 select is(pg_temp.told(1302, 15), null, 'ni alguien de otro taller');
 select is(pg_temp.told(1004, 15), null, 'tampoco de un chat con un cliente');

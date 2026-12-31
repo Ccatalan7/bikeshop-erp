@@ -58,4 +58,21 @@ void main() {
     expect(source, contains('if (kIsWeb) return true;'),
         reason: 'the process id does not exist on the web build');
   });
+
+  test('Flutter no sigue los enlaces de Android por su cuenta', () {
+    // Lo hace desde la 3.27 si no se le dice que no, y con otra regla: al volver
+    // a la app desde recientes después de entrar por un aviso, abría «/open»,
+    // que no existe (2026-12-30).
+    final manifest =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final main = RegExp(
+      r'<activity\s+android:name="\.MainActivity".*?</activity>',
+      dotAll: true,
+    ).firstMatch(manifest)!.group(0)!;
+    expect(
+      main,
+      matches(RegExp(
+          r'android:name="flutter_deeplinking_enabled"\s+android:value="false"')),
+    );
+  });
 }

@@ -2164,6 +2164,17 @@ nada compilando (`./gradlew --status` en `IDLE`, sin `xcodebuild` ni emulador):
   dueño), que no toca lo que puso una persona. El panel Terminal de la app no
   puede ver la Papelera (macOS se la cierra sin «Acceso total al disco»); el
   Bash de Claude y el Finder, sí.
+- **La memoria también llena el disco.** El Mac tiene 16 GB y macOS pasa al
+  disco lo que no cabe: esa tarde eran otros 16 GB, y en dos horas y media se
+  fueron 27 de los 65 recién liberados. Se mira con `sysctl vm.swapusage` y
+  `top -l 1 -o mem -n 20 -stats pid,command,mem,cmprs`. Lo que más pesaba eran
+  nueve programas de Gradle y Kotlin **sin compilar nada** (2 a 6 GB por
+  proyecto): Gradle los deja abiertos tres horas por si se compila de nuevo, y
+  aquí compilan cuatro apps. Desde ese día `~/.gradle/gradle.properties` trae
+  `org.gradle.daemon.idletimeout=600000`, que los cierra a los diez minutos.
+  `./gradlew --status` dice cuáles están en `IDLE` y `./gradlew --stop` los
+  cierra: a **todos** los de esa versión, también los de otra app, así que
+  primero se mira que ninguno diga `BUSY`.
 - **Sacar la caché de Gradle tiene su costo:** la siguiente compilación de
   Android la hace de nuevo, 3,8 GB en 4 minutos. Se saca al terminar una
   ronda, no antes de compilar.
@@ -5874,7 +5885,6 @@ changing or reusing it.
 | `HRService` | `_employeesCache`, `_departmentsCache` | ✅ Yes |
 
 **Pages WITH Instant Render:**
-- `pegas_list_page.dart` - Shows cached jobs instantly
 - `pegas_table_page.dart` - Shows cached jobs instantly
 - `customer_list_page.dart` - Shows cached customers instantly
 - `product_list_page.dart` (R-78, 2026-12-19) requests the current page on open and on table changes. Keep the last page visible during search. Never use a partial page as a full catalog cache.

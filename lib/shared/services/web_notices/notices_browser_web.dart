@@ -102,6 +102,20 @@ class PlatformNoticesBrowser implements NoticesBrowser {
   }
 
   @override
+  Future<void> takeAway([String? tag]) async {
+    if (!supported) return;
+    final registration =
+        await web.window.navigator.serviceWorker.getRegistration('/').toDart;
+    if (registration == null) return;
+    final shown = await registration
+        .getNotifications(web.GetNotificationOptions(tag: tag ?? ''))
+        .toDart;
+    for (final notice in shown.toDart) {
+      notice.close();
+    }
+  }
+
+  @override
   void onOpened(void Function(String route) open) {
     if (!supported) return;
     final workers = web.window.navigator.serviceWorker;

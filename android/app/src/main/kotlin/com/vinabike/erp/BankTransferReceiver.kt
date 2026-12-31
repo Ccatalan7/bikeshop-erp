@@ -142,6 +142,8 @@ internal object BankTransferNotice {
             .setContentText(line)
             .setStyle(NotificationCompat.BigTextStyle().bigText(lines))
             .setSilent(!rings)
+            // Abrirla no es contestarla: se queda hasta que alguien la conteste o la descarte.
+            .setAutoCancel(false)
         if (waits) {
             notice.setProgress(0, 0, true)
         } else {

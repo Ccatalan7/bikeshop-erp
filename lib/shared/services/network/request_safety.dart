@@ -450,6 +450,23 @@ const Set<String> _notChangeRpcs = {
   'today_ask_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
+  // Lo que la app hace sola. Se dice de nuevo la próxima vez, y en «Sin guardar» nadie
+  // sabría qué es: en el teléfono del dueño «1 cambio sin guardar» era la cuenta de las
+  // pantallas que se abren (2026-12-30).
+  'note_screen_opens_v1',
+  'mark_conversation_read',
+  'supplier_store_next_read_v1',
+  'supplier_store_read_done_v1',
+  'assistant_supplier_read_request_v1',
+  'assistant_record_supplier_store_reading_v1',
+  'assistant_note_unreadable_supplier_page_v1',
+};
+
+/// Tablas donde la app se anota sola: a este teléfono le llegan avisos, y de esta
+/// casilla se avisa el correo nuevo. Lo dice de nuevo cada vez que parte.
+const Set<String> _notChangeTables = {
+  'user_fcm_tokens',
+  'email_push_subscriptions',
 };
 
 /// Comandos que ya tienen su propia cola durable en el equipo.
@@ -661,6 +678,7 @@ RequestSafety classifyRequest(
     idempotencyKey: identity?.value,
     identityColumn: identity?.column,
     detail: _detailOf(json),
+    notAChange: _notChangeTables.contains(table),
   );
 }
 

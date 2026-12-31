@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { JWT } from "google-auth-library";
 import { pushWebhookAuthorized } from "../_shared/push_notification_auth.ts";
-import { externalSenderName } from "./external_sender_name.ts";
+import { customerNameOf, externalSenderName } from "./external_sender_name.ts";
 import {
   buildConversationReadPushData,
   buildMessagingPushData,
@@ -105,6 +105,7 @@ import {
   withWhatItIsAbout,
 } from "./team_message_push.ts";
 import {
+  answerKeys,
   buildChatNoticeData,
   drawsChats,
   saidInNotice,
@@ -140,6 +141,7 @@ import type {
 
 import { newPushIdentity } from "./browser_push.ts";
 import {
+  CHAT_ROUTE,
   expiresIn,
   isPhone,
   type NoticeDevice,
@@ -364,7 +366,11 @@ async function resolveSenderName(params: {
     });
   }
 
-  const customerName = params.customerNamesByUserId.get(record.sender_id);
+  const customerName = customerNameOf(
+    record.sender_id,
+    conversation.type === "internal",
+    params.customerNamesByUserId,
+  );
   if (customerName) return cleanText(customerName, "Cliente");
 
   if (!params.activeStaffUserIds.has(record.sender_id)) return "Cliente";
@@ -632,11 +638,18 @@ Deno.serve(async (req) => {
   const betweenTeammates = conversation.type === "internal";
   let devices: NoticeDevice[];
   try {
-    devices = await (betweenTeammates ? teamMessageDevices : noticeDevices)(
-      supabase,
-      conversation.tenant_id,
-      recipientIds,
-    );
+    devices = betweenTeammates
+      ? await teamMessageDevices(
+        supabase,
+        conversation.tenant_id,
+        recipientIds,
+      )
+      : await noticeDevices(
+        supabase,
+        conversation.tenant_id,
+        recipientIds,
+        CHAT_ROUTE,
+      );
   } catch (error) {
     console.error("Notice device lookup failed", error);
     return jsonResponse(
@@ -700,7 +713,14 @@ Deno.serve(async (req) => {
   const route = betweenTeammates
     ? teamChatRoute(record.conversation_id)
     : `/chat?conversation=${record.conversation_id}`;
-  const unread = await unreadChat(supabase, record.id, recipientIds);
+  const [unread, keys] = await Promise.all([
+    unreadChat(supabase, record.id, recipientIds),
+    answerKeys(
+      supabase,
+      record.id,
+      devices.filter(drawsChats).map((phone) => phone.user_id),
+    ),
+  ]);
   const wordsFor = (userId: string) =>
     unreadWords(
       unread,
@@ -739,7 +759,10 @@ Deno.serve(async (req) => {
               : `${route}&counterparty=${
                 conversation.counterparty_type ?? "customer"
               }`,
-            { counterpartyType: conversation.counterparty_type },
+            {
+              counterpartyType: conversation.counterparty_type,
+              key: keys.get(phone.user_id),
+            },
           ),
           expires,
         )
@@ -900,8 +923,11 @@ async function waitedChats(
       .limit(1)
       .maybeSingle();
     const last = (newest ?? asked[asked.length - 1]) as PushMessageRecord;
-    const unread = await unreadChat(supabase, last.id, [push.userId]);
-    return waitedNotice(push, asked, last, unread, note);
+    const [unread, keys] = await Promise.all([
+      unreadChat(supabase, last.id, [push.userId]),
+      answerKeys(supabase, last.id, [push.userId]),
+    ]);
+    return waitedNotice(push, asked, last, unread, note, keys.get(push.userId));
   }));
 }
 

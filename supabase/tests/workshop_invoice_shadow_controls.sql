@@ -343,9 +343,9 @@ select is(
 );
 
 select is(
-  has_function_privilege('authenticated', 'public.create_mechanic_job_journal_entry(uuid)', 'EXECUTE'),
-  false,
-  'authenticated clients cannot invoke the legacy job revenue writer'
+  to_regprocedure('public.create_mechanic_job_journal_entry(uuid)'),
+  null,
+  'the legacy job revenue writer is gone (R-130, 20261231520000)'
 );
 
 select is(

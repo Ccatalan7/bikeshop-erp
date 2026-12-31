@@ -313,10 +313,25 @@ class WebNotices extends ChangeNotifier {
     await prefs.setString(_laterKey, at.toIso8601String());
   }
 
-  /// Al cerrar la sesión: este navegador ya no es de esa cuenta. El permiso
-  /// queda, y la próxima que entre lo anota a su nombre.
+  /// Leyeron ese chat en la página: su aviso ya no va. Un iPhone lo dejaba
+  /// puesto hasta que alguien lo borrara a mano.
+  Future<void> drop(String conversationId) => _takeAway(conversationId);
+
+  Future<void> _takeAway([String? tag]) async {
+    if (!_browser.supported) return;
+    try {
+      await _browser.takeAway(tag);
+    } catch (error) {
+      debugPrint('No se sacó un aviso del navegador: $error');
+    }
+  }
+
+  /// Al cerrar la sesión: este navegador ya no es de esa cuenta, y no quedan
+  /// avisos con nombres a la vista. El permiso queda, y la próxima que entre lo
+  /// anota a su nombre.
   Future<void> leave() async {
     if (_state != WebNoticesState.on) return;
+    await _takeAway();
     try {
       final address = await _browser.current();
       if (address != null) await _server.forget(address.endpoint);

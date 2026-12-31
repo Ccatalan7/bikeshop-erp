@@ -33,15 +33,30 @@ abstract final class AndroidChatNotices {
   static Future<void> dropRead(Map<String, int> readThrough) =>
       _ask('readAll', readThrough);
 
+  /// Lo que se contestó desde el aviso de ese chat y no salió. Se entrega una
+  /// vez: desde ahí lo tiene la app, en la caja del chat.
+  static Future<String?> takeUnsent(String conversationId) =>
+      _ask<String>('unsent', conversationId);
+
+  /// Lo que se eligió en Configuración: con la app cerrada suena el teléfono, y
+  /// no la app. [sound] es el archivo sin su extensión; vacío, sin sonido.
+  static Future<void> choose({
+    required String sound,
+    required bool vibrates,
+    required bool chats,
+  }) =>
+      _ask('settings', {'sound': sound, 'vibrates': vibrates, 'chats': chats});
+
   /// Al cerrar la sesión: ni avisos ni nombres de clientes en este teléfono.
   static Future<void> forget() => _ask('forget');
 
-  static Future<void> _ask(String what, [Object? about]) async {
-    if (!areDrawnHere) return;
+  static Future<T?> _ask<T>(String what, [Object? about]) async {
+    if (!areDrawnHere) return null;
     try {
-      await _phone.invokeMethod<void>(what, about);
+      return await _phone.invokeMethod<T>(what, about);
     } catch (error) {
       debugPrint('ℹ️ El teléfono no respondió «$what»: $error');
+      return null;
     }
   }
 }

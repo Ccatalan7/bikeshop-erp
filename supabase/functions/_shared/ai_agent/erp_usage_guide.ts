@@ -178,6 +178,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "avisos» y después el aviso que llega, que es la prueba. En Configuración → " +
   "Notificaciones se manda otro de prueba. Si dice «Bloqueados», se permiten en los " +
   "ajustes del iPhone. Esos pasos, desde la versión 1.26.0.\n" +
+  "- En Android, los mensajes de un chat quedan juntos en un solo aviso: cerrado " +
+  "muestra el último y la flecha abre todos los nuevos. Leer el chat en cualquier " +
+  "aparato lo saca. Desde la versión 1.29.0. Con «Responder» y «Marcar como leído» se " +
+  "contesta ahí mismo, sin abrir la app; si no salió, queda escrito con «Reintentar». " +
+  "Suenan también con la app cerrada, con el sonido que se elige en Configuración → " +
+  "Notificaciones; ahí se apagan los mensajes o todos los avisos. Eso, desde la " +
+  "versión 1.30.0.\n" +
   "- El widget «Ingresos y gastos», en la pantalla de inicio de un Android: se deja " +
   "apretado un espacio vacío, «Widgets», «vb-ERP». Muestra lo que entró en el mes y, " +
   "abajo, hoy, la semana o los 12 meses. Cambia solo, en segundos, cuando entra o sale " +

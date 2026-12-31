@@ -1289,7 +1289,6 @@ select ok(
   not exists (
     select 1
     from unnest(array[
-      'public.migrate_job_statuses()'::regprocedure,
       'public.notify_new_email(uuid,text,text,jsonb)'::regprocedure,
       'public.is_conversation_participant(uuid)'::regprocedure,
       'public.ensure_expense_category(uuid,text,text,uuid)'::regprocedure,

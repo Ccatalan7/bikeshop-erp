@@ -1583,7 +1583,8 @@ Pruebas: 152 archivos de la app. Una falló por esperar 100 ms fijos a leer un a
 
 Propuestas:
 1. **Sacar la página vieja de trabajos y las dos funciones de la base sin uso.** Nace de que
-   conservan reglas propias de estado, que es de donde salió cada falla de esta área.
+   conservan reglas propias de estado, que es de donde salió cada falla de esta área. Hecho el
+   2026-12-30 (`20261231530000`).
 2. **Un aviso para lo terminado que nadie retira hace meses.** Nace de un trabajo terminado hace
    126 días, sin pagar y sin retirar: la tabla lo muestra igual que uno de ayer.
 
@@ -1633,6 +1634,7 @@ la siguiente.
 
 Propuesta:
 1. **Sacar `create_mechanic_job_journal_entry`** junto con las dos funciones sin uso que propuso la noche anterior.
+   `create_mechanic_job_journal_entry`, hecha el 2026-12-30 (`20261231520000`).
 
 ### 2026-12-30 · Taller · bicicletas del trabajo (tarea nocturna, segunda vuelta)
 

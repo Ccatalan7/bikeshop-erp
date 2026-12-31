@@ -49,6 +49,12 @@ interface Database {
   ): PromiseLike<{ data: unknown; error: unknown }>;
 }
 
+/**
+ * De qué es un aviso lo dice la pantalla que abre: con ella la base deja fuera
+ * el teléfono donde alguien apagó los mensajes, o el correo (20261231510000).
+ */
+export const CHAT_ROUTE = "/chat";
+
 export async function noticeDevices(
   supabase: Database,
   tenantId: string,
