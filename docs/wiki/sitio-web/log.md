@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-31 — corrección — [estado](paginas/estado-y-pendientes.md): seis últimas unidades escondidas por un costo mal puesto
+  vuelven a la tienda con su liquidación, sin tocar precio ni costo; otras diez esperan foto. [Prod]
 - 2026-12-31 — publicación — [estado](paginas/estado-y-pendientes.md#hecho): en vivo la guía «Medidas de neumáticos de
   bicicleta», con el botón en la guía de pinchazos y las categorías Cámaras y Neumáticos apuntando a ella. [Prod]
 - 2026-12-31 — corrección — [mapa](paginas/mapa-del-sistema.md), [rendimiento](paginas/rendimiento.md#borde-y-datos),
