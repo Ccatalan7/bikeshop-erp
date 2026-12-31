@@ -32,10 +32,13 @@ void main() {
   final waits = find.byKey(const ValueKey('team-waits-switch'));
   final button = find.byKey(const ValueKey('team-waits-button'));
 
-  String ago(Duration time) =>
-      DateTime.now().toUtc().subtract(time).toIso8601String();
-  String clock(Duration time) => changeWhen(DateTime.now().subtract(time),
-      now: DateTime.now(), short: false);
+  // Una sola hora por prueba: leída dos veces, si justo cambiaba el minuto, lo
+  // escrito decía 23:02 y se buscaba 23:03 (frenó la 1.30.0, 2026-12-30).
+  late DateTime now;
+  setUp(() => now = DateTime.now());
+  String ago(Duration time) => now.toUtc().subtract(time).toIso8601String();
+  String clock(Duration time) =>
+      changeWhen(now.subtract(time), now: now, short: false);
 
   TeamStage asking() {
     final stage = TeamStage();
