@@ -3281,8 +3281,9 @@ entonces una categoría de Componentes no se renombra.
 WhatsApp no trae folio y la regla busca el gasto por folio: 9 en cuatro meses. Una reseña contestada en Google sigue
 pidiendo respuesta: 10 en «Para hoy». → El recibo se cierra con el cargo del banco ya conciliado con su gasto, como las
 transferencias desde `20261224060000`. **La reseña, hecha el 2026-12-31** (`20261231780000`): su aviso se cruza con la reseña que el
-ERP lee cada día, por el primer nombre y la fecha (19 de 20 reales se reconocen), y se cierra al tener respuesta en Google; con más
-de 45 días deja de pedirse, y «Review Business Profile policies» ya no cuenta como reseña. Faltan los recibos.
+ERP lee cada día, por el primer nombre y la fecha (19 de 20 reales se reconocen), y se cierra al tener respuesta en Google;
+«Review Business Profile policies» ya no cuenta como reseña. Una regla que depende del día no va en ese estado, que queda guardado:
+las listas ya dejan fuera lo de más de 45 días (`20261231790000`). Faltan los recibos.
 
 **R-197 · Un aviso no sale si el celular ya conversa a nombre de otra ficha (2026-12-24, abierto, leve).** La conversación de
 WhatsApp queda ligada a un cliente y no cambia de dueño. Si la misma persona tiene dos fichas con el mismo celular y el

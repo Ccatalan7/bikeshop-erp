@@ -43,7 +43,7 @@ select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b1'), 'pide/hecho/Re
 select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b2'), 'pide/hecho/Respondida en Google', 'el nombre calza sin tilde');
 select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b3'), 'pide/pendiente', 'otra persona con el mismo nombre y otra fecha sigue pendiente');
 select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b4'), 'no pide/pendiente', 'las políticas de Google no son una reseña');
-select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b5'), 'no pide/pendiente', 'con más de 45 días ya no se pide');
+select is(public.mail_state_matters_internal('review', 'in', now() - interval '60 days', null), false, 'con más de 45 días ninguna lista la muestra');
 select is(pg_temp.estado('a9780000-0000-4000-8000-0000000000b6'), 'pide/pendiente', 'la reseña de otro taller no cierra la de éste');
 
 -- Al llegar la respuesta, el correo se vuelve a calcular.

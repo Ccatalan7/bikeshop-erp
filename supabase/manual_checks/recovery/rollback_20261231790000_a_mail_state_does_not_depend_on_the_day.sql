@@ -1,0 +1,1 @@
+-- Para volver, se aplica de nuevo la función de 20261231780000 (o su propia vuelta atrás, que deja la de antes).

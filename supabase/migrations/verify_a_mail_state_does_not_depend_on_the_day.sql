@@ -1,0 +1,2 @@
+select 1 / (case when position('Respondida en Google' in pg_get_functiondef('public.mail_message_state_parts_internal(uuid)'::regprocedure)) > 0 then 1 else 0 end) as regla;
+select 1 / (case when position('m.received_at > now()' in split_part(split_part(pg_get_functiondef('public.mail_message_state_parts_internal(uuid)'::regprocedure), 'elsif m.kind = ''review''', 2), 'elsif', 1)) = 0 then 1 else 0 end) as sin_dia;
