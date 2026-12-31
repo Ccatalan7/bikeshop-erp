@@ -486,12 +486,12 @@ assert_wrapper_rejected "whatsapp-deliver bundles whatsapp-send" \
 assert_wrapper_rejected "whatsapp-deliver bundles whatsapp-send" \
   functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-send --use-api
 # Its reader lives in _shared/ under its own name: it counts the same.
-assert_wrapper_rejected "claude-model-watch bundles global-search-interpret" \
+assert_wrapper_rejected "bundles global-search-interpret" \
   functions deploy global-search-interpret --project-ref xzdvtzdqjeyqxnkqprtf
 for paired_deploy in \
   "functions deploy whatsapp-send whatsapp-deliver --project-ref xzdvtzdqjeyqxnkqprtf" \
   "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-deliver whatsapp-send" \
-  "functions deploy global-search-interpret claude-model-watch --project-ref xzdvtzdqjeyqxnkqprtf" \
+  "functions deploy global-search-interpret claude-model-watch today-say --project-ref xzdvtzdqjeyqxnkqprtf" \
   "functions deploy chat-review --project-ref xzdvtzdqjeyqxnkqprtf" \
   "functions deploy whatsapp-deliver --project-ref xzdvtzdqjeyqxnkqprtf"; do
   # shellcheck disable=SC2086
