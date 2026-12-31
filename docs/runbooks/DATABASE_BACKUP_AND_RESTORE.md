@@ -61,8 +61,16 @@ Supabase on any plan.
   key goes only to the Keychain of the Mac that runs it (service `Vinabike ERP
   respaldo de la base v1`, base64 in one line) and the public certificate is
   committed. GitHub can make backups but cannot open them. Losing the key
-  makes every backup unreadable, so the owner keeps a copy outside the Mac
-  (Keychain Access → that entry → show password → their password manager).
+  makes every backup unreadable, so there are two copies, in two places that
+  are not lost together (2026-12-31): that Keychain, and the project's vault
+  as `respaldo_de_la_base_llave_v1`. If the Mac is lost, the vault opens the
+  backups; if the project is lost, the Mac does. Whoever reads the vault
+  already reads the database the backups are made of, so the copy opens
+  nothing new, and the vault is not inside the backups.
+  `scripts/db/backup_key_second_copy.sh save` makes the copy, `check` proves
+  that it opens them against `recipient.pem`, and `read` hands it to the
+  drill; none of the three prints it. Until that day the second copy was a
+  task for the owner (Keychain Access, by hand), pending since 1 November.
   Created on the owner's Mac on 2026-11-01 (certificate sha256 `1380ac61…`),
   after the owner wrote «crea la llave del respaldo en mi llavero»: without
   that phrase the agent's safety classifier refuses the Keychain write
@@ -77,8 +85,9 @@ Supabase on any plan.
   which is why it is not daily. The first copy, `base-20261101T054626Z`, was
   39 MB encrypted and took 377 s on GitHub's runner.
 - **Restore drill.** `scripts/db/backup_restore_drill.sh <archive or its
-  folder> [production|local]` checks the `.sha256`, decrypts with the Keychain
-  key (or `BACKUP_PRIVATE_KEY_FILE`), restores into a disposable database of
+  folder> [production|local]` checks the `.sha256`, decrypts with
+  `BACKUP_PRIVATE_KEY_FILE`, the Keychain key or, without one, the vault's
+  copy, restores into a disposable database of
   the local Supabase container with the extensions production has, compares
   the exact rows of every public table with the source and drops the
   disposable database. Download the archive first with

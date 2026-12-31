@@ -362,6 +362,26 @@ void main() {
     expect(toStatuses, 1);
   });
 
+  testWidgets('a quien se le compraba ya no trae esa marca', (tester) async {
+    final left = partsJob('j1', parts: [
+      jobPart('v', 'VOLANTE RUTA / FIXI 1V 46/170MM', left: const {
+        'supplier': 'Distribuidora Norte',
+        'brand': 'Andina',
+      }),
+    ]);
+    await pump(tester, left, now: DateTime.utc(2026, 11, 20, 15));
+    expect(find.text('Distribuidora Norte'), findsOneWidget);
+    expect(find.text('Ya no trae Andina'), findsOneWidget);
+    // Pedírselo no sirve: se anota a quién se le pidió.
+    expect(find.text('Pedirlo'), findsNothing);
+    expect(find.text('Ya se pidió'), findsOneWidget);
+    await captureFrame('repuesto-9-ya-no-trae');
+    await pump(tester, left, touch: true, dark: true, textScale: 1.3);
+    expect(find.text('Ya no trae Andina'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureFrame('repuesto-9-ya-no-trae-telefono-oscuro');
+  });
+
   testWidgets('uno que nunca se ha comprado busca quién lo tiene',
       (tester) async {
     await pump(

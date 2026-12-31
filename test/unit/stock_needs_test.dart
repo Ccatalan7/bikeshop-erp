@@ -464,6 +464,14 @@ void main() {
       expect(extras('norte'), ['cadena:6-8']);
     });
 
+    test('si dejó de traer la marca, la nombra', () async {
+      await put(missing(costs: {'gone': true, 'gone_brand': 'Andina'}));
+      expect(stockHeld(need(tube)), 'Distribuidora Norte ya no trae Andina');
+      expect(stock.quantityOf(need(tube)), 0);
+      expect(need(tube).products.first.asBuy?.goneBrand, 'Andina',
+          reason: 'elegida a mano, lo sigue diciendo');
+    });
+
     test('pedírsela igual lo decide una persona, y sacarla la deja como estaba',
         () async {
       await put(missing(costs: {'gone': true}));

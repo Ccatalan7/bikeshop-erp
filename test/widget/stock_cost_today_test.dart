@@ -39,8 +39,8 @@ void main() {
   Map<String, Object?> file(double before) =>
       {'cost_from': 'file', 'cost_on': '2026-12-29', 'paid': before};
 
-  List<Map<String, Object?>> needs() => [
-        // Su archivo dice que no le queda.
+  List<Map<String, Object?>> needs({String? left}) => [
+        // Su archivo dice que no le queda, o dejó de traer esa marca.
         FakeStockNeedsService.need(tube, 'Cámara 29, válvula francesa',
             state: 'none',
             have: 0,
@@ -50,7 +50,8 @@ void main() {
             product: 'Cámara Andina 29 × 1.9/2.3 FV48',
             costs: {
               ...file(2250),
-              'gone': true
+              'gone': true,
+              if (left != null) 'gone_brand': left,
             },
             others: [
               {
@@ -146,6 +147,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     List<StockCartLine> decided = const [],
+    String? left,
   }) async {
     tester.view
       ..physicalSize = size
@@ -153,7 +155,7 @@ void main() {
     addTearDown(tester.view.reset);
     final parts = JobPartsService(gateway: FakeJobPartsGateway());
     addTearDown(parts.dispose);
-    shop = FakeStockNeedsService(needs: needs());
+    shop = FakeStockNeedsService(needs: needs(left: left));
     for (final line in decided) {
       await shop.saveCart(line);
     }
@@ -190,14 +192,14 @@ void main() {
   }
 
   /// La que alguien pidió igual, aunque no le quede.
-  StockCartLine anyway() => StockCartLine(
+  StockCartLine anyway({String? left}) => StockCartLine(
       kind: 'need',
       quantity: 6,
       needKey: tube,
       supplierId: 'norte',
       supplier: 'Distribuidora Norte',
       productId: 'p-$tube',
-      buy: StockNeedBuy.fromMap(needs().first['buy']));
+      buy: StockNeedBuy.fromMap(needs(left: left).first['buy']));
 
   for (final (name, size) in [
     ('escritorio', const Size(1440, 900)),
@@ -246,6 +248,35 @@ void main() {
       });
     }
   }
+
+  testWidgets('la marca que dejó de traer se dice por su nombre',
+      (tester) async {
+    await pump(tester, list, left: 'Andina');
+    expect(find.text('Distribuidora Norte ya no trae Andina'), findsOneWidget);
+    expect(
+        find.textContaining('hoy no tiene', findRichText: true), findsNothing);
+    await captureFrame('costo-lista-ya-no-trae');
+    await open(tester, tube);
+    expect(find.textContaining('ya no trae Andina', findRichText: true),
+        findsOneWidget);
+    await captureFrame('costo-detalle-ya-no-trae');
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, list,
+        size: const Size(360, 1400), textScale: 1.3, left: 'Andina');
+    expect(cutTexts(), everyElement('Cámara, cadena, marca…'));
+    await captureFrame('costo-lista-ya-no-trae-telefono-letra-grande');
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, cart,
+        size: const Size(360, 1400),
+        textScale: 1.3,
+        decided: [anyway(left: 'Andina')],
+        left: 'Andina');
+    expect(find.textContaining('Ya no trae Andina', findRichText: true),
+        findsOneWidget);
+    expect(cutTexts(), isNot(contains(startsWith('Ya no trae'))));
+    expect(tester.takeException(), isNull);
+    await captureFrame('costo-carro-ya-no-trae-telefono-letra-grande');
+  });
 
   testWidgets('lo que no tiene o ya debe no va solo en su pedido',
       (tester) async {

@@ -86,9 +86,10 @@ Future<void> signInToShop(
         ], request);
       }
       if (path.contains('/rpc/') && answer != null) {
+        // Sin parámetros, el cliente manda «null».
         final args = request.body.isEmpty
             ? const <String, dynamic>{}
-            : jsonDecode(request.body) as Map<String, dynamic>;
+            : jsonDecode(request.body) as Map<String, dynamic>? ?? const {};
         return rows(answer(path.split('/rpc/').last, args) ?? [], request);
       }
       return rows([], request);

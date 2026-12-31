@@ -22,6 +22,10 @@
 /// - **Session.** The Flutter store's own (`sb-<ref>-auth-token` in
 ///   localStorage), through the page script's `window.vinabikeSession`,
 ///   which renews an expired one and writes it back as gotrue-dart reads it.
+/// - **Google.** «Continuar con Google» for a visitor without a session: what
+///   is written waits in this tab (`vb-checkout-draft`, never a password),
+///   the login page redeems the return and comes back here, entered or not
+///   (`vinabikeSession.google`). The cart never leaves the browser.
 const checkoutPageScript = r'''
 (function (root) {
   var cart = window.vinabikeCart;
@@ -90,6 +94,7 @@ const checkoutPageScript = r'''
     quote: null, quoteSig: null, quoteLoading: false, quoteError: null, quoteHint: null, quoteSeq: 0,
     processing: false, attempt: uuid(), creationAttempted: false,
     account: null, addresses: [], selected: null, resolved: null,
+    signedIn: !!(window.vinabikeSession && window.vinabikeSession.read()), leaving: false, draft: null,
     places: false, placesToken: uuid(), outcomeMessage: null, recoveryMessage: null,
     accountTried: false, addressTried: false
   };
@@ -213,6 +218,7 @@ const checkoutPageScript = r'''
     if (!state.processing) { var s = document.createElement('span'); s.textContent = label; payButton.appendChild(s); }
     $('[data-co-back]').classList.toggle('off', state.processing || locked());
     form.classList.toggle('co-locked', locked());
+    paintGoogle();
     $$('[data-co-form] input, [data-co-form] textarea, [data-co-form] select').forEach(function (el) { el.disabled = locked(); });
   }
 
@@ -480,6 +486,8 @@ const checkoutPageScript = r'''
   // ---- account -------------------------------------------------------------
   function loadAccount() {
     return session().then(function (s) {
+      state.signedIn = !!s;
+      paintGoogle();
       if (!s) return;
       return rpc('provision_current_public_store_customer', { p_tenant_id: tenant }, s.access_token).then(function () {
         return select('customers', 'select=*&auth_user_id=eq.' + encodeURIComponent(s.user.id) + '&tenant_id=eq.' + encodeURIComponent(tenant) + '&limit=1', s.access_token);
@@ -500,11 +508,67 @@ const checkoutPageScript = r'''
               var o = document.createElement('option'); o.value = a.id; o.textContent = (a.label || '') + ' • ' + (a.comuna || ''); picker.appendChild(o);
             });
             var def = state.addresses.filter(function (a) { return a.is_default; })[0] || state.addresses[0];
-            if (def) applySaved(def, true); else field('save_address').checked = true;
+            // An address written before entering with Google stays; the
+            // saved ones wait in the list.
+            var written = state.draft && (state.draft.values.address || state.draft.values.street);
+            if (def && !written) applySaved(def, true);
+            else { field('save_address').checked = true; picker.selectedIndex = -1; }
             paintDelivery();
+            // Google knows no phone: back from it, that is what is missing.
+            if (state.draft && !value('phone') && !form.contains(document.activeElement)) field('phone').focus({ preventScroll: true });
           });
       });
     }).catch(function () { state.account = null; paintDelivery(); });
+  }
+
+  // ---- Google's way in ------------------------------------------------------
+  // Only for a visitor without a session, where Google signs in at all.
+  function paintGoogle() {
+    var s = window.vinabikeSession, button = $('[data-act=google]');
+    $('[data-co-google]').hidden = state.signedIn || !s || !s.offersGoogle();
+    button.disabled = state.leaving || locked();
+    button.setAttribute('aria-busy', state.leaving ? 'true' : 'false');
+  }
+  var GOOGLE_FAILED = 'No pudimos entrar con Google. Completa tus datos para seguir.';
+  var DRAFT = 'vb-checkout-draft';
+  var KEPT = ['name', 'email', 'phone', 'address', 'address_label', 'street', 'street_number', 'apartment',
+    'comuna', 'city', 'region', 'postal_code', 'notes'];
+  function goGoogle() {
+    if (state.leaving || locked()) return;
+    state.leaving = true;
+    paintGoogle();
+    var kept = { at: Date.now(), values: {}, delivery: delivery(), payment: payment(), begun: begun, steps: steps };
+    KEPT.forEach(function (name) { var v = field(name).value; if (v) kept.values[name] = v; });
+    try { sessionStorage.setItem(DRAFT, JSON.stringify(kept)); } catch (e) { /* written again, then */ }
+    window.vinabikeSession.google(location.pathname, location.pathname).catch(function () {
+      state.leaving = false;
+      takeDraft();
+      paintGoogle();
+      toast(GOOGLE_FAILED, 6);
+    });
+  }
+  // What was written before leaving, once: here again, the trip is over.
+  function takeDraft() {
+    var kept = null;
+    try {
+      kept = JSON.parse(sessionStorage.getItem(DRAFT) || 'null');
+      sessionStorage.removeItem(DRAFT);
+      ['vb-after-login', 'vb-google-from'].forEach(function (key) {
+        if (sessionStorage.getItem(key) === location.pathname) sessionStorage.removeItem(key);
+      });
+    } catch (e) { kept = null; }
+    return kept && kept.values && Date.now() - kept.at < 72e5 ? kept : null;
+  }
+  // The steps already measured are not measured again: it is the same visit.
+  function applyDraft(kept) {
+    state.draft = kept;
+    KEPT.forEach(function (name) { if (kept.values[name]) setValue(name, kept.values[name]); });
+    ['delivery', 'payment'].forEach(function (group) {
+      $$('input[name="' + group + '"]').forEach(function (el) { if (el.value === kept[group]) el.checked = true; });
+    });
+    begun = !!kept.begun;
+    steps = kept.steps || {};
+    paintDelivery();
   }
 
   // ---- validation (the form's validators) ----------------------------------
@@ -761,14 +825,7 @@ const checkoutPageScript = r'''
   // gotrue-dart's signUp with the PKCE flow supabase_flutter uses: the
   // verifier where its storage keeps it, so the e-mail's link signs in.
   function createAccount() {
-    var bytes = new Uint8Array(56); crypto.getRandomValues(bytes);
-    var bin = ''; for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    var verifier = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (digest) {
-      var d = new Uint8Array(digest), s = '';
-      for (var k = 0; k < d.length; k++) s += String.fromCharCode(d[k]);
-      var challenge = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-      try { localStorage.setItem('flutter.supabase.auth.token-code-verifier', JSON.stringify(verifier)); } catch (e) { /* link still confirms */ }
+    return window.vinabikeSession.pkce().then(function (challenge) {
       var redirect = encodeURIComponent(D.origin + '/cuenta/login?confirmed=true');
       return call('/auth/v1/signup?redirect_to=' + redirect, {
         email: value('email'), password: field('password').value,
@@ -910,6 +967,7 @@ const checkoutPageScript = r'''
     if (!b || b.disabled) return;
     var act = b.dataset.act;
     if (act === 'place') placeOrder();
+    else if (act === 'google') goGoogle();
     else if (act === 'requote') quote(true);
     else if (act === 'eye') {
       var show = field('password').type === 'password';
@@ -935,10 +993,27 @@ const checkoutPageScript = r'''
   }, function () { state.places = false; }).then(function () { state.placesUnknown = false; paintDelivery(); });
   state.placesUnknown = true;
   paintDelivery();
+  // Back from Google without entering, as the login page says it.
+  var googleFailed = new URLSearchParams(location.search).get('google') === 'no';
+  if (googleFailed) history.replaceState(history.state, '', location.pathname);
+  var draft = takeDraft();
   if (!restore()) {
-    loadLines().then(function () { loadAccount(); });
+    if (draft) applyDraft(draft);
+    loadLines().then(function () {
+      // An empty cart says so itself.
+      if (googleFailed && state.lines && !state.signedIn) toast(GOOGLE_FAILED, 6);
+      return loadAccount();
+    });
   }
   if (state.storageDown) { show('full'); paintSummary(); }
-  window.addEventListener('pageshow', function (event) { if (event.persisted && !state.snapshot) loadLines(); });
+  // Back to the page the browser kept (from Google's, too): what was written
+  // is still here, and a session may have been opened meanwhile.
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    state.leaving = false;
+    takeDraft();
+    paintGoogle();
+    if (!state.snapshot) loadLines().then(function () { if (!state.account) return loadAccount(); });
+  });
 })(document.querySelector('[data-co]'));
 ''';

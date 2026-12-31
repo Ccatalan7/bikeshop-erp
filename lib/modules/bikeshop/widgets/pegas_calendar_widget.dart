@@ -2636,6 +2636,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
                 navigate: (route) => context.push<Object?>(route),
                 onJobUpdated: _applyUpdatedJob));
           },
+          onUndoMove: (change) => unawaited(_undoJobStatusChange(change)),
           onStatusSelected: (status, reason) =>
               _changeJobStatus(job, status, reason: reason),
         );
@@ -2757,11 +2758,9 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
       );
       _applyUpdatedJob(undone.job);
       if (mounted && previous != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Estado: ${previous.name}'),
-            duration: const Duration(seconds: 2),
-          ),
+        showJobStatusUndone(
+          ScaffoldMessenger.of(context),
+          statusName: previous.name,
         );
       }
     } on MechanicJobStatusTransitionPending catch (pending) {

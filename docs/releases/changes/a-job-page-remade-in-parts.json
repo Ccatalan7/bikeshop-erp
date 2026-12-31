@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "a-job-page-remade-in-parts",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_glance.dart",
+      "sha256": "d60bccbeda46527c1c7229f7400211f1b42a080b45eb9ee66a9d2a5185a9edbe"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "6755afb7baee2e4d583752d09db45d6d19d59d55e1867a49887686397d36a22e"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_page_reading.dart",
+      "sha256": "c5b3f4dd206fc6eb85d6b80021d77112e481df66246e889390d1a94122729863"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/job_page.dart",
+      "sha256": "ab63184605abc1bd71ac0574bd006ff6a6e2a37460bca6b4c2468f035b4336f5"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_glance_service.dart",
+      "sha256": "6256b14402d62936aec574ee06973a66ead260e5ba53e532fc52a0b487ebd72e"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_page_controller.dart",
+      "sha256": "673e00aa47c18dff0339df671a9679cedeede88aea813dcccd590ccabde69d3f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_view.dart",
+      "sha256": "6ba6231f91881f536e8cdd8c3e7123faddf59220ac577f68f4a06a6568abf600"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_step_cell.dart",
+      "sha256": "87d4fceebd17afa4e2a3c44c84b4fffe9396ec85861a9c8f43e97ed554617456"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "1b39f269ae7ebb9b8c6c3968baf34a5053f69776b646c50647e92f3400cc5e27"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "2f63060d4627df275bfdae49fffc4135347ceb877b8e3bc6ce393cafb1ddbde4"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "1cbacd4bfee77acc17eea91eba9d02a9ec0ce8f64ef7cbc7b0a3ef291979cb4b"
+    }
+  ]
+}

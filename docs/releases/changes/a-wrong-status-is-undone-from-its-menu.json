@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "a-wrong-status-is-undone-from-its-menu",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Un estado equivocado se deshace desde su menú",
+  "summary": "«Deshacer» duraba diez segundos. De cuatro bicis marcadas «Entregado» por error, dos se notaron después. Ahora también está arriba del menú de estado, durante diez minutos.",
+  "items": [
+    "Dice a qué estado vuelve y qué más se devuelve, como la factura o la aprobación. Aparece en cualquier equipo, no sólo en el que hizo el cambio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "6755afb7baee2e4d583752d09db45d6d19d59d55e1867a49887686397d36a22e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "6db75a4b91cc37c28f53b668ad86ed09c67ac4f74c5eb41af94aad1157a3a598"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "ff92fa74078494508526468ee4f97ae085d62de465d5d9f8ff05f589e7e3b16d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "d988b8df58e8823d0b56f94d4470af5df117222d4047fa66e0eb666920363670"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_manager.dart",
+      "sha256": "d77151bdd5e6e2487e74fdd423e27913b7e5fc62c7da4eebbe5022155e2546f4"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_undo_snackbar.dart",
+      "sha256": "9ef61f33c93e0a75f07fb99719503db474e103489a079f1e6f45f785caf7eb70"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_calendar_widget.dart",
+      "sha256": "fc2bace92a14072d5719c22647371b454e64827539cb945daaeedfb9407feebb"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "1b39f269ae7ebb9b8c6c3968baf34a5053f69776b646c50647e92f3400cc5e27"
+    },
+    {
+      "path": "supabase/migrations/20261231570000_the_menu_knows_what_can_be_undone.sql",
+      "sha256": "2f4739168aa7e982bd418582bd42fd940e86ec152339d5a130a1fe206bec61c5"
+    },
+    {
+      "path": "supabase/tests/job_move.sql",
+      "sha256": "084024ff51423054b2df3e9cb1bbe4828fafefd3356c5212568ede26dd901faf"
+    },
+    {
+      "path": "test/widgets/job_move_menu_test.dart",
+      "sha256": "c4176b1b4f0cd2671673692964766a9a6b385f26061b520b22b7b21c59d3fefa"
+    }
+  ]
+}

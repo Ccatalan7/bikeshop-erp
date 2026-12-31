@@ -1085,19 +1085,35 @@ class _AgentTodayViewState extends State<AgentTodayView>
   /// Lo que falta en el manual: una línea al final, que se abre. No es algo por
   /// hacer, y abierta entre los trabajos los dejaba más abajo que la pantalla
   /// (dueño, 2026-12-30: «¿por qué va primero que las verdaderas tareas? es
-  /// súper invasiva»). Cerrarla mientras se escribe no bota lo escrito.
+  /// súper invasiva»). Dice cuál es, y no cuántas faltan: «3 por contestar» no
+  /// la contestó nadie en dos semanas. Cerrarla mientras se escribe no bota lo
+  /// escrito.
   List<Widget> _manual(AgentToday today, {required bool touch}) {
-    final ask = _writing ?? today.manual;
+    final unfinished = _writing ?? AgentTodayManual.unfinished;
+    final ask = unfinished ?? today.manual;
     if (ask == null) return const [];
     return [
       _OpensLine(
         key: const ValueKey('agent-today-manual'),
         icon: Icons.menu_book_outlined,
-        title: 'Manual del taller',
-        facts: ['${ask.left} por contestar'],
+        title: ask.short ?? 'Manual del taller',
+        facts: [if (ask.short == null) '${ask.left} por contestar'],
+        below: unfinished != null && !_showsManual
+            ? 'Sin guardar'
+            : ask.short == null
+                ? null
+                : 'Falta en el manual',
         open: _showsManual,
         touch: touch,
-        onToggle: () => setState(() => _showsManual = !_showsManual),
+        onToggle: () {
+          setState(() => _showsManual = !_showsManual);
+          // Queda quién la abrió: sin eso no se sabe si llega.
+          if (!_showsManual) return;
+          for (final item in today.items) {
+            if (item.manual == null) continue;
+            context.read<AgentTodayController>().opened(item);
+          }
+        },
       ),
       if (_showsManual || _writing != null)
         Offstage(

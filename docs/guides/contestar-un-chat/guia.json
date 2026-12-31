@@ -1,9 +1,17 @@
 {
   "titulo": "Contestar un chat",
-  "enlace": null,
+  "enlace": "https://claude.ai/artifact/CFJgECJ3HHNSzpw41S86kE",
   "imagenes": "~/Dev/plan-del-taller/comic/contestar-un-chat/img",
   "fotos": "~/Dev/plan-del-taller/comic/refs",
   "dichos": [],
-  "publicada": null,
-  "asistente": null
+  "publicada": {
+    "version": "1798700434-6118",
+    "dia": "2026-12-31",
+    "huella": "5c0aa05df5111f87e431f5b68a9326392edfb6d83530c6ae0ebf5cbec733b1a4"
+  },
+  "asistente": {
+    "version": "1798700434-6118",
+    "dia": "2026-12-31",
+    "huella": "f1b2532dbef36fd1670e534d4da589bf45caf52c82efeb561e20aff63bf4bfec"
+  }
 }

@@ -1491,7 +1491,10 @@ toque rechazado ya llega a la campana (`whatsapp_job_action_refused`) sin
 mandarle nada al cliente. La bandeja de cotizaciones ya decide el cancelado
 como «Trabajos activos» (`20261210063000`). Espera la palabra del dueño,
 porque cambia lo que pasa cuando el cliente toca su tarjeta. Liviano: no toca
-el guardado.
+el guardado. **Vuelto a medir el 2026-12-31:** 25 cancelados siguen `pending`, y uno
+de un cliente real tiene una tarjeta que todavía aprueba. El 17-dic nació
+`job_quote_open_internal`, que ya mira cancelado, entregado y retiro sin
+servicio: falta que la digan el envío, el botón y el enlace.
 
 **R-57 · La barra derecha mide su panel en cada cuadro al abrirse.** Visto el
 2026-12-10: los 250 ms de apertura pasan de 48 a 380 px y el panel entero se
@@ -3285,19 +3288,28 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
-**R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, espera el sí del dueño).**
+**R-375 · La página de un trabajo se rehace por partes (2026-12-31, la primera lista y apagada).** Medida el 30 de diciembre en un
+teléfono: la primera línea del trabajo salía a 1.103 px, después del cliente, la bici, los plazos y el diagnóstico, y la página medía 4,3
+pantallas para dos líneas de mediana. Mostraba además un trabajo con repuestos por pedir igual que uno sin nada pendiente. → `JobPage`:
+el encargo, las líneas con lo que espera cada una (por pedir, en camino, por aprobar, sin stock), cuánto, y lo demás en filas que se
+abren; un botón, el paso que sigue. La primera línea queda entre 290 y 420 px, y en el computador entra entera en una pantalla. No lee nada
+nuevo: junta lo que la tabla, «Hoy» y el chat ya leían por separado (`JobPageReading`). Sale con «trabajo» en `new_screens`.
+**Falta:** (2) cambiar una línea, su precio y el lado ahí mismo, y agregar otra, sin abrir el formulario; (3) el presupuesto con lo que va
+y lo que queda para después, y el diagnóstico a la vista. El formulario de siempre sigue siendo el que edita, con `?tab=` o `?editar=1`.
+**Encenderla** cuando las tres estén y el dueño la haya mirado.
+
+**R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, las dos mitades listas; medir el 14 de enero).**
 De 79 bicis recibidas entre el 21 de noviembre y el 27 de diciembre, 41 quedaron sin ninguna línea al recibirlas y 22 pasaron más
 de un día así. «Sigue», en la tabla, se usa (30 veces en dos semanas), pero «Diagnóstico» sólo cambia el estado y «Armar
 presupuesto» abre las líneas en blanco: a la revisión, que propone los servicios con su precio, se llegaba sólo desde «Hoy» y al
 recibir, y en su primera semana se hizo una. → Esos dos botones abren la revisión si a la bici le falta; sin una pendiente, o si no
-se pudo leer, lo de siempre. Sólo la app: `job_next_step_runner.dart` y sus pruebas, commit `5d95d1ef5` de la rama local `espejo`.
-Con su sí pasa a `main`; medir a las dos semanas cuántas bicis siguen un día sin precio.
-**Falta la otra mitad: los pedidos puntuales.** De las 28 que pedían algo concreto («cambio de cámara trasera»), 13 entraron sin
+se pudo leer, lo de siempre. Sólo la app: `job_next_step_runner.dart` y sus pruebas, en `main` desde el 31 de diciembre.
+**La otra mitad, los pedidos puntuales.** De las 28 que pedían algo concreto («cambio de cámara trasera»), 13 entraron sin
 precio, y a ésas la revisión no les sirve: no hay nada que mirar. «Lo que pidió» ya muestra el servicio con su precio mientras se
 escribe (desde el 23 de diciembre) y acierta casi siempre, pero hay que agregarlo línea por línea y nada dice que la bici entra en
 $0: con el bloque puesto entran con precio 4 de 7; antes, 11 de 21. → Con algo pedido sin agregar, el botón pasa a «Recibir sin
-precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en un toque (`JobIntakeSubmit`). Está construido y apagado
-(`company_settings.intake_asked_price`): se enciende con el sí del dueño. Un cuadro después de recibir no sirve: el mesón ya
+precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en un toque (`JobIntakeSubmit`). Se enciende con
+`company_settings.intake_asked_price`, y no estorba al diagnóstico rápido, que se abre después de recibir. Un cuadro después de recibir no sirve: el mesón ya
 terminó. De 45 pedidos puntuales con precio completo desde septiembre, 27 quedaban a menos de $2.000 o 15 % de lo cobrado; en casi
 todos los demás se agregó algo por el camino.
 - 2026-12-29 · **R-273, abierta: la caja llega y la compra se ingresa días después.** De los pedidos de los últimos 60 días con entrega avisada por el
@@ -3316,6 +3328,51 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-31 · **R-374: lo que un proveedor dejó de traer se le seguía pidiendo** (`20261231630000`). Quitarle una marca a un proveedor la
+  sacaba de su ficha y del buscador, pero la lista de compras miraba sólo a quién se le compró la última vez. Un distribuidor avisó en
+  noviembre que desde el 1 de enero deja una marca: 43 productos de la lista habrían ido en su pedido. → `supplier_left_brands_internal`
+  dice qué dejó cada uno y desde cuándo, y la leen la lista, el pedido, el repuesto que espera un trabajo, la lectura de las tiendas y el
+  asistente. Nada se esconde: queda como lo que «hoy no tiene», y una persona lo puede sumar igual. La fecha puede ser futura.
+- 2026-12-31 · **R-373: «Unir» y «Convertir en juego» se caían si la ficha archivada tenía guardado su paquete de AliExpress**
+  (`20261231620000`). Las dos querían pasar esa confirmación a la ficha que queda, y la base no deja editarla; eran 34 fichas activas. →
+  Queda como se confirmó y quien la lee sigue a la ficha que quedó, como ya hacía la compra que entra sola.
+- 2026-12-31 · **R-372: al pagar en la tienda no se podía entrar con Google, y dentro de Instagram el botón del ingreso llevaba a un
+  error.** El pago pedía los datos a mano aunque la persona tuviera cuenta. Y el ingreso ofrecía Google en cualquier navegador: el de
+  Instagram, Facebook, TikTok y WhatsApp lo rechaza desde 2021. → «Continuar con Google» sobre los campos del pago, con el carro y lo
+  escrito intactos; no sale con sesión abierta ni dentro de otra app. El pago, el ingreso y el código del local entran por el mismo camino
+  (`vinabikeSession.google`). De paso cayeron tres fallas de antes: Safari se saltaba el pago al volver atrás, borraba el punto de la opción
+  elegida y el aviso tapaba el chat. **Lección:** reconocer un navegador de otra app por «iPhone sin Safari/» ya no sirve: desde 2026
+  Instagram, Facebook y TikTok también dicen Safari; se miran por su nombre.
+- 2026-12-31 · **R-371: lo que falta en el manual del taller llevaba dos semanas sin que nadie lo contestara** (`20261231600000`). La
+  pregunta salía sólo con la entrada marcada, y en 4 de 8 jornadas la entrada se escribió recién al irse: estuvo entre 0 y 9 minutos a la
+  vista. Al dueño, que no es quien sabe, le salía siempre. → Le llega a quien trabaja en el local, tenga o no puesta la entrada; la de abrir
+  en la mañana y la de cerrar al cierre; y se contesta hablando (`spoken-text`), revisando el texto antes de guardarlo. Ni el audio ni lo
+  dicho se guardan. De paso, el asistente leía sólo las ocho primeras líneas de cada regla y a tres les faltaba el final.
+  **Medir el 14 de enero:** cuántas de las que faltan quedaron contestadas.
+- 2026-12-31 · **R-370: una compra ingresada contando paquetes no se podía corregir** (`20261231590000`). Si «4 pares» quedó como una unidad,
+  el stock nace corto y cada una cuesta el paquete entero; con la compra pagada y recibida, el origen de la línea no se deja editar. → Una
+  resolución nueva reemplaza a la anterior con su motivo, y la compra la sigue: más unidades por los mismos pesos, con la fecha en que
+  llegó la caja. Lo ya vendido a costo de paquete vuelve a la bodega en el cierre de la noche. Corregida la que quedaba, con el libro igual.
+- 2026-12-31 · **R-369: un estado equivocado se podía deshacer diez segundos, y la base lo aceptaba diez minutos** (`20261231570000`). El
+  aviso de abajo era el único camino: de cuatro bicis marcadas «Entregado» por error, dos se notaron después, y ahí ya no quedaba botón. →
+  El plan que lee el menú de estado trae qué se puede deshacer y qué devuelve (`mechanic_job_next_steps_v1`, campo `undo`), y sale arriba del
+  menú en la tabla, el celular, el calendario, el trabajo y el chat, en cualquier equipo. Ensayado con los 24 trabajos abiertos: de 68
+  movimientos se ofrecen 67, y los 67 vuelven idénticos; con un pago de por medio deja de ofrecerse. **Lección:** la primera versión sumaba
+  25 ms a cada carga de la tabla, porque preguntaba trabajo por trabajo; ahora pregunta una vez, y sólo si algo se movió recién (48 → 36 ms).
+- 2026-12-31 · **R-368: lo que le faltaba a un trabajo ya facturado dejaba de seguirse.** Con un abono la factura sale antes de
+  terminar y descuenta el stock; `job_parts_lines_internal` sacaba esos trabajos de la lista y la falta ya anotada se borraba sola
+  («Salió del trabajo»), un minuto después de anotarse. En cuatro meses, 19 trabajos se facturaron antes de terminar y a 8 les faltaba
+  la pieza. → Un trabajo que sigue en el taller se mira igual, facturado o no, y lo que su factura ya sacó se le devuelve a la cuenta.
+  Ensayado con todo el taller: aparece uno y no cambia nada más. **Falta:** cuando el taller le cuenta al cliente por chat que
+  ya pidió la pieza, nadie lo anota en el trabajo; quien lee los chats podría dejarlo listo para confirmar.
+- 2026-12-31 · **R-367: un trabajo pagado pedía aprobar un cambio de $0** (`20261231550000`). Lo pagado se compara con el trabajo línea por
+  línea, por id. Una línea agregada desde la factura no lleva id ahí, y el trabajo le pone uno propio, así que nunca calzaba. → Se reconoce
+  por su pieza y su nombre, una por una; más cara, otra pieza o en otra bici sigue pidiendo aprobación. **Lección:** un id sirve para
+  comparar sólo si los dos lados lo escriben.
+- 2026-12-31 · **R-366: un presupuesto con la fecha pasada ofrecía «Enviar», y la base lo rechazaba.** El recuadro de aprobación miraba sólo
+  el estado guardado, y vencer por fecha no lo cambia. La prueba lo fijaba así desde el 7-dic, antes de que existiera ese rechazo. → Usa la
+  misma cuenta que el resto de la app. Queda una diferencia: `business_result_internal` cuenta entre los que esperan aprobación uno vencido
+  por fecha, e Inicio no; hoy dan lo mismo.
 - 2026-12-31 · **R-365: en el celular cincuenta páginas gastaban una línea en «Viñabike ERP», y la lista de productos empezaba a media
   pantalla.** La barra ponía ese nombre cuando la página no daba el suyo, y como no cabe al lado de los cinco accesos bajaba a una línea
   propia; la página ya traía su título en el cuerpo. El encabezado nuevo de Productos se hizo sólo para el computador: en el celular

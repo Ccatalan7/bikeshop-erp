@@ -68,6 +68,7 @@ import 'erp_routes_barrel.dart' deferred as workshop
         CustomerBikeDirectoryPage,
         CustomerFormPage,
         CustomerListPage,
+        JobPage,
         JobReceptionPage,
         JobStatusesPage,
         JobSubjectsPage,
@@ -1878,16 +1879,31 @@ class AppRouter {
           onExit: guardJobFormExit,
           pageBuilder: (context, state) {
             final jobId = state.pathParameters['id']!;
+            final asked = state.uri.queryParameters;
             return _buildDeferredPageWithNoTransition(
               context,
               state,
               workshopPart,
-              () => workshop.MechanicJobFormPage(
-                jobId: jobId,
-                initialTab: state.uri.queryParameters['tab'],
-                chatReviewActionId: state.uri.queryParameters['claude'],
-                exitGuardScope: jobFormExitKey(state),
-              ),
+              () {
+                Widget form() => workshop.MechanicJobFormPage(
+                      jobId: jobId,
+                      initialTab: asked['tab'],
+                      chatReviewActionId: asked['claude'],
+                      exitGuardScope: jobFormExitKey(state),
+                    );
+                // Quien pide una parte viene a cambiarla: eso es del formulario.
+                if (asked.containsKey('tab') ||
+                    asked.containsKey('claude') ||
+                    asked.containsKey('editar')) {
+                  return form();
+                }
+                return NewScreenGate(
+                  'trabajo',
+                  title: 'Trabajo',
+                  fresh: (_) => workshop.JobPage(jobId: jobId),
+                  usual: (_) => form(),
+                );
+              },
             );
           },
         ),

@@ -56,11 +56,12 @@ Future<void> collectConversationJob(
 }
 
 /// «Enviar presupuesto»: el mismo envío que sale solo al pasar a «Esperando
-/// aprobación» (`send_job_quote_v1`), al número de este chat.
+/// aprobación» (`send_job_quote_v1`), al número de este chat. Sin uno, al del
+/// cliente.
 Future<void> sendConversationJobQuote(
   BuildContext context,
   ConversationJob job, {
-  required String conversationId,
+  required String? conversationId,
   required VoidCallback onChanged,
 }) async {
   final result = await WhatsAppService().sendJobQuote(
@@ -121,12 +122,13 @@ Future<void> showConversationJobAccountQr(
 }
 
 /// El estado del trabajo con el menú de la tabla: estados, aprobación,
-/// presupuesto y repuestos. Se lee el trabajo completo al tocarlo.
+/// presupuesto y repuestos. Se lee el trabajo completo al tocarlo. La página del
+/// trabajo abre el mismo, sin [conversationId].
 Future<void> openConversationJobStatus({
   required BuildContext context,
   required BuildContext anchorContext,
   required ConversationJob job,
-  required String conversationId,
+  required String? conversationId,
   required VoidCallback onChanged,
   VoidCallback? onMenuOpening,
 }) async {
@@ -221,6 +223,14 @@ Future<void> openConversationJobStatus({
                   .read<WorkspaceManager>()
                   .pushActiveWorkspace<Object?>(route)));
         },
+        onUndoMove: (change) => unawaited(_undoConversationJobStatus(
+          bikeshop: bikeshop,
+          statusService: statusService,
+          messenger: messenger,
+          job: current,
+          change: change,
+          onChanged: onChanged,
+        )),
         onStatusSelected: (status, reason) => _changeConversationJobStatus(
           context: context,
           managerContext: hostContext,
@@ -306,40 +316,14 @@ Future<bool> _changeConversationJobStatus({
         change: change,
         statusName:
             '${job.jobNumber ?? 'Trabajo'} · ${statusService.getStatusById(change.job.statusId)?.name ?? status.name}',
-        onUndo: () async {
-          final previous = statusService.getStatusById(change.fromStatusId);
-          try {
-            await undoJobStatusChange(
-              bikeshop,
-              change,
-              previousStatus: previous,
-            );
-            if (previous != null) {
-              messenger?.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Estado: ${job.jobNumber ?? 'Trabajo'} · ${previous.name}',
-                  ),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            }
-          } on MechanicJobStatusTransitionPending catch (pending) {
-            messenger?.showSnackBar(SnackBar(content: Text('$pending')));
-          } catch (error) {
-            messenger?.showSnackBar(
-              SnackBar(
-                content: Text(
-                  error is JobStatusUndoExpired
-                      ? errorSentence(error)
-                      : 'No se deshizo · ${errorSentence(error)}',
-                ),
-              ),
-            );
-          } finally {
-            onChanged();
-          }
-        },
+        onUndo: () => _undoConversationJobStatus(
+          bikeshop: bikeshop,
+          statusService: statusService,
+          messenger: messenger,
+          job: job,
+          change: change,
+          onChanged: onChanged,
+        ),
       );
     }
     onChanged();
@@ -379,6 +363,41 @@ Future<bool> _changeConversationJobStatus({
       );
     }
     return false;
+  }
+}
+
+/// «Deshacer» del chat, desde la franja o desde el menú.
+Future<void> _undoConversationJobStatus({
+  required BikeshopService bikeshop,
+  required JobStatusService statusService,
+  required ScaffoldMessengerState? messenger,
+  required MechanicJob job,
+  required JobStatusChange change,
+  required VoidCallback onChanged,
+}) async {
+  final previous = statusService.getStatusById(change.fromStatusId);
+  try {
+    await undoJobStatusChange(bikeshop, change, previousStatus: previous);
+    if (previous != null) {
+      showJobStatusUndone(
+        messenger,
+        statusName: '${job.jobNumber ?? 'Trabajo'} · ${previous.name}',
+      );
+    }
+  } on MechanicJobStatusTransitionPending catch (pending) {
+    messenger?.showSnackBar(SnackBar(content: Text('$pending')));
+  } catch (error) {
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          error is JobStatusUndoExpired
+              ? errorSentence(error)
+              : 'No se deshizo · ${errorSentence(error)}',
+        ),
+      ),
+    );
+  } finally {
+    onChanged();
   }
 }
 

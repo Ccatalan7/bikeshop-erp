@@ -237,7 +237,8 @@ create temp view vista as select i->>'key' as k, i->>'kind' as kind, i#>>'{job,n
 create temp table clave on commit drop as select k from vista where job = 'PG-T-5';
 select is((select kind from vista where job = 'PG-T-5'), 'job_lines', 'el adicional tapa el retiro mientras está pendiente');
 select lives_ok($$ select public.agent_today_mark_v1((select k from clave), 'job_lines', 'dismissed') $$, 'se dice que no corresponde');
-select is((select kind from vista where job = 'PG-T-5'), 'job_pickup', 'el trabajo sigue en la lista, con lo que le toca después');
+-- Preguntó cuánto sale y nadie le ha contestado: desde 20261231460000 eso va antes que el retiro.
+select is((select kind from vista where job = 'PG-T-5'), 'job_reply', 'el trabajo sigue en la lista, con lo que le toca después');
 select is((select state || ':' || (dismissed_by is not null) from public.chat_review_actions where job_id = pg_temp.id(2, 5)), 'skipped:true', 'y en la lista de los chats queda descartado por esa persona');
 select lives_ok($$ select public.agent_today_mark_v1((select k from clave), 'job_lines', 'back') $$, 'se deshace');
 select is((select kind from vista where job = 'PG-T-5'), 'job_lines', 'y vuelve');

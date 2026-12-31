@@ -1203,6 +1203,10 @@ Lo que hace cada comando, para no repetirlo en otro lado:
   responde 301), sus códigos de proveedor, el destacado, «a pedido» y el
   modelo; y desde `20261212003000` anota todo eso en `product_merges` para
   poder separarlo.
+- Lo que **no** se mueve es el paquete de AliExpress guardado
+  (`supplier_variant_resolution_edges`): es evidencia y no se edita. Quien lo lee sigue
+  `merged_into_product_id` (`20261231620000`). Hasta el 2026-12-31 la unión intentaba
+  pasarlo y se caía; una lectura nueva de esa tabla tiene que seguir a la que quedó.
 - `unmerge_products_v1`: devuelve lo que la unión movió y lo que llegó
   después (los traspasos del barrido), reactiva la ficha si lo estaba,
   recalcula las dos tarjetas de costo y deja el grupo en «Por revisar» o

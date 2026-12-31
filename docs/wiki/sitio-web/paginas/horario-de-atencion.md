@@ -4,7 +4,7 @@ resumen: el horario lo manda el ERP; cómo llega a cada lugar que lo muestra, cu
 fuentes: [consolas-google, instagram-y-meta, repositorio]
 archivos: [supabase/functions/business-hours-sync/index.ts, supabase/functions/_shared/business_hours_sync.ts, supabase/functions/_shared/business_hours.ts, supabase/functions/_shared/google_business_connection.ts, lib/modules/settings/pages/business_hours_settings_page.dart, packages/vinabike_public_core/lib/public_store/models/public_business_hours.dart]
 tablas: [business_hours_places, business_hours_sync, business_hours_sync_runtime, google_business_connections, workshop_calendar_days, website_settings]
-revisado: 2026-12-25
+revisado: 2026-12-31
 ---
 
 # Horario de atención
@@ -52,7 +52,9 @@ con `gbp_` es de aquí, lo crea la base, dura quince minutos y sirve una vez. La
 llave queda en Vault y sólo la lee el servidor. Google muestra un aviso de
 «app no verificada»: es la nuestra, en producción y con menos de cien cuentas
 `[Consola 2026-12-25]`. Si alguien quita el permiso, la pantalla vuelve a decir
-«Conectar» y se sigue leyendo lo público.
+«Conectar» y se sigue leyendo lo público. La de Viñabike quedó conectada el
+2026-12-31 `[Prod 2026-12-31]`; la de Meta se renovó ese día y desde entonces se
+renueva sola.
 
 Las API de Business Profile piden una aprobación aparte de habilitarlas: sin
 ella la cuota es cero y todo responde 429. El proyecto `vinabikeapp` ya la tiene,
@@ -66,9 +68,13 @@ leer y contestar las reseñas de la ficha.
   omite lo que vale cero). `business_hours_json` se guarda siempre en la de
   Places: un disparador convierte lo que llegue, también de una versión antigua
   de la app, y rechaza lo que no entiende.
-- **La biografía de Instagram no se pudo guardar** el 2026-12-25 ni desde la
-  web: «You need an email or confirmed phone number». La cuenta no tiene correo
-  ni teléfono confirmado, y así no deja editar nada del perfil `[IG 2026-12-25]`.
+- **La biografía de Instagram no se puede guardar desde el computador**: «You
+  need an email or confirmed phone number» `[IG 2026-12-25 y 2026-12-31]`. La
+  página manda el nombre, el usuario, el enlace y la biografía, pero no el
+  correo, y el servidor lo exige. No lo arregla tener correo y teléfonos en la
+  cuenta de Meta (los tiene), ni poner el correo público del negocio en «Cuenta
+  profesional» (se puso el 31-dic y ese formulario sí guarda). Se cambia desde
+  la app de un teléfono, con «Copiar texto».
 - **La llave de Meta viene envuelta**: `get_meta_channel_access_token` devuelve
   `{"access_token": …}`. Usarla entera da error 190, que parece llave vencida.
 - Un lugar nuevo se agrega en cuatro partes: la restricción de

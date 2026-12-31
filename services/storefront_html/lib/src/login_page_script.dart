@@ -76,7 +76,7 @@ const _script = r'''
   var verify = root.querySelector('[data-verify]');
   var dialog = root.querySelector('#lg-reset');
   var resetForm = dialog.querySelector('[data-reset-form]');
-  var mode = 'login', busy = false, leaving = false, verifyEmail = null, toastEl = null, toastTimer = 0;
+  var mode = 'login', busy = false, leaving = false, entered = false, verifyEmail = null, toastEl = null, toastTimer = 0;
   var VERIFIER = 'flutter.supabase.auth.token-code-verifier';
   // `WebsiteEditorOAuthIntentGate.storageKey`: the editor's Google link.
   var EDITOR_INTENT = 'google_oauth_editor_intent';
@@ -162,18 +162,9 @@ const _script = r'''
     return password.replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/[0-9]/g, '1')
       .replace(/\s/g, ' ').replace(/[\x00-\x1F\x7F]/g, '\x01').replace(/[^Aa1 \x01]/g, '.');
   }
-  // gotrue-dart's PKCE pair, the verifier where `supabase_flutter` reads it.
-  function pkce(event) {
-    var bytes = new Uint8Array(56); crypto.getRandomValues(bytes);
-    var bin = ''; for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    var verifier = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (digest) {
-      var d = new Uint8Array(digest), s = '';
-      for (var k = 0; k < d.length; k++) s += String.fromCharCode(d[k]);
-      localStorage.setItem(VERIFIER, JSON.stringify(event ? verifier + '/' + event : verifier));
-      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-    });
-  }
+  // The PKCE pair is the session owner's (`vinabikeSession`), as Google's
+  // way out: this page redeems what comes back.
+  function pkce(event) { return window.vinabikeSession.pkce(event); }
   function jwtExp(token) {
     try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { return 0; }
   }
@@ -182,12 +173,15 @@ const _script = r'''
   // here and kept itself in this tab (`vb-after-login`: a product page's
   // question by the chat, 2026-10-24). Only a path of this store.
   function afterLogin() {
+    var to = takePath('vb-after-login');
+    if (!to) return '/cuenta';
+    return to.indexOf(prefix + '/') === 0 && prefix ? to.slice(prefix.length) : to;
+  }
+  // The path this tab keeps under [key], once.
+  function takePath(key) {
     var to = null;
-    try { to = sessionStorage.getItem('vb-after-login'); sessionStorage.removeItem('vb-after-login'); } catch (e) { to = null; }
-    if (typeof to === 'string' && /^\/(?![\/\\])[^\s]*$/.test(to) && to.indexOf('/cuenta/login') !== 0) {
-      return to.indexOf(prefix + '/') === 0 && prefix ? to.slice(prefix.length) : to;
-    }
-    return '/cuenta';
+    try { to = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch (e) { to = null; }
+    return typeof to === 'string' && /^\/(?![\/\\])[^\s]*$/.test(to) && to.indexOf('/cuenta/login') !== 0 ? to : null;
   }
 
   // `signInWithPassword`, then the store's customer behind it
@@ -204,7 +198,10 @@ const _script = r'''
     localStorage.setItem(key, JSON.stringify(session));
     return post({ action: 'enter' }, session.access_token).catch(function () { return null; }).then(function (answer) {
       if (answer && answer.state === 'entered') {
-        location.assign(prefix + afterLogin());
+        entered = true;
+        // «Entrando…» is not a page to come back to.
+        if (root.dataset.link === 'entering') location.replace(prefix + afterLogin());
+        else location.assign(prefix + afterLogin());
         return new Promise(function () {});
       }
       // Forgotten here at once (only if it is still this attempt's), then
@@ -297,15 +294,7 @@ const _script = r'''
     } else if (target.hasAttribute('data-google')) {
       if (busy || leaving) return;
       leaving = true;
-      // `signInWithOAuth`: Google returns to /auth/callback, where this
-      // page redeems the code with this verifier.
-      pkce().then(function (challenge) {
-        var q = new URLSearchParams({
-          provider: 'google', redirect_to: origin + '/auth/callback', flow_type: 'pkce',
-          code_challenge: challenge, code_challenge_method: 's256'
-        });
-        location.assign(sbUrl + '/auth/v1/authorize?' + q.toString());
-      }).catch(function () { leaving = false; toast(W.googleFailed, true); });
+      window.vinabikeSession.google().catch(function () { leaving = false; toast(W.googleFailed, true); });
     } else if (target.hasAttribute('data-resend')) {
       if (busy || !verifyEmail) return;
       setBusy(true);
@@ -364,7 +353,18 @@ const _script = r'''
     }).then(function () { resetBusy = false; });
   });
 
-  window.addEventListener('pageshow', function () { leaving = false; });
+  // Where Google refuses to sign in, how to, instead of its button.
+  function offerGoogle() {
+    var offers = !window.vinabikeSession || window.vinabikeSession.offersGoogle();
+    google.hidden = root.querySelector('[data-or]').hidden = !offers;
+    root.querySelector('[data-elsewhere]').hidden = offers;
+  }
+  offerGoogle();
+  // Back to the page the browser kept: it can be used again.
+  window.addEventListener('pageshow', function (event) {
+    leaving = false;
+    if (event.persisted) { setBusy(false); offerGoogle(); }
+  });
 
   // ---- an e-mail's link that sets a password ------------------------------
   // `completePasswordRecovery` and `completeInvitedFirstPassword`: the
@@ -465,6 +465,31 @@ const _script = r'''
     location.replace(location.pathname + '?' + params.toString());
     return;
   }
+  // Where Google's button was pressed, when that page goes on without the
+  // account (the checkout): a return that did not enter goes back there,
+  // with `?google=no` unless it was the visitor who said no ([quiet]).
+  var from = callback ? takePath('vb-google-from') : null;
+  function notEntered(message, quiet) {
+    if (from) {
+      takePath('vb-after-login');
+      location.replace(from + (quiet ? '' : '?google=no'));
+      return;
+    }
+    setBusy(false);
+    linkState('login');
+    if (message) toast(message, true);
+  }
+  // «Entrando…» instead of a form that has nothing to ask, and never without
+  // an end.
+  function entering(obtain) {
+    root.dataset.link = 'entering';
+    setBusy(true);
+    var answer = obtain();
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { if (!entered) reject(new Error('unavailable')); }, 20000);
+      answer.then(resolve, function (error) { clearTimeout(timer); reject(error); });
+    });
+  }
   var confirmed = !callback && params.get('confirmed') === 'true' && !link.error && !link.error_code;
   // Whatever brought the link, the address forgets it (a token or a code is
   // good once); a code waits for Auth's answer first (see below).
@@ -500,19 +525,20 @@ const _script = r'''
     // An older confirmation (or e-mail change) link that brings the session
     // itself: checked with Auth, then in, as `supabase_flutter` did.
     forget();
-    setBusy(true);
-    authGet('/auth/v1/user', link.access_token).then(function (user) {
-      if (!user || !user.id) throw new Error('refused');
-      return enter({ access_token: link.access_token, refresh_token: link.refresh_token, token_type: 'bearer', user: user });
+    entering(function () {
+      return authGet('/auth/v1/user', link.access_token).then(function (user) {
+        if (!user || !user.id) throw new Error('refused');
+        return enter({ access_token: link.access_token, refresh_token: link.refresh_token, token_type: 'bearer', user: user });
+      });
     }).catch(function (error) {
-      setBusy(false);
-      toast(error && error.message === 'unavailable' ? W.storeBusy : W.linkExpired, true);
+      notEntered(error && error.message === 'unavailable' ? W.storeBusy : W.linkExpired);
     });
   } else if (linkKind || link.error || link.error_code) {
     // Auth sent the link back refused (it expired, or was used).
     forget();
     if (linkKind === 'invitation') linkState('invitation', 'invalid');
-    else toast(callback ? W.googleFailed : linkKind === 'recovery' ? W.recoveryFailed : W.linkExpired, true);
+    else if (callback) notEntered(W.googleFailed, link.error === 'access_denied' && !link.error_code);
+    else toast(linkKind === 'recovery' ? W.recoveryFailed : W.linkExpired, true);
   } else if (callback || code) {
     // A code is good once: once Auth answers, the address and this storage
     // forget it (gotrue-dart drops the verifier then too); a request that
@@ -521,21 +547,20 @@ const _script = r'''
       // Google said no, or the link was opened in another browser: an
       // account's link confirmed it all the same (the notice below says so).
       forget();
-      if (callback) toast(W.googleFailed, true);
+      notEntered(callback ? W.googleFailed : null);
     } else {
-      setBusy(true);
       var answered = false;
-      auth('/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: verifier }).then(function (r) {
-        answered = true;
-        localStorage.removeItem(VERIFIER);
-        forget();
-        if (!r.ok || !r.body || !r.body.access_token || !r.body.user) throw new Error('refused');
-        return enter(r.body);
+      entering(function () {
+        return auth('/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: verifier }).then(function (r) {
+          answered = true;
+          localStorage.removeItem(VERIFIER);
+          forget();
+          if (!r.ok || !r.body || !r.body.access_token || !r.body.user) throw new Error('refused');
+          return enter(r.body);
+        });
       }).catch(function (error) {
-        setBusy(false);
-        if (!answered || (error && error.message === 'unavailable')) toast(W.storeBusy, true);
-        else if (callback) toast(W.googleFailed, true);
-        else if (!confirmed) toast(W.signInFailed, true);
+        notEntered(!answered || (error && error.message === 'unavailable') ? W.storeBusy
+          : callback ? W.googleFailed : confirmed ? null : W.signInFailed);
       });
     }
   }

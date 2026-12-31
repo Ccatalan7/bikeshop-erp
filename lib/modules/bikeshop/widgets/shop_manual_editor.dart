@@ -9,6 +9,8 @@ import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../../messaging/services/spoken_draft.dart';
+import '../../messaging/widgets/spoken_bar.dart';
 import '../models/shop_manual.dart';
 import '../services/shop_manual_controller.dart';
 import '../services/shop_manual_service.dart';
@@ -94,7 +96,25 @@ class ShopManualEditor extends StatefulWidget {
 class _ShopManualEditorState extends State<ShopManualEditor>
     with HoldsUnsavedWork<ShopManualEditor> {
   late final _title = TextEditingController(text: widget.entry?.title);
-  late final _body = TextEditingController(text: widget.entry?.body);
+
+  /// La respuesta de una pregunta es la misma que en «Hoy», también a medias.
+  late final SpokenDraft? _draft = switch (widget.question) {
+    final question? => SpokenDraft.of(
+        shopManualDraftKey(question.id),
+        place: 'manual',
+        about: ShopManualAsk(
+          id: question.id,
+          title: question.question,
+          body: question.context,
+          isQuestion: true,
+          canSpeak: _canSpeak,
+        ),
+        name: 'Manual del taller',
+      ),
+    null => null,
+  };
+  late final _body =
+      _draft?.text ?? TextEditingController(text: widget.entry?.body);
   late final _why = TextEditingController(text: widget.entry?.why);
   late ShopManualArea? _area = widget.entry?.area ?? widget.area;
   bool _saving = false;
@@ -106,6 +126,8 @@ class _ShopManualEditorState extends State<ShopManualEditor>
   Object? _sent;
 
   bool get _asks => widget.question != null;
+  bool get _canSpeak => widget.controller.whole?.canSpeak ?? false;
+  bool get _speaking => _draft != null && _draft.stage != SpokenStage.quiet;
 
   Object get _written => (
         _area,
@@ -116,13 +138,16 @@ class _ShopManualEditorState extends State<ShopManualEditor>
 
   late final Object _before = _written;
 
-  bool get _dirty => _asks ? _body.text.trim().isNotEmpty : _written != _before;
+  bool get _dirty => _draft == null ? _written != _before : !_draft.isEmpty;
+
+  /// Una respuesta la cuida su borrador: cerrar no la bota.
+  bool get _wouldLose => _draft == null && _dirty;
 
   @override
-  bool get holdsUnsavedWork => _dirty || _saving;
+  bool get holdsUnsavedWork => _saving || _wouldLose;
 
   bool get _complete => _asks
-      ? _body.text.trim().isNotEmpty
+      ? _body.text.trim().length >= 4 && ShopManual.tooLong(_body.text) == null
       : _area != null &&
           _title.text.trim().length >= 4 &&
           _body.text.trim().length >= 4;
@@ -132,7 +157,7 @@ class _ShopManualEditorState extends State<ShopManualEditor>
     super.initState();
     // Se fija antes de que alguien escriba.
     _before;
-    for (final field in [_title, _body, _why]) {
+    for (final field in [_title, _body, _why, if (_draft != null) _draft]) {
       field.addListener(_changed);
     }
   }
@@ -140,7 +165,14 @@ class _ShopManualEditorState extends State<ShopManualEditor>
   @override
   void dispose() {
     _title.dispose();
-    _body.dispose();
+    if (_draft case final draft?) {
+      draft
+        ..removeListener(_changed)
+        ..text.removeListener(_changed)
+        ..leave(shopManualDraftKey(widget.question!.id));
+    } else {
+      _body.dispose();
+    }
     _why.dispose();
     super.dispose();
   }
@@ -157,7 +189,10 @@ class _ShopManualEditorState extends State<ShopManualEditor>
     });
     final error = await action();
     if (!mounted) return;
-    if (error == null) return widget.onClose(result);
+    if (error == null) {
+      _draft?.text.clear();
+      return widget.onClose(result);
+    }
     setState(() {
       _saving = false;
       _error = ShopManualService.isGone(error)
@@ -199,7 +234,7 @@ class _ShopManualEditorState extends State<ShopManualEditor>
       );
 
   Future<void> _leave() async {
-    if (!_dirty) return widget.onClose(null);
+    if (!_wouldLose) return widget.onClose(null);
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -233,7 +268,7 @@ class _ShopManualEditorState extends State<ShopManualEditor>
       color: scheme.onSurfaceVariant,
     );
     return PopScope(
-      canPop: !_dirty && !_saving,
+      canPop: !_wouldLose && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_saving) unawaited(_leave());
       },
@@ -302,7 +337,12 @@ class _ShopManualEditorState extends State<ShopManualEditor>
                       Text(context, style: small.copyWith(fontSize: 14)),
                     ],
                     const SizedBox(height: 14),
-                    _field(_body, 'Respuesta', lines: 6, limit: 1600),
+                    _field(_body, 'Respuesta',
+                        lines: 6, limit: ShopManual.longest),
+                    if (_canSpeak || _speaking) ...[
+                      const SizedBox(height: 10),
+                      ..._voice(),
+                    ],
                   ] else ...[
                     const SizedBox(height: 16),
                     _field(_title, 'Título', limit: 160),
@@ -332,7 +372,8 @@ class _ShopManualEditorState extends State<ShopManualEditor>
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _field(_body, 'Cómo se hace', lines: 6, limit: 1600),
+                    _field(_body, 'Cómo se hace',
+                        lines: 6, limit: ShopManual.longest),
                     const SizedBox(height: 14),
                     _field(_why, 'Por qué (opcional)', lines: 2, limit: 800),
                   ],
@@ -386,8 +427,9 @@ class _ShopManualEditorState extends State<ShopManualEditor>
                     key: const ValueKey('shop-manual-save'),
                     label: 'Guardar',
                     busy: _saving,
-                    onPressed:
-                        _dirty && _complete ? () => unawaited(_save()) : null,
+                    onPressed: _dirty && _complete && !_speaking
+                        ? () => unawaited(_save())
+                        : null,
                   ),
               ],
             ),
@@ -395,6 +437,59 @@ class _ShopManualEditorState extends State<ShopManualEditor>
         ],
       ),
     );
+  }
+
+  /// Contestar hablando: lo dicho queda en el campo, para revisarlo.
+  List<Widget> _voice() {
+    final draft = _draft!;
+    final problem = draft.problem ?? ShopManual.tooLong(_body.text);
+    return [
+      if (_speaking) ...[
+        SpokenBar(draft: draft, minHeight: 52),
+        const SizedBox(height: 10),
+      ] else if (problem != null) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            problem,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        VbButton(
+          key: const ValueKey('shop-manual-voice'),
+          label: switch (draft.stage) {
+            SpokenStage.quiet =>
+              _body.text.trim().isEmpty ? 'Hablar' : 'Seguir hablando',
+            SpokenStage.failed => 'Reintentar',
+            _ => 'Listo',
+          },
+          icon: _speaking ? null : Icons.mic_none_rounded,
+          variant: VbButtonVariant.secondary,
+          busy: draft.isStarting || draft.stage == SpokenStage.writing,
+          onPressed: _saving
+              ? null
+              : () => unawaited(switch (draft.stage) {
+                    SpokenStage.quiet => draft.speak(),
+                    SpokenStage.failed => draft.retry(),
+                    _ => draft.done(),
+                  }),
+        ),
+        if (_speaking)
+          VbButton(
+            key: const ValueKey('shop-manual-voice-discard'),
+            label: 'Descartar',
+            variant: VbButtonVariant.text,
+            onPressed: draft.discard,
+          ),
+      ]),
+    ];
   }
 
   Widget _label(String text) => Padding(

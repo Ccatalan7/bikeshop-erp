@@ -20504,6 +20504,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             _changeJobStatusFromForm(status, null, presenter: presenter),
         onPlanAction: (option) => unawaited(_runFormPhaseStep(
             job, JobPhaseAction(option), null, anchorContext)),
+        onUndoMove: (change) => unawaited(_undoJobStatusChangeFromForm(change)),
         onStatusSelected: _changeJobStatusFromForm,
         approval: _jobApproval,
         onRegisterApproval: job.isQuotationWorkflow
@@ -20657,11 +20658,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _selectedCustomStatus = previous ?? _selectedCustomStatus;
       });
       if (previous != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Estado: ${previous.name}'),
-            duration: const Duration(seconds: 2),
-          ),
+        showJobStatusUndone(
+          ScaffoldMessenger.of(context),
+          statusName: previous.name,
         );
       }
       unawaited(_reloadAfterChatReview());

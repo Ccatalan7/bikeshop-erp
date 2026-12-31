@@ -6,6 +6,7 @@ import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controlle
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/chat_review_controller.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/shop_manual_service.dart';
 import 'package:vinabike_erp/modules/messaging/models/conversation.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
@@ -26,12 +27,15 @@ import 'fake_chat_review_service.dart';
 /// «Hoy» en la barra derecha real, en el computador y en el teléfono, con su
 /// encabezado y su «atrás». Abrir un chat o una página se anota y no se monta.
 class AgentTodayBar {
-  AgentTodayBar(this.service, {this.providers = const []});
+  AgentTodayBar(this.service, {this.providers = const [], this.manual});
 
   final FakeAgentTodayService service;
 
   /// Lo que además necesita la ficha que se prueba.
   final List<InheritedProvider<Object?>> providers;
+
+  /// Donde queda lo que se contesta del manual.
+  final ShopManualService? manual;
 
   late AgentTodayController today;
   late RecordingToolbar toolbar;
@@ -68,7 +72,7 @@ class AgentTodayBar {
     workspaces = RecordingWorkspaces();
     toolbar = RecordingToolbar();
     chats = RecordingChats();
-    today = AgentTodayController(service: service);
+    today = AgentTodayController(service: service, manual: manual);
     for (final dispose in [
       today.dispose,
       chats.dispose,

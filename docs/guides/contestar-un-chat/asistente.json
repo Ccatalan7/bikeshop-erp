@@ -10,7 +10,7 @@
     "4. Si pregunta por su bici, su trabajo está arriba del chat. Se dice el día, no la hora. El aviso de que está lista sale solo al marcarla «Terminado».",
     "5. Los datos para transferir: «+», «Mensajes para el cliente» (si tiene un trabajo, «Solicitud al cliente»), «Mensajes automáticos» y «Datos de transferencia». Se confirma cuando la plata está en la cuenta, no con el comprobante.",
     "6. Pasadas 24 horas desde lo último que escribió: se escribe igual, se envía y se elige un saludo, «Primer contacto». El texto queda arriba del chat; cuando contesta, «Usar». El presupuesto, los avisos y un PDF salen siempre.",
-    "7. Con el taller cerrado contesta Claude. Si dejó una respuesta escrita, está al tocar «Responder» en «Hoy»: se lee, se cambia y se envía."
+    "7. Si nadie contesta, lo hace Claude, con su nombre y sólo lo simple: con el taller cerrado, al rato; abierto, a los 15 minutos en Instagram y a los 45 en WhatsApp. Si dejó una respuesta escrita, está al tocar «Responder» en «Hoy»: se lee, se cambia y se envía."
   ],
   "donde": "Con las pantallas de verdad, paso a paso: el ícono «Guía de chats», arriba de Mensajería.",
   "palabras": [

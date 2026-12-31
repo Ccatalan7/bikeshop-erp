@@ -55,22 +55,13 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function htmlResponse(title: string, message: string, success: boolean) {
-  return new Response(
-    `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>${title}</title><style>
-body{font-family:system-ui,-apple-system,sans-serif;background:#f5f7fa;color:#1d2733;display:grid;place-items:center;min-height:100vh;margin:0}
-main{max-width:520px;background:white;border:1px solid #dce3ea;border-radius:16px;padding:32px;box-shadow:0 12px 36px #13213a18}
-h1{font-size:22px;margin:0 0 12px;color:${
-      success ? "#177245" : "#a33434"
-    }}p{line-height:1.5;margin:0}
-</style></head><body><main><h1>${title}</h1><p>${message}</p></main></body></html>`,
-    {
-      status: success ? 200 : 400,
-      headers: { "Content-Type": "text/html; charset=utf-8" },
-    },
-  );
+// Supabase serves a function's page as plain text: with markup, the person who
+// had just connected read the tags (2026-12-31). gmail-oauth answers the same.
+function pageResponse(title: string, message: string, success: boolean) {
+  return new Response(`${title}.\n${message}`, {
+    status: success ? 200 : 400,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
 
 function stringValue(value: unknown, maxLength = Number.MAX_SAFE_INTEGER) {
@@ -461,32 +452,32 @@ serve(async (request) => {
     return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
   }
   const state = stringValue(url.searchParams.get("state"), 200);
-  if (!state) return htmlResponse("Conexión rechazada", "El estado OAuth no es válido.", false);
+  if (!state) return pageResponse("No se pudo conectar", "El enlace no es del ERP. Conectar de nuevo desde ahí.", false);
   const stateHash = await sha256Hex(state);
   const { data: stateData, error: stateError } = await adminClient.rpc(
     "consume_meta_oauth_state",
     { p_state_hash: stateHash },
   );
   if (stateError || !stateData) {
-    return htmlResponse(
-      "Conexión expirada",
-      "Este enlace ya fue usado o expiró. Inicia la conexión nuevamente desde el ERP.",
+    return pageResponse(
+      "El enlace venció",
+      "Conectar de nuevo desde el ERP.",
       false,
     );
   }
   const oauthState = stateData as JsonRecord;
   if (oauthState.redirect_uri !== META_OAUTH_REDIRECT_URI) {
-    return htmlResponse("Conexión rechazada", "La redirección OAuth no coincide.", false);
+    return pageResponse("No se pudo conectar", "El enlace no es del ERP. Conectar de nuevo desde ahí.", false);
   }
   if (url.searchParams.has("error")) {
-    return htmlResponse(
-      "Conexión cancelada",
-      "Meta no autorizó la conexión. Puedes volver al ERP e intentarlo nuevamente.",
+    return pageResponse(
+      "No se dio el permiso",
+      "Se puede conectar de nuevo desde el ERP.",
       false,
     );
   }
   const code = stringValue(url.searchParams.get("code"), 4_000);
-  if (!code) return htmlResponse("Conexión rechazada", "Meta no entregó un código.", false);
+  if (!code) return pageResponse("No se pudo conectar", "Meta no terminó de dar el permiso. Conectar de nuevo desde el ERP.", false);
 
   try {
     const tokenUrl = buildMetaSystemUserTokenExchangeUrl({
@@ -517,9 +508,9 @@ serve(async (request) => {
     );
 
     if (channelsStored === 0) {
-      return htmlResponse(
+      return pageResponse(
         "Sin cuentas disponibles",
-        "Meta autorizó el acceso, pero no devolvió Pages administrables vinculadas a esta cuenta.",
+        "Meta dio el permiso, pero esta cuenta no administra ninguna página.",
         false,
       );
     }
@@ -531,17 +522,17 @@ serve(async (request) => {
       p_expires_at: systemUserTokenExpiresAt,
     });
     if (businessError) console.error("[META-OAUTH] Business credential was not stored");
-    return htmlResponse(
-      "Meta conectado",
-      `Se guardaron y suscribieron ${channelsStored} canales. Ya puedes volver al ERP.`,
+    return pageResponse(
+      "Instagram y Messenger quedaron conectados con el ERP",
+      "Esta ventana se puede cerrar.",
       true,
     );
   } catch (error) {
     const phase = error instanceof Error ? error.message : "oauth_callback_failed";
     console.error("[META-OAUTH] Callback failed", phase);
-    return htmlResponse(
-      "No se pudo conectar Meta",
-      "La autorización no se completó. No se expuso ninguna credencial; vuelve al ERP e inténtalo nuevamente.",
+    return pageResponse(
+      "No se pudo conectar",
+      "Meta no terminó de dar el permiso. Conectar de nuevo desde el ERP.",
       false,
     );
   }

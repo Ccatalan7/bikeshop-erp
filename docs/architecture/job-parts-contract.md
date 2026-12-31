@@ -26,6 +26,10 @@ Nada de esto se anota. `job_parts_settle_internal(tenant)` pone al día la lista
    cliente o ya en el taller) y no hay. Lo que hay se reparte **por orden del sí**: una
    unidad es de quien dijo que sí primero. Si no alcanza para otro, se pide ese día y no
    cuando llega la caja.
+   Un trabajo **facturado antes de terminar** (un abono) se mira igual: su factura ya
+   sacó los repuestos del stock, así que se le devuelven a la cuenta para no restarlos
+   dos veces (`20261231560000`). Hasta el 2026-12-31 quedaba fuera y la falta se borraba
+   sola, justo cuando el cliente ya había pagado.
 2. **Otra marca sirve** en lo que no se elige por marca (`job_part_key_internal`):
    cámara, cadena, missinglink, pastillas, piñón y motor de la misma medida, con las
    necesidades de «Lo que no puede faltar». Un cassette, un neumático o un sillín los
@@ -56,6 +60,13 @@ prueba van al final de la fila y no salen en «Hoy».
 
 `supplier_days_internal` lo saca de los últimos ocho pedidos de un año que llegaron. Un
 proveedor sin historia va con siete días.
+
+## A quién se le pide
+
+Al último que la vendió y todavía trae esa marca (`buy`). Si a quien se le compraba la dejó y no hay
+otro (`left`, 2026-12-31), el trabajo lo dice, «Ya no trae …», ofrece «Buscar quién lo tiene» y no
+entra al pedido de nadie. Qué dejó cada proveedor lo dice `supplier_left_brands_internal`
+(`hoy-stock-y-precios.md`, «A cuánto sale hoy»).
 
 ## Lo que decide una persona
 

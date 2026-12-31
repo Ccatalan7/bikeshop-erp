@@ -138,6 +138,7 @@ select is(
     'capture_mechanic_job_status_transition',     -- lo escribe
     'chat_reply_jobs_internal',                   -- en qué estado estaba en un momento pasado: ahí deshacer es otra fila
     'chat_review_job_card_internal',              -- muestra la historia tal cual
+    'job_move_undo_offers_internal_v1',           -- mira sólo la fila de su recibo
     'mechanic_job_unfollow_step_internal',        -- mira sólo la última fila
     'normalize_mechanic_job_lifecycle_timestamps',-- lee la fila que se deshace
     'workshop_operation_metrics_internal_v1'      -- sólo la fecha del primer registro

@@ -597,7 +597,19 @@ class _Group extends StatelessWidget {
               onMore: busy ? null : (decision) => onMore(part, decision),
             ),
           if (missing) ...[
-            if (buy != null) _Buy(parts: parts, buy: buy),
+            if (buy != null)
+              _Seller(
+                name: buy.supplier,
+                detail: jobPartBuyDays(buy),
+                cost: parts.fold(0.0,
+                    (sum, part) => sum + (part.buy?.cost ?? 0) * part.quantity),
+              )
+            else if (first.left case final left?)
+              _Seller(
+                name: left.supplier,
+                detail: stockGone(left.brand, starts: true),
+                urgent: true,
+              ),
           ] else ...[
             const SizedBox(height: 10),
             JobPartsTrail(
@@ -827,19 +839,24 @@ class _PartRow extends StatelessWidget {
   }
 }
 
-/// A quién se compró la última vez, cuánto demora y a cuánto.
-class _Buy extends StatelessWidget {
-  const _Buy({required this.parts, required this.buy});
+/// A quién se compró la última vez, cuánto demora y a cuánto; o que ya no la
+/// trae.
+class _Seller extends StatelessWidget {
+  const _Seller({
+    required this.name,
+    this.detail,
+    this.urgent = false,
+    this.cost = 0,
+  });
 
-  final List<JobPart> parts;
-  final JobPartBuy buy;
+  final String name;
+  final String? detail;
+  final bool urgent;
+  final double cost;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final cost = parts.fold(
-        0.0, (sum, part) => sum + (part.buy?.cost ?? 0) * part.quantity);
-    final days = jobPartBuyDays(buy);
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -855,7 +872,7 @@ class _Buy extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  buy.supplier,
+                  name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -864,13 +881,16 @@ class _Buy extends StatelessWidget {
                     color: scheme.onSurface,
                   ),
                 ),
-                if (days != null)
+                if (detail case final detail?)
                   Text(
-                    days,
+                    detail,
                     style: TextStyle(
                       fontSize: 12.8,
                       height: 1.35,
-                      color: scheme.onSurfaceVariant,
+                      fontWeight: urgent ? FontWeight.w600 : null,
+                      color: urgent
+                          ? stockUrgentInk(context)
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
               ],

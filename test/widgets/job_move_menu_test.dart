@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_phase_facts.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart'
+    show JobStatusChange;
 import 'package:vinabike_erp/modules/bikeshop/services/job_next_step_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_status_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_move_questions.dart';
@@ -37,7 +41,11 @@ class _Statuses extends Fake with ChangeNotifier implements JobStatusService {
 }
 
 Future<List<String>> _open(WidgetTester tester, JobNextPlan plan,
-    {bool phone = false, bool prompt = false, bool withoutRead = false}) async {
+    {bool phone = false,
+    bool prompt = false,
+    bool withoutRead = false,
+    ValueChanged<JobStatusChange>? onUndoMove,
+    String? jobBikeId}) async {
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = phone ? const Size(360, 720) : const Size(1280, 900);
@@ -76,6 +84,8 @@ Future<List<String>> _open(WidgetTester tester, JobNextPlan plan,
           picked.add(o.step.code);
           return true;
         },
+        onUndoMove: onUndoMove,
+        jobBikeId: jobBikeId,
       );
   await tester.pumpWidget(MaterialApp(
       theme: AppTheme.resolve(
@@ -100,7 +110,130 @@ const _finish = JobStepOption(
     targetStatusId: 'FINALIZADO',
     targetCode: 'FINALIZADO');
 
+const _undoRow = ValueKey('job-move-undo');
+
+/// Recién entregado, y la base todavía acepta deshacerlo.
+JobNextPlan _delivered(
+        {String statusId = 'ENTREGADO',
+        Map<String, String> bikes = const {},
+        Duration left = const Duration(minutes: 9),
+        List<JobUndoReturn> returns = const []}) =>
+    JobNextPlan(
+        jobId: 'j',
+        statusId: statusId,
+        statusCode: statusId,
+        steps: const [JobStepOption(step: JobStepCode.collect)],
+        hasMovePlan: true,
+        total: 13200,
+        balance: 13200,
+        missing: const [JobMissing('balance', amount: 13200)],
+        undo: JobMoveUndo(
+            transitionId: 'fila-9',
+            statusId: 'EN_CURSO',
+            until: DateTime.now().add(left),
+            bikes: bikes,
+            returns: returns));
+
 void main() {
+  for (final phone in [false, true]) {
+    testWidgets(
+        'Deshacer va primero, con lo que vuelve, y pide lo mismo que la franja · ${phone ? 'teléfono' : 'escritorio'}',
+        (tester) async {
+      final undone = <JobStatusChange>[];
+      final picked = await _open(
+          tester,
+          _delivered(returns: const [
+            JobUndoReturn.invoiceToDraft,
+            JobUndoReturn.approval
+          ]),
+          phone: phone,
+          onUndoMove: undone.add);
+      final row = find.byKey(_undoRow);
+      Finder inRow(String text) =>
+          find.descendant(of: row, matching: find.text(text));
+      expect(inRow('Deshacer'), findsOneWidget);
+      expect(inRow('En curso'), findsOneWidget);
+      expect(inRow('Factura a borrador · Quita aprobación'), findsOneWidget);
+      expect(tester.getTopLeft(row).dy,
+          lessThan(tester.getTopLeft(find.text(r'$13.200 por cobrar')).dy));
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(phone ? 48 : 38));
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(JobStatusManager), findsNothing);
+      expect(picked, isEmpty);
+      final change = undone.single;
+      expect(change.canUndo, isTrue);
+      expect(change.transitionId, 'fila-9');
+      expect(change.fromStatusId, 'EN_CURSO');
+      expect(change.usedAnswers, isTrue);
+    });
+  }
+
+  test('Toda pantalla que abre el menú ofrece Deshacer', () {
+    final openers = <String, bool>{};
+    for (final file in Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      if (file.path.endsWith('job_status_manager.dart')) continue;
+      final source = file.readAsStringSync();
+      for (var at = source.indexOf('JobStatusManager(');
+          at >= 0;
+          at = source.indexOf('JobStatusManager(', at + 1)) {
+        // Hasta que cierra el paréntesis de esa llamada.
+        var depth = 0;
+        var end = source.indexOf('(', at);
+        do {
+          if (source[end] == '(') depth++;
+          if (source[end] == ')') depth--;
+          end++;
+        } while (depth > 0);
+        openers['${file.path}:$at'] =
+            source.substring(at, end).contains('onUndoMove:');
+      }
+    }
+    expect(openers, hasLength(greaterThanOrEqualTo(5)));
+    expect([
+      for (final entry in openers.entries)
+        if (!entry.value) entry.key
+    ], isEmpty);
+  });
+
+  testWidgets('Deshacer no se ofrece vencido ni donde nadie lo hace',
+      (tester) async {
+    await _open(tester, _delivered(left: const Duration(seconds: -1)),
+        onUndoMove: (_) {});
+    expect(find.byType(JobStatusManager), findsOneWidget);
+    expect(find.byKey(_undoRow), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, _delivered());
+    expect(find.byType(JobStatusManager), findsOneWidget);
+    expect(find.byKey(_undoRow), findsNothing);
+  });
+
+  testWidgets('Si se movió una sola bici, dice a qué estado vuelve ella',
+      (tester) async {
+    // El trabajo sigue en curso y la bici adelantada vuelve a Pendiente.
+    final plan =
+        _delivered(statusId: 'EN_CURSO', bikes: const {'b1': 'PENDIENTE'});
+    final undone = <JobStatusChange>[];
+    await _open(tester, plan, onUndoMove: undone.add);
+    expect(
+        find.descendant(
+            of: find.byKey(_undoRow), matching: find.text('Pendiente')),
+        findsOneWidget);
+    await tester.tap(find.byKey(_undoRow));
+    await tester.pumpAndSettle();
+    expect(undone.single.fromStatusId, 'EN_CURSO');
+    expect(undone.single.canUndo, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, plan, onUndoMove: undone.add, jobBikeId: 'b1');
+    expect(find.byKey(_undoRow), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, plan, onUndoMove: undone.add, jobBikeId: 'b2');
+    expect(find.byKey(_undoRow), findsNothing);
+  });
+
   testWidgets('Sin lectura el menú no antepone una pregunta al cambio directo',
       (tester) async {
     final picked = await _open(

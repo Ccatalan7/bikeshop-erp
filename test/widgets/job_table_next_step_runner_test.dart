@@ -15,6 +15,7 @@ import 'package:vinabike_erp/modules/bikeshop/models/job_stage.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_next_step_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_status_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_next_step_runner.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_status_step_cell.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -202,7 +203,9 @@ void main() {
   }
 
   Future<bool> run(Map<String, dynamic> data,
-      {bool table = true, JobStepOption? option}) {
+      {bool table = true,
+      JobStepOption? option,
+      Future<List<QuickReviewTask>> Function(String)? reviews}) {
     final plan = JobNextPlan.fromMap(data)!;
     return runJobNextStep(
       host,
@@ -212,12 +215,22 @@ void main() {
       plan: plan,
       option: option ?? plan.primary!,
       fromTableNext: table,
+      pendingReviews: reviews ?? (_) async => const [],
       navigate: (route) async {
         routes.add(route);
         return null;
       },
     );
   }
+
+  QuickReviewTask review(String jobBikeId) => QuickReviewTask(
+        jobId: 'job-1',
+        jobBikeId: jobBikeId,
+        bikeName: 'Bianchi',
+        missing: 4,
+        total: 4,
+        arrivedAt: DateTime.utc(2026),
+      );
 
   Future<void> choose(WidgetTester tester, String label) async {
     final item = find.text(label);
@@ -227,6 +240,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
+
+  testWidgets('Diagnosticar desde la tabla mueve y abre la revisión que falta',
+      (tester) async {
+    await mount(tester);
+    final result = run(
+      jobPhasePlanJson(
+          code: 'PENDIENTE', stage: 'recepcion', steps: ['diagnose']),
+      reviews: (_) async => [review('bici 1'), review('bici 2')],
+    );
+    await tester.pumpAndSettle();
+    expect(await result, isTrue);
+    expect(workshop.commands.single.step, 'diagnose');
+    expect(routes, ['/taller/pegas/revision/bici%201']);
+  });
+
+  testWidgets('Armar el presupuesto desde la tabla abre la revisión pendiente',
+      (tester) async {
+    await mount(tester);
+    final plan = jobPhasePlanJson(
+        code: 'DIAGNOSTICO', stage: 'recepcion', steps: ['prepare_quote']);
+    expect(await run(plan, reviews: (_) async => [review('jb')]), isTrue);
+    expect(routes, ['/taller/pegas/revision/jb']);
+    expect(workshop.commands, isEmpty);
+
+    routes.clear();
+    expect(await run(plan), isFalse);
+    expect(routes, ['/taller/pegas/job-1?tab=products'],
+        reason: 'sin nada que mirar, las líneas de siempre');
+
+    routes.clear();
+    expect(await run(plan, reviews: (_) async => throw StateError('sin red')),
+        isFalse);
+    expect(routes, ['/taller/pegas/job-1?tab=products']);
+  });
+
+  testWidgets('Fuera de «Sigue», cargar líneas abre las líneas',
+      (tester) async {
+    await mount(tester);
+    var asked = 0;
+    await run(
+      jobPhasePlanJson(
+          code: 'DIAGNOSTICO', stage: 'recepcion', steps: ['prepare_quote']),
+      table: false,
+      reviews: (_) async {
+        asked++;
+        return [review('jb')];
+      },
+    );
+    expect(asked, 0);
+    expect(routes, ['/taller/pegas/job-1?tab=products']);
+  });
 
   testWidgets('El cobro directo se detiene si cambió el monto', (tester) async {
     await mount(tester);

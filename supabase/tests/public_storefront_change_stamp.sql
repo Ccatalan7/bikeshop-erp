@@ -68,7 +68,7 @@ select ok(
     'private.public_storefront_watched_tables_v1()', 'EXECUTE'),
   'la lista de tablas no queda al alcance de la API');
 select is(
-  (select p.prosecdef and p.proconfig = array['search_path=""']
+  (select p.prosecdef and p.proconfig = array['search_path=""', 'plan_cache_mode=force_generic_plan']
      from pg_proc p
     where p.oid =
       'public.get_public_storefront_change_stamp_v1(uuid)'::regprocedure),

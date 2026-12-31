@@ -1,0 +1,3 @@
+select 1/(case when (select prosrc from pg_proc where oid = 'public.job_parts_lines_internal(uuid)'::regprocedure) like '%movement.source_document_id = going.billed%' then 1 else 0 end) as cuenta_lo_que_saco_la_factura;
+select 1/(case when has_function_privilege('authenticated', 'public.job_parts_lines_internal(uuid)', 'execute') or has_function_privilege('anon', 'public.job_parts_lines_internal(uuid)', 'execute') then 0 else 1 end) as cerrada_por_fuera;
+select 1/(case when has_function_privilege('service_role', 'public.job_parts_lines_internal(uuid)', 'execute') then 1 else 0 end) as abierta_por_dentro;

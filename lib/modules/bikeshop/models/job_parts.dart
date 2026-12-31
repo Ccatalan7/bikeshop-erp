@@ -144,6 +144,18 @@ class JobPartBuy {
   }
 }
 
+/// Se le compraba a [supplier], que dejó de traer esa marca.
+typedef JobPartLeft = ({String supplier, String brand});
+
+JobPartLeft? _left(Object? raw) {
+  if (raw is! Map) return null;
+  final supplier = _text(raw['supplier']);
+  final brand = _text(raw['brand']);
+  return supplier == null || brand == null
+      ? null
+      : (supplier: supplier, brand: brand);
+}
+
 /// Un repuesto que espera un trabajo.
 @immutable
 class JobPart {
@@ -161,6 +173,7 @@ class JobPart {
     this.instead,
     this.order,
     this.buy,
+    this.left,
     this.hereAt,
     this.said = false,
     this.byHand = false,
@@ -188,6 +201,9 @@ class JobPart {
   final String? instead;
   final JobPartOrder? order;
   final JobPartBuy? buy;
+
+  /// Por qué no hay a quién pedírselo.
+  final JobPartLeft? left;
   final DateTime? hereAt;
 
   /// Que ya está aquí lo dijo una persona, no el stock.
@@ -225,6 +241,7 @@ class JobPart {
       instead: _text(raw['instead']),
       order: JobPartOrder.fromMap(raw['order']),
       buy: JobPartBuy.fromMap(raw['buy']),
+      left: _left(raw['left']),
       hereAt: _instant(raw['here_at']),
       said: raw['said'] == true,
       byHand: raw['by_hand'] == true,

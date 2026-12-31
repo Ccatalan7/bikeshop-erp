@@ -6,6 +6,7 @@
 --   * Otra marca de la misma medida también sirve, y se dice.
 --   * Lo que decide una persona no se discute ni se vuelve a anotar.
 --   * Con el interruptor en `on`, el trabajo pasa a REPUESTOS y vuelve a donde estaba.
+--   * Un trabajo facturado antes de terminar sigue esperando lo que le falta.
 begin;
 select no_plan();
 select set_config('request.jwt.claims', '{}', true);
@@ -321,6 +322,55 @@ select is(public.agent_today_line_internal('part_which', '{"job": {"number": "PG
 select is(public.agent_today_line_internal('order_coming', '{"order": {"supplier": "Comercial Dos", "late_days": 2, "waiting": [{"who": "Marina", "number": "PG-9"}, {"number": "PG-10"}]}}', now(), 'America/Santiago'),
   'Viene en camino lo de Comercial Dos · espera Marina, PG-10 · atrasado 2 días', 'y quién espera cada pedido');
 select is(has_function_privilege('anon', 'public.assistant_query_workshop_jobs_v4(text, text, text, text, integer)', 'execute'), false, 'sin cuenta no se pregunta');
+
+-- 13. Facturado antes de terminar (20261231560000) --------------------------------------------------
+-- Ivo lleva dos neumáticos y hay uno. Dejó un abono, y la factura ya sacó los dos del stock.
+-- Lía quiere el mismo y llegó después.
+
+set local session_replication_role = replica;
+insert into public.products (id, tenant_id, name, website_name, sku, price, cost, tax_rate, product_type, purchase_treatment, is_service, track_stock,
+  is_set, is_active, inventory_qty, stock_quantity) values
+  (pg_temp.p('17'), pg_temp.t(), 'NEUMATICO 29', 'Neumático 29', 'ES-17', 22000, 9000, 19, 'product', 'inventory', false, true, false, true, 1, 1);
+insert into public.customers (id, tenant_id, name, is_active) values
+  (pg_temp.o('b1'), pg_temp.t(), 'Ivo Ejemplo', true), (pg_temp.o('b2'), pg_temp.t(), 'Lía Ejemplo', true);
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, job_type, workflow_kind, intake_kind, status, status_id, priority, total_cost, created_at)
+select pg_temp.j(v.n), pg_temp.t(), 'PG-E-' || v.n, pg_temp.o(v.c), 'service', 'service', 'bike', 'EN_CURSO', pg_temp.estado('EN_CURSO'), 'NORMAL', 44000, now() - make_interval(days => v.d)
+  from (values ('10', 'b1', 3), ('11', 'b2', 1)) v(n, c, d);
+insert into public.mechanic_job_items (tenant_id, job_id, product_id, product_name, item_type, quantity, unit_price, total_price, location_key)
+select pg_temp.t(), pg_temp.j(v.n), pg_temp.p('17'), 'Neumático', 'product', 1, 22000, 22000, v.l
+  from (values ('10', 'front'), ('10', 'rear')) v(n, l);
+set local session_replication_role = origin;
+select is(pg_temp.pasos('10'), 'missing Neumático 29', 'lleva dos y hay uno');
+select is((select quantity::integer from public.supply_needs where id = pg_temp.falta('10')), 1, 'falta uno');
+
+set local session_replication_role = replica;
+insert into public.sales_invoices (id, tenant_id, invoice_number, customer_id, status, total, paid_amount, balance) values
+  (pg_temp.o('e1'), pg_temp.t(), 'FV-E-1', pg_temp.o('b1'), 'confirmed', 44000, 20000, 24000);
+update public.mechanic_jobs set invoice_id = pg_temp.o('e1') where id = pg_temp.j('10');
+insert into public.stock_movements (tenant_id, product_id, quantity, type, movement_type, date, created_at, reference, source_document_type, source_document_id) values
+  (pg_temp.t(), pg_temp.p('17'), -2, 'OUT', 'sale', now(), clock_timestamp(), 'sales_invoice:' || pg_temp.o('e1'), 'sales_invoice', pg_temp.o('e1'));
+update public.products set stock_quantity = -1, inventory_qty = -1 where id = pg_temp.p('17');
+insert into public.mechanic_job_items (tenant_id, job_id, product_id, product_name, item_type, quantity, unit_price, total_price, location_key) values
+  (pg_temp.t(), pg_temp.j('11'), pg_temp.p('17'), 'Neumático', 'product', 1, 22000, 22000, 'rear');
+set local session_replication_role = origin;
+select is(pg_temp.pasos('10'), 'missing Neumático 29', 'con la factura hecha le sigue faltando');
+select is((select count(*)::integer from public.supply_needs where mechanic_job_id = pg_temp.j('10')), 1, 'es la misma falta: no se borró sola ni se anotó otra');
+select is((select string_agg(line.wanted::integer || ' ' || line.short::integer, ' | ' order by line.since) from public.job_parts_lines_internal(pg_temp.t()) line where line.product_id = pg_temp.p('17')),
+  '1 1 | 1 1', 'de lo suyo queda por conseguir uno, porque el otro ya salió de la bodega; y ese no es de Lía');
+
+set local session_replication_role = replica;
+update public.products set stock_quantity = 0, inventory_qty = 0 where id = pg_temp.p('17');
+set local session_replication_role = origin;
+select is(pg_temp.pasos('10') || ' / ' || pg_temp.pasos('11'), 'here Neumático 29 / missing Neumático 29', 'entra uno y es de Ivo, que estaba antes');
+
+set local session_replication_role = replica;
+insert into public.stock_movements (tenant_id, product_id, quantity, type, movement_type, date, created_at, reference, source_document_type, source_document_id) values
+  (pg_temp.t(), pg_temp.p('17'), 2, 'IN', 'sales_invoice_reversal', now(), clock_timestamp(), 'sales_invoice:' || pg_temp.o('e1'), 'sales_invoice', pg_temp.o('e1'));
+update public.products set stock_quantity = 2, inventory_qty = 2 where id = pg_temp.p('17');
+update public.sales_invoices set status = 'cancelled' where id = pg_temp.o('e1');
+set local session_replication_role = origin;
+select is((select string_agg(line.wanted::integer || ' ' || line.short::integer, ' | ' order by line.since) from public.job_parts_lines_internal(pg_temp.t()) line where line.product_id = pg_temp.p('17')),
+  '2 0 | 1 1', 'anulada la factura, lo suyo vuelve a estar en la bodega y se cuenta una sola vez');
 
 insert into public.company_settings (tenant_id, key, value) values (pg_temp.t(), 'job_parts_wait_mode', 'off') on conflict (tenant_id, key) do update set value = excluded.value;
 select is(public.job_parts_v1(), '{"mode": "off", "jobs": []}'::jsonb, 'apagado no mira ni muestra');

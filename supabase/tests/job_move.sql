@@ -4,7 +4,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(156);
+select plan(175);
 
 create function pg_temp.id(n int) returns uuid language sql immutable strict as $$
   select ('ba200100-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
@@ -30,14 +30,48 @@ $$;
 create function pg_temp.faltas(n int) returns jsonb language sql stable as $$
   select jsonb_path_query_array(pg_temp.plan_de(n), '$.missing[*].code')
 $$;
+create function pg_temp.oferta(n int) returns jsonb language sql stable as $$
+  select pg_temp.plan_de(n) -> 'undo'
+$$;
+-- El menú ofrece deshacer justo lo que el comando acepta (20261231570000). Lo
+-- comprueba cada movimiento de esta prueba. Una secuencia, porque un rechazo
+-- deshace lo que se anote en una tabla.
+create temp sequence desacuerdos;
+grant usage, select on sequence desacuerdos to public;
 create function pg_temp.mover(
   n int, destino text, llave text, visto text, respuestas jsonb default '{}',
   paso text default null, total numeric default null, deshace uuid default null
-) returns jsonb language sql as $$
-  select public.transition_mechanic_job_status_v3(
-    p_job_id => pg_temp.id(n), p_status_id => pg_temp.estado(destino), p_operation_key => llave,
-    p_reason_code => respuestas->>'reason', p_undoes_transition_id => deshace, p_step => paso,
-    p_seen_status_id => pg_temp.estado(visto), p_seen_total => total, p_answers => respuestas)
+) returns jsonb language plpgsql as $$
+declare
+  ofrecido text := case when deshace is not null then pg_temp.oferta(n) ->> 'transition_id' end;
+  r jsonb;
+begin
+  begin
+    r := public.transition_mechanic_job_status_v3(
+      p_job_id => pg_temp.id(n), p_status_id => pg_temp.estado(destino), p_operation_key => llave,
+      p_reason_code => respuestas->>'reason', p_undoes_transition_id => deshace, p_step => paso,
+      p_seen_status_id => pg_temp.estado(visto), p_seen_total => total, p_answers => respuestas);
+  exception when others then
+    if sqlerrm = 'job_status_undo_expired' and ofrecido = deshace::text then
+      perform nextval('desacuerdos');
+      raise warning 'Se ofrecía y no se aceptó: % %', n, llave;
+    end if;
+    raise;
+  end;
+  if (r ->> 'replay')::boolean then return r; end if;
+  if deshace is not null and ofrecido is distinct from deshace::text then
+    perform nextval('desacuerdos');
+    raise warning 'Se aceptó y no se ofrecía: % %', n, llave;
+  end if;
+  -- Deshacer no se deshace, y la respuesta trae la misma oferta que la lectura.
+  if pg_temp.oferta(n) ->> 'transition_id' is distinct from r ->> 'transition_id'
+     or (r #> '{next_steps,jobs,0,undo}') - 'expires_in' is distinct from pg_temp.oferta(n) - 'expires_in'
+     or r #> '{next_steps,jobs,0,undo}' is distinct from r #> '{response_snapshot,next_steps,jobs,0,undo}' then
+    perform nextval('desacuerdos');
+    raise warning 'La oferta no calza: % % % %', n, llave, r ->> 'transition_id', pg_temp.oferta(n);
+  end if;
+  return r;
+end
 $$;
 create temp table recibos (clave text primary key, r jsonb not null) on commit drop;
 create function pg_temp.cambio(clave text) returns uuid language sql stable as $$
@@ -294,7 +328,8 @@ select ok((select nullif(r->>'id','') is not null and pg_temp.cambio('terminar')
    and r#>>'{response_snapshot,job,status}' = r#>>'{response_snapshot,status}'
    and r#>>'{response_snapshot,job,invoice_id}' = (select id::text from facturas where n = 202)
    from recibos where clave = 'terminar'), 'recibo v3 con la solicitud exacta y el resultado real');
-select is((select r#>'{next_steps,jobs,0}' from recibos where clave = 'terminar'), pg_temp.plan_de(202),
+select is((select r#>'{next_steps,jobs,0}' #- '{undo,expires_in}' from recibos where clave = 'terminar'),
+          pg_temp.plan_de(202) #- '{undo,expires_in}',
           'la respuesta del movimiento trae el mismo plan que la ficha recién leída');
 select ok((select estado = 'FINALIZADO' and status = 'confirmed' and total = 12000 and paid_amount = 0
            from facturas where n = 202)
@@ -322,8 +357,18 @@ select ok((select count(*) = 1 from public.sales_invoices where tenant_id = pg_t
   and not exists (select id from public.workshop_customer_notices where job_id = pg_temp.id(202)
                    except select id from avisos),
   'no duplica aprobación, factura, movimiento de stock, pago ni aviso');
+select is(pg_temp.oferta(202) - 'expires_in', jsonb_build_object(
+    'transition_id', pg_temp.cambio('terminar'), 'status_id', pg_temp.estado('PENDIENTE'),
+    'bikes', jsonb_build_object(pg_temp.id(302), pg_temp.estado('PENDIENTE')),
+    'returns', '["invoice_void","approval"]'::jsonb),
+  'la lectura ofrece deshacer: a qué estado vuelve, la factura que se anula y la aprobación que se quita');
+select ok((pg_temp.oferta(202) ->> 'expires_in')::int between 540 and 600, 'y cuántos segundos quedan');
+select ok(not (select e.response_snapshot #> '{next_steps,jobs,0}' ? 'undo'
+    from public.mechanic_job_status_transition_events e where e.id = (select (r->>'id')::uuid from recibos where clave = 'terminar')),
+  'el recibo guardado no la conserva: una repetición puede llegar cuando ya venció');
 insert into recibos values ('deshacer', pg_temp.mover(202,'PENDIENTE','flujo:deshacer',null,
   deshace => pg_temp.cambio('terminar')));
+select is(pg_temp.oferta(202), null, 'lo deshecho no se ofrece deshacer');
 select ok((select estado = 'PENDIENTE' and id is null from facturas where n = 202)
   and (select inventory_qty = 8 and stock_quantity = 8 from public.products where id = pg_temp.id(51))
   and not exists (select from public.mechanic_job_approvals where job_id = pg_temp.id(202) and undone_at is null)
@@ -338,8 +383,10 @@ select throws_ok($$select pg_temp.mover(202,'PENDIENTE','flujo:ya-deshice',null,
 insert into recibos values ('diagnostico',pg_temp.mover(201,'DIAGNOSTICO','flujo:diag','PENDIENTE',
   paso => 'diagnose'));
 select is(pg_temp.pasos(201)->>0, 'prepare_quote', 'después del diagnóstico falta armar el presupuesto');
+select is(pg_temp.oferta(201) -> 'returns', '[]'::jsonb, 'un paso sin documentos sólo devuelve el estado');
 update public.mechanic_job_status_transitions set occurred_at = clock_timestamp() - interval '11 minutes'
  where id = pg_temp.cambio('diagnostico');
+select is(pg_temp.oferta(201), null, 'pasados diez minutos tampoco se ofrece');
 select throws_ok($$select pg_temp.mover(201,'PENDIENTE','flujo:tarde',null,
   deshace => pg_temp.cambio('diagnostico'))$$,
   'P0001','job_status_undo_expired','pasados diez minutos ya no se puede deshacer');
@@ -597,6 +644,10 @@ insert into recibos values ('bici-2',pg_temp.mover(208,'FINALIZADO','flujo:bici-
   jsonb_build_object('job_bike_id',pg_temp.id(408))));
 select ok((select estado = 'FINALIZADO' and status = 'confirmed' from facturas where n = 208),
   'la segunda bicicleta determina el cierre del grupo');
+select is(pg_temp.oferta(208) - 'expires_in' - 'transition_id', jsonb_build_object(
+    'status_id', pg_temp.estado('EN_CURSO'), 'returns', '["invoice_draft"]'::jsonb,
+    'bikes', jsonb_build_object(pg_temp.id(408), pg_temp.estado('EN_CURSO'))),
+  'con dos bicis dice cuál vuelve, y la factura de un servicio queda en borrador');
 insert into recibos values ('undo-bici',pg_temp.mover(208,'EN_CURSO','flujo:undo-bici',null,
   deshace => pg_temp.cambio('bici-2')));
 select ok(pg_temp.plan_de(208)->'bike_statuses' = jsonb_build_object(
@@ -627,6 +678,7 @@ do $$ begin perform public.job_part_decide_v1(pg_temp.id(801),'here'); end $$;
 insert into recibos values ('llego',pg_temp.mover(209,'EN_CURSO','flujo:llego','ESPERANDO_REPUESTOS',
   paso => 'part_arrived'));
 select is(pg_temp.faltas(209), '["approval"]'::jsonb, 'al llegar la última pieza sólo falta el sí');
+select is(pg_temp.oferta(209) -> 'returns', '["part"]'::jsonb, 'deshacer la llegada deja el repuesto pendiente');
 insert into public.supply_needs (id, tenant_id, origin_kind, mechanic_job_id, original_description,
   quantity, unit, identity_state, supply_state, usage_state)
 values (pg_temp.id(803),pg_temp.id(1),'mechanic_job',pg_temp.id(209),'Pieza C',
@@ -732,6 +784,7 @@ update public.mechanic_job_items set product_id=pg_temp.id(52),service_product_i
 create temp table garantia_antes as select pg_temp.lineas(214) as items;
 insert into recibos values ('cubierta',pg_temp.mover(214,'COMENZAR','flujo:cubierta','GARANTA',
   '{"warranty":"covered"}'));
+select is(pg_temp.oferta(214) -> 'returns', '["warranty"]'::jsonb, 'deshacer la decisión de garantía quita la evaluación');
 select ok(pg_temp.plan_de(214)#>>'{documents,warranty_source_job_id}' = pg_temp.id(213)::text
   and pg_temp.plan_de(214)->>'warranty' = 'covered' and pg_temp.faltas(214) = '[]'::jsonb
   and (select id is not null and total = 0 from facturas where n = 214),
@@ -771,6 +824,7 @@ create temp table oferta_antes as select intake_kind,bike_id,arrival_date,subjec
     where l.job_id=j.id) items from public.mechanic_jobs j where id=pg_temp.id(210);
 insert into recibos values ('recibir',pg_temp.mover(210,'PRESUPUESTO','flujo:recibir','PRESUPUESTO',
   jsonb_build_object('intake',jsonb_build_object('kind','bike','bike_id',pg_temp.id(42))),'receive'));
+select is(pg_temp.oferta(210) -> 'returns', '["intake"]'::jsonb, 'deshacer la recepción la quita, sin tocar el sí anterior');
 select ok((select status = 'COMENZAR' and bike_id = pg_temp.id(42) and job_number = 'FL-210'
                     and intake_kind = 'bike' and invoice_id is null
              from public.mechanic_jobs where id = pg_temp.id(210))
@@ -827,6 +881,17 @@ select ok(not public.job_move_changed_internal_v1(
     '[{"id":"a","service_product_id":"otro","product_name":"Centrado","unit_price":8000}]',
     '[{"id":"a","product_id":"s","product_name":"Centrado","unit_price":8000}]', true),
   'mover el id de columna no cambia la versión, sustituir el servicio al mismo precio sí');
+-- La línea que nace en la factura no lleva id (20261231550000).
+select is((select jsonb_agg(public.job_move_changed_internal_v1(c.now, c.paid, true) order by c.n) from (values
+    (1, '[{"id":"a","product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000,"job_bike_id":"b"}]'::jsonb,
+        '[{"product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000,"job_bike_id":"b"}]'::jsonb),
+    (2, '[{"id":"a","product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":9000}]', '[{"product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000}]'),
+    (3, '[{"id":"a","product_id":"q","product_name":"Otra","quantity":1,"unit_price":8000}]', '[{"product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000}]'),
+    (4, '[{"id":"a","product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000},{"id":"c","product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000}]',
+        '[{"product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000}]'),
+    (5, '[{"id":"a","product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000,"job_bike_id":"b"}]', '[{"product_id":"p","product_name":"Pastilla","quantity":1,"unit_price":8000,"job_bike_id":"z"}]')
+  ) c(n, now, paid)), '[false, true, true, true, true]'::jsonb,
+  'lo agregado desde la factura está pagado; más caro, otra pieza, dos por una o en otra bici, no');
 select ok((select i.job_bike_id is not null
     and j.job_move_facts#>>'{approval_snapshot,0,job_bike_id}' = i.job_bike_id::text
   from public.mechanic_job_items i join public.mechanic_jobs j on j.id = i.job_id
@@ -1034,6 +1099,36 @@ insert into recibos values ('cerrar-servicio',pg_temp.mover(238,'FINALIZADO','fl
 insert into recibos values ('volver-servicio',pg_temp.mover(238,'EN_CURSO','flujo:volver-servicio',null,
   deshace=>pg_temp.cambio('cerrar-servicio')));
 select is(pg_temp.lineas(238),(select items from antes_servicio),'Deshacer no rellena el SKU desde la factura');
+
+-- Un trabajo que se cierra sale de la bandeja, pero mientras se pueda deshacer
+-- la lectura abierta lo sigue trayendo.
+insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type,
+  status, status_id, priority, client_request, created_by)
+values (pg_temp.id(239), pg_temp.id(1), pg_temp.id(32), pg_temp.id(42), 'FL-239', 'service',
+  'EN_CURSO', pg_temp.estado('EN_CURSO'), 'NORMAL', 'Ajuste', pg_temp.id(11));
+insert into public.mechanic_job_items (id, tenant_id, job_id, product_name, item_type, quantity, unit_price, total_price, location_key)
+values (pg_temp.id(739), pg_temp.id(1), pg_temp.id(239), 'Ajuste', 'service', 1, 6000, 6000, 'none');
+create function pg_temp.en_bandeja(n int) returns boolean language sql stable as $$
+  select exists (select from jsonb_array_elements(public.mechanic_job_next_steps_v1() -> 'jobs') j
+                  where j ->> 'job_id' = pg_temp.id(n)::text)
+$$;
+insert into recibos values ('terminar-239', pg_temp.mover(239,'FINALIZADO','flujo:terminar-239','EN_CURSO','{}','finish'));
+insert into recibos values ('cancelar-239', pg_temp.mover(239,'CANCELADO','flujo:cancelar-239','FINALIZADO','{"reason":"error","pickup":"taken"}'));
+select is(pg_temp.oferta(239) -> 'returns', '["invoice_back"]'::jsonb, 'deshacer una cancelación repone la factura');
+select ok(pg_temp.en_bandeja(239), 'recién cerrado sigue en la lectura abierta');
+select is((select count(*) from public.job_move_undo_offers_internal_v1(pg_temp.id(2), null)), 0::bigint,
+  'el otro taller no ve nada que deshacer');
+update public.mechanic_jobs set client_request = 'Otra cosa' where id = pg_temp.id(239);
+select is(pg_temp.oferta(239), null, 'una edición de otro equipo lo retira del menú');
+select throws_ok($$select pg_temp.mover(239,'FINALIZADO','flujo:undo-239',null,deshace => pg_temp.cambio('cancelar-239'))$$,
+  'P0001','job_status_undo_expired', 'y el comando tampoco lo acepta');
+select ok(not pg_temp.en_bandeja(239), 'y el trabajo cerrado deja la lectura abierta');
+set local role authenticated;
+select throws_ok($$select * from public.job_move_undo_offers_internal_v1(pg_temp.id(1), null)$$, '42501', null,
+  'la función interna no se llama desde la app');
+reset role;
+select is((select case when is_called then last_value else 0 end from desacuerdos), 0::bigint,
+  'en toda esta prueba, lo que se ofrece deshacer es justo lo que se acepta');
 
 -- La regla también se aplica fuera de la ficha. Al apagarla se recupera la
 -- lectura anterior, incluso cuando ya se guardaron decisiones de v3.

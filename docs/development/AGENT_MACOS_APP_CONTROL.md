@@ -485,7 +485,10 @@ llegan a ninguna parte. El 2026-12-13, con la sesión abierta por
   por la dirección que `flutter attach` deja en el log de la sesión. Una
   función asíncrona llamada al tiro, `(() async { … })()`, deja correr varias
   sentencias. Devuelve una referencia, no el valor: el resultado se imprime
-  con `debugPrint('MARCA …')`.
+  con `debugPrint('MARCA …')`. Con `--value '<expresión>'` se espera un
+  `Future` y se muestra lo que da, entero; `--out archivo` lo guarda sin que
+  pase por la terminal (2026-12-31). Así se leyó un adjunto del correo del
+  taller con la sesión de la app, en segundos y sin tocar la pantalla.
 - Lo que la app imprime queda en `.tmp/native-session/app.out` (la sesión la
   abre con `open --stdout`); `native_session.sh log` no lo trae porque sólo
   muestra lo de `flutter attach`. Se lee con
@@ -516,19 +519,17 @@ corre en `~/Library/Android/sdk/emulator/emulator -avd <nombre> -read-only
 
 Límites: corre contra producción con la sesión de quien abrió la app, así
 que sólo lecturas; lo que mueve plata, le escribe a un cliente o borra sigue
-yendo por su control. No se sabe por qué el 2026-12-02 respondió «No
-compilation service available»; si vuelve a pasar, lo de abajo sigue
-sirviendo.
+yendo por su control. El «No compilation service available» (113) del
+2026-12-02 era por llamar a `evaluate` por HTTP: el compilador lo registra
+`flutter attach` y sólo se llega a él por el WebSocket, que es el que usa
+`app_eval.mjs` (comprobado el 2026-12-31 con la misma expresión por los dos).
 
-### El VM service no evalúa código: lo del dueño va por un control (2026-12-02)
+### Lo que cambia algo con la sesión del dueño va por un control (2026-12-02)
 
-Para crear en Meta la plantilla `taller_presupuesto_pdf_v3` con la sesión del
-dueño probé `evaluate` del VM service con
-`WhatsAppService().createTemplateInMeta(…)`. Respondió 113 «No compilation
-service available; cannot evaluate from source»: la sesión de
-`native_session.sh` no compila expresiones. Lo que necesita la sesión del dueño
-se hace por un control de la app. Si el control no existe, se agrega en la app
-y se recarga (`native_session.sh reload`).
+Para crear en Meta la plantilla `taller_presupuesto_pdf_v3` hacía falta la
+sesión del dueño. Eso se hace por un control de la app, no evaluando código. Si
+el control no existe, se agrega en la app y se recarga
+(`native_session.sh reload`).
 
 En este caso bastó sumar la v3 a `ownTemplateNames` del aviso «Presupuesto
 listo». Con eso, «Avisos y garantía» mostró «Crear plantillas en Meta», y un
@@ -550,8 +551,7 @@ en un paso por qué el selector de modelo no pedía nada (`st=ready req=false
 err=-`: el pedido nunca había corrido). Para saber si la app llamó al
 servidor, `scripts/db/hosted_logs.sh` sobre `function_edge_logs` por
 `log_attributes['request.url']` (en esa fuente no hay `request.path`). Antes de
-cerrar, `grep -rn TEMP-DIAG lib` vacío. Costo: media vuelta en `evaluate`, que
-esta misma sección ya decía que no sirve.
+cerrar, `grep -rn TEMP-DIAG lib` vacío.
 
 ### `type` y `key` se caen solos; `enter-text` no (2026-08-21)
 

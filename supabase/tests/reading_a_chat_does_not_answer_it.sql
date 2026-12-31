@@ -14,6 +14,9 @@ select is((select string_agg(t, ' | ' order by n) from unnest(array['Hola, cuén
     where public.agent_today_asks_internal(t) <> 1), null, 'quien le devuelve la palabra al taller espera que le hablen');
 select is((select string_agg(public.agent_today_asks_internal(t)::text, ' ' order by n)
     from unnest(array['Muchas gracias', 'Voy en camino', 'Lo veo altiro', 'Ahí te mando la foto']) with ordinality x(t, n)), '0 0.2 0.6 0.6', 'lo demás pesa igual que antes');
+select is((select string_agg(public.agent_today_asks_internal(t)::text, ' ' order by n)
+    from unnest(array['dale, espero sus novedades', 'Quedo atenta a novedades', 'Todavía espero novedades', 'Sigo esperando novedades', '¿Hay novedades?', 'Espero sus novedades, y cuánto sale la cadena']) with ordinality x(t, n)),
+  '0.6 0.6 1 1 1 1', 'esperar el aviso que el taller quedó de dar no es preguntar; reclamarlo sí (20261231540000)');
 
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
   (pg_temp.id(1), 'Taller Leído', 'leido@example.invalid', 'America/Santiago', true);

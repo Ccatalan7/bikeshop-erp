@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "the-manual-is-answered-by-voice",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Lo que falta en el manual se contesta hablando",
+  "summary": "«Hoy» muestra una cosa que falta en el manual del taller. «Hablar» graba, y lo dicho queda escrito para revisarlo y guardarlo.",
+  "items": [
+    "Le sale a quien trabaja en el local, aunque no haya marcado la entrada, y la línea dice cuál es en vez de cuántas faltan.",
+    "También se habla en Taller › Manual del taller.",
+    "Lo dicho sigue ahí al cambiar de panel o cerrar la ventana, y sin conexión se puede reintentar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_lines.dart",
+      "sha256": "806d6da771962219b05ce3f175ee143d0afc893d84c395fa8f2997857c6575a6"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_manual.dart",
+      "sha256": "660d90573cf1c7d531972b22a620deee514c98ed403367b22117ebf05395ed11"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "4a958d75245618820d8344e8805507df557894acb45f2dc0a407f86613af0bdb"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/shop_manual.dart",
+      "sha256": "bddee475aed02bbfc53b53a34ee837fedebf65e7f2b575d2f4c07bda70241831"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/shop_manual_editor.dart",
+      "sha256": "6462d485c00fce2798e9e543449939ecd9287d7fe7e53c52bbddf2129a117aa7"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/shop_manual_view.dart",
+      "sha256": "3e40899cd4521367574ea5f0efd101d236e8aae1120c1e825d61a5976f876baa"
+    },
+    {
+      "path": "lib/modules/messaging/services/spoken_draft.dart",
+      "sha256": "d785a9e089c5f1c24c7176d57fba288cddeaf5d2baeaa23cd703045813dd4e8d"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/spoken_bar.dart",
+      "sha256": "4a0c5296bdbe3f29227065eeb698ae4683367c8b802c46ede95098b5127839b9"
+    },
+    {
+      "path": "supabase/functions/spoken-text/index.ts",
+      "sha256": "fb7bdbe5e736fdf7c308a2b7c65f7693c5c1d5f42899fa4060f6dfd2f7a365fe"
+    },
+    {
+      "path": "supabase/migrations/20261231600000_the_question_reaches_who_knows.sql",
+      "sha256": "60673839d7e8a895a5edff77314034705b25dbf906a89b9a779261b60d4ecb22"
+    }
+  ]
+}

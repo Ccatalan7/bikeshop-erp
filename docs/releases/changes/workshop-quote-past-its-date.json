@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "workshop-quote-past-its-date",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Un presupuesto vencido lo dice",
+  "summary": "Antes, un presupuesto con la fecha pasada decía «Sin aprobación» y ofrecía «Enviar», que no salía. Ahora dice «Presupuesto vencido».",
+  "items": [
+    "La aprobación del cliente se puede registrar igual, y la fecha se extiende en el trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "eed42a5e68f5b7f4b671ec96adce777607379a8b7b4d93781c6f2d240abaf1d3"
+    }
+  ]
+}

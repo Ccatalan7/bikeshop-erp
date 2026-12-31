@@ -143,20 +143,7 @@ class JobTableNext {
     // ambos. Una bici ya retirada con saldo tiene únicamente «Cobrar».
     final delivery = collecting ? plan.deliveryChoice?.deliver : null;
     final target = (delivery ?? step).targetName?.trim();
-    final action = switch (step.step) {
-      JobStepCode.prepareQuote => 'Armar presupuesto',
-      JobStepCode.askChange when plan.hasMovePlan => 'Pedir aprobación',
-      JobStepCode.approve when plan.offerOnly => 'Registrar respuesta',
-      JobStepCode.closeQuote => 'Cerrar',
-      JobStepCode.partArrived when plan.hasMovePlan => 'Llegó',
-      JobStepCode.resume when plan.hasMovePlan => 'Retomar',
-      JobStepCode.contacted when plan.hasMovePlan => 'Contactado',
-      JobStepCode.sendQuote => 'Enviar presupuesto',
-      JobStepCode.resendQuote => 'Reenviar presupuesto',
-      JobStepCode.approveChange => 'Aprobar cambio',
-      JobStepCode.pickedUp => 'Retiró sin servicio',
-      _ => null,
-    };
+    final action = plan.spelledOut(step.step);
     final moves = action == null &&
         (delivery ?? step).movesStatus &&
         target != null &&

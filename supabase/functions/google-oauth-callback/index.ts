@@ -42,8 +42,8 @@ export async function handler(req: Request) {
       console.error("google-oauth-callback error", error);
     }
     return req.method === "GET"
-      ? htmlResponse(
-        "No se pudo completar la conexión con Google. Vuelve al ERP e inténtalo nuevamente.",
+      ? pageResponse(
+        "Google no respondió. Conectar de nuevo desde el ERP.",
         error instanceof HttpError ? error.status : 500,
       )
       : jsonResponse(
@@ -135,7 +135,7 @@ async function handleCallback(req: Request) {
   const rawState = cleanText(url.searchParams.get("state"));
 
   if (!rawState || rawState.length > 512) {
-    return htmlResponse("El estado de autorización de Google no es válido.", 400);
+    return pageResponse("El enlace no es del ERP. Conectar de nuevo desde ahí.", 400);
   }
 
   const admin = adminClient();
@@ -145,8 +145,8 @@ async function handleCallback(req: Request) {
     { p_state_hash: stateHash },
   );
   if (consumeError || !consumed) {
-    return htmlResponse(
-      "Este enlace de autorización expiró o ya fue utilizado. Vuelve al ERP y conecta Google nuevamente.",
+    return pageResponse(
+      "El enlace venció. Conectar de nuevo desde el ERP.",
       400,
     );
   }
@@ -175,13 +175,13 @@ async function handleCallback(req: Request) {
   }
 
   if (googleError) {
-    return htmlResponse(
-      `Google rechazó la autorización: ${escapeHtml(googleError)}`,
+    return pageResponse(
+      "Google no dio el permiso. Se puede conectar de nuevo desde el ERP.",
       400,
     );
   }
   if (!code || code.length > 4096) {
-    return htmlResponse("Falta el código de autorización de Google.", 400);
+    return pageResponse("Google no terminó de dar el permiso. Conectar de nuevo desde el ERP.", 400);
   }
 
   const tokens = await exchangeCode(code);
@@ -284,12 +284,9 @@ async function handleCallback(req: Request) {
   if (commitError) throw commitError;
   assertGoogleConnectionCommitted(commitResult);
 
-  return htmlResponse(`
-    <h1>Search Console conectado</h1>
-    <p>Propiedad autorizada: <strong>${escapeHtml(authorizedSiteUrl)}</strong></p>
-    <p>Cuenta autorizada: <strong>${escapeHtml(accountEmail || "Google")}</strong></p>
-    <p>Ya puedes cerrar esta pestaña y volver al ERP.</p>
-  `);
+  return pageResponse(
+    `Search Console quedó conectado con el ERP: ${authorizedSiteUrl}, con la cuenta ${accountEmail || "de Google"}. Esta ventana se puede cerrar.`,
+  );
 }
 
 async function exchangeCode(code: string) {
@@ -955,40 +952,15 @@ function jsonResponse(req: Request, payload: unknown, status = 200) {
   });
 }
 
-function htmlResponse(body: string, status = 200) {
-  return new Response(
-    `<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vinabike Google OAuth</title>
-  <style>
-    body { font-family: Inter, system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f8fb; color: #14213d; }
-    main { max-width: 520px; padding: 32px; background: white; border: 1px solid #dbe3ef; border-radius: 18px; box-shadow: 0 18px 45px rgba(20,33,61,.08); }
-    h1 { margin-top: 0; font-size: 28px; }
-    p { line-height: 1.5; color: #526176; }
-  </style>
-</head>
-<body><main>${body}</main></body>
-</html>`,
-    {
-      status,
-      headers: {
-        ...responseHeaders(),
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy":
-          "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-      },
+// Supabase serves a function's page as plain text: with markup, the person who
+// had just connected read the tags (2026-12-31). gmail-oauth answers the same.
+function pageResponse(text: string, status = 200) {
+  return new Response(text, {
+    status,
+    headers: {
+      ...responseHeaders(),
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
     },
-  );
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+  });
 }

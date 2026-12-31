@@ -314,6 +314,17 @@ cambian.
   `response_snapshot`. Pruebas en `supabase/tests/job_move.sql`,
   `test/unit/job_move_test.dart` y `test/unit/workshop_command_outbox_test.dart`.
 
+  **Deshacer también desde el menú (20261231570000).** La franja dura diez segundos y la base
+  acepta diez minutos: de cuatro entregas marcadas por error, dos se notaron después de la
+  franja. El plan trae `undo` mientras se pueda: la llave, el estado del trabajo antes del
+  cambio, los segundos que quedan (no una hora: el reloj de cada equipo no cuenta), a qué
+  estado vuelve cada bici que cambió y qué más se devuelve (`invoice_draft`, `invoice_void`,
+  `invoice_back`, `approval`, `quote`, `warranty`, `intake`, `part`). Lo arma
+  `job_move_undo_offers_internal_v1` y el comando acepta con esa misma lectura; ya no tiene su
+  propia condición. La lectura abierta trae también el trabajo recién cerrado mientras valga.
+  Una recepción no se ofrece deshacer si algo ya usa la bici que vinculó. `job_move.sql`
+  comprueba en cada movimiento que lo ofrecido es justo lo aceptado.
+
 - **La regla.** `mechanic_job_next_step_codes(...)` es pura: recibe el estado,
   la etapa, la etapa de origen de una espera, el tipo de trabajo, cómo entró,
   el estado de la cotización, el total, el sí (hecho y monto), el saldo, el
@@ -1438,7 +1449,8 @@ Migraciones `20261223280000`, `20261223290000` y `20261223300000`; la misma func
   «gracias». De noche, 6 de 10 respuestas eran «eso se lo dice el equipo», y lo que más
   preguntaban era por su bici.
 - **Con el taller abierto** (`company_settings.chat_cover_mode`, aparte del de noche y con los
-  mismos tres modos; parte en sombra): Instagram a los 15 minutos y WhatsApp a los 45
+  mismos tres modos; parte en sombra y **en Viñabike responde desde el 31-dic-2026**, después de
+  leer una por una las seis que propuso en nueve días): Instagram a los 15 minutos y WhatsApp a los 45
   (`chat_after_hours_runtime.wait_*_minutes`), contados desde la primera pregunta sin contestar o
   desde que abrió, y dos minutos después de lo último que escribió. Mandar el presupuesto desde el
   trabajo cuenta como contestar; un aviso automático no. En la tabla, `while_open`, y

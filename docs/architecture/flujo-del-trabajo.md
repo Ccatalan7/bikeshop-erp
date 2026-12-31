@@ -148,9 +148,11 @@ filas al cruzarlas con el mouse. La tabla y la tarjeta del teléfono usan
   aprobó. «Sin aprobación» sólo aparece en los cambios que ya lo admitían.
   Con saldo y ambos pasos disponibles se elige entre cobrar o entregar sin
   cobrar. Después del pago el aviso ofrece entregar si corresponde. Una
-  bici ya entregada con saldo sólo ofrece cobrar. Los cambios de estado
-  tienen «Deshacer» abajo. El segundo clic en Sigue antes de 450 ms se
-  descarta incluso si la fila cambió de lugar.
+  bici ya entregada con saldo sólo ofrece cobrar. «Diagnóstico» y «Armar
+  presupuesto» abren el diagnóstico rápido si a la bici le falta (R-250). Los
+  cambios de estado tienen «Deshacer» abajo diez segundos y, hasta los diez
+  minutos, arriba del menú de Estado (R-369). El segundo clic en Sigue antes
+  de 450 ms se descarta incluso si la fila cambió de lugar.
 - **Estado ▾ → Pasos del trabajo** conserva las tres fases, las marcas y
   fechas, las horas de taller abierto del tramo, las versiones, los montos
   y las acciones de cada fase. Ahí se puede diagnosticar, armar, enviar,

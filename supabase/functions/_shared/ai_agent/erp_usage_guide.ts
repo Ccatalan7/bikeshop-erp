@@ -399,6 +399,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Un sí dicho de palabra: en ese mismo panel, «En persona», «Por teléfono», «Por " +
   "WhatsApp» o «Autoriza el taller». Queda con la hora y quién lo anotó. «No aceptó» lo " +
   "deja sin aprobar.\n" +
+  "- Un estado puesto por error: tocar la etapa de esa bici; arriba sale «Deshacer», con el " +
+  "estado al que vuelve y lo que se devuelve. Dura diez minutos y sale en cualquier equipo; " +
+  "con un pago de por medio ya no aparece. Desde la versión 1.31.0.\n" +
+  "- En Trabajos, «Diagnóstico» y «Armar presupuesto» abren el diagnóstico rápido de esa " +
+  "bici si le falta: qué hacerle y a qué precio. Con el diagnóstico hecho siguen como " +
+  "siempre. Desde la versión 1.31.0.\n" +
   "- Al cliente le pareció caro: «Ajustar», en ese panel. Se marca qué queda y qué puede " +
   "esperar, con el total al lado, y se manda de nuevo. Lo que sale queda guardado en la " +
   "bici y aparece al entregarla y cuando vuelve.\n" +
@@ -429,6 +435,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "medias vuelve al abrir el panel, hasta 12 horas después (desde la versión 1.27.0).\n" +
   "- La boleta: el ERP anota la venta y su IVA, pero no emite la boleta ni la factura del " +
   "SII. Si el manual del taller no dice cómo se hace aquí, se le pregunta a quien está.\n" +
+  "- Lo que falta en el manual del taller: «Hoy» muestra una pregunta por vez a quien " +
+  "trabaja en el local. Se escribe o se contesta con «Hablar», y lo dicho queda escrito para " +
+  "revisarlo antes de guardar. También en Taller → Manual del taller. Desde la versión 1.31.0.\n" +
   "- Buscar cualquier cosa: ⌘K (Ctrl+K en Windows) desde cualquier pantalla: un cliente por " +
   "nombre o celular, una bici, un trabajo por su número, un producto. Aguanta letras mal " +
   "puestas.\n" +

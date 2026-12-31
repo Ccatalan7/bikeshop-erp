@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-30 — capacidad — [checkout](paginas/checkout-y-pedidos.md#entrar-con-google-al-pagar-2026-12-30): «Continuar con Google» al
+  pagar, con lo escrito y el carro intactos, y oculto donde Google lo rechaza; el login y el QR salen por el mismo camino. Tres
+  fallas de Safari y del teléfono que se vieron al probarlo, en «Trampas». [Repo]
+- 2026-12-30 — ingesta — [ingreso con Google](fuentes/ingreso-con-google.md): dónde rechaza Google el ingreso, cómo se reconoce hoy el
+  navegador de otra app y cómo pide su botón.
 - 2026-12-30 — revisión — [catálogo y fichas](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15): la guía de tallas se guardó desde la app real; un cambio de un centímetro llegó a los dos colores y a la ficha de la tienda en el mismo minuto, y se devolvió. Sale de los pendientes. [Prod]
 - 2026-12-30 — corrección — [rutas y navegación](paginas/rutas-y-navegacion.md): ocho menús del encabezado, por lo que más se vende y no de la Z a la A; ordenados en el editor. [Prod]
 - 2026-12-30 — corrección — [rutas y navegación](paginas/rutas-y-navegacion.md): las subcategorías que se agregan a un menú entran de la A a la Z (la lectura ordenaba al revés), y quedan siete menús guardados como antes. [Repo] [Prod]
@@ -1606,3 +1611,4 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 - 2026-12-29 — corrección — [checkout-y-pedidos](paginas/checkout-y-pedidos.md): pedir otra vez la misma cotización para agregar algo ya no abre una segunda: se junta con la que espera respuesta (`20261230120000`).
 - 2026-12-29 — corrección — [rutas-y-navegacion](paginas/rutas-y-navegacion.md): el enlace compartido y el código de un celular abren la página del ERP en un iPhone, sin pasar por la app (`web/app-open.html`).
 - 2026-12-30 — capacidad — [checkout-y-pedidos](paginas/checkout-y-pedidos.md): una transferencia web confirmada por error se corrige con «La transferencia no llegó» (`20261231321000`), sin devolución; antes sólo se podía decir que se devolvía plata que nunca entró. De paso, un pedido sin venta porque espera un producto ya ofrece «Confirmar pago». No ha pasado nunca con un pedido real; se ensayó con WEB-26-00027 sin guardar.
+- 2026-12-31 — corrección — [horario-de-atencion](paginas/horario-de-atencion.md): Google Maps quedó conectado al ERP, y por qué la biografía de Instagram no se guarda desde el computador aunque la cuenta tenga correo: el formulario no lo manda.

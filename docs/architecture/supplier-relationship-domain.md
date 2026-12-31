@@ -108,8 +108,8 @@ Which manufacturers a supplier brings is hard data, not a tag or a note.
 `supplier_brands(tenant_id, supplier_id, brand_id)` (20261103090000) relates
 the relationship to the catalog brand (`product_brands`) that products, the
 store and quotes already use. Shimano is therefore one brand carried by several
-suppliers (Andes Industrial as its official representative, Comercial Ciclo,
-MKR), and functions can join on it.
+suppliers (Andes Industrial as its official representative until 2026-12-31,
+Comercial Ciclo, MKR), and functions can join on it.
 
 - `official` marks the brand's official representative. `source` says where
   the assignment came from: `catalog` (the supplier's site or brand list, with
@@ -124,6 +124,12 @@ MKR), and functions can join on it.
   (`removed_at`, `removed_by`). Putting a brand back keeps its original source,
   evidence and `added_at` (20261103100000). Clients have no insert or update
   grant on the table.
+- Removing a brand also decides what is bought (20261231630000): the shopping
+  list, the offers and the parts a job waits for stop proposing that supplier
+  for it, and say why. `supplier_left_brands_internal` is the only owner of
+  that question. A distributor that announces an end date is stored with
+  `removed_at` in the future: purchases wait for the date, while the reads
+  below, which filter `removed_at is null`, drop the brand at once.
 - Reads: `supplier_brands_v1` returns a supplier's brands with `purchases`
   (purchase documents, not lines; 20261103110000), `purchase_lines`,
   `last_purchase`, `products` and `logo_url`. `brand_suppliers_v1` returns who

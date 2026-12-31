@@ -11340,6 +11340,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           presenter: presenter, statusManagerContext: dialogContext),
       onPlanAction: (option) =>
           unawaited(_runPhaseStep(job, JobPhaseAction(option), null, context)),
+      onUndoMove: (change) => unawaited(_undoJobStatusChange(change)),
       startsWithParts: startsWithParts,
       job: job,
       jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
@@ -12107,13 +12108,15 @@ class _PegasTablePageState extends State<PegasTablePage>
       _applyAuthoritativeJobUpdate(undone.job);
       if (undone.job.id case final jobId?) {
         unawaited(JobPartsService.shared.loadJob(jobId));
+        // Con varias bicis pudo volver una sola: su fila se lee otra vez.
+        if ((_jobBikesMap[jobId]?.length ?? 0) > 1) {
+          unawaited(_loadData(surfaceErrors: false));
+        }
       }
       if (mounted && previous != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Estado: ${previous.name}'),
-            duration: const Duration(seconds: 2),
-          ),
+        showJobStatusUndone(
+          ScaffoldMessenger.of(context),
+          statusName: previous.name,
         );
       }
     } on MechanicJobStatusTransitionPending catch (pending) {
@@ -12146,6 +12149,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                   presenter: presenter),
           onStatusSelected: (status, _) =>
               _updateJobBikeToCustomStatus(job, jobBike, status),
+          onUndoMove: (change) => unawaited(_undoJobStatusChange(change)),
           asksStageMoveReason: false,
           jobBikeId: jobBike.id,
         );

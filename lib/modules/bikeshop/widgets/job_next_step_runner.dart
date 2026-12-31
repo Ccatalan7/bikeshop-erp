@@ -25,6 +25,7 @@ import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../services/job_status_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
+import '../services/quick_review_service.dart';
 import 'bike_fact_problems_snackbar.dart';
 import 'job_accepted_question.dart';
 import 'job_approval_block.dart' show showJobReasonDialog;
@@ -254,6 +255,8 @@ Future<JobStatusChange?> runJobMove(
 /// [approvalChannel] es cómo aprobó el cliente, cuando ya se eligió.
 /// [fromTableNext] sólo corresponde a «Sigue». En el panel de pasos la
 /// persona ya eligió entre cobrar y entregar, o pulsó el envío expresamente.
+/// Con él, diagnosticar y armar el presupuesto abren el diagnóstico rápido si
+/// a la bici le falta ([pendingReviews]).
 /// Devuelve verdadero si algo cambió.
 Future<bool> runJobNextStep(
   BuildContext context, {
@@ -271,6 +274,7 @@ Future<bool> runJobNextStep(
   VoidCallback? onChanged,
   void Function(MechanicJob job)? onMissingPart,
   JobStepTell? tell,
+  Future<List<QuickReviewTask>> Function(String jobId)? pendingReviews,
 }) async {
   final runner = _JobStepRun(
     context: context,
@@ -288,6 +292,7 @@ Future<bool> runJobNextStep(
     onChanged: onChanged,
     onMissingPart: onMissingPart,
     tell: tell,
+    pendingReviews: pendingReviews ?? QuickReviewService.shared.pendingForJob,
   );
   return runner.run();
 }
@@ -374,6 +379,7 @@ class _JobStepRun {
     required this.onChanged,
     required this.onMissingPart,
     this.tell,
+    required this.pendingReviews,
   });
 
   final BuildContext context;
@@ -391,10 +397,17 @@ class _JobStepRun {
   final VoidCallback? onChanged;
   final void Function(MechanicJob job)? onMissingPart;
   final JobStepTell? tell;
+  final Future<List<QuickReviewTask>> Function(String jobId) pendingReviews;
 
   String get _label => jobNumber ?? 'Trabajo';
 
   Future<bool> run() async {
+    final done = await _run();
+    if (done && option.step == JobStepCode.diagnose) await _pendingReview();
+    return done;
+  }
+
+  Future<bool> _run() async {
     if (fromTableNext &&
         (plan.jobId != jobId ||
             plan.primary?.step != option.step ||
@@ -430,6 +443,9 @@ class _JobStepRun {
       case JobStepCode.prepareQuote:
       case JobStepCode.askChange:
       case JobStepCode.notifyChange:
+        if (option.step == JobStepCode.prepareQuote && await _pendingReview()) {
+          return true;
+        }
         await navigate('/taller/pegas/$jobId?tab=products');
         await _refresh();
         return false;
@@ -495,6 +511,24 @@ class _JobStepRun {
       case JobStepCode.resume:
         return _move();
     }
+  }
+
+  /// «Sigue» lleva a mirar la bici: el diagnóstico rápido que falta arma el
+  /// presupuesto. Sin uno pendiente, o si no se pudo leer, sigue lo de siempre.
+  Future<bool> _pendingReview() async {
+    if (!fromTableNext) return false;
+    final String bike;
+    try {
+      final tasks = await pendingReviews(jobId);
+      if (tasks.isEmpty || !context.mounted) return false;
+      bike = tasks.first.jobBikeId;
+    } catch (error) {
+      debugPrint('[JobNextStep] review read failed: $error');
+      return false;
+    }
+    await navigate('/taller/pegas/revision/${Uri.encodeComponent(bike)}');
+    await _refresh();
+    return true;
   }
 
   Future<bool> _planned() async {
@@ -714,7 +748,6 @@ class _JobStepRun {
       change,
       previousStatus: previous,
     );
-    JobNextStepService.shared.applyTransitionResponse(jobId, undone.nextSteps);
     onJobUpdated?.call(undone.job);
   }
 
@@ -724,8 +757,11 @@ class _JobStepRun {
         context.read<JobStatusService>().getStatusById(change.fromStatusId);
     try {
       await _undoWith(context.read<BikeshopService>(), change, previous);
-      if (previous != null) {
-        _snack('Estado: $_label · ${previous.name}');
+      if (context.mounted && previous != null) {
+        showJobStatusUndone(
+          ScaffoldMessenger.maybeOf(context),
+          statusName: '$_label · ${previous.name}',
+        );
       }
     } on MechanicJobStatusTransitionPending catch (pending) {
       _snack('$pending');
@@ -912,6 +948,7 @@ class _JobStepRun {
                 onJobUpdated: onJobUpdated,
                 onChanged: onChanged,
                 onMissingPart: onMissingPart,
+                pendingReviews: pendingReviews,
               ).run(),
             ),
           ),

@@ -49,6 +49,45 @@ void main() {
       expect(plan.changeAmount, 12000);
     });
 
+    test('lo que se puede deshacer trae cuánto queda y qué vuelve', () {
+      final now = DateTime(2026, 12, 21, 18, 30);
+      final undo = JobMoveUndo.fromMap({
+        'transition_id': 'fila-9',
+        'status_id': 's-cur',
+        'expires_in': 540,
+        'bikes': {'b1': 's-pen', 'b2': null},
+        'returns': ['approval', 'algo_nuevo', 'invoice_draft'],
+      }, now: now)!;
+      expect(undo.transitionId, 'fila-9');
+      expect(undo.statusId, 's-cur');
+      expect(undo.until, DateTime(2026, 12, 21, 18, 39));
+      expect(undo.bikes, {'b1': 's-pen'});
+      // En el orden en que se dicen, y sin lo que esta app no conoce.
+      expect(
+          undo.returns, [JobUndoReturn.invoiceToDraft, JobUndoReturn.approval]);
+    });
+
+    test('sin tiempo, sin llave o sin la lectura no hay qué deshacer', () {
+      for (final raw in [
+        null,
+        'x',
+        {'status_id': 's', 'expires_in': 60},
+        {'transition_id': 't', 'expires_in': 60},
+        {'transition_id': 't', 'status_id': 's'},
+        {'transition_id': 't', 'status_id': 's', 'expires_in': 0},
+      ]) {
+        expect(JobMoveUndo.fromMap(raw), isNull, reason: '$raw');
+      }
+      final plan = _plan({
+        ...inProgressJson(),
+        'undo': {'transition_id': 't', 'status_id': 's', 'expires_in': 60},
+      });
+      final now = DateTime.now();
+      expect(plan.undoAt(now), isNotNull);
+      expect(plan.undoAt(now.add(const Duration(seconds: 61))), isNull);
+      expect(_plan(inProgressJson()).undoAt(now), isNull);
+    });
+
     test('sin trabajos ni modo conocido, queda en sombra', () {
       final read = JobNextStepsRead.fromMap({'mode': 'raro'})!;
       expect(read.mode, JobNextStepMode.shadow);

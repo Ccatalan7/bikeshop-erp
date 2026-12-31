@@ -5,13 +5,14 @@
 /// - The code came in the fragment and the page's first script moved it to
 ///   this tab (`vb-claim`); it is never in the address again.
 /// - Google: the phone and the code wait in this tab, the login page at
-///   `/auth/callback` redeems the return as always (`vb-after-login` brings
-///   it back here) and this page links without another tap.
+///   `/auth/callback` redeems the return and brings it back here, entered or
+///   not (`vinabikeSession.google`), and this page links without another tap.
+///   Inside another app's browser, where Google refuses it, only the e-mail.
 /// - E-mail: the account is created with the code and the phone in its
 ///   metadata (`vinabike_claim_code`, `vinabike_claim_phone`): the store links
 ///   it when it enters, in whichever browser the confirmation opens.
-/// - The PKCE pair is the login's (`flutter.supabase.auth.token-code-verifier`),
-///   so the login page that redeems the return finds it.
+/// - The PKCE pair is the session owner's (`vinabikeSession.pkce`), so the
+///   login page that redeems the return finds it.
 const claimPageScript = r'''
 (function () {
   'use strict';
@@ -25,7 +26,6 @@ const claimPageScript = r'''
   var prefix = actionUrl.indexOf('/_html/') === 0 ? '/_html' : '';
   var origin = location.origin;
   var session = window.vinabikeSession;
-  var VERIFIER = 'flutter.supabase.auth.token-code-verifier';
   var STORE = 'vb-claim';
   var form = root.querySelector('[data-claim-form]');
   var busy = false, peeked = null;
@@ -109,20 +109,9 @@ const claimPageScript = r'''
     return password.replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/[0-9]/g, '1')
       .replace(/\s/g, ' ').replace(/[\x00-\x1F\x7F]/g, '\x01').replace(/[^Aa1 \x01]/g, '.');
   }
-  // gotrue-dart's PKCE pair, the verifier where the login page reads it.
-  function pkce() {
-    var bytes = new Uint8Array(56); crypto.getRandomValues(bytes);
-    var bin = ''; for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    var verifier = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (digest) {
-      var d = new Uint8Array(digest), s = '';
-      for (var k = 0; k < d.length; k++) s += String.fromCharCode(d[k]);
-      localStorage.setItem(VERIFIER, JSON.stringify(verifier));
-      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
-    });
-  }
+  var here = prefix + '/cuenta/vincular';
   function comeBackHere() {
-    try { sessionStorage.setItem('vb-after-login', prefix + '/cuenta/vincular'); } catch (e) { /* the account, then */ }
+    try { sessionStorage.setItem('vb-after-login', here); } catch (e) { /* the account, then */ }
   }
 
   // ---- linking with the session ---------------------------------------------
@@ -168,8 +157,7 @@ const claimPageScript = r'''
     line.hidden = !email;
     line.textContent = email ? (W.session || '').replace('{email}', email) : '';
     q('[data-link]').hidden = !s;
-    q('[data-google]').hidden = !!s;
-    q('[data-or]').hidden = !!s;
+    q('[data-google]').hidden = q('[data-or]').hidden = !!s || !session || !session.offersGoogle();
     q('[data-email-toggle]').hidden = !!s;
     q('[data-have-account]').hidden = !!s;
     var phone = form.querySelector('[name="phone"]');
@@ -183,15 +171,14 @@ const claimPageScript = r'''
     var phone = checkPhone();
     if (!phone) return;
     keep({ code: code, phone: phone, auto: true });
-    comeBackHere();
     setBusy(true);
-    pkce().then(function (challenge) {
-      var params = new URLSearchParams({
-        provider: 'google', redirect_to: origin + '/auth/callback', flow_type: 'pkce',
-        code_challenge: challenge, code_challenge_method: 's256'
-      });
-      location.assign(sbUrl + '/auth/v1/authorize?' + params.toString());
-    }).catch(function () { setBusy(false); fieldError('phone', (W.problems || {}).unavailable || ''); });
+    session.google(here, here).catch(function () { setBusy(false); fieldError('phone', W.googleFailed || ''); });
+  });
+  // Back from Google's page without choosing an account.
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    setBusy(false);
+    session.offersGoogle();
   });
 
   q('[data-email-toggle]').addEventListener('click', function () {
@@ -232,7 +219,7 @@ const claimPageScript = r'''
       fieldError('email', answer.errors.email || '');
       fieldError('password', answer.errors.password || '');
       if (answer.errors.email || answer.errors.password) { setBusy(false, button); return null; }
-      return pkce().then(function (challenge) {
+      return session.pkce().then(function (challenge) {
         return auth('/auth/v1/signup?redirect_to=' + encodeURIComponent(origin + '/cuenta/login?confirmed=true'), {
           email: email, password: password,
           data: {
@@ -259,6 +246,9 @@ const claimPageScript = r'''
   }
 
   // ---- what the code says -----------------------------------------------------
+  // Back from Google without entering, as the login page says it.
+  var googleFailed = new URLSearchParams(location.search).get('google') === 'no';
+  if (googleFailed) history.replaceState(history.state, '', location.pathname);
   if (!code) { problem('invalid'); return; }
   wait(W.checking || '');
   post({ action: 'claim-peek', values: { code: code } }).then(function (answer) {
@@ -280,6 +270,7 @@ const claimPageScript = r'''
     // Back from Google or from signing in: link without another tap.
     if (s && kept.auto && phoneOk(kept.phone || '')) { claim(kept.phone); return; }
     showForm(!!s);
+    if (googleFailed && !s) fieldError('phone', W.googleFailed || '');
   }).catch(function () { problem('unavailable'); });
 })();
 ''';

@@ -3,6 +3,7 @@
 // answers with. The Flutter page and the HTML store's login use these, so a
 // rule or a message changes in one place.
 import '../../shared/utils/auth_input_validation.dart';
+import 'customer_claim_words.dart';
 
 /// What the page is doing: entering, creating an account, or one of the two
 /// e-mail links that set a password (a recovery, an invitation).
@@ -32,9 +33,10 @@ String customerAuthLead(CustomerAuthMode mode) => switch (mode) {
   CustomerAuthMode.recovery =>
     'Este enlace seguro confirma tu identidad. Define una clave nueva y '
         'luego inicia sesión con ella.',
-  CustomerAuthMode.login =>
-    'Una experiencia más ordenada, rápida y clara que el checkout improvisado '
-        'de invitado.',
+  // The QR page's line. Until 2026-12-30 it said «más ordenada, rápida y
+  // clara que el checkout improvisado de invitado»: the store ran down its
+  // own checkout.
+  CustomerAuthMode.login => customerClaimLead,
   CustomerAuthMode.register =>
     'Todo queda asociado a tu cuenta para futuras compras, seguimiento y '
         'atención postventa.',

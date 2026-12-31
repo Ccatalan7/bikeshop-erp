@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "the-backup-key-has-two-places",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/backup_key_second_copy.sh",
+      "sha256": "3f3381af665834ef013d868217d249bc097b4922c9f9b510b61119a8b917a80f"
+    },
+    {
+      "path": "scripts/db/backup_restore_drill.sh",
+      "sha256": "c40e317d13f941519d4b7d221462589f36d21ce0fd737bf4c4fc389145b4a9e7"
+    }
+  ]
+}

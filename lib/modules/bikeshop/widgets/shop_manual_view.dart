@@ -8,6 +8,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_search_field.dart';
 import '../../ai_assistant/widgets/ai_row_button.dart';
+import '../../messaging/services/spoken_draft.dart';
 import '../models/shop_manual.dart';
 import '../services/shop_manual_controller.dart';
 import 'shop_manual_editor.dart';
@@ -99,6 +100,8 @@ class _ShopManualViewState extends State<ShopManualView>
       question: question,
       area: _manual.area,
     );
+    // Una respuesta a medias se dice en su fila.
+    if (question != null && mounted) setState(() {});
     if (gone != ShopManualEditorResult.removed) return;
     if (entry != null) {
       _toast('Fuera del manual', undo: () => _manual.restore(entry));
@@ -886,7 +889,13 @@ class _QuestionRow extends StatelessWidget {
           Text(context, style: small.copyWith(fontSize: 14)),
         ],
         const SizedBox(height: 7),
-        Text('Sin contestar', style: small),
+        // Se empezó, aquí o en «Hoy», y falta guardarla.
+        Text(
+          SpokenDraft.isUnfinished(shopManualDraftKey(question.id))
+              ? 'Sin guardar'
+              : 'Sin contestar',
+          style: small,
+        ),
       ],
     );
   }

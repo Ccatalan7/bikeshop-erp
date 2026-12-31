@@ -14,6 +14,7 @@ class JobGlanceLine {
   const JobGlanceLine({
     required this.id,
     required this.name,
+    this.productId,
     this.quantity = 1,
     this.amount = 0,
     this.isService = false,
@@ -23,6 +24,9 @@ class JobGlanceLine {
   });
 
   final String id;
+
+  /// Nulo si se escribió a mano. Con él se sabe en qué va su repuesto.
+  final String? productId;
 
   /// Con cuántas, si es más de una: `Pastillas ×2`.
   final String name;
@@ -62,6 +66,7 @@ class JobGlanceLine {
     final readable = jobLineName(name);
     return JobGlanceLine(
       id: id,
+      productId: _text(raw['product_id']),
       name: quantity == 1 ? readable : '$readable ×${_amount(quantity)}',
       quantity: quantity,
       amount: total != 0 ? total : quantity * (_number(raw['unit_price']) ?? 0),
@@ -99,12 +104,17 @@ class JobGlanceLine {
 @immutable
 class JobGlanceBike {
   const JobGlanceBike({
+    this.id,
     this.bike,
     this.request = const [],
     this.notes = const [],
     this.photo,
     this.lines = const [],
+    this.reviewedAt,
   });
+
+  /// Su vínculo con el trabajo, que es el de su diagnóstico.
+  final String? id;
 
   /// Nula si el trabajo no es de una bici: una rueda suelta, una cotización.
   final Bike? bike;
@@ -116,6 +126,9 @@ class JobGlanceBike {
   final List<String> notes;
   final String? photo;
   final List<JobGlanceLine> lines;
+
+  /// La última vez que alguien anotó algo en su diagnóstico.
+  final DateTime? reviewedAt;
 
   String? get name => switch (bike) {
         final bike? when bike.displayName.trim().isNotEmpty =>
@@ -129,19 +142,28 @@ class JobGlanceBike {
   Iterable<JobGlanceLine> get parts => lines.where((line) => !line.isService);
 }
 
+/// Quién dejó la bici.
+typedef JobGlanceCustomer = ({String id, String name, String? phone});
+
 @immutable
 class JobGlance {
   const JobGlance({
     required this.jobId,
     required this.bikes,
     this.number,
+    this.customer,
     this.arrivedAt,
+    this.movedAt,
     this.discount = 0,
   });
 
   final String jobId;
   final String? number;
+  final JobGlanceCustomer? customer;
   final DateTime? arrivedAt;
+
+  /// Desde cuándo está en su estado.
+  final DateTime? movedAt;
   final double discount;
 
   /// Una por bici. Un trabajo sin bici trae una sola, sin nombre; lo que no es
@@ -176,7 +198,9 @@ class JobGlance {
     return JobGlance(
       jobId: id,
       number: _text(raw['job_number']),
-      arrivedAt: DateTime.tryParse(raw['arrival_date']?.toString() ?? ''),
+      customer: _customer(raw['customer']),
+      arrivedAt: _instant(raw['arrival_date']),
+      movedAt: _instant(raw['status_updated_at']),
       discount: _number(raw['discount_amount']) ?? 0,
       bikes: [
         for (final (index, row) in jobBikes.indexed)
@@ -196,6 +220,15 @@ class JobGlance {
     );
   }
 
+  static JobGlanceCustomer? _customer(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    final name = _text(raw['name']);
+    return id == null || name == null
+        ? null
+        : (id: id, name: name, phone: _text(raw['phone']));
+  }
+
   static JobGlanceBike _bike(
     Map<Object?, Object?> row, {
     required List<JobGlanceLine> lines,
@@ -209,7 +242,9 @@ class JobGlance {
     final said = jobTextLines(row['technician_notes']?.toString());
     final photos = row['image_urls'];
     return JobGlanceBike(
+      id: _text(row['id']),
       bike: bike,
+      reviewedAt: _instant(row['diagnosis_sheet_updated_at']),
       request: own.isEmpty ? request : own,
       notes: said.isEmpty ? notes : said,
       photo: (bike == null
@@ -299,6 +334,8 @@ String? _text(Object? raw) {
   final text = raw?.toString().trim();
   return text == null || text.isEmpty ? null : text;
 }
+
+DateTime? _instant(Object? raw) => DateTime.tryParse(raw?.toString() ?? '');
 
 double? _number(Object? raw) => switch (raw) {
       num() => raw.toDouble(),

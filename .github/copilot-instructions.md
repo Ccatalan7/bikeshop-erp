@@ -3076,12 +3076,11 @@ never be printed.
   into the other's store.
 - The exposed modern `default` key was revoked on 2026-07-25. Never recover or
   reuse a secret from CLI key-list output.
-- The legacy `service_role` JWT is compromised and must not be added to any new
-  consumer. It remains enabled only while existing consumers are migrated.
-- The legacy `anon` JWT is public client configuration, not a privileged
-  secret, and remains active only for unmigrated clients.
-- Do not rotate or disable legacy keys as an ordinary cleanup. Map and migrate
-  every consumer using the security remediation plan first.
+- The legacy `anon` and `service_role` JWT keys have been off since 2026-12-31,
+  and the HS256 secret that signed them is revoked: sessions are signed with
+  ES256. A key that starts with `eyJ` opens nothing; use the publishable or the
+  secret key. Edge Functions still read `SUPABASE_ANON_KEY` and
+  `SUPABASE_SERVICE_ROLE_KEY`: the platform fills both with the new keys.
 
 ## Project-scoped Edge Function operations
 

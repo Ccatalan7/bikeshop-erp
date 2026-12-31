@@ -4,8 +4,9 @@
 # Usage: backup_restore_drill.sh <base-...dump.cms> [production|local]
 #
 # Checks the archive's .sha256 when it is next to it, decrypts with the
-# private key (the Keychain entry of backup_create_key.sh, or the PEM file in
-# BACKUP_PRIVATE_KEY_FILE), restores into a disposable database of the local
+# private key (the PEM file in BACKUP_PRIVATE_KEY_FILE, the Keychain entry of
+# backup_create_key.sh or, on a Mac that does not have it, the second copy in
+# the vault), restores into a disposable database of the local
 # Supabase container, compares the rows of every restored public table with
 # the database the backup came from (production by default), and drops the
 # disposable database. It never writes to that source and never prints a row.
@@ -51,9 +52,11 @@ trap cleanup EXIT
 
 if [[ -n "${BACKUP_PRIVATE_KEY_FILE:-}" ]]; then
   cp "$BACKUP_PRIVATE_KEY_FILE" "$work/key.pem"
-else
+elif security find-generic-password -s "$BACKUP_KEY_SERVICE" -a "$USER" >/dev/null 2>&1; then
   security find-generic-password -w -s "$BACKUP_KEY_SERVICE" -a "$USER" 2>/dev/null |
-    base64 -D >"$work/key.pem" || die "No private key in the Keychain ('$BACKUP_KEY_SERVICE')"
+    base64 -D >"$work/key.pem"
+else
+  bash "$DB_ROOT/scripts/db/backup_key_second_copy.sh" read "$work/key.pem"
 fi
 chmod 600 "$work/key.pem"
 

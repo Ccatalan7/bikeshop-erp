@@ -12,7 +12,7 @@
     "h-responder": [760, 1560, "Responder a Ignacia desde Hoy: lo que escribió, los precios del catálogo y la propuesta de Claude"],
   };
   const BARRA = "En la barra derecha";
-  const STEPS = [["Quién espera", "Mensajería y «Hoy»"], ["Un precio", "Se mira y se contesta"], ["Qué bici es", "Una foto, antes de nada"], ["¿Está lista?", "El día, no la hora"], ["La plata", "Los datos, y confirmar"], ["Pasaron 24 horas", "Un saludo, y esperar"], ["Claude", "De noche, y en «Hoy»"], ["Otros casos", "Y si algo no sale"]];
+  const STEPS = [["Quién espera", "Mensajería y «Hoy»"], ["Un precio", "Se mira y se contesta"], ["Qué bici es", "Una foto, antes de nada"], ["¿Está lista?", "El día, no la hora"], ["La plata", "Los datos, y confirmar"], ["Pasaron 24 horas", "Un saludo, y esperar"], ["Claude", "Si nadie alcanza, y en «Hoy»"], ["Otros casos", "Y si algo no sale"]];
   const BEATS = [
     { s: 1, scene: "espera", title: "El mesón está vacío, y hay tres esperando", text: "En el mesón se ve quién llegó. En el chat hay que mirar.", note: "Ignacia, Tomás y sus montos son un ejemplo. Las pantallas son las de verdad." },
     { s: 1, img: "b-bandeja", k: BARRA, hs: [0, 25.8, 87.4, 30.6], tag: "Sin leer", title: "1. «Mensajería»", text: "En verde, lo que nadie ha abierto. Arriba, lo último que llegó.", tags: [["na", "Ojo", "El número se borra para todos apenas uno abre el chat, haya contestado o no."]] },
@@ -34,7 +34,7 @@
     { s: 6, img: "c-saludo", k: BARRA, hs: [2.6, 25.4, 94.4, 29.4], tag: "Así le llega", title: "Sale un saludo primero", text: "Se abre solo: «Primer contacto», se lee y «Enviar». Va con el nombre de la cuenta que está abierta." },
     { s: 6, img: "c-contesto", k: BARRA, hs: [0, 13.8, 87.4, 16.4], tag: "Lo que faltaba decirle", title: "Cuando contesta, «Usar»", text: "Lo escrito quedó arriba del chat, a la vista de todos. «Usar» lo baja al campo.", tags: [["auto", "Salen siempre", "El presupuesto, el aviso de que está lista, el comprobante y un PDF."]] },
 
-    { s: 7, scene: "noche", title: "Con el taller cerrado contesta Claude", text: "Lo simple, como el horario. En el chat se ve con su nombre.", tags: [["person", "Al abrir", "Se lee qué preguntaron y qué les dijo."]] },
+    { s: 7, scene: "noche", title: "Si nadie contesta, contesta Claude", text: "Con el taller cerrado, al rato. Abierto, a los 15 minutos en Instagram y a los 45 en WhatsApp. Sólo lo simple, y se ve con su nombre.", tags: [["person", "Al abrir", "Se lee qué preguntaron y qué les dijo."]] },
     { s: 7, img: "h-responder", k: BARRA, hs: [2.4, 75.4, 82.4, 23.8], tag: "Se puede cambiar", title: "10. Si ya dejó una respuesta escrita", text: "Al tocar «Responder» en «Hoy». Se lee, se cambia lo que no va y se envía. Arriba dice de qué precios la sacó.", tags: [["person", "Una persona", "Siempre la manda alguien: esa no sale sola."]] },
 
     { s: 8, sheet: "noSale", k: "Si algo no sale", title: "Los casos de todos los días", text: "Lo que ya le llegó no se puede borrar." },
@@ -67,7 +67,7 @@
         ["5", "Su trabajo, arriba", "En qué va."], ["6", "El día, no la hora", "Si está lista."],
         ["", "El aviso de que está lista", ""],
         ["7", "Los datos para transferir", "Un toque."], ["8", "Se confirma con la plata", "No con el comprobante."],
-        ["9", "Más de 24 horas, un saludo", "Lo escrito queda esperando."], ["", "De noche contesta Claude", ""],
+        ["9", "Más de 24 horas, un saludo", "Lo escrito queda esperando."], ["", "Si nadie alcanza, contesta Claude", ""],
         ["10", "Lo que propone Claude", "Se lee, y recién ahí se envía."],
       ];
       return `<div class="sheet-in"><div class="box"${I(0)}><ol class="chain dos">${r.map((x, i) => `<li${I(i * 0.5 + 1)}><span class="ic ${/^\d+$/.test(x[0]) ? "p" : ""}">${parseInt(x[0], 10) || ICON.tick}</span><span><b>${x[1]}</b>${x[2] ? `<small>${x[2]}</small>` : ""}</span></li>`).join("")}</ol>

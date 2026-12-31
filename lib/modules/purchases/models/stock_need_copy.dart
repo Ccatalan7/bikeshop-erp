@@ -175,12 +175,20 @@ String stockLate(num units, String? supplier, DateTime? askedOn,
       if (askedOn != null && now != null) stockDay(askedOn, now: now),
     ].join(' · ');
 
+/// `hoy no tiene` o, si dejó de traer esa marca, `ya no trae Shimano`. Con
+/// [starts], parte la frase.
+String stockGone(String? brand, {bool starts = false}) => brand == null
+    ? '${starts ? 'Hoy' : 'hoy'} no tiene'
+    : '${starts ? 'Ya' : 'ya'} no trae $brand';
+
 /// Por qué algo que falta no va solo en el pedido de quien lo vende siempre:
 /// `Distribuidora Norte hoy no tiene`, o lo que ya le debe.
 String? stockHeld(StockNeed need, {DateTime? now}) {
   final buy = need.buy;
   if (buy == null || !buy.held) return null;
-  if (buy.gone) return '${buy.supplier ?? 'El de siempre'} hoy no tiene';
+  if (buy.gone) {
+    return '${buy.supplier ?? 'El de siempre'} ${stockGone(buy.goneBrand)}';
+  }
   final owed = [
     for (final order in need.late)
       if (order.supplier == buy.supplier) order,

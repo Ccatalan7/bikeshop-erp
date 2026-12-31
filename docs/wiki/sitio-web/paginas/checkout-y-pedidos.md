@@ -1,10 +1,10 @@
 ---
 titulo: Carrito, checkout y pedidos online
 resumen: cómo compra un cliente en vinabike.cl, qué pagos acepta, qué pasa con el stock, la venta y los correos, y dónde opera el pedido el equipo
-fuentes: [repositorio, editores-de-sitios]
-archivos: [supabase/migrations/20261222020000_online_transfer_stock.sql, supabase/migrations/20261222021000_online_transfer_receipts.sql, supabase/migrations/20261222022000_customer_transfer_notice.sql, supabase/functions/mail-sync/transfer_receipt.ts, lib/modules/website/widgets/online_order_transfer_flow.dart, supabase/migrations/20261231321000_a_transfer_that_did_not_arrive.sql, lib/modules/website/widgets/transfer_not_arrived_dialog.dart, docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/migrations/20261201120000_mercadopago_unpaid_orders_close.sql, supabase/functions/_shared/mercadopago_order_settlement.ts, supabase/functions/_shared/mercadopago_payment_application.ts, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
+fuentes: [repositorio, editores-de-sitios, ingreso-con-google]
+archivos: [supabase/migrations/20261222020000_online_transfer_stock.sql, supabase/migrations/20261222021000_online_transfer_receipts.sql, supabase/migrations/20261222022000_customer_transfer_notice.sql, supabase/functions/mail-sync/transfer_receipt.ts, lib/modules/website/widgets/online_order_transfer_flow.dart, supabase/migrations/20261231321000_a_transfer_that_did_not_arrive.sql, lib/modules/website/widgets/transfer_not_arrived_dialog.dart, docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/migrations/20261201120000_mercadopago_unpaid_orders_close.sql, supabase/functions/_shared/mercadopago_order_settlement.ts, supabase/functions/_shared/mercadopago_payment_application.ts, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/test/google_at_checkout_test.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
 tablas: [online_transfer_settings, online_transfer_stock, online_transfer_receipts, online_orders, online_order_payment_settlements, online_order_items, online_order_inventory_reservations, online_order_access_tokens, online_order_payment_preferences, online_order_events, online_order_official_documents, online_order_corrections, online_order_shipments, online_shipping_zones, online_shipping_rate_tiers, online_shipping_bike_categories, expenses, expense_attachments, website_settings]
-revisado: 2026-12-21
+revisado: 2026-12-30
 ---
 
 # Carrito, checkout y pedidos online
@@ -552,6 +552,29 @@ aviso abre el pedido (`trg_online_orders_push_alert` → `push-notification`, de
   modo de sólo lectura, sin diferencias). Límite: 30 correos por hora, que
   Supabase sólo permite con servidor de correo propio `[Prod 2026-10-04]`.
 
+### Entrar con Google al pagar (2026-12-30)
+
+En la sección 1 de `/checkout`, sobre los campos: «Continuar con Google» y «o
+completa tus datos». Lo ve quien no tiene sesión, y al volver la cuenta pone el
+nombre, el correo, el teléfono y la dirección. Quien paga como invitado hace lo
+mismo que antes `[Repo]`.
+
+- **El viaje.** Lo escrito espera en la pestaña (`vb-checkout-draft`, nunca la
+  contraseña) y el carro no se toca. `vinabikeSession.google` sale a Google,
+  `/auth/callback` canjea la vuelta y regresa a `/checkout`, haya entrado o no:
+  cancelar vuelve en silencio y una falla vuelve con `?google=no` y su aviso.
+  Con el carro vacío se ve sólo «No hay productos para finalizar».
+- **Lo elegido antes de entrar se queda:** el retiro, el medio de pago y una
+  dirección escrita, que no se cambia por la guardada. `begin_checkout` no se
+  mide otra vez: es la misma visita.
+- **Dentro de otra app no sale.** Google rechaza el ingreso en el navegador de
+  Instagram, Facebook, TikTok o WhatsApp
+  ([ingreso con Google](../fuentes/ingreso-con-google.md)). Lo decide
+  `vinabikeSession.offersGoogle`, igual para el login, que ahí dice que se abra
+  en Safari o Chrome, y para la página del QR, que deja sólo el correo.
+- **Cuánto se usa** se cuenta en la base: pedidos con `customer_id` cuya cuenta
+  tiene identidad de Google. No lleva un evento propio en GA4.
+
 ## Estados del pedido
 
 Pendiente → Confirmado → En preparación → Listo para retiro / Despachado →
@@ -876,6 +899,24 @@ pagado `[Repo]`.
 
 ## Trampas
 
+- **Safari se salta, al volver atrás, la página de la que un guion salió
+  después del toque.** La llave PKCE se calculaba al tocar el botón y
+  `crypto.subtle` contesta cuando el toque ya terminó: «atrás» desde Google
+  llevaba a la página anterior al pago (en el login pasaba igual). Ahora la
+  llave se prepara al mostrar el botón y la salida va dentro del toque
+  `[Repo 2026-12-30]`.
+- **Safari no pintaba el punto de la opción marcada al volver al pago desde
+  otro sitio** (Google, Mercado Pago): el cliente no veía elegida ni la entrega
+  ni el medio de pago. Era un `radial-gradient`; ahora es un disco con su aro.
+  Visto en vinabike.cl con el motor de Safari 27 `[Prod 2026-12-30]`.
+- **Un aviso del pago en el teléfono tenía media pantalla:** con `left:50%` y
+  sin ancho propio, un `position:fixed` se encoge a lo que queda a su derecha.
+  Lleva `width:max-content` y va sobre el botón del chat `[Repo 2026-12-30]`.
+- **Probar en el motor de Safari sin un iPhone:** un `WKWebView` en un programa
+  Swift, con `customUserAgent` de iPhone y toques con `NSEvent` (un `click()` de
+  guion no cuenta como gesto). Va con `windowOcclusionDetectionEnabled` en
+  falso: escondida, la vista congela las transiciones y la foto muestra las
+  etiquetas encima de lo escrito, una falla que no existe `[Repo 2026-12-30]`.
 - **`transaction_amount` no es lo que pagó el cliente** cuando hay despacho:
   Mercado Pago deja `shipments.cost` fuera y lo informa en `shipping_amount`.
   Comparar sólo `transaction_amount` con el total rechaza todo pago con
@@ -925,6 +966,12 @@ pagado `[Repo]`.
 
 ## En el código y la base
 
+- Google al pagar: `storefront_script.dart` (`vinabikeSession`: `offersGoogle`,
+  `google` y `pkce`, los mismos del login y del QR), `checkout_page_script.dart`
+  (`goGoogle`, `takeDraft`), `login_page_script.dart` (`entering`,
+  `notEntered`) y `services/storefront_html/test/google_at_checkout_test.dart`,
+  que recorre el HTML real en Node con `test/support/page_in_node.js`. Ese
+  navegador mínimo sirve para probar lo que decide cualquier otra página.
 - `20261222020000` aporta `online_transfer_settings.mode` por tienda. Sin fila
   o sin textos completos se observa en `shadow`. En `off` no se observa.
   `live` necesita el texto para elegir transferencia, los cinco asuntos y

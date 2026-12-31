@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "debug-app-eval-says-its-value",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/app_eval.mjs",
+      "sha256": "b1db4fd94baac110493d9ae47470da0936462dc46e2dee854be8f6e8f6d2e765"
+    }
+  ]
+}

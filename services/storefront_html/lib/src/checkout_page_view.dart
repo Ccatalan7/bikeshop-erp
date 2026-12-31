@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/models/customer_auth_forms.dart';
 import 'package:vinabike_public_core/public_store/models/public_checkout_capabilities.dart';
 import 'package:vinabike_public_core/public_store/models/public_on_order_lead.dart';
 import 'package:vinabike_public_core/public_store/models/public_shipping_promise.dart';
 import 'package:vinabike_public_core/shared/utils/chilean_utils.dart';
 
 import 'cart_page_model.dart';
+import 'login_page_view.dart' show googleGlyph;
 import 'material_icons.dart';
 import 'shared_files.dart';
 import 'site_layout.dart';
@@ -361,12 +363,35 @@ Component _option({
   ],
 );
 
+/// Google's way in, above the fields: the account brings the name, the
+/// e-mail, the phone and the address. It comes hidden; the script shows it to
+/// a visitor without a session, and never inside another app's browser, where
+/// Google refuses it.
+Component _google() => div(
+  classes: 'co-google',
+  attributes: {'data-co-google': '', 'hidden': ''},
+  [
+    button(
+      attributes: {'type': 'button', 'data-act': 'google'},
+      [
+        RawText(googleGlyph),
+        span(classes: 'co-spin', const []),
+        span([.text(customerAuthGoogle(CustomerAuthMode.login))]),
+      ],
+    ),
+    p([
+      span([.text('o completa tus datos')]),
+    ]),
+  ],
+);
+
 Component _form(CheckoutPageData data) => _el(
   'form',
   classes: 'co-form',
   attributes: {'data-co-form': '', 'novalidate': ''},
   children: [
     _section('1. Información de contacto', [
+      _google(),
       div(classes: 'co-stack', [
         _field(
           name: 'name',

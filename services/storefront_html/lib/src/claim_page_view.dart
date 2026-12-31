@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/models/customer_auth_forms.dart';
 import 'package:vinabike_public_core/public_store/models/customer_claim_words.dart';
 
 import 'claim_page_script.dart';
@@ -87,6 +88,7 @@ final claimPageWords = <String, Object?>{
   'session': customerClaimSessionLine('{email}'),
   'greeting': customerClaimGreeting(null),
   'greetingNamed': customerClaimGreeting('{name}'),
+  'googleFailed': customerAuthGoogleFailed,
   'problems': {
     for (final status in const [
       'invalid',
@@ -227,7 +229,7 @@ Component _form() => section(classes: 'lg-form', [
             classes: 'lg-google cl-google',
             attributes: {'type': 'button', 'data-google': '', 'hidden': ''},
             [
-              RawText(loginGoogleGlyph),
+              RawText(googleGlyph),
               span([.text(customerClaimGoogle)]),
             ],
           ),

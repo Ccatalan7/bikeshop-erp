@@ -487,6 +487,7 @@ class StockNeedBuy {
     this.contents = 1,
     this.today,
     this.gone = false,
+    this.goneBrand,
     this.late = false,
   });
 
@@ -507,8 +508,9 @@ class StockNeedBuy {
   /// De dónde sale [cost] cuando no es el de la última compra.
   final StockCostToday? today;
 
-  /// Su archivo dice que hoy no le queda.
+  /// Hoy no le queda: lo dice su archivo o su tienda, o dejó de traer [goneBrand].
   final bool gone;
+  final String? goneBrand;
 
   /// Ya lo debe de un pedido atrasado.
   final bool late;
@@ -585,6 +587,7 @@ class StockNeedBuy {
       contents: math.max(_int(raw['contents']) ?? 1, 1),
       today: StockCostToday.fromMap(raw),
       gone: raw['gone'] == true,
+      goneBrand: raw['gone_brand']?.toString(),
       late: raw['late'] == true,
     );
   }
@@ -613,6 +616,7 @@ class StockNeedProduct {
     this.contents = 1,
     this.today,
     this.gone = false,
+    this.goneBrand,
     this.brandId,
     this.brand,
     this.brandLogo,
@@ -646,6 +650,7 @@ class StockNeedProduct {
   /// Como en [StockNeedBuy].
   final StockCostToday? today;
   final bool gone;
+  final String? goneBrand;
   DateTime? get costOn => today?.on ?? boughtOn;
 
   /// Para pedir éste en vez del que se propone. Sin proveedor no se puede.
@@ -666,6 +671,7 @@ class StockNeedProduct {
           contents: contents,
           today: today,
           gone: gone,
+          goneBrand: goneBrand,
         );
 
   static StockNeedProduct? fromMap(Object? raw) {
@@ -687,6 +693,7 @@ class StockNeedProduct {
       contents: math.max(_int(raw['contents']) ?? 1, 1),
       today: StockCostToday.fromMap(raw),
       gone: raw['gone'] == true,
+      goneBrand: raw['gone_brand']?.toString(),
       brandId: raw['brand_id']?.toString(),
       brand: raw['brand'] == null ? null : _oneLine(raw['brand']),
       brandLogo: raw['brand_logo']?.toString(),

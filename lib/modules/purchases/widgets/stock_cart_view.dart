@@ -819,7 +819,7 @@ class _Row {
   /// Por qué hoy no se puede comprar.
   String? get blocked => switch ((offer, _bought)) {
         (final offer?, _) when !offer.buyable => offer.state.label,
-        (_, final buy?) when buy.gone => 'Hoy no tiene',
+        (_, final buy?) when buy.gone => stockGone(buy.goneBrand, starts: true),
         _ => null,
       };
 
@@ -1133,7 +1133,8 @@ class _CartItem extends StatelessWidget {
                                       fontWeight: FontWeight.w600)),
                             TextSpan(text: row.lasts),
                           ]),
-                          maxLines: 2,
+                          // El nombre de una marca puede pedir otra línea.
+                          maxLines: blocked != null ? 3 : 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,

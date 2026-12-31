@@ -68,7 +68,8 @@ qué pide Google y el oficio, qué está en vivo y qué falta. Cómo se mantiene
   [Flutter web](fuentes/flutter-web.md) · [GA4](fuentes/ga4.md) ·
   [schema.org](fuentes/schema-org.md) · [tiendas de referencia](fuentes/referentes.md) ·
   [Instagram y Meta Business Suite](fuentes/instagram-y-meta.md) ·
-  [editores de sitios](fuentes/editores-de-sitios.md)
+  [editores de sitios](fuentes/editores-de-sitios.md) ·
+  [ingreso con Google](fuentes/ingreso-con-google.md)
 - Internas: [contratos del repositorio](fuentes/repositorio.md) ·
   [consolas de Google](fuentes/consolas-google.md)
 - Wiki hermano: [compatibilidad de partes](../compatibilidad/index.md) (fichas

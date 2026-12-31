@@ -4,6 +4,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/utils/responsive_viewport.dart';
+import '../services/bikeshop_service.dart' show JobStatusChange;
 import '../services/job_approval_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../widgets/job_approval_block.dart';
@@ -21,6 +22,7 @@ import '../widgets/job_phase_panel.dart' show JobPhasePanel;
 import '../widgets/job_stage_move_reason_panel.dart';
 import '../widgets/job_status_phase_list.dart';
 import 'job_move_questions.dart';
+import 'job_status_undo_snackbar.dart' show jobStatusChangeToUndo;
 import '../widgets/warranty_decision_pending_notice.dart';
 import '../../purchases/widgets/stock_controls.dart' show stockUrgentInk;
 
@@ -28,7 +30,8 @@ import '../../purchases/widgets/stock_controls.dart' show stockUrgentInk;
 // calendario y el chat (R-27): los estados de la fase en que va, los repuestos
 // que espera (`JobPartsPanel`) y la decisión de garantía. Con el plan completo
 // cada falta abre su arreglo y los destinos anuncian sus efectos. La
-// tabla abre también las fases aquí, desde «Pasos del trabajo». La ficha
+// tabla abre también las fases aquí, desde «Pasos del trabajo». El último
+// cambio se puede deshacer desde arriba mientras la base lo acepte. La ficha
 // y el chat conservan su propio acceso. Crear, editar, ordenar o borrar
 // estados es de «Estados personalizados» (`/taller/estados`). Quien lo abre
 // decide qué hace cada acción: el menú no guarda nada por su cuenta. Con la
@@ -92,6 +95,10 @@ class JobStatusManager extends StatefulWidget {
       onPlannedStatusSelected;
   final Future<bool> Function(JobStepOption, JobMovePresenter)? onPlannedAction;
 
+  /// Deshace el último cambio, con la misma función que la franja de quien lo
+  /// abre. Se ofrece mientras la base lo acepte ([JobNextPlan.undo]).
+  final ValueChanged<JobStatusChange>? onUndoMove;
+
   const JobStatusManager({
     super.key,
     required this.job,
@@ -115,6 +122,7 @@ class JobStatusManager extends StatefulWidget {
     this.onPlanAction,
     this.onPlannedStatusSelected,
     this.onPlannedAction,
+    this.onUndoMove,
   });
 
   @override
@@ -484,11 +492,15 @@ class _JobStatusManagerState extends State<JobStatusManager> {
         final parts = offer || sale || plan?.lacks('part') == true
             ? null
             : _buildPartsEntry(context);
+        final undo = plan == null
+            ? null
+            : _undoEntry(context, plan, touch: usesCompactLayout);
         final showsHeadSections = plan != null || isWarranty || showsApproval;
         final statusContent = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (undo != null) undo,
             if (plan != null && !offerMenu && widget.jobBikeId == null)
               ..._pendingEntries(plan, touch: usesCompactLayout),
             if (offerMenu) ..._offerEntries(plan, touch: usesCompactLayout),
@@ -719,6 +731,138 @@ class _JobStatusManagerState extends State<JobStatusManager> {
       JobMoveEffect.tellsCustomer => 'Avisa al cliente',
       _ => null,
     };
+  }
+
+  /// El último cambio, para quien se da cuenta tarde de que se equivocó: a
+  /// qué estado vuelve y qué más se devuelve con él. Va primero y aparte,
+  /// porque dura diez minutos y lo demás del menú es de siempre.
+  Widget? _undoEntry(BuildContext context, JobNextPlan plan,
+      {required bool touch}) {
+    final onUndo = widget.onUndoMove;
+    final undo = plan.undoAt(DateTime.now());
+    if (onUndo == null || undo == null) return null;
+    // Con varias bicis, el cambio pudo ser de una sola: el trabajo sigue en
+    // su estado y la que vuelve es ella. En el menú de otra bici no va.
+    final bikeId = widget.jobBikeId ??
+        (undo.statusId == plan.statusId && undo.bikes.length == 1
+            ? undo.bikes.keys.first
+            : null);
+    if (bikeId != null && !undo.bikes.containsKey(bikeId)) return null;
+    final status = widget.jobStatusService
+        .getStatusById(bikeId == null ? undo.statusId : undo.bikes[bikeId]);
+    if (status == null) return null;
+    final bike = widget.jobBikeId != null
+        ? null
+        : widget.jobBikes
+            .where((link) => link.id == bikeId)
+            .firstOrNull
+            ?.displayName;
+    final also = [
+      if (bike != null) bike,
+      for (final item in undo.returns) item.label,
+    ].join(' · ');
+    final scheme = Theme.of(context).colorScheme;
+    final size = touch ? 15.0 : 14.0;
+    void run() {
+      final change = jobStatusChangeToUndo(widget.job, undo);
+      Navigator.pop(context);
+      onUndo(change);
+    }
+
+    final onTap = _isChangingStatus ? null : run;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          enabled: onTap != null,
+          label: [
+            'Deshacer',
+            'Vuelve a ${status.name}',
+            if (also.isNotEmpty) also,
+          ].join(' · '),
+          excludeSemantics: true,
+          onTap: onTap,
+          child: InkWell(
+            key: const ValueKey('job-move-undo'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: touch ? 48 : 38),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 13, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.undo_rounded,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Deshacer',
+                          style: TextStyle(
+                            fontSize: size,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: status.colorValue,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  status.name,
+                                  style: TextStyle(
+                                    fontSize: size,
+                                    fontWeight: FontWeight.w500,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (also.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        also,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: touch ? 13 : 12,
+                          fontWeight: FontWeight.w500,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Divider(height: 10),
+      ],
+    );
   }
 
   /// La lectura ya trae la prioridad. Las piezas se abren en conjunto:

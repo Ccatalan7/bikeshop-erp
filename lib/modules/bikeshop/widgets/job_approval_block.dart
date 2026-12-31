@@ -64,7 +64,11 @@ class JobApprovalBlock extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final current = approval;
     final rejected = job.quotationStatus == QuotationStatus.rejected;
-    final expired = job.quotationStatus == QuotationStatus.expired;
+    // Vencido también por fecha: la base ya no lo deja enviar, aunque nadie lo
+    // haya marcado (`job_quote_state_refusal_internal`). Reabrir es para el que
+    // quedó cerrado; el que venció solo se extiende en su fecha.
+    final expired = job.effectiveQuotationStatus == QuotationStatus.expired;
+    final closedAsExpired = job.quotationStatus == QuotationStatus.expired;
     final legacyApproved =
         current == null && job.quotationStatus == QuotationStatus.approved;
 
@@ -143,7 +147,7 @@ class JobApprovalBlock extends StatelessWidget {
           busy: busy,
           onPressed: busy ? null : () => onUndo!(current),
         ),
-      if ((rejected || expired) && onReopen != null)
+      if ((rejected || closedAsExpired) && onReopen != null)
         VbButton(
           label: 'Reabrir',
           variant: VbButtonVariant.secondary,
@@ -193,8 +197,9 @@ class JobApprovalBlock extends StatelessWidget {
           onRegister: onRegister!,
           // «No aceptó…» rechaza el presupuesto entero; lo que no acepta de un
           // cambio se marca en su línea (B3.1).
-          onReject:
-              current != null || legacyApproved || expired ? null : onReject,
+          onReject: current != null || legacyApproved || closedAsExpired
+              ? null
+              : onReject,
         ),
     ];
 

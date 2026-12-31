@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "google-at-the-checkout",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_auth_forms.dart",
+      "sha256": "d6a8ba27d3af3057fbb961bc3e9433b980383c80bc99ba70e399b29182402696"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_css.dart",
+      "sha256": "e2e763051af5bb8843ccb9bfd1a9adae4444b3c04f01d57da4a3d2c5e623f951"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_script.dart",
+      "sha256": "07bf30511ad92a563b740c70220dd6599ce802a14b1b7587d7895f66361b65e4"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_view.dart",
+      "sha256": "c5e04268a00ee60302492a56a456beeb944ca9a2783277a0ec92246c87e1ce78"
+    },
+    {
+      "path": "services/storefront_html/lib/src/claim_page_script.dart",
+      "sha256": "4e4d25bc3f4288925545d8c0e3f50279170e254eea74dbf7d7685e08b9dabe59"
+    },
+    {
+      "path": "services/storefront_html/lib/src/claim_page_view.dart",
+      "sha256": "70b5efefa05e2672fb1660fd5454cc992c8e1f80e33d607b79cc28aef6a7b702"
+    },
+    {
+      "path": "services/storefront_html/lib/src/login_page_css.dart",
+      "sha256": "416f61732d17c7d938c7da9ddf7b9d2d559a9be38404614e0db983a75f8be2f5"
+    },
+    {
+      "path": "services/storefront_html/lib/src/login_page_script.dart",
+      "sha256": "fadd630a91487d04b00ac27889d5f3fa85f2883b373a4e6ba30c319330a621cd"
+    },
+    {
+      "path": "services/storefront_html/lib/src/login_page_view.dart",
+      "sha256": "03b78113d7d335fc31d34027d28beacef463ef690cb812e4f9a9275a1c62c78b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "e6d68f67ca618414aa35b68f2965becfde1d2b10eebb053103f3859c8e04a5f0"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_script.dart",
+      "sha256": "c140c0d0e9675ee0c7ec52930994867db88f5f38f28e2fad867d4ec35775666e"
+    }
+  ]
+}

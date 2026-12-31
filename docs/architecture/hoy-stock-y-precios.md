@@ -373,15 +373,17 @@ también con el cierre apagado.
 
 Cómo se hace cada cosa aquí, con su porqué, de dónde salió y cuándo, para quien
 atiende, para el Asistente IA y para quien recién llega. Migraciones
-`20261216130000`, `20261217233000`, `20261217234000` y `20261217235000`; pgTAP
-`supabase/tests/shop_manual.sql` y
-`supabase/tests/the_manual_answers_from_the_records.sql`. Ninguna regla va en
+`20261216130000`, `20261217233000`, `20261217234000`, `20261217235000` y
+`20261231600000`; pgTAP `supabase/tests/shop_manual.sql`,
+`supabase/tests/the_manual_answers_from_the_records.sql` y
+`supabase/tests/the_question_reaches_who_knows.sql`. Ninguna regla va en
 este repositorio, que es público: viven en la base.
 
 | Tabla | Guarda |
 |---|---|
 | `shop_manual_entries` | Una regla: tema, título, texto, porqué, palabras con que se pregunta y quién la dijo (`owner`, `team`, `records`, `research`). Corregir crea otra y retira la anterior (`supersedes`); nada se borra |
-| `shop_manual_questions` | Lo que los registros no contestan. Con `title`, la respuesta entra al manual como se dijo |
+| `shop_manual_questions` | Lo que los registros no contestan. Con `title`, la respuesta entra al manual como se dijo y «Hoy» la nombra así. `moment` (`opening`, `closing`) es el rato en que se acaba de hacer |
+| `spoken_texts` | Cada vez que alguien habló en vez de escribir: dónde, cuánto duró y cómo salió. Ni el audio ni el texto |
 
 Hay tres clases de regla, y cada una se mantiene distinto:
 
@@ -407,12 +409,32 @@ dicho, y pone delante la que más importa (`priority`), entera. Antes de dejar u
 pregunta ahí se busca en los registros y en lo que ya se sabe: el 2026-12-29, de once
 abiertas ocho se contestaban solas. Son tres decisiones por día **de cada persona**; lo
 que cierran los registros o decide otra no gasta las suyas. «Otra»
-(`skip_shop_manual_v1`) la deja detrás de las demás por una semana. Se ofrece
-cuando marcó la entrada quien más sabe (`company_settings.shop_manual_teacher`,
-el id de su ficha de empleado; vacío, a cualquiera) y siempre a quien manda: la
-sesión del equipo del mesón la usan todos, así que no dice quién está. Por lo
-mismo no se sigue en `agent_today_items`: que esa persona salga no es que
-alguien lo hizo.
+(`skip_shop_manual_v1`) la deja detrás de las demás por una semana. No se sigue en
+`agent_today_items`: que quien la tenía salga no es que alguien lo hizo.
+
+**A quien trabaja en el local, a toda hora** (`company_settings.shop_manual_asks` =
+`shop`, `shop_manual_teacher_in_internal`): cinco días marcados en los últimos noventa
+con su cuenta (`shop_regular_internal`), tenga o no puesta la entrada. Quien parte entra
+solo a su segunda semana. Antes se ofrecía con la entrada de «quien enseña» puesta, y
+siempre a quien manda. En dos semanas no la contestó nadie: en el taller casi todas las
+entradas se escriben más tarde, así que en 4 de 8 jornadas estuvo entre 0 y 9 minutos a
+la vista, y quien manda no es quien sabe. **Lo que depende de una entrada puesta llega
+tarde: aquí se marca al irse.** La de abrir va primero hasta dos horas después de abrir;
+la de cerrar, desde 75 minutos antes (`moment`).
+
+**Se contesta hablando** (`company_settings.spoken_text_mode` = `on`), en «Hoy» y en
+«Manual del taller». La app graba, la función `spoken-text` lo escribe con el mismo
+proveedor que los audios de los clientes, y el texto vuelve al campo, una frase por
+línea, para revisarlo y guardarlo: no se guarda solo. Si no se pudo escribir, el audio
+sigue en el equipo y «Reintentar» lo manda otra vez. Lo dicho vive fuera de la pantalla
+(`SpokenDraft`): cambiar de panel o cerrar la ventana no lo bota, y la fila dice «Sin
+guardar». Otra pantalla que quiera dictar usa `SpokenDraft` y `SpokenBar` con su propio
+`place`.
+
+**Una regla se guarda y se lee entera.** Caben 4.000 letras, lo mismo que en una
+respuesta. El asistente recibe sus líneas repartidas en los ocho textos que acepta
+(`shop_manual_body_parts_internal`): hasta el 2026-12-31 leía las ocho primeras, y a tres
+reglas les faltaba el final.
 
 **Una función nueva puede dejar vieja una regla.** El manual es lo que el asistente le
 enseña a quien recién llega: cuando cambia cómo se hace algo en el ERP, la regla que
@@ -783,6 +805,13 @@ es su costo. `20261231193000`; pgTAP `what_it_costs_today.sql`.
   cambia pocas. Con otro proveedor que el de siempre, al momento.
 - **No le queda** (`gone`). Su archivo, de menos de tres días, dice cero. Se propone otra que
   sirva para lo mismo; si no hay, sigue en «Falta», dice quién no tiene y no va sola en su pedido.
+- **Dejó de traer esa marca** (`gone_brand`, 2026-12-31, `20261231630000`). Quitarle una marca a un
+  proveedor en su ficha la sacaba de ahí y del buscador, pero la lista seguía proponiendo pedírsela.
+  Ahora cuenta como lo que no le queda y dice «ya no trae …»; tampoco se le ofrece lo que a otro le
+  falta, ni se lee su tienda por eso. Un solo dueño, `supplier_left_brands_internal`: lo quitado, desde
+  su fecha. Con `removed_at` por venir, hasta ese día se le puede seguir pidiendo, y reponer la marca lo
+  deshace. No depende de `stock_cost_today`: no es un precio, lo decidió una persona. pgTAP
+  `what_a_supplier_no_longer_carries.sql`.
 - **Una caja atrasada no tapa lo que falta** (`late`). `stock_need_incoming_internal` es lo que
   viene, por necesidad. Lo que pasó en una semana el plazo más largo de ese proveedor deja de
   contar, y a quien lo debe no se le pide solo de nuevo. El plazo es el del pedido o, de lo que

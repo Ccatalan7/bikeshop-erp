@@ -130,14 +130,15 @@ class JobGlanceGateway {
       TenantService().currentTenantId ?? (throw StateError('Sin taller'));
 
   /// La hoja de diagnóstico no viene: pesa más que todo lo demás junto.
-  static const _columns = 'id, job_number, arrival_date, client_request, '
-      'notes, discount_amount, '
+  static const _columns = 'id, job_number, arrival_date, status_updated_at, '
+      'client_request, notes, discount_amount, '
+      'customer:customers!mechanic_jobs_customer_id_fkey(id, name, phone), '
       'bikes:mechanic_job_bikes!mechanic_job_bikes_job_id_fkey('
       'id, order_index, work_requested, technician_notes, image_urls, '
-      'bike:bikes(*)), '
+      'diagnosis_sheet_updated_at, bike:bikes(*)), '
       'items:mechanic_job_items!mechanic_job_items_job_id_fkey('
-      'id, job_bike_id, item_type, service_product_id, product_name, quantity, '
-      'unit_price, total_price, notes, location_key, '
+      'id, job_bike_id, item_type, product_id, service_product_id, '
+      'product_name, quantity, unit_price, total_price, notes, location_key, '
       'service_configuration_data, created_at)';
 
   Future<List<JobGlance>> read(List<String> jobIds) async {

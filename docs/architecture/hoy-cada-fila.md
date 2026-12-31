@@ -341,7 +341,17 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 | Precios por aprobar | Abre la página | Por qué ese precio | Uno por uno, con «Aprobar» | pendiente |
 | En el taller, por diagnosticar, en pausa | Corre el paso | Qué hay que hacer | Lo pedido, los repuestos y el paso | hecho |
 | El mensaje no llegó | «Llamar» o «Escribirle» | Por qué | El motivo y el otro camino | pendiente |
-| Viene alguien, programa atrasado, «Manual del taller» | Se resuelven ahí | — | Igual | — |
+| Viene alguien, programa atrasado | Se resuelven ahí | — | Igual | — |
+| Falta en el manual (2026-12-31) | «Manual del taller · 3 por contestar» | Cuál es, y a quién preguntarle | «El manual», abajo | hecho |
+
+## El manual
+
+Lo que sólo sabe una persona, de a una y hasta tres al día por persona. Es la última línea, cerrada: el
+nombre corto de lo que falta y, debajo, «Falta en el manual». Abierta tiene un botón principal, siempre
+en el mismo lugar: «Hablar» con el campo vacío, «Listo» mientras se graba, «Reintentar» si no se pudo
+escribir y «Guardar» con algo escrito. «Otra» la deja para otro día. A medias dice «Sin guardar», y es la
+que se muestra aunque ya toque otra. Le sale a quien trabaja en el local, con o sin la entrada puesta. El
+contrato está en [hoy-stock-y-precios.md](hoy-stock-y-precios.md), «El manual del taller».
 
 ## Pruebas
 

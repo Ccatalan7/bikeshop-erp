@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/bikeshop_models.dart';
+import '../models/job_next_step.dart' show JobMoveUndo;
 import '../services/bikeshop_service.dart';
+import '../services/job_next_step_service.dart';
 import '../../../shared/utils/error_words.dart';
 
 /// La base ya no acepta el «Deshacer»: hubo otro cambio de estado después,
@@ -21,10 +23,21 @@ bool _isUndoExpired(Object error) =>
     error is PostgrestException &&
     error.message.contains('job_status_undo_expired');
 
+/// El cambio que el menú ofrece deshacer, como si acabara de responder el
+/// comando: lo deshace la misma función que la franja.
+JobStatusChange jobStatusChangeToUndo(MechanicJob job, JobMoveUndo undo) =>
+    JobStatusChange(
+      job: job,
+      changed: true,
+      usedAnswers: true,
+      transitionId: undo.transitionId,
+      fromStatusId: undo.statusId,
+    );
+
 /// Deshace [change] con el mismo comando del estado (B4.2): vuelve al estado
 /// de antes con la fila del registro, y ese regreso no pide motivo. Devuelve
 /// el trabajo como quedó; lanza [JobStatusUndoExpired] si la base ya no lo
-/// acepta.
+/// acepta. Lo que sigue queda puesto con la misma respuesta.
 Future<JobStatusChange> undoJobStatusChange(
   BikeshopService service,
   JobStatusChange change, {
@@ -37,7 +50,7 @@ Future<JobStatusChange> undoJobStatusChange(
     throw const JobStatusUndoExpired();
   }
   try {
-    return await service.changeJobStatus(
+    final undone = await service.changeJobStatus(
       jobId,
       fromStatusId,
       operationKey: const Uuid().v4(),
@@ -46,6 +59,8 @@ Future<JobStatusChange> undoJobStatusChange(
       answers: change.usedAnswers ? const {} : null,
       onBikeFactProblems: onBikeFactProblems,
     );
+    JobNextStepService.shared.applyTransitionResponse(jobId, undone.nextSteps);
+    return undone;
   } catch (error) {
     if (_isUndoExpired(error)) throw const JobStatusUndoExpired();
     rethrow;
@@ -54,8 +69,8 @@ Future<JobStatusChange> undoJobStatusChange(
 
 /// «Estado: X · Deshacer» después de cambiar el estado (B4.2, como en el
 /// lienzo). Sin la fila del registro (un comprobante releído) o sin cambio,
-/// queda sólo «Estado: X». La franja dura diez segundos; después, volver se
-/// hace desde el menú (con la regla encendida, «Marcado por error»).
+/// queda sólo «Estado: X». La franja dura diez segundos; después, el menú de
+/// estado ofrece lo mismo mientras la base lo acepte (diez minutos).
 void showJobStatusChangedSnackBar(
   BuildContext context, {
   required JobStatusChange change,
@@ -78,6 +93,21 @@ void showJobStatusChangedSnackBar(
               onPressed: () => unawaited(onUndo()),
             )
           : null,
+    ),
+  );
+}
+
+/// «Estado: X» después de deshacer. Reemplaza a la franja que lo ofrecía: con
+/// el menú se puede deshacer antes de que ella se vaya.
+void showJobStatusUndone(
+  ScaffoldMessengerState? messenger, {
+  required String statusName,
+}) {
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+    SnackBar(
+      content: Text('Estado: $statusName'),
+      duration: const Duration(seconds: 2),
     ),
   );
 }

@@ -224,6 +224,73 @@ class JobAccepted {
   }
 }
 
+/// Lo que se devuelve junto con el estado al deshacer el último cambio.
+enum JobUndoReturn {
+  invoiceToDraft('invoice_draft', 'Factura a borrador'),
+  voidsInvoice('invoice_void', 'Anula factura'),
+  restoresInvoice('invoice_back', 'Repone factura'),
+  approval('approval', 'Quita aprobación'),
+  quote('quote', 'Reabre presupuesto'),
+  warranty('warranty', 'Quita evaluación'),
+  intake('intake', 'Quita recepción'),
+  part('part', 'Repuesto pendiente');
+
+  const JobUndoReturn(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+/// El último cambio de un trabajo, mientras la base acepte deshacerlo. Viaja
+/// con el plan: lo ofrece también el equipo que no hizo el cambio.
+class JobMoveUndo {
+  const JobMoveUndo({
+    required this.transitionId,
+    required this.statusId,
+    required this.until,
+    this.bikes = const {},
+    this.returns = const [],
+  });
+
+  /// La fila del registro que se deshace.
+  final String transitionId;
+
+  /// El estado del trabajo antes del cambio.
+  final String statusId;
+
+  /// La base dice cuántos segundos quedan, no una hora: el reloj de un equipo
+  /// atrasado no lo esconde antes ni lo ofrece después.
+  final DateTime until;
+
+  /// A qué estado vuelve cada bici que cambió, por su vínculo.
+  final Map<String, String> bikes;
+  final List<JobUndoReturn> returns;
+
+  static JobMoveUndo? fromMap(Object? raw, {DateTime? now}) {
+    if (raw is! Map) return null;
+    final transitionId = raw['transition_id']?.toString().trim() ?? '';
+    final statusId = raw['status_id']?.toString().trim() ?? '';
+    final seconds = _amount(raw['expires_in'])?.floor() ?? 0;
+    if (transitionId.isEmpty || statusId.isEmpty || seconds <= 0) return null;
+    final bikes = raw['bikes'];
+    final returns = raw['returns'];
+    return JobMoveUndo(
+      transitionId: transitionId,
+      statusId: statusId,
+      until: (now ?? DateTime.now()).add(Duration(seconds: seconds)),
+      bikes: Map.unmodifiable({
+        if (bikes is Map)
+          for (final entry in bikes.entries)
+            if (entry.value != null) '${entry.key}': '${entry.value}',
+      }),
+      returns: List.unmodifiable([
+        for (final value in JobUndoReturn.values)
+          if (returns is List && returns.contains(value.code)) value,
+      ]),
+    );
+  }
+}
+
 /// Qué sigue en un trabajo, como lo leyó la base.
 class JobNextPlan {
   const JobNextPlan({
@@ -257,6 +324,7 @@ class JobNextPlan {
     this.notices = false,
     this.documents = const {},
     this.bikeStatuses = const {},
+    this.undo,
   });
 
   final String jobId;
@@ -315,6 +383,13 @@ class JobNextPlan {
 
   /// Lo que el cliente aceptó por el chat y nadie agregó.
   final JobAccepted? accepted;
+
+  /// El último cambio, si al leerlo la base todavía aceptaba deshacerlo.
+  final JobMoveUndo? undo;
+
+  JobMoveUndo? undoAt(DateTime now) =>
+      undo != null && now.isBefore(undo!.until) ? undo : null;
+
   bool lacks(String code) => missing.any((m) => m.code == code);
   bool get offerOnly => facts.isQuotation && !facts.isInShop;
   bool get hasApproval =>
@@ -328,6 +403,23 @@ class JobNextPlan {
     }
     return null;
   }
+
+  /// La acción dicha entera, para donde el nombre de su fase no está al lado.
+  /// Nulo si el paso se dice con su nombre o con el del estado al que lleva.
+  String? spelledOut(JobStepCode step) => switch (step) {
+        JobStepCode.prepareQuote => 'Armar presupuesto',
+        JobStepCode.askChange when hasMovePlan => 'Pedir aprobación',
+        JobStepCode.approve when offerOnly => 'Registrar respuesta',
+        JobStepCode.closeQuote => 'Cerrar',
+        JobStepCode.partArrived when hasMovePlan => 'Llegó',
+        JobStepCode.resume when hasMovePlan => 'Retomar',
+        JobStepCode.contacted when hasMovePlan => 'Contactado',
+        JobStepCode.sendQuote => 'Enviar presupuesto',
+        JobStepCode.resendQuote => 'Reenviar presupuesto',
+        JobStepCode.approveChange => 'Aprobar cambio',
+        JobStepCode.pickedUp => 'Retiró sin servicio',
+        _ => null,
+      };
 
   /// El atajo de entrega sólo puede mostrar el destino y ofrecer la elección
   /// si el taller admite las dos acciones para esta misma bicicleta.
@@ -414,6 +506,7 @@ class JobNextPlan {
           Map<String, dynamic>.from(raw['documents'] as Map? ?? const {}),
       bikeStatuses: Map<String, String>.unmodifiable(
           raw['bike_statuses'] as Map? ?? const {}),
+      undo: JobMoveUndo.fromMap(raw['undo']),
     );
   }
 }

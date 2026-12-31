@@ -27,6 +27,9 @@ class FakeShopManualService implements ShopManualService {
   /// Cuántas decidió hoy quien mira.
   int done = 0;
 
+  /// `spoken_text_mode`: una pregunta se puede contestar hablando.
+  bool canSpeak = false;
+
   static List<Map<String, Object?>> defaultEntries() => [
         {
           'id': 'caro',
@@ -105,7 +108,9 @@ class FakeShopManualService implements ShopManualService {
           'id': question['id'],
           'area': question['area'],
           'title': question['question'],
+          'short': question['title'],
           'body': question['context'],
+          if (canSpeak) 'speak': true,
         },
     ]..sort((a, b) => _skipped.contains(a['id']) == _skipped.contains(b['id'])
         ? 0
@@ -152,6 +157,7 @@ class FakeShopManualService implements ShopManualService {
             entry,
       ],
       'questions': questions,
+      if (canSpeak) 'speak': true,
     };
     await holdLoad?.future;
     if (failure != null) throw failure;

@@ -15,7 +15,7 @@ create function pg_temp.ahora() returns timestamptz language sql immutable as $$
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
      from unnest(array['shop_manual_facts_internal(uuid, timestamptz)', 'refresh_shop_manual_facts_internal(uuid, timestamptz)',
        'refresh_shop_manual_facts_all_internal()', 'shop_manual_teacher_in_internal(uuid, uuid, timestamptz)',
-       'shop_manual_pending_internal(uuid, date)', 'shop_manual_next_internal(uuid, uuid, timestamptz)',
+       'shop_manual_pending_internal(uuid, date, text)', 'shop_manual_next_internal(uuid, uuid, timestamptz)',
        'skip_shop_manual_v1(uuid)', 'reopen_shop_manual_question_v1(uuid)', 'shop_manual_entry_json_internal(public.shop_manual_entries)']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
@@ -130,7 +130,7 @@ insert into public.shop_manual_questions (id, tenant_id, area, question, context
 
 select is(pg_temp.toca(), 'question ¿Qué se hace al abrir? 3 de 4, van 0', 'primero la que más importa');
 select is((select n.ask - 'id' from public.shop_manual_next_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) n),
-  '{"kind": "question", "area": "local", "title": "¿Qué se hace al abrir?", "body": "Paso por paso.", "done": 0, "total": 4}'::jsonb,
+  '{"kind": "question", "area": "local", "short": "Abrir el local", "title": "¿Qué se hace al abrir?", "body": "Paso por paso.", "done": 0, "total": 4}'::jsonb,
   'con lo que ayuda a contestarla');
 select is((select (r.data->>'count') || ' ' || (r.data#>>'{ask,title}') from public.agent_today_tasks_internal(pg_temp.a(), '5e7d0000-0000-4000-8000-000000000091', clock_timestamp()) r where r.kind = 'questions'),
   '3 ¿Qué se hace al abrir?', '«Hoy» la lleva entera');

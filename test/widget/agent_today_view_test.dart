@@ -17,6 +17,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart
 import 'package:vinabike_erp/modules/hr/services/wages_sheet_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/stock_count_service.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
+import 'package:vinabike_erp/modules/messaging/services/spoken_draft.dart';
 import 'package:vinabike_erp/modules/messaging/services/chat_reply_service.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
@@ -1506,9 +1507,11 @@ void main() {
     late FakeShopManualService manual;
 
     setUp(() {
+      SpokenDraft.reset();
       manual = FakeShopManualService();
       service = FakeAgentTodayService(manual: manual);
     });
+    tearDown(SpokenDraft.reset);
 
     Finder button(String name) =>
         find.byKey(ValueKey('agent-today-manual-$name'));

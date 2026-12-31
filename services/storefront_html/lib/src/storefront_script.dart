@@ -1370,6 +1370,8 @@ const storefrontScript = r'''
     });
     return sessionPromise;
   }
+  // A page the browser kept may come back to another session.
+  window.addEventListener('pageshow', function (event) { if (event.persisted) sessionPromise = null; });
   // The store's customer behind the session (`customers`, by tenant), as
   // `CustomerAccountService.isAuthenticated` requires it.
   function customerProfile() {
@@ -1399,9 +1401,76 @@ const storefrontScript = r'''
       sessionPromise = null;
     });
   }
+  // gotrue-dart's PKCE pair, the verifier where `supabase_flutter` reads it
+  // ([event] after it: `passwordRecovery`, for a recovery's link): whatever
+  // Auth sends back, the login page redeems it with this one.
+  function pkce(event) {
+    return newPair().then(function (pair) {
+      keepVerifier(event ? pair.verifier + '/' + event : pair.verifier);
+      return pair.challenge;
+    });
+  }
+  function newPair() {
+    return Promise.resolve().then(function () {
+      var verifier = base64Url(crypto.getRandomValues(new Uint8Array(56)));
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then(function (digest) {
+        return { verifier: verifier, challenge: base64Url(new Uint8Array(digest)) };
+      });
+    });
+  }
+  function keepVerifier(text) { localStorage.setItem('flutter.supabase.auth.token-code-verifier', JSON.stringify(text)); }
+  function base64Url(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').split('=')[0];
+  }
+  // Google refuses to sign anyone in inside another app's browser (its error
+  // 403, `disallowed_useragent`): Instagram, Facebook, TikTok, WhatsApp… name
+  // themselves in the user agent. «An iPhone without Safari/» stopped telling
+  // them in 2026 (Instagram's now ends in Safari/604.1); it and Android's
+  // `wv` stay for the apps not named here.
+  function insideAnApp() {
+    var ua = navigator.userAgent || '';
+    return /\bInstagram|\bBarcelona|\bFB[\w_]+\/|MetaIAB|musical_ly|\btrill_|Bytedance|\bWAiOS\/|\bWA4A\/|\bTwitter|Snapchat|LinkedInApp|Pinterest|\bReddit\/|\bLine\/|MicroMessenger/i.test(ua) ||
+      /Android.*;\s?wv\)/.test(ua) || (/AppleWebKit\//.test(ua) && !/Safari\//.test(ua)) ||
+      'TelegramWebview' in window || 'TelegramWebviewProxy' in window;
+  }
+  // Whether a page can offer Google's button. Its pair is made then, not at
+  // the tap: Safari's way back skips a page left once the tap is over, and
+  // from Google it went to the one before the checkout (2026-12-30).
+  var googlePair = null, pairing = false;
+  function offersGoogle() {
+    if (!sbUrl || !window.crypto || !crypto.subtle || insideAnApp()) return false;
+    if (!googlePair && !pairing) {
+      pairing = true;
+      newPair().then(function (pair) { googlePair = pair; pairing = false; }, function () { pairing = false; });
+    }
+    return true;
+  }
+  // `signInWithOAuth`: Google returns to /auth/callback, where the login page
+  // redeems the code and goes on to [to] (`vb-after-login`; the account
+  // without it). [from]: the page that does not need the account (the
+  // checkout), where a return that did not enter goes back to.
+  function google(to, from) {
+    function leave(pair) {
+      googlePair = null;
+      keepVerifier(pair.verifier);
+      try {
+        if (to) sessionStorage.setItem('vb-after-login', to);
+        if (from) sessionStorage.setItem('vb-google-from', from); else sessionStorage.removeItem('vb-google-from');
+      } catch (e) { /* the account opens instead */ }
+      location.assign(sbUrl + '/auth/v1/authorize?' + new URLSearchParams({
+        provider: 'google', redirect_to: location.origin + '/auth/callback', flow_type: 'pkce',
+        code_challenge: pair.challenge, code_challenge_method: 's256'
+      }).toString());
+    }
+    if (!googlePair) return newPair().then(leave);
+    try { leave(googlePair); return Promise.resolve(); } catch (error) { return Promise.reject(error); }
+  }
   window.vinabikeSession = {
     key: authKey, read: readSession, current: function () { return currentSession(false); },
-    renew: function () { return currentSession(true); }, profile: customerProfile, signOut: signOut
+    renew: function () { return currentSession(true); }, profile: customerProfile, signOut: signOut,
+    pkce: pkce, offersGoogle: offersGoogle, google: google
   };
 
   // ---- the header's account (CustomerAccountMenu) -------------------------

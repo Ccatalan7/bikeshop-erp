@@ -180,7 +180,8 @@ de nombres compuestos.
     administración más antigua del taller; antes el aviso, de cualquier tipo, se
     perdía con `no_actor`.
   - Nace apagado: `company_settings.maintenance_reminder` dice `on`, o una lista de
-    números para probarlo.
+    números para probarlo. En Viñabike, `on` desde el 31-dic-2026, con los dos textos
+    aprobados por Meta como «utility».
 - **El calendario del taller (R-48, 20261209214700).** `workshop_calendar_days`
   guarda, por taller, sus días cerrados y los feriados que trabaja
   (`closed = false`). Cada feriado de `chile_public_holidays` entra solo a

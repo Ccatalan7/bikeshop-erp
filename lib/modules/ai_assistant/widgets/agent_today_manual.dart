@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
+import '../../messaging/services/spoken_draft.dart';
+import '../../messaging/widgets/spoken_bar.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_card.dart' show agentTodayIndentOf;
 import 'ai_assistant_surfaces.dart';
@@ -14,8 +16,8 @@ import 'ai_row_button.dart';
 /// Lo que falta en el manual, de a una y hasta tres por día (lienzo
 /// 5P3nShCQ9x4yBUCJeQ5afb, página 8). Lo que los registros sugieren llega
 /// escrito: se confirma de un toque o se corrige ahí mismo. Lo que sólo sabe
-/// alguien se contesta, y la respuesta queda en el manual. Va dentro de la línea
-/// «Manual del taller», al final de «Hoy».
+/// alguien se contesta, hablando o escribiendo, y la respuesta queda en el
+/// manual. Va dentro de su línea, al final de «Hoy».
 class AgentTodayManual extends StatefulWidget {
   const AgentTodayManual({
     super.key,
@@ -31,15 +33,29 @@ class AgentTodayManual extends StatefulWidget {
   /// por otra hasta que se guarde o se cancele.
   final ValueChanged<bool> onHold;
 
+  /// La que alguien dejó a medias al cambiar de panel.
+  static ShopManualAsk? get unfinished =>
+      SpokenDraft.unfinished<ShopManualAsk>(_place);
+
+  static const _place = 'manual';
+
   @override
   State<AgentTodayManual> createState() => _AgentTodayManualState();
 }
 
 class _AgentTodayManualState extends State<AgentTodayManual>
     with AutomaticKeepAliveClientMixin, HoldsUnsavedWork<AgentTodayManual> {
-  late final _text = TextEditingController(
-    text: widget.ask.isQuestion ? null : widget.ask.body,
-  );
+  /// La respuesta de una pregunta vive fuera de la pantalla: lo dicho no se
+  /// pierde por pasar a otro panel.
+  late final SpokenDraft? _draft = _ask.isQuestion
+      ? SpokenDraft.of(
+          shopManualDraftKey(_ask.id),
+          place: AgentTodayManual._place,
+          about: _ask,
+          name: _ask.short ?? 'Manual del taller',
+        )
+      : null;
+  late final _text = _draft?.text ?? TextEditingController(text: _ask.body);
   final _focus = FocusNode();
   bool _correcting = false;
   bool _holding = false;
@@ -50,20 +66,46 @@ class _AgentTodayManualState extends State<AgentTodayManual>
   String? _sent;
 
   ShopManualAsk get _ask => widget.ask;
+  SpokenStage get _stage => _draft?.stage ?? SpokenStage.quiet;
 
   // Lo escrito sigue aunque la lista se baje hasta el final, y la app no se
   // actualiza sola encima.
   @override
   bool get wantKeepAlive => _holding;
 
+  /// Una respuesta la cuida su borrador, que sigue vivo sin esta pantalla.
   @override
-  bool get holdsUnsavedWork => _holding;
+  bool get holdsUnsavedWork => _holding && _draft == null;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft?.addListener(_said);
+    if (!(_draft?.isEmpty ?? true)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _hold(true);
+      });
+    }
+  }
 
   @override
   void dispose() {
-    _text.dispose();
+    if (_draft case final draft?) {
+      draft
+        ..removeListener(_said)
+        ..leave(shopManualDraftKey(_ask.id));
+    } else {
+      _text.dispose();
+    }
     _focus.dispose();
     super.dispose();
+  }
+
+  /// Se empezó a hablar, terminó, o llegó lo dicho.
+  void _said() {
+    if (!mounted) return;
+    setState(() {});
+    _hold(!_draft!.isEmpty);
   }
 
   void _hold(bool holding) {
@@ -85,6 +127,8 @@ class _AgentTodayManualState extends State<AgentTodayManual>
           : 'No se guardó');
     }
     setState(() => _correcting = false);
+    // Guardada: al soltarla la lista trae la que sigue.
+    _draft?.text.clear();
     _hold(false);
   }
 
@@ -121,6 +165,12 @@ class _AgentTodayManualState extends State<AgentTodayManual>
     _hold(false);
   }
 
+  void _speak() {
+    _focus.unfocus();
+    setState(() => _error = null);
+    unawaited(_draft!.speak());
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -129,6 +179,10 @@ class _AgentTodayManualState extends State<AgentTodayManual>
       (today) => today.isDecidingManual,
     );
     final writing = _ask.isQuestion || _correcting;
+    final speaking = _stage != SpokenStage.quiet;
+    final hasText = _text.text.trim().isNotEmpty;
+    final tooLong = ShopManual.tooLong(_text.text);
+    final error = _error ?? (speaking ? null : _draft?.problem ?? tooLong);
     final quiet = TextStyle(
       fontSize: 13,
       height: 1.45,
@@ -170,13 +224,27 @@ class _AgentTodayManualState extends State<AgentTodayManual>
                 ),
                 child: Text(body, style: quiet),
               ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: 10,
-                right: AILink.padding,
+            // Al seguir hablando, lo que ya se dijo queda a la vista.
+            if (!speaking || hasText)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 10,
+                  right: AILink.padding,
+                ),
+                child: _field(context, enabled: !busy && !speaking),
               ),
-              child: _field(context, enabled: !busy),
-            ),
+            if (speaking)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 10,
+                  right: AILink.padding,
+                ),
+                child: SpokenBar(
+                  key: const ValueKey('agent-today-manual-bar'),
+                  draft: _draft!,
+                  minHeight: hasText ? 48 : 68,
+                ),
+              ),
           ] else ...[
             if (body != null)
               Padding(
@@ -203,7 +271,7 @@ class _AgentTodayManualState extends State<AgentTodayManual>
                 child: Text(line, style: quiet),
               ),
           ],
-          if (_error case final error?)
+          if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Semantics(
@@ -239,7 +307,7 @@ class _AgentTodayManualState extends State<AgentTodayManual>
       enabled: enabled,
       minLines: _ask.isQuestion ? 2 : 3,
       maxLines: 14,
-      maxLength: 1600,
+      maxLength: ShopManual.longest,
       textCapitalization: TextCapitalization.sentences,
       style: TextStyle(
         fontSize: 14,
@@ -249,7 +317,8 @@ class _AgentTodayManualState extends State<AgentTodayManual>
       ),
       onChanged: (text) {
         if (_ask.isQuestion) _hold(text.trim().isNotEmpty);
-        if (_error != null) setState(() => _error = null);
+        if (_error != null) _error = null;
+        setState(() {});
       },
       decoration: InputDecoration(
         hintText: _ask.isQuestion ? 'Respuesta' : null,
@@ -261,6 +330,7 @@ class _AgentTodayManualState extends State<AgentTodayManual>
         ),
         border: border(scheme.outlineVariant),
         enabledBorder: border(scheme.outlineVariant),
+        disabledBorder: border(scheme.outlineVariant),
         focusedBorder: border(scheme.primary, 1.6),
       ),
     );
@@ -272,6 +342,31 @@ class _AgentTodayManualState extends State<AgentTodayManual>
     required bool busy,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final hasText = _text.text.trim().isNotEmpty;
+    final canSpeak = _ask.canSpeak && _draft != null;
+    Widget main(
+      String key,
+      String label,
+      VoidCallback? onPressed, {
+      IconData? icon,
+      bool busy = false,
+    }) =>
+        _button(
+          context,
+          key: key,
+          label: label,
+          icon: icon,
+          background: scheme.inverseSurface,
+          foreground: scheme.onInverseSurface,
+          busy: busy,
+          onPressed: onPressed,
+        );
+    Widget discard() => AILink(
+          key: const ValueKey('agent-today-manual-discard'),
+          label: 'Descartar',
+          touch: widget.touch,
+          onPressed: _draft!.discard,
+        );
     return Row(
       children: [
         Expanded(
@@ -279,51 +374,75 @@ class _AgentTodayManualState extends State<AgentTodayManual>
             spacing: 9,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (writing)
-                ValueListenableBuilder(
-                  valueListenable: _text,
-                  builder: (context, value, _) => _button(
+            // Un botón principal, siempre en el mismo lugar.
+            children: switch (_stage) {
+              SpokenStage.recording => [
+                  main('spoken', 'Listo', () => unawaited(_draft!.done())),
+                ],
+              SpokenStage.writing => [
+                  main('spoken', 'Listo', null, busy: true)
+                ],
+              SpokenStage.failed => [
+                  main('retry', 'Reintentar', () => unawaited(_draft!.retry())),
+                ],
+              SpokenStage.quiet when !writing => [
+                  main('confirm', 'Así es',
+                      () => _run((today) => today.confirmManual(_ask)),
+                      busy: busy),
+                  _button(
                     context,
-                    key: 'save',
-                    label: 'Guardar',
-                    background: scheme.inverseSurface,
-                    foreground: scheme.onInverseSurface,
-                    busy: busy,
-                    onPressed: value.text.trim().length < 4 ? null : _save,
+                    key: 'correct',
+                    label: 'Corregir',
+                    background: AIRowButton.fillOf(scheme),
+                    foreground: scheme.onSurface,
+                    busy: false,
+                    onPressed: busy ? null : _correct,
                   ),
-                )
-              else ...[
-                _button(
-                  context,
-                  key: 'confirm',
-                  label: 'Así es',
-                  background: scheme.inverseSurface,
-                  foreground: scheme.onInverseSurface,
-                  busy: busy,
-                  onPressed: () => _run((today) => today.confirmManual(_ask)),
-                ),
-                _button(
-                  context,
-                  key: 'correct',
-                  label: 'Corregir',
-                  background: AIRowButton.fillOf(scheme),
-                  foreground: scheme.onSurface,
-                  busy: false,
-                  onPressed: busy ? null : _correct,
-                ),
-              ],
-              if (_correcting)
-                AILink(
-                  label: 'Cancelar',
-                  touch: widget.touch,
-                  onPressed: busy ? null : _cancel,
-                ),
-            ],
+                ],
+              SpokenStage.quiet => [
+                  if (canSpeak && !hasText)
+                    main('speak', 'Hablar', _speak,
+                        icon: Icons.mic_none_rounded, busy: _draft.isStarting)
+                  else
+                    main(
+                        'save',
+                        'Guardar',
+                        _text.text.trim().length < 4 ||
+                                ShopManual.tooLong(_text.text) != null
+                            ? null
+                            : _save,
+                        busy: busy),
+                  // Con algo escrito, seguir hablando es lo segundo.
+                  if (canSpeak && hasText)
+                    IconButton(
+                      key: const ValueKey('agent-today-manual-speak'),
+                      tooltip: 'Seguir hablando',
+                      onPressed: busy || _draft.isStarting ? null : _speak,
+                      constraints: BoxConstraints.tightFor(
+                        width: widget.touch ? 48 : 36,
+                        height: widget.touch ? 48 : 36,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.mic_none_rounded,
+                        size: 21,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (_correcting)
+                    AILink(
+                      label: 'Cancelar',
+                      touch: widget.touch,
+                      onPressed: busy ? null : _cancel,
+                    ),
+                ],
+            },
           ),
         ),
+        if (_stage != SpokenStage.quiet)
+          discard()
         // Con una sola no hay otra.
-        if (_ask.total > 1 && !_correcting)
+        else if (_ask.total > 1 && !_correcting)
           AILink(
             label: 'Otra',
             touch: widget.touch,
@@ -343,10 +462,12 @@ class _AgentTodayManualState extends State<AgentTodayManual>
     required Color foreground,
     required bool busy,
     required VoidCallback? onPressed,
+    IconData? icon,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final ink =
         !busy && onPressed == null ? scheme.onSurfaceVariant : foreground;
+    final body = AIButtonBody(label: label, busy: busy, color: ink);
     return FilledButton(
       key: ValueKey('agent-today-manual-$key'),
       onPressed: busy ? null : onPressed,
@@ -367,7 +488,13 @@ class _AgentTodayManualState extends State<AgentTodayManual>
           FontWeight.w700,
         ),
       ),
-      child: AIButtonBody(label: label, busy: busy, color: ink),
+      child: icon == null
+          ? body
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 18, color: ink),
+              const SizedBox(width: 6),
+              body,
+            ]),
     );
   }
 }

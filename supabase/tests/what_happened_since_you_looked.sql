@@ -141,7 +141,9 @@ select pg_temp.last_seen(12, '26 hours');
 create temp table his as select pg_temp.since(12) as said;
 select ok((select not said ? 'money' and said ? 'finished' and said ? 'boxes' from his), 'sin la plata, para quien no la ve');
 select ok((select not said ? 'undone' from his), 'ni la caja que quedó sin contar, para quien no la cuenta');
-select ok((select not said ? 'undone' from told), 'desde hoy, nada quedó sin hacer');
+-- Mirando a las dos de la mañana, tres horas atrás es ayer: ahí sí se dice lo que quedó (2026-12-31).
+select is((select said ? 'undone' from told),
+  (select ((said ->> 'from')::timestamptz at time zone 'America/Santiago')::date < (now() at time zone 'America/Santiago')::date from told), 'desde hoy, nada quedó sin hacer');
 select pg_temp.last_seen(11, '26 hours');
 select is(pg_temp.since(11) -> 'undone', '["Contar la caja"]'::jsonb, 'desde ayer: lo que quedó de hacerse y no salió');
 

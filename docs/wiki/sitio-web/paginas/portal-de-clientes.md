@@ -94,6 +94,14 @@ login dice «Contraseña actualizada / creada». Un enlace usado o vencido dice
 invitación». Sólo la vuelta de Google del editor (su intención
 `google_oauth_editor_intent` en este navegador) vuelve al servidor con
 `?enlace=1`, que responde Flutter.
+Desde el 2026-12-30 la salida a Google y la llave PKCE son de `vinabikeSession`
+(`offersGoogle`, `google`, `pkce`): las usan el login, la página del QR y el
+[pago](checkout-y-pedidos.md#entrar-con-google-al-pagar-2026-12-30). La vuelta
+muestra «Entrando…» en lugar del formulario, con un tope de 20 segundos, y no
+queda en el historial; si no entró, regresa a la página que ofreció el botón
+(`vb-google-from`). Dentro de Instagram, WhatsApp y otras apps, donde Google
+rechaza el ingreso, el login lo dice y la página del QR deja sólo el correo
+`[Repo 2026-12-30]`.
 Antes de llamar a Auth el servidor revisa los campos (`check`); la contraseña
 no le llega, sólo su forma (cada letra, número o signo cambiado por uno de su
 tipo), que es todo lo que miran las reglas. Con la sesión, `enter` crea o

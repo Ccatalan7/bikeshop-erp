@@ -27,6 +27,15 @@ String checkoutPageCss(WebsiteThemeRoles theme) =>
 .co-sec+.co-sec{margin-top:16px}
 .co-sec-title{margin:0 0 20px;font:600 22px/1.25 var(--head);letter-spacing:-.01em;color:var(--k-on)}
 .co-stack{display:grid;gap:18px}
+/* Google's button: its «G» in its colors on white, as Google asks. */
+.co-google button{display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;width:100%;height:54px;padding:0 16px;border:1px solid #747775;border-radius:12px;background:#fff;color:#1f1f1f;font:600 16px/1.2 var(--body);cursor:pointer}
+.co-google button:hover:not(:disabled){background:#f6f7f8}
+.co-google button:focus-visible{outline:2px solid var(--k-prim);outline-offset:2px}
+.co-google button:disabled{cursor:default}
+.co-google svg{flex:none;width:20px;height:20px}
+.co-google button[aria-busy=true] svg,.co-google button:not([aria-busy=true]) .co-spin{display:none}
+.co-google p{display:flex;align-items:center;gap:14px;margin:18px 0;font:400 14px/20px var(--body);color:var(--k-onv)}
+.co-google p::before,.co-google p::after{content:"";flex:1;height:1px;background:var(--k-line)}
 /* Fields: Material's outlined, filled field. The label rests in the
    middle and floats onto the border, which opens for it (the legend). */
 .co-f{position:relative;min-width:0}
@@ -81,7 +90,10 @@ String checkoutPageCss(WebsiteThemeRoles theme) =>
 .co-radio::before{content:"";box-sizing:border-box;width:20px;height:20px;border:2px solid var(--k-onv);border-radius:50%}
 .co-opt:hover .co-radio{background:color-mix(in srgb,var(--k-on) 8%,transparent)}
 .co-opt input:focus-visible+.co-radio{background:color-mix(in srgb,var(--k-prim) 12%,transparent)}
-.co-opt input:checked+.co-radio::before{border-color:var(--k-prim);background:radial-gradient(circle,var(--k-prim) 0 5px,transparent 5.5px)}
+/* The dot is a disc behind a ring of the page's color, not a gradient: Safari
+   left that one unpainted on coming back from another site (Google, Mercado
+   Pago), and nothing looked chosen (2026-12-30). */
+.co-opt input:checked+.co-radio::before{border-color:var(--k-prim);background:var(--k-prim);box-shadow:inset 0 0 0 3px var(--k-bg)}
 .co-opt-ic{flex:none;display:flex;margin-left:8px;color:var(--k-onv)}
 .co-opt input:checked~.co-opt-ic{color:var(--k-prim)}
 .co-opt-body{display:block;flex:1;min-width:0;margin-left:12px}
@@ -178,7 +190,7 @@ String checkoutPageCss(WebsiteThemeRoles theme) =>
 .co-empty>p{margin:12px 0 0;font:400 15px/1.6 var(--body);color:var(--k-onv)}
 .co-go{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;margin-top:28px;padding:0 28px;border-radius:12px;background:var(--k-prim);color:var(--k-onprim);font:600 15px/1 var(--body);text-decoration:none}
 .co-wait,.co-failed{margin:0;padding:80px 0;font:400 15px/23px var(--body);color:var(--k-onv);text-align:center}
-.co-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;max-width:calc(100% - 32px);margin:0;padding:12px 18px;border-radius:12px;transform:translateX(-50%);background:var(--k-on);color:var(--k-bg);font:500 14px/20px var(--body);box-shadow:0 12px 30px -12px rgb(15 23 42 / .5)}
+.co-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;margin:0;padding:12px 18px;border-radius:12px;transform:translateX(-50%);background:var(--k-on);color:var(--k-bg);font:500 14px/20px var(--body);box-shadow:0 12px 30px -12px rgb(15 23 42 / .5)}
 @media (max-width:979.98px){
 .co-in{margin-block:24px 48px}
 .co-full{display:block}
@@ -187,7 +199,9 @@ String checkoutPageCss(WebsiteThemeRoles theme) =>
 .co-sec{padding:20px 16px}
 .co-sum{position:static;margin-top:24px;padding:22px}
 }
-@media (max-width:759.98px){.co-in{width:calc(100% - 32px)}}
+/* A notice over the chat's button, not beside it: there it had half the
+   screen, and its longest filled ten lines. */
+@media (max-width:759.98px){.co-in{width:calc(100% - 32px)}.co-toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 /* Flutter's LayoutBuilder: two columns from 640 px of section content. */
 @container (max-width:639.98px){.co-addr{grid-template-columns:minmax(0,1fr)}.co-addr .co-f.half{width:auto}}
 ''';

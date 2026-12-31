@@ -140,19 +140,24 @@ void main() {
   test('derived proposal expiry is not offered as a fake pending transition',
       () {
     // Since B1.4 the status menu shows the approval block. «Reabrir» is
-    // offered only for a STORED rejected or expired proposal; a date-derived
-    // expiry stays «Sin aprobación», and registering the yes approves it as a
-    // late, reasoned approval in the database (20261207100000). It never
-    // records pending->pending.
+    // offered only for a STORED rejected or expired proposal; registering the
+    // yes of a date-derived expiry approves it as a late, reasoned approval in
+    // the database (20261207100000). It never records pending->pending.
+    //
+    // Since 2026-12-31 a date-derived expiry also says «Presupuesto vencido»
+    // and hides «Enviar»: the database refuses that send (quote_expired).
     final block = File(
       'lib/modules/bikeshop/widgets/job_approval_block.dart',
     ).readAsStringSync();
     expect(
       block,
       contains(
-          'final expired = job.quotationStatus == QuotationStatus.expired;'),
+          'final closedAsExpired = job.quotationStatus == QuotationStatus.expired;'),
     );
-    expect(block, isNot(contains('effectiveQuotationStatus')));
+    expect(
+      block,
+      contains('if ((rejected || closedAsExpired) && onReopen != null)'),
+    );
     expect(statusMenu, contains('JobApprovalBlock('));
   });
 
@@ -191,6 +196,21 @@ void main() {
     expect(table, contains('_componentObjectLabel(job)'));
     expect(logbook, contains('job.isComponentIntake'));
     expect(logbook, contains("'Componente recibido'"));
+  });
+
+  test('deshacer el cambio de una bici de varias vuelve a leer su fila', () {
+    final undo = _section(
+      table,
+      start: 'Future<void> _undoJobStatusChange(JobStatusChange change) async',
+      end: 'on MechanicJobStatusTransitionPending',
+    );
+    expect(undo, contains('(_jobBikesMap[jobId]?.length ?? 0) > 1'));
+    expect(
+      undo,
+      contains('unawaited(_loadData(surfaceErrors: false));'),
+      reason:
+          'La respuesta trae el trabajo y no sus bicis: la fila de la que volvió se quedaba en el estado deshecho.',
+    );
   });
 
   test('standalone quotation history uses its requested description', () {

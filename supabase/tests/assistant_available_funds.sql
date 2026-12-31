@@ -147,7 +147,7 @@ set local role authenticated;
 select is((select concat_ws(' ', j->>'total', j->>'notOnStatementTotal', j->>'available', j->>'bankStatementThrough') from (select pg_temp.fondos3() as j) x),
   '950000 90000 860000 ' || (pg_temp.hoy() - 12), 'con una cartola: cuánto hay, cuánto no se ha visto salir y cuánto queda');
 select is((select jsonb_build_array(j->'notOnStatement', j->'notSeenPaid') from (select pg_temp.fondos3() as j) x),
-  (select jsonb_build_array((select jsonb_agg(line order by on_day, line desc) from (values (pg_temp.hoy() - 10, (pg_temp.hoy() - 10) || '|Seguro|20000'), (vence, vence || '|Sueldos de la semana|70000')) l(on_day, line)), '[]'::jsonb) from vieja),
+  (select jsonb_build_array((select jsonb_agg(line order by on_day, line) from (values (pg_temp.hoy() - 10, (pg_temp.hoy() - 10) || '|Seguro|20000'), (vence, vence || '|Sueldos de la semana|70000')) l(on_day, line)), '[]'::jsonb) from vieja),
   'qué es cada uno, y nada queda como pregunta');
 select ok((select not exists (select 1 from jsonb_array_elements_text(pg_temp.fondos3()->'coming') line, vieja where line like vence || '|%')), 'ni se repite en lo que viene');
 select is((select array_agg(k order by k collate "C") from jsonb_object_keys(pg_temp.fondos()) k),

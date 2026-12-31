@@ -13,10 +13,14 @@ class _OpensLine extends StatelessWidget {
     required this.onToggle,
     this.icon,
     this.tone,
+    this.below,
   });
 
   final String title;
   final List<String> facts;
+
+  /// Lo que tiene que leerse aunque el panel sea angosto: va bajo el título.
+  final String? below;
   final bool open;
   final bool touch;
   final VoidCallback onToggle;
@@ -26,6 +30,12 @@ class _OpensLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final quiet = TextStyle(
+      fontSize: 13.5,
+      height: 1.3,
+      color: scheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Semantics(
       button: true,
       expanded: open,
@@ -41,24 +51,30 @@ class _OpensLine extends StatelessWidget {
             child: Row(children: [
               AgentTodayLineIcon(icon, color: tone),
               Expanded(
-                child: AgentTodayWhole(
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.3,
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  spans: [
-                    TextSpan(
-                      text: title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
-                      ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AgentTodayWhole(
+                      maxLines: 1,
+                      style: quiet,
+                      spans: [
+                        TextSpan(
+                          text: title,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        for (final fact in facts) TextSpan(text: fact),
+                      ],
                     ),
-                    for (final fact in facts) TextSpan(text: fact),
+                    if (below case final below?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(below, style: quiet),
+                      ),
                   ],
                 ),
               ),

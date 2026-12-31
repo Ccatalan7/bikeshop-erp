@@ -1,9 +1,17 @@
 {
   "titulo": "Comprar y recibir",
-  "enlace": null,
+  "enlace": "https://claude.ai/artifact/JwYLThV4kLyZT5p2P3fQ6r",
   "imagenes": "~/Dev/plan-del-taller/comic/comprar-y-recibir/img",
   "fotos": "~/Dev/plan-del-taller/comic/refs",
   "dichos": [],
-  "publicada": null,
-  "asistente": null
+  "publicada": {
+    "version": "1798639022-ab21",
+    "dia": "2026-12-31",
+    "huella": "53bc652071bfa9e68082936a7f628c8c4d8146dfe654d110121d01d78e92e46f"
+  },
+  "asistente": {
+    "version": "1798639022-ab21",
+    "dia": "2026-12-31",
+    "huella": "ed5fe58cb6201e3bbc7286abd09e5cbd411791a298751cf95ccc5bf078e2ae7e"
+  }
 }

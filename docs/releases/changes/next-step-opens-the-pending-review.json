@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "next-step-opens-the-pending-review",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "«Diagnóstico» y «Armar presupuesto» llevan a mirar la bici",
+  "summary": "En la tabla de Trabajos, uno sólo cambiaba el estado y el otro abría las líneas en blanco. Ahora los dos abren el diagnóstico rápido de la bici, que propone qué hacerle y a qué precio.",
+  "items": [
+    "Si el diagnóstico ya está hecho, o no hay nada que mirar, siguen como antes."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "d988b8df58e8823d0b56f94d4470af5df117222d4047fa66e0eb666920363670"
+    },
+    {
+      "path": "test/widgets/job_table_next_step_runner_test.dart",
+      "sha256": "8050388146c19d36ef5279a4bf1fb81a7aa97a76a9cb79373e654108f2e3b0ad"
+    }
+  ]
+}

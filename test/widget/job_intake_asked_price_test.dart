@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_technical_fact_patch.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_line_save.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
 import 'package:vinabike_erp/shared/models/product.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -31,11 +35,87 @@ Product _product(String id, String name, double price,
       updatedAt: DateTime(2026),
     );
 
+/// Un taller que sí guarda: el alta y sus líneas quedan con su recibo.
+class _Receiving extends IntakeShop {
+  _Receiving(super.bikes);
+
+  MechanicJob? job;
+  final lines = <String>[];
+
+  @override
+  PendingWorkshopCommand jobCreationCommand(MechanicJob job, {String? label}) =>
+      PendingWorkshopCommand(
+        operationKey: job.id!,
+        kind: WorkshopCommandKind.jobCreate,
+        params: {'p_job': job.toJson()},
+        createdAt: DateTime(2026),
+        jobId: job.id,
+      );
+
+  @override
+  Map<String, dynamic> buildJobLineSaveParams({
+    required String jobId,
+    required List<JobLineVersion>? seenLines,
+    required List<JobLineToSave>? lines,
+    required Map<String, List<BikeTechnicalFact>> bikeFacts,
+    Map<String, Map<String, dynamic>> header = const {},
+    List<JobBikeToSave>? jobBikes,
+    bool invoice = false,
+  }) {
+    for (final line in lines ?? const <JobLineToSave>[]) {
+      this
+          .lines
+          .add('${line.item.productName} ${line.item.totalPrice.round()}');
+    }
+    return const {};
+  }
+
+  @override
+  Future<({MechanicJob job, JobLineSaveResult lines})> createJobWithLines({
+    required PendingWorkshopCommand creation,
+    required String lineOperationKey,
+    required Map<String, dynamic> lineParams,
+    String? label,
+    List<PendingWorkshopCommand> followUps = const [],
+    void Function(MechanicJob job)? onCreated,
+  }) async {
+    final created = MechanicJob.fromJson({
+      ...(creation.params['p_job'] as Map).cast<String, dynamic>(),
+      'job_number': 'PG-00001',
+      'tenant_id': 't',
+      'created_at': '2026-12-31T12:00:00Z',
+      'updated_at': '2026-12-31T12:00:00Z',
+    });
+    job = created;
+    onCreated?.call(created);
+    return (
+      job: created,
+      lines: JobLineSaveResult(
+          operationId: lineOperationKey,
+          replayed: false,
+          lines: const [],
+          bikeFacts: const {}),
+    );
+  }
+
+  @override
+  Future<MechanicJob?> getJobById(String id,
+          {bool includeOperationalProjections = true}) async =>
+      job;
+  @override
+  Future<List<MechanicJobBike>> getJobBikes(String jobId,
+          {bool forceRefresh = false}) async =>
+      const [];
+}
+
 void main() {
   /// Lo que la base contesta a «Cambio de cámara trasera + regulación de
   /// cambios». Una vez que hay una línea, eso ya no falta.
   var offers = true;
   var options = true;
+
+  /// Los trabajos a los que les falta el diagnóstico rápido.
+  Iterable<String?> Function() unseen = () => const [];
 
   Object? answer(String rpc, Map<String, dynamic> args) {
     final lines = (args['p_lines'] as List?) ?? const [];
@@ -83,6 +163,16 @@ void main() {
             'stock': 8,
           },
         ],
+      'quick_review_today_v1' => [
+          for (final id in unseen())
+            {
+              'job_id': id,
+              'job_bike_id': 'jb',
+              'bike_name': 'Specialized Carve Comp 29',
+              'arrived_at': '2026-12-31T12:00:00Z',
+              'progress': {'missing': 1, 'total': 1},
+            },
+        ],
       _ => null,
     };
   }
@@ -108,14 +198,15 @@ void main() {
   Future<IntakeShop> receive(WidgetTester tester,
       {String request = 'Cambio de cámara trasera + regulación de cambios',
       Size size = const Size(1440, 1000),
-      Brightness brightness = Brightness.light}) async {
+      Brightness brightness = Brightness.light,
+      IntakeShop? at}) async {
     debugDefaultTargetPlatformOverride =
         size.width < 700 ? TargetPlatform.android : TargetPlatform.macOS;
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final shop = IntakeShop([camilasBike()]);
+    final shop = at ?? IntakeShop([camilasBike()]);
     await tester.pumpWidget(intakeScreen(shop,
         stock: [
           _product('camara', 'CAMARA 29 X 1.75/2.35', 6000),
@@ -228,4 +319,40 @@ void main() {
     expect(find.byKey(_receive), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  // Pide algo con precio y algo por mirar: 20 de 163 bicis en 90 días.
+  for (final (name, size) in [
+    ('computador', const Size(1440, 900)),
+    ('telefono', const Size(384, 832)),
+  ]) {
+    testWidgets(
+        'recibida con su precio, recién ahí se ofrece la revisión · $name',
+        (tester) async {
+      final shop = _Receiving([camilasBike()]);
+      unseen = () => [shop.job?.id];
+      addTearDown(() => unseen = () => const []);
+      await receive(tester,
+          request: 'Cambio de cámara trasera y revisar frenos',
+          size: size,
+          at: shop);
+      expect(find.text('Diagnóstico rápido'), findsNothing);
+      await press(tester, _priced);
+      await settle(tester);
+      expect(
+          shop.lines,
+          [
+            'CAMARA 29 X 1.75/2.35 8000',
+            'Regulación de cambios 4000',
+          ],
+          reason: 'entra con lo que pidió');
+      expect(find.text('Diagnóstico rápido'), findsOneWidget);
+      expect(find.text('Hacer ahora').hitTestable(), findsOneWidget);
+      expect(find.text('Saltar').hitTestable(), findsOneWidget);
+      expect(find.byKey(_receive).hitTestable(), findsNothing,
+          reason: 'un toque de más no recibe otra vez');
+      expect(tester.takeException(), isNull);
+      await captureFrame('recibida-con-precio-$name');
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 }

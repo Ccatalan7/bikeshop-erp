@@ -7,7 +7,11 @@ import 'package:vinabike_erp/modules/bikeshop/widgets/job_approval_block.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
-MechanicJob _proposal({String status = 'pending', double total = 50000}) =>
+MechanicJob _proposal({
+  String status = 'pending',
+  double total = 50000,
+  DateTime? validUntil,
+}) =>
     MechanicJob.fromJson({
       'id': 'job-1',
       'tenant_id': 'tenant-1',
@@ -18,6 +22,7 @@ MechanicJob _proposal({String status = 'pending', double total = 50000}) =>
       'intake_kind': 'bike',
       'bike_id': 'bike-1',
       'quotation_status': status,
+      'quotation_valid_until': validUntil?.toUtc().toIso8601String(),
       'total_cost': total,
       'arrival_date': '2026-12-02T12:00:00Z',
       'created_at': '2026-12-02T12:00:00Z',
@@ -142,6 +147,32 @@ void main() {
     expect(find.text('Registrar aprobación'), findsNothing);
     await tester.tap(find.text('Reabrir'));
     expect(reopened, isTrue);
+  });
+
+  // La base ya no lo deja enviar, y su estado guardado sigue en «pending».
+  testWidgets('past its date: says so, and does not offer what is refused',
+      (tester) async {
+    Future<void> pump(Duration left) => _pump(
+          tester,
+          JobApprovalBlock(
+            job: _proposal(validUntil: DateTime.now().add(left)),
+            approval: null,
+            onRegister: (_) {},
+            onSendQuote: () {},
+            onReject: () {},
+            onReopen: () {},
+          ),
+        );
+    await pump(const Duration(days: -1));
+    expect(find.text('Presupuesto vencido'), findsOneWidget);
+    expect(find.text('Enviar presupuesto'), findsNothing);
+    // Reabrirlo no cambiaría nada: sigue pendiente, con la fecha pasada.
+    expect(find.text('Reabrir'), findsNothing);
+    // El cliente puede decir que sí igual.
+    expect(find.text('Registrar aprobación'), findsOneWidget);
+    await pump(const Duration(days: 1));
+    expect(find.text('Presupuesto vencido'), findsNothing);
+    expect(find.text('Enviar presupuesto'), findsOneWidget);
   });
 
   testWidgets('no lines yet: «Sin presupuesto», nothing to send',

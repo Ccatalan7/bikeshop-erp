@@ -3,19 +3,28 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/shop_manual.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/shop_manual_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/shop_manual_controller.dart';
+import 'package:vinabike_erp/modules/messaging/services/spoken_draft.dart';
 import 'package:vinabike_erp/shared/services/unsaved_work.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 
 import '../support/fake_shop_manual_service.dart';
+import '../support/fake_voice_recorder.dart';
+import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
 /// Taller › Manual del taller (2026-12-17): cómo se hace cada cosa aquí, para
 /// quien trabaja y para quien recién llega.
 void main() {
-  setUpAll(loadRealFonts);
+  setUpAll(() async {
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
+  tearDown(SpokenDraft.reset);
 
   late FakeShopManualService service;
   late ShopManualController controller;
@@ -317,6 +326,138 @@ void main() {
     expect(service.commands,
         ['drop abrir', 'reopen abrir', 'answer abrir: Primero la cortina.']);
     expect(ask('abrir'), findsNothing);
+  });
+
+  group('contestar hablando', () {
+    final voice = find.byKey(const ValueKey('shop-manual-voice'));
+    late List<FakeVoiceRecorder> recorders;
+    late FakeSpokenTextService writer;
+
+    setUp(() => (:recorders, service: writer) = installFakeVoice(
+        'Primero se sube la cortina. Después se prenden las luces. '
+        'Al final se saca el letrero a la vereda.'));
+
+    Future<void> answer(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        ask('abrir'),
+        240,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('shop-manual-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.text('Contestar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Contestar'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> speak(WidgetTester tester) async {
+      await tester.tap(voice);
+      await tester.pump();
+      recorders.last.runs(const Duration(seconds: 21));
+      await tester.pump();
+    }
+
+    String written(WidgetTester tester) =>
+        tester.widget<TextField>(field('Respuesta')).controller!.text;
+
+    testWidgets('se dice, se revisa y se guarda', (tester) async {
+      await pump(tester, arrange: (service) => service.canSpeak = true);
+      await answer(tester);
+      await speak(tester);
+      expect(find.text('Grabando'), findsOneWidget);
+      expect(find.text('0:21'), findsOneWidget);
+      expect(tester.widget<VbButton>(save).onPressed, isNull,
+          reason: 'primero se termina de hablar');
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      expect(
+          written(tester),
+          'Primero se sube la cortina.\nDespués se prenden las luces.\n'
+          'Al final se saca el letrero a la vereda.');
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(service.commands.single, startsWith('answer abrir: Primero'));
+      expect(ask('abrir'), findsNothing);
+      expect(SpokenDraft.isUnfinished(shopManualDraftKey('abrir')), isFalse);
+    });
+
+    testWidgets('cerrar no la bota, y la fila lo dice', (tester) async {
+      await pump(tester, arrange: (service) => service.canSpeak = true);
+      expect(find.text('Sin contestar'), findsOneWidget);
+      await answer(tester);
+      await speak(tester);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Descartar lo escrito?'), findsNothing);
+      expect(find.text('Sin contestar'), findsNothing);
+      expect(find.text('Sin guardar'), findsOneWidget);
+      await answer(tester);
+      expect(written(tester), startsWith('Primero se sube'));
+
+      await tester.enterText(field('Respuesta'), '');
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sin contestar'), findsOneWidget);
+    });
+
+    testWidgets('si no se pudo escribir, se reintenta', (tester) async {
+      writer.error = StateError('sin red');
+      await pump(tester, arrange: (service) => service.canSpeak = true);
+      await answer(tester);
+      await speak(tester);
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      expect(find.text('No se pudo escribir'), findsOneWidget);
+      writer.error = null;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(recorders.single.starts, 1);
+      expect(written(tester), startsWith('Primero se sube'));
+    });
+
+    testWidgets('más de lo que cabe lo dice y no se guarda', (tester) async {
+      writer.says = 'a' * (ShopManual.longest + 12);
+      await pump(tester, arrange: (service) => service.canSpeak = true);
+      await answer(tester);
+      await speak(tester);
+      await tester.tap(voice);
+      await tester.pumpAndSettle();
+      expect(find.text('Muy largo: sobran 12 letras'), findsOneWidget);
+      expect(tester.widget<VbButton>(save).onPressed, isNull);
+    });
+
+    testWidgets('apagado, sólo se escribe', (tester) async {
+      await pump(tester);
+      await answer(tester);
+      expect(voice, findsNothing);
+    });
+
+    for (final (name, size) in [
+      ('telefono', const Size(384, 832)),
+      ('computador', const Size(1280, 900)),
+    ]) {
+      for (final brightness in Brightness.values) {
+        testWidgets('captura $name ${brightness.name}', (tester) async {
+          final tag = brightness == Brightness.dark ? '$name-oscuro' : name;
+          await pump(tester,
+              size: size,
+              brightness: brightness,
+              arrange: (service) => service.canSpeak = true);
+          await answer(tester);
+          await captureFrame('manual-voz-1-pregunta-$tag');
+          await speak(tester);
+          await captureFrame('manual-voz-2-grabando-$tag');
+          await tester.tap(voice);
+          await tester.pumpAndSettle();
+          await captureFrame('manual-voz-3-escrito-$tag');
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 
   testWidgets('lo que se decide en «Hoy» se ve aquí', (tester) async {

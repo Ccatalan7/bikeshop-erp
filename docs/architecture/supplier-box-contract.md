@@ -103,6 +103,13 @@ aquí mismo, con lo que tiene de distinto (`20261228220000`, `20261228230000`):
   cada uno: otro producto, cuántas, o dos distintos con el precio por mitades
   (`supplier_order_pack_v1`). Se guarda de inmediato, sin perder lo marcado, y la próxima
   compra de esa variante ya lo trae.
+- **Ya ingresada contando paquetes, se corrige entera** con
+  `private.correct_purchase_pack_v1` (`20261231590000`; sin pantalla). La línea guarda de
+  qué paquete salió y ese origen no se edita: por eso subirle la cantidad a mano se rechaza
+  («drifted…»). La función deja una resolución nueva que reemplaza a la anterior, hace que
+  la compra la siga, sube la línea por los mismos pesos y recibe lo que faltaba con la fecha
+  de su caja. Lo ya vendido a costo de paquete lo devuelve a la bodega el cierre de la
+  madrugada. Sólo hacia arriba: si traía menos, se anula la recepción.
 - **Llega en uno o dos bultos.** La línea cuyo bulto viaja dice «Todavía en camino».
 - Crear el producto parte con el nombre que le daría el taller, su costo y la foto de la
   publicación, que la base copia a lo nuestro.

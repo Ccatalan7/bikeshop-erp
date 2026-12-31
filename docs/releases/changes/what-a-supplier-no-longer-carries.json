@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "what-a-supplier-no-longer-carries",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Lo que un proveedor dejó de traer",
+  "summary": "Antes, quitarle una marca a un proveedor no cambiaba la lista de compras: se le seguía pidiendo. Ahora la lista dice que ya no la trae y no entra sola a su pedido.",
+  "items": [
+    "Sigue en «Falta»: se propone otra que sirva para lo mismo, o a otro proveedor, y se puede sumar igual.",
+    "El repuesto que espera un trabajo también lo dice y ofrece «Buscar quién lo tiene»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_parts.dart",
+      "sha256": "e94f28d5f49d6fbf4bef8298cb32e92ba8212e2e8755d4e1d24b396785172d6f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_panel.dart",
+      "sha256": "2b6a9dc9e15a833dae341e577f96e624b87083673250ff6f6b873523aba06dff"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "3522cec8eec094a1756904f8dc216b190d07d979924b5fa16ac0aa0f425fcf23"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "e0848853a4e92e07df3f115ce93c0556548cc452f33ed0c6a9c1382fbfaaa0db"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "54f94ebcf91a7a3fdc2a43a384d0a1b716c5581050a6d29356d66d61f5dad5fc"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "e29866f8a6d83dfdc83c3ddfcaca4d621ce1827fa1268eb6b84edf78f53dae91"
+    },
+    {
+      "path": "supabase/migrations/20261231630000_what_a_supplier_no_longer_carries.sql",
+      "sha256": "f91394c8674536f19e67d8573eeb0c95f9df1dca6479170943e2d93ec0f89593"
+    }
+  ]
+}

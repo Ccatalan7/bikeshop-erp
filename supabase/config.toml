@@ -521,6 +521,13 @@ verify_jwt = true
 # tenant before Claude is asked. It stores nothing.
 verify_jwt = true
 
+[functions.spoken-text]
+# Writes down what somebody at the shop said instead of typing it. Called with the
+# person's session and the audio as the body: the gateway verifies the JWT, and
+# spoken_text_begin_v1 decides with that same session whether they may and how many
+# went today. Neither the audio nor the text is stored.
+verify_jwt = true
+
 [functions.admin-user-management]
 # Account administration is an authenticated ERP-only surface. The function
 # also revalidates tenant-scoped administrative permission before any mutation.

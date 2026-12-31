@@ -159,11 +159,27 @@ class ShopManualQuestion {
 /// El manual entero, o lo que responde una búsqueda.
 @immutable
 class ShopManual {
-  const ShopManual({this.entries = const [], this.questions = const []});
+  const ShopManual({
+    this.entries = const [],
+    this.questions = const [],
+    this.canSpeak = false,
+  });
 
   /// En el orden de la base: lo que más se parece a lo buscado primero.
   final List<ShopManualEntry> entries;
   final List<ShopManualQuestion> questions;
+
+  /// Una pregunta se puede contestar hablando (`spoken_text_mode`).
+  final bool canSpeak;
+
+  /// Lo que cabe en una regla o en una respuesta: unos cuatro minutos hablando.
+  static const int longest = 4000;
+
+  /// Hablando se puede pasar: el campo sólo corta lo que se teclea.
+  static String? tooLong(String text) {
+    final extra = text.trim().length - longest;
+    return extra > 0 ? 'Muy largo: sobran $extra letras' : null;
+  }
 
   int get pendingCount => entries.where((entry) => entry.pending).length;
 
@@ -179,6 +195,7 @@ class ShopManual {
           for (final question in list)
             if (ShopManualQuestion.fromMap(question) case final parsed?) parsed,
       ],
+      canSpeak: raw['speak'] == true,
     );
   }
 
@@ -190,6 +207,7 @@ class ShopManual {
     return ShopManual(
       entries: at < 0 ? [entry, ...entries] : ([...entries]..[at] = entry),
       questions: questions,
+      canSpeak: canSpeak,
     );
   }
 
@@ -202,8 +220,13 @@ class ShopManual {
           for (final question in questions)
             if (question.id != id) question,
         ],
+        canSpeak: canSpeak,
       );
 }
+
+/// Dónde queda la respuesta a medias de una pregunta: la misma en «Hoy» y en la
+/// pantalla del manual.
+String shopManualDraftKey(String questionId) => 'manual:$questionId';
 
 /// Lo que «Hoy» pone delante: una regla por confirmar o una pregunta, de a una
 /// y hasta tres por día (`shop_manual_next_internal`, 20261217234000).
@@ -212,6 +235,8 @@ class ShopManualAsk {
   const ShopManualAsk({
     required this.id,
     required this.title,
+    this.short,
+    this.canSpeak = false,
     this.isQuestion = false,
     this.body,
     this.why,
@@ -227,6 +252,12 @@ class ShopManualAsk {
 
   /// El título de la regla, o la pregunta.
   final String title;
+
+  /// El nombre corto de una pregunta: «Hacer la boleta».
+  final String? short;
+
+  /// Se puede contestar hablando (`spoken_text_mode`).
+  final bool canSpeak;
 
   /// La regla entera, o lo que ayuda a contestar.
   final String? body;
@@ -252,6 +283,8 @@ class ShopManualAsk {
       id: id,
       isQuestion: isQuestion,
       title: title,
+      short: _text(raw['short']),
+      canSpeak: isQuestion && raw['speak'] == true,
       body: body,
       why: _text(raw['why']),
       note: _text(raw['note']),

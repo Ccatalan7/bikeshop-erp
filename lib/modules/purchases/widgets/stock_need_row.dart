@@ -864,7 +864,7 @@ class _ProductLine extends StatelessWidget {
       if (product.supplier case final name?) TextSpan(text: name),
       if (product.gone)
         TextSpan(
-            text: 'hoy no tiene',
+            text: stockGone(product.goneBrand),
             style: TextStyle(
                 fontWeight: FontWeight.w600, color: stockUrgentInk(context)))
       else if (product.costOn case final on?)

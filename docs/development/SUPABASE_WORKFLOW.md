@@ -129,13 +129,12 @@ GitHub storefront SEO. Keep them consumer-scoped and in their separate stores;
 never recover a secret from CLI key-list output or copy one consumer's key into
 the other consumer.
 
-The legacy `service_role` JWT is compromised and still enabled only for
-unmigrated consumers. Never add it to a new consumer. The legacy `anon` JWT is
-public client configuration and remains active for unmigrated client builds; it
-is not a privileged credential. Do not disable or rotate legacy keys in an
-ordinary task; follow
-`docs/development/SECURITY_REMEDIATION_2026-07-12.md` and migrate every consumer
-first.
+The legacy `anon` and `service_role` JWT keys were disabled on 2026-12-31 and
+their signing secret was revoked an hour and a quarter later, once every session
+had been signed again with ES256. Both answer 401. `public.api_request_gate`
+(`20261231360000`) also refuses that old server key, in case the legacy keys are
+ever enabled again. The evidence is in
+`docs/development/SECURITY_REMEDIATION_2026-07-12.md`.
 
 Check only whether credentials are present. Never print their values, full
 connection strings, or credential-bearing commands.

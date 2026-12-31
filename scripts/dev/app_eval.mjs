@@ -4,6 +4,7 @@
 // `native_session.sh`.
 //
 //   node scripts/dev/app_eval.mjs <uri de la libreria> <archivo con la expresion>
+//   node scripts/dev/app_eval.mjs <uri de la libreria> --value '<expresion>' [--out archivo]
 //
 //   node scripts/dev/app_eval.mjs \
 //     package:vinabike_erp/shared/services/supplier_store_browser_reader.dart \
@@ -25,19 +26,33 @@
 //  - Lo que devuelve es una referencia, no el valor: para leer un resultado,
 //    la expresion lo imprime con `debugPrint('MARCA ...')` y se busca con
 //    `scripts/dev/native_session.sh out 40 MARCA`.
+//  - Con `--value` (2026-12-31) la expresion es un Future: se espera y se
+//    muestra lo que da, entero aunque sea largo. `--out` lo deja en un archivo,
+//    para lo que no debe pasar por la terminal. Asi se trajo un adjunto del
+//    correo del taller con la sesion de la app:
+//      app_eval.mjs package:vinabike_erp/modules/mail/providers/gmail_provider.dart \
+//        --value 'Future.value(Supabase.instance.client.auth.currentSession != null)'
 //  - Corre contra produccion y con la sesion de quien abrio la app: solo
 //    lecturas, y nada que mueva plata, le escriba a un cliente o borre.
 //
 // La direccion sale del log de la sesion; se puede dar otra con
 // NATIVE_SESSION_LOG.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [, , libraryUri, expressionFile] = process.argv;
-if (!libraryUri || !expressionFile) {
+const options = process.argv.slice(2);
+const taken = (name) => {
+  const at = options.indexOf(name);
+  return at < 0 ? null : options.splice(at, 2)[1];
+};
+const outFile = taken('--out');
+const valueOf = taken('--value');
+const [libraryUri, expressionFile] = options;
+if (!libraryUri || !(expressionFile || valueOf)) {
   console.error(
-    'uso: node scripts/dev/app_eval.mjs <uri de la libreria> <archivo con la expresion>',
+    'uso: node scripts/dev/app_eval.mjs <uri de la libreria> <archivo con la expresion>\n' +
+      "     node scripts/dev/app_eval.mjs <uri de la libreria> --value '<expresion>' [--out archivo]",
   );
   process.exit(2);
 }
@@ -61,15 +76,27 @@ if (addresses.length === 0) {
 const socketUrl = `${addresses.at(-1)[1].replace(/^http/, 'ws')}ws`;
 // En una sola linea: el compilador de la sesion lee la expresion hasta el
 // primer salto de linea y lo demas lo da por perdido («Can't find '}'»).
-const expression = readFileSync(expressionFile, 'utf8')
-  .split('\n')
-  .map((line) => line.trim())
-  .filter((line) => line && !line.startsWith('//'))
-  .join(' ');
+const oneLine = (source) =>
+  source
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('//'))
+    .join(' ');
+// La respuesta vuelve por lo que la app imprime, en pedazos: un `print` largo
+// llega cortado.
+const mark = `EVAL${Date.now()}`;
+const expression = valueOf
+  ? oneLine(`(${oneLine(valueOf)}).then((value) { final text = value.toString();
+      for (var i = 0; i < text.length; i += 700) { print('${mark}#' + text.substring(i, i + 700 > text.length ? text.length : i + 700).replaceAll('\\n', '${mark}N')); }
+      print('${mark}END ok'); }, onError: (Object error) { print('${mark}END ' + error.toString()); })`)
+  : oneLine(readFileSync(expressionFile, 'utf8'));
 
 const socket = new WebSocket(socketUrl);
 const pending = new Map();
 let nextId = 1;
+let printed = '';
+let answered;
+const answer = new Promise((done) => (answered = done));
 
 function call(method, params = {}) {
   const id = String(nextId++);
@@ -81,6 +108,13 @@ function call(method, params = {}) {
 
 socket.addEventListener('message', (event) => {
   const message = JSON.parse(event.data);
+  const written = message.params?.event;
+  if (written?.kind === 'WriteEvent') {
+    printed += Buffer.from(written.bytes, 'base64').toString();
+    const end = printed.match(new RegExp(`${mark}END (.*)`));
+    if (end) answered(end[1].trim());
+    return;
+  }
   const waiter = pending.get(message.id);
   if (!waiter) return;
   pending.delete(message.id);
@@ -95,6 +129,7 @@ socket.addEventListener('error', () => {
 
 socket.addEventListener('open', async () => {
   try {
+    if (valueOf) await call('streamListen', { streamId: 'Stdout' });
     const vm = await call('getVM');
     const isolateRef = vm.isolates.find((entry) => /main/.test(entry.name)) ?? vm.isolates[0];
     const isolate = await call('getIsolate', { isolateId: isolateRef.id });
@@ -108,6 +143,19 @@ socket.addEventListener('open', async () => {
     // Un error de compilacion o una excepcion llegan como resultado, no como
     // falla del llamado.
     const failed = result.type === '@Error' || result.type === 'Error';
+    if (valueOf && !failed) {
+      const late = setTimeout(() => answered('no contesto en 40 segundos'), 40_000);
+      const how = await answer;
+      clearTimeout(late);
+      if (how !== 'ok') throw new Error(how);
+      const text = [...printed.matchAll(new RegExp(`${mark}#(.*)`, 'g'))]
+        .map((piece) => piece[1].replace(/\r$/, ''))
+        .join('')
+        .replaceAll(`${mark}N`, '\n');
+      if (outFile) writeFileSync(outFile, text);
+      else console.log(text);
+      return;
+    }
     console.log(
       [result.type, result.kind, result.valueAsString ?? result.message]
         .filter(Boolean)

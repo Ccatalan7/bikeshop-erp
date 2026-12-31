@@ -1691,3 +1691,54 @@ Propuestas:
    a la 1.4.0: los tres que se usan están en la 1.24.0 o más, y queda un Mac con la 1.0.120 que no se conecta desde el 16-dic. Es un
    borrado: espera el sí del dueño.
 
+### 2026-12-31 · Taller · presupuestos y cotizaciones (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:42 de Chile: 45 trabajos en modo presupuesto (13 activos sin cancelar ni entregar), 52 aprobaciones vigentes y 5
+cotizaciones de la tienda.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite de la base, entera en los tres relojes (566 s con cuatro copias): cuatro archivos en rojo, ninguno por una falla de
+  esta área.
+  - Dos dependían del momento: `what_happened_since_you_looked` cae antes de las 3 de la mañana, y `assistant_available_funds` cuando dos
+    fechas coinciden.
+  - Dos fijaban algo que cambió a propósito el 30-dic: `public_storefront_change_stamp`, y una espera de `the_table_follows_the_chat`.
+  - El resto de `the_table_follows_the_chat` encontró una falla real, la de «espero sus novedades» (abajo).
+  - **Corregidas.** Otra vuelta entera con las dos migraciones de esta noche: 2.126 de 2.127. La que faltó se corrigió a media vuelta y pasó
+    en los otros dos relojes.
+- Disco: 34 GB libres de 460 al empezar y 30 al terminar.
+
+Lo que calza:
+- Ninguna aprobación vigente quedó sin su marca en el trabajo. 183 trabajos anteriores al 7-dic tienen la marca sin el hecho: es historia.
+- «Esperan aprobación» da lo mismo, uno y por el mismo monto, en Inicio, en el resultado del negocio y en el tablero del asistente.
+- Desde el 7-dic, 38 de los 43 trabajos entregados llevan su aprobación anotada.
+- Los presupuestos enviados guardan su versión, y ninguna captura falló.
+
+Encontrado:
+- **Un presupuesto con la fecha pasada decía «Sin aprobación» y ofrecía «Enviar»** (R-366), y la base rechaza ese envío. El resto del ERP
+  ya lo mostraba vencido. Hoy no hay ninguno activo con bici: los primeros vencen a fines de enero. **Arreglado** en la app: dice
+  «Presupuesto vencido», no ofrece enviarlo y deja registrar la aprobación.
+- **Un trabajo pagado pedía aprobar un cambio de $0** (R-367). Se cambió un repuesto desde la factura, y la línea que nace ahí no lleva id:
+  el plan no la reconocía como pagada. PG-00791 salía así en la tabla y en el asistente. De 633 facturas de trabajos pagadas, 103 tienen
+  alguna línea sin id. **Arreglado** en la base.
+- **«Dale, espero sus novedades» contaba como pregunta** y subía el chat al principio de «Hoy» (R-355 lo dejaba fijo ahí). Un mensaje en
+  180 días. **Arreglado** en la base.
+- **R-54 sigue igual:** 25 cancelados con el presupuesto pendiente, y un cliente real con una tarjeta que todavía aprueba en su WhatsApp. No
+  se tocó, porque cambia lo que le pasa al cliente.
+- **«Esperan aprobación» se decide con dos reglas:** Inicio deja fuera lo vencido por fecha y `business_result_internal` no. Hoy dan lo
+  mismo, y el asistente usa una tercera, la del plan. Quedó anotado en R-366.
+- **Vivo sin uso, sin tocar:** `get_public_on_order_terms_v1`, que no llama nadie, y `mechanic_jobs.converted_from_id`, que nadie escribe.
+
+Base: `20261231540000` y `20261231550000`, ensayadas en `begin … rollback`, aplicadas y releídas en producción; el chequeo de cuadres no
+trae filas. La primera cambia uno de 1.288 mensajes. La segunda, tres
+de 259 planes: en PG-00791 desaparece lo pendiente, y en dos entregados y pagados, la nota de un cambio.
+
+Pruebas de la app: 63 archivos. Cayó uno, que fijaba el texto de la regla vieja: corregido, y pasó solo. No se miró en la app.
+
+Propuestas:
+1. **Que cancelar un trabajo cierre su presupuesto también para el cliente** (R-54). Al tocar una tarjeta de un trabajo cancelado no se
+   aprobaría nada y el taller lo vería en su campana. Espera el sí del dueño desde el 10-dic.
+
+La app quedó en `main` sin empujar: esa noche salía la 1.30.1 de otra sesión. Va con la versión que sigue.

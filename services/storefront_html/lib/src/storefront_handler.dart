@@ -1171,7 +1171,10 @@ class _Route {
   /// drop the link.
   Future<Response> login({bool callback = false}) async {
     final context = _context(await reads.shell());
-    final document = loginPageDocument(context);
+    final document = loginPageDocument(
+      context,
+      entering: callback || _uri.queryParameters.containsKey('code'),
+    );
     if (_closed(context)) {
       // A closed store has no login, but Google still returns the editor's
       // own link to /auth/callback, which Flutter redeems as it always did.
