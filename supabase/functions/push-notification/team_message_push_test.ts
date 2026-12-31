@@ -1,6 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
+import { fakeBase } from "./fake_base.ts";
 import {
   buildTeamMessagesPush,
+  chatAfterListening,
   isVoiceNote,
   TEAM_MESSAGE_LENGTH,
   teamMessageDevices,
@@ -151,6 +153,45 @@ Deno.test("si no se pidió, no se entendió o se demora, avisa igual", async () 
   const slow = listens({ state: "running" });
   assertEquals(await voiceNoteWords(slow, "uno", atOnce), null);
   assertEquals(slow.asked(), 11, "quince segundos");
+});
+
+Deno.test("después de oírla, el aviso muestra lo último y no suena a quien ya la leyó", async () => {
+  const said = (id: string, n: number, more = {}) => ({
+    id,
+    conversation_id: "chat",
+    tenant_id: "taller",
+    sender_id: "aurora",
+    content: "…",
+    type: "text",
+    metadata: {},
+    created_at: "2026-12-31T20:00:00Z",
+    message_sequence: n,
+    ...more,
+  });
+  const about = { about: { label: "Crown verde" } };
+  const note = said("nota", 7, { type: "file" });
+  const known = said("nota", 7, { type: "file", metadata: about });
+  const database = fakeBase({
+    messages: {
+      data: [known, said("texto", 8), said("sistema", 9, { type: "system" })],
+    },
+    conversation_participants: { data: [{ user_id: "camila" }] },
+  }, 2);
+  const after = await chatAfterListening(database, "taller", note);
+  assertEquals(after.note, known);
+  assertEquals(after.last.id, "texto");
+  assertEquals([...after.readBy], ["camila"]);
+  assertEquals(
+    database.asked.map((read) => read.filters.includes("tenant_id taller")),
+    [true, true],
+  );
+  // Sin respuesta de la base sale con lo que se sabía.
+  const alone = await chatAfterListening(
+    fakeBase({ messages: { error: "sin red" } }),
+    "taller",
+    note,
+  );
+  assertEquals([alone.note, alone.last, alone.readBy.size], [note, note, 0]);
 });
 
 Deno.test("sabe qué es una nota de voz", () => {

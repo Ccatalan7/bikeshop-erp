@@ -6,6 +6,9 @@ String? getInitialBrowserUrl() {
   return null;
 }
 
+/// Fuera del navegador el toque de un aviso llega por su canal.
+bool takeNoticeMark() => false;
+
 /// Stub - native platforms do not expose a browser fragment.
 void clearSensitiveAuthFragment() {
   // No-op on non-web platforms.

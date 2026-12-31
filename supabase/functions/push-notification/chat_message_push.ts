@@ -97,6 +97,16 @@ export async function unreadChat(
   return null;
 }
 
+/** Quién escribió ese mensaje, si vino con lo sin leer: en los chats del equipo. */
+export function writerOf(
+  chat: UnreadChat | null,
+  messageId: string,
+): string | null {
+  const said = chat?.people.flatMap((person) => person.messages)
+    .find((message) => message.id === messageId);
+  return said?.who?.trim() || null;
+}
+
 /**
  * La clave con que cada persona contesta desde el aviso de ese mensaje, sin
  * abrir la app (20261231480000). La base guarda sólo su huella. Quien no la

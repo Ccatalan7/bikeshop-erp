@@ -280,6 +280,9 @@ class TeamChats extends ChangeNotifier {
   /// Los chats a la vista, y cuántas veces.
   final Map<String, int> _watched = {};
   final Set<String> _changed = {};
+
+  /// Cambió algo más que un aviso: también la lista.
+  bool _listChanged = false;
   Timer? _soon;
   bool _disposed = false;
 
@@ -331,16 +334,21 @@ class TeamChats extends ChangeNotifier {
   }
 
   /// Algo cambió en ese chat del equipo. Varios avisos juntos son una lectura.
-  void changed(String chatId) {
+  /// [receipt]: sólo salió el aviso de un mensaje, y eso va bajo él.
+  void changed(String chatId, {bool receipt = false}) {
     if (!on || _disposed) return;
     _changed.add(chatId);
+    if (!receipt) _listChanged = true;
     _soon ??= Timer(const Duration(milliseconds: 250), () {
       _soon = null;
       final ids = _changed.where(_watched.containsKey).toList();
+      final listChanged = _listChanged;
       _changed.clear();
+      _listChanged = false;
       for (final id in ids) {
         unawaited(lookAtChat(id));
       }
+      if (!listChanged) return;
       unawaited(lookAtTeam());
       moved.value++;
     });

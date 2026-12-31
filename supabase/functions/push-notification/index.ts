@@ -2,6 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { JWT } from "google-auth-library";
 import { pushWebhookAuthorized } from "../_shared/push_notification_auth.ts";
 import { customerNameOf, externalSenderName } from "./external_sender_name.ts";
+import { keep } from "./kept.ts";
+import { type MessageAudience, messageAudience } from "./message_audience.ts";
 import {
   buildConversationReadPushData,
   buildMessagingPushData,
@@ -13,7 +15,6 @@ import {
 import type {
   PushConversation,
   PushMessageRecord,
-  PushParticipant,
 } from "./recipient_policy.ts";
 import {
   buildOnlineOrderPush,
@@ -94,6 +95,7 @@ import {
 } from "./today_handoff_push.ts";
 import {
   buildTeamMessagesPush,
+  chatAfterListening,
   isVoiceNote,
   TEAM_MESSAGE_LENGTH,
   teamChatRoute,
@@ -113,6 +115,7 @@ import {
   unreadInOneText,
   unreadWords,
   waitedNotice,
+  writerOf,
 } from "./chat_message_push.ts";
 import {
   buildShopAccountPush,
@@ -147,6 +150,7 @@ import {
   type NoticeDevice,
   noticeDevices,
   noticeSeconds,
+  pushIdentity,
   ringBrowsers,
 } from "./notice_devices.ts";
 
@@ -414,6 +418,32 @@ async function resolveSenderName(params: {
   return "Equipo Viñabike";
 }
 
+/** Google's key for Firebase, kept while it serves: it lasts an hour. */
+const firebaseKey = keep(async () => {
+  const serviceAccount = JSON.parse(
+    Deno.env.get("FIREBASE_SERVICE_ACCOUNT") || "{}",
+  );
+  if (!serviceAccount.private_key) {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT secret is missing or invalid");
+  }
+
+  const client = new JWT({
+    email: serviceAccount.client_email,
+    key: serviceAccount.private_key,
+    scopes: ["https://www.googleapis.com/auth/firebase.messaging"],
+  });
+
+  const result = await client.authorize();
+  if (!result.access_token) {
+    throw new Error("Firebase authorization returned no access token");
+  }
+  return {
+    value: result.access_token,
+    // Five minutes early: nothing leaves with a key about to end.
+    until: (result.expiry_date ?? Date.now()) - 5 * 60 * 1000,
+  };
+});
+
 console.log("Push Notification Function Initialized");
 
 Deno.serve(async (req) => {
@@ -549,28 +579,22 @@ Deno.serve(async (req) => {
 
   // The parent conversation is the authoritative tenant boundary. Never fan
   // out using a tenant or participant list supplied by the webhook payload.
-  const { data: rawConversation, error: conversationError } = await supabase
-    .from("conversations")
-    .select("id, tenant_id, type, channel, counterparty_type, title")
-    .eq("id", record.conversation_id)
-    .maybeSingle();
-
-  if (conversationError) {
-    console.error("Conversation scope lookup failed", conversationError);
-    return jsonResponse({ error: "Could not resolve conversation scope" }, 500);
+  const audience = await messageAudience(supabase, record);
+  if (audience.is === "failed") {
+    console.error(`Message ${audience.what} lookup failed`, audience.error);
+    return jsonResponse({
+      error: audience.what === "chat"
+        ? "Could not resolve conversation scope"
+        : "Could not resolve notification recipients",
+    }, 500);
   }
-  if (
-    !rawConversation?.tenant_id ||
-    !["internal", "support"].includes(rawConversation.type)
-  ) {
+  if (audience.is === "not_a_chat") {
     return jsonResponse({
       message: "Ignored invalid conversation scope",
       message_id: record.id,
     });
   }
-
-  const conversation = rawConversation as PushConversation;
-  if (record.tenant_id != null && record.tenant_id !== conversation.tenant_id) {
+  if (audience.is === "another_shop") {
     console.error("Rejected cross-tenant message webhook", {
       message_id: record.id,
       conversation_id: record.conversation_id,
@@ -581,52 +605,12 @@ Deno.serve(async (req) => {
     });
   }
 
-  const [participantResult, staffResult, customerResult] = await Promise.all([
-    supabase
-      .from("conversation_participants")
-      .select("user_id, tenant_id")
-      .eq("conversation_id", conversation.id)
-      .eq("tenant_id", conversation.tenant_id),
-    supabase
-      .from("user_profiles")
-      .select("user_id")
-      .eq("tenant_id", conversation.tenant_id)
-      // Historical memberships may predate the nullable flag. Match the
-      // database authorization helpers, where NULL still means active.
-      .or("is_active.eq.true,is_active.is.null"),
-    supabase
-      .from("customers")
-      .select("auth_user_id, name")
-      .eq("tenant_id", conversation.tenant_id)
-      .or("is_active.eq.true,is_active.is.null")
-      .not("auth_user_id", "is", null),
-  ]);
-
-  const membershipError = participantResult.error ?? staffResult.error ??
-    customerResult.error;
-  if (membershipError) {
-    console.error("Tenant recipient lookup failed", membershipError);
-    return jsonResponse(
-      { error: "Could not resolve notification recipients" },
-      500,
-    );
-  }
-
-  const participants = (participantResult.data ?? []) as PushParticipant[];
-  const activeStaffUserIds = ((staffResult.data ?? []) as TenantMemberRow[])
-    .map((row) => row.user_id)
-    .filter((userId): userId is string => Boolean(userId));
-  const activeCustomers = (customerResult.data ?? []) as TenantMemberRow[];
-  const activeCustomerUserIds = activeCustomers
-    .map((row) => row.auth_user_id)
-    .filter((userId): userId is string => Boolean(userId));
-
   const recipientIds = resolveMessagingRecipientIds({
     record,
-    conversation,
-    participants,
-    activeStaffUserIds,
-    activeCustomerUserIds,
+    conversation: audience.conversation,
+    participants: audience.participants,
+    activeStaffUserIds: audience.staffIds,
+    activeCustomerUserIds: [...audience.customers.keys()],
   });
   if (recipientIds.length === 0) {
     return jsonResponse({
@@ -635,7 +619,48 @@ Deno.serve(async (req) => {
     });
   }
 
+  const ringing = ringForMessage(supabase, record, audience, recipientIds);
+  // What a voice note says can take fifteen seconds. The database hangs up at
+  // five, and sends no other notice until this one answers.
+  return audience.conversation.type === "internal" && isVoiceNote(record)
+    ? answerAndGoOn(ringing, { message_id: record.id })
+    : await ringing;
+});
+
+/** Answers now and keeps working; how it went stays in the log. */
+async function answerAndGoOn(
+  work: Promise<Response>,
+  ids: Record<string, string>,
+): Promise<Response> {
+  const runtime = (globalThis as {
+    EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void };
+  }).EdgeRuntime;
+  if (!runtime?.waitUntil) return await work;
+  runtime.waitUntil(
+    work
+      .then(async (answer) =>
+        console.log("After answering", answer.status, await answer.text())
+      )
+      .catch((error) => console.error("Failed after answering", error)),
+  );
+  return jsonResponse({ message: "Ringing once it is heard", ...ids }, 202);
+}
+
+/** Rings the devices of [recipientIds] with a message, as each one shows it. */
+async function ringForMessage(
+  supabase: ReturnType<typeof createClient>,
+  record: PushMessageRecord,
+  audience: Extract<MessageAudience, { is: "found" }>,
+  recipientIds: string[],
+): Promise<Response> {
+  const { conversation } = audience;
   const betweenTeammates = conversation.type === "internal";
+  const spoken = betweenTeammates && isVoiceNote(record);
+  // What each one has unread is asked for together with their devices, except
+  // for a voice note: that is read after it is heard.
+  const unreadSoon = spoken
+    ? null
+    : unreadChat(supabase, record.id, recipientIds);
   let devices: NoticeDevice[];
   try {
     devices = betweenTeammates
@@ -668,40 +693,62 @@ Deno.serve(async (req) => {
       recipient_count: recipientIds.length,
     });
   }
+  getKeysReady(supabase, devices);
 
-  const customerNamesByUserId = new Map(
-    activeCustomers.flatMap((row) =>
-      row.auth_user_id && row.name
-        ? [[row.auth_user_id, row.name] as const]
-        : []
-    ),
-  );
-  const senderName = await resolveSenderName({
-    supabase,
-    record,
-    conversation,
-    activeStaffUserIds: new Set(activeStaffUserIds),
-    customerNamesByUserId,
-  });
-  const words = betweenTeammates && isVoiceNote(record)
-    ? await voiceNoteWords(
+  let note = record;
+  let last = record;
+  let words: string | null = null;
+  if (spoken) {
+    words = await voiceNoteWords(
       (id) =>
         supabase.from("message_transcripts").select("state, text")
           .eq("message_id", id).maybeSingle(),
       record.id,
-    )
-    : null;
-  const metadataNow = words
-    ? (await supabase.from("messages").select("metadata").eq("id", record.id)
-      .maybeSingle()).data?.metadata
-    : null;
+    );
+    const after = await chatAfterListening(
+      supabase,
+      conversation.tenant_id,
+      record,
+    );
+    ({ note, last } = after);
+    recipientIds = recipientIds.filter((person) => !after.readBy.has(person));
+    devices = devices.filter((device) => !after.readBy.has(device.user_id));
+    if (devices.length === 0) {
+      if (recipientIds.length > 0) {
+        await tellWhoHeard(supabase, [record.id], recipientIds, heard);
+      }
+      return jsonResponse({
+        message: "Read before it could ring",
+        message_id: record.id,
+      });
+    }
+  }
+  const [unread, keys] = await Promise.all([
+    unreadSoon ?? unreadChat(supabase, last.id, recipientIds),
+    answerKeys(
+      supabase,
+      last.id,
+      devices.filter(drawsChats).map((phone) => phone.user_id),
+    ),
+  ]);
+  const senderName = writerOf(unread, record.id) ?? await resolveSenderName({
+    supabase,
+    record,
+    conversation,
+    activeStaffUserIds: new Set(audience.staffIds),
+    customerNamesByUserId: new Map(
+      [...audience.customers].flatMap(([userId, name]) =>
+        name ? [[userId, name] as const] : []
+      ),
+    ),
+  });
   const body = betweenTeammates
     ? withWhatItIsAbout(
       messagePushBody(
-        words ? { ...record, type: "text", content: `🎤 ${words}` } : record,
+        words ? { ...note, type: "text", content: `🎤 ${words}` } : note,
         TEAM_MESSAGE_LENGTH,
       ),
-      metadataNow ?? record.metadata,
+      note.metadata,
     )
     : messagePushBody(record);
   const data = buildMessagingPushData(
@@ -713,14 +760,6 @@ Deno.serve(async (req) => {
   const route = betweenTeammates
     ? teamChatRoute(record.conversation_id)
     : `/chat?conversation=${record.conversation_id}`;
-  const [unread, keys] = await Promise.all([
-    unreadChat(supabase, record.id, recipientIds),
-    answerKeys(
-      supabase,
-      record.id,
-      devices.filter(drawsChats).map((phone) => phone.user_id),
-    ),
-  ]);
   const wordsFor = (userId: string) =>
     unreadWords(
       unread,
@@ -752,7 +791,7 @@ Deno.serve(async (req) => {
       drawsChats(phone)
         ? chatNotice(
           buildChatNoticeData(
-            record,
+            last,
             wordsFor(phone.user_id),
             betweenTeammates
               ? route
@@ -772,7 +811,7 @@ Deno.serve(async (req) => {
     await tellWhoHeard(supabase, [record.id], recipientIds, heard);
   }
   return answer;
-});
+}
 
 /**
  * For the app that draws its own (`ChatNotice.kt`): only what it says. High,
@@ -1019,7 +1058,7 @@ async function ringPhones(
   if (phones.length === 0) return 0;
   let accessToken: string;
   try {
-    accessToken = await getAccessToken();
+    accessToken = await firebaseKey.get();
   } catch (error) {
     console.error("Firebase authorization failed", error);
     return null;
@@ -1134,6 +1173,17 @@ async function handleWebPushIdentity() {
 }
 
 async function sendFcmMessage(
+  accessToken: string,
+  message: Record<string, unknown>,
+): Promise<Response> {
+  const response = await postToFcm(accessToken, message);
+  if (response.status !== 401) return response;
+  // The kept key stopped serving before its time.
+  firebaseKey.forget();
+  return await postToFcm(await firebaseKey.get(), message);
+}
+
+async function postToFcm(
   accessToken: string,
   message: Record<string, unknown>,
 ) {
@@ -1360,7 +1410,7 @@ async function signalRead(
 
   let accessToken: string;
   try {
-    accessToken = await getAccessToken();
+    accessToken = await firebaseKey.get();
   } catch (error) {
     console.error("Firebase authorization failed", error);
     return jsonResponse(
@@ -2150,7 +2200,7 @@ async function handleFinanceWidget(payload: FinanceWidgetPayload) {
   if (!tokens.length) return jsonResponse({ message: "No phone to tell" });
   let accessToken: string;
   try {
-    accessToken = await getAccessToken();
+    accessToken = await firebaseKey.get();
   } catch (error) {
     console.error("Firebase authorization failed", error);
     return jsonResponse(
@@ -2471,23 +2521,13 @@ async function deliverStaffAlert(
   });
 }
 
-async function getAccessToken() {
-  const serviceAccount = JSON.parse(
-    Deno.env.get("FIREBASE_SERVICE_ACCOUNT") || "{}",
-  );
-  if (!serviceAccount.private_key) {
-    throw new Error("FIREBASE_SERVICE_ACCOUNT secret is missing or invalid");
-  }
-
-  const client = new JWT({
-    email: serviceAccount.client_email,
-    key: serviceAccount.private_key,
-    scopes: ["https://www.googleapis.com/auth/firebase.messaging"],
-  });
-
-  const result = await client.authorize();
-  if (!result.access_token) {
-    throw new Error("Firebase authorization returned no access token");
-  }
-  return result.access_token;
+/** Asks for what [devices] need while the notice is being written. */
+function getKeysReady(
+  supabase: ReturnType<typeof createClient>,
+  devices: NoticeDevice[],
+) {
+  const needs = new Set(devices.map((device) => device.kind));
+  // Whoever rings them says what went wrong.
+  if (needs.has("app")) firebaseKey.get().catch(() => {});
+  if (needs.has("browser")) pushIdentity(supabase).catch(() => {});
 }

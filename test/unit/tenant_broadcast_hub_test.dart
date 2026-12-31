@@ -259,6 +259,85 @@ void main() {
     expect(reads, 3);
   });
 
+  test('un chat abierto lee sólo el mensaje que cambió, y lo último al volver',
+      () async {
+    // Con el tema ya andando, como en el ERP: lo escucha la bandeja.
+    await MessagingService(client: client)
+        .subscribeToTenantMessagingUpdates(tenantId: 'tienda', onUpdate: () {});
+    await server.joined('messaging:tienda');
+    await _until(() => TenantBroadcastHub.instance.isLive('messaging:tienda'));
+
+    final asked = <String>[];
+    answer = (request) async {
+      if (!request.url.path.endsWith('/rest/v1/messages')) {
+        return http.Response('{}', 503);
+      }
+      final query = request.url.queryParameters;
+      asked.add(query['id'] ?? 'los ${query['limit']} últimos');
+      return http.Response('[]', 200,
+          headers: {'content-type': 'application/json'}, request: request);
+    };
+    final open = MessagingService(client: client)
+        .getMessagesStream('chat-1', staffTenantId: 'tienda')
+        .listen((_) {});
+    addTearDown(open.cancel);
+    await _until(() => asked.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(asked, ['los 250 últimos'], reason: 'no se perdió nada: una vez');
+
+    server.send('messaging:tienda', {
+      'table': 'messages',
+      'operation': 'insert',
+      'message_id': 'mensaje-1',
+      'conversation_id': 'chat-1',
+      'external_status': null,
+    });
+    await _until(() => asked.length == 2);
+    expect(asked.last, 'in.("mensaje-1")');
+
+    // Se corta dos veces seguidas: las dos se pone al día.
+    for (final reads in [3, 4]) {
+      server.drop();
+      await _until(() => asked.length == reads,
+          within: const Duration(seconds: 12));
+      expect(asked.last, 'los 40 últimos');
+    }
+  });
+
+  test('un aviso, una pregunta y un visto no hacen leer la bandeja', () async {
+    final said = <String>[];
+    await MessagingService(client: client).subscribeToTenantMessagingUpdates(
+      tenantId: 'tienda',
+      onUpdate: () => said.add('todo'),
+      onConversationUpdate: (id) => said.add('bandeja $id'),
+      onTeamUpdate: (id, {required isReceipt}) =>
+          said.add('${isReceipt ? 'aviso' : 'pregunta'} $id'),
+      onRead: (id) => said.add('leído $id'),
+    );
+    await server.joined('messaging:tienda');
+    for (final (table, operation) in [
+      ('messages', 'insert'),
+      ('team_message_notices', 'update'),
+      ('team_questions', 'insert'),
+      ('conversation_participants', 'update'),
+      ('conversation_participants', 'insert'),
+    ]) {
+      server.send('messaging:tienda', {
+        'table': table,
+        'operation': operation,
+        'conversation_id': 'chat-1',
+      });
+    }
+    await _until(() => said.length >= 5);
+    expect(said, [
+      'bandeja chat-1',
+      'aviso chat-1',
+      'pregunta chat-1',
+      'leído chat-1',
+      'bandeja chat-1',
+    ]);
+  });
+
   test('Hoy junta los avisos del taller y del chat sin descargar las filas',
       () async {
     TestWidgetsFlutterBinding.ensureInitialized();

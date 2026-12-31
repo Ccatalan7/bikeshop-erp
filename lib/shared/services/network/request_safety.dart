@@ -80,8 +80,9 @@ class RequestSafety {
   /// `idempotency_key`): por ella se busca la fila si el reenvío choca.
   final String? identityColumn;
 
-  /// La bandeja del taller y la cola de WhatsApp ya guardan en el equipo lo
-  /// suyo y lo reenvían: un fallo de esas peticiones no va a «Sin guardar».
+  /// La bandeja del taller, la cola de WhatsApp y la de los mensajes ya guardan
+  /// en el equipo lo suyo y lo reenvían: un fallo de esas peticiones no va a
+  /// «Sin guardar».
   final bool durableElsewhere;
 
   /// El comando dice qué versión espera encontrar (`p_expected_version`,
@@ -490,6 +491,10 @@ const Set<String> _durableElsewhereRpcs = {
   'enqueue_whatsapp_message_v1',
 };
 
+/// Tablas cuyas filas ya tienen su propia cola en el equipo. Un mensaje se guarda
+/// antes de salir y sigue intentando solo (`message_outbox.dart`).
+const Set<String> _durableElsewhereTables = {'messages'};
+
 const Map<String, String> _tableLabels = {
   'customers': 'Cliente',
   'customer_addresses': 'Dirección del cliente',
@@ -688,6 +693,7 @@ RequestSafety classifyRequest(
     idempotencyKey: identity?.value,
     identityColumn: identity?.column,
     detail: _detailOf(json),
+    durableElsewhere: _durableElsewhereTables.contains(table),
     notAChange: _notChangeTables.contains(table),
   );
 }

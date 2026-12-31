@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -200,6 +202,55 @@ void main() {
     await tester.tap(send);
     await tester.pump(const Duration(milliseconds: 400));
     expect(stage.chats.sentMessages.last.$2.containsKey('reply_to'), isFalse);
+  });
+
+  testWidgets('se escribe seguido: la caja no espera a que salga el anterior',
+      (tester) async {
+    final stage = TeamStage();
+    await stage.pumpChat(tester);
+    final sending = stage.chats.sending = Completer<void>();
+    for (final text in ['Llegó la caja', 'Falta una cámara']) {
+      await tester.enterText(field, text);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(send);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    }
+    sending.complete();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(stage.chats.sentMessages.map((sent) => sent.$1),
+        ['Llegó la caja', 'Falta una cámara']);
+  });
+
+  testWidgets('lo que no se pudo enviar vuelve, sin pisar lo que se escribe',
+      (tester) async {
+    final stage = TeamStage();
+    await stage.pumpChat(tester);
+    stage.chats.lost = StateError('rechazado');
+    Future<void> write(String text) async {
+      await tester.enterText(field, text);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(send);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    // Con la caja vacía, a la caja.
+    await write('Llegó la caja');
+    expect(tester.widget<TextField>(field).controller!.text, 'Llegó la caja');
+    ScaffoldMessenger.of(tester.element(field)).removeCurrentSnackBar();
+    await tester.pump(const Duration(seconds: 1));
+
+    // Con otra cosa escrita, arriba del chat.
+    final sending = stage.chats.sending = Completer<void>();
+    await write('Falta una cámara');
+    await tester.enterText(field, 'Y otra cosa');
+    await tester.pump(const Duration(milliseconds: 200));
+    sending.complete();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<TextField>(field).controller!.text, 'Y otra cosa');
+    expect(find.text('Quedó sin enviar'), findsOneWidget);
+    expect(find.text('Falta una cámara'), findsOneWidget);
+    await captureFrame('equipo-sin-enviar-cel-light');
   });
 
   testWidgets('«Lo reviso» dice que viene, y la pregunta sigue esperando',

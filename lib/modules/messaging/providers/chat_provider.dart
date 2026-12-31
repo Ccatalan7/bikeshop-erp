@@ -15,6 +15,7 @@ import '../models/message_reaction.dart';
 import '../services/team_chats.dart';
 import '../services/conversation_context_hint_cache.dart';
 import '../services/conversation_history_store.dart';
+import '../services/message_outbox.dart';
 import '../services/meta_messaging_service.dart';
 import '../services/messaging_service.dart';
 import '../utils/message_receipt_projection.dart';
@@ -26,6 +27,7 @@ import '../models/chat_attachment_draft.dart';
 import '../../../shared/services/android_chat_notices.dart';
 import '../../../shared/services/notification_service.dart';
 import '../../../shared/services/whatsapp_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// How the inbox learns about conversation, participant and message changes.
 ///
@@ -816,6 +818,7 @@ class ChatProvider extends ChangeNotifier {
 
     // Un envío que la app no alcanzó a entregar antes de cerrarse sale ahora.
     unawaited(_replayPendingWhatsAppSends(epoch));
+    unawaited(_resumeUnsentMessages(epoch));
 
     // A revived socket replays nothing: what arrived while it was dead is
     // read again.
@@ -875,6 +878,66 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
+  /// Hasta cuándo sale solo lo que quedó escrito. Después espera a la persona:
+  /// de un día para otro, lo que dice puede ya no ir.
+  static const Duration unsentGoesAloneFor = Duration(hours: 24);
+
+  /// Lo que se escribió en un chat del equipo y no alcanzó a llegar antes de que
+  /// se cerrara la app: vuelve a su chat, con su reloj, y sale.
+  Future<void> _resumeUnsentMessages(int epoch) async {
+    try {
+      final left = await _service.messagesLeftToSend();
+      for (final message in left) {
+        if (!_isCurrentSession(epoch)) return;
+        if (DateTime.now().difference(message.writtenAt) > unsentGoesAloneFor) {
+          await _service.forgetUnsent(message);
+          giveBackUnsent(message.conversationId, message.content);
+          continue;
+        }
+        addOptimisticMessage(Message(
+          id: message.key,
+          conversationId: message.conversationId,
+          senderId: _service.currentUserId,
+          content: message.content,
+          type: message.type,
+          metadata: {...message.metadata, 'pending': true},
+          createdAt: message.writtenAt,
+          threadRootMessageId: message.threadRootMessageId,
+          isMe: true,
+        ));
+        unawaited(_sendAgain(message, epoch));
+      }
+    } catch (error) {
+      debugPrint('ℹ️ [ChatProvider] unsent messages: ${error.runtimeType}');
+    }
+  }
+
+  @visibleForTesting
+  Future<void> resumeUnsentMessages() => _resumeUnsentMessages(_sessionEpoch);
+
+  Future<void> _sendAgain(OutgoingMessage message, int epoch) async {
+    try {
+      await _service.sendAgain(message);
+      if (!_isCurrentSession(epoch)) return;
+      updateMessageMetadataById(message.key, {'pending': false});
+    } catch (error) {
+      if (!_isCurrentSession(epoch)) return;
+      debugPrint('❌ Unsent message refused: ${error.runtimeType}');
+      removeMessageById(message.key);
+      giveBackUnsent(message.conversationId, message.content,
+          why: errorSentence(error));
+    }
+  }
+
+  /// Lo que no salió queda a la vista en su chat, para usarlo o descartarlo.
+  void giveBackUnsent(String conversationId, String text, {String? why}) =>
+      addConversationDraft(
+        conversationId,
+        text,
+        title: 'Quedó sin enviar',
+        subtitle: why ?? 'No alcanzó a salir',
+      );
+
   /// How often a foreground inbox re-reads itself even if Realtime is quiet.
   static const Duration safetyRefreshInterval = Duration(seconds: 90);
 
@@ -884,8 +947,30 @@ class ChatProvider extends ChangeNotifier {
   /// A topic joined again this soon after the last join that re-read the
   /// inbox does not re-read it: a socket cut every 51 s by missed heartbeats
   /// read the inbox and the open conversation on every join (2026-10-31).
-  /// What a short gap missed comes with the safety refresh.
+  /// What a short gap missed comes with the next safety refresh, in 90 s at
+  /// most; the open conversation reads its own right away (`openChatStream`).
   static const Duration topicRejoinResyncSpacing = Duration(minutes: 5);
+
+  /// Avisa al chat abierto que le falta un mensaje.
+  final StreamController<void> _openChatMissed =
+      StreamController<void>.broadcast();
+
+  /// La lista trae de ese chat un mensaje que él no tiene.
+  void _catchUpOpenChat() {
+    final id = _activeConversationId;
+    if (id == null || _messagesSubscription == null) return;
+    final listed = _conversations
+        .where((chat) => chat.id == id)
+        .firstOrNull
+        ?.lastMessageSequence;
+    final known = latestMessageByTimelineOrder(
+            (_messageCacheByConversation[id] ?? const <Message>[])
+                .where((message) => message.messageSequence != null))
+        ?.messageSequence;
+    if (listed != null && known != null && known < listed) {
+      _openChatMissed.add(null);
+    }
+  }
 
   /// Re-reads the inbox and the open conversation after Realtime was away.
   ///
@@ -905,6 +990,7 @@ class ChatProvider extends ChangeNotifier {
     _lastResyncAt = now;
     _debugInboxSync('resync', details: {'reason': reason});
     unawaited(_replayPendingWhatsAppSends(_sessionEpoch));
+    MessagingService.outbox.wake();
     _scheduleConversationRefresh(const Duration(milliseconds: 80));
     if (TeamChats.shared.on) unawaited(TeamChats.shared.start());
     final activeId = _activeConversationId;
@@ -956,6 +1042,14 @@ class ChatProvider extends ChangeNotifier {
         if (!_isCurrentSession(epoch) || fellBack) return;
         _scheduleConversationRefresh(const Duration(milliseconds: 80));
       },
+      onTeamUpdate: (id, {required isReceipt}) {
+        if (!_isCurrentSession(epoch) || fellBack) return;
+        TeamChats.shared.changed(id, receipt: isReceipt);
+      },
+      onRead: (id) {
+        if (!_isCurrentSession(epoch) || fellBack) return;
+        conversationRead(id);
+      },
       onMessageReceiptUpdate: (update) {
         if (!_isCurrentSession(epoch)) return;
         _messageReceiptRefreshCoalescer.schedule(
@@ -974,6 +1068,8 @@ class ChatProvider extends ChangeNotifier {
                       topicRejoinResyncSpacing)) {
             _topicRejoinResyncAt = DateTime.now();
             resyncAfterRealtimeGap(reason: 'messaging topic joined again');
+          } else if (awayFromTopic) {
+            _safetyRefreshedAt = null;
           }
           everSubscribed = true;
           awayFromTopic = false;
@@ -1215,6 +1311,16 @@ class ChatProvider extends ChangeNotifier {
     }
     _changedConversationIds.add(id);
     _startInboxTimer(const Duration(milliseconds: 80));
+  }
+
+  /// Alguien leyó ese chat. En uno del equipo sin nada por leer aquí, fue la
+  /// otra persona: cambian los vistos, no la bandeja.
+  void conversationRead(String id) {
+    if (!_sessionReady || _disposed) return;
+    final chat = _conversations.where((chat) => chat.id == id).firstOrNull;
+    chat != null && chat.isInternal && chat.unreadCount == 0
+        ? TeamChats.shared.changed(id)
+        : conversationChanged(id);
   }
 
   void _scheduleConversationRefresh([
@@ -1764,6 +1870,7 @@ class ChatProvider extends ChangeNotifier {
         },
       );
       notifyListeners();
+      _catchUpOpenChat();
       if (ids == null && _isCurrentSession(operationEpoch)) {
         _dropAlertsOfReadConversationsIfDue();
         unawaited(_prefetchRecentConversations(operationEpoch));
@@ -2734,7 +2841,8 @@ class ChatProvider extends ChangeNotifier {
     try {
       _messagesSubscription = _service
           .getMessagesStream(conversationId,
-              staffTenantId: _staffStreamTenantId)
+              staffTenantId: _staffStreamTenantId,
+              missed: _openChatMissed.stream)
           .listen(
         (messages) {
           if (!_isCurrentSession(operationEpoch) ||
@@ -3059,7 +3167,8 @@ class ChatProvider extends ChangeNotifier {
       readThroughMessageId: readThroughMessageId,
     )
         .then((_) {
-      if (!_isCurrentSession(operationEpoch)) return;
+      // Con la señal en vivo, la base ya lo está diciendo.
+      if (!_isCurrentSession(operationEpoch) || _messagingTopicLive) return;
       conversationChanged(conversationId);
     }).catchError((error) {
       if (!_isCurrentSession(operationEpoch)) return;
@@ -3585,7 +3694,12 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
-  /// Send a message in the active conversation
+  /// Lo que demora un envío que nadie nota. Pasado eso, la burbuja muestra su
+  /// reloj.
+  static const Duration unnoticedSend = Duration(seconds: 1);
+
+  /// Send a message in the active conversation. Termina cuando el servidor lo
+  /// tiene; sin conexión sigue intentando, y lanza sólo si lo rechazó.
   Future<void> sendMessage(
     String content, {
     String type = 'text',
@@ -3645,6 +3759,8 @@ class ChatProvider extends ChangeNotifier {
       details: {'hadPreviousRow': previousConversation != null},
     );
 
+    final noticed = Timer(unnoticedSend,
+        () => updateMessageMetadataById(tempId, {'pending': true}));
     try {
       await _service.sendMessage(
         conversationId: targetConversationId,
@@ -3653,6 +3769,14 @@ class ChatProvider extends ChangeNotifier {
         metadata: messageMetadata,
         threadRootMessageId: threadRootMessageId,
       );
+      if (!noticed.isActive) {
+        updateMessageMetadataById(tempId, {'pending': false});
+      }
+      // Sin la señal en vivo nadie más va a decir que cambió.
+      if (inboxTransport == ChatInboxTransport.tenantBroadcast &&
+          !_messagingTopicLive) {
+        conversationChanged(targetConversationId);
+      }
       _debugInboxSync(
         'sendMessage:serverDone',
         conversationId: targetConversationId,
@@ -3679,6 +3803,8 @@ class ChatProvider extends ChangeNotifier {
       // insert was rolled back and the user has no way to distinguish that
       // from a committed message.
       rethrow;
+    } finally {
+      noticed.cancel();
     }
   }
 
@@ -4135,6 +4261,7 @@ class ChatProvider extends ChangeNotifier {
     _messageReceiptRefreshCoalescer.dispose();
     _messagesSubscription?.cancel();
     _reactionsSubscription?.cancel();
+    unawaited(_openChatMissed.close());
     _conversationsSubscription?.unsubscribe();
     _inboxBroadcastListener?.cancel();
     _notificationSubscription?.cancel();

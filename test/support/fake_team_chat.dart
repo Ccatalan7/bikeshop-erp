@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -297,6 +299,9 @@ class StageChats extends ChatProvider {
   /// El mensaje no sale.
   Object? lost;
 
+  /// Cuánto demora en salir.
+  Completer<void>? sending;
+
   /// Si el chat quedó a la vista: es lo que marca leído.
   bool? visible;
 
@@ -366,6 +371,7 @@ class StageChats extends ChatProvider {
     String? conversationId,
     String? threadRootMessageId,
   }) async {
+    await sending?.future;
     if (lost case final error?) throw error;
     sentMessages.add((content, metadata ?? const {}));
   }

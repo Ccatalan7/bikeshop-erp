@@ -138,6 +138,10 @@ class TenantBroadcastHub {
   /// A topic that stays degraded this long is joined again from scratch.
   static const Duration _degradedRejoinAfter = Duration(seconds: 45);
 
+  /// [topic] está unido y entregando: quien se suma ahora no se perdió nada.
+  bool isLive(String topic) =>
+      _entries[topic]?.lastStatus == TenantBroadcastStatus.subscribed;
+
   /// Joins [topic] (once per topic) and delivers to [onEvent] what the
   /// database sent with every `changed` message: the object the trigger built,
   /// not the message Realtime wraps it in (see [broadcastPayloadOf]).

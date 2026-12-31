@@ -213,6 +213,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "sin contestar. Si un mensaje dice «hay que pedir…», «Anotar por pedir» lo deja en los " +
   "repuestos de ese trabajo. Lo que se escribe con el taller cerrado le suena al abrir, o " +
   "cuando marque su entrada. Desde la versión 1.27.0.\n" +
+  "- Un mensaje al equipo escrito sin señal: queda en el chat con un reloj y sale solo " +
+  "cuando vuelve la conexión, también si se cerró la app; no hay que escribirlo de nuevo. " +
+  "El de hace más de un día vuelve al chat como «Quedó sin enviar», para usarlo o " +
+  "descartarlo. Desde la versión 1.33.1.\n" +
   "- Repuesto que ya se pidió: si el taller se lo escribió al cliente y el trabajo sigue " +
   "«por pedir», el repuesto sale «por confirmar», con el mensaje y para cuándo llega. «Ya " +
   "se pidió» lo anota y «Todavía no» lo deja por pedir; está en los repuestos del trabajo, " +

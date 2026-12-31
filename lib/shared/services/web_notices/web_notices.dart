@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../utils/notification_deep_link.dart';
 import '../device_identity.dart';
 import 'notices_browser.dart';
 
@@ -113,6 +114,9 @@ class WebNotices extends ChangeNotifier {
   bool _elsewhere = false;
   bool _shown = true;
   bool _proved = false;
+
+  /// Un aviso abrió la página, y todavía no se sabe quién entró.
+  bool _tapped = false;
   DateTime? _laterAt;
   DateTime? _syncedAt;
 
@@ -166,8 +170,15 @@ class WebNotices extends ChangeNotifier {
   /// página abierta.
   void start(void Function(String route) open) {
     if (!_browser.supported) return;
-    _browser.onOpened(open);
+    _browser.onOpened((route) {
+      unawaited(prove());
+      open(withoutNoticeMark(route) ?? route);
+    });
   }
+
+  /// Tocaron un aviso con la página cerrada (`takeNoticeMark`): se anota al
+  /// entrar, que es cuando se sabe de quién es este navegador.
+  void openedFromNotice() => _tapped = true;
 
   /// Al volver a la página.
   Future<void> cameBack() async {
@@ -210,6 +221,7 @@ class WebNotices extends ChangeNotifier {
           if (address != null) await _server.save(address, _browser.origin);
           await _show(
               address == null ? WebNoticesState.off : WebNoticesState.on);
+          if (_tapped && address != null) await prove();
       }
     } catch (error) {
       debugPrint('No se revisaron los avisos del navegador: $error');
@@ -270,8 +282,9 @@ class WebNotices extends ChangeNotifier {
     }
   }
 
-  /// Tocaron un aviso en este navegador.
+  /// Tocaron un aviso en este navegador. La base se queda con la hora.
   Future<void> prove() async {
+    _tapped = false;
     _proved = true;
     if (_state == WebNoticesState.unavailable) _state = WebNoticesState.on;
     notifyListeners();

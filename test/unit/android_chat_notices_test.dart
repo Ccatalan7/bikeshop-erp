@@ -26,7 +26,7 @@ class _Chats extends Fake implements MessagingService {
 
   @override
   Stream<List<Message>> getMessagesStream(String conversationId,
-          {String? staffTenantId}) =>
+          {String? staffTenantId, Stream<void>? missed}) =>
       const Stream.empty();
 
   @override

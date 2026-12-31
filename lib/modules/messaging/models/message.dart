@@ -50,6 +50,13 @@ class Message {
     return heard is Map && heard['quality'] != null;
   }
 
+  /// Salió de la caja y el servidor todavía no dice nada de él.
+  bool get isLeaving =>
+      messageSequence == null &&
+      id.startsWith('temp-') &&
+      metadata['pending'] != false &&
+      metadata['external_status'] == null;
+
   bool get isThreadReply => threadRootMessageId != null;
   bool get isTopLevelMessage => threadRootMessageId == null;
 
@@ -110,14 +117,22 @@ class Message {
 
 /// Canonical order inside one conversation.
 ///
-/// Server messages use their durable per-conversation sequence. Optimistic or
-/// legacy rows without one fall back deterministically to timestamp and ID.
+/// Server messages use their durable per-conversation sequence. Lo que está
+/// saliendo ([Message.isLeaving]) va después de todo lo guardado: su hora es la
+/// del teléfono, y con el reloj atrasado aparecía arriba de lo que estaba
+/// contestando. Other rows without a sequence fall back deterministically to
+/// timestamp and ID.
 int compareMessageTimelineOrder(Message a, Message b) {
-  if (a.conversationId == b.conversationId &&
-      a.messageSequence != null &&
-      b.messageSequence != null) {
-    final sequenceOrder = a.messageSequence!.compareTo(b.messageSequence!);
-    if (sequenceOrder != 0) return sequenceOrder;
+  if (a.conversationId == b.conversationId) {
+    final one = a.messageSequence, other = b.messageSequence;
+    if (one != null && other != null) {
+      final sequenceOrder = one.compareTo(other);
+      if (sequenceOrder != 0) return sequenceOrder;
+    } else if (one != null && b.isLeaving) {
+      return -1;
+    } else if (other != null && a.isLeaving) {
+      return 1;
+    }
   }
 
   final timestampOrder = a.createdAt.compareTo(b.createdAt);

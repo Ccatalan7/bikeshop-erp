@@ -2920,29 +2920,31 @@ class _ChatWindowState extends State<ChatWindow> {
     _noteAnswered(reply);
     _messageController.clear();
     _restoreComposerFocus();
+    // Un chat del equipo o de la página: la burbuja ya se ve, y la caja queda
+    // libre para el siguiente. Salen en orden (`MessageOutbox`).
+    if (!_isWhatsAppConversation && !_isMetaConversation) {
+      setState(() {
+        _isEmojiPickerOpen = false;
+        if (threadRootMessageId != null) _alsoSendThreadReplyToChannel = false;
+      });
+      unawaited(_dispatchPlainSend(
+        chatProvider: chatProvider,
+        composerSession: composerSession,
+        conversationId: conversationId,
+        text: pendingText,
+        metadata: messageMetadata,
+        threadRootMessageId: threadRootMessageId,
+        reply: reply,
+        about: about,
+      ));
+      return;
+    }
     setState(() {
       _isSendingMessage = true;
       _isEmojiPickerOpen = false;
     });
 
     try {
-      if (!_isWhatsAppConversation && !_isMetaConversation) {
-        await chatProvider.sendMessage(
-          pendingText,
-          conversationId: conversationId,
-          metadata: messageMetadata.isEmpty ? null : messageMetadata,
-          threadRootMessageId: threadRootMessageId,
-        );
-        if (!mounted || widget.conversation.id != conversationId) {
-          return;
-        }
-        if (threadRootMessageId != null && _alsoSendThreadReplyToChannel) {
-          setState(() => _alsoSendThreadReplyToChannel = false);
-        }
-        if (toTeammate) TeamChats.shared.changed(conversationId);
-        return;
-      }
-
       if (_isMetaConversation) {
         final sendStartedAt = DateTime.now();
         final optimisticMessageId =
@@ -3057,6 +3059,47 @@ class _ChatWindowState extends State<ChatWindow> {
           _isSendingMessage) {
         setState(() => _isSendingMessage = false);
       }
+    }
+  }
+
+  Future<void> _dispatchPlainSend({
+    required ChatProvider chatProvider,
+    required int composerSession,
+    required String conversationId,
+    required String text,
+    required Map<String, dynamic> metadata,
+    required String? threadRootMessageId,
+    required MessageReply? reply,
+    required AIAssistantReference? about,
+  }) async {
+    try {
+      await chatProvider.sendMessage(
+        text,
+        conversationId: conversationId,
+        metadata: metadata.isEmpty ? null : metadata,
+        threadRootMessageId: threadRootMessageId,
+      );
+    } catch (error) {
+      if (chatProvider.composerSession != composerSession) return;
+      _answeredQuestions.remove(reply?.messageId);
+      final here = mounted && widget.conversation.id == conversationId;
+      // Lo rechazó la base. Vuelve a la caja, o arriba del chat si ya hay otra
+      // cosa escrita.
+      final typed = here
+          ? _messageController.text
+          : chatProvider.getComposerDraft(conversationId)?.text ?? '';
+      if (typed.isNotEmpty) {
+        chatProvider.giveBackUnsent(conversationId, text,
+            why: errorSentence(error));
+        return;
+      }
+      if (here) _about ??= about;
+      _restoreFailedDraft(
+          chatProvider, conversationId, text, reply, composerSession);
+      if (!here) return;
+      _restoreComposerFocus();
+      _showErrorSnackBar(
+          context, 'No se pudo enviar el mensaje: ${errorWords(error)}');
     }
   }
 

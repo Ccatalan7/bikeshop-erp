@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "id": "team-message-leaves-once",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "Un mensaje al equipo sale una sola vez, aunque se corte la señal",
+  "summary": "Antes, con mala señal, un mensaje que ya había llegado podía volver a la caja, y al tocar «enviar» otra vez salía repetido. Ahora queda en el chat con un reloj y sale solo, en orden, cuando vuelve la conexión. La caja queda libre al tiro.",
+  "items": [
+    "Si la app se cierra antes de que salga, sale al volver a abrirla. Lo de hace más de un día vuelve a la caja, como «Quedó sin enviar».",
+    "Cada mensaje que entra se lee solo; antes se leía de nuevo el chat entero.",
+    "El aviso llega antes al celular, y el que no contesta se pide otra vez a los dos minutos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "fc91cb243616ac4e5c8837475ac9e5e7fd99b2b78f3349e0ab8583966d9ce0a1"
+    },
+    {
+      "path": "lib/modules/messaging/models/message.dart",
+      "sha256": "b459b75420a3b92e060d0b8abc0cd585354413a648b3a189f79283d31fd85bff"
+    },
+    {
+      "path": "lib/modules/messaging/models/message_delivery_state.dart",
+      "sha256": "b6cb890a33e04da25a6a9e03cee6187a3cfe2033498f081b44a5f81f4069ac0f"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "b81a12667b431a36c98d10daeab2bf20899644d54485b357630ca90c068a04df"
+    },
+    {
+      "path": "lib/modules/messaging/services/message_outbox.dart",
+      "sha256": "ed9829255b693c68d131430bb9f309be748df1b8abea034600cbda9710beaae1"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "7cf14730cf606b1afe741949c4c8a65eedc1735b4b317f4ca3b2f9f60c14dd64"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_chats.dart",
+      "sha256": "015985dabe144395873016c620ef6090bdd319e90992ab59d75069fc67c45690"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "558b6595b982defa4f0f0456fae1c5e781ee51fbb933fd4d2cc3d123699cfc4a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "a1795ac72345a99902a309d234fc8f41d011f4caf2a356c7b58e413d281b2241"
+    },
+    {
+      "path": "lib/shared/services/tenant_broadcast_channel.dart",
+      "sha256": "2cf00b9ab96f2a8c94c67163544566ec214b61293561ec8b513b895242aab756"
+    },
+    {
+      "path": "lib/shared/services/web_notices/web_notices.dart",
+      "sha256": "a09b8d51ae3688f9c680fa9adbfeb4b8934bb32806da1c1384c6c6b457b8ac39"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "78ad40df4af5a527052eef5fd00e2b84fc890a1adc0dc21d7291cf01689c9dd2"
+    },
+    {
+      "path": "lib/shared/utils/web_url_stub.dart",
+      "sha256": "75ecfc47dccbd2c98cbb9a4fcb394c69ae17f83428da26b125d7edb1b91e3da8"
+    },
+    {
+      "path": "lib/shared/utils/web_url_web.dart",
+      "sha256": "57d24deecd22448ade2bf47bc843894dbefcdad7b708ba51125c1cb10047c947"
+    },
+    {
+      "path": "supabase/functions/push-notification/chat_message_push.ts",
+      "sha256": "cfd82c9b3b5aea8b29d54e22fc2eaf20e641003ea097cc490416d0132f2694f8"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "625cedb3ba92f7cc79913b693e69fed1fe239c86d44c75d828b31c95dfebb8f9"
+    },
+    {
+      "path": "supabase/functions/push-notification/kept.ts",
+      "sha256": "7c33a53e132b038b523f1f792f3e90f0f38e74915a1e1c93d63aefee7e61a9c6"
+    },
+    {
+      "path": "supabase/functions/push-notification/message_audience.ts",
+      "sha256": "c4e0ac7f30714eb5006b8dc06344f2280a66d32d6628953e03536379660ab992"
+    },
+    {
+      "path": "supabase/functions/push-notification/notice_devices.ts",
+      "sha256": "45d984d593568ca741c16acc8f204c66bdcf94620447bbe3e0cca803ffd7d4f3"
+    },
+    {
+      "path": "supabase/functions/push-notification/team_message_push.ts",
+      "sha256": "2a5954a93cf3a215ea12a6c7ca47e77e8cd2ddd029184932607062b077c80092"
+    },
+    {
+      "path": "supabase/migrations/20261231840000_a_notice_with_no_answer_is_asked_again.sql",
+      "sha256": "d24f82032c570a91628c92eaba39dcbc730ffb40dad3d832c4315e2b8629c591"
+    },
+    {
+      "path": "test/unit/message_outbox_test.dart",
+      "sha256": "5a6f8688168c23a5c8e1d7c2a72a2f17c688119f6f81ce9c3f88b6bafd818e1f"
+    },
+    {
+      "path": "test/unit/open_chat_stream_test.dart",
+      "sha256": "600017ee9a832d5f8af94a0b9b54dea04eb54c01f8e95ac7c8806aed8d277b78"
+    },
+    {
+      "path": "test/unit/team_message_send_test.dart",
+      "sha256": "527c9aa2283343d0b25ab5c8854f15178e870b58e427bd5965928fbf5148e68f"
+    },
+    {
+      "path": "test/widget/team_chat_test.dart",
+      "sha256": "611c3fb1f025d6adb3dde20efd623ec84a8f0439eb058b50030b42e2ab9355cb"
+    },
+    {
+      "path": "scripts/db/log_queries/one_message_request_by_request.sql",
+      "sha256": "8b2b175337de7938af5c21f6dce5ef0208e3c446405dbdc81a06680c039b40cc"
+    }
+  ]
+}

@@ -3360,6 +3360,35 @@ fila, «Para después», que parte abierta al retirar. El diagnóstico se contes
 ha mirado va primero. No escribe otra regla: usa `job_quote_kinds_v1`, «Ajustar», lo pendiente de la bici y el diagnóstico rápido
 (`20261231750000`). Abre en 1,2 a 2,2 segundos desde Seattle, en la app de prueba. **Encenderla** cuando el dueño la haya mirado.
 
+**R-387 · Un mensaje del equipo podía salir dos veces, y un aviso perdido no lo repetía nadie (2026-12-31, cerrado, `20261231840000`,
+función `push-notification`, app 1.33.1).** Se revisó mientras el dueño le escribía a un mecánico: los once mensajes del equipo sonaron, una
+vez y en orden. Con mala señal no estaba asegurado: el mensaje salía una vez, y si se perdía la respuesta volvía a la caja aunque hubiera
+llegado. → Se guarda en el teléfono antes de salir y se repite con la misma llave hasta que el servidor contesta (`MessageOutbox`); la caja
+queda libre al tiro. El chat abierto leía de nuevo sus 250 últimos mensajes con cada señal, hasta 457 KB y cuatro veces por un WhatsApp que
+sale; ahora lee el que cambió, y al volver la señal los últimos 40. El aviso pedía su llave a Google cada vez y leía una cosa después de
+otra: ahora la guarda y las pide juntas (de 0,68 a 0,38 s en un Android y de 0,48 a 0,32 en un iPhone, con una base simulada). Un aviso que
+no contesta en dos minutos se pide otra vez. Una nota de voz ya no deja esperando a los demás. Tocar un aviso en un iPhone queda anotado, y
+es la única prueba de que suena. **Lección:** «el servidor no contestó» no es «no llegó»: lo que se manda lleva su llave desde el teléfono,
+y repetirlo no puede dejar dos.
+
+**R-388 · Las llamadas de la base van por tandas, y una lenta deja esperando a las demás (2026-12-31, abierto, leve).** `pg_net` no parte
+otra tanda hasta que contestan todas las de la anterior, y después descansa un segundo (`src/worker.c` de la 0.19.5). En 24 horas: la
+lectura del correo, 701 veces, 1,4 s la mitad y hasta 10; los archivos de proveedores, 94, 2,6 s la mitad y 29 sobre 5; los canales de Meta,
+92, 1,7 s; AliExpress, dos veces, 33 y 12 s. La fila está ocupada un 5 % del día y un aviso que cae ahí sale 1,3 a 2,4 s más tarde. → Que
+`supplier-feed-sync`, `meta-channel-sweep`, `aliexpress-catalog`, `aliexpress-search`, `aliexpress-coupons` y `business-hours-sync` lean lo
+que les mandan, contesten 202 y sigan (`EdgeRuntime.waitUntil`): todas anotan su resultado con su boleto, y nadie lee lo que contestan. Son
+seis despliegues por una espera de uno en quinientos mensajes: no lo hice.
+
+**R-389 · Abrir un chat desde el aviso, en un iPhone, arma Inicio debajo (2026-12-31, abierto, leve).** Los mensajes llegan a los 2,3 s de
+la primera petición y se ven a los 3,7: en ese rato el teléfono está armando Inicio, tapado por el chat (`_handOffInitialToolbarLink`). →
+Armarlo después de mostrar el chat. Toca el armazón de la app, no Inicio, y hay que medirlo en un iPhone.
+
+**R-390 · El teléfono del dueño perdió la señal en vivo 17 veces entre las 16:07 y las 16:37 (2026-12-31, abierto, leve).** Cada vuelta
+leía unas veinte cosas. Con el cambio, volver antes de cinco minutos lee sólo el chat abierto. Mirar si sigue.
+
+**R-391 · Los mensajes de clientes y proveedores no tienen quien repita su aviso (2026-12-31, abierto, leve).** Es si la llamada se pierde.
+Hoy contestaron 137 de 137. → La misma red que los del equipo, si un día falla.
+
 **R-386 · Lo que Claude hace solo llegaba tarde y no se veía (2026-12-31, cerrado, `20261231810000` a `20261231830000`, app 1.33.0).** El
 dueño preguntó dónde se veía y no se veía en ninguna parte: en tres días prendido había hecho una cosa, un plazo. Leía un chat trece
 minutos después del último mensaje, y el taller mueve el trabajo quince después del sí y tres después de avisar «ya está lista»: cuando

@@ -245,6 +245,8 @@ Future<void> main() async {
 
   // Capture browser URL IMMEDIATELY, before anything else
   if (kIsWeb) {
+    // Un aviso marca la página que abre: se saca antes de que la lea nadie.
+    if (takeNoticeMark()) WebNotices.instance.openedFromNotice();
     _initialBrowserUrl = getInitialBrowserUrl();
     AuthService.captureInitialUrl(_initialBrowserUrl);
     CustomerAccountService.captureInitialUrl(_initialBrowserUrl);

@@ -563,6 +563,9 @@ lo hace WhatsApp». Hasta ese día cada mensaje pisaba al anterior.
   entera antes de que se muestre y saca el anterior (`takeAway` en `web/notices-sw.js`); si no alcanza,
   el iPhone lo muestra igual. Al leer un chat en la página se va su aviso, y al cerrar la sesión, todos
   (`WebNotices.drop`, `leave`). Botones no hay: Safari no los admite. **Sin probar en un iPhone.**
+- **Tocar uno queda anotado (2026-12-31).** La dirección que abre un aviso del navegador lleva `aviso=1`
+  (`noticePage`). La página se la saca antes de que la lea nadie (`takeNoticeMark`) y anota la hora en
+  `web_push_devices.proved_at`: 201 dice que Apple lo recibió; esto, que a esa persona le llegó.
 - **Un archivo dice qué es:** «🎤 Audio» y lo que se oye, «📷 Foto», «🎥 Video», «💟 Sticker» o «📄» con
   su nombre. Un mensaje suena apenas se guarda, antes de bajar su archivo, y a esa hora sólo se sabe
   `message_type`: por mirar `content_type`, 29 audios salieron «📄 Audio recibido». Lo dicen
@@ -580,6 +583,19 @@ lo hace WhatsApp». Hasta ese día cada mensaje pisaba al anterior.
     `disk.dataPartition.size=10G` y su `ANDROID_AVD_HOME`, no toca el de los demás;
   - recién reinstalada la app, Android borra todos sus avisos unos segundos después, y se lleva el
     primero de la prueba. Se ve en `logcat -b events`: `notification_cancel_all` con motivo 5.
+
+- **Lo que demora (medido el 2026-12-31, un día de avisos reales).** La función contesta en 0,73 s la
+  mitad de las veces y en 1,3 s nueve de cada diez; al despertar, 1 a 2 s. Eran 0,22 s de lecturas, una
+  después de otra, y 0,55 s entre la llave de Google, que se pedía en cada aviso, y Firebase. Ahora la
+  llave se guarda mientras sirve (`kept.ts`: una hora, y si la rechazan se pide otra), igual que la firma
+  del navegador, y el chat, su gente, sus aparatos y lo sin leer se piden juntos (`message_audience.ts`).
+  El taller lo sigue diciendo el chat: si el mensaje dice otro, no se usa nada de lo leído.
+- **La base manda sus llamadas por tandas.** `pg_net`
+  [no parte otra](https://github.com/supabase/pg_net/blob/v0.19.5/src/worker.c) hasta que contestan todas las
+  de la anterior, y descansa un segundo. Un aviso que cae detrás de la lectura del correo o de los
+  proveedores sale 1,3 a 2,4 s más tarde (medido; el peor del día habría esperado 33 s, detrás de
+  AliExpress). Por eso una función que se demora contesta 202 al tiro y sigue con `EdgeRuntime.waitUntil`,
+  como la de una nota de voz.
 
 #### 1.11 Contestar un chat desde su aviso (2026-12-30)
 

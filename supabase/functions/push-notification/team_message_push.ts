@@ -11,6 +11,10 @@ import {
   type NoticeDevice,
   noticeDevices,
 } from "./notice_devices.ts";
+import {
+  isSilentMessagingRow,
+  type PushMessageRecord,
+} from "./recipient_policy.ts";
 
 /** Lo que se usa del cliente de Supabase. */
 interface Database {
@@ -87,10 +91,63 @@ export async function voiceNoteWords(
   return null;
 }
 
+/** Lo que se lee del chat después de oír una nota de voz. */
+interface Read extends PromiseLike<{ data: unknown; error: unknown }> {
+  select(columns: string): Read;
+  eq(column: string, value: string): Read;
+  gte(column: string, value: number): Read;
+  order(column: string, options: { ascending: boolean }): Read;
+  limit(rows: number): Read;
+}
+
+/**
+ * Cómo quedó el chat mientras se oía una nota de voz, que puede tardar quince
+ * segundos: la nota ([note], ya con su bici), lo último que se dijo ([last]) y
+ * quién la leyó. A ése no le suena, y el aviso muestra lo último: si no, el de
+ * la nota llega después y en un iPhone tapa lo que se escribió detrás.
+ */
+export async function chatAfterListening(
+  supabase: { from(table: string): unknown },
+  tenantId: string,
+  record: PushMessageRecord,
+): Promise<
+  { note: PushMessageRecord; last: PushMessageRecord; readBy: Set<string> }
+> {
+  const since = Number(record.message_sequence);
+  if (!(since > 0)) return { note: record, last: record, readBy: new Set() };
+  const inThisChat = (table: string, columns: string) =>
+    (supabase.from(table) as Read)
+      .select(columns)
+      .eq("conversation_id", record.conversation_id)
+      .eq("tenant_id", tenantId);
+  const [said, readers] = await Promise.all([
+    inThisChat(
+      "messages",
+      "id, conversation_id, tenant_id, sender_id, content, type, metadata, created_at, message_sequence",
+    )
+      .gte("message_sequence", since)
+      .order("message_sequence", { ascending: true })
+      .limit(50),
+    inThisChat("conversation_participants", "user_id")
+      .gte("last_read_message_sequence", since),
+  ]);
+  const error = said.error ?? readers.error;
+  if (error) console.error("Chat after a voice note not read", error);
+  const messages = (said.data ?? []) as PushMessageRecord[];
+  return {
+    note: messages.find((message) => message.id === record.id) ?? record,
+    last: messages.findLast((message) => !isSilentMessagingRow(message)) ??
+      record,
+    readBy: new Set(
+      ((readers.data ?? []) as { user_id: string }[]).map((one) => one.user_id),
+    ),
+  };
+}
+
 /**
  * «Crown verde · ¿Quedó lista?»: el aviso dice de cuál se habla, como la lista
  * de mensajes. A una nota de voz se le anota apenas sale, así que se vuelve a
- * leer ([metadataNow]) después de oírla.
+ * leer (`chatAfterListening`) después de oírla.
  */
 export function withWhatItIsAbout(said: string, metadata: unknown): string {
   const about = (metadata as { about?: { label?: unknown } } | null)?.about;

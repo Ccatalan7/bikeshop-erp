@@ -390,7 +390,7 @@ void main() {
     );
     final service =
         sources['lib/modules/messaging/services/messaging_service.dart']!;
-    expect(service, contains('topic: messagingTopic(staffTenantId)'));
+    expect(service, contains('final topic = messagingTopic(staffTenantId);'));
     expect(service, contains("table: 'message_reactions'"));
     expect(service, contains("where: {'conversation_id': conversationId}"));
   });

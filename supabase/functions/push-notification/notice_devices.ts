@@ -3,6 +3,7 @@ import {
   type PushIdentity,
   ringBrowser,
 } from "./browser_push.ts";
+import { keep, type Kept } from "./kept.ts";
 
 /**
  * A quién le suena ahora lo dice la base (`notice_devices_v1`,
@@ -74,6 +75,17 @@ export async function noticeDevices(
 const browserSeconds = 4 * 60 * 60;
 
 /**
+ * La página que abre un aviso del navegador. Lleva `aviso=1`: Apple contesta
+ * que lo aceptó, no que sonó, y tocarlo es la única prueba de que ahí suena. La
+ * página se la saca al abrir (`takeNoticeMark`).
+ */
+export function noticePage(route: string, origin: string): string {
+  const page = new URL(route, origin);
+  page.search = `${page.search ? `${page.search}&` : "?"}aviso=1`;
+  return page.href;
+}
+
+/**
  * Cuántos segundos vale un aviso: lo que pidió quien lo manda, y nunca más
  * allá del cierre para quien tiene horario. Un teléfono apagado que se prende
  * de noche ya no lo recibe. `null`: sin límite.
@@ -101,6 +113,18 @@ export function expiresIn(seconds: number | null, now: Date) {
   };
 }
 
+let ours: Kept<PushIdentity> | null = null;
+
+/** El par con que firma el servidor. Nace una vez y no cambia: se lee una vez. */
+export function pushIdentity(supabase: Database): Promise<PushIdentity> {
+  ours ??= keep(async () => {
+    const { data, error } = await supabase.rpc("web_push_identity_v1");
+    if (error || !data) throw error ?? new Error("There is no identity yet");
+    return { value: data as PushIdentity, until: Infinity };
+  });
+  return ours.get();
+}
+
 /**
  * Hace sonar los navegadores y cuenta los que lo recibieron. La base anota la
  * respuesta de cada uno y borra el que ya no existe. En [heard] queda de quién
@@ -121,9 +145,10 @@ export async function ringBrowsers(
   },
 ): Promise<number> {
   if (devices.length === 0) return 0;
-  const { data, error } = await supabase.rpc("web_push_identity_v1");
-  const identity = data as PushIdentity | null;
-  if (error || !identity) {
+  let identity: PushIdentity;
+  try {
+    identity = await pushIdentity(supabase);
+  } catch (error) {
     console.error("Browser push identity missing", error);
     return 0;
   }
@@ -141,7 +166,7 @@ export async function ringBrowsers(
         {
           ...words,
           ...toEach?.(device.user_id),
-          navigate: new URL(route, device.origin!).href,
+          navigate: noticePage(route, device.origin!),
         },
         {
           urgency: options.urgency,

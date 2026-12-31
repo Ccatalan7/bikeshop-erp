@@ -12,6 +12,7 @@ import '../models/message_reaction.dart';
 import '../utils/conversation_activity.dart';
 import '../utils/message_side.dart';
 import '../utils/whatsapp_message_filters.dart';
+import 'message_outbox.dart';
 import 'messaging_attachment_service.dart';
 import 'messaging_command_idempotency_store.dart';
 import 'whatsapp_cloud_service.dart';
@@ -179,6 +180,10 @@ class _ContextHintRows {
 
 class MessagingService {
   static const int recentMessageStreamLimit = 250;
+
+  /// Lo que se lee al volver de un rato sin señal: lo nuevo, y los vistos de lo
+  /// último.
+  static const int afterGapLimit = 40;
   static const int historyPageSize = 100;
 
   static final MessagingCommandIdempotencyStore _commandIdempotencyStore =
@@ -1824,14 +1829,18 @@ class MessagingService {
   /// Get messages stream for a specific conversation.
   ///
   /// With [staffTenantId] (the ERP) nothing subscribes to `postgres_changes`:
-  /// the recent window is read through PostgREST and read again each time the
-  /// tenant's messaging topic says a message of this conversation changed
-  /// (migration `20260916010000`). Dos equipos con un chat abierto mantenían
+  /// the recent window is read through PostgREST, and after that only the
+  /// messages the tenant's messaging topic says changed ([openChatStream],
+  /// migration `20260916010000`). Dos equipos con un chat abierto mantenían
   /// viva la revisión de cambios de la base toda la noche (2026-12-04). A
   /// store customer has no tenant profile and keeps the RLS-scoped stream.
+  ///
+  /// [missed]: quien muestra la lista vio en ella un mensaje que este chat no
+  /// tiene.
   Stream<List<Message>> getMessagesStream(
     String conversationId, {
     String? staffTenantId,
+    Stream<void>? missed,
   }) {
     List<Message> timeline(List<Map<String, dynamic>> data) {
       final messages = data
@@ -1843,29 +1852,44 @@ class MessagingService {
     }
 
     if (staffTenantId != null && staffTenantId.isNotEmpty) {
-      return signalDrivenStream<List<Message>>(
-        read: () async {
-          final rows = await _client
+      return openChatStream(
+        read: ({ids, required limit}) async {
+          final chat = _client
               .from('messages')
               .select()
-              .eq('conversation_id', conversationId)
-              .order('message_sequence', ascending: false)
-              .limit(recentMessageStreamLimit);
+              .eq('conversation_id', conversationId);
+          final rows =
+              await (ids == null ? chat : chat.inFilter('id', ids.toList()))
+                  .order('message_sequence', ascending: false)
+                  .limit(limit);
           return timeline([
             for (final row in rows) Map<String, dynamic>.from(row),
           ]);
         },
-        listen: (onSignal) async {
+        listen: ({required onMessage, required onGap}) async {
+          final topic = messagingTopic(staffTenantId);
+          // Con el tema ya andando no hubo un rato sin señal: lo que cambie
+          // desde ahora llega, y la primera lectura trae lo anterior.
+          var away = !TenantBroadcastHub.instance.isLive(topic);
+          final again = missed?.listen((_) => onGap());
           final listener = await TenantBroadcastHub.instance.listen(
             client: _client,
-            topic: messagingTopic(staffTenantId),
+            topic: topic,
             onEvent: (payload) {
               if (payload['table'] != 'messages') return;
               if (_text(payload['conversation_id']) != conversationId) return;
-              onSignal();
+              onMessage(_text(payload['message_id']));
+            },
+            onStatus: (status, _) {
+              final live = status == TenantBroadcastStatus.subscribed;
+              if (live && away) onGap();
+              away = !live;
             },
           );
-          return listener.cancel;
+          return () async {
+            await again?.cancel();
+            await listener.cancel();
+          };
         },
       );
     }
@@ -1879,17 +1903,126 @@ class MessagingService {
         .map(timeline);
   }
 
+  /// El chat abierto: lo último al abrirlo y, desde ahí, sólo lo que cambia.
+  ///
+  /// **Por qué (2026-12-31).** Cada aviso leía otra vez los 250 últimos
+  /// mensajes: hasta 457 kB, y cuatro veces por un WhatsApp que sale (enviado,
+  /// aceptado, entregado, leído). El aviso ya dice cuál cambió.
+  ///
+  /// Broadcast no repite lo que mandó mientras nadie escuchaba: cuando la señal
+  /// vuelve se lee lo último ([afterGapLimit]), siempre. Antes la segunda vuelta
+  /// en cinco minutos no leía nada, y lo que llegó en ese corte no aparecía en
+  /// el chat abierto hasta el próximo mensaje.
+  @visibleForTesting
+  static Stream<List<Message>> openChatStream({
+    required Future<List<Message>> Function({
+      Set<String>? ids,
+      required int limit,
+    }) read,
+    required Future<Future<void> Function()> Function({
+      required ValueChanged<String?> onMessage,
+      required VoidCallback onGap,
+    }) listen,
+  }) {
+    late final StreamController<List<Message>> controller;
+    Future<void> Function()? cancel;
+    var closed = false;
+    var reading = false;
+    // Lo que falta leer: todo, lo último, o éstos.
+    var whole = true;
+    var latest = false;
+    final changed = <String>{};
+    final known = <String, Message>{};
+
+    Future<void> pump() async {
+      if (closed || reading) return;
+      reading = true;
+      try {
+        while (whole || latest || changed.isNotEmpty) {
+          final List<Message> rows;
+          final opening = whole;
+          if (whole) {
+            whole = latest = false;
+            changed.clear();
+            rows = await read(limit: recentMessageStreamLimit);
+          } else if (latest) {
+            latest = false;
+            rows = await read(limit: afterGapLimit);
+          } else {
+            final ids = changed.take(50).toSet();
+            changed.removeAll(ids);
+            rows = await read(ids: ids, limit: ids.length);
+          }
+          if (closed) return;
+          // Un mensaje que esta persona no puede ver no trae nada.
+          if (rows.isEmpty && !opening) continue;
+          for (final message in rows) {
+            known[message.id] = message;
+          }
+          final timeline = known.values.toList()
+            ..sort(compareMessageTimelineOrder);
+          while (timeline.length > recentMessageStreamLimit) {
+            known.remove(timeline.removeAt(0).id);
+          }
+          controller.add(timeline);
+        }
+      } catch (error, stackTrace) {
+        // No se sabe qué faltó: el próximo aviso lee todo.
+        whole = true;
+        if (!closed) controller.addError(error, stackTrace);
+      } finally {
+        reading = false;
+      }
+    }
+
+    controller = StreamController<List<Message>>(
+      onListen: () {
+        unawaited(pump());
+        unawaited(() async {
+          try {
+            final joined = await listen(
+              onMessage: (id) {
+                id == null ? latest = true : changed.add(id);
+                unawaited(pump());
+              },
+              onGap: () {
+                latest = true;
+                unawaited(pump());
+              },
+            );
+            if (closed) {
+              await joined();
+              return;
+            }
+            cancel = joined;
+          } catch (error, stackTrace) {
+            if (!closed) controller.addError(error, stackTrace);
+          }
+        }());
+      },
+      onCancel: () async {
+        closed = true;
+        final joined = cancel;
+        cancel = null;
+        if (joined != null) await joined();
+      },
+    );
+    return controller.stream;
+  }
+
   /// A stream of what [read] returns: once when it is listened to, and again
   /// after every signal [listen] reports. A read that is still in flight
   /// when a signal arrives is followed by one more, never by a pile of them.
   ///
   /// The first read does not wait for the topic to be joined, and a second
-  /// one follows the join: what changed in between is not lost.
+  /// one follows the join: what changed in between is not lost. With the topic
+  /// already joined ([isLive]) there is no in between.
   @visibleForTesting
   static Stream<T> signalDrivenStream<T>({
     required Future<T> Function() read,
     required Future<Future<void> Function()> Function(VoidCallback onSignal)
         listen,
+    bool Function()? isLive,
   }) {
     late final StreamController<T> controller;
     Future<void> Function()? cancel;
@@ -1920,6 +2053,7 @@ class MessagingService {
 
     controller = StreamController<T>(
       onListen: () {
+        final live = isLive?.call() ?? false;
         unawaited(pump());
         unawaited(() async {
           try {
@@ -1929,7 +2063,7 @@ class MessagingService {
               return;
             }
             cancel = joined;
-            unawaited(pump());
+            if (!live) unawaited(pump());
           } catch (error, stackTrace) {
             if (!closed) controller.addError(error, stackTrace);
           }
@@ -1977,6 +2111,8 @@ class MessagingService {
     if (staffTenantId != null && staffTenantId.isNotEmpty) {
       return signalDrivenStream<Map<String, List<MessageReaction>>>(
         read: () => getReactionsForConversation(conversationId),
+        isLive: () => TenantBroadcastHub.instance
+            .isLive(tableChangesTopic(staffTenantId)),
         listen: (onSignal) async {
           final subscription = await TenantTableChanges.instance.listen(
             client: _client,
@@ -2215,32 +2351,47 @@ class MessagingService {
     return latest;
   }
 
-  /// Send a message
+  /// Una para toda la app: varias pantallas crean su propio servicio, y los
+  /// mensajes de un chat salen en el orden en que se escribieron.
+  static MessageOutbox outbox = MessageOutbox(
+    insert: (row) => Supabase.instance.client.from('messages').insert(row),
+    sender: () {
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      return userId == null
+          ? null
+          : (userId: userId, tenantId: TenantService().currentTenantId);
+    },
+  );
+
+  /// Termina cuando el servidor lo tiene, y sólo lanza si lo rechazó: sin
+  /// conexión sigue intentando ([MessageOutbox]). Con la misma
+  /// `client_message_id` es un solo mensaje.
   Future<void> sendMessage({
     required String conversationId,
     required String content,
     String type = 'text',
     Map<String, dynamic>? metadata,
     String? threadRootMessageId,
-    List<String>? participantIds, // Optional: for push notifications
   }) async {
     if (currentUserId == null) throw Exception('Not authenticated');
-
-    await _client.from('messages').insert({
-      'conversation_id': conversationId,
-      'sender_id': currentUserId,
-      'content': content,
-      'type': type,
-      'metadata': {
-        ...?metadata,
-        if (threadRootMessageId != null)
-          'thread_root_message_id': threadRootMessageId,
-      },
-      if (threadRootMessageId != null)
-        'thread_root_message_id': threadRootMessageId,
-    });
-    // Trigger updates conversation timestamp automatically via DB trigger
+    await outbox.send(OutgoingMessage.write(
+      conversationId: conversationId,
+      content: content,
+      type: type,
+      metadata: metadata,
+      threadRootMessageId: threadRootMessageId,
+    ));
   }
+
+  /// Lo que se escribió en una vez anterior y no alcanzó a llegar.
+  Future<List<OutgoingMessage>> messagesLeftToSend() => outbox.waiting();
+
+  /// Manda uno de esos: es el mismo mensaje, no otro.
+  Future<void> sendAgain(OutgoingMessage message) => outbox.send(message);
+
+  /// Vuelve a la persona en vez de salir.
+  Future<void> forgetUnsent(OutgoingMessage message) =>
+      outbox.forget(message.key);
 
   /// Por conversación de WhatsApp: el número al que escribe el hilo (el del
   /// vínculo, que puede no ser el de la ficha si el contacto cambió de
@@ -2515,10 +2666,17 @@ class MessagingService {
   /// re-read the row before painting anything else. Other changes are
   /// scoped to one conversation when possible. Listeners without
   /// [onConversationUpdate] still receive [onUpdate].
+  ///
+  /// [onTeamUpdate]: en un chat del equipo se avisó un mensaje (`isReceipt`) o
+  /// se movió una pregunta: la bandeja no cambia por eso. [onRead]: alguien leyó
+  /// ese chat, esta persona u otra.
   Future<TenantBroadcastListener> subscribeToTenantMessagingUpdates({
     required String tenantId,
     required VoidCallback onUpdate,
     ValueChanged<String>? onConversationUpdate,
+    void Function(String conversationId, {required bool isReceipt})?
+        onTeamUpdate,
+    void Function(String conversationId)? onRead,
     ValueChanged<MessageReceiptRealtimeUpdate>? onMessageReceiptUpdate,
     void Function(TenantBroadcastStatus status, Object? error)? onStatus,
   }) {
@@ -2548,6 +2706,24 @@ class MessagingService {
                 },
               ),
             );
+            return;
+          }
+        }
+        final table = payload['table'];
+        if (conversationId != null) {
+          if (onTeamUpdate != null &&
+              const {'team_message_notices', 'team_questions'}
+                  .contains(table)) {
+            onTeamUpdate(
+              conversationId,
+              isReceipt: table == 'team_message_notices',
+            );
+            return;
+          }
+          if (onRead != null &&
+              table == 'conversation_participants' &&
+              payload['operation'] == 'update') {
+            onRead(conversationId);
             return;
           }
         }

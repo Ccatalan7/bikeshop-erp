@@ -237,6 +237,36 @@ void main() {
     expect(again.proved, isTrue);
   });
 
+  test('un aviso cualquiera lo prueba: con la página abierta, al tiro',
+      () async {
+    final (notices, browser, _) = build(_Browser(
+        permission: NoticesPermission.granted, address: _Browser._made));
+    await notices.sync();
+    expect(notices.proved, isFalse);
+    final opened = <String>[];
+    notices.start(opened.add);
+    browser.open!('/chat?conversation=7&counterparty=internal&aviso=1');
+    await pumpEventQueue();
+    // La marca es para nosotros: la pantalla se abre sin ella.
+    expect(opened, ['/chat?conversation=7&counterparty=internal']);
+    expect(notices.proved, isTrue);
+    expect(browser.log.last, 'prove');
+  });
+
+  test('con la página cerrada se anota al entrar, y una vez', () async {
+    final (notices, browser, server) = build(_Browser(
+        permission: NoticesPermission.granted, address: _Browser._made));
+    notices.openedFromNotice();
+    server.signedIn = false;
+    await notices.sync();
+    expect(browser.log, isEmpty, reason: 'todavía no se sabe de quién es');
+    server.signedIn = true;
+    await notices.sync();
+    await notices.sync();
+    expect(browser.log.where((said) => said == 'prove'), hasLength(1));
+    expect(notices.proved, isTrue);
+  });
+
   test('al volver se mira otra vez, y si andan no a cada rato', () async {
     final (notices, browser, server) = build(_Browser());
     await notices.cameBack();

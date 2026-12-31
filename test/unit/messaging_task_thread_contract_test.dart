@@ -9,7 +9,12 @@ void main() {
     ).readAsStringSync();
     expect('conversation_contexts('.allMatches(source).length,
         greaterThanOrEqualTo(2));
-    expect(source, contains('thread_root_message_id'));
+    // La respuesta sale con su raíz.
+    expect(
+      File('lib/modules/messaging/services/message_outbox.dart')
+          .readAsStringSync(),
+      contains("'thread_root_message_id': threadRootMessageId"),
+    );
   });
 
   test('task channels keep roots in the feed and replies in a side thread', () {

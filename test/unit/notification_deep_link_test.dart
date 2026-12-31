@@ -2,6 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/utils/notification_deep_link.dart';
 
 void main() {
+  test('la marca de un aviso se saca sin tocar lo demás de la dirección', () {
+    expect(withoutNoticeMark('https://erp.example/chat?conversation=7&aviso=1'),
+        'https://erp.example/chat?conversation=7');
+    expect(withoutNoticeMark('/mail?messageId=a%40b&aviso=1&x=1+2#fin'),
+        '/mail?messageId=a%40b&x=1+2#fin');
+    expect(withoutNoticeMark('https://erp.example/?aviso=1'),
+        'https://erp.example/');
+    for (final plain in [
+      '/chat',
+      '/chat?conversation=7',
+      '/chat?aviso=10',
+      '/chat?otroaviso=1',
+    ]) {
+      expect(withoutNoticeMark(plain), isNull, reason: plain);
+    }
+  });
+
   group('notification deep links', () {
     test('opens the exact workshop job', () {
       expect(

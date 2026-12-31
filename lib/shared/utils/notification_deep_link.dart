@@ -95,6 +95,26 @@ const noticesHerePath = '/settings/avisos';
 /// de su teléfono, que es donde se activan.
 const noticesHereLink = 'https://project-vinabike.web.app$noticesHerePath';
 
+/// La lleva la dirección de un aviso que muestra el navegador
+/// (`notice_devices.ts`): quien la abre tocó uno, y eso es lo único que prueba
+/// que ahí suena.
+const _noticeMark = 'aviso=1';
+
+/// [address] sin esa marca, o `null` si no la trae.
+String? withoutNoticeMark(String address) {
+  final start = address.indexOf('?');
+  if (start < 0) return null;
+  final end = address.indexOf('#', start);
+  final query = address.substring(start + 1, end < 0 ? null : end);
+  final rest = query.split('&').where((one) => one != _noticeMark).join('&');
+  if (rest == query) return null;
+  return [
+    address.substring(0, start),
+    if (rest.isNotEmpty) '?$rest',
+    if (end >= 0) address.substring(end),
+  ].join();
+}
+
 /// What opens over the page the person had, and returns to it when it ends.
 bool opensOverCurrentPage(String route) =>
     isDayCloseRoute(route) ||

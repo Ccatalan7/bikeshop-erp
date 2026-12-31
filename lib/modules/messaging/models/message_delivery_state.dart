@@ -61,7 +61,12 @@ class MessageDeliveryState {
     String? providerLabel,
   }) {
     if (!isExternalTransport) {
-      return const MessageDeliveryState(stage: MessageDeliveryStage.none);
+      // Un chat del equipo o de la página: sólo mientras se demora en salir.
+      return MessageDeliveryState(
+        stage: metadata['pending'] == true
+            ? MessageDeliveryStage.pending
+            : MessageDeliveryStage.none,
+      );
     }
 
     final status = _strongestConfirmedStatus(metadata, explicitStatus);

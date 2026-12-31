@@ -19,6 +19,26 @@ Los chats internos existían y casi nadie los usaba: seis mensajes en meses. Med
   buscaba un aparato que pudiera sonar a esa hora, no había, y ahí terminaba. El dueño escribe con
   cinco horas de diferencia.
 
+## Cómo sale un mensaje, y qué se lee
+
+**Sale una vez y en orden** (`MessageOutbox`, 2026-12-31). Queda guardado en el teléfono antes de salir y
+se manda de a uno por chat, con la misma llave (`client_message_id`) hasta que el servidor contesta. La
+base tiene un índice único por esa llave, así que repetirlo no lo duplica. Antes la app dejaba de insistir
+a los segundos y lo escrito volvía a la caja aunque hubiera llegado: tocar «enviar» otra vez lo repetía.
+
+- La caja queda libre al tocar «enviar». Si pasa un segundo sin respuesta sale un reloj, «Enviando».
+- Con la app cerrada a medio camino, sale al volver a abrirla. Lo de hace más de un día no sale solo:
+  vuelve como «Quedó sin enviar».
+- Si el servidor lo rechaza, vuelve a la caja, o a una franja con el motivo si ya se escribía otra cosa.
+
+**Cada señal lee sólo lo que cambió.** Un mensaje nuevo trae esa fila, y no el chat entero, que en el más
+largo pesaba 457 KB. Al volver la señal en vivo se leen los últimos 40, por si alguno llegó mientras no
+estaba. Un visto lee los vistos; lo que se leyó en otro aparato no vuelve a pedir la bandeja.
+
+Medido el 2026-12-31 con mensajes reales: 0,1 s en guardarse desde Chile (0,2 a 0,4 desde fuera, que es
+distancia), medio segundo en verse en la otra pantalla, 0,7 a 1 s en salir el aviso (1,8 con la función
+recién despierta) y 1,1 s en quedar visto con el chat abierto.
+
 ## A quién le suena
 
 `team_people_v1()` lo dice para todo el equipo: `rings` es `now`, `opening` (con `rings_at`) o `no`
@@ -48,10 +68,15 @@ siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le pregunta
   en su teléfono (`user_fcm_tokens.turned_off`). Lo despiertan esas tres cosas.
 - Lo que ya vio no suena. Lo de hace más de una semana, tampoco. Un intento que no llegó a ningún
   aparato se repite a los cinco minutos, tres veces en total.
+- El que salió al escribirlo tiene dos minutos para contestar que sonó (`20261231840000`). Si no contesta,
+  se pide como los que esperan: la llamada de la base a la función no se repite sola, y si se perdía el
+  mensaje quedaba mudo sin que nadie lo supiera.
 - `seen_at` es la hora en que lo vio. `conversation_participants.last_read_at` no sirve para eso:
   guarda la hora del mensaje.
 - 201 de Apple o de Google quiere decir «lo recibí», no «sonó». Por eso en la app se escribe «Aviso
-  enviado», y la única prueba de que suena es que la persona toque uno (`web_push_devices.proved_at`).
+  enviado», y la única prueba de que suena es que la persona toque uno. `web_push_devices.proved_at` guarda
+  la última vez que tocó cualquiera: la dirección que abre un aviso lleva `aviso=1` y la página se la saca
+  al partir (`takeNoticeMark`). Hasta el 2026-12-31 lo anotaba sólo el aviso de prueba.
 
 ## El aviso trae todo lo que falta por leer
 
@@ -67,6 +92,10 @@ y en el aviso: la función espera la transcripción hasta quince segundos antes 
 cinco), y si no llega avisa igual, «🎤 Audio». Un mensaje escrito va al aviso casi entero (500 letras;
 a los clientes, 120). La transcripción es la misma de los clientes (`message_transcripts`), con su
 interruptor `audio_transcripts_mode`; en el chat de la página del cliente sigue sin mostrarse.
+
+La función contesta al tiro y sigue por detrás. La base corta a los cinco segundos y manda los avisos por
+tandas: mientras una nota esperaba su texto, no salía ningún otro. Si la persona la leyó en ese rato no le
+suena, y si detrás se escribió algo, el aviso muestra lo último.
 
 ## Lo que espera respuesta
 
@@ -180,8 +209,9 @@ Con «Abrir como app web» apagado queda un enlace que abre Safari: el ícono es
 llegan. El ícono guarda su sesión aparte de la de Safari: hay que entrar de nuevo, y por eso los campos
 de la entrada le dicen al teléfono qué son (`AutofillHints`).
 
-Un iPhone con iOS 18.4 o más muestra el aviso sin ayuda de la página (Declarative Web Push). El
-mensaje va sin `mutable` a propósito: así no depende del service worker. La firma con que se presenta
+Un iPhone con iOS 18.4 o más muestra el aviso sin ayuda de la página (Declarative Web Push). Va con
+`mutable` para que `notices-sw.js` saque antes el anterior de ese chat, que un iPhone no reemplaza por su
+etiqueta (WebKit 258922); si la página no contesta, el iPhone lo muestra igual. La firma con que se presenta
 el servidor se usa una hora, porque Apple pide no renovarla más seguido.
 
 Fuentes: Apple, [agregar un sitio como app](https://support.apple.com/es-lamr/guide/iphone/iphea86e5236/ios)
@@ -198,8 +228,10 @@ WebKit, [avisos en la pantalla de inicio](https://webkit.org/blog/13878/web-push
 | Quién está y a quién le suena | `TeamPeople` (`lib/modules/messaging/services/team_people.dart`) |
 | La línea bajo el nombre y la franja «no recibe avisos» | `TeamRingLine` y `TeamSilentStrip` en `ChatWindow`, sólo en un chat directo del equipo |
 | La cara | `TeamFace`: su foto o su inicial; el punto dice que está en el taller |
+| Que salga una vez, en orden, y al volver la conexión | `MessageOutbox` (`message_outbox.dart`); lo usa `MessagingService.sendMessage` y lo retoma `ChatProvider` al entrar |
+| Leer sólo lo que cambió | `MessagingService.openChatStream`, `TeamChats.changed` |
 | Los avisos del navegador | `WebNotices`, `WebNoticesPrompt`, `NoticesHerePage`, `web/notices-sw.js` |
-| Mandarlos | `push-notification/team_message_push.ts`; lo que esperaba llega como `TEAM_MESSAGES`. Lo que falta por leer lo pone `chat_message_push.ts` con `chat_notice_v1` |
+| Mandarlos | `push-notification/team_message_push.ts`, a quienes dice `message_audience.ts`; lo que esperaba llega como `TEAM_MESSAGES`. Lo que falta por leer lo pone `chat_message_push.ts` con `chat_notice_v1` |
 | Las preguntas, los vistos y la bandeja | `TeamChats` (`team_chat_v1`, `team_inbox_v1`, `team_question_v1`); se leen de nuevo con la señal en vivo de los chats |
 | La bandeja «Equipo» | `TeamInboxList` y `QuickTeamMessagesPanel` en la barra derecha; en el teléfono, la primera pestaña de Mensajes. Los chats del equipo salen de Mensajería |
 | Lo que va en el chat | `ChatWindow` con `_teamChat`: `TeamMessageFoot`, `TeamWaitsSwitch`, `TeamQuickReplies`, `TeamCover` |
@@ -221,8 +253,11 @@ Pruebas: `supabase/tests/who_hears_a_message.sql`,
 `test/widget/team_inbox_test.dart`, `test/widget/team_about_test.dart`,
 `test/widget/today_asks_me_test.dart`, `test/widget/today_ask_test.dart`,
 `test/widget/today_since_test.dart`,
+`test/unit/message_outbox_test.dart`, `test/unit/open_chat_stream_test.dart`,
+`test/unit/team_message_send_test.dart`,
 `test/unit/web_notices_test.dart`, `test/widget/team_ring_line_test.dart`,
-`test/widget/notices_here_page_test.dart`, `team_message_push_test.ts` y, para lo que falta por leer,
+`test/widget/notices_here_page_test.dart`, `team_message_push_test.ts`, `message_audience_test.ts`,
+`kept_test.ts` y, para lo que falta por leer,
 `supabase/tests/a_chat_notice_says_what_is_unread.sql`, `supabase/tests/a_chat_is_answered_from_its_notice.sql`,
 `chat_message_push_test.ts` y `chat_notice_answer_test.ts`.
 

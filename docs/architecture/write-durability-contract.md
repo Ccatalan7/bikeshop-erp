@@ -60,6 +60,11 @@ La causa, medida ese día:
 | Aviso de recuperado | `lib/shared/widgets/draft_restored_pill.dart` | «Cambios recuperados · hace 2 min · Deshacer», igual en los dos borradores |
 | Pregunta al salir | `lib/shared/routes/route_exit_guard.dart` | `RouteExitGuard`: la página con algo sin guardar responde antes de que una navegación saque su ruta (`onExit`); ver «Salir con algo sin guardar» |
 
+Los mensajes del equipo tienen la suya desde el 2026-12-31 (`MessageOutbox`,
+`_durableElsewhereTables`): salen solos y en orden, así que uno que no llegó
+no aparece en «Cambios sin guardar» sino en su chat, con un reloj
+(`mensajes-del-equipo.md`).
+
 La bandeja del taller (`WorkshopCommandOutbox`) y la de WhatsApp siguen siendo
 dueñas de lo suyo: sus comandos (`save_bike_aggregate`,
 `save_mechanic_job_lines_v1`, `transition_mechanic_job_status`,

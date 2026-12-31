@@ -48,19 +48,37 @@ create function pg_temp.says(p_n integer, p_from integer, p_chat integer, p_text
 create function pg_temp.state(p_n integer) returns text language sql as $$
   select string_agg(right(user_id::text, 2) || case when seen_at is not null then ' visto' when rang_at is not null then ' avisado' when waits then ' espera' else ' sonando' end, ', ' order by user_id)
     from public.team_message_notices where message_id = pg_temp.id(p_n) $$;
-create function pg_temp.due(p_now timestamptz default clock_timestamp()) returns text language sql as $$
+-- [p_waits]: los que esperan, o los que van saliendo.
+create function pg_temp.due(p_now timestamptz default clock_timestamp(), p_waits boolean default true) returns text language sql as $$
   select string_agg(right(user_id::text, 2) || ':' || cardinality(messages) || case when due_at <= p_now then ' ya' else ' después' end, ', ' order by user_id)
-    from public.team_message_plan_internal(p_now) plan where plan.tenant_id = pg_temp.id(1) $$;
+    from public.team_message_plan_internal(p_now) plan
+   where plan.tenant_id = pg_temp.id(1)
+     and exists (select from public.team_message_notices notice
+                  where notice.message_id = plan.messages[1] and notice.user_id = plan.user_id and notice.waits = p_waits) $$;
 create function pg_temp.opening() returns timestamptz language sql as $$
   select min(period.opens_at) from public.workshop_open_periods_internal(pg_temp.id(1), current_date - 1, current_date + 3) period where period.opens_at > clock_timestamp() $$;
 
 -- Abierto: suena como siempre.
 select pg_temp.hours(true);
+delete from public.work_wakeups where worker = 'team_messages';
 select pg_temp.says(31, 11, 21, '¿Quedó lista la bici?');
 select is(pg_temp.state(31), '12 sonando', 'con el taller abierto lo avisa el mensaje mismo');
+
 select is(pg_temp.due(), null, 'y no queda esperando');
-select public.team_message_rang_v1(array[pg_temp.id(31)], array[pg_temp.id(12)]);
+
+-- Si ese aviso no contesta, a los dos minutos se pide otra vez (20261231840000).
+select is(pg_temp.due(clock_timestamp() + interval '119 seconds', false), '12:1 después', 'mientras sale no se pide otro');
+select is(pg_temp.due(clock_timestamp() + interval '121 seconds', false), '12:1 ya', 'si no dijo que sonó, se pide');
+select is((select string_agg(source || ' ' || (due_at between clock_timestamp() + interval '110 seconds' and clock_timestamp() + interval '2 minutes')::text, ', ')
+             from public.work_wakeups where worker = 'team_messages'), 'rearm true', 'y queda puesto ese reloj');
+select pg_temp.says(30, 11, 21, 'La roja');
+select is((select count(*) from public.work_wakeups where worker = 'team_messages'), 1::bigint, 'uno para los que se escriben juntos');
+select is(pg_temp.due(clock_timestamp() + interval '121 seconds', false), '12:2 ya', 'que se piden juntos');
+select is((public.team_message_run_internal(clock_timestamp()) ->> 'asked')::integer, 0, 'antes de eso la pasada no hace nada');
+
+select public.team_message_rang_v1(array[pg_temp.id(30), pg_temp.id(31)], array[pg_temp.id(12)]);
 select is(pg_temp.state(31), '12 avisado', 'queda cuándo se le avisó');
+select is(pg_temp.due(clock_timestamp() + interval '121 seconds', false), null, 'y el que sonó no se pide de nuevo');
 
 -- Cerrado.
 select pg_temp.hours(false);
@@ -84,6 +102,7 @@ select is((select count(*) from public.team_message_devices_v1(pg_temp.id(1), ar
 select is((select count(*) from public.notice_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 0::bigint, 'los demás avisos siguen esperando a que abra');
 select pg_temp.says(35, 13, 22, 'Te dejé la llave en el mesón');
 select is(pg_temp.state(35), '12 sonando', 'y lo que le escriben ahora suena al tiro');
+select is(pg_temp.due(), '12:2 ya', 'sin atrasar lo que ya esperaba');
 
 -- Las palabras.
 select is((select title || ' | ' || body || ' | ' || route from public.team_message_words_internal(pg_temp.id(1), array[pg_temp.id(32)])),

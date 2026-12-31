@@ -6,8 +6,23 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
+import 'notification_deep_link.dart';
+
 String? getInitialBrowserUrl() {
   return web.window.location.href;
+}
+
+/// ¿Abrió esta página un aviso? Saca su marca de la dirección, que se copia y
+/// se manda: abierta en otro teléfono no prueba nada.
+bool takeNoticeMark() {
+  final clean = withoutNoticeMark(web.window.location.href);
+  if (clean == null) return false;
+  try {
+    web.window.history.replaceState(web.window.history.state, '', clean);
+  } catch (_) {
+    // La dirección queda con su marca, y la página abre igual.
+  }
+  return true;
 }
 
 /// Removes an Auth credential fragment after it has been captured in memory.

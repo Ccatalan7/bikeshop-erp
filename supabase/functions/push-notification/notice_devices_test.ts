@@ -3,6 +3,7 @@ import {
   expiresIn,
   isPhone,
   type NoticeDevice,
+  noticePage,
   noticeSeconds,
   ringBrowsers,
 } from "./notice_devices.ts";
@@ -29,12 +30,27 @@ Deno.test("a Firebase se le dice sólo si hay un límite", () => {
   });
 });
 
+Deno.test("la página que abre dice que la abrió un aviso, sin tocar lo demás", () => {
+  const page = (route: string) => noticePage(route, "https://erp.example");
+  assertEquals(
+    page("/chat?conversation=7&counterparty=internal"),
+    "https://erp.example/chat?conversation=7&counterparty=internal&aviso=1",
+  );
+  assertEquals(
+    page("/mail?messageId=a%40b"),
+    "https://erp.example/mail?messageId=a%40b&aviso=1",
+  );
+  assertEquals(page("/"), "https://erp.example/?aviso=1");
+});
+
 Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a otro", async () => {
   const identity = await newPushIdentity();
   // Los navegadores contestan a la vez: el orden en que se anotan no importa.
   const told: { p_endpoint: string; p_status: number }[] = [];
+  let identities = 0;
   const supabase = {
     rpc: (name: string, args?: unknown) => {
+      if (name === "web_push_identity_v1") identities++;
       if (name === "web_push_told_v1") told.push(args as typeof told[number]);
       return Promise.resolve({
         data: name === "web_push_identity_v1" ? identity : null,
@@ -83,6 +99,14 @@ Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a 
         { p_endpoint: "https://web.push.apple.com/3", p_status: 201 },
       ],
     );
+    // La firma es siempre la misma: el segundo aviso no la vuelve a leer.
+    await ringBrowsers(
+      supabase,
+      [device(3)],
+      { title: "Persona", body: "Otra vez", route: "/chat", tag: "1" },
+      { urgency: "high" },
+    );
+    assertEquals([identities, told.length], [1, 3]);
   } finally {
     globalThis.fetch = original;
   }
