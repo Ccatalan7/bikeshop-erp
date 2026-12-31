@@ -651,9 +651,22 @@ Un aviso, el widget y un traspaso abren la app con `vinabike://app/open?route=<r
 buscaba una página «/open»: por eso el manifiesto lleva `flutter_deeplinking_enabled` en `false` dentro de
 `MainActivity`, y en la app cada pestaña parte en lo suyo (`overridePlatformDefaultLocation`).
 
-Se prueba de tres maneras, y la segunda es la que se escapó: con la app cerrada, volviendo desde recientes
-después de que Android la cerró (`adb shell am kill com.vinabike.erp`), y con la app detrás. En las tres se
-vuelve atrás para ver qué quedó debajo.
+El de «Olvidé mi contraseña» (`vinabike://app/reset-password`) es el único que se abre sin haber entrado, en
+`VinabikePublicRouterApp`: Supabase cambia su código por la sesión, y la página la espera o dice que el enlace ya no
+sirve. Se atiende una sola vez, aunque Android lo entregue de nuevo. Los demás esperan a que alguien entre.
+
+Se prueba de cuatro maneras, y en todas se vuelve atrás para ver qué quedó debajo:
+
+- con la app cerrada y fuera de recientes;
+- saliendo con «atrás» y volviendo desde recientes. Es la que se escapó: abría «/open» de frente, porque Android
+  marca ese reingreso y `app_links` lo ignora;
+- volviendo desde recientes después de que Android la cerró detrás: el enlace llega otra vez;
+- con la app detrás.
+
+Dos cosas esconden la falla. Sin sesión todo va a «Entrar». Y si la app ya estaba en recientes al tocar el aviso,
+Android la reabre con su arranque normal y no con el enlace: `adb shell dumpsys activity recents` dice con cuál quedó.
+Para que Android la cierre solo, en un emulador: `adb shell device_config put activity_manager max_cached_processes 0`
+(y las dos `no_kill_cached_processes_…`), abrir otra app encima, y al terminar `device_config delete`.
 
 ## Problems Encountered & Solutions
 

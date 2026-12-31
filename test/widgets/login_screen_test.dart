@@ -61,6 +61,7 @@ class _Auth extends Fake with ChangeNotifier implements AuthService {
   final changed = <String>[];
   final created = <(String, String, String)>[];
   int closed = 0;
+  int google = 0;
   bool offline = false;
   bool recovering = false;
 
@@ -79,6 +80,13 @@ class _Auth extends Fake with ChangeNotifier implements AuthService {
       throw const AuthException('Invalid login credentials');
     }
     return _user(email);
+  }
+
+  /// En la app sólo abre el navegador: lo demás pasa allá.
+  @override
+  Future<bool> signInWithGoogle() async {
+    google++;
+    return true;
   }
 
   @override
@@ -214,6 +222,21 @@ void main() {
     await captureFrame('entrar-celular-no-calza');
   });
 
+  testWidgets('quien vuelve de Google sin haber entrado puede seguir',
+      (tester) async {
+    final auth = await _open(tester, _phone);
+    await tester.tap(find.text('Entrar con Google'));
+    await tester.pumpAndSettle();
+    expect(auth.google, 1);
+
+    // Se arrepintió en el navegador: entra con su contraseña.
+    await _write(tester, 'auth-email', 'ana@example.com');
+    await _write(tester, 'login-password', 'la-buena');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Inicio'), findsOneWidget);
+  });
+
   testWidgets('la cuenta nueva cabe en un teléfono chico con letra grande',
       (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
@@ -268,6 +291,17 @@ void main() {
 
   group('la contraseña nueva', () {
     const good = 'Otra-Clave-2027!';
+
+    testWidgets('irse sin cambiarla cierra la sesión del enlace',
+        (tester) async {
+      final auth = await _open(tester, _phone, at: '/reset-password');
+      auth.theLinkOpened();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Volver a entrar'));
+      await tester.pumpAndSettle();
+      expect(auth.closed, 1);
+      expect(find.text('Entrar con Google'), findsOneWidget);
+    });
 
     testWidgets('sin el enlace no hay formulario', (tester) async {
       final auth = await _open(tester, _phone, at: '/reset-password');

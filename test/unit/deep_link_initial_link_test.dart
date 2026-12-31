@@ -29,6 +29,18 @@ void main() {
     );
   });
 
+  test('el de la contraseña se atiende una vez, también en otro proceso', () {
+    // Android reabre con él la app que cerró: si no, cada vuelta desde
+    // recientes diría de nuevo que ya no sirve.
+    final reset = Uri.parse('vinabike://app/reset-password?code=uno');
+    final marker = deepLinkInitialLinkMarker(4242, reset);
+    bool attended(Uri link) => deepLinkInitialLinkAlreadyConsumed(
+        storedMarker: marker, processId: 4243, uri: link);
+    expect(attended(reset), isTrue);
+    expect(
+        attended(Uri.parse('vinabike://app/reset-password?code=dos')), isFalse);
+  });
+
   test('a different link in the same process is honoured', () {
     final marker = deepLinkInitialLinkMarker(4242, link);
     expect(

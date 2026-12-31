@@ -1441,7 +1441,9 @@ class AppRouter {
             context,
             state,
             entryPart,
-            () => entry.LoginScreen(),
+            () => entry.LoginScreen(
+              forgot: state.uri.queryParameters.containsKey('recuperar'),
+            ),
           ),
         ),
 
@@ -1452,7 +1454,11 @@ class AppRouter {
             context,
             state,
             entryPart,
-            () => entry.ResetPasswordScreen(),
+            () => entry.ResetPasswordScreen(
+              // Con otro enlace, la página parte de nuevo.
+              key: ValueKey(state.uri.query),
+              isSpent: state.uri.queryParameters.containsKey('error'),
+            ),
           ),
         ),
 

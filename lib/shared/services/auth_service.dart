@@ -133,7 +133,13 @@ class AuthService extends ChangeNotifier {
       // La regla vive en `shouldNotifyAuthListeners`, que es la que se prueba.
 
       // Check access profiles on sign in
-      if (data.event == AuthChangeEvent.signedIn && _currentUser != null) {
+      //
+      // El enlace de «Olvidé mi contraseña» también es entrar: mientras no se
+      // sabe quién es, `main.dart` muestra «Cargando…», y en Android y en el Mac
+      // nunca se pedía la otra (2026-12-30).
+      final entered = data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.passwordRecovery;
+      if (entered && _currentUser != null) {
         if (previousUserId != null &&
             previousUserId != _currentUser!.id &&
             !changingShift) {
@@ -174,7 +180,7 @@ class AuthService extends ChangeNotifier {
         debugPrint(
             '🔄 [AuthService] Background auth event (no rebuild): ${data.event}');
       }
-    });
+    }, onError: _onAuthError);
 
     // If currentSession exists on initialization, set isInitializing to false immediately
     // and load staff profile
@@ -196,6 +202,18 @@ class AuthService extends ChangeNotifier {
         !_preserveInitialRecoveryUntilConsumed) {
       _autoLoginForDebug();
     }
+  }
+
+  /// Un enlace que no sirvió, o una sesión que no se pudo renovar.
+  ///
+  /// Si el enlace es con el que se abre la app, llega en lugar de
+  /// `initialSession`: nadie terminaba el arranque y quedaba en «Cargando…»,
+  /// también en la web (2026-12-30).
+  void _onAuthError(Object error) {
+    debugPrint('⚠️ [AuthService] Auth stream error: ${error.runtimeType}');
+    if (!_isInitializing) return;
+    _isInitializing = false;
+    notifyListeners();
   }
 
   final SupabaseClient _client = Supabase.instance.client;

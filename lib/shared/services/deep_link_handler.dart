@@ -11,8 +11,15 @@ import 'route_share_service.dart';
 /// process has already acted on.
 const String deepLinkInitialLinkConsumedKey = 'deep_link.initial_link_consumed';
 
+/// Donde se pone otra contraseña, desde el enlace del correo.
+const resetPasswordRoute = '/reset-password';
+
 /// The marker that says "this process already acted on this launch link".
-String deepLinkInitialLinkMarker(int processId, Uri uri) => '$processId|$uri';
+///
+/// El de la contraseña sirve una sola vez, y Android lo entrega de nuevo cada
+/// vez que reabre la app que partió con él: su marca no cambia con el proceso.
+String deepLinkInitialLinkMarker(int processId, Uri uri) =>
+    uri.path == resetPasswordRoute ? 'una vez|$uri' : '$processId|$uri';
 
 /// The operating system hands the launch link back on every query, and a hot
 /// restart runs `initialize()` again inside the same process, so the app kept
@@ -126,6 +133,19 @@ class DeepLinkHandler extends ChangeNotifier {
       return;
     }
 
+    // El código lo cambia Supabase por una sesión. Acá se abre la página, que
+    // espera esa sesión o dice que el enlace ya no sirve.
+    if (uri.host == RouteShareService.host && uri.path == resetPasswordRoute) {
+      final error = uri.queryParameters['error'];
+      _handleRouteLink(
+        Uri(
+          path: resetPasswordRoute,
+          queryParameters: error == null ? null : {'error': error},
+        ).toString(),
+      );
+      return;
+    }
+
     // Expected format: vinabike://mail/oauth?provider=zoho&oauth_code=...
     // or: vinabike://mail/oauth?provider=gmail&oauth_code=...
     if (uri.host == 'mail' && uri.path.contains('oauth')) {
@@ -160,6 +180,14 @@ class DeepLinkHandler extends ChangeNotifier {
     _pendingRoute = null;
     return route;
   }
+
+  /// El enlace para poner otra contraseña, si es el que espera. Es el único que
+  /// se abre sin haber entrado: los demás siguen esperando a que alguien entre.
+  String? takePasswordReset() =>
+      isPasswordReset(_pendingRoute) ? takePendingRoute() : null;
+
+  static bool isPasswordReset(String? route) =>
+      route != null && Uri.parse(route).path == resetPasswordRoute;
 
   /// Store OAuth callback data so the mail page can exchange it after
   /// providers are initialized.

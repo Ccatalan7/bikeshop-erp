@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'shared/routes/app_router.dart';
 import 'shared/services/auth_service.dart';
+import 'shared/services/deep_link_handler.dart';
 import 'modules/settings/services/appearance_service.dart';
 import 'shared/themes/app_theme.dart';
 import 'main.dart'; // For AppScrollBehavior
@@ -32,19 +35,26 @@ class VinabikePublicRouterApp extends StatefulWidget {
 
 class _VinabikePublicRouterAppState extends State<VinabikePublicRouterApp> {
   late final GoRouter _router;
+  late final StreamSubscription<String> _links;
 
   @override
   void initState() {
     super.initState();
+    final links = DeepLinkHandler.instance;
     _router = AppRouter.createRouter(
       widget.authService,
       forcePublicStoreHost: widget.isPublicStoreHost,
-      initialLocationOverride: widget.initialUrl,
+      initialLocationOverride: widget.initialUrl ?? links.takePasswordReset(),
     );
+    _links = links.routeLinks.listen((_) {
+      final route = links.takePasswordReset();
+      if (route != null) _router.go(route);
+    });
   }
 
   @override
   void dispose() {
+    _links.cancel();
     // router disposal is handled by GoRouter internal logic usually,
     // but if we created it, we should verify.
     // AppRouter.createRouter returns a GoRouter.

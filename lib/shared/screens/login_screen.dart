@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -17,7 +18,10 @@ enum _Door { enter, create, forgot }
 /// Entrar al ERP. Crear la cuenta de una tienda y recuperar la contraseña pasan
 /// en el mismo lugar.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.forgot = false});
+
+  /// Parte en «Recuperar la contraseña».
+  final bool forgot;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -29,7 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _shopNameController = TextEditingController();
-  _Door _door = _Door.enter;
+  late _Door _door = widget.forgot ? _Door.forgot : _Door.enter;
   bool _isLoading = false;
   bool _obscurePassword = true;
   VbNotice? _notice;
@@ -178,9 +182,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final authService = context.read<AuthService>();
     _start();
     try {
-      // On web, OAuth redirects this page; on desktop it opens the browser.
-      // The auth state listener navigates, so the button stays busy.
+      // En la web, Google reemplaza esta página. En la app se abre el navegador
+      // y ésta queda detrás: a quien vuelve sin haber entrado le tiene que servir.
       await authService.signInWithGoogle();
+      if (!kIsWeb && mounted) setState(() => _isLoading = false);
     } catch (error) {
       _fail('No se pudo entrar con Google: ${errorWords(error)}');
     }

@@ -14,7 +14,10 @@ enum _Step { checking, stale, form, done }
 
 /// Poner otra contraseña, desde el enlace que llegó al correo.
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  const ResetPasswordScreen({super.key, this.isSpent = false});
+
+  /// El propio enlace dice que venció: no hay nada que esperar.
+  final bool isSpent;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -24,7 +27,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  _Step _step = _Step.checking;
+  late _Step _step = widget.isSpent ? _Step.stale : _Step.checking;
   bool _isLoading = false;
   bool _obscurePassword = true;
   VbNotice? _notice;
@@ -104,6 +107,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     }
   }
 
+  /// El enlace ya abrió una sesión, y mientras dure siempre se vuelve aquí:
+  /// irse sin cambiar la contraseña es cerrarla.
+  Future<void> _leave() async {
+    setState(() => _isLoading = true);
+    try {
+      await context.read<AuthService>().signOut();
+    } catch (_) {
+      // Sin conexión igual se cierra en este equipo.
+    }
+    if (mounted) context.go('/login');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Form(
@@ -121,13 +136,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ],
           _Step.stale => [
               Text(
-                'Venció, o ya se usó. En «Olvidé mi contraseña» se pide otro.',
+                'Venció, ya se usó o se pidió en otro equipo.',
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
               const SizedBox(height: 22),
               SignInButton(
                 label: 'Pedir otro',
-                onPressed: () => context.go('/login'),
+                onPressed: () => context.go('/login?recuperar=1'),
               ),
             ],
           _Step.form => [
@@ -159,9 +174,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 busy: _isLoading,
                 onPressed: _resetPassword,
               ),
-              SignInLinks([
-                ('Volver a entrar', _isLoading ? null : () => context.go('/')),
-              ]),
+              SignInLinks([('Volver a entrar', _isLoading ? null : _leave)]),
             ],
           _Step.done => [
               SignInButton(

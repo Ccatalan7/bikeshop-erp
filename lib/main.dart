@@ -2204,8 +2204,30 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     }
   }
 
+  /// «Olvidé mi contraseña» con la app ya adentro. El enlace que sirve abre su
+  /// página solo, con la sesión que trae; si esa sesión no llega, se dice.
+  Future<void> _tellIfResetLinkIsSpent(String route) async {
+    final auth = context.read<AuthService>();
+    if (!Uri.parse(route).queryParameters.containsKey('error')) {
+      await Future<void>.delayed(const Duration(seconds: 4));
+    }
+    if (!mounted || auth.isPasswordRecovery) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(
+        content: Text('El enlace de la contraseña ya no sirve: venció, ya se '
+            'usó o se pidió en otro equipo'),
+      ),
+    );
+  }
+
   void _openSharedRoute(String route) {
     if (!mounted) return;
+
+    if (DeepLinkHandler.isPasswordReset(route)) {
+      DeepLinkHandler.instance.takePendingRoute();
+      unawaited(_tellIfResetLinkIsSpent(route));
+      return;
+    }
 
     final normalizedRoute = RouteShareService.normalizeRoute(route);
     if (normalizedRoute == null) {
