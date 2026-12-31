@@ -110,13 +110,22 @@ select jsonb_build_object(
                              where t.tenant_id = c.tenant_id)),
   'mails', (select coalesce(jsonb_agg(m.received_at order by m.received_at), '[]')
               from public.mail_messages m where m.tenant_id = c.tenant_id and m.kind = 'statement'),
-  -- What the payers' banks mailed, as bank_facts_internal gives it to the engine.
-  'notices', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'amount', (m.facts->>'amount')::numeric,
-        'payer', m.facts->>'payer', 'received_at', m.received_at,
-        'bank_day', public.transfer_bank_day_internal(m.received_at at time zone coalesce(nullif(btrim(t.timezone), ''), 'America/Santiago')))
-        order by m.received_at, m.id), '[]')
-      from public.mail_messages m join public.tenants t on t.id = m.tenant_id
-     where m.tenant_id = c.tenant_id and m.kind = 'transfer' and m.direction = 'in'
-       and m.facts->>'amount' ~ '^[0-9]+(\.[0-9]+)?$' and btrim(coalesce(m.facts->>'payer', '')) <> '')
+  -- What the payers' banks said, as bank_facts_internal gives it to the engine.
+  'notices', (select coalesce(jsonb_agg(jsonb_build_object('id', said.id, 'amount', said.amount, 'payer', said.payer, 'received_at', said.at,
+        'bank_day', public.transfer_bank_day_internal(said.at at time zone coalesce(nullif(btrim(t.timezone), ''), 'America/Santiago')))
+        || case when paid.id is null then '{}' else jsonb_build_object('payment_id', paid.id) end order by said.at, said.id), '[]')
+      from (
+        select m.tenant_id, m.id, m.received_at as at, (m.facts->>'amount')::numeric as amount,
+               coalesce(nullif(btrim(m.facts->>'payer'), ''), n.heard->>'payer') as payer, n.state, n.reason, n.payment_id
+          from public.mail_messages m left join public.bank_notice_payments n on n.tenant_id = m.tenant_id and n.message_id = m.id
+         where m.kind = 'transfer' and m.direction = 'in' and m.facts->>'amount' ~ '^[0-9]+(\.[0-9]+)?$'
+        union all
+        select n.tenant_id, n.id, n.received_at, (n.heard->>'amount')::numeric, n.heard->>'payer', n.state, n.reason, n.payment_id
+          from public.bank_notice_payments n
+         where n.message_id is null and n.heard->>'stop' is null and (n.heard->>'account' = 'ours' or n.state = 'noted')
+      ) said
+      join public.tenants t on t.id = said.tenant_id
+      left join public.sales_payments paid on paid.tenant_id = said.tenant_id and paid.id = said.payment_id and paid.deleted_at is null and said.state = 'noted'
+     where said.tenant_id = c.tenant_id and said.payer is not null and said.reason is distinct from 'not_a_sale')
 ) as facts
 from c;

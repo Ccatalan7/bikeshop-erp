@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "the-statement-knows-what-was-confirmed",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "cf1339c47e9b0044367d8ada70c995c0353ed1c54968191c55085c8f6b1167e2"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
+      "sha256": "aec12429ab8397eeec03d9f3f119bf117d653aa30675ad49367f35eaa810463a"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_transfer_notices.dart",
+      "sha256": "f46f45daf46a7a7f3b1249ae2755f31e0fce3a962d58a39e1a073686a15051bc"
+    }
+  ]
+}

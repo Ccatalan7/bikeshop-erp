@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La marca en una sola tinta: Android pinta la silueta en la barra de arriba y junto a la cara de un
+     chat. Con el ícono de la app, que es un cuadro lleno, salía un cuadro blanco. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="384"
+    android:viewportHeight="384">
+    <group
+        android:translateX="-29"
+        android:translateY="-9">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,144 L102,144 L106,273 L165,144 L216,144 L129,327 L98,327 Q66,327 64,290 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M184,327 L215,190 Q225,144 264,144 L342,144 Q392,144 388,188 Q384,226 356,238 Q374,250 366,288 Q356,327 314,327 Z M263,186 L256,214 L324,214 Q341,214 343,198 Q343,186 332,186 Z M246,257 L239,286 L302,286 Q320,286 323,269 Q323,257 311,257 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M132,80 Q148,80 156,91 L262,91 Q274,76 292,75 Q306,76 317,92 L296,92 Q286,95 286,103 Q288,113 298,114 L311,122 Q300,131 288,129 Q268,127 260,114 L156,114 Q148,124 132,124 Q112,120 112,102 Q113,84 132,80 Z M132,91 Q121,93 121,102 Q122,112 132,113 Q143,112 144,102 Q143,92 132,91 Z" />
+    </group>
+</vector>

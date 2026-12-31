@@ -203,6 +203,8 @@ void main() {
     expect(opensOverCurrentPage(handoff.route), isTrue,
         reason: 'al terminar vuelve a donde estaba');
     expect(opensOverCurrentPage('/taller/bicicletas'), isFalse);
+    expect(opensOverCurrentPage('/sales/transferencias/abc'), isTrue,
+        reason: 'confirmada, se vuelve a lo que se estaba haciendo');
   });
 
   test('un aviso perdido lo recupera el reloj', () async {

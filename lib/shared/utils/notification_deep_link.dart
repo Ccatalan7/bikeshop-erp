@@ -84,6 +84,9 @@ const phoneLinkRoutePrefix = '/settings/phones/';
 /// (`PhoneSignInPage`). La abren el aviso y el código que muestra el computador.
 const shopSignInRoutePrefix = '/settings/entrar/';
 
+/// La transferencia de un cliente por confirmar (`IncomingTransferPage`).
+const incomingTransferRoutePrefix = '/sales/transferencias/';
+
 /// Los avisos en este teléfono, paso a paso (`NoticesHerePage`). El aviso de
 /// prueba la abre con `?llego=1`: haberlo tocado es la prueba de que suena.
 const noticesHerePath = '/settings/avisos';
@@ -99,7 +102,8 @@ bool opensOverCurrentPage(String route) =>
     route.startsWith('$noticesHerePath?') ||
     route.startsWith(phoneHandoffRoutePrefix) ||
     route.startsWith(phoneLinkRoutePrefix) ||
-    route.startsWith(shopSignInRoutePrefix);
+    route.startsWith(shopSignInRoutePrefix) ||
+    route.startsWith(incomingTransferRoutePrefix);
 
 String resolveErpNotificationRoute(Map<String, dynamic> row) {
   final type = _text(row['type']);

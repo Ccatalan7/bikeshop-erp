@@ -1,11 +1,11 @@
 {
   "dart_sdk": "3.10.4",
-  "engine_version": "5d2113289ff8d46414adcf145912d4e8b79baba9fc900975d2b9352989b78ef4",
-  "js_sha256": "a051d3da79d61db39dc9932f49a65114f791c19c843a0ec1e5eac8104fdfc038",
+  "engine_version": "615bc276662a96b34575f53635d5d3cf824d45803571dce2444e5d4ecf84da44",
+  "js_sha256": "0aad3dc7df2f84a1c645202557cdec6efd63e6d9b3be8822d30a23b53df2a702",
   "sources": [
     {
       "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
-      "sha256": "b4feb00322ff9e58b7dd2ac9149dc216c2a8b4c7f6593d6b1b2a88306ba2de3b"
+      "sha256": "cf1339c47e9b0044367d8ada70c995c0353ed1c54968191c55085c8f6b1167e2"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot.dart",
@@ -29,7 +29,7 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
-      "sha256": "48c3afdc842d1e6b3b9d024d9b54726fc59e0a0b8b4cddae8b352f46c5c3d13f"
+      "sha256": "aec12429ab8397eeec03d9f3f119bf117d653aa30675ad49367f35eaa810463a"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_engine.dart",
@@ -73,7 +73,7 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_transfer_notices.dart",
-      "sha256": "4cd9bcabf70f86ed5338ec945ac39c5c4331305415e6c6bdc69435c1d809b201"
+      "sha256": "f46f45daf46a7a7f3b1249ae2755f31e0fce3a962d58a39e1a073686a15051bc"
     },
     {
       "path": "lib/modules/hr/models/payroll_statement_reconciliation.dart",

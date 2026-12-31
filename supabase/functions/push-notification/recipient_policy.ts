@@ -178,39 +178,93 @@ function cleanLine(value: unknown) {
     : "";
 }
 
-const genericMediaTexts = new Set([
-  "Imagen enviada",
-  "Imagen adjunta",
-  "Archivo adjunto",
-  "Archivo enviado",
+/**
+ * Lo que guarda cada canal cuando un adjunto viene sin palabras: «Imagen
+ * adjunta» la app, «Audio recibido» WhatsApp e Instagram, «[Video recibido]» la
+ * base. No es algo que alguien haya escrito.
+ */
+const placeholder =
+  /^\[?(?:(?:imagen|video|audio|archivo|documento|sticker|contenido (?:multimedia|adjunto)) (?:recibid|enviad|adjunt)[oa]|foto|sticker)\]?$/i;
+
+type Attachment = "image" | "video" | "audio" | "sticker" | "file";
+
+const attachmentTypes = new Set([
+  "image",
+  "file",
+  "audio",
+  "video",
+  "sticker",
+  "document",
+  "media",
 ]);
+
+/**
+ * Qué adjunto trae un mensaje. El mensaje suena apenas se guarda, antes de bajar
+ * su archivo: a esa hora el formato (`content_type`) todavía no está y lo dice
+ * el canal (`message_type`). Por eso un audio salía «📄 Audio recibido»
+ * (2026-12-30).
+ */
+function attachmentOf(
+  type: unknown,
+  metadata: Record<string, unknown>,
+): Attachment | null {
+  const stored = normalized(type);
+  const said = normalized(metadata.message_type);
+  const format = normalized(metadata.content_type ?? metadata.mime_type);
+  if (![stored, said].some((kind) => attachmentTypes.has(kind))) return null;
+  if (said === "sticker" || stored === "sticker") return "sticker";
+  for (const kind of ["audio", "video"] as const) {
+    if (stored === kind || said === kind || format.startsWith(`${kind}/`)) {
+      return kind;
+    }
+  }
+  return stored === "image" ? "image" : "file";
+}
 
 /**
  * What the notification says about a message. A photo with a caption showed
  * only «Imagen adjunta» and hid what the supplier wrote (2026-10-08). A
  * teammate's message goes almost whole ([most]): the phone unfolds it.
  */
-export function messagePushBody(record: PushMessageRecord, most = 120) {
+export function messagePushBody(
+  record: Pick<PushMessageRecord, "type" | "content" | "metadata">,
+  most = 120,
+) {
   const metadata = metadataRecord(record.metadata);
   const content = cleanLine(record.content);
+  const clip = (text: string) => {
+    // Por letras enteras: medio emoji se ve como un cuadro.
+    const letters = Array.from(text);
+    if (letters.length <= most) return text;
+    return most <= 120
+      ? letters.slice(0, most).join("")
+      : `${letters.slice(0, most - 1).join("").trimEnd()}…`;
+  };
+  const attachment = attachmentOf(record.type, metadata);
   const caption = cleanLine(metadata.caption);
-  const filename = cleanLine(metadata.filename ?? metadata.file_name);
-  const contentType = cleanLine(metadata.content_type ?? metadata.mime_type);
-  const generic = content === "" || genericMediaTexts.has(content);
-  const clip = (text: string) =>
-    text.length <= most || most <= 120
-      ? text.slice(0, most)
-      : `${text.slice(0, most - 1).trimEnd()}…`;
-  if (record.type === "image") {
-    const text = caption || (generic ? "" : content);
-    return clip(text ? `📷 ${text}` : "📷 Foto");
+  const written = caption || (placeholder.test(content) ? "" : content);
+  switch (attachment) {
+    case "audio": {
+      // Lo que se oye, si ya está escrito.
+      const heard = cleanLine(metadataRecord(metadata.transcript).text);
+      return clip(`🎤 ${heard || "Audio"}`);
+    }
+    case "sticker":
+      return "💟 Sticker";
+    case "video":
+      return clip(`🎥 ${written || "Video"}`);
+    case "image":
+      return clip(`📷 ${written || "Foto"}`);
+    case "file":
+      return clip(
+        `📄 ${
+          caption || cleanLine(metadata.filename ?? metadata.file_name) ||
+          written || "Archivo"
+        }`,
+      );
+    default:
+      return clip(content || "Mensaje nuevo");
   }
-  if (record.type === "file") {
-    if (contentType.startsWith("audio/")) return "🎤 Audio";
-    const text = caption || filename || (generic ? "Archivo" : content);
-    return clip(`📄 ${text}`);
-  }
-  return clip(content || "Nuevo mensaje");
 }
 
 /**

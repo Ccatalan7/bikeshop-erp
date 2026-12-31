@@ -78,6 +78,9 @@ enum AgentTodayAction {
   /// El flete a su gasto, con su factura y enlazado a su compra.
   recordFreight,
 
+  /// La transferencia de un cliente: de qué venta es, y anotarla.
+  openTransferIn,
+
   /// Contabilidad › Disponible, con ese pago abierto.
   openBill,
 
@@ -105,6 +108,7 @@ enum AgentTodayAction {
         receiveBike ||
         countCash ||
         countStock ||
+        openTransferIn ||
         openBill ||
         openMonth =>
           true,
@@ -1157,6 +1161,26 @@ AgentTodayLine _line(
             const AgentTodayButton('Anotar', AgentTodayAction.recordFreight),
       );
 
+    case AgentTodayKind.transferIn:
+      final transfer = item.transferIn;
+      return AgentTodayLine(
+        icon: Icons.account_balance_outlined,
+        title: 'Transferencia de ${transfer?.payer ?? 'un cliente'}',
+        label: 'Por confirmar',
+        facts: [
+          if (transfer != null)
+            AgentTodayFact(jobStepMoney(transfer.amount), money: true),
+          if (transfer?.words case final words?) AgentTodayFact(words),
+          if (transfer?.at case final at?)
+            AgentTodayFact(agentTodayWhen(at, now: now)),
+        ],
+        money: transfer?.amount,
+        primary: transfer == null
+            ? null
+            : const AgentTodayButton(
+                'Revisar', AgentTodayAction.openTransferIn),
+      );
+
     case AgentTodayKind.billDue:
     case AgentTodayKind.billUnclear:
       final bill = item.bill;
@@ -1828,6 +1852,7 @@ String agentTodayDoneText(AgentTodayDone done) {
     AgentTodayKind.webPrepare =>
       'Pedido web de',
     AgentTodayKind.partWhich => 'Repuesto de',
+    AgentTodayKind.transferIn => 'Transferencia de',
     _ => null,
   };
   // De una persona va sólo su primer nombre. Con más palabras ya es una frase:

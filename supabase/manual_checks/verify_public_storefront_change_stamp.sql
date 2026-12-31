@@ -24,7 +24,9 @@ select 1 / case
    and not has_function_privilege('authenticated',
          'private.public_storefront_watched_tables_v1()', 'EXECUTE')
    and (select p.prosecdef and p.provolatile = 's'
-               and p.proconfig = array['search_path=""']
+               -- Guarda su plan entre llamadas (R-53, 20261231490000).
+               and p.proconfig @> array['search_path=""', 'plan_cache_mode=force_generic_plan']
+               and p.prolang = (select l.oid from pg_language l where l.lanname = 'plpgsql')
           from pg_proc p
          where p.oid =
            'public.get_public_storefront_change_stamp_v1(uuid)'::regprocedure)

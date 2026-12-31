@@ -166,6 +166,10 @@ enum AgentTodayKind {
   /// Lo anotó un aviso del banco y la cartola de ese día no lo trae.
   bankMissing('bank_missing'),
 
+  /// Un banco avisó la transferencia de un cliente y nadie ha dicho de qué venta
+  /// es (20261231420000). La contesta quien cobra.
+  transferIn('transfer_in'),
+
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
 
@@ -863,6 +867,40 @@ class AgentTodayFreight {
   }
 }
 
+/// La transferencia de un cliente que avisó un banco.
+@immutable
+class AgentTodayTransferIn {
+  const AgentTodayTransferIn({
+    required this.id,
+    required this.amount,
+    this.payer,
+    this.words,
+    this.at,
+  });
+
+  final String id;
+  final double amount;
+  final String? payer;
+
+  /// De qué venta es, o por qué no se sabe.
+  final String? words;
+  final DateTime? at;
+
+  static AgentTodayTransferIn? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    final amount = _number(raw['amount']);
+    if (id == null || amount == null) return null;
+    return AgentTodayTransferIn(
+      id: id,
+      amount: amount,
+      payer: _text(raw['payer']),
+      words: _text(raw['words']),
+      at: _instant(raw['at']),
+    );
+  }
+}
+
 /// El mes que cerró, con lo que había quedado el anterior.
 @immutable
 class AgentTodayMonth {
@@ -1117,6 +1155,7 @@ class AgentTodayItem {
     this.app,
     this.cash,
     this.freight,
+    this.transferIn,
     this.bill,
     this.month,
     this.shelf,
@@ -1208,6 +1247,7 @@ class AgentTodayItem {
   final AgentTodayApp? app;
   final AgentTodayCash? cash;
   final AgentTodayFreight? freight;
+  final AgentTodayTransferIn? transferIn;
 
   /// Un pago que viene, o uno que no aparece pagado.
   final CashBill? bill;
@@ -1358,6 +1398,7 @@ class AgentTodayItem {
       app: AgentTodayApp.fromMap(raw['app']),
       cash: cash,
       freight: AgentTodayFreight.fromMap(raw['freight']),
+      transferIn: AgentTodayTransferIn.fromMap(raw['transfer']),
       bill: CashBill.fromMap(raw['bill']),
       month: AgentTodayMonth.fromMap(raw['month']),
       shelf: StockCountGroup.fromMap(raw['shelf']),

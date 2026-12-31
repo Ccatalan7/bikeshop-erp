@@ -109,6 +109,8 @@ String? changeHow(RecordChange change) {
     ChangeActorKind.person => switch (actor.source) {
         'proposal' => 'Aceptó la propuesta de Claude',
         'assistant' => 'Con el asistente',
+        // Confirmó la transferencia que avisó un banco (20261231420000).
+        'bank' => 'Con el aviso del banco',
         _ => channel,
       },
     ChangeActorKind.claude => switch (actor.source) {

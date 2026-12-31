@@ -2127,6 +2127,47 @@ Therefore:
   scratchpad, que no quede una tarea tuya corriendo; si queda, esas carpetas
   se dejan.
 
+#### Medido el 2026-12-30 (9 GB libres de 460): lo llenan los agentes
+
+El dueño pidió una limpieza a fondo, y que la iniciativa sea siempre nuestra:
+«que ustedes tomen la iniciativa siempre en las limpiezas. Para evitar estar
+llenándolo a cada rato». En cinco semanas habían aparecido unos 100 GB, casi
+todos de las sesiones. Lo que crece solo y se puede sacar sin preguntar, con
+nada compilando (`./gradlew --status` en `IDLE`, sin `xcodebuild` ni emulador):
+
+| Qué | Ese día | Qué se pierde |
+|---|---:|---|
+| `~/.gradle/caches/<versión>` y `build-cache-1` (se deja `modules-2`, que son las descargas) | 13,2 GB | la compilación siguiente tarda más |
+| `~/Library/Developer/Xcode/DerivedData` | 5,7 GB | lo mismo |
+| `~/.dartServer/.analysis-driver` | 4,5 GB | el analizador la rehace |
+| `~/Library/Containers/com.apple.CoreDevice.CoreDeviceService/Data/Library/Caches/AppInstallationBinaryDeltas` | 3,3 GB | la próxima instalación en un iPhone va entera |
+| `build/app` (`./gradlew :app:clean` en `android/`; la tarea `clean` a secas se lleva todo `build/`, con la app de debug adentro) | 1,8 GB | el APK de prueba |
+| `tmp/bikeshop-erp*` del contenedor de la app de prueba, menos la de la sesión viva | 1,2 GB | nada: son de sesiones cerradas |
+| `snapshots/default_boot` del emulador apagado | 1,2 GB | el arranque siguiente es en frío |
+| imágenes de Docker sin contenedor, y después `colima ssh -- sudo fstrim -av`, que es lo que le devuelve el espacio al Mac | 2,5 GB | se bajan de nuevo si hacen falta |
+
+- **`du` no dice cuánto se libera.** Cuenta enteros los clones de APFS: los
+  `node_modules` de las copias de los chats marcaban 19 GB y liberan 0; las
+  copias que Chrome y Edge dejan en `/private/var/folders`, 21 y 0. El dato
+  real por archivo es el atributo `ATTR_CMNEXT_PRIVATESIZE` de `getattrlist`.
+  Restar cifras de `du` para saber cuánto ocupa lo que no se puede leer dio
+  50 GB de más.
+- **Un chat lateral guarda una copia completa del historial de donde sale.**
+  Uno pesaba 4,9 GB y era idéntico, línea por línea, al del chat principal. Se
+  borra con `delete_session`, que le pide la aprobación al dueño.
+- **Dos carpetas grandes que no se tocan:** `vm_bundles` de la app de Claude
+  (11,6 GB) se vuelve a bajar si se borra, y `/System/Volumes/Data/macOS
+  Install Data` (11,8 GB, un instalador de 2021) está protegida por el sistema.
+- **La Papelera es donde más se junta.** Lo movido no libera nada hasta que se
+  vacía: ese día llegó a 60 GB. Desde entonces lo nuestro se borra solo a los
+  dos días con `scripts/dev/empty_agent_trash.sh --empty` (autorizado por el
+  dueño), que no toca lo que puso una persona. El panel Terminal de la app no
+  puede ver la Papelera (macOS se la cierra sin «Acceso total al disco»); el
+  Bash de Claude y el Finder, sí.
+- **Sacar la caché de Gradle tiene su costo:** la siguiente compilación de
+  Android la hace de nuevo, 3,8 GB en 4 minutos. Se saca al terminar una
+  ronda, no antes de compilar.
+
 #### Medido el 2026-12-12 (32 GB libres de 460)
 
 Lo de la sesión fue 0,9 GB a la Papelera: clones de publicación en el

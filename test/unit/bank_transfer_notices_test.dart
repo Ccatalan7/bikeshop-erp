@@ -36,13 +36,14 @@ Json _sale(String id, String customer, String noted, {int amount = 9000}) => {
     };
 
 Json _notice(String id, String payer, String received, String bankDay,
-        {int amount = 9000}) =>
+        {int amount = 9000, String? of}) =>
     {
       'id': id,
       'amount': amount,
       'payer': payer,
       'received_at': '$received-03:00',
       'bank_day': bankDay,
+      if (of != null) 'payment_id': of,
     };
 
 Json _settled(String day, String who, {int amount = 9000}) => {
@@ -176,6 +177,7 @@ void main() {
               bankDay:
                   BankCivilDate.fromDateTime(DateTime.parse(n['bank_day'])),
               payer: n['payer'],
+              paymentId: n['payment_id'],
             )
         ], settled: settled);
     bool allow(BankReconciliationCandidate sale, String day, String who,
@@ -281,6 +283,89 @@ void main() {
       final byAnother = tie([sale], [other]).single;
       expect(allow(byAnother, '2026-12-28', 'Escuela'), isTrue,
           reason: 'calzar por la hora no pesa más que el nombre del cliente');
+    });
+  });
+
+  // Somebody pays for the shop's customer and the phone asks. It is answered
+  // at night, eight hours later: neither the name nor the hour says which of
+  // the two sales it is.
+  group('la que alguien confirmó desde el teléfono', () {
+    final paid = [_credit('abono', '2026-12-23', 'Bruno Andres Salas Vidal')];
+    final atNight = _sale('FV-9', 'Escuela', '2026-12-23T19:10:00');
+    final another = _sale('FV-14', 'Club de Paseo', '2026-12-22T12:00:00');
+    Json told([String? of]) =>
+        _notice('n', 'Bruno Salas Vidal', '2026-12-23T11:05:00', '2026-12-23',
+            of: of);
+
+    test('se cierra sola: no se pregunta dos veces', () {
+      expect(
+          _outcome(_decide(paid, sales: [atNight, another], notices: [told()]))[
+              'abono'],
+          contains('2 ventas por este monto'));
+      expect(
+          _outcome(_decide(paid,
+              sales: [atNight, another], notices: [told('FV-9')])),
+          {'abono': 'FV-9'});
+    });
+
+    test('aunque quien pagó tenga una venta igual a su nombre', () {
+      final his = _sale('FV-10', 'Bruno Salas Vidal', '2026-12-28T10:00:00');
+      expect(
+          _outcome(_decide([
+            ...paid,
+            _credit('otro', '2026-12-28', 'Bruno Andres Salas Vidal',
+                ordinal: 2),
+          ], sales: [
+            atNight,
+            his
+          ], notices: [
+            told('FV-9'),
+            _notice(
+                'n2', 'Bruno Salas Vidal', '2026-12-28T09:50:00', '2026-12-28',
+                of: 'FV-10'),
+          ])),
+          {'abono': 'FV-9', 'otro': 'FV-10'});
+    });
+
+    test('ya no es de otra transferencia del mismo cliente', () {
+      // Nobody has written down the one of the 9th.
+      final sale = _sale('FV-11', 'Elena Prado Rivas', '2026-11-12T19:30:00');
+      final before = [_credit('antes', '2026-11-09', 'Elena Prado Rivas')];
+      Json notice([String? of]) =>
+          _notice('n', 'Elena Prado', '2026-11-12T11:00:00', '2026-11-12',
+              of: of);
+      expect(_outcome(_decide(before, sales: [sale], notices: [notice()])),
+          {'antes': 'FV-11'},
+          reason: 'por el nombre, el monto y los días, se la llevaba');
+      expect(
+          _outcome(_decide(before, sales: [sale], notices: [notice('FV-11')])),
+          {'antes': 'Sin venta por este monto: [Venta sin registrar]'});
+    });
+
+    test('con su pago en la cartola, no es de nadie más', () {
+      final noted = _sale('FV-12', 'Club de Paseo', '2026-12-23T11:20:00');
+      final row = [_credit('abono', '2026-12-29', 'Rosa Elvira Tapia')];
+      expect(_outcome(_decide(row, sales: [noted], notices: [told()])),
+          {'abono': 'Sin venta por este monto: [Venta sin registrar]'},
+          reason: 'la que se anotó al lado parecía la suya');
+      expect(_outcome(_decide(row, sales: [noted], notices: [told('FV-9')])),
+          _outcome(_decide(row, sales: [noted])));
+    });
+
+    test('de dos iguales, la que ya está en la cartola es la otra', () {
+      expect(
+          _outcome(_decide(paid, sales: [
+            atNight,
+            another
+          ], notices: [
+            told('FV-9'),
+            _notice(
+                'n2', 'Bruno Salas Vidal', '2026-12-23T11:09:00', '2026-12-23',
+                of: 'FV-13'),
+          ], settled: [
+            _settled('2026-12-24', 'Bruno Andres Salas Vidal')
+          ])),
+          {'abono': 'FV-9'});
     });
   });
 

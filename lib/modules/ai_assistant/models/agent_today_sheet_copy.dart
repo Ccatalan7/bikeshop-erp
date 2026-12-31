@@ -247,6 +247,11 @@ List<String> agentTodayDismissReasons(AgentTodayItem item) =>
           'El monto es otro',
           'No se debe'
         ],
+      // «No es de una venta» se contesta en su página: ahí se le dice a todos.
+      AgentTodayKind.transferIn => const [
+          'Ya está anotada',
+          'Se revisa después',
+        ],
       AgentTodayKind.jobReply ||
       AgentTodayKind.chatReply ||
       AgentTodayKind.jobNoAnswer ||

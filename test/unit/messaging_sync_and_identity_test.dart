@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -181,34 +184,17 @@ void main() {
   });
 
   group('Notificaciones', () {
-    test('una foto con texto dice el texto', () {
-      expect(
-        notificationBodyForMessage({
-          'type': 'image',
-          'content': 'confírmame si es eso entonces',
-          'metadata': const {},
-        }),
-        '📷 confírmame si es eso entonces',
-      );
-      expect(
-        notificationBodyForMessage({
-          'type': 'image',
-          'content': 'Imagen enviada',
-        }),
-        '📷 Foto',
-      );
-      expect(
-        notificationBodyForMessage({
-          'type': 'file',
-          'content': 'Archivo adjunto',
-          'metadata': {'filename': 'Pedido - 298454.pdf'},
-        }),
-        '📄 Pedido - 298454.pdf',
-      );
-      expect(
-        notificationBodyForMessage({'type': 'text', 'content': ' a  ok '}),
-        'a ok',
-      );
+    // Los mismos casos los mira el servidor, que arma el aviso con la app
+    // cerrada (`recipient_policy_test.ts`).
+    test('cada mensaje dice lo que trae, también antes de bajar su archivo',
+        () {
+      final cases = jsonDecode(
+        File('test/fixtures/said_in_a_notice.json').readAsStringSync(),
+      ) as List;
+      for (final row in cases.cast<Map<String, dynamic>>()) {
+        expect(notificationBodyForMessage(row), row['says'],
+            reason: row['case'] as String);
+      }
     });
 
     test('un mensaje del equipo dice de cuál bici habla', () {

@@ -17,6 +17,10 @@ import 'bank_counterparty_identity.dart';
 /// customer. The other one is why the closest notice proves nothing by
 /// itself: that customer had paid the same amount two weeks earlier, and both
 /// payments were written down together.
+///
+/// When a person confirmed the notice from the phone, they said of which sale
+/// it is. That is not guessed again: hours may have passed, and the payer may
+/// be somebody else.
 abstract final class BankTransferNotices {
   /// How late a payment is written down after a notice in the customer's
   /// name.
@@ -54,7 +58,17 @@ abstract final class BankTransferNotices {
     ];
     final possible = <String, List<BankTransferNotice>>{};
     final tied = <String>{};
-    for (final notice in _unexplained(notices, settled)) {
+    final open = {for (final sale in sales) sale.targetId};
+    for (final notice in _unexplained(notices, settled, open)) {
+      if (notice.paymentId case final payment?) {
+        for (final sale in sales) {
+          if (sale.targetId != payment) continue;
+          tied.add(sale.identity);
+          possible.putIfAbsent(sale.identity, () => []).add(notice);
+        }
+        // With its payment already in the statement, it is nobody else's.
+        continue;
+      }
       final same = [
         for (final sale in sales)
           if (sale.amountClp == notice.amountClp) sale,
@@ -95,14 +109,26 @@ abstract final class BankTransferNotices {
       return true;
     }
     // Under the customer's own name it may be another transfer, one whose
-    // bank mailed nothing, unless the sale was written down with a notice in
-    // that name.
+    // bank mailed nothing, unless somebody said it is this one or the sale
+    // was written down with a notice in that name.
     return BankCounterpartyIdentity.compare(movement.party, operation.ownNames)
             .isStrong &&
         !operation.notices.any((notice) =>
+            notice.paymentId != null ||
             _waited(notice, operation, _before, _after) &&
-            _isOf(notice, operation));
+                _isOf(notice, operation));
   }
+
+  /// Whether [movement] is what [notice] said had come in.
+  static bool announces(
+    BankTransferNotice notice,
+    BankStatementMovement movement,
+  ) =>
+      switch (movement.bookingDate) {
+        final day? =>
+          _announces(notice, day, movement.amountClp, movement.party),
+        null => false,
+      };
 
   static bool _waited(
     BankTransferNotice notice,
@@ -134,6 +160,7 @@ abstract final class BankTransferNotices {
   static List<BankTransferNotice> _unexplained(
     List<BankTransferNotice> notices,
     List<BankReconciledRow> settled,
+    Set<String> open,
   ) {
     final free = [...notices];
     for (final row in settled) {
@@ -144,7 +171,14 @@ abstract final class BankTransferNotices {
         continue;
       }
       final party = row.description ?? '';
+      // A confirmed one goes with its payment: first the ones already in the
+      // statement, last the ones still waiting for it.
+      int waits(BankTransferNotice notice) => switch (notice.paymentId) {
+            null => 0,
+            final payment => open.contains(payment) ? 100 : -100,
+          };
       int doubt(BankTransferNotice notice) =>
+          waits(notice) +
           notice.bankDay.daysUntil(day).abs() -
           10 *
               BankCounterpartyIdentity.compare(party, [notice.payer])

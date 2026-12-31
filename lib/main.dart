@@ -1903,8 +1903,10 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     final stableId = (data['id'] ?? data['message_id'] ?? message.messageId)
         ?.toString()
         .trim();
+    // Una pregunta que vuelve a sonar es el mismo mensaje otra vez.
+    final again = data['again'] == '1' ? ':again' : '';
     final eventKey = stableId?.isNotEmpty == true
-        ? 'message:$stableId'
+        ? 'message:$stableId$again'
         : 'message:$conversationId:$createdAt:$content';
     if (!ChatNotificationGate.shared.claimPresentation(eventKey)) return;
 
@@ -1921,16 +1923,15 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
             .trim()
             .toLowerCase();
     var chatIcon = ConversationChannelPresentation.iconForChannel(channel);
-    var said = content;
+    // Lo mismo que en el teléfono: «🎤 Audio» y no «Audio recibido», y de cuál
+    // bici habla un compañero.
+    final inWords = data['body']?.toString().trim() ?? '';
+    final said = inWords.isEmpty ? content : inWords;
     for (final conversation in chatProvider.conversations) {
       if (conversation.id == conversationId) {
         title = chatProvider.getChatTitle(conversation);
         channel = conversation.channel;
         chatIcon = ConversationChannelPresentation.icon(conversation);
-        // De un compañero, lo mismo que en su celular: de cuál bici habla.
-        if (conversation.isInternal) {
-          said = data['body']?.toString().trim() ?? content;
-        }
         break;
       }
     }
@@ -1954,6 +1955,7 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
       category: NotificationCategory.message,
       showSystemNotification: !kIsWeb,
       notificationId: eventKey.hashCode,
+      chat: data,
     );
   }
 
@@ -2037,6 +2039,7 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     String? suppressRoutePrefix,
     bool showSystemNotification = false,
     int? notificationId,
+    Map<String, dynamic>? chat,
   }) {
     final notificationService = NotificationService();
     final activeRoute = workspaceRoutePath(
@@ -2177,6 +2180,16 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
       notificationService.playNotificationSound(
         category: category,
       );
+      if (chat != null && notificationId != null) {
+        unawaited(notificationService.showChatNotification(
+          chat,
+          title: title,
+          body: body,
+          notificationId: notificationId,
+          route: route,
+        ));
+        return;
+      }
       notificationService.showLocalNotification(
         title,
         body,
@@ -2202,7 +2215,14 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
 
     final workspaceManager = context.read<WorkspaceManager>();
     debugPrint('🔗 [DeepLink] Opening shared route: $normalizedRoute');
-    workspaceManager.navigateActiveWorkspaceFromSharedLink(normalizedRoute);
+    if (normalizedRoute.startsWith(incomingTransferRoutePrefix)) {
+      // Se contesta y se vuelve a lo que se estaba haciendo.
+      if (workspaceManager.activeWorkspace?.currentRoute != normalizedRoute) {
+        unawaited(workspaceManager.pushActiveWorkspace<void>(normalizedRoute));
+      }
+    } else {
+      workspaceManager.navigateActiveWorkspaceFromSharedLink(normalizedRoute);
+    }
     DeepLinkHandler.instance.takePendingRoute();
   }
 

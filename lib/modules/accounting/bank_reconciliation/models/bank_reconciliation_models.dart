@@ -370,11 +370,16 @@ class BankTransferNotice {
     required this.receivedAt,
     required this.bankDay,
     required this.payer,
+    this.paymentId,
   });
 
   final String id;
   final int amountClp;
   final DateTime receivedAt;
+
+  /// The payment somebody noted from this very notice, from the phone or from
+  /// its page (20261231420000). Then nothing has to be guessed.
+  final String? paymentId;
 
   /// The day the statement shows it with: a banking day, the next one after
   /// 14:00.

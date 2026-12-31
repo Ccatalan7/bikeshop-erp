@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los cuatro tonos de una cara en la app (`avatarA`…`avatarD`, vinabike_theme_resolver.dart), en el
+     mismo orden que `PersonFace`, firmes y con letra blanca. Son iguales en claro y en oscuro: la cara
+     se dibuja una vez, y el teléfono puede cambiar de modo con el aviso puesto. -->
+<resources>
+    <color name="notice_brand">#0F2E52</color>
+    <color name="chat_face_1">#9150A6</color>
+    <color name="chat_face_2">#1C7F52</color>
+    <color name="chat_face_3">#087DA5</color>
+    <color name="chat_face_4">#956008</color>
+</resources>

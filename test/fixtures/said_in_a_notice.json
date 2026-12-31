@@ -1,0 +1,21 @@
+[
+  {"case": "un audio de WhatsApp, antes de bajar su archivo", "type": "file", "content": "Audio recibido", "metadata": {"message_type": "audio"}, "says": "🎤 Audio"},
+  {"case": "un audio con lo que se oye", "type": "file", "content": "Audio recibido", "metadata": {"message_type": "audio", "content_type": "audio/ogg", "transcript": {"text": " que si  está lista "}}, "says": "🎤 que si está lista"},
+  {"case": "una nota de voz del equipo", "type": "file", "content": "Archivo adjunto", "metadata": {"content_type": "audio/mp4", "filename": "nota.m4a"}, "says": "🎤 Audio"},
+  {"case": "una foto sin palabras", "type": "image", "content": "Imagen recibida", "metadata": {"message_type": "image"}, "says": "📷 Foto"},
+  {"case": "una foto del equipo", "type": "image", "content": "Imagen adjunta", "metadata": {}, "says": "📷 Foto"},
+  {"case": "una foto con palabras", "type": "image", "content": "confírmame si es eso", "metadata": {"message_type": "image"}, "says": "📷 confírmame si es eso"},
+  {"case": "una foto con su texto aparte", "type": "image", "content": "Imagen enviada", "metadata": {"caption": "¿Es ésta?"}, "says": "📷 ¿Es ésta?"},
+  {"case": "un video sin palabras", "type": "file", "content": "Video recibido", "metadata": {"message_type": "video", "filename": "video.mp4"}, "says": "🎥 Video"},
+  {"case": "un video con palabras", "type": "file", "content": "Mira cómo suena", "metadata": {"message_type": "video"}, "says": "🎥 Mira cómo suena"},
+  {"case": "un sticker de WhatsApp", "type": "image", "content": "sticker", "metadata": {"message_type": "sticker"}, "says": "💟 Sticker"},
+  {"case": "un sticker de Instagram", "type": "file", "content": "Sticker recibido", "metadata": {"message_type": "sticker"}, "says": "💟 Sticker"},
+  {"case": "un documento con su nombre", "type": "file", "content": "Archivo adjunto", "metadata": {"filename": "Pedido - 000001.pdf"}, "says": "📄 Pedido - 000001.pdf"},
+  {"case": "un documento de WhatsApp, antes de bajarlo", "type": "file", "content": "factura-inventada.pdf", "metadata": {"message_type": "document"}, "says": "📄 factura-inventada.pdf"},
+  {"case": "un archivo sin nombre", "type": "file", "content": "[Archivo recibido]", "metadata": {"message_type": "file"}, "says": "📄 Archivo"},
+  {"case": "algo que el canal no dice qué es", "type": "file", "content": "Contenido adjunto recibido", "metadata": {"message_type": "media"}, "says": "📄 Archivo"},
+  {"case": "una palabra que parece relleno y la escribió alguien", "type": "text", "content": "Foto", "metadata": {"message_type": "text"}, "says": "Foto"},
+  {"case": "el botón que tocó un cliente", "type": "text", "content": "Sí, háganla", "metadata": {"message_type": "button"}, "says": "Sí, háganla"},
+  {"case": "varias líneas en una", "type": "text", "content": " Hola,\n\n¿está  lista? ", "metadata": {}, "says": "Hola, ¿está lista?"},
+  {"case": "nada escrito", "type": "text", "content": "", "metadata": null, "says": "Mensaje nuevo"}
+]

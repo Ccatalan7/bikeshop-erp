@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "each-chat-one-notice",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "web",
+    "ios",
+    "macos",
+    "windows"
+  ],
+  "module": "messaging",
+  "title": "Cada chat, un solo aviso en el teléfono",
+  "summary": "Cada mensaje nuevo tapaba al anterior: en el aviso sólo se leía el último.",
+  "items": [
+    "En Android, el aviso de un chat muestra el último mensaje y, al abrirlo, todos los nuevos hacia atrás.",
+    "Leer un chat en cualquier aparato saca su aviso del teléfono, también si es del equipo.",
+    "Un audio, una foto o un video dicen qué son; antes decían «📄 Audio recibido»."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "99dea954a114d9123d60590d6ef35169eea421202b571497ebeb3394deaa2464"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ChatFace.kt",
+      "sha256": "543eb439398701a5fafcb8b1309144827b12cd305fee341c28d22d50347f101b"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ChatNotice.kt",
+      "sha256": "4e963c438840067997eb3aff7c18465c67ba1e9983bb9e7909a25e19c0dc6362"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "abe02d0cdbec2629451d70879dc342351881f59acb839fa2ade6dce7a05fa998"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_notice.xml",
+      "sha256": "d3f11f6550067a22874256da708651d4a85e14311437cfb814076deb5eb35cab"
+    },
+    {
+      "path": "android/app/src/main/res/values/chat_notice.xml",
+      "sha256": "c0f66e4ac85be7007cd9021e0df9767b54e8048b13b8897dc981ff7df137bbc0"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "c393981a50e7b966459ff4560769ca6996c267722cf31448f96ba03c6609a50b"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "5de437e3c5067774daf18f2d8c5772065115a729244946fd6a07f3276095276d"
+    },
+    {
+      "path": "lib/shared/services/android_chat_notices.dart",
+      "sha256": "08bbfd7a1151ae9bef92dbd37a88699f3535d1e3e69b4bd2dac2fbda5ce638b9"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "115b0b1a3c178de06957f991028d6c646b2f3094841e1b5492a99e7cacb53f42"
+    },
+    {
+      "path": "supabase/functions/push-notification/chat_message_push.ts",
+      "sha256": "572e377bb709db31fc120268172504ddd4c7bb935dec1b61e8a03dc7183cd822"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "6f60ca02632d02dea8924b5aca64c55c4e3d99a702a19e5632be4f630c93e651"
+    },
+    {
+      "path": "supabase/functions/push-notification/notice_devices.ts",
+      "sha256": "43b35d401818495d8682b8063e97f42857677f46ed3c101b00dc7d2f941165ed"
+    },
+    {
+      "path": "supabase/functions/push-notification/recipient_policy.ts",
+      "sha256": "f77c07777be0cbecdb0486eb477c9559c3530a29d3d5e355c7427bbb04ade4a2"
+    },
+    {
+      "path": "supabase/functions/push-notification/team_message_push.ts",
+      "sha256": "715fef33eb2a3c92a4a9ad542d73fa66bcaf693894aed41c31f04823339a0af3"
+    },
+    {
+      "path": "supabase/migrations/20261231430000_a_chat_notice_says_what_is_unread.sql",
+      "sha256": "455ea93f3013e883074b5750150063b5d60a1abe6df6699b3b46a2954bd741a7"
+    }
+  ]
+}

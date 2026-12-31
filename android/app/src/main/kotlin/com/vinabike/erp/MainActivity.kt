@@ -39,6 +39,7 @@ class MainActivity : FlutterActivity() {
         configurePublicDownloads(flutterEngine)
         configureHomeWidget(flutterEngine)
         configurePhoneLock(flutterEngine)
+        ChatNotices.listen(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -47,6 +48,16 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "getInstalledVersionCode" -> {
                     result.success(installedVersionCode())
+                }
+
+                // Con esto un botón de una notificación contesta sin abrir la app.
+                "rememberServer" -> {
+                    ErpServer.remember(
+                        applicationContext,
+                        url = call.argument<String>("url")!!,
+                        apiKey = call.argument<String>("apiKey")!!,
+                    )
+                    result.success(null)
                 }
 
                 "getDeviceName" -> {

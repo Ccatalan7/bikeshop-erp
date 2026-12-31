@@ -183,6 +183,7 @@ class BankReconciliationCatalogCodec {
       receivedAt: receivedAt,
       bankDay: bankDay,
       payer: payer,
+      paymentId: _text(json['payment_id']),
     );
   }
 

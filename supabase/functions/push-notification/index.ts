@@ -98,11 +98,21 @@ import {
   TEAM_MESSAGE_LENGTH,
   teamChatRoute,
   teamMessageDevices,
+  type TeamMessagesPush,
   type TeamMessagesRecord,
   tellWhoHeard,
   voiceNoteWords,
   withWhatItIsAbout,
 } from "./team_message_push.ts";
+import {
+  buildChatNoticeData,
+  drawsChats,
+  saidInNotice,
+  unreadChat,
+  unreadInOneText,
+  unreadWords,
+  waitedNotice,
+} from "./chat_message_push.ts";
 import {
   buildShopAccountPush,
   buildShopSignInPush,
@@ -110,6 +120,14 @@ import {
   SHOP_SIGN_IN_TTL_SECONDS,
   type ShopSignInRow,
 } from "./shop_sign_in_push.ts";
+import {
+  BANK_TRANSFER_TTL_SECONDS,
+  type BankTransferRow,
+  buildBankTransferPush,
+  hasButtons,
+  newButtonKey,
+  routeForOlderApps,
+} from "./bank_transfer_push.ts";
 import {
   buildFinanceWidgetMessage,
   FINANCE_WIDGET_SEEN_DAYS,
@@ -145,6 +163,19 @@ interface ConversationReadPayload {
     id?: string;
     tenant_id?: string;
     staff_last_read_message_sequence?: number | null;
+  };
+  schema: "public";
+}
+
+/** Someone read a chat of the team (20261231430000): their phones drop it. */
+interface TeamReadPayload {
+  type: "READ";
+  table: "conversation_participants";
+  record: {
+    conversation_id?: string;
+    user_id?: string;
+    tenant_id?: string;
+    last_read_message_sequence?: number | null;
   };
   schema: "public";
 }
@@ -240,6 +271,14 @@ interface PhoneHandoffPayload {
 interface ShopSignInPayload {
   type: "SHOP_SIGN_IN";
   table: "shop_sign_ins";
+  record: { id?: string; tenant_id?: string };
+  schema: "public";
+}
+
+/** A customer's transfer arrived (20261231420000): ask whoever charges. */
+interface BankTransferPayload {
+  type: "BANK_TRANSFER";
+  table: "bank_notice_payments";
   record: { id?: string; tenant_id?: string };
   schema: "public";
 }
@@ -384,6 +423,7 @@ Deno.serve(async (req) => {
   let payload:
     | NotificationPayload
     | ConversationReadPayload
+    | TeamReadPayload
     | OnlineOrderPayload
     | CustomerQuotePayload
     | MailSummaryPayload
@@ -393,6 +433,7 @@ Deno.serve(async (req) => {
     | ErpNoticePayload
     | PhoneHandoffPayload
     | ShopSignInPayload
+    | BankTransferPayload
     | FinanceWidgetPayload
     | WebPushIdentityPayload
     | WebPushConfirmPayload
@@ -405,6 +446,11 @@ Deno.serve(async (req) => {
 
   if (payload.type === "READ" && payload.table === "conversations") {
     return await handleConversationRead(payload);
+  }
+  if (
+    payload.type === "READ" && payload.table === "conversation_participants"
+  ) {
+    return await handleTeamRead(payload);
   }
   if (payload.type === "ONLINE_ORDER" && payload.table === "online_orders") {
     return await handleOnlineOrder(payload);
@@ -441,6 +487,11 @@ Deno.serve(async (req) => {
   }
   if (payload.type === "SHOP_SIGN_IN" && payload.table === "shop_sign_ins") {
     return await handleShopSignIn(payload);
+  }
+  if (
+    payload.type === "BANK_TRANSFER" && payload.table === "bank_notice_payments"
+  ) {
+    return await handleBankTransfer(payload);
   }
   if (
     payload.type === "FINANCE_WIDGET" &&
@@ -646,6 +697,23 @@ Deno.serve(async (req) => {
     body,
     conversation.counterparty_type ?? null,
   );
+  const route = betweenTeammates
+    ? teamChatRoute(record.conversation_id)
+    : `/chat?conversation=${record.conversation_id}`;
+  const unread = await unreadChat(supabase, record.id, recipientIds);
+  const wordsFor = (userId: string) =>
+    unreadWords(
+      unread,
+      userId,
+      {
+        id: record.id,
+        created_at: record.created_at,
+        title: senderName,
+        body: betweenTeammates ? body : saidInNotice(record, false),
+        who: senderName,
+      },
+      betweenTeammates,
+    );
 
   const answer = await ringDevices(supabase, devices, {
     subject: "Message",
@@ -653,13 +721,29 @@ Deno.serve(async (req) => {
     recipients: recipientIds.length,
     title: senderName,
     body,
-    route: betweenTeammates
-      ? teamChatRoute(record.conversation_id)
-      : `/chat?conversation=${record.conversation_id}`,
+    toEach: (userId) => {
+      const words = wordsFor(userId);
+      return { title: words.title, body: unreadInOneText(words) };
+    },
+    route,
     tag: record.conversation_id,
     heard,
-    app: (expires) =>
-      chatAlert(record.conversation_id, senderName, body, data, expires),
+    app: (expires, phone) =>
+      drawsChats(phone)
+        ? chatNotice(
+          buildChatNoticeData(
+            record,
+            wordsFor(phone.user_id),
+            betweenTeammates
+              ? route
+              : `${route}&counterparty=${
+                conversation.counterparty_type ?? "customer"
+              }`,
+            { counterpartyType: conversation.counterparty_type },
+          ),
+          expires,
+        )
+        : chatAlert(record.conversation_id, senderName, body, data, expires),
   });
   if (betweenTeammates) {
     await tellWhoHeard(supabase, [record.id], recipientIds, heard);
@@ -667,7 +751,18 @@ Deno.serve(async (req) => {
   return answer;
 });
 
-/** How the app shows a message: one alert per chat, in the chat channel. */
+/**
+ * For the app that draws its own (`ChatNotice.kt`): only what it says. High,
+ * like a message with its alert: this one always shows something.
+ */
+function chatNotice(
+  data: Record<string, string>,
+  expires: ReturnType<typeof expiresIn>,
+) {
+  return { data, android: { priority: "high", ...expires.android } };
+}
+
+/** How the other apps show it: one alert per chat, in the chat channel. */
 function chatAlert(
   conversationId: string,
   title: string,
@@ -726,19 +821,88 @@ async function handleTeamMessages(payload: TeamMessagesPayload) {
     return jsonResponse({ message: "No device to ring now" });
   }
   const heard = new Set<string>();
-  const answer = await ringDevices(supabase, devices, {
-    subject: "Team messages",
-    ids: { conversation_id: push.tag },
-    title: push.title,
-    body: push.body,
-    route: push.route,
-    tag: push.tag,
-    heard,
-    app: (expires) =>
-      chatAlert(push.tag, push.title, push.body, push.data, expires),
-  });
+  // The app that draws its own gets one per chat, like when they are written.
+  const own = devices.filter(drawsChats);
+  const chats = own.length > 0
+    ? await waitedChats(supabase, push, payload.record.note ?? null)
+    : [];
+  const others = chats.length > 0
+    ? devices.filter((device) => !drawsChats(device))
+    : devices;
+  const [answer] = await Promise.all([
+    ...(others.length > 0
+      ? [ringDevices(supabase, others, {
+        subject: "Team messages",
+        ids: { conversation_id: push.tag },
+        title: push.title,
+        body: push.body,
+        route: push.route,
+        tag: push.tag,
+        heard,
+        app: (expires) =>
+          chatAlert(push.tag, push.title, push.body, push.data, expires),
+      })]
+      : []),
+    ...chats.map((data) =>
+      ringDevices(supabase, own, {
+        subject: "Team messages",
+        ids: { conversation_id: data.conversation_id },
+        title: data.title,
+        body: data.body,
+        route: data.route,
+        tag: data.conversation_id,
+        heard,
+        app: (expires) => chatNotice(data, expires),
+      })
+    ),
+  ]);
   await tellWhoHeard(supabase, push.messageIds, [push.userId], heard);
   return answer;
+}
+
+/**
+ * What waited, one notice per chat with everything unread in it. A question
+ * that rings again says so ([note]) and rings even if the phone still shows it.
+ */
+async function waitedChats(
+  supabase: ReturnType<typeof createClient>,
+  push: TeamMessagesPush,
+  note: string | null,
+): Promise<Record<string, string>[]> {
+  const { data, error } = await supabase
+    .from("messages")
+    .select(
+      "id, conversation_id, tenant_id, sender_id, content, type, metadata, created_at, message_sequence",
+    )
+    .in("id", push.messageIds)
+    .eq("tenant_id", push.tenantId)
+    .order("message_sequence", { ascending: true });
+  if (error) {
+    console.error("Waiting messages lookup failed", error);
+    return [];
+  }
+  const byChat = new Map<string, PushMessageRecord[]>();
+  for (const message of (data ?? []) as PushMessageRecord[]) {
+    const chat = byChat.get(message.conversation_id) ?? [];
+    byChat.set(message.conversation_id, [...chat, message]);
+  }
+  return await Promise.all([...byChat].map(async ([chat, asked]) => {
+    // What was written after a question goes too: the notice shows the chat.
+    const { data: newest } = await supabase
+      .from("messages")
+      .select(
+        "id, conversation_id, tenant_id, sender_id, content, type, metadata, created_at, message_sequence",
+      )
+      .eq("conversation_id", chat)
+      .eq("tenant_id", push.tenantId)
+      .neq("sender_id", push.userId)
+      .order("message_sequence", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const last = (newest ?? asked[asked.length - 1]) as PushMessageRecord;
+    const unread = await unreadChat(supabase, last.id, [push.userId]);
+    return waitedNotice(push, asked, last, unread, note);
+  }));
 }
 
 /**
@@ -757,12 +921,17 @@ async function ringDevices(
     body: string;
     route: string;
     tag: string;
+    /** What a browser says to each person, when it is not the same for all. */
+    toEach?: (userId: string) => { title: string; body: string };
     urgency?: "high" | "normal";
     ttlSeconds?: number;
     /** Gets the owner of every device that took it. */
     heard?: Set<string>;
-    /** The Firebase message, without its token. */
-    app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
+    /** The Firebase message for that phone, without its token. */
+    app: (
+      expires: ReturnType<typeof expiresIn>,
+      phone: NoticeDevice,
+    ) => Record<string, unknown>;
   },
 ) {
   const phones = devices.filter((device) => device.kind === "app");
@@ -776,6 +945,7 @@ async function ringDevices(
         body: notice.body,
         route: notice.route,
         tag: notice.tag,
+        toEach: notice.toEach,
       },
       {
         urgency: notice.urgency ?? "high",
@@ -814,7 +984,10 @@ async function ringPhones(
     ids: Record<string, string>;
     ttlSeconds?: number;
     heard?: Set<string>;
-    app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
+    app: (
+      expires: ReturnType<typeof expiresIn>,
+      phone: NoticeDevice,
+    ) => Record<string, unknown>;
   },
 ): Promise<number | null> {
   if (phones.length === 0) return 0;
@@ -832,6 +1005,7 @@ async function ringPhones(
         token: phone.address,
         ...notice.app(
           expiresIn(noticeSeconds(phone, now, notice.ttlSeconds ?? null), now),
+          phone,
         ),
       });
       if (!response.ok) {
@@ -1094,10 +1268,57 @@ async function handleConversationRead(payload: ConversationReadPayload) {
     });
   }
 
-  const { data: tokens, error: tokenError } = await supabase
+  return await signalRead(supabase, staffIds, conversation.id, readThrough);
+}
+
+/**
+ * Someone read a chat of the team on one device: their own phones drop it.
+ * Between teammates each one reads for themselves, so nobody else is told.
+ */
+async function handleTeamRead(payload: TeamReadPayload) {
+  const { conversation_id, user_id, last_read_message_sequence } =
+    payload.record ?? {};
+  const readThrough = Number(last_read_message_sequence);
+  if (!conversation_id || !user_id || !(readThrough > 0)) {
+    return jsonResponse({ error: "Who read what is required" }, 400);
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data: reader, error } = await supabase
+    .from("conversation_participants")
+    .select("user_id, conversation:conversations!inner(type)")
+    .eq("conversation_id", conversation_id)
+    .eq("user_id", user_id)
+    .maybeSingle();
+  if (error) {
+    console.error("Team read lookup failed", error);
+    return jsonResponse({ error: "Could not resolve the reader" }, 500);
+  }
+  const chat = (reader as { conversation?: { type?: string } } | null)
+    ?.conversation;
+  if (chat?.type !== "internal") {
+    return jsonResponse({ message: "Ignored read outside the team" });
+  }
+  return await signalRead(supabase, [user_id], conversation_id, readThrough);
+}
+
+/** Tells the phones of [userIds] that a chat is read through [readThrough]. */
+async function signalRead(
+  supabase: ReturnType<typeof createClient>,
+  userIds: string[],
+  conversationId: string,
+  readThrough: number,
+) {
+  const { data: tokenRows, error: tokenError } = await supabase
     .from("user_fcm_tokens")
     .select("fcm_token, user_id")
-    .in("user_id", staffIds)
+    .in("user_id", userIds)
     // Only installations that declare they understand the signal: a browser
     // must show something for every push, and the app published before
     // 2026-10-08 does not send device_type.
@@ -1106,8 +1327,9 @@ async function handleConversationRead(payload: ConversationReadPayload) {
     console.error("Read signal token lookup failed", tokenError);
     return jsonResponse({ error: "Could not resolve devices" }, 500);
   }
-  if (!tokens?.length) {
-    return jsonResponse({ message: "No staff devices registered" });
+  const tokens = (tokenRows ?? []) as { fcm_token: string; user_id: string }[];
+  if (tokens.length === 0) {
+    return jsonResponse({ message: "No phones to tell" });
   }
 
   let accessToken: string;
@@ -1121,7 +1343,7 @@ async function handleConversationRead(payload: ConversationReadPayload) {
     );
   }
 
-  const data = buildConversationReadPushData(conversation.id, readThrough);
+  const data = buildConversationReadPushData(conversationId, readThrough);
   const results = await Promise.all(tokens.map(async (tokenRow) => {
     try {
       const response = await sendFcmMessage(accessToken, {
@@ -1132,7 +1354,7 @@ async function handleConversationRead(payload: ConversationReadPayload) {
           // messages show nothing, and that would delay real message alerts.
           priority: "normal",
           // A newer read of the same chat replaces a pending one.
-          collapse_key: `read-${conversation.id}`,
+          collapse_key: `read-${conversationId}`,
         },
         apns: {
           headers: { "apns-push-type": "background", "apns-priority": "5" },
@@ -1151,7 +1373,7 @@ async function handleConversationRead(payload: ConversationReadPayload) {
   const delivered = results.filter((result) => result).length;
   return jsonResponse({
     message: "Read signal sent",
-    conversation_id: conversation.id,
+    conversation_id: conversationId,
     device_count: tokens.length,
     delivered,
   });
@@ -1742,6 +1964,122 @@ async function handleShopSignIn(payload: ShopSignInPayload) {
   });
   if (noteError) console.error("Shop sign-in delivery not noted", noteError);
   return rang;
+}
+
+/**
+ * A bank told that a customer's transfer arrived (20261231420000). The database
+ * says which sale it pays and who charges; nothing is written until one of them
+ * presses «Confirmar». Each person's button has its own key, used once.
+ */
+async function handleBankTransfer(payload: BankTransferPayload) {
+  const id = payload.record?.id;
+  if (!id) return jsonResponse({ error: "Transfer id is required" }, 400);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data, error } = await supabase.rpc("bank_notice_push_v1", {
+    p_notice_id: id,
+  });
+  if (error) {
+    console.error("Bank transfer lookup failed", error);
+    return jsonResponse({ error: "Could not resolve transfer" }, 500);
+  }
+  const row = data as BankTransferRow | null;
+  const push = buildBankTransferPush(row);
+  if (!row || !push) {
+    return jsonResponse({ message: "Ignored transfer that is not news", id });
+  }
+  const people = row.people.map((person) => person.user_id);
+  let devices: NoticeDevice[];
+  try {
+    devices = await noticeDevices(supabase, row.tenant_id, people);
+  } catch (error) {
+    console.error("Bank transfer device lookup failed", error);
+    return jsonResponse({ error: "Could not resolve devices" }, 500);
+  }
+  // The same notice changed, or somebody answered it: only a phone that draws
+  // its own can change it without ringing again.
+  if (!row.sound) devices = devices.filter(hasButtons);
+  const priority = row.sound ? "high" : "normal";
+  const rang = await Promise.all(people.map(async (person) => {
+    const theirs = devices.filter((device) => device.user_id === person);
+    if (theirs.length === 0) return 0;
+    let key = "";
+    if (row.show === "confirm" && theirs.some(hasButtons)) {
+      const made = await newButtonKey();
+      const { data: kept, error: keyError } = await supabase.rpc(
+        "bank_notice_key_v1",
+        { p_notice_id: row.id, p_user_id: person, p_hash: made.hash },
+      );
+      // Without it the phone still shows «Revisar», which asks to sign in. The
+      // answer is false when the notice changed while this was being sent: a
+      // «Confirmar» with that key would only say that it no longer works.
+      if (keyError) console.error("Bank transfer key not kept", keyError);
+      else if (kept === true) key = made.key;
+    }
+    const answers = await Promise.all(
+      [true, false].map(async (buttons) => {
+        const some = theirs.filter((device) => hasButtons(device) === buttons);
+        if (some.length === 0) return 0;
+        const route = buttons || some.every((one) => one.kind === "browser")
+          ? push.route
+          : routeForOlderApps(row);
+        const response = await ringDevices(supabase, some, {
+          subject: "Bank transfer",
+          ids: { notice_id: row.id },
+          title: push.title,
+          body: push.body,
+          route,
+          tag: push.tag,
+          urgency: priority,
+          ttlSeconds: BANK_TRANSFER_TTL_SECONDS,
+          app: (expires) => ({
+            data: buttons
+              ? { ...push.data, ...(key ? { key } : {}) }
+              : { ...push.data, route },
+            android: {
+              priority,
+              collapse_key: push.tag,
+              ...expires.android,
+              ...(buttons ? {} : {
+                notification: {
+                  title: push.title,
+                  body: push.body,
+                  channel_id: "chat_messages",
+                  tag: push.tag,
+                },
+              }),
+            },
+            apns: {
+              headers: { "apns-collapse-id": push.tag, ...expires.apns },
+              payload: {
+                aps: {
+                  alert: { title: push.title, body: push.body },
+                  sound: "default",
+                  threadId: push.tag,
+                },
+              },
+            },
+          }),
+        });
+        const { delivered } = await response.json() as { delivered?: number };
+        return delivered ?? 0;
+      }),
+    );
+    return answers.reduce((all, one) => all + one, 0);
+  }));
+  return jsonResponse({
+    message: "Bank transfer alert sent",
+    notice_id: row.id,
+    step: push.data.step,
+    people: people.length,
+    delivered: rang.reduce((all, one) => all + one, 0),
+  });
 }
 
 async function handleFinanceWidget(payload: FinanceWidgetPayload) {

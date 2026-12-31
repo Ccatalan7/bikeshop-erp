@@ -195,6 +195,29 @@
                 <action android:name="com.google.android.c2dm.intent.RECEIVE" />
             </intent-filter>
         </receiver>
+        <!-- Un mensaje: el aviso de su chat, con todo lo que falta por leer, y lo que lo saca
+             cuando se lee en otro aparato (ChatNotice.kt). -->
+        <receiver
+            android:name=".ChatNoticeReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
+        <!-- Llegó una transferencia: el aviso con «Confirmar» y «Revisar», y lo que
+             pasa al tocar «Confirmar» (BankTransferReceiver.kt). -->
+        <receiver
+            android:name=".BankTransferReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".BankTransferAnswer"
+            android:exported="false" />
         <!-- Ingresos y gastos en la pantalla de inicio (FinanceWidget.kt). -->
         <receiver
             android:name=".FinanceWidget"

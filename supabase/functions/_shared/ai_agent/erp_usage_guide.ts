@@ -120,6 +120,12 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "pago con tarjeta no sale como transferencia: se mira en la app de Transbank. El " +
   "comprobante de una compra con débito puede titularse «transferencia» en la app del " +
   "banco del cliente; si no dice a qué cuenta fue, se mira en las dos partes.\n" +
+  "- Confirmar una transferencia desde el teléfono: cuando el banco de quien paga la avisa, " +
+  "a quien cobra le llega una notificación con el monto, quién pagó y de qué venta es. " +
+  "«Confirmar» anota el pago sin abrir la app; «Revisar» la abre para elegir la venta o " +
+  "decir que no es de una. En el computador sale en «Hoy». Nada se anota hasta que alguien " +
+  "lo confirma; cuando llegue la cartola, esa transferencia se concilia sola. Desde la " +
+  "versión 1.29.0; en una anterior el aviso llega sin botones.\n" +
   "- Sumar al pedido de un proveedor algo que falta y viene de otro: Compras → tocar el " +
   "proveedor → «También lo vende» → «+3». Sale del pedido del otro; para dejarlo como " +
   "estaba, se saca con la equis y vuelve solo. «≈» es que a ese proveedor nunca se le ha " +

@@ -660,7 +660,9 @@ prints, which joins the names of that operation (`transfer_receipt_names_interna
 ## A bank notice notes the payment (2026-12-30, `20261231390000`)
 
 Whoever transfers fills in the shop's address, and their bank mails a notice within minutes. A person used to copy it into
-the sale between a minute and two hours later, sometimes days. Now the ERP notes it, when there is only one answer.
+the sale between a minute and two hours later, sometimes days. The ERP can note it, when there is only one answer. **The owner
+decided the same day that a person confirms it** («que tenga un botón rápido para confirmarla o revisarla; si se confirma, ahí
+el asistente registra el pago»): what runs is `ask`, in the next section. This one is what a notice proves, and `on`.
 
 **When it notes.** All of these; anything else stays for a person, as before:
 
@@ -684,8 +686,10 @@ done in Correo is theirs.
 
 **How.** At the end of each mail run, one payment per run, through `sales_payment_note_internal`: the body of
 `register_sales_payment_with_invoice_tax`, which is now the person's door to it. «Transferencia», no IVA, the date of the
-notice, the mail's id as its key, signed `system`/`bank` with no invented user. «Deshacer pago» undoes it like any other and
-it is never noted again. `bank_notice_payments` keeps what was decided with each notice and why.
+notice, the notice's id as its key, signed `system`/`bank` with no invented user. «Deshacer pago» undoes it like any other and
+it is never noted again. `bank_notice_payments` keeps what was decided with each notice and why. A notice enters that queue at
+the end of the run that brought it, together with any other of the last five days that is missing (`bank_notice_gather_internal`,
+which replaced a trigger on the mail in `20261231420000`: what came while the switch was off never entered).
 
 **If somebody charges at the same time**, one wins. The sale is taken with its lock: the mail waits less than a second and
 looks again two minutes later; the person is told «Ya está anotado: el banco avisó esta transferencia el … a las …», and the
@@ -696,7 +700,7 @@ Here it only records a debt as paid and can be undone. If the statement already 
 «Hoy» shows it to whoever keeps the books («Pago sin abono en la cartola», `bank_notice_missing_internal`). A credit of that
 amount still unexplained is asked as usual instead.
 
-**The switch** is `company_settings.bank_notice_payment_mode`: `off`, `shadow` or `on`; `shadow` when missing. In `shadow` the
+**The switch** is `company_settings.bank_notice_payment_mode`: `off`, `shadow`, `ask` or `on`; `shadow` when missing. In `shadow` the
 payment is made whole, entry included, and rolled back on the spot: what is kept is that it would have been accepted. Turning
 it on does not note what stayed in `shadow`.
 
@@ -709,7 +713,53 @@ balance, or came in somebody else's name.
 `supabase/tests/a_bank_notice_notes_the_payment.sql` covers the rule and
 `supabase/manual_checks/probes/two_note_the_same_transfer.sql`, two people and two mail runs at once.
 
-## A notice rules out a sale (2026-12-30, `20261231400000`)
+## A transfer asks the phone (2026-12-30, `20261231420000`, `20261231440000` and `20261231470000`)
+
+With the switch in `ask`, each transfer rings once with who paid and how much. «Confirmar» notes the payment without opening the
+app; «Revisar» opens `/sales/transferencias/:id`. Nothing is written until a person answers.
+
+**Two buttons or one.** `bank_notice_look_internal` answers two things of the same notice: what the server would do alone
+(the section above) and `ask`, what a person is asked. «Confirmar» needs the payer's only open sale for that exact amount. A
+draft counts here: confirming it is charging it at the counter, which confirms the sale too. Everything else that came in (no sale,
+several, another amount, a name that only partly agrees, no name, the second equal transfer, a web order) carries only
+«Revisar», with the reason. What was already written down does not ring, nor what could not be proven to come from the bank.
+
+**One notice per transfer.** `told` is what the phones show now. When the sale appears later the same notice turns into
+«Confirmar», in silence; when somebody answers, or it is charged at the counter, it says so to the others and goes away; after five
+days without an answer it is withdrawn. A person who sees it in «Hoy» sees the same words (`bank_notice_card_internal` is the
+only one that writes them). Two in three banks send the name all in capitals: the card, and the text of the payment, write it as a
+name (`proper_name_internal`); one that came with lower case stays as its owner wrote it, and whose sale it is compares as always.
+
+**Who gets it.** The owner and whoever can charge and has clocked in. First answer wins: the notice's row is taken with its
+lock, and the second one is told it was already there. Order of locks: notice, then sale. Nothing takes them the other way
+around, so charging at the counter never waits for a phone.
+
+**The key of the button** (`bank_notice_keys`) works like the home-screen widget's: `push-notification` makes 64 hex per person,
+the database keeps the hash, and `bank_notice_confirm_v1` is called with no session. It is tied to the sale that was shown: if the
+notice now proposes another, the old button notes nothing. It has no more permission than its owner has at that moment, lasts
+five days, and stops working when the notice is closed. Everything is looked at again on the tap. Signed `person`/`bank`. The
+answer is always words to paint, never an error; a caller without session has three seconds, so a lock waits one and answers
+«No se pudo anotar · falta confirmar» (without connection the phone itself says «Sin conexión · falta confirmar»).
+
+**A payment somebody undid** is not asked again and an old button does not repeat it. A person can note it from the page: that
+attempt has its own key.
+
+**Two ways in.** A notice is {source, payer, amount, when, account}, not a mail. The shop's own bank also notifies a phone, and
+`bank_notice_heard_v1` takes what that phone heard, with a key that serves only for that. The database reads the text, because
+nobody had seen a real one when this was written and correcting it here needs no new app. The filter is on the phone, and here
+again: only money that came in, never a code, a purchase or a withdrawal. Mail and phone of one transfer become one row
+(`bank_notice_take_internal`: amount and name within six hours; without a name, half an hour). If the text does not name the
+shop's account it may be that person's own money, so only they are told, until it fits a sale or the mail arrives.
+
+**Measured** with the 51 notices of July to December 2026, before turning it on: 12 with «Confirmar», 11 for the sale people
+noted later and none for another; 37 with «Revisar», 30 of them because the sale did not exist yet; 2 silent. Confirming 29 old
+ones as if nobody had: 28 left sale, entry and job identical, one asked to be reviewed. 84 ms each, 317 the slowest.
+
+`supabase/tests/a_transfer_asks_the_phone.sql`, `today_shows_a_transfer_to_confirm.sql` and, with two phones, the counter and
+the mail at once, `supabase/manual_checks/probes/two_confirm_the_same_transfer.sql`. `scripts/db/bank_notice_exam.sql` answers for
+both: `otra_venta` and `pregunta_otra` have to be zero.
+
+## A notice rules out a sale (2026-12-30, `20261231400000` and `20261231450000`)
 
 The bank offered the owner «Es esa» with a sale somebody else had paid: the movement was of the 11th, the sale had been written
 down on the 23rd, an hour after another person's notice for the same amount. The engine only had the amount, the customer and
@@ -734,10 +784,20 @@ nothing, so that stays for a person unless the sale was written down with a noti
 the names of the sale: when a relative paid, the movement closes with «aviso del banco con ese nombre y monto». In Conciliación a
 person can still choose any sale by hand.
 
+**What somebody confirmed is not guessed** (`20261231450000`). Whoever answers a transfer from the phone says of which payment that
+notice is. By night neither the hour nor, when a relative paid, the name would have said it, and the statement would have asked
+the same thing again. So a notice carries `payment_id` when a payment came out of it and is still there. The engine ties it to that
+payment and to no other, and then the exception above does not apply: it is not another transfer of that customer. Of two equal
+notices, a reconciled movement takes the one whose payment is already in the statement. What only a phone heard goes too, if the
+text names the shop's account or a payment came out of it, and a notice somebody said is not of a sale does not. A payment the
+server only believes already written down is not one: that guess is the engine's.
+
 **The exam (2026-12-30).** Of 349 sales already in the statement, 38 had their notice and none would have been ruled out; 15 others
 with the same amount are. Over the fourteen months it closes three more movements (464 instead of 461), all three as a person had
 decided; none changes its sale and none is lost. With the true operation hidden, 1,503 cases and no other took its place. The
-bank prints who sends every transfer (118 of 118 since July), so the movement needs no notice of its own.
+bank prints who sends every transfer (118 of 118 since July), so the movement needs no notice of its own. As if somebody had
+confirmed 41 of them from the phone five hours later (`exam.dart confirmed`), the 41 close alone and none is asked again; without
+saying which payment it was (`confirmed untold`), two are.
 
 **Banking days** (`BankBusinessCalendar`) include the holidays the law moves and leave out 31 December, when only banks close. A
 term of the law counts that day: it uses `BankBusinessCalendar.workingDays()`, as the claim of a service does.

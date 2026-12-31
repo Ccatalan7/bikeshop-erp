@@ -7,11 +7,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/notification_digest.dart';
 import '../utils/coalesced_read.dart';
+import 'android_chat_notices.dart';
 import 'chat_notification_gate.dart';
 import 'erp_employee_directory_service.dart';
 import 'erp_notification_gate.dart';
@@ -25,12 +27,15 @@ import 'web_notices/web_notices.dart';
 /// Must be outside any class and cannot be an anonymous function.
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  if (isFinanceWidgetSignal(message.data)) return;
+  if (isFinanceWidgetSignal(message.data) || isShownByThePhone(message.data)) {
+    return;
+  }
   // Ensure Firebase is initialized (required for background isolate)
   await Firebase.initializeApp();
 
   // Alguien de Viñabike leyó el chat en otro dispositivo: su notificación sale
   // de la bandeja del sistema aunque esta app esté cerrada, como en WhatsApp.
+  // En Android lo hace el teléfono.
   final readConversationId = conversationReadSignalId(message.data);
   if (readConversationId != null) {
     try {
@@ -88,6 +93,15 @@ String? conversationReadSignalId(Map<String, dynamic> data) {
 /// Android): no es para la persona, así que no suena ni se muestra.
 bool isFinanceWidgetSignal(Map<String, dynamic> data) =>
     data['kind']?.toString() == 'finance_widget';
+
+/// Lo que en Android hace el teléfono solo: una transferencia por confirmar, con
+/// sus botones (`BankTransferReceiver.kt`), el aviso de un chat y sacarlo cuando
+/// alguien lo leyó (`ChatNotice.kt`). Aquí saldría dos veces.
+bool isShownByThePhone(Map<String, dynamic> data) =>
+    const {'bank_transfer', 'chat_message', 'conversation_read'}
+        .contains(data['kind']?.toString()) &&
+    !kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.android;
 
 const String _alertedSequencePrefix = 'chat.alerted_sequence.';
 
@@ -158,22 +172,13 @@ Future<bool> _readSignalCoversAlerts(Map<String, dynamic> data) async {
   return true;
 }
 
-/// Drops every notification this device shows for [conversationId].
-///
-/// Android guarda dos clases: la que el sistema pinta desde FCM con la app
-/// cerrada (id 0 y la conversación como etiqueta) y la que la app pinta al
-/// frente (id = hash de la conversación, misma etiqueta). El escritorio usa
-/// sólo el hash.
+/// Drops the notification this device shows for [conversationId]. En Android
+/// los de un chat son del teléfono ([AndroidChatNotices]).
 Future<void> dismissConversationNotificationsWith(
   FlutterLocalNotificationsPlugin plugin,
   String conversationId,
 ) async {
   if (kIsWeb) return;
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    await plugin.cancel(0, tag: conversationId);
-    await plugin.cancel(conversationId.hashCode, tag: conversationId);
-    return;
-  }
   await plugin.cancel(conversationId.hashCode);
 }
 
@@ -226,44 +231,59 @@ String notificationBodyForMessage(Map<String, dynamic> row) {
   return label.isEmpty ? said : '$label · $said';
 }
 
+/// Lo que guarda cada canal cuando un adjunto viene sin palabras: «Imagen
+/// adjunta» la app, «Audio recibido» WhatsApp e Instagram. Nadie lo escribió.
+final _placeholder = RegExp(
+  r'^\[?(?:(?:imagen|video|audio|archivo|documento|sticker|'
+  r'contenido (?:multimedia|adjunto)) (?:recibid|enviad|adjunt)[oa]|foto|'
+  r'sticker)\]?$',
+  caseSensitive: false,
+);
+
+/// Las mismas palabras que el teléfono recibe con la app cerrada
+/// (`messagePushBody` en `push-notification/recipient_policy.ts`).
+///
+/// Un mensaje suena apenas se guarda, antes de bajar su archivo: a esa hora qué
+/// es lo dice el canal (`message_type`), no el formato. Un audio salía «📄
+/// Audio recibido» (2026-12-30).
 String _saidInMessage(Map<String, dynamic> row) {
   String clean(Object? value) =>
       (value?.toString() ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
-  final type = clean(row['type']);
+  final stored = clean(row['type']).toLowerCase();
   final content = clean(row['content']);
   final metadata = row['metadata'] is Map
       ? Map<String, dynamic>.from(row['metadata'] as Map)
       : const <String, dynamic>{};
+  final said = clean(metadata['message_type']).toLowerCase();
+  final format =
+      clean(metadata['content_type'] ?? metadata['mime_type']).toLowerCase();
+  const attachments = {
+    'image',
+    'file',
+    'audio',
+    'video',
+    'sticker',
+    'document',
+    'media',
+  };
+  if (!attachments.contains(stored) && !attachments.contains(said)) {
+    return content.isEmpty ? 'Mensaje nuevo' : content;
+  }
+  bool isA(String kind) =>
+      stored == kind || said == kind || format.startsWith('$kind/');
+  String or(String words, String otherwise) =>
+      words.isEmpty ? otherwise : words;
   final caption = clean(metadata['caption']);
+  final written = or(caption, _placeholder.hasMatch(content) ? '' : content);
+  if (stored == 'sticker' || said == 'sticker') return '💟 Sticker';
+  if (isA('audio')) {
+    final heard = metadata['transcript'];
+    return '🎤 ${or(clean(heard is Map ? heard['text'] : null), 'Audio')}';
+  }
+  if (isA('video')) return '🎥 ${or(written, 'Video')}';
+  if (stored == 'image') return '📷 ${or(written, 'Foto')}';
   final filename = clean(metadata['filename'] ?? metadata['file_name']);
-  final contentType = clean(metadata['content_type'] ?? metadata['mime_type']);
-  final isGenericMediaText = content.isEmpty ||
-      const {
-        'Imagen enviada',
-        'Imagen adjunta',
-        'Archivo adjunto',
-        'Archivo enviado',
-      }.contains(content);
-  if (type == 'image') {
-    final text = caption.isNotEmpty
-        ? caption
-        : isGenericMediaText
-            ? ''
-            : content;
-    return text.isEmpty ? '📷 Foto' : '📷 $text';
-  }
-  if (type == 'file') {
-    if (contentType.startsWith('audio/')) return '🎤 Audio';
-    final text = caption.isNotEmpty
-        ? caption
-        : filename.isNotEmpty
-            ? filename
-            : isGenericMediaText
-                ? 'Archivo'
-                : content;
-    return '📄 $text';
-  }
-  return content.isEmpty ? 'Mensaje nuevo' : content;
+  return '📄 ${or(caption, or(filename, or(written, 'Archivo')))}';
 }
 
 enum NotificationCategory {
@@ -612,13 +632,6 @@ class NotificationService {
   bool _desktopMessagesSetupInFlight = false;
   String? _desktopMessagesTenantId;
   String? _desktopMessagesAuthUserId;
-
-  // Cache for messaging style notifications to support grouping
-  // Key: conversation_id (or sender_id if 1:1)
-  final Map<String, List<Message>> _activeConversations = {};
-
-  // Cache for sender names to avoid repeated DB lookups
-  final Map<String, String> _senderNames = {};
 
   // Track last handled notification to prevent duplicate navigation
   String? _lastHandledNotificationId;
@@ -1033,8 +1046,6 @@ class NotificationService {
     _notificationsTenantId = null;
     notificationsFeed.value = const [];
     unreadNotificationsCount.value = 0;
-    _activeConversations.clear();
-    _senderNames.clear();
     _employeeDirectory.clear();
     _lastHandledNotificationId = null;
   }
@@ -1577,46 +1588,7 @@ class NotificationService {
       // 6. Listen for Foreground Messages
       await _foregroundMessageSubscription?.cancel();
       _foregroundMessageSubscription =
-          FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        if (kDebugMode) {
-          debugPrint('🔔 Foreground notification received');
-        }
-        if (isFinanceWidgetSignal(message.data)) return;
-
-        final readConversationId = conversationReadSignalId(message.data);
-        if (readConversationId != null) {
-          // Señal silenciosa: se borra la notificación y nada más; la bandeja
-          // ya se entera del leído por su canal en vivo.
-          unawaited(() async {
-            if (await readSignalCoversAlerts(message.data)) {
-              await dismissConversationNotifications(readConversationId);
-            }
-          }());
-          return;
-        }
-        unawaited(rememberAlertedMessageSequence(message.data));
-
-        // Handle both notification+data and data-only messages
-        final hasNotification = message.notification != null;
-        final hasData = message.data.isNotEmpty;
-
-        if (hasData || hasNotification) {
-          final category = categoryForMessage(message);
-
-          // Notify in-app listeners (Snackbar)
-          _messageStreamController.add(message);
-
-          if (!hasForegroundPresentationOwner &&
-              notificationsEnabledFor(category) &&
-              shouldPresentForegroundMessage(message)) {
-            // Play sound and vibrate
-            playNotificationSound(category: category);
-            _triggerVibration();
-
-            handleIncomingMessage(message);
-          }
-        }
-      });
+          FirebaseMessaging.onMessage.listen(receiveInFront);
 
       // 7. Handle notification tap when app is in background (not terminated)
       await _openedAppSubscription?.cancel();
@@ -1638,6 +1610,55 @@ class NotificationService {
       });
     } else {
       debugPrint('User declined or has not accepted permission');
+    }
+  }
+
+  /// Un aviso que llega con la app al frente.
+  void receiveInFront(RemoteMessage message) {
+    if (kDebugMode) {
+      debugPrint('🔔 Foreground notification received');
+    }
+    final data = message.data;
+    if (isFinanceWidgetSignal(data)) return;
+    if (isShownByThePhone(data)) {
+      // El de un chat pasa por la app, que sabe si está a la vista.
+      if (data['kind'] != 'chat_message') return;
+      unawaited(AndroidChatNotices.take(
+        (data['message_id'] ?? data['id'] ?? '').toString(),
+      ));
+    }
+
+    final readConversationId = conversationReadSignalId(data);
+    if (readConversationId != null) {
+      // Señal silenciosa: se borra la notificación y nada más; la bandeja
+      // ya se entera del leído por su canal en vivo.
+      unawaited(() async {
+        if (await readSignalCoversAlerts(data)) {
+          await dismissConversationNotifications(readConversationId);
+        }
+      }());
+      return;
+    }
+    // En Android la lleva el teléfono, que es quien muestra el aviso.
+    if (!AndroidChatNotices.areDrawnHere) {
+      unawaited(rememberAlertedMessageSequence(data));
+    }
+
+    // Handle both notification+data and data-only messages
+    if (data.isEmpty && message.notification == null) return;
+    final category = categoryForMessage(message);
+
+    // Notify in-app listeners (Snackbar)
+    _messageStreamController.add(message);
+
+    if (!hasForegroundPresentationOwner &&
+        notificationsEnabledFor(category) &&
+        shouldPresentForegroundMessage(message)) {
+      // Play sound and vibrate
+      playNotificationSound(category: category);
+      _triggerVibration();
+
+      handleIncomingMessage(message);
     }
   }
 
@@ -1743,6 +1764,7 @@ class NotificationService {
   /// llama antes, mientras la base todavía sabe quién es.
   Future<void> leaveThisDevice() async {
     if (kIsWeb) return WebNotices.instance.leave();
+    await AndroidChatNotices.forget();
     final token = _fcmToken;
     if (token == null) return;
     try {
@@ -2117,6 +2139,9 @@ class NotificationService {
     Map<String, int> readThroughByConversation,
   ) async {
     if (kIsWeb || readThroughByConversation.isEmpty) return;
+    if (AndroidChatNotices.areDrawnHere) {
+      return AndroidChatNotices.dropRead(readThroughByConversation);
+    }
     try {
       final active = await _localNotifications.getActiveNotifications();
       if (active.isEmpty) return;
@@ -2125,11 +2150,6 @@ class NotificationService {
       };
       final targets = <String>{};
       for (final alert in active) {
-        final tag = alert.tag;
-        if (tag != null && readThroughByConversation.containsKey(tag)) {
-          targets.add(tag);
-          continue;
-        }
         final byId = byHash[alert.id];
         if (byId != null) targets.add(byId);
       }
@@ -2148,7 +2168,9 @@ class NotificationService {
   }
 
   Future<void> dismissConversationNotifications(String conversationId) async {
-    _activeConversations.remove(conversationId);
+    if (AndroidChatNotices.areDrawnHere) {
+      return AndroidChatNotices.drop(conversationId);
+    }
     if (kIsWeb || !_isInitialized) return;
     try {
       await dismissConversationNotificationsWith(
@@ -2185,94 +2207,36 @@ class NotificationService {
       return;
     }
 
-    // Data-only messages have no notification field, so don't return early
-    // if (notification == null) return;
+    final conversationId = data['conversation_id']?.toString();
+    await showChatNotification(
+      data,
+      title: data['title'] ?? notification?.title ?? 'Mensaje nuevo',
+      body: data['body'] ?? notification?.body ?? '',
+      notificationId: conversationId.hashCode,
+      route: conversationId == null
+          ? '/chat'
+          : '/chat?conversation=$conversationId',
+    );
+  }
 
-    // Try to get conversation ID and Sender ID from data
-    // Fallback: Use 'general' if missing
-    final String conversationId =
-        data['conversation_id'] ?? data['chat_id'] ?? 'general';
-    final String senderId = data['sender_id'] ?? 'unknown_sender';
-
-    if (kDebugMode) {
-      debugPrint('🔔 Presenting a messaging notification');
-    }
-
-    try {
-      // Determine sender name from data (preferred) or cache or DB
-      String? senderName = data['sender_name'] ?? _senderNames[senderId];
-
-      if (senderName == null) {
-        // Attempt to fetch if we have a senderId (senderId = auth.users.id)
-        if (senderId != 'unknown_sender') {
-          try {
-            final authorityTenantId = _notificationScopeTenantId;
-            final employee = authorityTenantId == null
-                ? null
-                : await _employeeDirectory
-                    .findByUserId(
-                      senderId,
-                      authorityTenantId: authorityTenantId,
-                    )
-                    .timeout(const Duration(seconds: 2));
-            if (employee != null) {
-              senderName = employee.fullName;
-              _senderNames[senderId] = senderName;
-            }
-          } catch (e) {
-            // The historical actor-name helper is intentionally not executable
-            // by authenticated clients. If an inactive link has left the
-            // current directory, retain the generic server-supplied title
-            // instead of reopening employee or profile tables.
-            debugPrint('Sender name is unavailable (${e.runtimeType})');
-          }
-        }
-        // Final fallback
-        senderName ??= data['title'] ?? notification?.title ?? 'Nuevo Mensaje';
-      }
-
-      // Get body from data first, then notification
-      final String body = data['body'] ?? notification?.body ?? '';
-
-      // Create the Message object for MessagingStyle
-      final Person person = Person(
-        key: senderId,
-        name: senderName,
-        // icon: // Could load avatar if needed
-      );
-
-      final Message newMessage = Message(
-        body,
-        DateTime.now(),
-        person,
-      );
-
-      // Update conversation cache
-      if (!_activeConversations.containsKey(conversationId)) {
-        _activeConversations[conversationId] = [];
-      }
-      _activeConversations[conversationId]!.add(newMessage);
-
-      // Limit cache size per conversation (e.g. last 5 messages)
-      if (_activeConversations[conversationId]!.length > 5) {
-        _activeConversations[conversationId]!.removeAt(0);
-      }
-
-      await _showMessagingNotification(
-        conversationId: conversationId,
-        conversationTitle: data['group_name'], // Null if 1:1
-        messages: _activeConversations[conversationId]!,
-      );
-    } catch (e) {
-      debugPrint(
-          '⚠️ MessagingStyle failed, falling back to simple notification: $e');
-      showLocalNotification(
-        data['title'] ?? notification?.title ?? 'Mensaje nuevo',
-        data['body'] ?? notification?.body ?? '',
-        notificationId: conversationId.hashCode,
-        category: NotificationCategory.message,
-      );
-    }
+  /// El aviso de un chat con la app abierta. En Android es el mismo que con ella
+  /// cerrada, con todo lo que falta por leer; en las demás, el mensaje solo.
+  Future<void> showChatNotification(
+    Map<String, dynamic> data, {
+    required String title,
+    required String body,
+    required int notificationId,
+    required String route,
+  }) async {
+    if (!notificationsEnabledFor(NotificationCategory.message)) return;
+    if (AndroidChatNotices.areDrawnHere) return AndroidChatNotices.show(data);
+    await showLocalNotification(
+      title,
+      body,
+      notificationId: notificationId,
+      category: NotificationCategory.message,
+      payload: route,
+    );
   }
 
   NotificationCategory categoryForMessage(RemoteMessage message) {
@@ -2282,69 +2246,6 @@ class NotificationService {
         data['route'] == '/mail';
     if (isMailNotification) return NotificationCategory.email;
     return NotificationCategory.message;
-  }
-
-  Future<void> _showMessagingNotification({
-    required String conversationId,
-    String? conversationTitle,
-    required List<Message> messages,
-  }) async {
-    if (!notificationsEnabledFor(NotificationCategory.message)) return;
-
-    // Generate a consistent ID based on conversationId hash
-    // This allows updating the *same* notification slot instead of creating new ones
-    final int notificationId = conversationId.hashCode;
-
-    final MessagingStyleInformation styleInfo = MessagingStyleInformation(
-      messages.last.person ??
-          const Person(
-              name:
-                  'User'), // Main persona (usually user, but here sender works)
-      groupConversation: conversationTitle != null,
-      conversationTitle: conversationTitle,
-      messages: messages,
-    );
-
-    final AndroidNotificationDetails androidDetails =
-        AndroidNotificationDetails(
-      'chat_messages', // Dedicated chat channel
-      'Mensajes de chat',
-      channelDescription: 'Notificaciones de mensajes de chat',
-      importance: Importance.max,
-      priority: Priority.high,
-      styleInformation: styleInfo,
-      groupKey: 'com.vinabike.chat', // Group key for stacking
-      tag:
-          conversationId, // Same tag = replaces previous notification for this conversation
-      setAsGroupSummary: false, // Individual conversation
-      onlyAlertOnce: true, // Don't re-alert for updates to same notification
-      playSound: false,
-      color: const Color(0xFF000000),
-    );
-
-    final NotificationDetails details = NotificationDetails(
-      android: androidDetails,
-      macOS: const DarwinNotificationDetails(presentSound: false),
-      linux: const LinuxNotificationDetails(),
-      windows: const WindowsNotificationDetails(),
-    );
-
-    try {
-      await _localNotifications.show(
-        notificationId,
-        conversationTitle ??
-            messages.last.person?.name ??
-            'Chat', // Title: Group Name or Sender Name
-        messages.last.text, // Body: Last message text
-        details,
-        payload: conversationId == 'general'
-            ? '/chat'
-            : '/chat?conversation=$conversationId',
-      );
-      debugPrint('✅ Messaging notification updated for $conversationId');
-    } catch (e) {
-      debugPrint('❌ Error showing messaging notification: $e');
-    }
   }
 
   // Legacy method kept for simple alerts or errors
@@ -2383,6 +2284,20 @@ class NotificationService {
     }
   }
 
+  /// Qué versión de Android es ésta: así se sabe que aquí un aviso puede traer
+  /// botones. Antes se guarda con qué servidor contestan; si eso falla no se dice
+  /// la versión, y llega el aviso de siempre.
+  static Future<int?> _buildWithButtons() async {
+    if (fcmDeviceType() != 'android') return null;
+    try {
+      await DeviceIdentity.rememberServer();
+      return int.tryParse((await PackageInfo.fromPlatform()).buildNumber);
+    } catch (e) {
+      debugPrint('❌ Error: $e');
+      return null;
+    }
+  }
+
   Future<void> _saveTokenToDatabase(String token) async {
     final userId = _supabase.auth.currentUser?.id;
     if (userId == null) return;
@@ -2390,6 +2305,7 @@ class NotificationService {
     try {
       await _supabase.from('user_fcm_tokens').upsert({
         'user_id': userId,
+        'app_build': await _buildWithButtons(),
         'fcm_token': token,
         // La señal de leído sólo va a apps que la entienden: un navegador
         // no puede recibir un aviso silencioso sin mostrar algo, y la app

@@ -2020,11 +2020,14 @@ class ChatProvider extends ChangeNotifier {
     _dropReadAlertsAfterLoad = false;
     final readThrough = <String, int>{
       for (final conversation in _conversations)
-        if (conversation.type == 'support' &&
-            conversation.status != 'pending' &&
-            conversation.unreadCount == 0 &&
-            conversation.staffLastReadMessageSequence != null)
-          conversation.id: conversation.staffLastReadMessageSequence!,
+        if (conversation.unreadCount == 0 && conversation.status != 'pending')
+          // Con clientes y proveedores lo leído es de todos y tiene su marca; en
+          // un chat del equipo, sin nada por leer se leyó hasta el último.
+          if (conversation.isSupport
+                  ? conversation.staffLastReadMessageSequence
+                  : conversation.lastMessageSequence
+              case final sequence?)
+            conversation.id: sequence,
     };
     unawaited(
       NotificationService().dropAlertsForReadConversations(readThrough),

@@ -173,6 +173,11 @@ pondera las cosas». El orden por tipo casi no le ganaba al azar.
   minutos, porque Claude leyó el chat y propuso otra cosa del mismo trabajo. Ahora pesa por lo
   que es, y la lectura vale sólo si pesa más. La fila que es la lectura misma («ya está lista» en
   el chat y falta en la tabla) sigue pesando por ella.
+- **Y que lo lea no lo contesta** (`20261231460000`). Esa lectura busca acuerdos que falte anotar;
+  si no propone nada, no dice que nadie espere. El 2026-12-30 un «hola, cuéntame» se fue de la lista
+  como hecho a los 22 minutos y la persona esperó 87. Una pregunta sale sólo cuando alguien contesta,
+  cierra el chat, la marca o entrega la bici, aunque después llegue una foto. Un «ok», un «voy para
+  allá» o una foto suelta sí se cierran con la lectura. «Cuéntame» y «dime» cuentan como pregunta.
 - **Un «ok dale» a un precio que escribió el taller** no sale hasta que Claude lo lee, unos trece
   minutos después. Pasó cuatro veces en 60 días y en tres el taller contestó al minuto: no se
   agregó otra regla (2026-12-29).

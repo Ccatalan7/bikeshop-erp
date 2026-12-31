@@ -114,7 +114,7 @@ create function pg_temp.libros() returns text language sql stable as $$
 
 -- 1. Quién puede qué ---------------------------------------------------------------------------------------------------------------
 select is((select string_agg(p.proname || ' ' || who, ', ' order by p.proname, who) from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) who
-  where p.pronamespace = 'public'::regnamespace and p.proname in ('mail_sender_proven_internal', 'mail_notices_without_proof_v1', 'mail_sender_proof_v1', 'bank_notice_mode_internal', 'bank_notice_queue_internal',
+  where p.pronamespace = 'public'::regnamespace and p.proname in ('mail_sender_proven_internal', 'mail_notices_without_proof_v1', 'mail_sender_proof_v1', 'bank_notice_mode_internal',
     'bank_notice_account_internal', 'bank_notice_look_internal', 'bank_notice_already_noted_internal', 'bank_notice_note_internal', 'bank_notice_work_internal', 'bank_notice_missing_internal', 'sales_payment_note_internal')
     and has_function_privilege(who, p.oid, 'execute')),
   'mail_notices_without_proof_v1 service_role, mail_sender_proof_v1 service_role', 'desde afuera, sólo lo que usa la sincronización del correo');
@@ -159,7 +159,7 @@ savepoint limpio;
 create temp table antes as select pg_temp.todo() as todo;
 select pg_temp.aviso('a', 'ELENA PRUEBA ROJAS');
 select is((select concat_ws(' ', kind, sender_party_type, facts->>'amount', facts->>'payer') from public.mail_messages where provider_message_id = 'a'), 'transfer bank 20000 ELENA PRUEBA ROJAS', 'el correo se lee como siempre');
-select is(pg_temp.quedo('a'), 'waiting', 'queda en la fila al llegar');
+select is(pg_temp.quedo('a'), null, 'entra a la fila cuando termina la corrida que lo trajo');
 select pg_temp.corre();
 select is(pg_temp.quedo('a'), 'shadow', 'al terminar la corrida: se habría anotado');
 select is((select invoice_id from public.bank_notice_payments), pg_temp.venta(100), 'en esa venta');
@@ -176,14 +176,15 @@ savepoint encendido;
 select pg_temp.aviso('b', 'ELENA PRUEBA ROJAS');
 select pg_temp.corre();
 select is(pg_temp.quedo('b') || ' · ' || pg_temp.saldo(100) || ' · ' || pg_temp.pagos(100), 'noted · paid 20000 20000 0 · 1 20000', 'el pago queda anotado y la venta pagada');
-select is((select concat_ws(' ', payment.payment_method_id = pg_temp.medio('transfer'), payment.tax_treatment, payment.iva_amount::integer, payment.date = mail.received_at, payment.notes, payment.idempotency_key = 'bank-notice:' || mail.id)
-  from public.sales_payments payment, public.mail_messages mail where payment.invoice_id = pg_temp.venta(100) and mail.provider_message_id = 'b'), 't no_tax 0 t Aviso del banco t', 'por transferencia, sin IVA, con la hora del aviso y el correo como llave');
+select is((select concat_ws(' ', payment.payment_method_id = pg_temp.medio('transfer'), payment.tax_treatment, payment.iva_amount::integer, payment.date = mail.received_at, payment.notes, payment.idempotency_key = 'bank-notice:' || notice.id)
+  from public.sales_payments payment, public.mail_messages mail join public.bank_notice_payments notice on notice.message_id = mail.id
+ where payment.invoice_id = pg_temp.venta(100) and mail.provider_message_id = 'b'), 't no_tax 0 t Aviso del banco t', 'por transferencia, con el IVA de ese medio, la hora del aviso y el aviso como llave');
 select is((select string_agg(concat_ws(' ', line.account_code, (line.debit_amount - line.credit_amount)::integer), ', ' order by line.account_code) from public.journal_entries entry join public.journal_lines line on line.entry_id = entry.id
   where entry.tenant_id = pg_temp.k(1) and entry.source_module = 'sales_payments' and entry.source_reference = (select id::text from public.sales_payments where invoice_id = pg_temp.venta(100))),
   (select account.code || ' 20000, 1130 -20000' from public.payment_methods method join public.accounts account on account.id = method.account_id where method.id = pg_temp.medio('transfer')), 'entra al banco y baja lo que debía');
 select is(pg_temp.libros(), 'cuadra', 'los libros cuadran');
-select is((select concat_ws(' ', change_actor->>'kind', change_actor->>'source', change_actor->>'ref' = (select id::text from public.mail_messages where provider_message_id = 'b'), actor_id is null)
-  from public.inventory_accounting_operations where tenant_id = pg_temp.k(1) and document_type = 'sales_payment' and action = 'insert'), 'system bank t t', 'lo firma el banco, con su correo, y ninguna persona');
+select is((select concat_ws(' ', change_actor->>'kind', change_actor->>'source', change_actor->>'ref' = (select id::text from public.bank_notice_payments), actor_id is null)
+  from public.inventory_accounting_operations where tenant_id = pg_temp.k(1) and document_type = 'sales_payment' and action = 'insert'), 'system bank t t', 'lo firma el banco, con su aviso, y ninguna persona');
 select is((select concat_ws(' ', type, data->>'recorded_by_name') from public.erp_notifications where tenant_id = pg_temp.k(1) and entity_type = 'sales_payment'), 'sales_payment_received Aviso del banco', 'el aviso de pago dice de dónde salió');
 select is((select is_paid from public.mechanic_jobs where id = pg_temp.k(100)), true, 'y el trabajo queda pagado');
 select is(coalesce(current_setting('vinabike.change_actor', true), ''), '', 'la firma no se le pega a lo que siga');
@@ -205,7 +206,7 @@ select pg_temp.corre();
 select is(pg_temp.quedo('b') || ' · ' || pg_temp.pagos(100), 'noted · 0 0', 'y no se vuelve a anotar solo');
 update public.bank_notice_payments set state = 'waiting';
 select pg_temp.corre();
-select is(pg_temp.quedo('b') || ' · ' || pg_temp.pagos(100), 'waiting refused 23514 · 0 0', 'ni aunque el aviso volviera a la fila: ese correo ya se usó');
+select is(pg_temp.quedo('b') || ' · ' || pg_temp.pagos(100), 'waiting refused 23514 · 0 0', 'ni aunque el aviso volviera a la fila: ya se usó');
 select is(pg_temp.cobra(100, 'mano-3'), 'bien', 'una persona sí lo puede cobrar');
 rollback to savepoint encendido;
 
@@ -239,7 +240,7 @@ select is(pg_temp.llega('d4', p_text => 'Su banco: Banco Inventado / Otro Nombre
 rollback to savepoint encendido;
 select is(pg_temp.llega('d5', p_text => 'La transferencia quedó pendiente. Cuenta destino: 00-000-1234'), 'left not_done · 0 0', 'todavía no es una transferencia hecha');
 rollback to savepoint encendido;
-select is(pg_temp.llega('d6', 'ELENA'), 'left incomplete · 0 0', 'con un solo nombre no se sabe quién es');
+select is(pg_temp.llega('d6', 'ELENA'), 'left no_payer · 0 0', 'con un solo nombre no se sabe quién es');
 rollback to savepoint encendido;
 select is(pg_temp.llega('d7', 'ELENA OTRA PERSONA'), 'waiting no_sale · 0 0', 'una sola palabra en común no basta');
 rollback to savepoint encendido;
@@ -279,8 +280,10 @@ rollback to savepoint encendido;
 delete from public.website_settings where tenant_id = pg_temp.k(1) and key = 'payment_transfer_account_number';
 select is(pg_temp.llega('d15'), 'left account_unknown · 0 0', 'sin la cuenta del taller escrita no se compara');
 rollback to savepoint encendido;
+select is(pg_temp.llega('d16', p_proof => null), 'waiting proof_unread · 0 0', 'uno que esperaba');
 update public.mail_mailboxes set is_active = false where id = pg_temp.k(30);
-select is(pg_temp.llega('d16'), 'left not_a_notice · 0 0', 'una casilla apagada no cuenta');
+select is(pg_temp.llega('d18'), 'nada · 0 0', 'el de una casilla apagada no entra');
+select is(pg_temp.quedo('d16'), 'left not_a_notice', 'y el que esperaba ya no cuenta');
 rollback to savepoint encendido;
 set local session_replication_role = replica;
 insert into public.online_orders (id, tenant_id, order_number, customer_email, customer_name, status, payment_status, payment_method, total, created_at)
@@ -306,10 +309,12 @@ select is(pg_temp.quedo('e2') || ' · ' || pg_temp.saldo(300) || ' · ' || pg_te
 select is((select look_at > clock_timestamp() + interval '14 minutes' from public.bank_notice_payments), true, 'después de la primera hora se mira cada quince minutos');
 rollback to savepoint encendido;
 select pg_temp.aviso('e3', 'NORA PRUEBA DIAZ', p_ago => interval '4 days 23 hours');
-update public.bank_notice_payments set received_at = clock_timestamp() - interval '5 days 1 minute';
+select pg_temp.corre();
+update public.bank_notice_payments set received_at = clock_timestamp() - interval '5 days 1 minute', look_at = clock_timestamp();
 select pg_temp.corre();
 select is(pg_temp.quedo('e3'), 'left no_sale', 'a los cinco días queda para una persona');
 select pg_temp.aviso('e4', 'NORA PRUEBA DIAZ', '30.000', interval '6 days');
+select pg_temp.corre();
 select is(pg_temp.quedo('e4'), null, 'uno viejo no entra a la fila');
 rollback to savepoint encendido;
 select pg_temp.trabajo(300, 'Nora Prueba', 'draft');
@@ -355,9 +360,7 @@ update public.payment_methods set is_active = false where id = pg_temp.medio('tr
 select is(pg_temp.llega('f3'), 'waiting refused 23514 · 0 0', 'sin medio de transferencia no se anota nada, y queda dicho');
 rollback to savepoint encendido;
 insert into public.mail_sync_runs (id, reason, token_hash) values (pg_temp.k(60), 'prueba', repeat('0', 64));
-create function public.bank_notice_look_internal(p_tenant_id uuid, p_message_id uuid) returns jsonb language plpgsql as $$ begin raise exception 'se cayó'; end $$;
 select pg_temp.aviso('f4', 'ELENA PRUEBA ROJAS');
-drop function public.bank_notice_look_internal(uuid, uuid);
 alter table public.bank_notice_payments rename to se_movio;
 set local role service_role;
 select lives_ok(format('select public.finish_mail_sync_run_v1(%L, %L, null)', pg_temp.k(60), '{"mailboxes": []}'), 'si anotar falla, la traída igual termina');
@@ -367,10 +370,20 @@ rollback to savepoint encendido;
 select pg_temp.modo('off');
 select is(pg_temp.llega('f5'), 'nada · 0 0', 'apagado, ni entra a la fila');
 rollback to savepoint encendido;
-select pg_temp.aviso('f6', 'ELENA PRUEBA ROJAS');
+select pg_temp.llega('f6', p_proof => null);
+select public.mail_sender_proof_v1((select id from public.mail_messages where provider_message_id = 'f6'), pg_temp.del_banco());
 select pg_temp.modo('off');
 select pg_temp.corre();
 select is(pg_temp.quedo('f6') || ' · ' || pg_temp.pagos(100), 'waiting off · 0 0', 'apagarlo detiene lo que estaba en la fila');
+select pg_temp.modo('on');
+select pg_temp.corre();
+select is(pg_temp.quedo('f6') || ' · ' || pg_temp.pagos(100), 'noted · 1 20000', 'y al volver a encenderlo sigue');
+rollback to savepoint encendido;
+select pg_temp.modo('off');
+select pg_temp.llega('f7');
+select pg_temp.modo('on');
+select pg_temp.corre();
+select is(pg_temp.quedo('f7') || ' · ' || pg_temp.pagos(100), 'noted · 1 20000', 'el que llegó con el interruptor apagado también entra');
 rollback to savepoint encendido;
 
 -- 10. Otro taller ---------------------------------------------------------------------------------------------------------------------------

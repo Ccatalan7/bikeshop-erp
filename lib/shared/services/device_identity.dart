@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../config/supabase_config.dart';
+
 /// Qué aparato es éste, para el resto del taller: el número de esta instalación de la
 /// app, que no cambia con la cuenta, y cómo se llama.
 class DeviceIdentity {
@@ -57,6 +59,17 @@ class DeviceIdentity {
       debugPrint('Sin el nombre del aparato: $error');
     }
     return isPhone ? 'Android' : 'Computador';
+  }
+
+  /// Con qué servidor contesta el botón de un aviso sin abrir la app
+  /// (`ErpServer.kt`). En las demás plataformas un aviso no trae botones.
+  static Future<void> rememberServer() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await const MethodChannel('com.vinabike.erp/android_update')
+        .invokeMethod<void>('rememberServer', {
+      'url': SupabaseConfig.url,
+      'apiKey': SupabaseConfig.anonKey,
+    });
   }
 
   /// El nombre en la red sin lo que le agrega la red: «iMac-del-taller.local»,

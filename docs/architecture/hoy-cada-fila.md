@@ -321,6 +321,7 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 | IVA, contador, arriendo | «Ver» abre Disponible | De dónde sale la cifra | Cuánto, cuándo y «Ya se pagó» | hecho |
 | Venció y no aparece pagado | «Ya se pagó» abre Disponible | Quién lo pagó | De dónde salió y cuándo | hecho |
 | Preguntas del banco | Se contestan en su tarjeta | — | Igual, y siguen con «Siguiente» | pendiente |
+| Transferencia de un cliente por confirmar (2026-12-30) | No había fila: se veía sólo en Correo | De qué venta es | Quién, cuánto y con qué venta calza; tocarla abre su página, donde se confirma o se elige otra | hecho |
 | Pedir a un proveedor | «Ver pedido» abre su carro | Cuánto queda para comprar | Cantidades, lo que queda del mes y el pedido escrito | hecho |
 | Responder un chat | «Responder» abre el chat | Qué preguntó y qué hay de eso | Los mensajes, el stock y una respuesta que se cambia y se manda | hecho |
 | Presupuesto por enviar | «Enviar» lo mandaba al tiro | Qué lleva | Las líneas con su precio, lo que pidió y lo último que escribió | hecho |

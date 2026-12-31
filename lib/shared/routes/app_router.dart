@@ -84,6 +84,7 @@ import 'erp_routes_barrel.dart' deferred as sales
     show
         CustomerQuoteDetailPage,
         CustomerQuotesPage,
+        IncomingTransferPage,
         InvoiceFormPage,
         InvoiceListPage,
         InvoicePaymentPage,
@@ -2270,6 +2271,15 @@ class AppRouter {
                     ),
             );
           },
+        ),
+        GoRoute(
+          path: '/sales/transferencias/:id',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            salesPart,
+            () => sales.IncomingTransferPage(id: state.pathParameters['id']!),
+          ),
         ),
         GoRoute(
           path: '/sales/invoices/new',

@@ -251,6 +251,7 @@ enum _Sort {
   comes('por venir'),
   quote('presupuesto', 'presupuestos'),
   payment('pago', 'pagos'),
+  transferIn('transferencia', 'transferencias'),
   bank('del banco'),
   web('pedido web', 'pedidos web'),
   chat('leída en un chat', 'leídas en un chat'),
@@ -304,6 +305,7 @@ _Sort? _sortOf(AgentTodayItem item) => switch (item.kind) {
       AgentTodayKind.billDue ||
       AgentTodayKind.billUnclear =>
         _Sort.payment,
+      AgentTodayKind.transferIn => _Sort.transferIn,
       AgentTodayKind.webStock ||
       AgentTodayKind.webTransfer ||
       AgentTodayKind.webReceipt ||

@@ -8,7 +8,6 @@ import android.util.AtomicFile
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,9 +29,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object FinanceWidgetFeed {
     private const val LINK_FILE = "finance_widget_link.json"
-
-    /** Un aviso de Google da unos 10 segundos en total. */
-    private const val WAIT_MS = 4_500
 
     /**
      * Al prender la pantalla la conexión tarda un momento en volver, y mientras tanto
@@ -138,30 +134,10 @@ internal object FinanceWidgetFeed {
         }
     }
 
-    private fun post(link: Link, function: String, mark: String? = null): Pair<Int, String>? = try {
-        val connection = URL("${link.url}/rest/v1/rpc/$function").openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = WAIT_MS
-            connection.readTimeout = WAIT_MS
-            connection.doOutput = true
-            connection.setRequestProperty("apikey", link.apiKey)
-            connection.setRequestProperty("Content-Type", "application/json")
-            val question = JSONObject().put("p_key", link.key)
-            if (mark != null) question.put("p_mark", mark)
-            connection.outputStream.use { it.write(question.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val body = if (code == HttpURLConnection.HTTP_OK) {
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                ""
-            }
-            code to body
-        } finally {
-            connection.disconnect()
-        }
-    } catch (_: Exception) {
-        null
+    private fun post(link: Link, function: String, mark: String? = null): Pair<Int, String>? {
+        val question = JSONObject().put("p_key", link.key)
+        if (mark != null) question.put("p_mark", mark)
+        return ErpServer.ask(link.url, link.apiKey, function, question)
     }
 
     private fun link(context: Context): Link? = try {

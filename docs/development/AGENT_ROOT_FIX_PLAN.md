@@ -1301,19 +1301,6 @@ llaves, columnas) con lo vivo. Lo que ya está se anota como aplicado; lo que
 falta se despliega con su prueba o se declara reemplazado por una posterior.
 Un bloque propio: cada una que falte es un arreglo de comportamiento.
 
-**R-53 · La huella de las páginas se planifica en cada llamada
-(2026-12-09).** `get_public_storefront_change_stamp_v1`, la pregunta que la
-tienda hace antes de entregar una página guardada, es SQL con `SET`: Postgres
-17 la planifica de nuevo en cada llamada. Son unas 4.700 al día, a 3,37 ms de
-promedio en `pg_stat_statements` (el 0,84 % del tiempo de la base). Medido el
-2026-12-09 con `explain (analyze, timing off)`: la función, 1,8–2,0 ms; su
-consulta con el plan guardado y genérico, 1,15 ms. Raíz: la misma de R-40 y
-R-46, una función SQL con `SET` en un camino caliente. Arreglo: como la
-huella del armazón (`20261209235117`), plpgsql con
-`set plan_cache_mode = force_generic_plan`, y en su comprobación la forma, para
-que falle antes de aplicar. Liviano; fuera de horario porque sirve a la
-tienda.
-
 **R-44 · «Las bicis del trabajo» depende de una cabecera que a veces es
 la única fuente.** Medido el 2026-12-09: 53 trabajos tienen la bici sólo en
 `mechanic_jobs.bike_id`, sin fila en `mechanic_job_bikes`:
@@ -3402,14 +3389,19 @@ todos los demás se agregó algo por el camino.
   que el cierre de la noche lo resolviera. → Anular saca todo lo que entró y lo vendido queda debiendo, a la vista; una recepción anulada no mueve el costo; y la
   compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
   `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
-- 2026-12-30 · **R-333, abierta: «Hoy» es la segunda lectura que más ocupa la base** (la primera es la ficha de la tienda): 2.200 veces en
-  diez días, 1,07 s en promedio y 0,6 a 0,8 cuando está sola. Desde la 1.27.0 la abre todo el equipo. Casi todo es cálculo, repartido:
-  trabajos 155 a 190 ms (lo pedido 41, los planes 38, los chats 32), stock 180 (la posición de 203 necesidades 72, cuánto pedir 35, a
-  quién le toca 55), precios 41, cuentas 31 a 50, banco 29, conteo 29. Probado y descartado: guardar el plan de sus 149 funciones baja
-  sólo 22 % y gasta memoria en cada conexión, que es lo que falta. Lo que sigue: que el stock no rehaga la posición si nada se movió.
 
 ### Cerrado
 
+- 2026-12-30 · **R-53: la huella de las páginas de la tienda se planificaba en cada llamada.** Era SQL con `SET`, y Postgres
+  17 la planifica de nuevo cada vez: 55.156 llamadas a 3,75 ms. → plpgsql con el plan genérico, como R-40 (20261231490000,
+  en la base): de 1,5 a 0,87 ms, con la misma fórmula. La migración compara la huella de cada taller antes y después, así
+  que ninguna página guardada se rehízo.
+- 2026-12-30 · **R-355: «Hoy» daba por contestado un mensaje que Claude sólo había leído** (`20261231460000`). La lectura de un chat busca acuerdos
+  que falte anotar; si no proponía nada, la fila salía como hecha aunque nadie hubiera respondido. Ese día una persona esperó 87 minutos, 65 fuera de
+  la lista. En un mes, con el taller abierto y sin propuesta, la regla nueva habría dejado a la vista seis preguntas, todas de verdad. → Una
+  pregunta espera hasta que alguien contesta, cierra el chat o entrega la bici; lo que no pregunta se sigue cerrando con la lectura. Prueba:
+  `supabase/tests/reading_a_chat_does_not_answer_it.sql`. Trampa del camino: una prueba «sin el arreglo» no prueba nada si la herramienta ya
+  aplica todo lo que hay en `supabase/migrations`; hay que apartar el archivo.
 - 2026-12-30 · **R-352: el ERP no sabía qué tarea gastaba en Claude, y decía que quedaba más de lo que quedaba** (`20261231340000` y
   `20261231341000`). Diez funciones y el traductor de la app anotaban su costo sin decir de quién era, el buscador no lo anotaba, y lo que cuesta
   leer los chats de los proveedores no lo sumaba nadie. → Una sola forma de anotar (`_shared/claude_usage.ts`), que exige la tarea, y una sola suma
@@ -3417,6 +3409,39 @@ todos los demás se agregó algo por el camino.
   gasta el taller de lo nuestro (exámenes, chats viejos contestados otra vez, la app de prueba). Tres pruebas fallan si una función llega a Claude sin
   decir dónde anota, si la app y el traductor no nombran las mismas tareas o si una tabla con costo queda fuera. **Lección:** un medidor que suma
   tablas a mano se queda corto con cada tabla nueva; la prueba tiene que buscar las tablas, no confiar en la lista.
+- 2026-12-30 · **R-353: el aviso de una transferencia llegaba a Correo y nadie lo veía a tiempo.** El dueño corrigió el R-348, que la iba a anotar
+  sola: «que llegue la notificación y que tenga un botón rápido para confirmarla o revisarla; si se confirma, ahí el asistente registra el pago». →
+  El teléfono suena con quién, cuánto y de qué venta es; «Confirmar» la anota sin abrir la app y «Revisar» deja elegir la venta (`/sales/transferencias/:id`).
+  En el computador sale en «Hoy». Nada se anota solo (`20261231420000`). **Dos trampas:** un aviso con botones sólo lo puede poner la app, así que el
+  servidor le manda datos y nada más, y una app que no los conoce no mostraría nada: se distinguen por la versión que dicen al registrar el teléfono.
+  Y leer la notificación de la app del banco no puede ir dentro del ERP: Google bloquea la instalación de una app bajada del navegador que pide ese
+  permiso ([guía](https://developers.google.com/android/play-protect/warning-dev-guidance)); si hace falta, va en una app aparte.
+  Con los 51 avisos reales, 12 habrían traído «Confirmar», 11 para la venta que después anotó la gente y ninguno para otra; 37 sólo «Revisar», 30 porque la
+  venta todavía no existía. **Lo que salió al apurarlo:** con el mesón cobrando en el mismo segundo, el teléfono decía «hay que revisarla» de una venta recién
+  pagada, porque miró antes de que el otro terminara; ahora mira otra vez y dice «Ya estaba anotado» (40 carreras, siempre un pago). Y la conciliación habría
+  preguntado de nuevo por lo que alguien ya confirmó: de noche no lo dice ni la hora ni, si pagó un familiar, el nombre. Cada aviso lleva ahora su pago
+  (`20261231450000`): de 41 confirmadas, ninguna se vuelve a preguntar; sin decirlo, dos.
+- 2026-12-30 · **R-333, descartada: «Hoy» es la segunda lectura que más ocupa la base.** Se rehízo para calcular cada cosa una sola vez por lectura, sin
+  guardar ninguna respuesta, y se ensayó en producción: contesta lo mismo, fila por fila, y baja de 853 a 605 ms para el dueño (29 %) y de 747 a 547 para
+  un mecánico (27 %). Exprimiendo todo lo que quedaba, 32 y 30 %. La vara puesta antes de escribirla era un tercio: veinte funciones más difíciles de
+  cambiar por un cuarto de segundo no se pagan. No se aplicó. Lo aprendido está en el contrato de la base, «Una lectura que hace veinte cosas». Si vuelve
+  a molestar, lo que toca es leer menos veces, no más rápido.
+- 2026-12-30 · **R-348: el ERP leía el aviso del banco de quien paga y no sabía qué hacer con él** (`20261231390000`). → Sabe de qué venta es cuando hay una
+  sola respuesta: el correo viene del banco, no nombra otra cuenta y quien paga tiene una sola venta abierta por ese monto. Se escribió para anotarla solo; el
+  dueño prefirió que pregunte (R-353), y lo de anotar solo quedó en el interruptor (`on`), sin usar. Si alguien cobra a la vez, queda un solo pago y al otro se
+  le dice que ya está.
+  - **Nadie comprobaba quién mandaba el correo:** «es del banco» salía de la dirección que el correo dice traer. `mail-sync` guarda el veredicto del servidor
+    que lo recibió (`mail_messages.sender_proof`), y sin un «sí» no se propone nada. Los 52 avisos de julio a diciembre lo traen.
+  - **Un aviso no es la plata:** si la cartola cubre ese día y no trae el abono, el pago sale en «Hoy» para quien lleva la contabilidad.
+- 2026-12-30 · **R-349: el banco ofreció «Es esa» con una venta que había pagado otra persona** (`20261231400000`). El motor recibía el monto, el cliente y la
+  fecha del pago, y aceptaba cualquier venta del mismo monto a 45 días. El aviso dice las dos cosas que imprime la cartola, quién y qué día, y nadie lo miraba.
+  → Una venta con su aviso sólo calza con ese abono. De 349 ventas ya calzadas, 38 tenían su aviso y ninguna se habría descartado; 15 ajenas del mismo monto,
+  sí. En catorce meses cierra 3 movimientos más (464), los tres como los decidió una persona.
+  - **El aviso más cercano no basta:** alguien pagó lo mismo dos veces en dos semanas y los dos pagos se anotaron juntos, dos minutos después del segundo
+    aviso. Un aviso que puede ser de dos ventas no prueba nada.
+  - **El calendario de los bancos era una lista a mano** y no traía el 31 de diciembre, que cierran sólo ellos (ley 21.791), ni los feriados que la ley mueve.
+    Ahora los calcula (`BankBusinessCalendar`). Lo usaba también el plazo legal para reclamar un servicio, que sí cuenta el 31: en 2027 habría vencido un día
+    antes.
 - 2026-12-30 · **R-351: las cinco pantallas para entrar al ERP eran cinco diseños de la primera época, y tres decían algo que no era.** Sin internet,
   recuperar la contraseña contestaba que el enlace ya iba en camino: la falla de red llega como una más de las del servidor, y todas se callaban para
   no revelar quién tiene cuenta. Entrar sin internet decía «no se pudo comprobar la cuenta». Y una invitación abierta en el computador del taller, al
@@ -3443,9 +3468,8 @@ todos los demás se agregó algo por el camino.
   contestando que la última llegaba al 16. El banco de quien paga avisa por correo cerca de la mitad de las veces; el ERP
   ya leía esos avisos, los mostraba en la venta, y el asistente no los miraba. `transfers_received_v1`
   (`20261231380000`) junta cartola, avisos y lo sólo anotado, y dice de cuál sale. De paso, la regla del banco: lo que
-  entra después de las 14:00 lleva la fecha del hábil siguiente (44 de 44). **Quedan:** que el aviso anote solo el pago
-  (R-348) y que el motor de la conciliación cuente el 31 de diciembre como feriado bancario (`BankBusinessCalendar` no lo
-  trae; la ventana de un día de gracia lo tapa).
+  entra después de las 14:00 lleva la fecha del hábil siguiente (44 de 44). Lo que quedaba salió el mismo día: el
+  aviso pregunta y se confirma con un toque (R-353), y el motor cuenta el 31 de diciembre como feriado bancario (R-349).
 - 2026-12-30 · **R-346: el widget del teléfono mostraba la hora de hace diez minutos.** El dueño, dos veces: «sigue
   sin actualizarse a veces». Las 98 lecturas de un día salieron bien, y con la pantalla prendida una venta llegaba en 3
   a 9 segundos. Lo que fallaba era lo demás: miraba solo cada 10 minutos, así que al prender el teléfono a los 8 se

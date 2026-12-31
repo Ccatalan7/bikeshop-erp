@@ -313,3 +313,20 @@ Deno.test("a read overtaken by a customer message keeps its alert", () => {
   );
   assertEquals(readSignalIsStale([], staff), false, "nothing after the read");
 });
+
+// El mensaje suena apenas se guarda, antes de bajar su archivo: un audio de
+// WhatsApp, Instagram o Messenger salía «📄 Audio recibido» (2026-12-30). Los
+// mismos casos los mira la app (`messaging_sync_and_identity_test.dart`).
+Deno.test("each attachment says what it is before its file is downloaded", async () => {
+  const cases = JSON.parse(
+    await Deno.readTextFile(
+      new URL(
+        "../../../test/fixtures/said_in_a_notice.json",
+        import.meta.url,
+      ),
+    ),
+  ) as (Partial<PushMessageRecord> & { case: string; says: string })[];
+  for (const { case: name, says, ...row } of cases) {
+    assertEquals(messagePushBody(message(row)), says, name);
+  }
+});

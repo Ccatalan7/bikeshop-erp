@@ -10,6 +10,7 @@
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json hidden
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json forget
 //   dart run tool/bank_engine/exam.dart <private folder>/facts.json notices
+//   dart run tool/bank_engine/exam.dart <private folder>/facts.json confirmed
 //
 // replay: every day, with only what was registered by then, what would it
 //   close, and is it what the person decided?
@@ -19,6 +20,9 @@
 //   as when the shop has not written them down yet.
 // notices: is the sale a person chose ever ruled out by a bank notice? And how
 //   many of the others with its amount are? The first has to be zero.
+// confirmed: the replay as if somebody had confirmed each notice from the
+//   phone, in the evening, with the sale they later chose. What a person
+//   already answered should not be asked again: it also says how many are.
 //
 // A criterion that passes the first one can fail the other two: the first
 // version did (2026-12-20). What matters is `different`, not `open`, and each
@@ -89,8 +93,9 @@ class _Row {
 }
 
 class _Operation {
-  _Operation(this.candidate, this.created, this.deleted);
+  _Operation(this.json, this.candidate, this.created, this.deleted);
 
+  final _Json json;
   final BankReconciliationCandidate candidate;
   final DateTime created;
   final DateTime? deleted;
@@ -144,8 +149,8 @@ class _Exam {
       final candidate =
           codec.candidate({...json, 'noted_at': json['created_at']});
       if (candidate == null) continue;
-      operations.add(_Operation(candidate, DateTime.parse(json['created_at']),
-          _at(json['deleted_at'])));
+      operations.add(_Operation(json, candidate,
+          DateTime.parse(json['created_at']), _at(json['deleted_at'])));
     }
 
     final since = facts['clearing_since'] as Map? ?? const {};
@@ -195,6 +200,51 @@ class _Exam {
         .map(codec.notice)
         .nonNulls);
     end = DateTime.parse(facts['read_at'] as String);
+  }
+
+  /// Each notice with the payment its movement was reconciled with, noted
+  /// five hours after the notice came: by then nothing else ties the two.
+  List<_Row> confirm({bool telling = true}) {
+    final confirmed = <_Row>[];
+    final used = <String>{};
+    for (final row in rows) {
+      final target = row.targets.length == 1 ? row.targets.single : '';
+      final sale = operations.indexWhere((o) => _key(o.candidate) == target);
+      if (row.action != 'associate_existing' ||
+          sale < 0 ||
+          !target.startsWith('sales_payment:')) {
+        continue;
+      }
+      final index = notices.indexWhere((notice) =>
+          !used.contains(notice.id) &&
+          BankTransferNotices.announces(notice, row.movement));
+      if (index < 0) continue;
+      final notice = notices[index];
+      used.add(notice.id);
+      confirmed.add(row);
+      if (telling) {
+        notices[index] = BankTransferNotice(
+          id: notice.id,
+          amountClp: notice.amountClp,
+          receivedAt: notice.receivedAt,
+          bankDay: notice.bankDay,
+          payer: notice.payer,
+          paymentId: operations[sale].candidate.targetId,
+        );
+      }
+      final noted = notice.receivedAt.add(const Duration(hours: 5));
+      final json = {
+        ...operations[sale].json,
+        'occurred_on': notice.receivedAt.toIso8601String().substring(0, 10),
+        'noted_at': noted.toIso8601String(),
+      };
+      operations[sale] = _Operation(
+          json,
+          const BankReconciliationCatalogCodec().candidate(json)!,
+          noted,
+          operations[sale].deleted);
+    }
+    return confirmed;
   }
 
   static const _engine = BankAutopilot();
@@ -276,7 +326,7 @@ class _Exam {
 
   /// Every day and on every arrival, knowing only what was there. [lost]
   /// is the share of the operations nobody has written down.
-  (List<_Closing>, Map<String, int>) replay(
+  (List<_Closing>, Map<String, String>) replay(
       {int lost = 0, int seed = 0, int days = 1}) {
     bool kept(_Operation operation) {
       if (lost == 0) return true;
@@ -401,11 +451,7 @@ class _Exam {
         }
       }
     }
-    final open = <String, int>{};
-    for (final doubt in doubts.values) {
-      open.update(doubt, (n) => n + 1, ifAbsent: () => 1);
-    }
-    return (closed.values.toList(), open);
+    return (closed.values.toList(), doubts);
   }
 
   /// The right operation is missing. Whatever closes the row is wrong.
@@ -551,6 +597,14 @@ String _line(_Closing closing) =>
     ' · ${closing.at.toIso8601String().substring(0, 16)}'
     ' · ${closing.decision.close!.name} · ${closing.decision.evidence}';
 
+Map<String, int> _counts(Iterable<String> values) {
+  final counts = <String, int>{};
+  for (final value in values) {
+    counts.update(value, (n) => n + 1, ifAbsent: () => 1);
+  }
+  return counts;
+}
+
 void _report(String title, List<_Closing> closings, int total) {
   stdout.writeln('$title: closes ${closings.length} of $total');
   final counts = <String, int>{};
@@ -574,9 +628,10 @@ void _report(String title, List<_Closing> closings, int total) {
 
 void main(List<String> arguments) {
   if (arguments.length < 2 ||
-      !const {'replay', 'hidden', 'forget', 'notices'}.contains(arguments[1])) {
-    stderr
-        .writeln('exam.dart <facts.json> replay [days]|hidden|forget|notices');
+      !const {'replay', 'hidden', 'forget', 'notices', 'confirmed'}
+          .contains(arguments[1])) {
+    stderr.writeln('exam.dart <facts.json> replay [days]|hidden|forget|notices|'
+        'confirmed');
     exitCode = 64;
     return;
   }
@@ -588,7 +643,19 @@ void main(List<String> arguments) {
       final days = int.parse(arguments.elementAtOrNull(2) ?? '1');
       final (closings, open) = exam.replay(days: days);
       _report('replay', closings, exam.rows.length);
-      stdout.writeln('  open: $open');
+      stdout.writeln('  open: ${_counts(open.values)}');
+    case 'confirmed':
+      final confirmed =
+          exam.confirm(telling: arguments.elementAtOrNull(2) != 'untold');
+      final (closings, open) = exam.replay();
+      _report('confirmed', closings, exam.rows.length);
+      final closed = {for (final closing in closings) closing.row.id};
+      stdout.writeln('  of the ${confirmed.length} confirmed, '
+          '${confirmed.where((row) => closed.contains(row.id)).length} closed; '
+          'asked: ${_counts([
+            for (final row in confirmed)
+              if (!closed.contains(row.id)) open[row.id] ?? 'answered before'
+          ])}');
     case 'hidden':
       final (cases, wrong) = exam.hidden();
       stdout.writeln('hidden: $cases cases, ${wrong.length} different');

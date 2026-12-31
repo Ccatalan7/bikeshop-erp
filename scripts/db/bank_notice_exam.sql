@@ -1,11 +1,13 @@
--- El examen de «el aviso del banco anota el pago» (R-348): la regla contra todos los avisos reales, sabiendo en cada momento sólo lo que
--- se sabía, y comparada con lo que después anotó la gente. Lo que importa es `otra_venta`: tiene que ser cero.
+-- El examen de «una transferencia le pregunta al teléfono» (R-353) y «el aviso del banco anota el pago» (R-348): la regla contra todos los
+-- avisos reales, sabiendo en cada momento sólo lo que se sabía, y comparada con lo que después anotó la gente. Lo que importa son
+-- `otra_venta` y `pregunta_otra`: tienen que ser cero.
 --
 --   scripts/db/query.sh production --file scripts/db/bank_notice_exam.sql
 --
 -- Sólo lee, y no muestra nombres, montos ni números de venta. Mira cada aviso al llegar y a los tres minutos de cada venta que nació en
 -- los cinco días siguientes, que es cuando puede calzar. Una venta se mira con el estado que tenía: si era un borrador, no se anota.
 -- `sin_comprobar`: calzaba y el correo no trae el «sí» de quién lo mandó. Se corre antes de encenderlo y después de cambiar la regla.
+-- `pregunta_…` es lo que se le propone a una persona con «Confirmar», también con un borrador; `revisa`, lo que suena sólo con «Revisar».
 with notices as materialized (
   select m.tenant_id, m.id, m.received_at, public.clp_round((m.facts->>'amount')::numeric) as amount, m.facts->>'payer' as payer,
          split_part(m.from_address, '@', 2) as bank, m.sender_proof is not null as read,
@@ -21,7 +23,7 @@ with notices as materialized (
     left join public.customers customer on customer.id = sale.customer_id and customer.tenant_id = sale.tenant_id
    where public.mail_names_match_internal(n.payer, coalesce(customer.name, sale.customer_name))
 ), looks as materialized (
-  select n.id, moment.at, public.bank_notice_look_internal(n.tenant_id, n.id, moment.at) as look
+  select n.id, moment.at, public.bank_notice_look_internal(n.tenant_id, public.bank_notice_of_mail_internal(n.tenant_id, n.id, moment.at), moment.at) as look
     from notices n cross join lateral (select n.received_at as at union select born.at from born where born.id = n.id) moment
 ), judged as materialized (
   -- El estado que tenía la venta en ese momento: el último que quedó escrito antes.
@@ -38,6 +40,11 @@ with notices as materialized (
          case when judged.was_draft then 'waiting' else judged.state end as state, case when judged.was_draft then 'draft' else judged.reason end as reason
     from judged
    order by judged.id, (judged.was_draft or judged.state = 'waiting' and judged.reason <> 'proof_unread'), judged.at
+), asked as materialized (
+  -- La primera vez que se propone una venta; si nunca, si al menos suena.
+  select looks.id, (array_agg((looks.look->'ask'->>'invoice_id')::uuid order by looks.at) filter (where looks.look->'ask'->>'show' = 'confirm' and not looks.look->'ask' ? 'wait'))[1] as sale_id,
+         bool_or(looks.look->'ask'->>'show' = 'review') as reviews
+    from looks group by looks.id
 ), noted as materialized (
   select distinct on (n.id) n.id, payment.invoice_id, payment.created_at
     from notices n
@@ -48,11 +55,13 @@ with notices as materialized (
    where public.mail_names_match_internal(n.payer, coalesce(customer.name, sale.customer_name))
    order by n.id, abs(extract(epoch from payment.created_at - n.received_at))
 ), result as (
-  select n.*, d.state, d.reason, d.at, d.sale_id, noted.invoice_id as by_hand, noted.created_at as by_hand_at,
-         d.state = 'match' or d.reason in ('proof_unread', 'not_proven') as fits
-    from notices n join decided d on d.id = n.id left join noted on noted.id = n.id
+  select n.id, n.bank, n.proven, n.read, d.state, d.reason, d.at, d.sale_id, noted.invoice_id as by_hand, noted.created_at as by_hand_at,
+         d.state = 'match' or d.reason in ('proof_unread', 'not_proven') as fits, asked.sale_id as asks, coalesce(asked.reviews, false) as reviews
+    from notices n join decided d on d.id = n.id join asked on asked.id = n.id left join noted on noted.id = n.id
 )
 select coalesce(result.bank, 'TODOS') as banco, count(*) as avisos, count(*) filter (where proven) as comprobados, count(*) filter (where not read) as sin_leer,
+       count(asks) as pregunta, count(*) filter (where asks = by_hand) as pregunta_misma, count(*) filter (where asks <> by_hand) as pregunta_otra,
+       count(*) filter (where asks is null and reviews) as revisa, count(*) filter (where asks is null and not reviews) as no_suena,
        count(*) filter (where fits) as calzan, count(*) filter (where state = 'match') as anota, count(*) filter (where fits and state <> 'match') as sin_comprobar,
        count(*) filter (where fits and by_hand = sale_id) as misma_venta, count(*) filter (where fits and by_hand <> sale_id) as otra_venta,
        count(*) filter (where fits and by_hand is null) as nadie_lo_anoto,

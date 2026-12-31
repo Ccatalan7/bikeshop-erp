@@ -47,6 +47,8 @@ const Map<String, ErpAccess?> _accessByRoute = {
   '/tax-reports': ErpAccess.accounting,
   '/sales/payments': ErpAccess.accounting,
   '/sales/reports': ErpAccess.accounting,
+  // La transferencia de un cliente la confirma quien cobra.
+  '/sales/transferencias': ErpAccess.register,
   '/pos': ErpAccess.register,
   '/purchases': ErpAccess.purchases,
   // Ingresar la caja que llega es trabajo del taller.

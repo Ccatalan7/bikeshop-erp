@@ -22,7 +22,7 @@ muestra. Nadie firma por su lado.
 
 | `kind` | Es | `source` |
 |---|---|---|
-| `person` | Alguien con cuenta del taller, con su mano | `app` · `proposal` (aceptó lo que propuso Claude) · `assistant` |
+| `person` | Alguien con cuenta del taller, con su mano | `app` · `proposal` (aceptó lo que propuso Claude) · `assistant` · `bank` (confirmó la transferencia que avisó un banco, también con el botón de la notificación) |
 | `claude` | Un modelo leyó algo y lo hizo | `chat` · `supplier_chat` · `review` · `after_hours` · `sheet` · `maintenance` (por SQL) |
 | `customer` | El cliente, sin nadie entremedio | `whatsapp` · `link` · `web` · `account` |
 | `supplier` | Llegó de su lado | `mail` · `portal` |

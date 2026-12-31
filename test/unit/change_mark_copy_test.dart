@@ -51,6 +51,10 @@ void main() {
       said(personActor('Vera Ejemplo', source: 'proposal')),
       ('Vera', 'Aceptó la propuesta de Claude'),
     );
+    expect(
+      said(personActor('Vera Ejemplo', source: 'bank')),
+      ('Vera', 'Con el aviso del banco'),
+    );
     expect(said(claudeReadTheChat), ('Claude', 'Leyó el chat'));
     expect(said(customerButton), ('Cliente', 'Con el botón'));
     expect(

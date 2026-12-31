@@ -35,6 +35,8 @@ class AgentTodayChanges {
     'smart_tasks',
     'sales_payments',
     'cash_counts',
+    // La transferencia que avisó un banco, y quien la contestó (20261231440000).
+    'bank_notice_payments',
     'stock_counts',
     'chat_review_actions',
     'customer_visits',

@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "id": "a-transfer-asks-the-phone",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Una transferencia se confirma desde el teléfono",
+  "summary": "Cuando el banco de un cliente avisaba que había transferido, alguien tenía que encontrar ese correo, buscar la venta y anotar el pago a mano.",
+  "items": [
+    "En Android, el aviso trae «Confirmar» y «Revisar»: confirmar anota el pago sin abrir la app.",
+    "«Revisar» muestra quién pagó, cuánto y qué ventas calzan, o se marca que no es de una venta.",
+    "Nada se anota hasta que alguien lo confirma. En el computador sale en «Hoy»."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "99dea954a114d9123d60590d6ef35169eea421202b571497ebeb3394deaa2464"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/BankTransferReceiver.kt",
+      "sha256": "3dc09042867c2270a4b6665cb5c5e7566bd405e8c05ec57a5182f304ebf952d2"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/ErpServer.kt",
+      "sha256": "89cf98b2a6cef2794628c7ea03629dd7cf7df4b9aa489c7f5c797fdf679b4b8d"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidgetFeed.kt",
+      "sha256": "f64167c61d7978b5e073e343a83e209d6793894f98cd546e85f913f9a8d44f49"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "abe02d0cdbec2629451d70879dc342351881f59acb839fa2ade6dce7a05fa998"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "c393981a50e7b966459ff4560769ca6996c267722cf31448f96ba03c6609a50b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "9de4f584dadc49d9f9d6a9143b8d54229410b937452dff75b889d4521b62ec37"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "094970ae64c9e284ceec5257b25a00477c8eb2c23bfa6963ec333366618db9b9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_plan.dart",
+      "sha256": "bb494c2f2292bcea7046068a6569f6637b6d8c39ef62e15feea11933f9fdf75c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_sheet_copy.dart",
+      "sha256": "068669932d0285b096bb3d0437cee40097a9be7e5324366a768906230162b000"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "65cc0e65cc5872a54f2e8b0d84ba422b5d6dee008b8cf2c7eb616154c8a25a05"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "1f8cc56be85213ffcef55876425a300fc8f2a3c630ce725536649ba36a5f0047"
+    },
+    {
+      "path": "lib/modules/sales/transfers/incoming_transfer.dart",
+      "sha256": "a4257cf7542cde015ceb91964281dbaf6f9001817fb751c1ec3fd8720d5f00bc"
+    },
+    {
+      "path": "lib/modules/sales/transfers/incoming_transfer_page.dart",
+      "sha256": "9d37f6c90d10ba418a7dcb02436aaf8e073f89c59b03748c07d7523f87064076"
+    },
+    {
+      "path": "lib/shared/access/erp_access.dart",
+      "sha256": "2b38316b586702a60af28c98edea96abd090628270a4d1c68f8b99cd246d271a"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "90936c4963c312f8cd95ee08e2b7217a88559b083369d89c58de9e2774f2b49c"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "8ad7a99e455113b81baf5b2c94fa1d966775d15566850e67ffd37268e0799694"
+    },
+    {
+      "path": "lib/shared/services/device_identity.dart",
+      "sha256": "a2998211c93fcdadb3891a2d479df31624426ba01feb9ecc394928b332dbc143"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "e369fc268e695a94b2a165db6eb0983dc4eb431c62c7663b2f81c2bbabcf903f"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "115b0b1a3c178de06957f991028d6c646b2f3094841e1b5492a99e7cacb53f42"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "78a9189ef0385dcfcf364892477d58366ce2b9cfc1bbd274f518ffa3197fc057"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "5bbc866dd76ff73d740f03cc2c86c2c4761c9b18ef7720dcea91ccac0acff9ae"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "1ee40fb3718f16c19235211352faad896faac7e3a2d786cc867566a7a6d217bc"
+    },
+    {
+      "path": "scripts/db/bank_notice_exam.sql",
+      "sha256": "1a2146dd232c89b3a19ffe20e141811cf78352c07a5df2b45e8e7dfb87a3886f"
+    },
+    {
+      "path": "scripts/db/shape_suite.py",
+      "sha256": "984fcb0ccf294831bd4ad9e2ce5ac5d9156f81e6d8a94381cb3b179e6165a44e"
+    }
+  ]
+}

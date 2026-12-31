@@ -25,6 +25,7 @@ void main() {
     test('la revisión de una bici se llama como en la app', () {
       expect(getRouteTitle('/taller/pegas/revision/abc'), 'Diagnóstico rápido');
       expect(getRouteTitle('/taller/pegas/firma/abc'), 'Condiciones y firma');
+      expect(getRouteTitle('/sales/transferencias/abc'), 'Transferencia');
     });
 
     test('recognizes canonical and legacy edit spellings', () {

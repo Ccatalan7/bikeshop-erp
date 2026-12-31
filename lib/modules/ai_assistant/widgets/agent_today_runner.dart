@@ -181,6 +181,10 @@ Future<void> runAgentTodayAction(
         if (item.freight case final freight?) {
           await recordCashFreight(context, freight.order);
         }
+      case AgentTodayAction.openTransferIn:
+        if (item.transferIn case final transfer?) {
+          open('/sales/transferencias/${transfer.id}');
+        }
       case AgentTodayAction.openBill:
         if (item.bill case final bill?) {
           open(bill.route ??

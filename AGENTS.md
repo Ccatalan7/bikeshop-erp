@@ -59,7 +59,9 @@ en `docs/development/AGENT_SESSIONS.md`.
   `build/test_cache/` (15 GB ese día, crece con cada corrida). Bajo 50 GB
   libres (`df -h /System/Volumes/Data`) se aplica «Local Storage Hygiene» de
   `.github/copilot-instructions.md` sin que el dueño lo pida. Se mueve a la
-  Papelera, no se borra; el dueño la vacía.
+  Papelera, no se borra; lo nuestro sale de ahí a los dos días con
+  `scripts/dev/empty_agent_trash.sh --empty` (dueño, 2026-12-30). La limpieza
+  la inicia Claude, sin esperar que él reclame.
 - **Cada ronda que descubre algo, lo escribe antes de cerrar.** Una trampa de
   una herramienta, una preferencia del dueño, un documento que resultó falso, o
   una regla de dominio que sólo aparece con datos reales: se documenta en la

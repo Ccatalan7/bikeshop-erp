@@ -1071,6 +1071,27 @@ void main() {
           '\$11.900 · Courier Prueba · lo recibió Bruno · ayer 18:14');
       expect(line.primary!.action, AgentTodayAction.recordFreight);
     });
+
+    test('una transferencia por confirmar: quién, cuánto y de qué venta', () {
+      final raw = {
+        'kind': 'transfer_in',
+        'transfer': {
+          'id': 'aviso',
+          'amount': 45000,
+          'payer': 'Ana Prueba Norte',
+          'words': 'Calza con PG-90001',
+          'at': '2026-12-15T21:14:00Z',
+        },
+      };
+      final line = _line(raw);
+      expect(line.title, 'Transferencia de Ana Prueba Norte');
+      expect(line.label, 'Por confirmar');
+      expect(_facts(line), '\$45.000 · Calza con PG-90001 · ayer 18:14');
+      expect(line.primary!.action, AgentTodayAction.openTransferIn);
+      // Se confirma en su página: tocar la fila lleva ahí, sin una ficha antes.
+      expect(line.primary!.action.onlyOpens, isTrue);
+      expect(_line({...raw, 'transfer': null}).primary, isNull);
+    });
   });
 
   group('lo que quizás ya está hecho se pregunta', () {

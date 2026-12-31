@@ -51,6 +51,12 @@ siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le pregunta
 - 201 de Apple o de Google quiere decir «lo recibí», no «sonó». Por eso en la app se escribe «Aviso
   enviado», y la única prueba de que suena es que la persona toque uno (`web_push_devices.proved_at`).
 
+## El aviso trae todo lo que falta por leer
+
+Uno por conversación: cerrado muestra el último mensaje y, al abrirlo, los nuevos hacia atrás. En
+Android lo dibuja el teléfono; en un navegador va en palabras. Lo que la persona lee en el computador
+sale también de su teléfono. Cómo funciona: `docs/NOTIFICATION_IMPLEMENTATION.md` §1.10.
+
 ## Una nota de voz se lee
 
 El dueño dicta casi todo, y largo. Lo que dice una nota de voz queda escrito bajo la nota, en la lista
@@ -190,7 +196,7 @@ WebKit, [avisos en la pantalla de inicio](https://webkit.org/blog/13878/web-push
 | La línea bajo el nombre y la franja «no recibe avisos» | `TeamRingLine` y `TeamSilentStrip` en `ChatWindow`, sólo en un chat directo del equipo |
 | La cara | `TeamFace`: su foto o su inicial; el punto dice que está en el taller |
 | Los avisos del navegador | `WebNotices`, `WebNoticesPrompt`, `NoticesHerePage`, `web/notices-sw.js` |
-| Mandarlos | `push-notification/team_message_push.ts`; lo que esperaba llega como `TEAM_MESSAGES` |
+| Mandarlos | `push-notification/team_message_push.ts`; lo que esperaba llega como `TEAM_MESSAGES`. Lo que falta por leer lo pone `chat_message_push.ts` con `chat_notice_v1` |
 | Las preguntas, los vistos y la bandeja | `TeamChats` (`team_chat_v1`, `team_inbox_v1`, `team_question_v1`); se leen de nuevo con la señal en vivo de los chats |
 | La bandeja «Equipo» | `TeamInboxList` y `QuickTeamMessagesPanel` en la barra derecha; en el teléfono, la primera pestaña de Mensajes. Los chats del equipo salen de Mensajería |
 | Lo que va en el chat | `ChatWindow` con `_teamChat`: `TeamMessageFoot`, `TeamWaitsSwitch`, `TeamQuickReplies`, `TeamCover` |
@@ -213,7 +219,8 @@ Pruebas: `supabase/tests/who_hears_a_message.sql`,
 `test/widget/today_asks_me_test.dart`, `test/widget/today_ask_test.dart`,
 `test/widget/today_since_test.dart`,
 `test/unit/web_notices_test.dart`, `test/widget/team_ring_line_test.dart`,
-`test/widget/notices_here_page_test.dart` y `team_message_push_test.ts`.
+`test/widget/notices_here_page_test.dart`, `team_message_push_test.ts` y, para lo que falta por leer,
+`supabase/tests/a_chat_notice_says_what_is_unread.sql` y `chat_message_push_test.ts`.
 
 ## Orden al publicar
 

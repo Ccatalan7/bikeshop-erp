@@ -2,7 +2,7 @@
 
 > **Purpose**: Comprehensive documentation for AI agents and developers to understand, maintain, and extend the push notification system.
 > 
-> **Last Updated**: 2026-07-19
+> **Last Updated**: 2026-12-30
 > **Repository**: `/Users/Claudio/Dev/bikeshop-erp`
 
 ---
@@ -80,10 +80,13 @@ flowchart LR
   alert.
 - Chat presentation uses the immutable message ID. Opening a module or
   rebuilding a route never resets that memory.
-- On Android/iOS, a background message has exactly one presentation owner: the
-  native FCM/APNs alert included by `push-notification`. The Dart background
-  isolate never creates a second local notification; foreground presentation
-  continues through the stable workspace owner and its scoped gate.
+- On Android/iOS, a background message has exactly one presentation owner. On
+  iOS, and on an Android app that does not say its version, it is the native
+  FCM/APNs alert included by `push-notification`. On an Android app that says
+  it (`user_fcm_tokens.app_build`), the phone's own code draws it from data
+  only (§1.9, §1.10; 2026-12-30). The Dart background isolate never creates a
+  second local notification; foreground presentation continues through the
+  stable workspace owner and its scoped gate.
 - ERP rows use their immutable `erp_notifications.id`. Rows present at initial
   load remain visible but are never re-announced; only a first discovery in the
   active identity scope is eligible.
@@ -198,6 +201,10 @@ message push. Recipient selection follows one shared contract:
   `conversation_id` carries the canonical thread UUID for client deduplication
   and deep linking.
 
+**Corrección 2026-12-30:** en Android el aviso de un chat trae todo lo que falta por
+leer y lo dibuja el teléfono (§1.10). Lo que sigue es el aviso que reciben un iPhone con la app y
+una versión anterior: uno por conversación, sólo con el último mensaje.
+
 ```typescript
 android: {
   priority: 'high',
@@ -277,6 +284,12 @@ de un mensaje que entró tras esa lectura. Dos defensas, y las dos hacen falta:
   avisó por chat (`rememberAlertedMessageSequence`) y la señal sólo borra si
   lo alcanza (`readSignalCoversAlerts`). La secuencia es global, del mismo
   espacio que el cursor.
+
+**Un chat del equipo también (2026-12-30).** Ahí lo leído es de cada persona
+(`conversation_participants.last_read_message_sequence`): cuando avanza,
+`trg_conversation_participants_read_signal` (`20261231430000`) manda la misma señal
+con `table: 'conversation_participants'`, sólo a los teléfonos de quien leyó. Hasta ese día lo
+que alguien leía en el computador se quedaba avisado en su teléfono.
 
 FCM no reintenta esa señal; por eso la bandeja, al abrir la app y al volver al
 frente, quita los avisos de los chats que el equipo ya leyó con la misma
@@ -486,6 +499,77 @@ hora pasada, el historial entero. Su verificación mide lo que lee
 
 ---
 
+#### 1.9 Una transferencia se confirma desde el aviso (2026-12-30)
+
+El dueño: «que llegue la notificación y que tenga un botón rápido para confirmarla o
+revisarla; si se confirma, ahí el asistente registra el pago». La regla de qué venta paga cada
+transferencia está en `docs/architecture/bank-reconciliation-contract.md`; aquí va sólo el aviso.
+
+- **Los botones los pone la app de Android**, con la app abierta, detrás o cerrada
+  (`BankTransferReceiver.kt`). A ella le llegan **sólo datos** (`kind: bank_transfer`): si el
+  mensaje trajera `notification`, lo pintaría Firebase, sin botones.
+- **Sólo a la que dice su versión** (`user_fcm_tokens.app_build`, `hasButtons`). Las demás y los
+  navegadores reciben el aviso de siempre, que abre la venta. Una app anterior con un aviso de
+  sólo datos no mostraría nada.
+- **«Confirmar» contesta sin la sesión de la persona.** Renovarla desde ahí cerraría la de la app.
+  Cada persona recibe su clave: la base guarda la huella, sirve para esa transferencia y vence. La
+  app deja escrito con qué servidor habla cada vez que registra su token (`ErpServer.remember`);
+  si eso falla no dice su versión, y le llega el aviso de siempre.
+- **La respuesta se puede perder.** El teléfono espera 4,5 segundos, porque Android da unos diez
+  en total. Sin respuesta dice «falta confirmar» y deja el botón: tocarlo otra vez contesta lo
+  mismo, sin anotar dos veces.
+- Con el teléfono bloqueado, Android pide desbloquearlo antes de «Confirmar»
+  (`setAuthenticationRequired`).
+- Cuando otra persona contesta primero llega `step: done`: el aviso lo dice sin sonar y se va solo
+  a la media hora. A quien ya lo había descartado no se le muestra de nuevo.
+- **Para probarlo en un emulador** no hace falta el servidor: `adb shell am broadcast -a
+  com.google.android.c2dm.intent.RECEIVE -n com.vinabike.erp/.BankTransferReceiver --es kind
+  bank_transfer …`, después de sacarle el permiso al receptor sólo en la compilación de prueba
+  (`tools:remove="android:permission"` en `android/app/src/debug/AndroidManifest.xml`, que no se
+  comitea).
+
+#### 1.10 El aviso de un chat, como el de WhatsApp (2026-12-30)
+
+El dueño: «que siempre la notificación muestre el último mensaje, pero si uno aprieta el drop
+down que muestre toda la historia de los mensajes nuevos hacia atrás. Igual de la misma forma que
+lo hace WhatsApp». Hasta ese día cada mensaje pisaba al anterior.
+
+- **Uno por conversación, con todo lo que esa persona no ha leído.** Lo dice `chat_notice_v1`
+  (`20261231430000`) con la misma marca con que la bandeja cuenta lo no leído: con clientes y
+  proveedores lo leído es de todo el taller; en un chat del equipo, de cada uno. Cada aviso trae
+  la lista completa: el teléfono no junta nada, y uno que no llegó no deja un hueco.
+- **Lo dibuja el teléfono** (`ChatNotice.kt`), con la app abierta, detrás o cerrada: una fila por
+  chat dentro de un grupo, con su cara y cuántos son. Le llegan sólo datos (`kind: chat_message`,
+  `chat_message_push.ts`), y sólo a la app que dice su versión, como en 1.9.
+- **Van hasta siete mensajes y 3.800 bytes.** Firebase rechaza un aviso de más de 4.096 y entonces no
+  suena nada. Si no cabe, se acortan los anteriores y después se van los más antiguos; el último
+  siempre se lee y `unread` dice cuántos son.
+- **Con la app al frente decide ella**, que sabe si ese chat está a la vista, y se lo pide a Android
+  (`AndroidChatNotices`). Si en 2,5 segundos no se hizo cargo, sale igual. El receptor no retiene el
+  aviso mientras espera: van de a uno, y el de Firebase, que le avisa a la app, viene después.
+- **Uno atrasado no pisa a uno más nuevo** (`message_sequence`) y lo ya leído no vuelve. Una pregunta
+  que suena otra vez sí (`again`): dice «Espera respuesta · …» y va al final, que es lo que se ve sin
+  abrir.
+- **Leído en cualquier aparato, sale de éste** (1.5), y el grupo se va con el último. Sacar el grupo
+  antes se llevaría a los demás.
+- **La cara** (`ChatFace.kt`) es el logo del proveedor, o las iniciales con un color que es siempre el
+  mismo (el de un compañero, el que tiene en la app). WhatsApp e Instagram no entregan la foto de
+  quien escribe. El logo se baja una vez y con el receptor todavía en pie: desde Android 15,
+  terminado el receptor se
+  [corta la red](https://developer.android.com/about/versions/15/behavior-changes-all) de una app que
+  no está a la vista, y la descarga no llega nunca.
+- **Al cerrar la sesión** no quedan avisos, logos ni nombres en ese teléfono (`forget`).
+- **En un navegador** va lo mismo en palabras: arriba el último y debajo «Antes: …». Un iPhone corta
+  a las cuatro líneas.
+- **Un archivo dice qué es:** «🎤 Audio» y lo que se oye, «📷 Foto», «🎥 Video», «💟 Sticker» o «📄» con
+  su nombre. Un mensaje suena apenas se guarda, antes de bajar su archivo, y a esa hora sólo se sabe
+  `message_type`: por mirar `content_type`, 29 audios salieron «📄 Audio recibido». Lo dicen
+  `messagePushBody` y `_saidInMessage`, y `test/fixtures/said_in_a_notice.json` prueba a los dos con
+  los mismos casos.
+- **Para probarlo en un emulador:** como en 1.9, con `-n com.vinabike.erp/.ChatNoticeReceiver` y los
+  datos que arma `buildChatNoticeData`. Mientras un aviso está en el globo de arriba, Android lo saca
+  del grupo: los chats se ven sueltos y se juntan solos a los segundos.
+
 ## Problems Encountered & Solutions
 
 ### Problem 1: Duplicate Navigation on Notification Tap
@@ -557,6 +641,10 @@ handler initializes Firebase but does not call `handleIncomingMessage`; the
 authoritative conversation is refreshed when the app resumes. Foreground
 messages still use the single scoped in-app owner.
 
+**2026-12-30:** a chat and a bank transfer reach the current Android app as data
+only, and the phone draws them (`NotificationService.isShownByThePhone`,
+§1.9 and §1.10). The Dart handler still presents nothing.
+
 ---
 
 ### Problem 5: la página se quedaba en el logo esperando a Firebase
@@ -608,6 +696,9 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 | [`lib/main.dart`](file:///Users/Claudio/Dev/bikeshop-erp/lib/main.dart) | WorkspaceRouterView listens for notification taps |
 | [`web/index.html`](file:///Users/Claudio/Dev/bikeshop-erp/web/index.html) | Logo de carga y lo que se pide antes de que parta Flutter |
 | `web/notices-sw.js` | Muestra el aviso en un navegador y abre lo que tocaron |
+| `android/app/src/main/kotlin/com/vinabike/erp/ChatNotice.kt` y `ChatFace.kt` | Dibujan en Android el aviso de cada chat y su cara |
+| `lib/shared/services/android_chat_notices.dart` | Lo que la app abierta le pide a Android sobre esos avisos |
+| `supabase/functions/push-notification/chat_message_push.ts` | Qué lleva el aviso de un chat |
 
 ---
 
@@ -668,6 +759,8 @@ Ninguno: los avisos en la página quedaron resueltos el 2026-12-26 y el
 ## Testing Checklist
 
 - [ ] Android: Send message → notification appears grouped by conversation
+- [ ] Android: Several unread messages → closed shows the last one, open shows all of them
+- [ ] Android: Read the chat on another device → its notification goes away
 - [ ] Android: Tap notification → opens specific chat (not dashboard)
 - [ ] iOS: Same as Android tests
 - [ ] Web (Chrome): Permission prompt on user action works

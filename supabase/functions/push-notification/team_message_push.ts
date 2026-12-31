@@ -113,6 +113,8 @@ export interface TeamMessagesRecord {
   body?: string;
   route?: string;
   tag?: string;
+  /** Por qué vuelve a sonar: «espera respuesta» (20261231430000). */
+  note?: string | null;
 }
 
 export interface TeamMessagesPush {

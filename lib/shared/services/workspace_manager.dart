@@ -569,6 +569,7 @@ String getRouteTitle(String path) {
   if (RegExp(r'^/sales/quotes/[^/]+$').hasMatch(cleanPath)) {
     return 'Cotización';
   }
+  if (cleanPath.startsWith('/sales/transferencias/')) return 'Transferencia';
   if (cleanPath.startsWith('/sales/reports/by-product/')) {
     return 'Ventas por artículo';
   }

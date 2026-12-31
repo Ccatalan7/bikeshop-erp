@@ -204,6 +204,8 @@ const Set<String> _readsWithoutReadName = {
   // anotarlos (20261231126000).
   'bill_sheet_v1',
   'wages_sheet_v1',
+  // La transferencia que avisó el banco, antes de confirmarla (20261231420000).
+  'bank_notice_read_v1',
   // Lo que se conversó y la respuesta que escribe Claude (20261231128000): pedirla
   // otra vez devuelve la misma, y no cambia nada de la persona.
   'chat_reply_sheet_v1',

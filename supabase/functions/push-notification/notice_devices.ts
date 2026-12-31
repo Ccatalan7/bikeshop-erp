@@ -24,6 +24,8 @@ export interface NoticeDevice {
   updated_at: string;
   /** Cuándo cierra el taller, si la cuenta tiene horario. */
   rings_until: string | null;
+  /** Qué versión tiene, si lo dice: desde la que trae botones en el aviso. */
+  app_build?: number | null;
 }
 
 /**
@@ -101,7 +103,11 @@ export function expiresIn(seconds: number | null, now: Date) {
 export async function ringBrowsers(
   supabase: Database,
   devices: NoticeDevice[],
-  notice: Omit<BrowserNotice, "navigate"> & { route: string },
+  notice: Omit<BrowserNotice, "navigate"> & {
+    route: string;
+    /** Lo que se le dice a cada persona, si no es lo mismo para todas. */
+    toEach?: (userId: string) => Pick<BrowserNotice, "title" | "body">;
+  },
   options: {
     urgency: "high" | "normal";
     ttlSeconds?: number | null;
@@ -118,7 +124,7 @@ export async function ringBrowsers(
   const now = new Date();
   const rang = await Promise.all(devices.map(async (device) => {
     try {
-      const { route, ...words } = notice;
+      const { route, toEach, ...words } = notice;
       const status = await ringBrowser(
         identity,
         {
@@ -126,7 +132,11 @@ export async function ringBrowsers(
           p256dh: device.p256dh!,
           auth: device.auth!,
         },
-        { ...words, navigate: new URL(route, device.origin!).href },
+        {
+          ...words,
+          ...toEach?.(device.user_id),
+          navigate: new URL(route, device.origin!).href,
+        },
         {
           urgency: options.urgency,
           ttlSeconds: noticeSeconds(

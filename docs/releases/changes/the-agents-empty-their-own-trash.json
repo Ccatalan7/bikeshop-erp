@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "the-agents-empty-their-own-trash",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/empty_agent_trash.sh",
+      "sha256": "180cca0bc10bf4eebee846a4625ba09b82a57ba75d98e937310631dc3e974741"
+    },
+    {
+      "path": "scripts/dev/empty_agent_trash.test.mjs",
+      "sha256": "4c3dc333cbb7d112f576b459d00436c3cb607b5ffe6e910835e126935d6de625"
+    }
+  ]
+}

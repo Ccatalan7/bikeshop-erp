@@ -1027,6 +1027,13 @@ select ok(
         -- valer si su dueño pierde el acceso.
         'public.finance_widget_read_v1(text, text)'::regprocedure,
         'public.finance_widget_unlink_v1(text)'::regprocedure,
+        -- «Confirmar» en la notificación de una transferencia (20261231420000),
+        -- revisado el 2026-12-30: una clave de 64 caracteres por persona, atada
+        -- a un aviso y a la venta que vio, que vence y vale con los permisos de
+        -- su dueño. La del teléfono que oye al banco sólo deja avisos.
+        'public.bank_notice_confirm_v1(uuid,text)'::regprocedure,
+        'public.bank_notice_heard_v1(text,jsonb)'::regprocedure,
+        'public.bank_notice_phone_unlink_v1(text)'::regprocedure,
         -- El computador del taller (20261231090000), revisado el 2026-12-30: se
         -- usa antes de que alguien entre. Todas piden el secreto de ese equipo,
         -- guardado como huella, y no contestan con el interruptor apagado.

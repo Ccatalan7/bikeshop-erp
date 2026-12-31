@@ -1,4 +1,5 @@
--- Los avisos del banco también descartan (R-349): lo que recibe el motor. La regla se prueba en test/unit/bank_transfer_notices_test.dart.
+-- Los avisos del banco también descartan (R-349), y el que alguien confirmó va con su pago (R-353): lo que recibe el motor. La regla se
+-- prueba en test/unit/bank_transfer_notices_test.dart.
 begin;
 set local timezone = 'UTC';
 select set_config('request.jwt.claims','{}',true);
@@ -67,5 +68,48 @@ select ok(not has_function_privilege('authenticated','public.bank_facts_internal
   and not has_function_privilege('service_role','public.bank_facts_internal(uuid,uuid)','execute')
   and not has_function_privilege('authenticated','public.bank_reconciliation_candidate_identity(uuid,text,uuid)','execute'),
   'y nadie las llama por fuera');
+-- Lo que ya se sabe de cada aviso (20261231450000).
+select is((select count(*) from notices where n ? 'payment_id'),0::bigint,'sin confirmar ninguno, los avisos van como antes');
+create temp view now_said as select n from jsonb_array_elements(public.get_bank_autopilot_facts_v1(pg_temp.k(10))->'notices') n;
+create function pg_temp.who() returns text language sql volatile as $$ select string_agg(n->>'payer',', ' order by n->>'received_at') from now_said $$;
+create function pg_temp.pays(n integer) returns uuid language sql volatile as $$ select (n->>'payment_id')::uuid from now_said where n->>'id'=pg_temp.k($1)::text $$;
+set local session_replication_role = replica;
+insert into public.bank_notice_payments(id,tenant_id,message_id,phone_ref,heard,received_at,state,reason,invoice_id,payment_id,told)
+select pg_temp.k(id),pg_temp.k(shop),pg_temp.k(mail),ref,heard::jsonb,((now() at time zone 'America/Santiago')::date-ago+time '10:00') at time zone 'America/Santiago',state,reason,
+       case when paid is not null then pg_temp.k(30) end,pg_temp.k(paid),
+       case when state='asked' then '{"show":"review"}'::jsonb end
+  from (values
+    (80,1,70,null,null,13,'noted',null,40),
+    (81,1,71,null,null,1,'left','already_noted',40),
+    (82,1,74,'oido-82','{"amount":9000,"payer":"Dicho Por Teléfono","account":"ours"}',1,'waiting',null,null),
+    (83,1,null,'oido-83','{"amount":7000,"payer":"Sólo Del Teléfono","account":"ours"}',5,'waiting',null,null),
+    (84,1,null,'oido-84','{"amount":7000,"payer":"Plata De La Persona","account":null}',4,'asked',null,null),
+    (85,1,null,'oido-85','{"amount":7000,"payer":"No Se Hizo","account":"ours","stop":"not_done"}',4,'left','not_done',null),
+    (86,1,null,'oido-86','{"amount":7000,"payer":null,"account":"ours"}',4,'waiting',null,null),
+    (87,1,null,'oido-87','{"amount":7000,"payer":"Muy Antiguo","account":"ours"}',300,'waiting',null,null),
+    (88,101,null,'oido-88','{"amount":7000,"payer":"De Otro Taller","account":"ours"}',4,'waiting',null,null)
+  ) x(id,shop,mail,ref,heard,ago,state,reason,paid);
+set local session_replication_role = origin;
+select is(pg_temp.who(),'Todavía sirve, Persona Inventada, Sólo Del Teléfono, Otra Inventada, Dicho Por Teléfono',
+  'también va lo que oyó un teléfono en la cuenta del taller, y quién pagó si el correo no lo decía');
+select is(pg_temp.pays(70),pg_temp.k(40),'el aviso confirmado dice qué pago es');
+select is(pg_temp.pays(71),null,'el que el ERP creyó ya anotado no: eso lo decide el motor');
+select is((select (n->>'bank_day')::date from now_said where n->>'id'=pg_temp.k(83)::text),
+  public.transfer_bank_day_internal((now() at time zone 'America/Santiago')::date-5+time '10:00'),'lo del teléfono lleva el día del banco igual');
+select isnt((select public.bank_digest_internal(public.get_bank_autopilot_facts_v1(pg_temp.k(10)))),(select public.bank_digest_internal(j) from facts),
+  'confirmar cambia la lectura: lo decidido antes se vuelve a pensar');
+
+set local session_replication_role = replica;
+update public.bank_notice_payments set state='noted',invoice_id=pg_temp.k(30),payment_id=pg_temp.k(40),told=null where id=pg_temp.k(84);
+update public.bank_notice_payments set reason='not_a_sale',payment_id=null where id=pg_temp.k(81);
+set local session_replication_role = origin;
+select is(pg_temp.who(),'Todavía sirve, Persona Inventada, Sólo Del Teléfono, Plata De La Persona, Dicho Por Teléfono',
+  'la que se confirmó sí es del taller, y la que alguien dijo que no es una venta ya no va');
+select is(pg_temp.pays(84),pg_temp.k(40),'con su pago');
+
+set local session_replication_role = replica;
+update public.sales_payments set deleted_at=now() where id=pg_temp.k(40);
+set local session_replication_role = origin;
+select is((select count(*) from now_said where n ? 'payment_id'),0::bigint,'el pago que alguien deshizo ya no es de ningún aviso');
 select * from finish();
 rollback;

@@ -237,8 +237,18 @@ repetirlo. **Cada ronda deja el disco como lo encontró:**
   Storage Hygiene» de `.github/copilot-instructions.md` sin esperar a que el
   dueño lo pida.
 - `rm -rf` y `kill` los bloquea el hook: se **mueve** a
-  `~/.Trash/limpieza-<fecha>/` y el dueño vacía la Papelera. Nunca se toca la
-  media de WhatsApp, los volúmenes de Colima ni la otra cuenta del Mac.
+  `~/.Trash/limpieza-<fecha>/`. Nunca se toca la media de WhatsApp, los
+  volúmenes de Colima ni la otra cuenta del Mac.
+- **La Papelera la vaciamos nosotros a los dos días, y sólo lo nuestro**
+  (dueño, 2026-12-30: «Sí, sólo lo que puso Claude»):
+  `scripts/dev/empty_agent_trash.sh --empty`. Borra las carpetas `limpieza-*`
+  sin cambios hace dos días; lo que puso una persona no se toca. Corrige «el
+  dueño vacía la Papelera»: ese día había 60 GB esperándolo.
+- **La iniciativa es de Claude** (dueño, 2026-12-30: «que ustedes tomen la
+  iniciativa siempre en las limpiezas. Para evitar estar llenándolo a cada
+  rato»). Bajo 80 GB libres se mira la tabla de «Medido el 2026-12-30» en
+  `.github/copilot-instructions.md`, sin esperar un reclamo: en cinco semanas
+  los agentes habían dejado unos 100 GB. Lo que es de una persona se pregunta.
 
 ## Escribe lo que aprendes, antes de cerrar la ronda
 
