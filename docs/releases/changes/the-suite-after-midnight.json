@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "the-suite-after-midnight",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/clock-edges.yml",
+      "sha256": "25c31f4744e20d9cfa31f6bccb0c1a966c132be25becd6c79bc2b2d2e5dc367e"
+    },
+    {
+      "path": "scripts/flutter_at_midnight.sh",
+      "sha256": "98a36370b34069277c03e7dad87efa2897c2e2b60df353e7fe0193ce76ba2002"
+    }
+  ]
+}
