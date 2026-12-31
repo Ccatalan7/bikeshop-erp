@@ -34,6 +34,8 @@ void main() {
   // Aquí la palabra de afuera es un dato: lo que escribe un proveedor de otro
   // país o lo que alguien busca, no lo que mostramos.
   const reads = {
+    // Las preguntas de «Configurar» como quedaron en las líneas de antes.
+    'lib/modules/bikeshop/config/service_questions_before.dart',
     'lib/modules/inventory/services/product_identity/bike_part_taxonomy.dart',
     'lib/modules/inventory/services/product_identity/product_category_resolver.dart',
     'lib/modules/inventory/services/product_identity/product_identity_extractor.dart',

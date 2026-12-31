@@ -6,6 +6,8 @@
 /// 409 facturas salieron con la pregunta entera.
 library;
 
+import 'service_questions_before.dart';
+
 /// El dato, por la clave de su pregunta. La misma clave dice lo mismo en
 /// cualquier servicio.
 const Map<String, String> _names = {
@@ -342,43 +344,6 @@ const Map<String, String> _shortBrakes = {
   'band_brake': 'freno de banda',
 };
 
-/// Hasta diciembre de 2026 la línea guardaba la pregunta entera.
-const Map<String, String> _asked = {
-  'Síntoma principal': 'symptom',
-  'Síntomas observados': 'symptom',
-  'Reemplazar rodamientos': 'bearing_replacement_needed',
-  'Familia pedalier / BB': 'bottom_bracket_family',
-  'Ancho caja pedalier': 'bb_shell_width_mm',
-  'Interfaz del eje': 'spindle_interface',
-  'Reemplazar unidad / rodamientos': 'replace_unit',
-  'Tipo de freno': 'brake_type',
-  'Plataforma de freno': 'brake_type',
-  'Estado del disco/rotor': 'rotor_condition',
-  'Tipo de fluido': 'fluid_type',
-  'Revisar nivel de fluido hidráulico': 'fluid_check',
-  'Estado de las pastillas': 'pad_condition',
-  'Incluir cambio de pastillas': 'include_pads',
-  'Reemplazar pastillas': 'replace_pads',
-  'Estado de la pista de corona': 'crown_race_condition',
-  'Platos delanteros': 'front_chainring_count',
-  'Pinones traseros': 'rear_cog_count',
-  'Piñones traseros': 'rear_cog_count',
-  'Driver / freehub': 'freehub_type',
-  'Que desviadores': 'derailleurs',
-  'Qué desviadores': 'derailleurs',
-  'Revisar derailleur': 'derailleur_check',
-  'Estado cables y fundas': 'cable_condition',
-  'Incluye funda de cables': 'include_housing',
-  'Desgaste de la cadena': 'chain_wear',
-  'Tipo de lubricante': 'lube_type',
-  'Tamaño de rueda': 'wheel_size',
-  'Tipo de eje': 'axle_type',
-  'Sistema de rodamientos': 'bearing_system',
-  'Revisar cuerpo de freehub': 'freehub_service_needed',
-  'Cantidad de perforaciones': 'hole_count',
-  'Tipo de válvula': 'valve_type',
-};
-
 /// Lo contestado, bajo el nombre del servicio y sin repetir de qué se habla:
 /// `1×9 · desviador trasero · piolas y fundas duras`. Un no, no dice nada.
 ///
@@ -430,7 +395,7 @@ List<String> shortServiceAnswers(List<String> given, {Map? options}) {
 /// De qué pregunta es un rótulo. Dos preguntas pueden decirlo igual: es la que
 /// se contestó.
 String? _keyOf(String name, Map? options) {
-  if (_asked[name] case final key?) return key;
+  if (questionsAskedBefore[name] case final key?) return key;
   final keys = [
     for (final MapEntry(:key, :value) in _names.entries)
       if (value == name) key,
