@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/error_words.dart';
 import '../../../shared/widgets/fact_list.dart';
 import '../../../shared/widgets/undo_payment_dialog.dart';
@@ -107,7 +108,7 @@ Future<PurchaseStepBack?> stepBackTakingGoodsOut(
   required String purchaseId,
   required PurchaseInvoiceStatus from,
   required PurchaseInvoiceStatus to,
-  DateTime Function() clock = DateTime.now,
+  DateTime Function() clock = shopNow,
 }) async {
   if (from != PurchaseInvoiceStatus.confirmed ||
       (to != PurchaseInvoiceStatus.draft && to != PurchaseInvoiceStatus.sent)) {
@@ -135,7 +136,7 @@ Future<PurchasePayment?> askToUndoPurchasePayment(
   BuildContext context, {
   required PurchaseService service,
   required String purchaseId,
-  DateTime Function() clock = DateTime.now,
+  DateTime Function() clock = shopNow,
 }) async {
   // Sólo agrega qué pasa con el banco: sin eso, se pregunta igual.
   final goods = PurchaseReceivingService().goodsInside(purchaseId).catchError(

@@ -32,12 +32,17 @@ void main() {
   String iso(int days, [int hour = 10, int minute = 30]) =>
       todayAt(days, hour, minute);
 
-  /// A cuántos días está el próximo sábado, siempre a dos o más.
-  int saturday() {
-    final today = shopTime(DateTime.now().toUtc());
-    final days = (DateTime.saturday - today.weekday) % 7;
-    return days < 2 ? days + 7 : days;
-  }
+  /// Cómo se llama el día que cae en tres. Un día fijo («el sábado») queda a más
+  /// de una semana los viernes, y ahí la fila dice la fecha.
+  String inThreeDays() => const [
+        'lunes',
+        'martes',
+        'miércoles',
+        'jueves',
+        'viernes',
+        'sábado',
+        'domingo',
+      ][(shopTime(DateTime.now().toUtc()).weekday + 2) % 7];
 
   late FakeAgentTodayService service;
   late AgentTodayBar bar;
@@ -112,7 +117,7 @@ void main() {
         }),
         task('r2', 'Patente del local', {'for': 'bank', 'until': iso(20)}),
         task('r3', 'Bici de Hugo Leal',
-            {'for': 'visit', 'who': 'Hugo', 'until': iso(saturday())}),
+            {'for': 'visit', 'who': 'Hugo', 'until': iso(3)}),
       ];
     bar = AgentTodayBar(service);
   });
@@ -172,8 +177,8 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('Cuando aparezca en el banco · o\u00A0el\u00A0'),
         findsOneWidget);
-    expect(
-        find.text('El sábado, si no ha venido').hitTestable(), findsOneWidget);
+    expect(find.text('El ${inThreeDays()}, si no ha venido').hitTestable(),
+        findsOneWidget);
     await captureFrame('vuelve-3-esperan-telefono');
     // Si no se pudo, lo dice y sigue ahí.
     service.markError = StateError('sin red');

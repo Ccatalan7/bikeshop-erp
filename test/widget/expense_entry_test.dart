@@ -10,16 +10,19 @@ import 'package:vinabike_erp/modules/accounting/models/expense_link.dart';
 import 'package:vinabike_erp/modules/accounting/models/expense_payment.dart';
 import 'package:vinabike_erp/modules/accounting/pages/expense_entry_page.dart';
 import 'package:vinabike_erp/modules/accounting/pages/expense_sheet_page.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/widgets/quick_access_expense_rail.dart';
 
 import '../support/expense_app.dart';
 import '../support/fake_expense_entry.dart';
 import '../support/fake_expense_history.dart';
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 
 /// Anotar un gasto: lo que cambia a la vista, lo demás puesto (dueño,
 /// 2026-12-29). Se guarda lo mismo que guardaba «Gastos Rápidos».
 void main() {
+  pinShopNow();
   setUpAll(ExpenseApp.prepare);
 
   late ExpenseApp app;
@@ -193,7 +196,7 @@ void main() {
     await tester.tap(find.text('15'));
     await settle(tester);
     expect(part('calendar'), findsNothing);
-    final now = DateTime.now();
+    final now = shopNow();
     final chosen = DateTime(now.year, now.month - 1, 15);
     await write(tester, 'amount', '1000');
     await press(tester, r'Registrar $1.000');

@@ -7,8 +7,10 @@ import 'package:vinabike_erp/shared/services/network/operation_identity.dart';
 import 'package:vinabike_erp/shared/services/network/request_safety.dart';
 
 import '../support/fake_stock_count_service.dart';
+import '../support/pinned_clock.dart';
 
 void main() {
+  pinShopNow();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('lo que contesta la base', () {

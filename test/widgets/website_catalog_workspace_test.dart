@@ -12,11 +12,14 @@ import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/pinned_clock.dart';
+
 /// The store catalog (2026-10-10) on the sizes and themes it is used in,
 /// with rows shaped like `catalog_web_items_v1`'s: every tab draws without a
 /// layout error, the detail shows the real store card, and a switch is a
 /// catalog command.
 void main() {
+  pinShopNow();
   Map<String, dynamic> row(
     String id,
     String name, {

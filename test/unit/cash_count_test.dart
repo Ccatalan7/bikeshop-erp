@@ -8,11 +8,13 @@ import 'package:vinabike_erp/shared/services/form_drafts/form_draft_store.dart';
 import 'package:vinabike_erp/shared/services/network/operation_identity.dart';
 
 import '../support/fake_cash_count_service.dart';
+import '../support/pinned_clock.dart';
 
 /// Jueves 17 de diciembre de 2026, 18:50 en el taller.
 DateTime _closing() => DateTime.utc(2026, 12, 17, 21, 50);
 
 void main() {
+  pinShopNow();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {

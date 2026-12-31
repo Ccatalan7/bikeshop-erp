@@ -12,9 +12,11 @@ import 'package:vinabike_erp/shared/widgets/ali_listing_bar.dart';
 import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 import '../support/real_fonts.dart';
 
 void main() {
+  pinShopNow();
   setUpAll(() async {
     await loadRealFonts();
     await prepareFrameCapture();

@@ -19,9 +19,13 @@ import 'package:vinabike_erp/shared/services/notification_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/widgets/notifications_panel.dart';
 
+import '../support/pinned_clock.dart';
+
 void main() {
+  pinShopNow();
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -1224,7 +1228,7 @@ double _activityRowHeight(WidgetTester tester, String title) {
 DateTime _fixtureCreatedAt() {
   tzdata.initializeTimeZones();
   final location = tz.getLocation('America/Santiago');
-  final now = tz.TZDateTime.now(location);
+  final now = tz.TZDateTime.from(shopNow(), location);
   return tz.TZDateTime(location, now.year, now.month, now.day).toUtc();
 }
 
@@ -1416,7 +1420,7 @@ Conversation _conversation({
     type: 'support',
     channel: 'whatsapp',
     title: title,
-    updatedAt: DateTime.now(),
+    updatedAt: shopNow(),
     lastMessageAt: _earlier(ago),
     lastMessageContent: content,
     lastMessageIsMine: isMine,
@@ -1493,7 +1497,7 @@ class _EmptyHRService extends HRService {
 /// «Hace cinco minutos» a las 00:03 ya es ayer, y los avisos se agrupan por día:
 /// la suite falló sólo por correr pasada la medianoche de Chile (2026-12-22).
 DateTime _earlier(Duration ago) {
-  final now = DateTime.now();
+  final now = shopNow();
   final at = now.subtract(ago);
   final midnight = DateTime(now.year, now.month, now.day);
   return ago < const Duration(hours: 1) && at.isBefore(midnight)

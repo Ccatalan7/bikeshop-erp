@@ -46,7 +46,7 @@ class StockCartView extends StatelessWidget {
       required this.ordered,
       this.cashService,
       this.ali,
-      this.clock = DateTime.now});
+      this.clock = shopNow});
 
   final StockNeedsController controller;
   final StockOrder order;
@@ -666,7 +666,7 @@ String _money(double amount) => jobStepMoney(amount.roundToDouble());
 
 /// Días que faltan, contados en el calendario del taller.
 int _daysUntil(DateTime day) {
-  final today = shopTime(DateTime.now());
+  final today = shopTime(shopNow());
   return DateTime.utc(day.year, day.month, day.day)
       .difference(DateTime.utc(today.year, today.month, today.day))
       .inDays;
@@ -906,7 +906,7 @@ class _PricesRead extends StatelessWidget {
                   controller.reading
                       ? 'Leyendo precios de AliExpress'
                       : 'Precios de AliExpress · '
-                          '${stockReadAt(readAt!, now: DateTime.now())}',
+                          '${stockReadAt(readAt!, now: shopNow())}',
                   style: TextStyle(fontSize: 12.5, color: muted))),
           SizedBox.square(
               dimension: 48,
@@ -1282,7 +1282,7 @@ class _CartItem extends StatelessWidget {
                         const Text('Sin envío informado'),
                       if (line.arrivesFrom != null && line.arrivesTo != null)
                         Text(
-                            'Llega ${stockDay(line.arrivesFrom!, now: DateTime.now())} – ${stockDay(line.arrivesTo!, now: DateTime.now())}'),
+                            'Llega ${stockDay(line.arrivesFrom!, now: shopNow())} – ${stockDay(line.arrivesTo!, now: shopNow())}'),
                     ],
                     const SizedBox(height: 8),
                     Text(_by(line)),
@@ -1311,7 +1311,7 @@ class _CartItem extends StatelessWidget {
   /// Los paquetes y la llegada ya van arriba, en la línea que resume el
   /// producto: aquí sólo lo que ahí no está.
   List<Widget> _offerFacts(AliOffer offer) {
-    final now = DateTime.now();
+    final now = shopNow();
     String each(double value) => '${jobStepMoney(value)} c/u';
     return [
       if (offer.variant case final variant?) Text(variant),
@@ -1539,7 +1539,7 @@ String _by(StockCartLine line) {
   if (line.revision == 0) return 'Sugerido';
   return [
     line.actor,
-    if (line.updatedAt != null) stockDay(line.updatedAt!, now: DateTime.now())
+    if (line.updatedAt != null) stockDay(line.updatedAt!, now: shopNow())
   ].join(' · ');
 }
 

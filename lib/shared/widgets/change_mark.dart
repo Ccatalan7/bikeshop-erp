@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/shop_time.dart';
 import '../models/record_change.dart';
 import '../services/change_history_service.dart';
 import '../services/right_toolbar_service.dart';
@@ -109,7 +110,7 @@ class ChangeMarksScope extends StatefulWidget {
     this.version,
     this.service,
     this.onUndone,
-    this.clock = DateTime.now,
+    this.clock = shopNow,
     required this.child,
   });
 
@@ -303,7 +304,7 @@ class ChangeMarkButton extends StatelessWidget {
     required this.kind,
     this.recordId,
     this.service,
-    this.clock = DateTime.now,
+    this.clock = shopNow,
     this.onUndone,
     this.showWhat = false,
     this.showTime = true,
@@ -472,7 +473,7 @@ class ChangeHistoryButton extends StatelessWidget {
     required this.recordId,
     this.title,
     this.service,
-    this.clock = DateTime.now,
+    this.clock = shopNow,
   });
 
   final ChangeKind kind;
@@ -510,7 +511,7 @@ Future<void> showChangeCard({
   required ChangeKind kind,
   String? recordId,
   ChangeHistoryService? service,
-  DateTime Function() clock = DateTime.now,
+  DateTime Function() clock = shopNow,
   VoidCallback? onUndone,
   ChangeValueLabel? valueLabel,
   String? fieldLabel,

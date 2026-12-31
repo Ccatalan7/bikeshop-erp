@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/models/payment_method.dart';
 import '../../../shared/models/supplier.dart' show Supplier;
 import '../../../shared/services/screen_opens.dart';
@@ -189,7 +190,7 @@ class ExpenseEntryView extends StatefulWidget {
 
 /// «Hoy», «Ayer», «lun 14 dic».
 String expenseEntryDay(DateTime day, {DateTime? now}) {
-  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  final today = DateUtils.dateOnly(now ?? shopNow());
   final days = today.difference(DateUtils.dateOnly(day)).inHours;
   if (DateUtils.isSameDay(day, today)) return 'Hoy';
   if (days > 0 && days < 36) return 'Ayer';

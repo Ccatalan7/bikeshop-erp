@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_money_text.dart';
@@ -1085,7 +1086,7 @@ class _MovementsList extends StatelessWidget {
 }
 
 String _dayTitle(DateTime day) {
-  final today = _dateOnly(DateTime.now());
+  final today = _dateOnly(shopNow());
   final label = _shortDay(day, today);
   if (DateUtils.isSameDay(day, today)) return 'Hoy · $label';
   if (DateUtils.isSameDay(day, today.subtract(const Duration(days: 1)))) {
@@ -1116,22 +1117,33 @@ class _DayHeader extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(8, first ? 12 : 18, 8, 6),
         child: Row(
           children: [
-            Text(
-              _dayTitle(day.date).toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.7,
+            Expanded(
+              child: Row(
+                children: [
+                  // Con el año («SÁB 10 OCT 2026») y letra grande, cede el día.
+                  Flexible(
+                    child: Text(
+                      _dayTitle(day.date).toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$count ${kind.isIncome ? (count == 1 ? 'cobro' : 'cobros') : (count == 1 ? 'pago' : 'pagos')}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: roles.neutral.accent,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '$count ${kind.isIncome ? (count == 1 ? 'cobro' : 'cobros') : (count == 1 ? 'pago' : 'pagos')}',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: roles.neutral.accent,
-              ),
-            ),
-            const Spacer(),
             Text(
               VbMoneyText.formatClp(day.total),
               style: _moneyStyle(12, roles.neutral.accent,

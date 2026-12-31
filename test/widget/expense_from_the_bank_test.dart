@@ -8,6 +8,7 @@ import 'package:vinabike_erp/modules/accounting/pages/expense_form_page.dart';
 import 'package:vinabike_erp/modules/accounting/pages/expense_list_page.dart';
 import 'package:vinabike_erp/modules/accounting/pages/expense_sheet_page.dart';
 import 'package:vinabike_erp/shared/services/new_screens.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/widgets/change_mark.dart';
 
 import '../support/expense_app.dart';
@@ -15,11 +16,13 @@ import '../support/fake_change_history_service.dart';
 import '../support/fake_expense_entry.dart';
 import '../support/fake_expense_history.dart';
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 
 /// Un gasto que pagó un movimiento del banco no se podía corregir: guardar
 /// contestaba un error en inglés, y eliminarlo dejaba el movimiento suelto (R-269).
 /// El monto, el medio y la fecha son del banco.
 void main() {
+  pinShopNow();
   setUpAll(ExpenseApp.prepare);
 
   late ExpenseApp app;
@@ -77,7 +80,7 @@ void main() {
         FakeChangeHistoryService.use(
           FakeChangeHistoryService(changes: {
             'g-8': changesFrom([
-              changeMap('category', DateTime.now(),
+              changeMap('category', shopNow(),
                   before: 'Gastos Varios',
                   after: 'Luz',
                   actor: personActor('Vera Ejemplo')),
@@ -116,7 +119,7 @@ void main() {
         await app.pump(tester, sheet, size: phone);
       }
 
-      final at = DateTime.now();
+      final at = shopNow();
       final created = changeMap('created', at.subtract(const Duration(days: 2)),
           what: 'bank', actor: personActor('Beto Ejemplo'));
       await look([created]);

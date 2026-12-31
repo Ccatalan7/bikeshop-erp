@@ -19,9 +19,11 @@ import '../support/fake_cash_ahead_service.dart';
 import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 import '../support/real_fonts.dart';
 
 void main() {
+  pinShopNow();
   setUpAll(() async {
     await loadRealFonts();
     await prepareFrameCapture();
@@ -922,7 +924,7 @@ void main() {
 }
 
 String _day(int offset) {
-  final now = shopTime(DateTime.now());
+  final now = shopTime(shopNow());
   return DateTime.utc(now.year, now.month, now.day + offset)
       .toIso8601String()
       .substring(0, 10);

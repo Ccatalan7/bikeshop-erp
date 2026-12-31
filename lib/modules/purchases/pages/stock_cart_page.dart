@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
@@ -19,7 +20,7 @@ class StockCartPage extends StatefulWidget {
       this.controller,
       this.cashService,
       this.aliAccount,
-      this.clock = DateTime.now,
+      this.clock = shopNow,
       this.includeWorkspaceShell = true});
   final String supplierId;
   final StockNeedsController? controller;

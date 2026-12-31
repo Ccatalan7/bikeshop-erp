@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../utils/shop_time.dart';
 import '../../themes/vinabike_theme_roles.dart';
 import '../home_queues.dart';
 import '../home_range.dart';
@@ -240,7 +241,7 @@ class _QueueSpec {
   static String _day(DateTime? day) {
     if (day == null) return '—';
     final local = DateTime(day.year, day.month, day.day);
-    final now = DateTime.now();
+    final now = shopNow();
     return local.year == now.year
         ? homeDayShort(local)
         : '${homeDayShort(local)} ${local.year}';

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "one-hour-for-the-screens",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/expense_sheet_page.dart",
+      "sha256": "5c47650b66e1b3c5600ae1cb4353f503122714729b192b9a6ad859cb2ffa3e0d"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/expense_entry_view.dart",
+      "sha256": "948c06a9808c3acf74f91d90df4739f20c6bb5df5950c469a840ee3ed12b8bcf"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/period_detail_view.dart",
+      "sha256": "6d28b7c127b242a483280337a469bcbbd421ace73adc77fdf6ab87cc78052027"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_cart_page.dart",
+      "sha256": "11f256e7f5fe35ec758b6d36265c3bf4bad5b401df453ca62bbeca3dfce96927"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_goods_first.dart",
+      "sha256": "c42e5dcd0c0c3b67fb11f4f23f4d1d9fbf1c94da63877e8cfdb50237ea4a39a8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "74b3edd855887edbc62035e912ee0b7ea4327c0d9acb92214d9d1cb3f0587395"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_models.dart",
+      "sha256": "63762127cbe6a6953c49a5082db1675be8899562f5d9f388de54936a3020118b"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "5e74f4dfbba2505aef9bb6a10512f084aea7156c1e8bf9c676d61c3b3cb19bf6"
+    },
+    {
+      "path": "lib/shared/services/form_drafts/form_draft_store.dart",
+      "sha256": "c55589652f28f70628fb676a8f81967ff7c6db4c281cae6432499a7e8db79763"
+    },
+    {
+      "path": "lib/shared/utils/shop_time.dart",
+      "sha256": "0fdf87a1c50ce091e660ad32e4a8c47f775533c17cb7efa4370aea2a693b2182"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_details.dart",
+      "sha256": "f8aaf30dd3ada77fa21e444f833917243e0ff07522f453229d9a226e34660ac4"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark.dart",
+      "sha256": "b5e5beb56dec98eb634cfb256cba8618e0d0720b968d7ce138f4ebb354b36c49"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "2846a99cf11a04027250db04f7fa624701ae498fc12c102bbbf37595317ee42b"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "8e9b15f847b1a98204ed0af5f510a482cb1ce4dc3808c0e725bcc085686044a6"
+    },
+    {
+      "path": "test/support/pinned_clock.dart",
+      "sha256": "68c3c41fcbfcd3babe5e327f0cef2c103f1275809a4fd6713e80259899f25588"
+    }
+  ]
+}

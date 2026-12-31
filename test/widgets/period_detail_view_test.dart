@@ -10,7 +10,10 @@ import 'package:vinabike_erp/modules/accounting/widgets/period_detail_view.dart'
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
+import 'package:vinabike_erp/shared/utils/shop_time.dart';
 import 'package:vinabike_erp/shared/widgets/vb_date_range_picker.dart';
+
+import '../support/pinned_clock.dart';
 
 PeriodDetailItem _payment(
   String id,
@@ -117,6 +120,7 @@ Future<void> _pump(WidgetTester tester, Widget child, {Size? size}) async {
 }
 
 void main() {
+  pinShopNow();
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('es_CL');
@@ -180,16 +184,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('en teléfono el encabezado se recompone sin desbordes',
-      (tester) async {
-    await _pump(
-      tester,
-      const _Host(width: 360),
-      size: const Size(390, 844),
-    );
-    expect(find.text('Total · 4 cobros'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  // Desde el 1 de enero la fecha de un período del año pasado lleva su año y es
+  // más larga: en el teléfono se salía de la fila.
+  for (final (which, now) in [
+    ('de este año', DateTime(2026, 12, 30, 12)),
+    ('del año pasado', DateTime(2027, 1, 5, 12)),
+  ]) {
+    testWidgets('en teléfono el encabezado de un período $which no se sale',
+        (tester) async {
+      shopNowSource = () => now;
+      await _pump(
+        tester,
+        const _Host(width: 360),
+        size: const Size(390, 844),
+      );
+      expect(find.text('Total · 4 cobros'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('selector de período', () {
     Future<DateTimeRange?> open(

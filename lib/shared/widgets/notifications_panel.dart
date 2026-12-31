@@ -191,7 +191,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
   Object? _periodNotificationsError;
   Object? _filesError;
   Object? _attendancesError;
-  DateTime _briefingNow = DateTime.now();
+  DateTime _briefingNow = shopNow();
 
   @override
   void initState() {
@@ -211,7 +211,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
   }
 
   void _scheduleBriefingTick() {
-    final now = DateTime.now();
+    final now = shopNow();
     final untilNextMinute = const Duration(minutes: 1) -
         Duration(seconds: now.second, milliseconds: now.millisecond);
     _briefingClock = Timer(untilNextMinute, () {
@@ -219,7 +219,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
       final previousDay = NotificationDigestWindow.businessToday(
         now: _briefingNow,
       );
-      final nextNow = DateTime.now();
+      final nextNow = shopNow();
       final nextDay = NotificationDigestWindow.businessToday(now: nextNow);
       setState(() => _briefingNow = nextNow);
       if (!_loadingAttendances) {
@@ -321,7 +321,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
       });
     }
     try {
-      final referenceNow = DateTime.now();
+      final referenceNow = shopNow();
       final todayWindow = NotificationDigestWindow.resolve(
         period: NotificationDigestPeriod.today,
         now: referenceNow,
@@ -996,7 +996,7 @@ String _economicDateContext({
       recorded.day == occurred.day) {
     return '';
   }
-  final today = tz.TZDateTime.now(_chileBriefingLocation());
+  final today = tz.TZDateTime.from(shopNow(), _chileBriefingLocation());
   final recordedLabel = recorded.year == today.year &&
           recorded.month == today.month &&
           recorded.day == today.day
@@ -5089,7 +5089,7 @@ IconData _iconForFile(AppStoredFile file) {
 
 String _compactTime(DateTime dateTime) {
   final chile = _chileBriefingTime(dateTime);
-  final now = tz.TZDateTime.now(_chileBriefingLocation());
+  final now = tz.TZDateTime.from(shopNow(), _chileBriefingLocation());
   final sameDay = chile.year == now.year &&
       chile.month == now.month &&
       chile.day == now.day;

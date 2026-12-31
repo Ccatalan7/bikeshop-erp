@@ -26,11 +26,13 @@ import 'package:vinabike_erp/shared/widgets/change_mark.dart';
 import '../support/cut_text.dart';
 import '../support/fake_change_history_service.dart';
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 import '../support/real_fonts.dart';
 
 /// En Asistencias, una jornada que quedó sin salida se ve por revisar y no suma
 /// horas; la salida que alguien puso después dice quién y cuándo.
 void main() {
+  pinShopNow();
   // La semana del lunes 14 de diciembre de 2026.
   DateTime at(int day, int hour, [int minute = 0]) =>
       DateTime.fromMillisecondsSinceEpoch(

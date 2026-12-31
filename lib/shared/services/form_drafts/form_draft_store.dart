@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../utils/shop_time.dart';
 
 /// Un cambio que la persona hizo en un campo y todavía no se guarda: el valor
 /// que tenía el campo al abrir ([before]) y el que escribió ([after]).
@@ -123,7 +124,7 @@ class SharedPreferencesFormDraftStore implements FormDraftStore {
       final draft = FormDraft.fromJson(jsonDecode(raw));
       if (draft == null ||
           draft.userId != userId ||
-          DateTime.now().difference(draft.savedAt) > maxAge) {
+          shopNow().difference(draft.savedAt) > maxAge) {
         await preferences.remove(_id(userId, key));
         return null;
       }

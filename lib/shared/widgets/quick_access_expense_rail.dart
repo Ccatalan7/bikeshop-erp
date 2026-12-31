@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/shop_time.dart';
 import '../access/erp_access.dart';
 import '../utils/row_search.dart';
 import '../../modules/accounting/models/account.dart';
@@ -164,7 +165,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   /// Sólo si alguien la eligió o la dijo la boleta: con el panel abierto desde
   /// ayer, el gasto de hoy se anotaba con la fecha de ayer.
   DateTime? _chosenDate;
-  DateTime get _expenseDate => _chosenDate ?? DateTime.now();
+  DateTime get _expenseDate => _chosenDate ?? shopNow();
   // Casi todo lo que se anota aquí es una boleta, que no da crédito de IVA: al
   // partir en factura, el jabón y el almuerzo quedaban con IVA (2026-12-29).
   ExpenseDocumentType _documentType = ExpenseDocumentType.receipt;
@@ -365,12 +366,12 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
       .fold(0, (sum, expense) => sum + expense.totalAmount);
 
   double get _monthExpenseTotal {
-    final now = DateTime.now();
+    final now = shopNow();
     return _spentWhere((day) => DateUtils.isSameMonth(day, now));
   }
 
   double get _todayExpenseTotal {
-    final now = DateTime.now();
+    final now = shopNow();
     return _spentWhere((day) => DateUtils.isSameDay(day, now));
   }
 
@@ -2978,8 +2979,8 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         onMethod: (method) =>
             setState(() => _selectedPaymentMethodId = method.id),
         onAccount: _chooseAccount,
-        onDate: (day) => setState(() => _chosenDate =
-            DateUtils.isSameDay(day, DateTime.now()) ? null : day),
+        onDate: (day) => setState(() =>
+            _chosenDate = DateUtils.isSameDay(day, shopNow()) ? null : day),
         onDocumentType: (type) => setState(() => _documentType = type),
         onSubmit: _saveQuickExpense,
         // Avisa y no detiene: el mismo gasto dos veces también pasa.

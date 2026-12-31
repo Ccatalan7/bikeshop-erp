@@ -31,10 +31,12 @@ import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 import 'package:vinabike_erp/shared/widgets/window_zoom_scope.dart';
 
 import '../support/home_fakes.dart';
+import '../support/pinned_clock.dart';
 
 /// El Inicio dibujado en escritorio, intermedio y teléfono, claro y oscuro:
 /// nada se desborda ni se corta, y lo que se toca abre lo que dice.
 void main() {
+  pinShopNow();
   setUpAll(() async {
     tz_data.initializeTimeZones();
     await initializeDateFormatting('es');

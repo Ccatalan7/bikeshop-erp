@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:vinabike_erp/shared/utils/shop_time.dart';
 
 import '../support/frame_capture.dart';
+import '../support/pinned_clock.dart';
 import '../support/purchase_shop.dart';
 import '../support/real_fonts.dart';
 
@@ -77,6 +78,7 @@ Future<void> _tap(WidgetTester tester, Finder what) async {
 }
 
 void main() {
+  pinShopNow();
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await initializeDateFormatting('es');

@@ -9,8 +9,10 @@ import 'package:vinabike_erp/shared/services/network/request_safety.dart';
 
 import '../support/fake_supplier_box_service.dart';
 import '../support/fake_supplier_dues_gateway.dart';
+import '../support/pinned_clock.dart';
 
 void main() {
+  pinShopNow();
   TestWidgetsFlutterBinding.ensureInitialized();
   final now = DateTime.utc(2026, 12, 17, 15);
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/chilean_utils.dart';
 
 /// Where an item stands in the store, as `catalog_web_items_v1` decides it
@@ -759,7 +760,7 @@ const _shortMonths = <String>[
 
 /// «21 nov», or «26 nov 2025» outside the current year.
 String catalogShortDate(DateTime date, {DateTime? today}) {
-  final now = today ?? DateTime.now();
+  final now = today ?? shopNow();
   final base = '${date.day} ${_shortMonths[date.month - 1]}';
   return date.year == now.year ? base : '$base ${date.year}';
 }

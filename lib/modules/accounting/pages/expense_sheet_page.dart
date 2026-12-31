@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/models/record_change.dart' show ChangeKind;
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -270,8 +271,7 @@ class _ExpenseSheetPageState extends State<ExpenseSheetPage> {
   }
 
   static String _day(DateTime day, {required String pattern}) => DateFormat(
-          day.year == DateTime.now().year ? pattern : "$pattern 'de' yyyy",
-          'es')
+          day.year == shopNow().year ? pattern : "$pattern 'de' yyyy", 'es')
       .format(day)
       .replaceAll('.', '');
 

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../utils/shop_time.dart';
 import '../../modules/purchases/models/stock_need_copy.dart';
 import '../../modules/purchases/widgets/purchase_visual_language.dart';
 import '../services/ali_listing_advisor.dart';
@@ -47,7 +48,7 @@ class AliListingDetails extends StatelessWidget {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final line = listing.toLine();
     final advice = this.advice;
-    final now = DateTime.now();
+    final now = shopNow();
     final raw = line['delivery']?.toString();
     final window = raw == null ? null : aliDelivery(raw, now);
     final arrival = window == null
