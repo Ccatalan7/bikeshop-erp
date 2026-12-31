@@ -172,3 +172,37 @@ test("identity output treats JSON structurally, not an error word in a label", a
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /Error handling settings/);
 });
+
+test("view asks the app for a size and a theme, and anything unknown never reaches it", async (t) => {
+  const asked = [];
+  const { env } = await makeHarness(t, (url) => {
+    if (url.pathname === "/getVM") {
+      return { result: { isolates: [{ id: "isolates/1" }] } };
+    }
+    if (url.pathname === "/getIsolate") {
+      return { result: { extensionRPCs: ["ext.vinabike.input.view"] } };
+    }
+    if (url.pathname === "/ext.vinabike.input.view") {
+      const { isolateId, ...wanted } = Object.fromEntries(url.searchParams);
+      asked.push(wanted);
+      return { result: { ok: true } };
+    }
+    throw new Error(`unexpected RPC ${url.pathname}`);
+  });
+
+  for (const args of [["412x915", "dark"], ["light"], ["off"]]) {
+    const result = await run(["view", ...args], env);
+    assert.equal(result.code, 0, result.stderr);
+  }
+  assert.deepEqual(asked, [
+    { width: "412", height: "915", theme: "dark" },
+    { theme: "light" },
+    {},
+  ]);
+
+  for (const args of [[], ["412"], ["412x"], ["412x9a5"], ["4x1x2"], ["azul"]]) {
+    const result = await run(["view", ...args], env);
+    assert.equal(result.code, 2, `${args.join(" ")}: ${result.stdout}`);
+  }
+  assert.equal(asked.length, 3);
+});

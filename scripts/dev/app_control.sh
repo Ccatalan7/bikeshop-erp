@@ -23,6 +23,9 @@
 #   app_control.sh type "texto"
 #   app_control.sh key <keycode>         # 36=return 53=esc 48=tab 51=delete
 #   app_control.sh choose-file /abs/path # file (or every file of a folder) in the Open panel
+#   app_control.sh view 412x915 [dark]   # the app at another size or theme, without
+#   app_control.sh view dark             # touching its window or the saved theme
+#   app_control.sh view off              # (works with the screen locked)
 #   app_control.sh resize W H            # largest window of the exact debug PID
 #   app_control.sh geometry              # pid + window frame + frame size
 #   app_control.sh offline on|off        # simulated network outage (debug only):
@@ -337,6 +340,48 @@ name = 'ext.vinabike.push.simulate'
 if name not in call('getIsolate', isolateId=isolate)['result'].get('extensionRPCs', []):
     sys.exit('esta compilación no trae el push simulado: reinicia la sesión')
 print(json.dumps(call(name, isolateId=isolate, **data).get('result', {}), ensure_ascii=False))
+PY
+    ;;
+
+  view)
+    # La app a otro tamaño o en oscuro sin mover la ventana del dueño ni tocar
+    # su preferencia (`lib/dev/agent_frame.dart`). Lo que no se nombra vuelve a
+    # lo de siempre; un `restart` también lo devuelve.
+    shift
+    size="" theme=""
+    [ $# -eq 0 ] && { echo "uso: app_control.sh view ANCHOxALTO [dark|light] | dark | light | off" >&2; exit 2; }
+    for word in "$@"; do
+      case "$word" in
+        off) size="" theme="" ;;
+        dark|light) theme="$word" ;;
+        [1-9]*x[1-9]*)
+          case "${word/x/}" in
+            *[!0-9]*) echo "no entiendo el tamaño «$word»: va como 412x915" >&2; exit 2 ;;
+          esac
+          size="$word" ;;
+        *) echo "no entiendo «$word»: 412x915, dark, light u off" >&2; exit 2 ;;
+      esac
+    done
+    uri="$(vm_uri)"
+    [ -z "$uri" ] && { echo "sin VM service: ¿la sesión de debug está viva?" >&2; exit 1; }
+    python3 - "$uri" "$size" "$theme" <<'PY'
+import json, sys, urllib.parse, urllib.request
+uri, size, theme = sys.argv[1].strip().rstrip('/'), sys.argv[2], sys.argv[3]
+
+def call(method, **params):
+    url = f"{uri}/{method}?{urllib.parse.urlencode(params)}" if params else f"{uri}/{method}"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+isolate = call('getVM')['result']['isolates'][0]['id']
+name = 'ext.vinabike.input.view'
+if name not in call('getIsolate', isolateId=isolate)['result'].get('extensionRPCs', []):
+    sys.exit('esta compilación no cambia de tamaño: reinicia la sesión')
+wanted = dict(zip(('width', 'height'), size.split('x'))) if size else {}
+if theme:
+    wanted['theme'] = theme
+call(name, isolateId=isolate, **wanted)
+print(' · '.join(part for part in (size or 'el tamaño de la ventana', theme) if part))
 PY
     ;;
 

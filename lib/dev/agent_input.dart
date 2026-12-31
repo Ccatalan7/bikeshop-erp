@@ -10,8 +10,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import '../modules/bikeshop/services/workshop_command_outbox.dart';
+import '../modules/settings/services/appearance_service.dart';
 import '../shared/services/network/resilient_http_client.dart';
 import '../shared/services/notification_service.dart';
+import 'agent_frame.dart';
 import 'agent_web_views.dart';
 
 /// Debug-only input channel so an agent can drive the app **without touching
@@ -105,6 +107,29 @@ void registerAgentInputExtensions() {
     return _ok({'forcedFrame': await _pumpFrames(frames: _settleFrames)});
   });
 
+  // La app en otro tamaño, clara u oscura, sin mover la ventana del dueño ni
+  // cambiar su preferencia. Lo que no se nombra vuelve a lo de siempre.
+  developer.registerExtension('ext.vinabike.input.view', (_, params) async {
+    final width = double.tryParse(params['width'] ?? '');
+    final height = double.tryParse(params['height'] ?? '');
+    if ((width == null) != (height == null)) {
+      return _err('ancho y alto van juntos');
+    }
+    AgentFrame.size.value =
+        width == null || height == null ? null : Size(width, height);
+    AppearanceService.debugThemeMode.value = switch (params['theme']) {
+      'dark' => ThemeMode.dark,
+      'light' => ThemeMode.light,
+      _ => null,
+    };
+    await _pumpFrames(frames: _settleFrames);
+    return _ok({
+      'width': AgentFrame.size.value?.width,
+      'height': AgentFrame.size.value?.height,
+      'theme': AppearanceService.debugThemeMode.value?.name,
+    });
+  });
+
   // La misma pantalla a [scale] píxeles por punto, para mirarla en un teléfono:
   // `_flutter.screenshot` sale a la densidad del monitor, y en uno externo es 1.
   // Sin vistas nativas: la del editor del sitio se pide con `webShot`.
@@ -115,9 +140,13 @@ void registerAgentInputExtensions() {
     final view = RendererBinding.instance.renderViews.firstOrNull;
     final layer = view?.debugLayer;
     if (view == null || layer is! OffsetLayer) return _err('nada dibujado');
+    // En otro tamaño, sólo la app: el resto de la ventana queda vacío.
+    final ratio = view.flutterView.devicePixelRatio;
+    final fit = AgentFrame.scaleIn(view.paintBounds.size / ratio);
+    final drawn = AgentFrame.size.value;
     final image = await layer.toImage(
-      view.paintBounds,
-      pixelRatio: scale / view.flutterView.devicePixelRatio,
+      drawn == null ? view.paintBounds : Offset.zero & (drawn * fit * ratio),
+      pixelRatio: scale / ratio / fit,
     );
     try {
       final png = await image.toByteData(format: ImageByteFormat.png);

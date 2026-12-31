@@ -361,18 +361,31 @@ from the same session:
   salida, la guardia abre su diálogo en medio del dibujo y la app de prueba
   ya no abre diálogos ni el menú de Apariencia hasta un `restart`. Primero
   se achica la ventana o se cambia el tema, y después se escribe en la ficha.
-- **Compact (390)**: resize the window instead of booting the Simulator when
-  you only need the composition:
+- **Otro tamaño, claro u oscuro: `view`, sin mover la ventana (2026-12-30).**
+  La ventana es del dueño, y con la pantalla del Mac bloqueada, o con él en
+  otro espacio, macOS ni la muestra: esa noche no se podía mirar un teléfono.
+  La app se dibuja sola a ese tamaño, en la página en que estaba, y el tema no
+  toca la preferencia de nadie (`lib/dev/agent_frame.dart`):
+
+  ```bash
+  scripts/dev/app_control.sh view 384x832 dark   # el celular del dueño, oscuro
+  scripts/dev/app_control.sh shot salida.png --scale 2   # sólo la app, a 2 px por punto
+  scripts/dev/app_control.sh view 1246x780       # más ancha que la ventana: entra achicada
+  scripts/dev/app_control.sh view off            # como estaba; un `restart` también
+  ```
+
+  `read`, `find`, `tap` y `enter-text` siguen igual. Las coordenadas de `click`
+  se leen de un `shot` sin `--scale`. Las áreas seguras van en cero y no hay
+  teclado: eso, y el gesto de verdad, se ven en el emulador.
+- **`resize` cambia la ventana de verdad**, para lo que depende de ella (una
+  vista nativa, los menús del sistema):
 
   ```bash
   scripts/dev/app_control.sh resize 430 928
   ```
 
-  `app_control.sh geometry` prints the pid and confirms the new size, and the
-  compact shell (drawer + pills) engages exactly as on a phone. Restore
-  with `scripts/dev/app_control.sh resize 1672 928` afterwards. Use the
-  Simulator when what you need is touch behaviour or the real safe areas, not
-  just the breakpoint.
+  `app_control.sh geometry` prints the pid and confirms the new size. Restore
+  the size it had afterwards.
 
   **Anota `geometry` antes y devuelve tamaño y posición (2026-12-10).** El
   tamaño de partida no siempre es 1672x928; ese día era 1498x858. `resize`

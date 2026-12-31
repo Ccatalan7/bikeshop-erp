@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "the-test-app-at-any-size",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/dev/agent_frame.dart",
+      "sha256": "17ad683e23dce3c030aab12620dc44adb689fab3daca377817d316fb5e16e73e"
+    },
+    {
+      "path": "lib/dev/agent_input.dart",
+      "sha256": "06b14804301e8fabb16827bc41a7f4354afa42c36eacc33e9b05dcd3e6bf5241"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "d771d36abae7823753caa98aa746708ab3ed49155c2a87ec22145b0b2faf4064"
+    },
+    {
+      "path": "lib/modules/settings/services/appearance_service.dart",
+      "sha256": "9f77b29054e44f4bd774304e78fc5898b565efd1b8318550fd9545a525afacee"
+    },
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "9b5ccf5cb666d763dec78b18a7a5e445950fa19e0beb14f5a7d8282760b58433"
+    },
+    {
+      "path": "scripts/dev/app_control.test.mjs",
+      "sha256": "cb8526dc6347810224f3795f212386f47c1d4015468d6d2dbaa64b605b8f0eb1"
+    },
+    {
+      "path": "test/widgets/agent_frame_test.dart",
+      "sha256": "c822f3a8d33c72ded9778400507520ec3f7f9feb6f2b0b504acb4bd200b9d13f"
+    }
+  ]
+}

@@ -158,6 +158,7 @@ import 'shared/widgets/notice_width_scope.dart';
 import 'public_router_app.dart';
 import 'shared/services/deep_link_handler.dart';
 import 'shared/services/route_share_service.dart';
+import 'dev/agent_frame.dart';
 import 'dev/agent_input.dart';
 import 'shared/utils/error_words.dart';
 
@@ -419,7 +420,9 @@ Future<void> main() async {
     );
     // Fuera de la web el programa entero ya vino con la app.
     if (!kIsWeb) await ProgramPart.loadBundled(AppRouter.parts);
-    runApp(const VinabikeApp());
+    runApp(kDebugMode
+        ? const AgentFrame(child: VinabikeApp())
+        : const VinabikeApp());
     _logTiming('RUN_APP');
     if (kIsWeb && !isPublicStoreHost) unawaited(loadWebBoldLetters());
 

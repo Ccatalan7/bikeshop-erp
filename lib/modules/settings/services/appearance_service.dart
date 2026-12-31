@@ -66,12 +66,19 @@ class AppearanceService extends ChangeNotifier {
     AppearanceCompanySettingsLoader? companySettingsLoader,
   })  : _supabaseOverride = supabase,
         _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance,
-        _companySettingsLoader = companySettingsLoader;
+        _companySettingsLoader = companySettingsLoader {
+    if (kDebugMode) debugThemeMode.addListener(_notify);
+  }
+
+  /// Con qué tema se mira la app de prueba, sin guardarlo como la preferencia
+  /// de nadie (`app_control.sh view`).
+  static final debugThemeMode = ValueNotifier<ThemeMode?>(null);
 
   SupabaseClient get _supabase => _supabaseOverride ?? Supabase.instance.client;
 
   @override
   void dispose() {
+    if (kDebugMode) debugThemeMode.removeListener(_notify);
     _disposed = true;
     _synchronizationGeneration++;
     _authorityResolutionPending = false;
@@ -92,7 +99,8 @@ class AppearanceService extends ChangeNotifier {
   bool get hasLoadedWithTenant => _hasLoadedWithTenant;
   bool get hasCustomLogo =>
       _companyLogoUrl != null && _companyLogoUrl!.isNotEmpty;
-  ThemeMode get themeMode => _themeMode;
+  ThemeMode get themeMode =>
+      (kDebugMode ? debugThemeMode.value : null) ?? _themeMode;
   String get sidebarPaletteCode => _sidebarPaletteCode;
   bool get messagingUsesSidebarPalette => _messagingUsesSidebarPalette;
   bool get quickChatUsesSidebarPalette => _messagingUsesSidebarPalette;
