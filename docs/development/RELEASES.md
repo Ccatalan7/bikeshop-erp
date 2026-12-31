@@ -175,7 +175,13 @@ corre también sin él en el `PATH` antes de empujar.
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
 a subsequent fix confined to tests/docs does not trigger its `paths` filter.
 Read the live version before reporting delivery; the daily rebuild is pending
-work until its release is verified. `workflow_dispatch` requires a real durable
+work until its release is verified. If the gate only fell on a flaky test
+(2026-12-30, 1.30.0: a test read the clock twice across a minute), push the fix
+and repeat the failed parts of the *first* commit's two runs, gate and store, at
+the same time: `gh run rerun <id> --failed`. The store waits for that gate again
+and publishes the same source. `prepare_erp_update.sh` reads the last *finished*
+store run, so the app can be prepared as soon as the store run is back in
+progress. `workflow_dispatch` requires a real durable
 publication UUID, and cannot substitute for the missing production ledger.
 The exceptional store-only Mac path documented in
 `docs/runbooks/MAIN_BRANCH_CUTOVER.md` remains available under delivery authority:
