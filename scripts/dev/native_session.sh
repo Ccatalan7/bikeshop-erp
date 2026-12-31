@@ -236,6 +236,9 @@ case "${1:-}" in
     fi
     APP_OUT="$RUN_DIR/app.out"
     : > "$APP_OUT"
+    # Con la pantalla bloqueada macOS la duerme (App Nap, prioridad 4): el
+    # 2026-12-30 un reinicio tardó 313 s y cada lectura salía «sin conexión».
+    defaults write "$EXPECTED_DEBUG_BUNDLE_ID" NSAppSleepDisabled -bool YES
     open -n --stdout "$APP_OUT" --stderr "$APP_OUT" \
       "$REPO_ROOT/build/macos/Build/Products/Debug/vinabike_erp.app"
     debug_url=""

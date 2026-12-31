@@ -929,6 +929,13 @@ espera a que terminen los pendientes (`ext.vinabike.input.settle`). Dormida, una
 captura tarda unos 5 s. Reemplaza las notas de cambiar el ancho ±1, llevar la
 app al frente o esperar a que el dueño esté frente al Mac.
 
+**Con la pantalla bloqueada, además macOS la dormía (2026-12-30).** Sin nadie
+mirando, App Nap le baja la prioridad a 4 (`ps -o pri -p <pid>`; despierta es 46 o
+más) y le atrasa los relojes: un reinicio tardó 313 s, cada lectura salía «sin
+conexión» a los 15 s y `shot` se colgaba, así que parecía una falla de la app.
+`native_session.sh start` la abre con `NSAppSleepDisabled` puesto en su propio
+identificador, que sólo tiene la app de prueba.
+
 **Para mostrársela al dueño: `shot archivo.png --scale 2`** (2026-12-23). La
 captura normal sale a la densidad del monitor, que en el externo es 1, y en su
 teléfono se ve borrosa. Ésta dibuja la misma pantalla de nuevo a 2 píxeles por
