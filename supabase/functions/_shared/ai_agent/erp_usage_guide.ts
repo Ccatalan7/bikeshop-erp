@@ -407,7 +407,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "siempre. Desde la versión 1.31.0.\n" +
   "- Al cliente le pareció caro: «Ajustar», en ese panel. Se marca qué queda y qué puede " +
   "esperar, con el total al lado, y se manda de nuevo. Lo que sale queda guardado en la " +
-  "bici y aparece al entregarla y cuando vuelve.\n" +
+  "bici, también una línea recién agregada, y aparece al entregarla y cuando vuelve. Un " +
+  "presupuesto que pasó su fecha se ajusta igual; al enviarlo de nuevo vuelve a estar " +
+  "vigente.\n" +
   "- Lo que el cliente aceptó por el chat y nadie agregó: al terminar o entregar esa bici, " +
   "el ERP lo muestra con su monto («Aceptó y falta agregar») y ofrece «Agregarlo», con las " +
   "líneas ya puestas, o «Terminar sin agregarlo». No detiene nada. Desde la versión 1.27.0.\n" +
