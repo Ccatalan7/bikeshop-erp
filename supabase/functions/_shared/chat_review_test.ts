@@ -201,10 +201,19 @@ Deno.test("the instruction under exam says only what changes, and its format exp
   for (const step of item.properties.paso.enum.filter((step) => step !== "no_aplica")) {
     assertEquals(chatReviewNextSystemPrompt.includes(`"${step}"`), true, step);
   }
-  // La de siempre no lo conoce: sus chats siguen igual hasta pasar el examen.
-  assertEquals(chatReviewSystemPrompt.includes("ya_se_pidio"), false);
-  assertEquals(JSON.stringify(chatReviewOutputSchema).includes("ya_se_pidio"), false);
-  assertEquals("proveedor" in chatReviewOutputSchema.properties.acciones.items.properties, false);
+  // Sin nada en examen, un chat de verdad y un caso del examen se leen con lo mismo.
+  if (chatReviewNextEdits.length === 0) {
+    assertEquals(chatReviewNextSystemPrompt, chatReviewSystemPrompt);
+    assertEquals(chatReviewNextOutputSchema, chatReviewOutputSchema);
+  }
+});
+
+Deno.test("the everyday review knows when the shop already ordered the part", () => {
+  // Pasó su examen el 2026-12-31 (R-376): 25 nuevos y los 49 de siempre, todos bien.
+  assertEquals(chatReviewSystemPrompt.includes(`"ya_se_pidio": una persona del taller`), true);
+  const item = chatReviewOutputSchema.properties.acciones.items;
+  assertEquals(item.properties.paso.enum.includes("ya_se_pidio"), true);
+  assertEquals(item.required.includes("proveedor"), true);
 });
 
 Deno.test("what the shop already ordered is read by the database with the words the instruction teaches", async () => {

@@ -1308,8 +1308,9 @@ que **no mueve la tabla y no se hace nunca solo**: confirmarlo anota el repuesto
   me queda») no tienen que proponer nada: aunque Claude se equivoque en todos, la base bota
   siete, y el que queda es ese mismo cliente antes de pedirlo. Eso lo decide la instrucción,
   y se mide en el examen.
-- La instrucción y el formato que lo enseñan están **en examen**: la lectura de los chats de
-  verdad todavía no los usa.
+- **Pasó su examen el 2026-12-31:** 74 de 74, los 25 nuevos y los 49 de siempre (dos de ésos
+  antes fallaban). Desde ese día es la instrucción de siempre y el interruptor está en `on`.
+  Ocho de los nuevos quedaron en el examen para los cambios que vengan.
 
 ### El examen de la lectura de los chats (2026-12-17, `20261217190000`)
 

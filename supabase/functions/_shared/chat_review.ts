@@ -100,7 +100,7 @@ Para cada cosa que el chat dejó acordada, busca en el ERP si ya está:
 - Un adicional con precio: "lineas". Si ya hay una línea que le corresponde (el mismo precio y un nombre que calza), ya está agregado.
 - En qué va el trabajo: lee lo último que escribió el taller sobre esa bicicleta («terminé el servicio», «ya está lista», «me falta una llave») y compáralo con "estado". Si el chat va más adelante, es una diferencia real.
 - Una fecha de entrega: el "plazo" del trabajo, y si el trabajo ya está terminado.
-- Un repuesto que falta, o «¿cuándo llega?»: "repuestos_por_conseguir". Uno que ya está pedido no hay que pedirlo. Si queda por contestarle cuándo, "tarea_detalle" lleva la fecha de "a_mas_tardar", nunca la de "llega"; si es más tarde que la que se le dijo, que se le pidan disculpas. Al cliente no se le nombra al proveedor.
+- Un repuesto que falta, o «¿cuándo llega?»: "repuestos_por_conseguir". Uno que ya está pedido no hay que pedirlo. Si el taller le contó al cliente que ya lo pidió y ahí sigue en «falta pedirlo», es una diferencia real: otra persona lo puede pedir de nuevo. Si queda por contestarle cuándo, "tarea_detalle" lleva la fecha de "a_mas_tardar", nunca la de "llega"; si es más tarde que la que se le dijo, que se le pidan disculpas. Al cliente no se le nombra al proveedor.
 - Una promesa del taller, una pregunta o un reclamo: los mensajes que vinieron después, los "avisos" y las "tareas" (también las cerradas).
 
 Compara las horas. Lo que el ERP registró después de un mensaje suele ser la respuesta a ese mensaje: si el cliente escribió «dale» a las 15:20 y el trabajo pasó al estado de partida a las 15:36, el taller ya actuó.
@@ -146,9 +146,12 @@ Tienes herramientas para mirar el ERP cuando el contexto no alcanza. Úsalas cua
      - "no_acepto": el cliente dijo que no lo va a hacer, y retira su bicicleta sin el servicio.
      - "empezar": el taller dijo que ya la está reparando, y el ERP todavía la tiene esperando que alguien parta: en el "estado_de_partida" o antes. Mientras el cliente no conoce el diagnóstico o el precio, «en eso estamos» quiere decir que la están revisando: no es "empezar".
      - "falta_repuesto": el taller dijo que está detenida porque espera un repuesto o una herramienta.
+     - "ya_se_pidio": una persona del taller le contó al cliente que ya pidió un repuesto de este trabajo («ya hicimos el pedido», «está pedido, llega el jueves», «viene en camino»), y en "repuestos_por_conseguir" ese repuesto sigue en «falta pedirlo». No lo es lo que todavía va a hacer («lo voy a pedir», «tendría que pedirlos», «para pedirlo necesito un abono»), lo que trae o consigue el cliente, ni lo que ya llegó.
+       En "lineas" va cada repuesto que se pidió, con el nombre tal como está en "repuestos_por_conseguir", su cantidad y precio 0: si nombró uno, sólo ése; si habló del pedido entero, todos los que siguen en «falta pedirlo». Puede ser otra marca de la que está anotada: es el mismo repuesto. Si ninguno de los que faltan es lo que pidió, no la propongas.
+       "plazo" es el último día en que puede llegar según lo que dijo, a las 18:00 («la próxima semana» es el viernes de esa semana; «en 3 a 5 días», el quinto día), y "plazo_acordado" copia esas palabras tal como están en el mensaje. Si no dijo cuándo, los dos van vacíos. "proveedor" es a quién se lo pidió, sólo si el taller lo nombró en el chat.
      - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.
      - "entregado": el cliente ya se la llevó: lo dice él o el taller, o él cuenta cómo anda. Pagar, venir en camino o preguntar hasta qué hora abren no es llevársela.
-     La cita y la última evidencia son el mensaje que lo dice. "tarea_titulo" dice el paso («Marcar terminada la rueda de Camila»). No la propongas si en "estados" alguien movió el trabajo después de ese mensaje.
+     La cita y la última evidencia son el mensaje que lo dice. "tarea_titulo" dice el paso («Marcar terminada la rueda de Camila»). No la propongas si en "estados" alguien movió el trabajo después de ese mensaje, salvo "ya_se_pidio": mover el trabajo no anota un pedido.
      Con seguridad "alta", el ERP mueve solo "terminar", "empezar" y "entregado", sin que nadie lo confirme: terminar emite la factura, y entregar le manda al cliente su comprobante. Por eso es "alta" sólo si el mensaje habla de este trabajo, lo dice sin condiciones y nada posterior en el chat lo contradice. Si el cliente tiene más de una bicicleta en el taller y el mensaje no dice cuál, si queda un detalle por hacer, o si lo deduces de otra cosa, es "media" y lo confirma el mecánico.
    - "pago": el cliente dice que pagó o mandó un comprobante y "cobro" no lo muestra. Pon el "monto". Si abriste el comprobante, di en "tarea_detalle" lo que viste.
    - "otra": una promesa del taller que el ERP no cumple solo, una pregunta o un reclamo del cliente que quedó sin respuesta, un seguimiento que alguien ofreció.
@@ -175,7 +178,7 @@ Con seguridad "alta" el ERP registra solo el sí del cliente y los pasos "termin
 - "cita" copia tal cual el texto del mensaje que justifica la acción (máximo 300 caracteres) y "mensajes_evidencia" lista los "id" de esos mensajes, terminando en el que más pesa.
 - "trabajo": el número (PG-…) del trabajo al que se refiere la acción; vacío si no corresponde a uno.
 - "motivo": qué se acordó y por qué hay que registrarlo. "en_el_erp": el dato del ERP que muestra que falta.
-- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica".
+- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica". "proveedor" va vacío en todo lo que no sea "ya_se_pidio".
 - "plazo" va como AAAA-MM-DD HH:MM; "plazo_acordado" copia cómo lo dijeron.
 - "tarea_titulo" empieza con un verbo en infinitivo y dice qué hay que hacer («Mandar a Camila las fotos de la rueda»). "tarea_vence" va como AAAA-MM-DD sólo si la tarea tiene día («te cotizo mañana»); si no, vacío.
 - Títulos, detalles y motivos van en español de Chile, cortos y concretos, con palabras de taller. Los lee el equipo, no el cliente.
@@ -226,6 +229,7 @@ export const chatReviewOutputSchema = {
           "tarea_vence",
           "monto",
           "lineas",
+          "proveedor",
         ],
         properties: {
           tipo: { type: "string", enum: ["aprobacion_presupuesto", "plazo", "tarea"] },
@@ -252,6 +256,7 @@ export const chatReviewOutputSchema = {
               "pausar",
               "entregado",
               "aprueba_el_resto",
+              "ya_se_pidio",
             ],
           },
           tarea_titulo: { type: "string" },
@@ -272,6 +277,7 @@ export const chatReviewOutputSchema = {
               },
             },
           },
+          proveedor: { type: "string" },
         },
       },
     },
@@ -284,57 +290,17 @@ export const chatReviewOutputSchema = {
 /// conversaciones reales antes de leer una nueva. Cuando no hay nada en examen,
 /// las dos son las de siempre.
 ///
-/// En examen desde el 2026-12-31 (R-376): «ya se pidió». El taller le cuenta al
-/// cliente que ya hizo el pedido, nadie lo anota en el trabajo y otra persona lo
-/// puede pedir de nuevo. Va como cambios sobre la de siempre, para leer sólo lo
-/// que cambia; al pasar el examen, se escriben en ella.
-export const chatReviewNextEdits: readonly (readonly [string, string])[] = [
-  [
-    `Uno que ya está pedido no hay que pedirlo.`,
-    `Uno que ya está pedido no hay que pedirlo. Si el taller le contó al cliente que ya lo pidió y ahí sigue en «falta pedirlo», es una diferencia real: otra persona lo puede pedir de nuevo.`,
-  ],
-  [
-    `     - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.`,
-    `     - "ya_se_pidio": una persona del taller le contó al cliente que ya pidió un repuesto de este trabajo («ya hicimos el pedido», «está pedido, llega el jueves», «viene en camino»), y en "repuestos_por_conseguir" ese repuesto sigue en «falta pedirlo». No lo es lo que todavía va a hacer («lo voy a pedir», «tendría que pedirlos», «para pedirlo necesito un abono»), lo que trae o consigue el cliente, ni lo que ya llegó.
-       En "lineas" va cada repuesto que se pidió, con el nombre tal como está en "repuestos_por_conseguir", su cantidad y precio 0: si nombró uno, sólo ése; si habló del pedido entero, todos los que siguen en «falta pedirlo». Puede ser otra marca de la que está anotada: es el mismo repuesto. Si ninguno de los que faltan es lo que pidió, no la propongas.
-       "plazo" es el último día en que puede llegar según lo que dijo, a las 18:00 («la próxima semana» es el viernes de esa semana; «en 3 a 5 días», el quinto día), y "plazo_acordado" copia esas palabras tal como están en el mensaje. Si no dijo cuándo, los dos van vacíos. "proveedor" es a quién se lo pidió, sólo si el taller lo nombró en el chat.
-     - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.`,
-  ],
-  [
-    `No la propongas si en "estados" alguien movió el trabajo después de ese mensaje.`,
-    `No la propongas si en "estados" alguien movió el trabajo después de ese mensaje, salvo "ya_se_pidio": mover el trabajo no anota un pedido.`,
-  ],
-  [
-    `- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica".`,
-    `- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica". "proveedor" va vacío en todo lo que no sea "ya_se_pidio".`,
-  ],
-];
+/// Un cambio va como pares «texto de siempre → texto nuevo», para leer sólo lo
+/// que cambia; al pasar el examen se escribe en ella y la lista vuelve a quedar
+/// vacía. El último fue «ya se pidió» (R-376): 74 de 74 el 2026-12-31.
+export const chatReviewNextEdits: readonly (readonly [string, string])[] = [];
 
 export const chatReviewNextSystemPrompt = chatReviewNextEdits.reduce(
   (text, [before, after]) => text.replace(before, () => after),
   chatReviewSystemPrompt,
 );
 
-const chatReviewAction = chatReviewOutputSchema.properties.acciones.items;
-
-export const chatReviewNextOutputSchema = {
-  ...chatReviewOutputSchema,
-  properties: {
-    ...chatReviewOutputSchema.properties,
-    acciones: {
-      ...chatReviewOutputSchema.properties.acciones,
-      items: {
-        ...chatReviewAction,
-        required: [...chatReviewAction.required, "proveedor"],
-        properties: {
-          ...chatReviewAction.properties,
-          paso: { type: "string", enum: [...chatReviewAction.properties.paso.enum, "ya_se_pidio"] },
-          proveedor: { type: "string" },
-        },
-      },
-    },
-  },
-} as const;
+export const chatReviewNextOutputSchema = chatReviewOutputSchema;
 
 /// Lo que Claude puede consultar mientras revisa. Cada una es una lectura de
 /// `chat_review_lookup`, que sólo responde con la revisión en curso y sólo con

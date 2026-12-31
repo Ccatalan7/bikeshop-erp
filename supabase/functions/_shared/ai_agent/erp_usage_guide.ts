@@ -201,6 +201,11 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "sin contestar. Si un mensaje dice «hay que pedir…», «Anotar por pedir» lo deja en los " +
   "repuestos de ese trabajo. Lo que se escribe con el taller cerrado le suena al abrir, o " +
   "cuando marque su entrada. Desde la versión 1.27.0.\n" +
+  "- Repuesto que ya se pidió: si el taller se lo escribió al cliente y el trabajo sigue " +
+  "«por pedir», el repuesto sale «por confirmar», con el mensaje y para cuándo llega. «Ya " +
+  "se pidió» lo anota y «Todavía no» lo deja por pedir; está en los repuestos del trabajo, " +
+  "en «Hoy» y bajo ese mensaje, y se deshace ahí mismo. Claude lo propone, no lo anota " +
+  "solo. Desde la versión 1.32.0; antes, bajo el mensaje dice «Aplicar».\n" +
   "- Corregir un gasto: en Contabilidad › Gastos se abre y se edita. Si lo pagó un " +
   "movimiento del banco se cambia qué fue, el proveedor, la categoría y el documento; el " +
   "monto, la fecha y el medio son los del banco. Eliminarlo lo anula, y su movimiento " +

@@ -105,7 +105,7 @@ se anota solo.
 - La fecha y el proveedor van sólo si se dijeron. Si no, queda «ya pedido».
 
 Interruptor: `company_settings.chat_part_ordered_mode`: `off`, `shadow` (sin fila: queda
-anotado lo que habría propuesto y nadie lo ve) u `on`.
+anotado lo que habría propuesto y nadie lo ve) u `on`. En `on` desde el 2026-12-31.
 
 ## El cliente
 
