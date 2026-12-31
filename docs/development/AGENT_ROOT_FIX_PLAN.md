@@ -3316,6 +3316,13 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-31 · **R-365: en el celular cincuenta páginas gastaban una línea en «Viñabike ERP», y la lista de productos empezaba a media
+  pantalla.** La barra ponía ese nombre cuando la página no daba el suyo, y como no cabe al lado de los cinco accesos bajaba a una línea
+  propia; la página ya traía su título en el cuerpo. El encabezado nuevo de Productos se hizo sólo para el computador: en el celular
+  seguían cinco franjas antes del primero. Y en Cobrar, «Transferencia» salía partida. → Sin nombre propio la barra no dice nada, los
+  títulos largos se achican antes que cortarse, y Productos lleva título, cuenta, buscador, filtros y «⋯» en la barra: entran siete en vez
+  de cuatro. **Lección:** las pantallas rehechas se habían probado con letra de prueba y a 400 de ancho; mirarlas con datos reales al ancho
+  del celular del dueño mostró lo que faltaba, y `app_control.sh view 384x832` lo hace sin tocar su ventana.
 - 2026-12-31 · **R-364: la contraseña correcta de una cuenta sin acceso dejaba la entrada girando, y con Google el celular volvía
   a «Entrar» sin decir nada.** La pantalla lo miraba una sola vez, al nacer, y en la dirección del navegador, que en la app no
   existe. Y no poder leer quién es se trataba como no tener acceso: en la web cerraba la sesión con un motivo falso. → La entrada
