@@ -322,7 +322,6 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: 'Bicicletas',
-              touchTargets: true,
               contextLine: filtering ? summary : null,
               search: MainLayoutCompactSearch(
                 fieldKey: _searchKey,

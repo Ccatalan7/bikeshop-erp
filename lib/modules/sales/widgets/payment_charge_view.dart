@@ -256,7 +256,8 @@ class _PaymentChargeViewState extends State<PaymentChargeView> {
     final open = _showsOthers || others.contains(widget.method);
     return LayoutBuilder(builder: (context, box) {
       const gap = 10.0;
-      final columns = box.maxWidth >= 560 ? 4 : 2;
+      // Con menos, «Transferencia» no entra en cuatro.
+      final columns = box.maxWidth >= 680 ? 4 : 2;
       final width = (box.maxWidth - gap * (columns - 1)) / columns;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

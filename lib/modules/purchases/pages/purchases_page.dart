@@ -205,7 +205,6 @@ class _PurchasesPageState extends State<PurchasesPage> {
               // Con los cinco íconos al lado, «Facturas de compra» salía cortado.
               title: 'Compras',
               contextLine: purchaseListSaid(list, failed: _failed),
-              touchTargets: true,
               search: MainLayoutCompactSearch(
                 fieldKey: const ValueKey('purchases-search'),
                 controller: _search,

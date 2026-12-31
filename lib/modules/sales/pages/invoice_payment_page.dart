@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/new_screens.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -72,6 +73,7 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
   @override
   Widget build(BuildContext context) {
     return MainLayout(
+      title: 'Cobrar',
       child: _isLoading
           ? const Center(child: BrandedLoading())
           : _invoice == null
@@ -80,6 +82,7 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
                   ? InvoiceChargeLayout(
                       invoice: _invoice!,
                       onBack: _returnToInvoice,
+                      barSaysIt: ResponsiveViewport.usesCompactShell(context),
                       form: _effectiveBalance(_invoice!) <= 0.01
                           ? null
                           : PaymentForm(
@@ -259,10 +262,14 @@ class InvoiceChargeLayout extends StatelessWidget {
     required this.invoice,
     required this.onBack,
     required this.form,
+    this.barSaysIt = false,
   });
 
   final Invoice invoice;
   final VoidCallback onBack;
+
+  /// La barra del celular ya dice «Cobrar»: aquí va qué factura y de quién.
+  final bool barSaysIt;
 
   /// `null`: ya no debe nada.
   final Widget? form;
@@ -271,11 +278,13 @@ class InvoiceChargeLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final who = [
+    final said = [
+      if (!barSaysIt || invoice.invoiceNumber.isEmpty) 'Cobrar',
       if (invoice.invoiceNumber.isNotEmpty) invoice.invoiceNumber,
       if (invoice.customerName?.trim().isNotEmpty == true)
         invoice.customerName!.trim(),
-    ].join(' · ');
+    ];
+    final who = said.skip(1).join(' · ');
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 860;
       final edge = box.maxWidth >= 600 ? 24.0 : 16.0;
@@ -306,7 +315,7 @@ class InvoiceChargeLayout extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Cobrar',
+                    Text(said.first,
                         style: theme.textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w800)),
                     if (who.isNotEmpty)

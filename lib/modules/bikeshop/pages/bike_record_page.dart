@@ -176,7 +176,6 @@ class _BikeRecordPageState extends State<BikeRecordPage> {
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: _title,
-              touchTargets: true,
               contextLine: _ownerName.isEmpty ? null : _ownerName,
               actions: [
                 if (_snapshot != null)

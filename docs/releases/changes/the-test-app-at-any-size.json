@@ -40,6 +40,10 @@
       "sha256": "cb8526dc6347810224f3795f212386f47c1d4015468d6d2dbaa64b605b8f0eb1"
     },
     {
+      "path": "scripts/dev/native_session.sh",
+      "sha256": "e8619b99335722be12bfbe3797332dd32262b98609c3611e63e50f036378fb7f"
+    },
+    {
       "path": "test/widgets/agent_frame_test.dart",
       "sha256": "c822f3a8d33c72ded9778400507520ec3f7f9feb6f2b0b504acb4bd200b9d13f"
     }

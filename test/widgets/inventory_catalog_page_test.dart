@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/inventory/widgets/product_list_header.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:vinabike_erp/modules/inventory/models/brand_models.dart';
 import 'package:vinabike_erp/modules/inventory/models/catalog_page.dart';
 import 'package:vinabike_erp/modules/inventory/models/category_models.dart';
@@ -13,16 +14,23 @@ import 'package:vinabike_erp/modules/inventory/pages/product_list_page.dart';
 import 'package:vinabike_erp/modules/inventory/services/brand_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/category_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/inventory_service.dart';
+import 'package:vinabike_erp/modules/inventory/widgets/product_phone_list.dart';
+import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/purchases/services/purchase_service.dart';
+import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
 import 'package:vinabike_erp/shared/models/supplier.dart';
 import 'package:vinabike_erp/shared/services/barcode_scanner_service.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
+import 'package:vinabike_erp/shared/services/navigation_service.dart';
 import 'package:vinabike_erp/shared/services/new_screens.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_more_menu.dart';
 
 import '../support/frame_capture.dart';
+import '../support/real_fonts.dart';
 
 class _Database extends Fake implements DatabaseService {}
 
@@ -138,6 +146,10 @@ Future<_Inventory> _open(
   Brightness brightness = Brightness.light,
   ValueNotifier<int>? tab,
   _Inventory? inventory,
+
+  /// La página entera, con la barra del ERP.
+  bool shell = false,
+  double text = 1,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
@@ -153,22 +165,35 @@ Future<_Inventory> _open(
       ChangeNotifierProvider<BrandService>(create: (_) => _Brands()),
       ChangeNotifierProvider<PurchaseService>(create: (_) => _Purchases()),
       ChangeNotifierProvider(create: (_) => BarcodeScannerService()),
+      if (shell) ...[
+        ChangeNotifierProvider(create: (_) => NavigationService()),
+        ChangeNotifierProvider(
+            create: (_) => WorkspaceManager(sessionIdentity: 'productos')),
+        ChangeNotifierProvider(create: (_) => AppearanceService()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
+      ],
     ],
     child: MaterialApp(
       theme: AppTheme.resolve(
           preset: AppearancePresets.vinabike, brightness: brightness),
-      home: Scaffold(
-          body: tab == null
-              ? const ProductListPage(embedded: true)
-              : ValueListenableBuilder<int>(
-                  valueListenable: tab,
-                  builder: (_, index, __) => IndexedStack(
-                          index: index,
-                          sizing: StackFit.expand,
-                          children: const [
-                            ProductListPage(embedded: true),
-                            SizedBox.expand(),
-                          ]))),
+      builder: (context, app) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(text)),
+          child: app!),
+      home: shell
+          ? const ProductListPage()
+          : Scaffold(
+              body: tab == null
+                  ? const ProductListPage(embedded: true)
+                  : ValueListenableBuilder<int>(
+                      valueListenable: tab,
+                      builder: (_, index, __) => IndexedStack(
+                              index: index,
+                              sizing: StackFit.expand,
+                              children: const [
+                                ProductListPage(embedded: true),
+                                SizedBox.expand(),
+                              ]))),
     ),
   ));
   await tester.pump();
@@ -177,7 +202,13 @@ Future<_Inventory> _open(
 }
 
 void main() {
-  setUpAll(prepareFrameCapture);
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:54321', publishableKey: 'test');
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
 
   final field = find.byKey(const ValueKey('inventory-search-field'));
 
@@ -465,7 +496,7 @@ void main() {
       await inventory.requests.single.reply(tester, label: 'Cámara');
       await tester.pumpAndSettle();
       expect(field, findsOneWidget);
-      expect(find.text('Nuevo Producto'), findsOneWidget);
+      expect(find.text('Nuevo producto'), findsOneWidget);
       for (final hidden in const [
         'Importar',
         'Creación masiva',
@@ -524,7 +555,7 @@ void main() {
                         onFilters: null,
                         newLabel: 'Nuevo producto',
                         onNew: () {},
-                        more: [ProductListAction('Columnas', () {})],
+                        more: [VbMoreAction('Columnas', () {})],
                       ))))));
       expect(tester.takeException(), isNull, reason: '$width');
       expect(find.text('Filtros · 2'), findsOneWidget);
@@ -540,5 +571,103 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edición masiva'), findsOneWidget);
     expect(more, findsNothing);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'en un teléfono el primer producto queda bajo la barra · ${brightness.name}',
+        (tester) async {
+      final inventory = await _open(tester,
+          shell: true, size: const Size(384, 832), brightness: brightness);
+      await inventory.requests.single.reply(tester, label: 'Cámara');
+      await tester.pumpAndSettle();
+      // Eran cinco franjas: empezaba a los 394 de 832.
+      final first = tester.getTopLeft(find.byType(ProductPhoneRow).first).dy;
+      expect(first, lessThan(130));
+      expect(find.byType(ProductPhoneRow), findsAtLeast(6));
+      expect(find.text('Viñabike ERP'), findsNothing);
+      expect(find.text('Productos'), findsOneWidget);
+      expect(find.text('103'), findsOneWidget);
+      expect(find.text('3 en stock'), findsAtLeast(6));
+      await captureFrame('productos-4-telefono-${brightness.name}');
+
+      // Tocar la fila la abre: no hay otro botón que haga lo mismo.
+      expect(
+          find.descendant(
+              of: find.byType(ProductPhoneRow).first,
+              matching: find.byType(IconButton)),
+          findsOneWidget);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text('Importar un archivo'), findsOneWidget);
+      expect(find.text('Columnas'), findsNothing);
+      await captureFrame('productos-5-telefono-opciones-${brightness.name}');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('en un teléfono se ve qué se filtró y se quita ahí mismo',
+      (tester) async {
+    final inventory =
+        await _open(tester, shell: true, size: const Size(384, 832));
+    await inventory.requests.single.reply(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(filters);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bajo'));
+    await tester.pump();
+    await inventory.requests.last.reply(tester, total: 4);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver 4 productos'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 filtro'), findsOneWidget);
+    await captureFrame('productos-6-telefono-filtrado-light');
+    await tester.tap(find.text('Quitar'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(inventory.requests.last.query.stock, StockFilter.all);
+    await inventory.requests.last.reply(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('1 filtro'), findsNothing);
+  });
+
+  testWidgets('con letra grande una fila del teléfono no corta el precio',
+      (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final text in const [1.0, 1.3, 1.6]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike, brightness: Brightness.light),
+        builder: (context, app) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(text)),
+            child: app!),
+        home: Scaffold(
+            body: ListView(children: [
+          ProductPhoneRow(
+            name: 'Cadena de once velocidades con un nombre muy largo',
+            about: 'SKU-0001 · Marca · Cadenas',
+            photo: const ColoredBox(color: Color(0xFFE7EEF7)),
+            price: r'$124.990',
+            stock: '12 + parcial',
+            cost: r'$87.450',
+            onOpen: () {},
+            more: [VbMoreAction('Abrir ficha', () {})],
+          ),
+        ])),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$text');
+      for (final said in const [
+        r'$124.990',
+        '12 + parcial',
+        r'Costo $87.450'
+      ]) {
+        expect(find.text(said), findsOneWidget, reason: '$said · $text');
+        expect(tester.getRect(find.text(said)).right, lessThanOrEqualTo(360));
+      }
+    }
   });
 }

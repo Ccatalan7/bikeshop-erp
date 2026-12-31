@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "the-phone-bar-names-its-page",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "En el celular la barra dice en qué página estás",
+  "summary": "Unas cincuenta páginas decían «Viñabike ERP» en una línea aparte, el menú tocaba el título y la fecha del Inicio salía cortada.",
+  "items": [
+    "La barra lleva el nombre de la página en la línea de los íconos, y la página gana ese espacio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "a9f5c3fbbe82ffd38c8e8059f01ea29c42c32f9cbe802a7057be16b647b52e47"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "a44d733c9d299c478793d67201a23c7addf2c64fb80269a33b32f7eca57063d1"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
+      "sha256": "82a979e51e6d6540899f879b274341b49fa9d54915e0be9b4a0a293e3dd52866"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
+      "sha256": "1f5f17ed8e8c44879dd660887454c97b542b045895fa00d2f5056b7338de2345"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchases_page.dart",
+      "sha256": "175c4f0bf8e32b80f4733f1e4c2d06d1627247f6d582f61498e8bc5fdbcde8e7"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "34f5c53d8686c3afddf6110fa9c321189ea7d60e674ab5793d535b6863ef505e"
+    },
+    {
+      "path": "test/widgets/main_layout_compact_actions_test.dart",
+      "sha256": "9b8b3468f3d70d6e975f6800042cfe41cfa215222e76eeec7a52f650ad510a01"
+    }
+  ]
+}

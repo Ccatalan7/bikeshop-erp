@@ -12,6 +12,7 @@ import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../models/product_duplicate_group.dart';
 import '../services/product_merge_service.dart';
+import '../widgets/product_phone_list.dart';
 
 const String productDuplicatesRoute = '/inventory/products/duplicates';
 
@@ -1851,9 +1852,12 @@ class _BigFact extends StatelessWidget {
 /// La franja de la lista de productos: cuántas fichas repetidas quedan.
 /// No ocupa lugar si no hay ninguna.
 class ProductDuplicatesStrip extends StatefulWidget {
-  const ProductDuplicatesStrip({super.key, this.service});
+  const ProductDuplicatesStrip({super.key, this.service, this.isShort = false});
 
   final ProductMergeService? service;
+
+  /// En el celular, en la misma línea que lo demás por revisar.
+  final bool isShort;
 
   static const Key openKey = Key('product-duplicates-strip-open');
 
@@ -1897,6 +1901,14 @@ class _ProductDuplicatesStripState extends State<ProductDuplicatesStrip> {
   Widget build(BuildContext context) {
     final data = _data;
     if (data == null || data.pending == 0) return const SizedBox.shrink();
+    if (widget.isShort) {
+      return ProductNoticeLink(
+        key: ProductDuplicatesStrip.openKey,
+        label: 'Fichas repetidas',
+        count: data.pending,
+        onTap: _open,
+      );
+    }
     final type = _ListType.of(context);
     final scheme = Theme.of(context).colorScheme;
     final counts = [

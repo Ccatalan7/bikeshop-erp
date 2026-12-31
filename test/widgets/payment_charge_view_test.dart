@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -11,6 +12,7 @@ import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/frame_capture.dart';
+import '../support/real_fonts.dart';
 
 PaymentMethod _method(String code, String name,
         {bool number = false, bool iva = false, bool card = false}) =>
@@ -273,6 +275,42 @@ void main() {
       }
     });
   }
+
+  // «Transferenci/a» en el celular y «Transfere/ncia» en el computador.
+  for (final size in const [Size(360, 800), Size(384, 832), Size(992, 640)]) {
+    testWidgets('ningún medio se parte en dos a ${size.width.toInt()}',
+        (tester) async {
+      await loadRealFonts();
+      await _pump(tester, _Host(invoice: _invoice()), size: size);
+      final heights = {
+        for (final code in const [
+          'card_debit',
+          'cash',
+          'transfer',
+          'card_credit'
+        ])
+          tester.getSize(_tile(code)).height,
+      };
+      expect(heights, hasLength(1));
+      final paragraph = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text('Transferencia'), matching: find.byType(RichText)));
+      expect(paragraph.size.height, lessThan(30));
+    });
+  }
+
+  testWidgets('si la barra ya dice «Cobrar», va qué factura y de quién',
+      (tester) async {
+    await _pump(
+        tester,
+        InvoiceChargeLayout(
+            invoice: _invoice(paid: 18000),
+            onBack: () {},
+            form: null,
+            barSaysIt: true));
+    expect(find.text('Cobrar'), findsNothing);
+    expect(find.text('FV-00902'), findsOneWidget);
+    expect(find.text('Marta Soto'), findsOneWidget);
+  });
 
   testWidgets('pagada: no hay nada que cobrar', (tester) async {
     await _pump(

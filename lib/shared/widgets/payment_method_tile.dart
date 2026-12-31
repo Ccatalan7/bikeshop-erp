@@ -37,6 +37,9 @@ class PaymentMethodTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final ink = isChosen ? roles.onSelectionContainer : scheme.onSurface;
+    final name = Text(label,
+        style: theme.textTheme.bodyLarge?.copyWith(
+            color: ink, fontWeight: FontWeight.w600, letterSpacing: 0));
     return Semantics(
       button: true,
       selected: isChosen,
@@ -55,15 +58,20 @@ class PaymentMethodTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 58),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(children: [
                 Icon(isChosen ? Icons.check_circle : _icon(method),
                     size: 20, color: isChosen ? scheme.primary : ink),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(label,
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(color: ink, fontWeight: FontWeight.w600)),
+                  // Una palabra sola no se parte: salía «Transferenci/a» en un
+                  // teléfono de 384.
+                  child: label.contains(' ')
+                      ? name
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: name),
                 ),
               ]),
             ),

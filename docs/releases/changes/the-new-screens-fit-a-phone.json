@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "the-new-screens-fit-a-phone",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "94ef02f7d3d7cad167f0972e25b0c76c188125f05375e739d58a663d54784f79"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_duplicates_page.dart",
+      "sha256": "3456bcd3fa6f9d54b57c227ee84e1c83809925edb9759f53d898a34bb5eba714"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_sheet_doubts_page.dart",
+      "sha256": "579d18d98771c0f60ba4aff8966da83b92967238ab5b00cfa60a80d49e7db9cc"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_list_header.dart",
+      "sha256": "3ab841dab0edee3ce6c8e060a6698574a20ff671469d095de0eae6cb6d00607f"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_phone_list.dart",
+      "sha256": "096277c5e38d79cefa148500b0c1850cc451187366a2a245b4e033e952bd5169"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_payment_page.dart",
+      "sha256": "ec0bbbdf4993e243d6056b1cfe2391d7186d15a2426d3972b5f2a6babeb37117"
+    },
+    {
+      "path": "lib/modules/sales/widgets/payment_charge_view.dart",
+      "sha256": "207500b5afca6261ab14ef8e68496f54c5380ad1c696130e097789c70a9fb26c"
+    },
+    {
+      "path": "lib/shared/widgets/payment_method_tile.dart",
+      "sha256": "bbdd66e271d6aa0a8f398c902022f77350dca010ebf4878bb1ecd60ef969ffe9"
+    },
+    {
+      "path": "test/widgets/inventory_catalog_page_test.dart",
+      "sha256": "3bec689da4d221762100b0ae3d8c406cbfbd86e2d3081782f30f45b29ac77dc9"
+    },
+    {
+      "path": "test/widgets/payment_charge_view_test.dart",
+      "sha256": "371756fc1c7388b3bfb27b28be76803437474408f6c645c800f5d67d578474a2"
+    }
+  ]
+}

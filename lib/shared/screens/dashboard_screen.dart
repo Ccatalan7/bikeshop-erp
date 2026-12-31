@@ -237,7 +237,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       title: 'Inicio',
       compactHeader: MainLayoutCompactHeader(
         title: 'Inicio',
-        contextLine: _shortDate(today),
+        // Sin el año: en el celular salía cortado, «Jue 31 dic 2…».
+        contextLine: homeWeekdayDay(today),
       ),
       child: LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -392,10 +393,6 @@ const _monthsLong = [
 /// «Viernes 18 de diciembre de 2026».
 String _longDate(DateTime day) =>
     '${_weekdaysLong[day.weekday - 1]} ${day.day} de ${_monthsLong[day.month - 1]} de ${day.year}';
-
-/// «Vie 18 dic 2026».
-String _shortDate(DateTime day) =>
-    '${_weekdaysLong[day.weekday - 1].substring(0, 3)} ${homeDayShort(day)} ${day.year}';
 
 class _Heading extends StatelessWidget {
   const _Heading({required this.today});

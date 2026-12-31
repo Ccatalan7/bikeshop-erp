@@ -413,7 +413,6 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                   onClear: _searchController.clear,
                   hintText: invoiceSearchHint,
                 ),
-                touchTargets: true,
                 actions: [
                   SalesInvoiceListMenu(
                     states: _pager.current?.states ?? const {},

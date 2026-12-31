@@ -1563,7 +1563,6 @@ class MainLayoutCompactHeader {
     required this.title,
     this.contextLine,
     this.search,
-    this.touchTargets = false,
     this.actions = const <Widget>[],
   });
 
@@ -1575,9 +1574,6 @@ class MainLayoutCompactHeader {
   final String title;
   final String? contextLine;
   final MainLayoutCompactSearch? search;
-
-  /// Reserve a full 48 px for search and actions in a touch toolbar.
-  final bool touchTargets;
   final List<Widget> actions;
 }
 
@@ -1648,8 +1644,14 @@ class _MainLayoutState extends State<MainLayout> {
     super.dispose();
   }
 
-  String get _compactTitle =>
-      widget.compactHeader?.title ?? widget.title ?? 'Viñabike ERP';
+  /// El nombre de la pestaña, para la página que no dio el suyo: sin él, la
+  /// barra del celular decía «Viñabike ERP» en una línea propia, y eran
+  /// cincuenta páginas (2026-12-30).
+  String? _tabTitle;
+
+  String? get _ownTitle => widget.compactHeader?.title ?? widget.title;
+
+  String get _compactTitle => _ownTitle ?? _tabTitle ?? 'Viñabike ERP';
 
   TextStyle? _compactTitleStyle(
     BuildContext context,
@@ -1676,6 +1678,7 @@ class _MainLayoutState extends State<MainLayout> {
         (header.search != null || header.actions.isNotEmpty)) {
       return true;
     }
+    if (_ownTitle == null) return false;
     return _widthOf(
             context, _compactTitle, _compactTitleStyle(context, chrome)) >
         width - _compactLeadingWidth - _CompactShellActions.width;
@@ -1684,7 +1687,7 @@ class _MainLayoutState extends State<MainLayout> {
   static const double _compactLeadingWidth = 56;
 
   double _compactPageRowHeight(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(52).clamp(52, 72).toDouble();
+      MediaQuery.textScalerOf(context).scale(56).clamp(56, 72).toDouble();
 
   Widget _buildCompactPageRow(
     BuildContext context,
@@ -1696,8 +1699,7 @@ class _MainLayoutState extends State<MainLayout> {
       key: const ValueKey('main-layout-compact-page-row'),
       height: _compactPageRowHeight(context),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, actions.isEmpty ? 16 : 4,
-            header?.touchTargets == true ? 4 : 6),
+        padding: EdgeInsets.fromLTRB(16, 0, actions.isEmpty ? 16 : 4, 8),
         child: Row(
           children: [
             Expanded(
@@ -1761,7 +1763,7 @@ class _MainLayoutState extends State<MainLayout> {
       borderSide: BorderSide(color: chrome.edge),
     );
     return SizedBox(
-      height: widget.compactHeader!.touchTargets ? 48 : 40,
+      height: 48,
       child: TextField(
         key: search.fieldKey,
         controller: search.controller,
@@ -1774,6 +1776,7 @@ class _MainLayoutState extends State<MainLayout> {
         ),
         decoration: InputDecoration(
           isDense: true,
+          visualDensity: VisualDensity.standard,
           filled: true,
           fillColor: chrome.raised,
           hintText: search.hintText,
@@ -1791,11 +1794,9 @@ class _MainLayoutState extends State<MainLayout> {
                   icon: const Icon(Icons.clear_rounded, size: 18),
                   color: chrome.foreground,
                   tooltip: 'Limpiar búsqueda',
-                  style: widget.compactHeader!.touchTargets
-                      ? IconButton.styleFrom(
-                          visualDensity: VisualDensity.standard,
-                          minimumSize: const Size.square(48))
-                      : null,
+                  style: IconButton.styleFrom(
+                      visualDensity: VisualDensity.standard,
+                      minimumSize: const Size.square(48)),
                   onPressed: search.onClear,
                 ),
           border: fieldBorder,
@@ -1803,9 +1804,10 @@ class _MainLayoutState extends State<MainLayout> {
           focusedBorder: fieldBorder.copyWith(
             borderSide: BorderSide(color: chrome.accent, width: 1.5),
           ),
+          // Llena los 48: con menos quedaba arriba y tocaba el título.
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 10,
-            vertical: 9,
+            vertical: 14,
           ),
         ),
         onChanged: search.onChanged,
@@ -1828,19 +1830,23 @@ class _MainLayoutState extends State<MainLayout> {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        // El título entero va antes que su dato: en dos líneas cabe junto a
-        // los cinco accesos («Lo que no p…»), con su dato al final si le queda
-        // lugar («Caja de Andes · 2 de 3»).
-        if (_widthOf(context, title, style) > box.maxWidth) {
-          final two = style?.copyWith(fontSize: 14, height: 1.2);
-          final whole = TextSpan(text: title, style: two, children: [
+        // El título entero va antes que su dato, y su dato antes que el tamaño:
+        // «Productos» no cabía por cuatro puntos y se quedaba sin su cuenta.
+        final small = style?.copyWith(fontSize: 14, height: 1.2);
+        final fitting = [style, small]
+            .where((one) => _widthOf(context, title, one) <= box.maxWidth)
+            .firstOrNull;
+        // En dos líneas cabe junto a los cinco accesos («Lo que no p…»), con su
+        // dato al final si le queda lugar («Caja de Andes · 2 de 3»).
+        if (fitting == null) {
+          final whole = TextSpan(text: title, style: small, children: [
             if (contextLine.isNotEmpty)
               TextSpan(text: ' · $contextLine', style: quiet),
           ]);
           return Text.rich(
             _fitsInTwoLines(context, whole, box.maxWidth)
                 ? whole
-                : TextSpan(text: title, style: two),
+                : TextSpan(text: title, style: small),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           );
@@ -1849,7 +1855,7 @@ class _MainLayoutState extends State<MainLayout> {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: style,
+          style: fitting,
         );
         if (contextLine.isEmpty) return line;
         return Column(
@@ -1922,6 +1928,8 @@ class _MainLayoutState extends State<MainLayout> {
     final workspaceState = scopedWorkspace == null
         ? null
         : workspaceManager.workspaceById(scopedWorkspace.id);
+    final tabTitle = workspaceState?.title.trim() ?? '';
+    _tabTitle = tabTitle.isEmpty ? null : tabTitle;
     final isPinnedWorkspace = workspaceState?.isPinned ?? false;
     final isDrawerVisible = !isPinnedWorkspace &&
         (workspaceState?.isDrawerVisible ?? navigationService.isDrawerVisible);
@@ -2158,13 +2166,6 @@ class _MainLayoutState extends State<MainLayout> {
                         },
                         tooltip: 'Abrir menú principal',
                         color: compactChrome.foreground,
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          side: BorderSide(color: compactChrome.edge),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                       ),
                     ),
           title: _buildCompactBarTitle(

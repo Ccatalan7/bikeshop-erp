@@ -2,21 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
+import '../../../shared/widgets/vb_more_menu.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
-
-/// Una cosa de «⋯».
-class ProductListAction {
-  const ProductListAction(this.label, this.onTap,
-      {this.icon, this.isOn, this.startsGroup = false});
-
-  final String label;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  /// `null`: hace algo. Con valor, está encendida o apagada y lo dice.
-  final bool? isOn;
-  final bool startsGroup;
-}
 
 /// El encabezado de Productos y de Servicios en el computador (dueño,
 /// 2026-12-29: «que esté a la vista lo que precisamente tiene que estar»): qué
@@ -52,7 +39,7 @@ class ProductListHeader extends StatelessWidget {
   final VoidCallback? onFilters;
   final String newLabel;
   final VoidCallback onNew;
-  final List<ProductListAction> more;
+  final List<VbMoreAction> more;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +88,7 @@ class ProductListHeader extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         if (box.maxWidth < 760) {
           return Column(children: [
-            Row(children: [Expanded(child: name), create, _more(context)]),
+            Row(children: [Expanded(child: name), create, _more]),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: search),
@@ -122,43 +109,13 @@ class ProductListHeader extends StatelessWidget {
           const SizedBox(width: 10),
           create,
           const SizedBox(width: 2),
-          _more(context),
+          _more,
         ]);
       }),
     );
   }
 
-  Widget _more(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    if (more.isEmpty) return const SizedBox(width: 8);
-    return PopupMenuButton<ProductListAction>(
-      key: const ValueKey('product-list-more'),
-      tooltip: 'Más opciones',
-      icon: const Icon(Icons.more_horiz),
-      position: PopupMenuPosition.under,
-      onSelected: (action) => action.onTap(),
-      itemBuilder: (context) => [
-        for (final action in more) ...[
-          if (action.startsGroup) const PopupMenuDivider(height: 9),
-          PopupMenuItem(
-            value: action,
-            child: Row(children: [
-              SizedBox(
-                width: 30,
-                child: switch (action.isOn) {
-                  true => Icon(Icons.check, size: 20, color: scheme.primary),
-                  false => null,
-                  null =>
-                    Icon(action.icon, size: 20, color: scheme.onSurfaceVariant),
-                },
-              ),
-              Expanded(
-                  child: Text(action.label, style: theme.textTheme.bodyMedium)),
-            ]),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget get _more => more.isEmpty
+      ? const SizedBox(width: 8)
+      : VbMoreMenu(key: const ValueKey('product-list-more'), actions: more);
 }

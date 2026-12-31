@@ -273,6 +273,44 @@ void main() {
     expect(title.didExceedMaxLines, isFalse);
   });
 
+  // Eran cincuenta páginas con «Viñabike ERP» en una línea propia.
+  testWidgets('la página que no da su nombre lleva el de su pestaña',
+      (tester) async {
+    await _pump(tester, width: 384, tab: 'Movimientos de inventario');
+    expect(find.text('Viñabike ERP'), findsNothing);
+    expect(find.byKey(const ValueKey('main-layout-compact-page-row')),
+        findsNothing);
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Movimientos de inventario'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(title.didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('un título que casi cabe se achica y no pierde su dato',
+      (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      width: 384,
+      header: MainLayoutCompactHeader(
+        title: 'Productos',
+        contextLine: '1.734 · \$4.577.154 en bodega',
+        search:
+            MainLayoutCompactSearch(controller: controller, onChanged: (_) {}),
+      ),
+    );
+    expect(find.text('Productos'), findsOneWidget);
+    expect(find.text('1.734'), findsOneWidget);
+    // El buscador se toca entero, y no pisa el título.
+    final field = tester.getRect(find.byType(TextField));
+    expect(field.height, 48);
+    expect(field.top, greaterThan(tester.getRect(find.text('1.734')).bottom));
+  });
+
   testWidgets('con buscador, un título largo usa dos líneas', (tester) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);
@@ -314,11 +352,16 @@ void main() {
 Future<void> _pump(
   WidgetTester tester, {
   required double width,
-  required MainLayoutCompactHeader header,
+  MainLayoutCompactHeader? header,
+  String? tab,
   double scale = 1,
 }) async {
   final navigation = NavigationService();
   final workspaces = WorkspaceManager(sessionIdentity: 'compact-$width-$scale');
+  if (tab != null) {
+    workspaces.addWorkspace(title: tab, initialRoute: '/inventory/movements');
+    workspaces.activeWorkspace!.title = tab;
+  }
   final appearance = AppearanceService();
   final chat = ChatProvider();
   addTearDown(navigation.dispose);
@@ -338,6 +381,8 @@ Future<void> _pump(
         ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
         ChangeNotifierProvider<AppearanceService>.value(value: appearance),
         ChangeNotifierProvider<ChatProvider>.value(value: chat),
+        if (tab != null)
+          Provider<Workspace>.value(value: workspaces.activeWorkspace!),
       ],
       child: MaterialApp(
         theme: AppTheme.resolve(
@@ -345,7 +390,7 @@ Future<void> _pump(
           brightness: Brightness.light,
         ),
         home: MainLayout(
-          title: header.title,
+          title: header?.title,
           compactHeader: header,
           body: const SizedBox.expand(),
         ),

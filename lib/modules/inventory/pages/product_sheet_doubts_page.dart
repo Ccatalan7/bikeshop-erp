@@ -8,6 +8,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../services/product_sheet_service.dart';
+import '../widgets/product_phone_list.dart';
 
 const String productSheetDoubtsRoute = '/inventory/products/to-look-at';
 
@@ -32,11 +33,18 @@ String _howMany(int count) => count == 1 ? '1 producto' : '$count productos';
 /// La franja de la lista de productos: cuántos hay que mirar en la mano. No
 /// ocupa lugar si no hay ninguno.
 class ProductSheetDoubtsStrip extends StatefulWidget {
-  const ProductSheetDoubtsStrip({super.key, this.read = readProductsToLookAt});
+  const ProductSheetDoubtsStrip({
+    super.key,
+    this.read = readProductsToLookAt,
+    this.isShort = false,
+  });
 
   static const Key openKey = Key('products-to-look-at-open');
 
   final ProductsToLookAtReader read;
+
+  /// En el celular, en la misma línea que lo demás por revisar.
+  final bool isShort;
 
   @override
   State<ProductSheetDoubtsStrip> createState() =>
@@ -69,6 +77,14 @@ class _ProductSheetDoubtsStripState extends State<ProductSheetDoubtsStrip> {
   @override
   Widget build(BuildContext context) {
     if (_count == 0) return const SizedBox.shrink();
+    if (widget.isShort) {
+      return ProductNoticeLink(
+        key: ProductSheetDoubtsStrip.openKey,
+        label: 'Mirar en la bodega',
+        count: _count,
+        onTap: _open,
+      );
+    }
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     return Container(

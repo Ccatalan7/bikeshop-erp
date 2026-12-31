@@ -19,11 +19,11 @@ import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/barcode_scanner_service.dart';
 import '../../../shared/services/new_screens.dart';
-import '../../../shared/services/screen_opens.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/vb_more_menu.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 
 import '../../purchases/services/purchase_service.dart';
@@ -49,6 +49,7 @@ import '../widgets/product_detail_pane.dart';
 import '../widgets/product_detail_sheet.dart';
 import '../widgets/product_list_compact_surface.dart';
 import '../widgets/product_list_header.dart';
+import '../widgets/product_phone_list.dart';
 import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
 import 'product_sheet_doubts_page.dart';
@@ -76,7 +77,7 @@ extension InventoryCatalogScopeX on InventoryCatalogScope {
   String get title => isServices ? 'Servicios' : 'Productos';
   String get singularLabel => isServices ? 'servicio' : 'producto';
   String get pluralLabel => isServices ? 'servicios' : 'productos';
-  String get newButtonLabel => isServices ? 'Nuevo Servicio' : 'Nuevo Producto';
+  String get newButtonLabel => isServices ? 'Nuevo servicio' : 'Nuevo producto';
   String get searchHint => isServices
       ? 'Buscar por nombre, código o categoría...'
       : 'Buscar por nombre, SKU, marca...';
@@ -1151,7 +1152,91 @@ class _ProductListPageState extends State<ProductListPage> {
     final body = _buildBody(theme);
     if (widget.embedded) return body;
 
-    return MainLayout(child: body);
+    return MainLayout(
+      title: _catalogTitle,
+      compactHeader: _onPhone ? _phoneHeader() : null,
+      child: body,
+    );
+  }
+
+  /// La lista rehecha en un teléfono: su título, el buscador y «⋯» van en la
+  /// barra. Antes había cinco franjas y el primer producto quedaba a media
+  /// pantalla (2026-12-30).
+  bool get _onPhone =>
+      _isNew &&
+      !widget.embedded &&
+      ResponsiveViewport.usesCompactShell(context);
+
+  /// «1.734 · $4.577.154 en bodega».
+  String get _said {
+    final summary = _pager.current;
+    return [
+      if (_total != 0) _count.format(_total),
+      if (!_isServicesScope && summary != null && _total != 0)
+        '${jobStepMoney(summary.inventoryCost)} en bodega',
+    ].join(' · ');
+  }
+
+  MainLayoutCompactHeader _phoneHeader() => MainLayoutCompactHeader(
+        title: _catalogTitle,
+        contextLine: _said,
+        search: MainLayoutCompactSearch(
+          fieldKey: const ValueKey('inventory-search-field'),
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          onClear: () {
+            _searchController.clear();
+            _onSearchChanged('');
+          },
+          hintText:
+              _isServicesScope ? 'Nombre o código' : 'Nombre, SKU o marca',
+        ),
+        actions: [
+          IconButton(
+            key: const ValueKey('product-list-filters'),
+            tooltip: 'Filtros',
+            onPressed: () => _showMobileFilters(Theme.of(context)),
+            icon: Badge(
+              isLabelVisible: _activeFilterCount > 0,
+              label: Text('$_activeFilterCount'),
+              child: const Icon(Icons.tune_rounded),
+            ),
+          ),
+          VbMoreMenu(
+              key: const ValueKey('product-list-more'), actions: _moreActions),
+        ],
+      );
+
+  /// Lo que va entre la barra y la lista: lo filtrado, o lo que hay que revisar.
+  Widget _phoneLine(ThemeData theme) {
+    final filters = _activeFilterCount;
+    if (filters > 0) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+        child: Row(children: [
+          Expanded(
+            child: Text(filters == 1 ? '1 filtro' : '$filters filtros',
+                style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 13, color: theme.colorScheme.onSurfaceVariant)),
+          ),
+          TextButton(
+            onPressed: _resetFilters,
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: const Text('Quitar'),
+          ),
+        ]),
+      );
+    }
+    if (_isServicesScope || _isMultiSelectMode || _searchTerm.isNotEmpty) {
+      return const SizedBox.shrink();
+    }
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4),
+      child: Wrap(children: [
+        ProductSheetDoubtsStrip(isShort: true),
+        ProductDuplicatesStrip(isShort: true),
+      ]),
+    );
   }
 
   Widget _buildBody(ThemeData theme) {
@@ -1159,9 +1244,16 @@ class _ProductListPageState extends State<ProductListPage> {
       return const Center(child: BrandedLoading());
     }
 
-    return Column(
+    final onPhone = _onPhone;
+    final page = Column(
+      crossAxisAlignment:
+          onPhone ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
       children: [
-        if (_isNew && !ResponsiveViewport.usesCompactShell(context)) ...[
+        if (onPhone) ...[
+          _phoneLine(theme),
+          if (!_isMultiSelectMode && _isServicesScope)
+            const ServicePricesStrip(),
+        ] else if (_isNew && !ResponsiveViewport.usesCompactShell(context)) ...[
           _buildNewHeader(theme),
           // Con filtros puestos su línea no se esconde: se ve qué se filtró.
           if (_showsFilters || _activeFilterCount > 0)
@@ -1217,23 +1309,77 @@ class _ProductListPageState extends State<ProductListPage> {
         ),
       ],
     );
+    if (!onPhone) return page;
+    return Stack(children: [
+      page,
+      Positioned(
+        right: 16,
+        bottom: 16,
+        child: FloatingActionButton.extended(
+          key: const ValueKey('product-list-new'),
+          heroTag: null,
+          onPressed: _openNewProduct,
+          backgroundColor: theme.colorScheme.primary,
+          foregroundColor: theme.colorScheme.onPrimary,
+          icon: const Icon(Icons.add),
+          label: Text(widget.catalogScope.newButtonLabel),
+        ),
+      ),
+    ]);
+  }
+
+  /// Lo que se usa a veces, igual en el computador y en el celular.
+  List<VbMoreAction> get _moreActions {
+    final cards = _viewMode == ProductViewMode.cards;
+    return [
+      if (!_isServicesScope) ...[
+        VbMoreAction('Importar un archivo', _openProductImport,
+            icon: Icons.file_upload_outlined, counts: 'productos:importar'),
+        VbMoreAction('Crear varios', _openBulkCreateWorkspace,
+            icon: Icons.add_box_outlined, counts: 'productos:crear-varios'),
+        VbMoreAction('Editar varios', _openBulkEditWorkspace,
+            icon: Icons.rule_folder_outlined,
+            counts: 'productos:editar-varios'),
+      ],
+      // En la tabla se ordena tocando el nombre de la columna.
+      if (cards || _onPhone)
+        for (final option in ProductSortOption.values)
+          VbMoreAction(
+            option.label,
+            () => setState(() {
+              _sortOption = option;
+              _applyFilters();
+            }),
+            isOn: _sortOption == option,
+            startsGroup: option == ProductSortOption.values.first,
+          )
+      else
+        VbMoreAction('Columnas', _showColumnCustomizer,
+            icon: Icons.view_column_outlined,
+            startsGroup: true,
+            counts: 'productos:columnas'),
+      VbMoreAction(
+        'Ver en tarjetas',
+        () => setState(() =>
+            _viewMode = cards ? ProductViewMode.table : ProductViewMode.cards),
+        isOn: cards,
+        startsGroup: cards || _onPhone,
+        counts: 'productos:tarjetas',
+      ),
+      if (!_isServicesScope)
+        VbMoreAction(
+          'Lector de códigos',
+          () => _setScannerEnabled(!_isScannerEnabled),
+          isOn: _isScannerEnabled,
+          counts: 'productos:lector',
+        ),
+    ];
   }
 
   Widget _buildNewHeader(ThemeData theme) {
-    final summary = _pager.current;
-    final cards = _viewMode == ProductViewMode.cards;
-    void used(String what, VoidCallback run) {
-      ScreenOpens.shared.panel('productos:$what');
-      run();
-    }
-
     return ProductListHeader(
       title: _catalogTitle,
-      count: [
-        if (_total != 0) _count.format(_total),
-        if (!_isServicesScope && summary != null && _total != 0)
-          '${jobStepMoney(summary.inventoryCost)} en bodega',
-      ].join(' · '),
+      count: _said,
       search: _buildSearchField(theme),
       filters: _activeFilterCount,
       showsFilters: _showsFilters || _activeFilterCount > 0,
@@ -1242,50 +1388,7 @@ class _ProductListPageState extends State<ProductListPage> {
           : () => setState(() => _showsFilters = !_showsFilters),
       newLabel: widget.catalogScope.newButtonLabel,
       onNew: _openNewProduct,
-      more: [
-        if (!_isServicesScope) ...[
-          ProductListAction(
-              'Importar un archivo', () => used('importar', _openProductImport),
-              icon: Icons.file_upload_outlined),
-          ProductListAction('Crear varios',
-              () => used('crear-varios', _openBulkCreateWorkspace),
-              icon: Icons.add_box_outlined),
-          ProductListAction('Editar varios',
-              () => used('editar-varios', _openBulkEditWorkspace),
-              icon: Icons.rule_folder_outlined),
-        ],
-        // En la tabla se ordena tocando el nombre de la columna.
-        if (cards)
-          for (final option in ProductSortOption.values)
-            ProductListAction(
-              option.label,
-              () => setState(() {
-                _sortOption = option;
-                _applyFilters();
-              }),
-              isOn: _sortOption == option,
-              startsGroup: option == ProductSortOption.values.first,
-            )
-        else
-          ProductListAction(
-              'Columnas', () => used('columnas', _showColumnCustomizer),
-              icon: Icons.view_column_outlined, startsGroup: true),
-        ProductListAction(
-          'Ver en tarjetas',
-          () => used(
-              'tarjetas',
-              () => setState(() => _viewMode =
-                  cards ? ProductViewMode.table : ProductViewMode.cards)),
-          isOn: cards,
-          startsGroup: cards,
-        ),
-        if (!_isServicesScope)
-          ProductListAction(
-            'Lector de códigos',
-            () => used('lector', () => _setScannerEnabled(!_isScannerEnabled)),
-            isOn: _isScannerEnabled,
-          ),
-      ],
+      more: _moreActions,
     );
   }
 
@@ -3558,7 +3661,9 @@ class _ProductListPageState extends State<ProductListPage> {
       if (product == null) return const SizedBox(height: 104);
       return card
           ? _buildProductCard(product, theme)
-          : _buildMobileProductRow(product, theme);
+          : _onPhone
+              ? _buildPhoneRow(product, theme)
+              : _buildMobileProductRow(product, theme);
     });
   }
 
@@ -3568,12 +3673,60 @@ class _ProductListPageState extends State<ProductListPage> {
       key: const PageStorageKey<String>('inventory-compact-product-list'),
       controller: _tableScrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      // El último queda sobre «Nuevo producto».
+      padding: EdgeInsets.only(bottom: _onPhone ? 88 : 0),
       itemCount: _total,
       itemBuilder: (_, index) => _continuousItem(index, theme, card: false),
     );
   }
 
-  Widget _buildMobileProductRow(Product product, ThemeData theme) {
+  Widget _buildPhoneRow(Product product, ThemeData theme) {
+    final (:label, :color) = _stockSaid(product, theme);
+    final quantity = _effectiveInventoryQty(product);
+    return ProductPhoneRow(
+      name: product.name,
+      about: {
+        product.sku.trim(),
+        product.brand?.trim() ?? '',
+        _resolveCategoryName(product)?.trim() ?? '',
+      }.where((text) => text.isNotEmpty).join(' · '),
+      photo: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: ImageService.buildProductImage(
+          imageUrl: product.imageUrl,
+          size: 52,
+          isListThumbnail: true,
+        ),
+      ),
+      price: jobStepMoney(product.price),
+      stock: product.isService || !product.tracksInventory
+          ? null
+          : product.isSet
+              ? label
+              : quantity == 0
+                  ? 'Sin stock'
+                  : '$quantity en stock',
+      stockInk: color,
+      cost: product.cost > 0 ? jobStepMoney(product.cost) : null,
+      isActive: product.isActive,
+      onOpen: () => _handleProductAction('edit', product),
+      more: [
+        VbMoreAction('Abrir ficha', () => _handleProductAction('edit', product),
+            icon: Icons.open_in_new_rounded),
+        if (product.tracksInventory && (product.id ?? '').isNotEmpty)
+          VbMoreAction('Movimientos y costo',
+              () => _handleProductAction('movements', product),
+              icon: Icons.swap_vert_rounded),
+        VbMoreAction('Eliminar', () => _handleProductAction('delete', product),
+            icon: Icons.delete_outline_rounded,
+            startsGroup: true,
+            isDestructive: true),
+      ],
+    );
+  }
+
+  /// Cuánto queda, y con qué color.
+  ({String label, Color color}) _stockSaid(Product product, ThemeData theme) {
     final stockQty = _effectiveInventoryQty(product);
     final isLowStock = product.tracksInventory &&
         stockQty > 0 &&
@@ -3603,6 +3756,11 @@ class _ProductListPageState extends State<ProductListPage> {
             : setAvailability?.hasPartialStock == true || isLowStock
                 ? const Color(0xFFC65D08)
                 : theme.colorScheme.primary;
+    return (label: stockLabel, color: stockColor);
+  }
+
+  Widget _buildMobileProductRow(Product product, ThemeData theme) {
+    final (label: stockLabel, color: stockColor) = _stockSaid(product, theme);
     final secondaryLabel = [
       product.brand,
       product.model,
