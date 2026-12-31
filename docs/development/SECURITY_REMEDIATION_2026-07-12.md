@@ -43,11 +43,11 @@
 | Legacy Supabase `service_role` JWT | Disabled 2026-12-31 and its HS256 secret revoked; 401 in REST, Auth and Storage | Done. Undo exists (`legacy?enabled=true`, key back to `previously_used`), and `public.api_request_gate` would still refuse this key. |
 | Legacy Supabase `anon` JWT | Disabled with the other one; every client uses the publishable key | Done. No device entered with it in the hours watched after the change. |
 | Zoho OAuth clients/refresh tokens | Dead: the provider answers `invalid_client` to the exposed pairs (2026-12-30) | Nothing reads `zoho_tokens`; drop the table with the owner's word. |
-| Odoo API keys | Two exposed fingerprints removed from source | Identify the owning Odoo users, create least-privilege replacements, verify read/import tasks, revoke both old keys. |
+| Odoo API keys | Dead: the instance no longer exists (404, checked 2026-12-31) | Done. |
 | ERP shared debug login | Rotated 2026-12-30: the exposed password opens nothing | The shop's account enters with Google, or sets a password from «Olvidé mi contraseña». |
 | Google/Firebase client keys | Expected in generated client configuration | Verify both API and application restrictions; retain only keys needed by the corresponding web/iOS/Android app. |
 | Historical Gemini/Google server key | The four exposed keys are expired (checked 2026-12-31) | Done. AI runs server-side. |
-| Historical WhatsApp token | Present in historical documentation | Compare with the active Supabase secret fingerprint, stage a replacement, verify messaging/webhook operations, then revoke if matched or still valid. |
+| Historical WhatsApp token | No Meta token in the history of any document or environment file (checked 2026-12-31) | Done. The one in use lives only in the function secrets. |
 
 ## Rotation protocol
 

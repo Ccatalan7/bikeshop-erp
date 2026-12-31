@@ -99,10 +99,10 @@ void main() {
       form,
       contains("'products' || 'pending' => _JobWorkbenchTab.products"),
     );
-    expect(
-      router,
-      contains("initialTab: state.uri.queryParameters['tab']"),
-    );
+    // `tab` abre el formulario en esa pestaña, también con la página nueva del
+    // trabajo encendida: quien pide una parte viene a cambiarla.
+    expect(router, contains("initialTab: asked['tab']"));
+    expect(router, contains("if (asked.containsKey('tab') ||"));
     expect(table, contains('void _showReplacingQuotationSnackBar('));
     expect(table, contains('void _clearQuotationSnackBars()'));
     expect(table, contains('messenger.clearSnackBars();'));
