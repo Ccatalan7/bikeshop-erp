@@ -980,6 +980,27 @@ storefront, the sitemap generator, the link editor (`routeForPage(template:)`)
 and `PublicPagePublication` consume it. A guide never falls back to Flutter:
 Flutter has no `/guias`.
 
+«Sigue leyendo» offers three guides, first the ones this one links to or that
+link to it (`websiteGuidesToReadNext`, 2026-12-31): a guide is tied to another
+by a link its blocks hold, never by a list kept apart.
+
+## New block types and older apps (2026-12-31)
+
+An app that does not know a block type reads it as a banner, and saving the
+page from it would write that banner back; a store server that does not know
+it hands the page to Flutter, or leaves the block out of a guide. A new type (`route`, `figure`, `table`)
+goes out in this order: its data function when it has one, the HTML store, the
+app on the computers where the site is edited, and only then a page that uses
+it. What can be a new option of an existing block (`list` and `bySize` in
+«Productos», the collage in «Galería») is one: an older app keeps the keys it
+does not know and draws the block as before.
+
+A products block that asks the visitor for a size (`bySize`) answers from each
+product's sheet through `get_public_product_size_fits_v1`, never from its name
+or its category. The sizes offered, the rule that decides what fits and the
+words the visitor reads live once in `website_tyre_sizes.dart`; the store's
+page script writes the same words, and the tests hold both to them.
+
 ## Management workspaces and canonical ownership
 
 Page composition and catalog pages on the canvas show the persistent

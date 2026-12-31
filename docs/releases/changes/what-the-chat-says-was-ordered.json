@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "id": "what-the-chat-says-was-ordered",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "8bd4404e232b9374aa148bdfb39b854862b876b25c0b7017a932ca2971e7d805"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_sheet_copy.dart",
+      "sha256": "aed63bbb4c652683d563ac3ff445eaae00ca0153c80d0080f147b4c9c52f9549"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_buy.dart",
+      "sha256": "44511f6c4c3f4e3cd8ca81fa996768c58965fd5cb9398e2d5e41464b2778426c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "38e09bbaeb4ed3f3aa7c2490ce95123f4b7586c8e15ea5be54a15a863aae5dca"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "ba96876bbc288ccc3ab683a8467ec97c4e250ae5fa1fb8fc86e78f71f23aafc4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_view.dart",
+      "sha256": "d0b99635949c5c6475bfdb956347464921744274f453f31ff77b22f08919d542"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_parts.dart",
+      "sha256": "19c99024405065756f76ba6234055ccaad9063aa39e3a0caca1ea72b477bf320"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_parts_copy.dart",
+      "sha256": "723e2fb40938600922f62b19cf59bbe866585e8679c227dcf570d2fb84f8d60e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "39909e4f13f7719dc4d576a1e3657e4a89df7b4c69fc4318577365c489874844"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_controller.dart",
+      "sha256": "a1c7480e0ede728d40b922d8c70a44d06cd3912c937838b625c9f2ae2373d9c2"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "d1fb1fdb50d188b170978596cf3dfdc2a4f2afe05582b582bae16eb84371c1ad"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_parts_service.dart",
+      "sha256": "b3fcafefdcc00695401c5ce09cd4f5a55a675f2a288c6f4f8faf39a78d8c2ec3"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "27851873f0f8e165ad4515590c078d921d946391ac601d1c474cf3fbdca30d36"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_row.dart",
+      "sha256": "c180629390489842a8187a105388d62b21dce9da45b070da3d9516b99b17e93e"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_actions.dart",
+      "sha256": "a2139ff284123d1a2030999ae11ed2a373c7082ea41222de332e713b9b4e7748"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "36e56f6aba913cc6ab72d59ee9eb6b72a55dcb94dcdbf3dfb5afd1991401a765"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_panel.dart",
+      "sha256": "45719cd83eecc1beaf52eac24442b1fa1401643e988390c8a85df422c95ade0d"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_chats.dart",
+      "sha256": "d3b8ab1819f7e0b121b45ac2e800cedbe7cabe51736279d65d544120c61b2eca"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "afd484131a02453eb0dad2667167e5d60fe38c8252311cc15f7e8edb4cd6c2bd"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "6c3244fcd698c97012eb92e83af96d0264c1a5d1c78d353d4a9b0c6c1391e2e3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "49c94202fb0de57cc28b4ad94f411f7677fc68d074b1edd0b9adeb639961012a"
+    },
+    {
+      "path": "lib/shared/home/home_queues.dart",
+      "sha256": "5e5a124dcd65f05383b40a550ef4f721fcb4447ce98dc65205d6b1c241e01464"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "3474fced7fc5fc2d077e6bf51fc883e0f2c59e98218560c12f06a9175d9741bf"
+    }
+  ]
+}

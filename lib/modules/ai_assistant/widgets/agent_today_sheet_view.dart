@@ -1138,6 +1138,20 @@ class _PlainSheet extends StatelessWidget {
       item: item,
       now: now,
       action: action,
+      options: [
+        if (item.part?.heard != null)
+          AgentTodaySheetOption(
+            Icons.close,
+            'Todavía no se pide',
+            () => onRun(
+              item,
+              const AgentTodayButton(
+                  'Todavía no se pide', AgentTodayAction.notOrdered),
+              context,
+            ),
+            key: const ValueKey('agent-today-sheet-not-ordered'),
+          ),
+      ],
       children: [
         if (_Why.hasAny(line, reasons))
           card(_Why(line: line, reasons: reasons)),
@@ -1204,6 +1218,7 @@ class _PlainSheet extends StatelessWidget {
           },
         AgentTodayAction.openCustomer => 'Abrir su ficha',
         AgentTodayAction.openTask => 'Abrir la tarea',
+        AgentTodayAction.openParts => 'Ver sus repuestos',
         _ => button.label,
       };
 }

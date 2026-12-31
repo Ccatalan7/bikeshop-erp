@@ -117,7 +117,13 @@ Deno.test("when there is none, the email says so with each note and no amounts",
     },
   };
   const email = renderQuoteEmail(payload);
-  assert(email.subject === "Sobre tu cotización COT-26-00001", email.subject);
+  assert(email.subject === "Sobre su cotización COT-26-00001", email.subject);
+  for (const order of ["responde", "Responde", "escríbenos", "tu cotización", "pediste"]) {
+    assert(
+      !email.html.includes(order),
+      `no order nor tuteo when there is nothing to sell: ${order}`,
+    );
+  }
   assert(email.html.includes("Por ahora no lo tenemos"), "one product, in singular");
   assert(email.html.includes("Maza trasera &lt;b&gt;"), "names are escaped");
   assert(email.html.includes("Ese modelo no volvió a llegar"), "the line's note");

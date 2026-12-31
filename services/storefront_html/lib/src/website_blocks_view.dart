@@ -13,6 +13,7 @@ import 'package:vinabike_public_core/modules/website/models/website_hero_content
 import 'package:vinabike_public_core/modules/website/models/website_section_anchor.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
 import 'package:vinabike_public_core/modules/website/models/website_destination.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_color_value.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
@@ -34,7 +35,9 @@ import 'website_content_blocks_view.dart';
 import 'website_products_view.dart';
 import 'website_section_blocks_view.dart';
 import 'website_reviews_view.dart';
+import 'website_figure_view.dart';
 import 'website_route_view.dart';
+import 'website_table_view.dart';
 import 'website_video_banner_view.dart';
 
 /// Draws the editor's blocks as Flutter's `WebsiteBlockRenderer` does, for
@@ -48,7 +51,9 @@ class BlockRenderContext {
     this.products = const {},
     this.productLists = const {},
     this.prices = const {},
+    this.sizes = const {},
     this.thumbnails = const {},
+    this.leadBlock,
     this.draft = false,
     this.tenantId,
     DateTime? now,
@@ -70,8 +75,17 @@ class BlockRenderContext {
   /// dispatch time; one the cart does not take today is missing.
   final Map<String, double> prices;
 
+  /// What each product a block offers by the size printed on the tyre
+  /// fits, by id ([WebsiteProductsBlockContract.choosesSize]).
+  final Map<String, WebsiteProductSizes> sizes;
+
   /// Smaller copies of product photos, by the photo's URL.
   final Map<String, PublicImageThumbnail> thumbnails;
+
+  /// The id of the page's first block, the one on screen as it opens: its
+  /// picture is fetched before the rest, and the others' when they near the
+  /// screen.
+  final String? leadBlock;
 
   /// What an image of the photo [url], one of the block's own, takes to
   /// bring the copy its [places] need ([photoSources]). The editor's draft
@@ -509,6 +523,8 @@ const pageCoveredBlockTypes = {
   WebsiteBlockType.partnersBanner,
   WebsiteBlockType.canvas,
   WebsiteBlockType.route,
+  WebsiteBlockType.figure,
+  WebsiteBlockType.table,
 };
 
 /// Whether a page that draws [types] draws this block: its type, and what
@@ -558,6 +574,8 @@ Component? sharedBlock(ComposedBlock composed, BlockRenderContext context) {
     WebsiteBlockType.partnersBanner => PartnersStripView(composed, context),
     WebsiteBlockType.canvas => CanvasBlockView(composed, context),
     WebsiteBlockType.route => RouteBlockView(composed, context),
+    WebsiteBlockType.figure => FigureBlockView(composed, context),
+    WebsiteBlockType.table => TableBlockView(composed, context),
     _ => null,
   };
 }

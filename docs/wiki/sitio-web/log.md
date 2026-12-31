@@ -4,6 +4,13 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-31 — capacidad — [editor](paginas/editor-del-sitio.md#bloques): bloques «Imagen» (rótulos sobre una foto) y «Tabla»,
+  y «Productos» en lista o por medida, con lo que cada ficha dice que calza. Con ellos, la guía «Medidas de neumáticos de
+  bicicleta», lista para publicar. «Sigue leyendo» parte por las guías que se enlazan. [Repo]
+- 2026-12-31 — ingesta — [medidas de neumáticos](fuentes/medidas-de-neumaticos.md): 14 medidas en pulgadas y milímetros,
+  comprobadas en Michelin, Schwalbe, Cycling UK y Sheldon Brown, y las dos válvulas. Una medida con fracción puede ser dos
+  aros: la primera versión de la guía decía que no.
+- 2026-12-31 — capacidad — [catálogo](paginas/catalogo-y-fichas.md#cuándo-sale-un-producto): la foto que le falta a un producto la saca quien está en el local, con su teléfono y sobre una hoja blanca; las del frente y del interior se suben en la misma página. Tres listas de fotos salen de lo que espera al dueño. [Repo]
 - 2026-12-30 — capacidad — [checkout](paginas/checkout-y-pedidos.md#entrar-con-google-al-pagar-2026-12-30): «Continuar con Google» al
   pagar, con lo escrito y el carro intactos, y oculto donde Google lo rechaza; el login y el QR salen por el mismo camino. Tres
   fallas de Safari y del teléfono que se vieron al probarlo, en «Trampas». [Repo]

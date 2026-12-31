@@ -337,8 +337,8 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
         AgentTodaySheetCheck(
           key: ValueKey('agent-today-buy-job-${line.part.id}'),
           title: stockProductName(line.part.name),
-          detail: stockOrderJobDetail(line.job, line.part.since,
-              now: widget.now.toUtc()),
+          detail:
+              stockOrderJobDetail(line.job, line.part, now: widget.now.toUtc()),
           isOn: line.included,
           onTap: () => _needs.toggleJob(line),
         ),

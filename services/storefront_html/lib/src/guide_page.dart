@@ -121,7 +121,8 @@ List<Component> _title(PageHeading heading) => [
     ),
 ];
 
-/// «Sigue leyendo»: the other guides, newest first, as the index lists them.
+/// «Sigue leyendo»: three other guides (`websiteGuidesToReadNext`), as the
+/// index lists them.
 Component? guideRelated(GuideChrome guide) {
   if (guide.related.isEmpty) return null;
   return section(classes: 'guide-more', [
@@ -220,12 +221,30 @@ List<WidthBand> guideOpeningBands(
 /// (`data-bands`) is not there at the others, and there the block after it
 /// is the first: counted in the document alone, a block shown only on
 /// phones pushed the route 48 px down on every other screen.
-String guideLeadCss(List<WidthBand> bands) => [
-  for (final band in bands)
-    '@media ${band.mediaQuery}{.guide-head+.blocks:has(>.blk:nth-child(1 of '
-        ':not([data-bands]:not([data-bands~="${band.index}"])))>.rt)'
+///
+/// A picture from edge to edge does the same, and shares the header's grey:
+/// no rule between the two.
+String guideLeadCss(List<WidthBand> bands) {
+  final rules = <String>[];
+  for (final band in bands) {
+    final first =
+        '.blk:nth-child(1 of '
+        ':not([data-bands]:not([data-bands~="${band.index}"])))';
+    rules
+      ..add(
+        '@media ${band.mediaQuery}{.guide-head+.blocks:has(>$first>.rt)'
         '{padding-top:0}}',
-].join('\n');
+      )
+      ..add(
+        '@media ${band.mediaQuery}{'
+        '.guide-head+.blocks:has(>$first>.fg-full,>$first>.zw>.fg-full)'
+        '{padding-top:0}'
+        '.guide-head:has(+.blocks>$first>.fg-full,+.blocks>$first>.zw>.fg-full)'
+        '{border-bottom:0}}',
+      );
+  }
+  return rules.join('\n');
+}
 
 /// The rules of the guides: their header, the rows of the index and of
 /// «Sigue leyendo», and how a guide draws the editor's blocks
@@ -304,7 +323,14 @@ String guidePageCss(WebsiteThemeRoles theme) {
 .guide-body :is(.sec-t,.st-t,.ct-t){font-size:$heading;line-height:1.15;text-transform:none;max-width:none}
 .guide-body :is(.ft-t,.prod-head h2){font-size:$heading;line-height:1.15;text-align:left}
 .guide-body .prod-head h2{font-weight:400;letter-spacing:0}
-@media (max-width:599.98px){.guide-body :is(.sec-t,.st-t,.ct-t,.ft-t,.prod-head h2){font-size:min($heading,30px);line-height:1.2}}
+.guide-body :is(.sec-t,.ft-t,.prod-head h2,.txt.heading){color:var(--ink)}
+/* On a phone every section starts at the same edge: the store's own pages
+   inset a products block's words and cards, a guide has its column. */
+@media (max-width:599.98px){
+.guide-body :is(.sec-t,.st-t,.ct-t,.ft-t,.prod-blk .prod-head h2){font-size:min($heading,30px);line-height:1.2}
+.guide-body .prod-blk :is(.prod-head,.prod-tabs,.prod-list,.sz){margin-inline:0}
+.guide-body .prod-blk .prod-grid{padding-inline:0}
+}
 .guide-body .prod-rows{grid-template-columns:minmax(0,1fr);border-top-color:var(--ink)}
 .guide-body .sec-eye{margin:0 0 10px;font:500 16px/1.4 var(--body);letter-spacing:0;text-transform:none;color:var(--s-mut)}
 .guide-body .sec-hd.ruled{padding-bottom:24px}

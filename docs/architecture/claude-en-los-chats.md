@@ -1190,6 +1190,7 @@ las notas. Lo que ya está hecho queda `skipped` con su motivo en
 | `already_added` | Cada línea propuesta ya está en el trabajo con el mismo precio, agregada desde una hora antes del mensaje; o la línea que cambiaba de precio ya lo tiene, lo haya puesto quien sea |
 | `changed_since` | La línea que cambiaba de precio ya no cuesta lo que costaba al leer el chat, o ya no está: lo decidió una persona (`20261217050000`) |
 | `already_moved` | El paso que decía el chat ya se ve en la tabla, o alguien movió el trabajo después de lo que Claude leyó |
+| `already_ordered` | «Ya se pidió», y ese repuesto ya no está por pedir: lo trajo un pedido, o alguien lo anotó |
 | `answered` | Tarea de contestar: una persona del taller escribió en ese chat después de lo que Claude leyó |
 | `quote_sent` | Tarea de mandar el presupuesto: salió una versión, o alguien adjuntó el PDF, después |
 | `job_delivered` | Cualquiera de esas dos, y la bici se entregó después |
@@ -1288,6 +1289,28 @@ subía de precio; la tabla decía «Pendiente» y «Hoy» pedía diagnosticarla.
   (20261217200000): está en «Claude reconoce la duda en el chat y deja el ajuste
   listo».
 
+### «Ya se pidió» (2026-12-31, `20261231710000`)
+
+El taller le cuenta al cliente que ya hizo el pedido y nadie lo anota en el trabajo. Es un
+paso más de la tarea `estado` (`ya_se_pidio`, `part_ordered` en `payload.paso`), y es el único
+que **no mueve la tabla y no se hace nunca solo**: confirmarlo anota el repuesto como pedido
+(`job-parts-contract.md`).
+
+- **La base lo une a un repuesto que falta** (`chat_part_ordered_read_internal`) o lo bota,
+  con su motivo en `usage.botadas`: `sin_repuesto`, `no_lo_dijo_el_taller`, `dudosa`,
+  `apagada`. Con dos piezas que calzan igual no adivina. **Sin trabajo también se bota**: el
+  ensayo con chats de verdad mostró que quedaba como una tarea suelta que no anota nada.
+- **El proveedor, sólo si su nombre está en el mensaje**, y la fecha, sólo si está por venir.
+- Uno nuevo reemplaza al anterior sólo si nombra todo lo que nombraba: «y el piñón también»
+  no borra que ya se pidió la cadena.
+- **Medido el 2026-12-31 con 60 días de chats:** uno solo lo decía de verdad, y es el que
+  se propone. Ocho parecidos («lo tendría que pedir», «falta un abono», «cómprala tú», «no
+  me queda») no tienen que proponer nada: aunque Claude se equivoque en todos, la base bota
+  siete, y el que queda es ese mismo cliente antes de pedirlo. Eso lo decide la instrucción,
+  y se mide en el examen.
+- La instrucción y el formato que lo enseñan están **en examen**: la lectura de los chats de
+  verdad todavía no los usa.
+
 ### El examen de la lectura de los chats (2026-12-17, `20261217190000`)
 
 La instrucción que lee los chats es larga, y cambiarla para un caso puede echar a
@@ -1295,7 +1318,9 @@ perder otro. **No se cambia la instrucción (`_shared/chat_review.ts`) ni el mod
 sin correr el examen.** El cambio se escribe en `chatReviewNextSystemPrompt` y se
 publica así: sólo la leen los casos que traen `"instruccion": "siguiente"` en su
 contexto. Cuando pasa, reemplaza a `chatReviewSystemPrompt` y se saca la clave de
-los casos.
+los casos. Desde el 2026-12-31 va como la lista de lo que cambia (`chatReviewNextEdits`),
+para leer sólo eso, y con su propio formato de salida (`chatReviewNextOutputSchema`): un paso
+nuevo no se puede contestar con el de siempre.
 
 - `chat_review_cases` guarda lo que Claude habría recibido ese día (`context`), lo
   que tenía que dejar (`debe`) y lo que no (`nunca`). Son conversaciones de
@@ -1356,7 +1381,8 @@ la barra derecha (desde el 2026-12-10 la entrada de todos los días; la página
 `/taller/claude` es la misma lista a lo ancho), una nota bajo el mensaje que prueba cada cosa en el chat, y en el formulario del
 trabajo la nota de la entrega, la del sí y el bloque de líneas del adicional.
 El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
-(20261203040000); si no, la lista.
+(20261203040000); si no, la lista. «Ya se pidió» se ve además en el panel de repuestos y
+en su fila de «Hoy», y no abre otra.
 
 ### Bordes que ya costaron algo
 

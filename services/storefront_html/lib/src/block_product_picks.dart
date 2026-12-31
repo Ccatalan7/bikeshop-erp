@@ -53,7 +53,10 @@ class BlockProductList {
   static int poolSize(
     WebsiteProductsBlockContract contract,
     WebsiteProductsTab tab,
-  ) => shuffles(contract, tab)
+  ) => contract.choosesSize
+      // Chosen by size, any product of the category may be the one.
+      ? WebsiteProductsBlockContract.sizePool
+      : shuffles(contract, tab)
       ? (contract.maxProducts * 2).clamp(1, 32)
       : contract.maxProducts;
 
@@ -93,6 +96,7 @@ class PagePicks {
     this.ids = const [],
     this.lists = const [],
     this.priceIds = const [],
+    this.sizeCategories = const [],
   });
 
   final List<String> ids;
@@ -103,6 +107,11 @@ class PagePicks {
   /// what is in stock, a price is said of everything the cart takes today,
   /// what is sold with a dispatch time too.
   final List<String> priceIds;
+
+  /// The categories whose products a block offers by the size printed on
+  /// the tyre ([WebsiteProductsBlockContract.choosesSize]): what each one's
+  /// sheet says it fits is read with them. Their products are in [lists].
+  final List<String> sizeCategories;
 
   bool get isEmpty => ids.isEmpty && lists.isEmpty && priceIds.isEmpty;
 }
@@ -118,6 +127,7 @@ PagePicks pagePicks(Map<String, dynamic> page) {
   final ids = <String>{};
   final lists = <BlockProductList>{};
   final priceIds = <String>{};
+  final sizeCategories = <String>{};
   void canvas(Map<String, dynamic> document) {
     final picks = canvasDocumentPicks(document);
     ids.addAll(picks.ids);
@@ -132,6 +142,7 @@ PagePicks pagePicks(Map<String, dynamic> page) {
     switch (block['block_type']) {
       case 'products':
         final contract = WebsiteProductsBlockContract.fromData(data);
+        if (contract.choosesSize) sizeCategories.add(contract.categoryId!);
         if (!contract.hasTabs && contract.productSource == 'manual') {
           ids.addAll(contract.productIds);
         } else {
@@ -160,6 +171,7 @@ PagePicks pagePicks(Map<String, dynamic> page) {
     ids: ids.toList(growable: false),
     lists: lists.toList(growable: false),
     priceIds: priceIds.toList(growable: false),
+    sizeCategories: sizeCategories.toList(growable: false),
   );
 }
 

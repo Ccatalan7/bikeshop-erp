@@ -37,14 +37,14 @@ class JobPartsForms {
       JobPartsOrder(supplierId: supplierId, touch: touch, onDone: onDone);
 
   Widget elsewhere({
-    required JobPart part,
+    required List<JobPart> parts,
     required bool touch,
     required bool busy,
     required bool failed,
     required void Function(String? supplierId, DateTime? on) onSave,
   }) =>
       JobPartsElsewhere(
-        part: part,
+        parts: parts,
         touch: touch,
         busy: busy,
         failed: failed,
@@ -188,11 +188,12 @@ class _JobPartsOrderState extends State<JobPartsOrder> with StockOrderActions {
   }
 }
 
-/// Se pidió sin pasar por el ERP: a quién, y para cuándo si se sabe.
+/// Se pidió sin pasar por el ERP: a quién, y para cuándo si se sabe. Lo que el
+/// taller ya dijo por chat viene puesto.
 class JobPartsElsewhere extends StatefulWidget {
   const JobPartsElsewhere({
     super.key,
-    required this.part,
+    required this.parts,
     required this.touch,
     required this.busy,
     required this.failed,
@@ -200,7 +201,8 @@ class JobPartsElsewhere extends StatefulWidget {
     this.suppliers,
   });
 
-  final JobPart part;
+  /// Los que se pidieron juntos.
+  final List<JobPart> parts;
   final bool touch;
   final bool busy;
   final bool failed;
@@ -215,8 +217,8 @@ class JobPartsElsewhere extends StatefulWidget {
 
 class _JobPartsElsewhereState extends State<JobPartsElsewhere> {
   late List<Supplier> _suppliers = widget.suppliers ?? const [];
-  String? _supplierId;
-  DateTime? _on;
+  late String? _supplierId = widget.parts.first.heard?.supplierId;
+  late DateTime? _on = widget.parts.first.heard?.on;
 
   @override
   void initState() {
@@ -257,7 +259,8 @@ class _JobPartsElsewhereState extends State<JobPartsElsewhere> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            stockProductName(widget.part.name),
+            [for (final part in widget.parts) stockProductName(part.name)]
+                .join('\n'),
             style: TextStyle(
               fontSize: 14,
               height: 1.3,

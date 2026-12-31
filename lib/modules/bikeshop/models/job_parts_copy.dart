@@ -66,8 +66,19 @@ JobPartsLine? jobPartsLine(
   }
   final many = waiting.length > 1;
   final subject = many ? '${waiting.length} repuestos' : waiting.first.label;
-  final missing =
+  final unasked =
       waiting.where((part) => part.step == JobPartStep.missing).toList();
+  final missing = unasked.where((part) => part.heard == null).toList();
+  if (missing.isEmpty && unasked.isNotEmpty) {
+    // El taller ya le dijo al cliente que los pidió.
+    return JobPartsLine(
+      subject,
+      unasked.length < waiting.length
+          ? '${unasked.length} por confirmar'
+          : 'por confirmar',
+      JobPartsTone.urgent,
+    );
+  }
   if (missing.isNotEmpty) {
     if (missing.length < waiting.length) {
       return JobPartsLine(
@@ -252,6 +263,36 @@ String? jobPartUnits(JobPart part, {String? who}) {
 String _list(List<String> names) => names.length < 2
     ? names.join()
     : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+
+/// `Viene de Distribuidora Norte · llega el vie 8`: lo que el taller dijo del
+/// pedido, además de que ya lo hizo. Nulo si no dijo más.
+String? jobPartHeardTitle(JobPartHeard heard, {required DateTime now}) {
+  final said = [
+    if (heard.supplier case final supplier?) 'viene de $supplier',
+    if (heard.on case final on?)
+      '${jobPartDays(on, now: now) > 0 ? 'debía llegar' : 'llega'} '
+          '${jobPartDay(on, now: now)}',
+  ].join(' · ');
+  return said.isEmpty ? null : '${said[0].toUpperCase()}${said.substring(1)}';
+}
+
+/// `Elena · ayer 18:30`: quién lo escribió y cuándo.
+String jobPartHeardMoment(JobPartHeard heard, {required DateTime now}) => [
+      heard.by ?? 'Taller',
+      if (heard.at case final at?) _moment(at, now),
+    ].join(' · ');
+
+/// `hoy 18:30`, `ayer 18:30`, `el lun 28 18:30`.
+String _moment(DateTime at, DateTime now) {
+  final local = _local(at);
+  final day = switch (jobPartDays(at, now: now)) {
+    0 => 'hoy',
+    1 => 'ayer',
+    _ => 'el ${jobPartShortDay(at, now: now)}',
+  };
+  return '$day ${local.hour.toString().padLeft(2, '0')}:'
+      '${local.minute.toString().padLeft(2, '0')}';
+}
 
 /// `Llega en 1 a 5 días`.
 String? jobPartBuyDays(JobPartBuy buy) => switch ((buy.fastest, buy.slowest)) {

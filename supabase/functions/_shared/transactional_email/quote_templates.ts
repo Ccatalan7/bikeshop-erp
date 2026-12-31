@@ -169,15 +169,19 @@ export function renderQuoteEmail(payload: JsonRecord): RenderedQuoteEmail {
       }. Te escribimos para coordinar el pago y la entrega.`,
       button: "Ver tu cotización",
     },
+    // Sin tuteo ni órdenes: a quien no se le puede vender no se le pide nada.
     unavailable: {
-      subject: `Sobre tu cotización ${number}`,
+      subject: `Sobre su cotización ${number}`,
       title: several ? "Por ahora no los tenemos" : "Por ahora no lo tenemos",
       lead: several
-        ? "Revisamos los productos que pediste y hoy no están disponibles. Si te sirve una alternativa, responde este correo y la buscamos."
-        : "Revisamos el producto que pediste y hoy no está disponible. Si te sirve una alternativa, responde este correo y la buscamos.",
-      button: "Ver tu cotización",
+        ? "Revisamos los productos de su cotización y hoy no están disponibles. Si le sirve una alternativa, con gusto la buscamos."
+        : "Revisamos el producto de su cotización y hoy no está disponible. Si le sirve una alternativa, con gusto la buscamos.",
+      button: "Ver la cotización",
     },
   }[kind];
+  const footer = kind === "unavailable"
+    ? "Las respuestas a este correo llegan directo al taller."
+    : "Responde este correo si tienes dudas.";
 
   const greeting = firstName ? `Hola ${firstName},` : "Hola,";
   const font = brand.bodyStack;
@@ -289,7 +293,7 @@ ${table}${notes}${prepayNote}${button}
 </td></tr>
 <tr><td style="padding:18px 28px;border-top:1px solid ${LINE};font-family:${font};font-size:12px;line-height:18px;color:${MUTED};">${
     escapeHtml(storeName)
-  }. Responde este correo si tienes dudas.</td></tr>
+  }. ${escapeHtml(footer)}</td></tr>
 </table></td></tr></table></body></html>`;
 
   const textLines = [

@@ -6,6 +6,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/chat_review_service.dart';
+import '../services/job_parts_service.dart';
 import 'claude_acts_section.dart' show claudeActColor, claudeActIcon;
 
 /// Lo que Claude registró o propone en una conversación o en un trabajo, para
@@ -82,6 +83,7 @@ class ChatReviewNotesController extends ChangeNotifier {
     notifyListeners();
     try {
       final updated = await _service.command(item.id, command);
+      JobPartsService.shared.followHeard(updated);
       if (!_disposed) {
         _items = [
           for (final current in _items)
@@ -227,7 +229,7 @@ class ChatReviewNote extends StatelessWidget {
           TextSpan(text: ' ($who, $stamp). Lo puso Claude.'),
         ],
       ChatReviewKind.task => [
-          TextSpan(text: 'Claude dejó ${item.subject}. '),
+          TextSpan(text: 'Claude ${item.noteText}. '),
           quote,
           TextSpan(text: ' ($who, $stamp).'),
         ],
@@ -255,7 +257,7 @@ class ChatReviewNote extends StatelessWidget {
             )
           else if (onApply != null)
             VbButton(
-              label: 'Aplicar',
+              label: item.applyLabel,
               density: density,
               busy: busy,
               onPressed: onApply,

@@ -182,12 +182,6 @@ Con seguridad "alta" el ERP registra solo el sí del cliente y los pasos "termin
 - "resumen": una o dos frases sobre en qué está la conversación y qué muestra el ERP.
 - Si no hay nada que registrar, "acciones" va vacío: un chat que el ERP ya refleja no necesita nada. Si nadie quedó de venir, "visitas" va vacío.`;
 
-/// La instrucción que se está examinando. Un caso del examen con
-/// `"instruccion": "siguiente"` en su contexto corre con ésta, y un chat de
-/// verdad nunca la trae: así un cambio se prueba con conversaciones reales
-/// antes de leer una nueva. Cuando no hay nada en examen, es la misma.
-export const chatReviewNextSystemPrompt = chatReviewSystemPrompt;
-
 export const chatReviewOutputSchema = {
   type: "object",
   additionalProperties: false,
@@ -278,6 +272,64 @@ export const chatReviewOutputSchema = {
               },
             },
           },
+        },
+      },
+    },
+  },
+} as const;
+
+/// La instrucción que se está examinando. Un caso del examen con
+/// `"instruccion": "siguiente"` en su contexto corre con ésta y con su formato
+/// de salida, y un chat de verdad nunca la trae: así un cambio se prueba con
+/// conversaciones reales antes de leer una nueva. Cuando no hay nada en examen,
+/// las dos son las de siempre.
+///
+/// En examen desde el 2026-12-31 (R-376): «ya se pidió». El taller le cuenta al
+/// cliente que ya hizo el pedido, nadie lo anota en el trabajo y otra persona lo
+/// puede pedir de nuevo. Va como cambios sobre la de siempre, para leer sólo lo
+/// que cambia; al pasar el examen, se escriben en ella.
+export const chatReviewNextEdits: readonly (readonly [string, string])[] = [
+  [
+    `Uno que ya está pedido no hay que pedirlo.`,
+    `Uno que ya está pedido no hay que pedirlo. Si el taller le contó al cliente que ya lo pidió y ahí sigue en «falta pedirlo», es una diferencia real: otra persona lo puede pedir de nuevo.`,
+  ],
+  [
+    `     - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.`,
+    `     - "ya_se_pidio": una persona del taller le contó al cliente que ya pidió un repuesto de este trabajo («ya hicimos el pedido», «está pedido, llega el jueves», «viene en camino»), y en "repuestos_por_conseguir" ese repuesto sigue en «falta pedirlo». No lo es lo que todavía va a hacer («lo voy a pedir», «tendría que pedirlos», «para pedirlo necesito un abono»), lo que trae o consigue el cliente, ni lo que ya llegó.
+       En "lineas" va cada repuesto que se pidió, con el nombre tal como está en "repuestos_por_conseguir", su cantidad y precio 0: si nombró uno, sólo ése; si habló del pedido entero, todos los que siguen en «falta pedirlo». Puede ser otra marca de la que está anotada: es el mismo repuesto. Si ninguno de los que faltan es lo que pidió, no la propongas.
+       "plazo" es el último día en que puede llegar según lo que dijo, a las 18:00 («la próxima semana» es el viernes de esa semana; «en 3 a 5 días», el quinto día), y "plazo_acordado" copia esas palabras tal como están en el mensaje. Si no dijo cuándo, los dos van vacíos. "proveedor" es a quién se lo pidió, sólo si el taller lo nombró en el chat.
+     - "pausar": quedó detenida por otra razón, de acuerdo con el cliente.`,
+  ],
+  [
+    `No la propongas si en "estados" alguien movió el trabajo después de ese mensaje.`,
+    `No la propongas si en "estados" alguien movió el trabajo después de ese mensaje, salvo "ya_se_pidio": mover el trabajo no anota un pedido.`,
+  ],
+  [
+    `- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica".`,
+    `- Los campos que no aplican al tipo de acción van vacíos ("", 0 o []), y "tarea_tipo" y "paso" van "no_aplica". "proveedor" va vacío en todo lo que no sea "ya_se_pidio".`,
+  ],
+];
+
+export const chatReviewNextSystemPrompt = chatReviewNextEdits.reduce(
+  (text, [before, after]) => text.replace(before, () => after),
+  chatReviewSystemPrompt,
+);
+
+const chatReviewAction = chatReviewOutputSchema.properties.acciones.items;
+
+export const chatReviewNextOutputSchema = {
+  ...chatReviewOutputSchema,
+  properties: {
+    ...chatReviewOutputSchema.properties,
+    acciones: {
+      ...chatReviewOutputSchema.properties.acciones,
+      items: {
+        ...chatReviewAction,
+        required: [...chatReviewAction.required, "proveedor"],
+        properties: {
+          ...chatReviewAction.properties,
+          paso: { type: "string", enum: [...chatReviewAction.properties.paso.enum, "ya_se_pidio"] },
+          proveedor: { type: "string" },
         },
       },
     },
@@ -620,15 +672,23 @@ async function runChatReviewLookup(
   };
 }
 
-function splitAskedInstructions(context: unknown): { instructions: string; context: unknown } {
+/// Con qué instrucción y qué formato se lee: los de siempre, o los que se
+/// examinan si el caso los pide.
+function splitAskedInstructions(
+  context: unknown,
+): { instructions: string; schema: unknown; context: unknown } {
+  const current = { instructions: chatReviewSystemPrompt, schema: chatReviewOutputSchema };
   if (!context || typeof context !== "object" || !("instruccion" in context)) {
-    return { instructions: chatReviewSystemPrompt, context };
+    return { ...current, context };
   }
   const { instruccion, ...rest } = context as Record<string, unknown>;
-  return {
-    instructions: instruccion === "siguiente" ? chatReviewNextSystemPrompt : chatReviewSystemPrompt,
-    context: rest,
-  };
+  return instruccion === "siguiente"
+    ? {
+      instructions: chatReviewNextSystemPrompt,
+      schema: chatReviewNextOutputSchema,
+      context: rest,
+    }
+    : { ...current, context: rest };
 }
 
 export async function runChatReview(
@@ -643,7 +703,7 @@ export async function runChatReview(
     return { state: "ignored" };
   }
   const { asked, context: asMade } = splitAskedModel(redeemed.data);
-  const { instructions, context } = splitAskedInstructions(asMade);
+  const { instructions, schema, context } = splitAskedInstructions(asMade);
   const model = asked ?? deps.model;
   const now = deps.now ?? (() => Date.now());
   const startedAt = now();
@@ -728,7 +788,7 @@ export async function runChatReview(
         messages,
         output_config: {
           effort: deps.effort,
-          format: { type: "json_schema", schema: chatReviewOutputSchema },
+          format: { type: "json_schema", schema },
         },
       });
     } catch (error) {

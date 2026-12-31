@@ -1544,6 +1544,12 @@ la subconsulta es un error de sintaxis y no se escribe nada (2026-11-18, la
 escritura de las filas de /servicios; se confirmó con el md5 del valor que no
 había cambiado y se repitió sin `--format json`).
 
+Un archivo que parte con `\set` también va en formato table. En csv y json el
+texto viaja con `-c`, y la consola toma su primera línea como una sola orden:
+no corre lo que sigue y termina en 0. El 2026-12-31 un ensayo en producción
+«salió bien» así, sin haber corrido nada; se notó porque no imprimió filas.
+Desde ese día `query.sh` lo rechaza y dice qué formato usar.
+
 Check presence, never print values, connection strings, or credential-bearing
 commands. Sources and per-consumer scope are in `SUPABASE_WORKFLOW.md`
 ("Credentials and what each one does"). A publishable/anon key is public client
@@ -1806,6 +1812,13 @@ local, es el de `supabase/sql/core_schema.sql` (md5 `f94314ae…`). Copiar del
 archivo de migración habría desplegado una reescritura sin probar de todos los
 inserts de mensajes en vez de las dos líneas que cambiaban. Costó una vuelta:
 la primera comparación dio md5 distinto y obligó a leer el cuerpo vivo.
+
+**Una regla de acceso tampoco (2026-12-31, R-378).** Las de `storage.objects`
+de febrero salieron de un guion que se corrió a mano
+(`supabase/manual_checks/archive/`), no de una migración: R-377 cambió las que
+nombra el repositorio y se le pasó una. Al cerrar un espacio o una tabla se
+parte de `pg_policies` **de producción**, con todas sus reglas y sus `roles`, y
+la prueba entra como cada uno: `anon`, un cliente con cuenta, el equipo.
 
 Mientras el arreglo no vuelva al repositorio como migración, un comando nuevo
 se prueba en **su propio archivo pgTAP** con sus propias fixtures y

@@ -715,6 +715,72 @@ void main() {
     expect(runs, 1);
   });
 
+  testWidgets('what the shop said it already ordered is confirmed in one tap',
+      (tester) async {
+    Map<String, dynamic> ordered(String state) =>
+        FakeChatReviewService.item('ordered', 'task', state,
+            payload: {
+              'tarea_titulo': 'Anotar que ya se pidió el neumático',
+              'tarea_tipo': 'estado',
+              'paso': 'part_ordered',
+              'repuestos': [
+                {'need': 'n1', 'nombre': 'Neumático Andino 29'},
+              ],
+              'llega': '2026-12-11',
+              'erp': 'El neumático sigue en «falta pedirlo».',
+            },
+            reason: 'El taller lo dijo por escrito.',
+            from: 'taller',
+            quote: 'Ya hicimos el pedido, llega la próxima semana');
+    final service = FakeChatReviewService(items: [ordered('proposed')]);
+    await open(tester, service);
+    expect(find.text('Ya se pidió: Neumático Andino 29 · llega el vie 11-12'),
+        findsOneWidget);
+    expect(find.text('Aplicar'), findsNothing);
+    await captureFrame('acuerdos-ya-se-pidio');
+    await tester.tap(find.text('Ya se pidió'));
+    await tester.pumpAndSettle();
+    expect(service.commands, ['apply:ordered']);
+
+    // Lo mismo bajo el mensaje, y sobre las líneas del trabajo.
+    final taps = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.vinabike,
+        brightness: Brightness.light,
+      ),
+      home: Scaffold(
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          for (final style in ChatReviewNoteStyle.values)
+            for (final state in ['proposed', 'applied'])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ChatReviewNote(
+                  item: ChatReviewItem.fromMap(ordered(state))!,
+                  style: style,
+                  onApply: () => taps.add('apply'),
+                  onDismiss: () => taps.add('dismiss'),
+                  onUndo: () => taps.add('undo'),
+                ),
+              ),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('propone anotar que ya se pidió',
+            findRichText: true),
+        findsNWidgets(2));
+    expect(find.textContaining('lo confirmó: ya se pidió', findRichText: true),
+        findsNWidgets(2));
+    await captureFrame('nota-ya-se-pidio');
+    await tester.tap(find.text('Ya se pidió').first);
+    await tester.tap(find.text('Descartar').first);
+    await tester.tap(find.text('Deshacer').first);
+    expect(taps, ['apply', 'dismiss', 'undo']);
+  });
+
   testWidgets('a note under a message says what Claude did, with its undo',
       (tester) async {
     final item =

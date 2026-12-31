@@ -5,6 +5,8 @@ import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/modules/purchases/widgets/stock_order_panel.dart'
+    show stockOrderJobDetail;
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../support/fake_job_parts_gateway.dart';
@@ -615,6 +617,34 @@ void main() {
     await stock.ask(stock.orders.first, inChat: false);
     expect(service.commands.last, contains('p-volante×1'));
     expect(service.commands.last, contains('p-camara:27.5:auto×10'));
+  });
+
+  test('lo que quizás ya se pidió no va solo: lo suma una persona', () async {
+    final parts = JobPartsService(
+      gateway: FakeJobPartsGateway([
+        partsJob('j1', who: 'Marina', parts: [
+          jobPart('neumatico', 'Neumático Andino 29',
+              buy: partBuy(cost: 13000), heard: partHeard()),
+        ]),
+      ]),
+    );
+    addTearDown(parts.dispose);
+    final stock = StockNeedsController(service: service, parts: parts);
+    addTearDown(stock.dispose);
+    await stock.load();
+    StockOrderJobLine line() => stock.orders
+        .firstWhere((order) => order.supplierId == 'norte')
+        .jobs
+        .single;
+    expect(line().included, isFalse);
+    expect(stock.orders.first.message(), isNot(contains('Andino')));
+    expect(stockOrderJobDetail(line().job, line().part),
+        'Marina · pedido por confirmar');
+    stock.toggleJob(line());
+    expect(line().included, isTrue);
+    expect(stock.orders.first.message(), contains('Andino'));
+    stock.toggleJob(line());
+    expect(line().included, isFalse);
   });
 
   test('lo visto en el estante se marca al tiro, y vuelve si no se guardó',

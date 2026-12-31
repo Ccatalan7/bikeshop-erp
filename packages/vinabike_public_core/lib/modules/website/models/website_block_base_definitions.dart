@@ -2,6 +2,7 @@ import 'website_block_definition.dart';
 import 'website_block_measures.dart';
 import 'website_block_type.dart';
 import 'website_responsive_authoring.dart';
+import 'website_tyre_sizes.dart';
 
 /// Canonical data contract for the Website Builder Products block.
 ///
@@ -29,6 +30,8 @@ class WebsiteProductsBlockContract {
     this.tabs = const <WebsiteProductsTab>[],
     this.rotate = false,
     this.autoplay = false,
+    this.bySize = false,
+    this.sizeShown = '',
   });
 
   /// The most products a block shows: what a page reads ahead for all its
@@ -71,6 +74,31 @@ class WebsiteProductsBlockContract {
   /// less motion, and it can always be paused.
   final bool autoplay;
 
+  /// The visitor picks the size printed on their tyre (its wheel, its width,
+  /// the valve) and sees what of the category fits it (2026-12-31): the
+  /// block reads the whole category in stock, not [maxProducts].
+  final bool bySize;
+
+  /// The size it opens with: `29 x 2.25` ([WebsiteTyreSizes.parse]).
+  final String sizeShown;
+
+  /// How many products a block that is chosen by size reads: a category of
+  /// tubes or of tyres, whole.
+  static const int sizePool = 100;
+
+  /// Whether the block is chosen by size: only one that shows a category.
+  bool get choosesSize =>
+      bySize &&
+      !hasTabs &&
+      productSource == 'category' &&
+      (categoryId ?? '').isNotEmpty;
+
+  /// The size it opens with, or the most common one.
+  WebsiteTyreSize get openingSize =>
+      WebsiteTyreSizes.parse(sizeShown) ?? WebsiteTyreSizes.parse(defaultSize)!;
+
+  static const String defaultSize = '29 x 2.25';
+
   static const int tabsLimit = 4;
 
   /// Whether the block shows its [tabs] (two or more) instead of its source.
@@ -102,7 +130,9 @@ class WebsiteProductsBlockContract {
         ? rawSource!
         : 'featured';
     final rawLayout = data['layout']?.toString().trim();
-    final layout = rawLayout == 'carousel' ? 'carousel' : 'grid';
+    final layout = const {'carousel', 'list'}.contains(rawLayout)
+        ? rawLayout!
+        : 'grid';
     final rawCategoryId = data['categoryId']?.toString().trim();
 
     return WebsiteProductsBlockContract(
@@ -136,6 +166,8 @@ class WebsiteProductsBlockContract {
       tabs: WebsiteProductsTab.listFrom(data['tabs']),
       rotate: data['rotate'] is bool ? data['rotate'] as bool : false,
       autoplay: data['autoplay'] is bool ? data['autoplay'] as bool : false,
+      bySize: data['bySize'] is bool ? data['bySize'] as bool : false,
+      sizeShown: data['sizeShown']?.toString().trim() ?? '',
     );
   }
 
@@ -918,6 +950,7 @@ final _definitions = <WebsiteBlockType, WebsiteBlockDefinition>{
         options: [
           WebsiteBlockFieldOption(value: 'grid', label: 'Cuadrícula'),
           WebsiteBlockFieldOption(value: 'carousel', label: 'Carrusel'),
+          WebsiteBlockFieldOption(value: 'list', label: 'Lista'),
         ],
         group: 'layout',
         responsivePolicy: WebsiteResponsivePropertyPolicy.responsiveOptional,
@@ -3061,6 +3094,236 @@ final _definitions = <WebsiteBlockType, WebsiteBlockDefinition>{
           'map_credit',
           'places',
           'source',
+        ],
+      ),
+    ],
+  ),
+  // Imagen es una foto o un dibujo con rótulos que apuntan a sus partes. El
+  // lugar de cada rótulo se guarda en porcentaje de la foto, una sola vez: el
+  // teléfono la muestra más cerca, alrededor de su punto focal, y el rótulo
+  // sigue sobre su parte (`website_figure_content.dart`).
+  WebsiteBlockType.figure: const WebsiteBlockDefinition(
+    type: WebsiteBlockType.figure,
+    title: 'Imagen',
+    description:
+        'Una foto o un dibujo de lado a lado o en la columna, con rótulos '
+        'que apuntan a sus partes y lo que es cada una debajo.',
+    defaultData: {
+      'image': '',
+      'image_alt': '',
+      'aspect': 'screen',
+      'placement': 'full',
+      'names_at': 'top',
+      'marks': <Map<String, dynamic>>[],
+      'caption': '',
+    },
+    fields: [
+      WebsiteBlockFieldSchema(
+        key: 'image',
+        label: 'Imagen',
+        type: WebsiteBlockFieldType.image,
+        mediaRole: WebsiteMediaRole.cover,
+        supportsFocalPoint: true,
+        supportsAltText: true,
+        altTextKey: 'image_alt',
+        helpText:
+            'En el teléfono una imagen ancha se ve más cerca, alrededor del '
+            'punto de encuadre.',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'aspect',
+        label: 'Forma',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'screen',
+        options: [
+          WebsiteBlockFieldOption(value: 'panorama', label: 'Panorámica (3:1)'),
+          WebsiteBlockFieldOption(value: 'wide', label: 'Ancha (2:1)'),
+          WebsiteBlockFieldOption(value: 'screen', label: 'Pantalla (16:9)'),
+          WebsiteBlockFieldOption(value: 'photo', label: 'Foto (3:2)'),
+          WebsiteBlockFieldOption(value: 'square', label: 'Cuadrada'),
+        ],
+        propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'placement',
+        label: 'Ancho',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'full',
+        options: [
+          WebsiteBlockFieldOption(value: 'full', label: 'De borde a borde'),
+          WebsiteBlockFieldOption(value: 'column', label: 'En la columna'),
+        ],
+        propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'caption',
+        label: 'Pie de la imagen',
+        type: WebsiteBlockFieldType.text,
+        defaultValue: '',
+        textRole: WebsiteTextRole.caption,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'names_at',
+        label: 'Los rótulos van',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'top',
+        options: [
+          WebsiteBlockFieldOption(value: 'top', label: 'Arriba'),
+          WebsiteBlockFieldOption(value: 'bottom', label: 'Abajo'),
+        ],
+        propertyFamily: WebsiteResponsivePropertyFamily.geometry,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'marks',
+        label: 'Rótulos',
+        type: WebsiteBlockFieldType.repeater,
+        itemLabel: 'Rótulo',
+        maxItems: 8,
+        itemFields: [
+          WebsiteBlockFieldSchema(
+            key: 'label',
+            label: 'Nombre',
+            type: WebsiteBlockFieldType.text,
+            defaultValue: 'Nombre',
+            helpText: 'Corto: una a tres palabras.',
+          ),
+          WebsiteBlockFieldSchema(
+            key: 'x',
+            label: 'Desde la izquierda (%)',
+            type: WebsiteBlockFieldType.number,
+            min: 0,
+            max: 100,
+            step: 0.5,
+            defaultValue: 50,
+          ),
+          WebsiteBlockFieldSchema(
+            key: 'y',
+            label: 'Desde arriba (%)',
+            type: WebsiteBlockFieldType.number,
+            min: 0,
+            max: 100,
+            step: 0.5,
+            defaultValue: 50,
+          ),
+          WebsiteBlockFieldSchema(
+            key: 'text',
+            label: 'Qué es',
+            type: WebsiteBlockFieldType.textarea,
+            defaultValue: '',
+            helpText: 'Se lee debajo de la imagen.',
+            textRole: WebsiteTextRole.paragraph,
+          ),
+        ],
+      ),
+    ],
+    controlSections: [
+      WebsiteBlockControlSection(
+        id: 'content',
+        label: 'Imagen',
+        fieldKeys: ['image', 'aspect', 'placement', 'caption'],
+      ),
+      WebsiteBlockControlSection(
+        id: 'marks',
+        label: 'Rótulos',
+        fieldKeys: ['names_at', 'marks'],
+      ),
+    ],
+  ),
+  // Tabla: las filas se escriben una por línea y las celdas se separan con
+  // «|», como los puntos de la Ruta (`website_table_content.dart`). Con una
+  // foto por columna compara cosas.
+  WebsiteBlockType.table: const WebsiteBlockDefinition(
+    type: WebsiteBlockType.table,
+    title: 'Tabla',
+    description:
+        'Filas y columnas. Con una foto en cada columna sirve para comparar '
+        'dos o tres cosas.',
+    defaultData: {
+      'title': '',
+      'text': '',
+      'first_column': 'data',
+      'columns': [
+        {'label': 'Columna', 'image': '', 'image_alt': ''},
+        {'label': 'Columna', 'image': '', 'image_alt': ''},
+      ],
+      'rows': 'Celda | Celda\nCelda | Celda',
+      'caption': '',
+    },
+    fields: [
+      WebsiteBlockFieldSchema(
+        key: 'title',
+        label: 'Título',
+        type: WebsiteBlockFieldType.text,
+        defaultValue: '',
+        textRole: WebsiteTextRole.heading,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'text',
+        label: 'Texto',
+        type: WebsiteBlockFieldType.textarea,
+        defaultValue: '',
+        textRole: WebsiteTextRole.paragraph,
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'columns',
+        label: 'Columnas',
+        type: WebsiteBlockFieldType.repeater,
+        itemLabel: 'Columna',
+        minItems: 2,
+        maxItems: 5,
+        itemFields: [
+          WebsiteBlockFieldSchema(
+            key: 'label',
+            label: 'Nombre',
+            type: WebsiteBlockFieldType.text,
+            defaultValue: 'Columna',
+          ),
+          WebsiteBlockFieldSchema(
+            key: 'image',
+            label: 'Foto',
+            type: WebsiteBlockFieldType.image,
+            mediaRole: WebsiteMediaRole.inline,
+            supportsAltText: true,
+            altTextKey: 'image_alt',
+          ),
+        ],
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'rows',
+        label: 'Filas',
+        type: WebsiteBlockFieldType.textarea,
+        defaultValue: '',
+        helpText: 'Una por línea, con sus celdas separadas por «|».',
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'first_column',
+        label: 'La primera columna',
+        type: WebsiteBlockFieldType.select,
+        defaultValue: 'data',
+        options: [
+          WebsiteBlockFieldOption(value: 'data', label: 'Es un dato más'),
+          WebsiteBlockFieldOption(value: 'names', label: 'Nombra la fila'),
+        ],
+      ),
+      WebsiteBlockFieldSchema(
+        key: 'caption',
+        label: 'Pie de la tabla',
+        type: WebsiteBlockFieldType.text,
+        defaultValue: '',
+        textRole: WebsiteTextRole.caption,
+      ),
+    ],
+    controlSections: [
+      WebsiteBlockControlSection(
+        id: 'content',
+        label: 'Contenido',
+        fieldKeys: [
+          'title',
+          'text',
+          'columns',
+          'rows',
+          'first_column',
+          'caption',
         ],
       ),
     ],

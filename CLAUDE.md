@@ -29,6 +29,7 @@ before the first command of a task, not to restate it.
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
 | **Banco, caja y resultado** (cartolas, conciliación, contar el efectivo, qué viene por pagar, el IVA del mes, cuánto queda para comprar y cuánto quedó cada mes) | `docs/architecture/bank-reconciliation-contract.md`, `docs/architecture/cash-count-contract.md`, `docs/architecture/cash-ahead-contract.md` y `docs/architecture/month-review-contract.md` |
 | **Contar la bodega** (el stock de la ficha contra el del estante, ajustes por conteo, por qué el ERP creía tener lo que no hay) | `docs/architecture/stock-count-contract.md` |
+| **Fotos para la tienda** (lo que no sale por no tener foto, el fondo blanco, «El local») | `docs/architecture/fotos-de-la-tienda.md` |
 | **Llegó la caja** (ingresar lo que manda un proveedor: lo pedido contra lo que viene, la compra, su pago y el stock de una vez) | `docs/architecture/supplier-box-contract.md` |
 | **Lo que debe un proveedor** (plata a favor, piezas que faltaron, notas de crédito de compra, qué lee Claude en su chat) | `docs/architecture/lo-que-debe-un-proveedor.md` |
 | **Una guía para el equipo** (el botón «Guía de…», las pantallas que muestra), o cambiar una pantalla que sale en una | `docs/guides/README.md`: se corrige en la misma tarea y hay pruebas que lo exigen |

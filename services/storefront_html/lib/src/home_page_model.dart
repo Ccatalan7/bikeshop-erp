@@ -1,6 +1,7 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
 import 'package:vinabike_public_core/modules/website/models/website_block_public_visibility.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_on_order_lead.dart';
 import 'package:vinabike_public_core/shared/models/product.dart';
@@ -117,6 +118,7 @@ class HomePageModel {
     required this.products,
     required this.productLists,
     required this.prices,
+    required this.sizes,
     required this.brandRows,
     required this.thumbnails,
     required this.scheduleChange,
@@ -181,6 +183,7 @@ class HomePageModel {
       products: products,
       productLists: blockProductLists(reads.lists, products),
       prices: reads.prices,
+      sizes: reads.sizes,
       brandRows: reads.brandRows,
       thumbnails: reads.thumbnails,
     );
@@ -204,6 +207,10 @@ class HomePageModel {
   /// Today's price of each product the page's words name the price of
   /// ([BlockRenderContext.prices]).
   final Map<String, double> prices;
+
+  /// What each product a block offers by size fits, by id
+  /// ([BlockRenderContext.sizes]).
+  final Map<String, WebsiteProductSizes> sizes;
   final List<Object?> brandRows;
   final List<Object?> thumbnails;
 

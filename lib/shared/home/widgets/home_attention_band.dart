@@ -204,7 +204,7 @@ class _QueueSpec {
     final from = part.supplier == null ? '' : ' a ${part.supplier}';
     switch (part.step) {
       case HomePartStep.missing:
-        return 'Sin pedir';
+        return part.heard ? 'Pedido por confirmar' : 'Sin pedir';
       case HomePartStep.ordered:
         final asked = part.askedAt == null
             ? 'Pedida$from'

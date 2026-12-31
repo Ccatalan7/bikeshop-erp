@@ -42,14 +42,14 @@ class _Forms extends JobPartsForms {
 
   @override
   Widget elsewhere({
-    required JobPart part,
+    required List<JobPart> parts,
     required bool touch,
     required bool busy,
     required bool failed,
     required void Function(String? supplierId, DateTime? on) onSave,
   }) =>
       JobPartsElsewhere(
-        part: part,
+        parts: parts,
         touch: touch,
         busy: busy,
         failed: failed,
@@ -380,6 +380,133 @@ void main() {
     expect(find.text('Ya no trae Andina'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await captureFrame('repuesto-9-ya-no-trae-telefono-oscuro');
+  });
+
+  final heard = partsJob('j1', parts: [
+    jobPart('n', 'NEUMÁTICO ANDINO 29X2.25',
+        quantity: 2, buy: partBuy(), heard: partHeard()),
+  ]);
+
+  testWidgets('el taller dijo que ya lo pidió: se confirma en un toque',
+      (tester) async {
+    await pump(tester, heard);
+    for (final text in [
+      'Llega el 4 dic',
+      '«Ya hicimos el pedido, llega la próxima semana»',
+      'Elena · ayer 18:30',
+      'Cambiar la fecha',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.textContaining('por confirmar', findRichText: true),
+        findsOneWidget);
+    // Pedirlo otra vez es lo que se quiere evitar.
+    expect(find.text('Pedirlo'), findsNothing);
+    expect(find.text('Distribuidora Norte'), findsNothing);
+    expect(find.textContaining('sin pedir', findRichText: true), findsNothing);
+    await captureFrame('repuesto-10-por-confirmar');
+
+    gateway.after = [
+      partsJob('j1', parts: [
+        jobPart('n', 'NEUMÁTICO ANDINO 29X2.25',
+            quantity: 2,
+            step: 'ordered',
+            order: partOrder(
+                id: null, ref: null, byPerson: true, on: '2026-12-04')),
+      ]),
+    ];
+    await tester.tap(find.text('Ya se pidió'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands, ['apply oido-1']);
+    expect(find.text('Llega al taller'), findsOneWidget);
+    expect(find.text('Neumático: ya se pidió'), findsOneWidget);
+    await captureFrame('repuesto-11-confirmado');
+
+    gateway.after = [heard];
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands.last, 'undo oido-1');
+    expect(find.text('Llega el 4 dic'), findsOneWidget);
+    expect(find.text('Deshacer'), findsNothing);
+  });
+
+  testWidgets('«Todavía no» lo deja por pedir, y se deshace', (tester) async {
+    await pump(tester, heard);
+    gateway.after = [
+      partsJob('j1', parts: [
+        jobPart('n', 'NEUMÁTICO ANDINO 29X2.25', quantity: 2, buy: partBuy()),
+      ]),
+    ];
+    await tester.tap(find.text('Todavía no'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands, ['dismiss oido-1']);
+    expect(find.text('Pedirlo'), findsOneWidget);
+    expect(find.text('Neumático: todavía no'), findsOneWidget);
+    gateway.after = [heard];
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands.last, 'undo oido-1');
+    expect(find.text('Ya se pidió'), findsOneWidget);
+  });
+
+  testWidgets('la fecha viene puesta, y se puede cambiar', (tester) async {
+    await pump(tester, heard);
+    await tester.tap(find.text('Cambiar la fecha'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('viernes 4'), findsOneWidget);
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands, ['ordered n {expected_on: 2026-12-04}']);
+  });
+
+  testWidgets('dos del mismo mensaje se confirman juntos', (tester) async {
+    final both = partHeard(on: null, supplier: 'Distribuidora Norte');
+    await pump(
+      tester,
+      partsJob('j1', parts: [
+        jobPart('n', 'NEUMÁTICO ANDINO 29X2.25', buy: partBuy(), heard: both),
+        jobPart('c', 'CÁMARA 29 AV', heard: both),
+        jobPart('v', 'VOLANTE 46D', buy: partBuy()),
+      ]),
+    );
+    expect(find.text('Por confirmar'), findsOneWidget);
+    expect(find.textContaining('· por confirmar', findRichText: true),
+        findsNothing,
+        reason: 'ya lo dice el título');
+    expect(find.text('Por pedir'), findsOneWidget);
+    expect(find.text('Viene de Distribuidora Norte'), findsOneWidget);
+    expect(find.text('Ponerle fecha'), findsOneWidget);
+    await captureFrame('repuesto-12-dos-juntos');
+    await tester.tap(find.text('Ya se pidió'));
+    await tester.pumpAndSettle();
+    expect(gateway.commands, ['apply oido-1']);
+    expect(find.text('2 repuestos: ya se pidió'), findsOneWidget);
+  });
+
+  testWidgets('por confirmar, en el teléfono, oscuro y con letra grande',
+      (tester) async {
+    await pump(tester, heard, dark: true);
+    await captureFrame('repuesto-13-por-confirmar-oscuro');
+    await pump(tester, heard, touch: true);
+    await captureFrame('repuesto-14-por-confirmar-telefono');
+    await pump(
+      tester,
+      partsJob('j1', parts: [
+        jobPart('n', 'NEUMÁTICO ANDINO 29X2.25 TUBELESS READY REFORZADO',
+            buy: partBuy(),
+            heard: partHeard(
+              supplier: 'Importadora de Repuestos del Norte Grande',
+              text: 'hola! te cuento que el pedido ya está hecho, el '
+                  'neumático viene desde Santiago y debiese llegar la próxima '
+                  'semana, apenas lo tengamos acá te avisamos para coordinar',
+            )),
+      ]),
+      touch: true,
+      dark: true,
+      textScale: 1.5,
+    );
+    expect(tester.takeException(), isNull);
+    await captureFrame('repuesto-15-por-confirmar-letra-grande');
   });
 
   testWidgets('uno que nunca se ha comprado busca quién lo tiene',

@@ -156,6 +156,55 @@ JobPartLeft? _left(Object? raw) {
       : (supplier: supplier, brand: brand);
 }
 
+/// El taller le contó al cliente que ya lo pidió, y nadie lo ha confirmado
+/// (20261231710000). Lo leyó Claude en el chat; lo anota una persona.
+@immutable
+class JobPartHeard {
+  const JobPartHeard({
+    required this.id,
+    required this.text,
+    this.on,
+    this.supplierId,
+    this.supplier,
+    this.by,
+    this.at,
+    this.conversationId,
+  });
+
+  /// La propuesta que lo trae: dos repuestos del mismo mensaje llevan la misma.
+  final String id;
+
+  /// Lo que se escribió, tal cual.
+  final String text;
+
+  /// El día que se dijo que llega.
+  final DateTime? on;
+  final String? supplierId;
+  final String? supplier;
+
+  /// Quién del taller lo escribió, y cuándo.
+  final String? by;
+  final DateTime? at;
+  final String? conversationId;
+
+  static JobPartHeard? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    final text = _text(raw['text']);
+    if (id == null || text == null) return null;
+    return JobPartHeard(
+      id: id,
+      text: text,
+      on: _instant(raw['on']),
+      supplierId: _text(raw['supplier_id']),
+      supplier: _text(raw['supplier']),
+      by: _text(raw['by']),
+      at: _instant(raw['at']),
+      conversationId: _text(raw['conversation_id']),
+    );
+  }
+}
+
 /// Un repuesto que espera un trabajo.
 @immutable
 class JobPart {
@@ -174,6 +223,7 @@ class JobPart {
     this.order,
     this.buy,
     this.left,
+    this.heard,
     this.hereAt,
     this.said = false,
     this.byHand = false,
@@ -204,6 +254,9 @@ class JobPart {
 
   /// Por qué no hay a quién pedírselo.
   final JobPartLeft? left;
+
+  /// Falta, pero el taller dijo por chat que ya lo pidió.
+  final JobPartHeard? heard;
   final DateTime? hereAt;
 
   /// Que ya está aquí lo dijo una persona, no el stock.
@@ -242,6 +295,7 @@ class JobPart {
       order: JobPartOrder.fromMap(raw['order']),
       buy: JobPartBuy.fromMap(raw['buy']),
       left: _left(raw['left']),
+      heard: JobPartHeard.fromMap(raw['heard']),
       hereAt: _instant(raw['here_at']),
       said: raw['said'] == true,
       byHand: raw['by_hand'] == true,

@@ -15,6 +15,9 @@ import '../../accounting/models/month_review.dart' show monthCode;
 import '../../accounting/widgets/cash_freight_recorder.dart';
 import '../../bikeshop/models/job_glance.dart' show jobPlainText;
 import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/services/chat_review_service.dart'
+    show ChatReviewCommand;
+import '../../bikeshop/services/job_parts_service.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../bikeshop/widgets/job_parts_panel.dart';
 import '../../bikeshop/widgets/job_status_undo_snackbar.dart'
@@ -128,6 +131,10 @@ Future<void> runAgentTodayAction(
             onOpenJob: openJob,
           ).whenComplete(today.refreshSoon));
         }
+      case AgentTodayAction.confirmOrdered:
+        await _answerHeard(context, item, ChatReviewCommand.apply, tell);
+      case AgentTodayAction.notOrdered:
+        await _answerHeard(context, item, ChatReviewCommand.dismiss, tell);
       case AgentTodayAction.openWebOrder:
         if (item.web case final web?) {
           final path = Uri(
@@ -329,6 +336,35 @@ Future<void> _completeTask(
     debugPrint('[AgentToday] task failed: $error');
     (tell ?? _tellsBelow(messenger))(
         JobStepTold.problem, 'No se pudo terminar la tarea');
+  }
+}
+
+/// El taller le dijo al cliente que ya pidió ese repuesto: queda pedido, con su
+/// fecha, o vuelve a estar por pedir.
+Future<void> _answerHeard(
+  BuildContext context,
+  AgentTodayItem item,
+  ChatReviewCommand answer,
+  JobStepTell? tell,
+) async {
+  final (jobId, heard) = (item.job?.id, item.part?.heard);
+  if (jobId == null || heard == null) return;
+  final parts = JobPartsService.shared;
+  final today = context.read<AgentTodayController>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await parts.answerHeard(jobId, heard, answer);
+    (tell ?? _tellsBelow(messenger))(
+      JobStepTold.done,
+      answer == ChatReviewCommand.apply ? 'Ya se pidió' : 'Todavía no se pide',
+      undo: () async {
+        await parts.answerHeard(jobId, heard, ChatReviewCommand.undo);
+        today.refreshSoon();
+      },
+    );
+  } catch (error) {
+    debugPrint('[AgentToday] part ordered failed: $error');
+    (tell ?? _tellsBelow(messenger))(JobStepTold.problem, 'No se guardó');
   }
 }
 

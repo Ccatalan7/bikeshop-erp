@@ -7,7 +7,7 @@ Mensajería: Mesón de ayuda
 Archivos
 Clientes: Lista de clientes · Nuevo cliente
 Taller: Trabajos · Nuevo trabajo · Bicicletas registradas · Marcas y modelos · Calendario · Manual del taller · Métricas · Estados personalizados · Catálogo de elementos · Avisos y garantía · Claude en los chats
-Inventario: Productos · Servicios · Categorías · Marcas · Movimientos · Contar
+Inventario: Productos · Servicios · Categorías · Marcas · Movimientos · Contar · Fotos para la tienda
 Ventas: Facturas de venta · Nueva factura · Cotizaciones · Pagos · Informes
 Compras: Lo que no puede faltar · Asistente de compras · Proveedores · Facturas de compra · Nuevo documento · Pagos
 POS: Panel POS · Carrito · Cobrar

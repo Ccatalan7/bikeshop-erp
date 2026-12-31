@@ -1,4 +1,5 @@
 import 'package:vinabike_erp/modules/bikeshop/models/job_parts.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/chat_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 
 /// Responde como `job_parts_v1` y sus comandos (20261218030000) sin una base. Todo
@@ -11,7 +12,7 @@ class FakeJobPartsGateway implements JobPartsGateway {
   Object? error;
   int loads = 0;
 
-  /// `here volante {…}`, `tell job chat 2026-11-27 viernes 27`.
+  /// `here volante {…}`, `apply oido-1`, `tell job chat 2026-11-27 viernes 27`.
   final commands = <String>[];
 
   /// Cómo queda el trabajo después de una decisión.
@@ -41,6 +42,18 @@ class FakeJobPartsGateway implements JobPartsGateway {
     if (error case final error?) throw error;
     if (after case final after?) jobs = after;
     return load();
+  }
+
+  @override
+  Future<JobPartsRead?> answerHeard(
+    String jobId,
+    String heardId,
+    ChatReviewCommand answer,
+  ) async {
+    commands.add('${answer.code} $heardId');
+    if (error case final error?) throw error;
+    if (after case final after?) jobs = after;
+    return load([jobId]);
   }
 
   @override
@@ -90,6 +103,7 @@ Map<String, Object?> jobPart(
   Map<String, Object?>? order,
   Map<String, Object?>? buy,
   Map<String, Object?>? left,
+  Map<String, Object?>? heard,
   String? instead,
   String? hereAt,
   bool said = false,
@@ -109,6 +123,7 @@ Map<String, Object?> jobPart(
       if (order != null) 'order': order,
       if (buy != null) 'buy': buy,
       if (left != null) 'left': left,
+      if (heard != null) 'heard': heard,
       if (instead != null) 'instead': instead,
       if (hereAt != null) 'here_at': hereAt,
       if (said) 'said': true,
@@ -123,6 +138,27 @@ Map<String, Object?> _called(String short) => short.isEmpty
         'spoken':
             '${short.split(' ').first.endsWith('a') ? 'la' : 'el'} $short',
       };
+
+/// Lo que el taller le escribió al cliente (20261231710000).
+Map<String, Object?> partHeard({
+  String id = 'oido-1',
+  String text = 'Ya hicimos el pedido, llega la próxima semana',
+  String? on = '2026-12-04',
+  String? supplier,
+  String? by = 'Elena',
+  String at = '2026-11-25T21:30:00Z',
+}) =>
+    {
+      'id': id,
+      'text': text,
+      if (on != null) 'on': on,
+      if (supplier != null) 'supplier_id': 'norte',
+      if (supplier != null) 'supplier': supplier,
+      if (by != null) 'by': by,
+      'at': at,
+      'conversation_id': 'chat-1',
+      'message_id': 'm-1',
+    };
 
 Map<String, Object?> partBuy({
   String supplierId = 'norte',

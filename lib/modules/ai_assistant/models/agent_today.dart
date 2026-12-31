@@ -1732,6 +1732,9 @@ class AgentTodayStatementWait {
   }
 }
 
+/// Cuántas fotos quedan por sacar hoy, y cuántos productos con stock no tienen.
+typedef AgentTodayPhotos = ({int left, int waiting});
+
 /// El día, como lo leyó la base.
 @immutable
 class AgentToday {
@@ -1755,6 +1758,7 @@ class AgentToday {
     this.events = const [],
     this.team,
     this.hasClaude = false,
+    this.photos,
   });
 
   /// El día del taller, sin hora.
@@ -1800,6 +1804,11 @@ class AgentToday {
 
   /// Se le puede pasar algo a Claude.
   final bool hasClaude;
+
+  /// Las fotos que le faltan a la tienda, para quien trabaja en el local
+  /// (20261231610000). No son filas: van en una línea al final. Nulo si hoy ya se
+  /// sacaron.
+  final AgentTodayPhotos? photos;
 
   List<AgentTodayItem> of(AgentTodayGroup group) => [
         for (final item in items)
@@ -1928,6 +1937,7 @@ class AgentToday {
         events: events,
         team: team,
         hasClaude: hasClaude,
+        photos: photos,
       );
 
   /// Sólo se adelanta el contador tras recibir el comprobante. Esperar una
@@ -1995,6 +2005,13 @@ class AgentToday {
       events: list(raw['claude'], AgentTodayEvent.fromMap),
       team: team,
       hasClaude: claude != null,
+      photos: switch (raw['photos']) {
+        final Map photos when (_number(photos['left']) ?? 0) >= 1 => (
+            left: _number(photos['left'])!.toInt(),
+            waiting: _number(photos['waiting'])?.toInt() ?? 0,
+          ),
+        _ => null,
+      },
     );
   }
 }

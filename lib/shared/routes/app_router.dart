@@ -133,6 +133,7 @@ import 'erp_routes_barrel.dart' deferred as stock
         StockCountPage,
         StockMovementsPage,
         StockNeedsPage,
+        StorePhotosPage,
         SupplierBoxPage,
         SupplierDetailPage,
         SupplierFormPage,
@@ -2264,6 +2265,15 @@ class AppRouter {
             () => stock.StockCountPage(
               group: state.uri.queryParameters['group'],
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/inventory/photos',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            stockPart,
+            () => stock.StorePhotosPage(),
           ),
         ),
 

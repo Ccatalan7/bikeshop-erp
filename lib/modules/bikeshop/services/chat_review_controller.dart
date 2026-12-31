@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
 import 'chat_review_service.dart';
+import 'job_parts_service.dart';
 
 /// Lo que Claude registró o propone en los chats, una sola vez para toda la
 /// app: la pestaña del Asistente IA y la página `/taller/claude` muestran la
@@ -174,6 +175,7 @@ class ChatReviewController extends ChangeNotifier {
     notifyListeners();
     try {
       final updated = await _service.command(item.id, command);
+      JobPartsService.shared.followHeard(updated);
       _revision++;
       _overview = _overview?.withItem(updated);
       return (item: updated, error: null);

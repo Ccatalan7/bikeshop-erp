@@ -129,6 +129,8 @@ No se repite aquí. El sí con el botón, el enlace, la firma o en el mesón y e
 transferencia que sale de «Hoy» con su comprobante: [lo-que-debe-un-proveedor.md](lo-que-debe-un-proveedor.md) y
 [supplier-box-contract.md](supplier-box-contract.md). El banco: [bank-reconciliation-contract.md](bank-reconciliation-contract.md).
 Que un trabajo salga de Repuestos cuando llega la pieza sigue en sombra: [job-parts-contract.md](job-parts-contract.md).
+Que un repuesto **ya se pidió**, dicho en el chat, se propone y lo confirma una persona siempre: no tiene
+`claude_act_` ([claude-en-los-chats.md](claude-en-los-chats.md), «Ya se pidió»).
 
 ## Los proveedores
 

@@ -1,0 +1,54 @@
+{
+ "guia_de_pinchazos": {
+  "slug": "pinchazos-camara-neumatico-tubeless",
+  "despues_de": "3350d5eb-d21a-434a-9bf6-760cf0c5cc60",
+  "revisada": [
+   ["4ba4d783-5352-44a8-8582-7852ee5a3146", "6a1524bfdc471f618f1487e462208d9f"],
+   ["f64d3945-d344-4c97-b5c8-394bb3b25ffb", "c2a24fa4a9d7b0c6bff66efc6565fe30"],
+   ["ea5a02ec-2852-497f-af2e-bcaf85e1ed89", "ca8360e4152265f8fed23f06a49a0cdd"],
+   ["90839e7f-a2c6-456a-8975-4213436921ed", "74c7553f2631d65692473978637a4616"],
+   ["3350d5eb-d21a-434a-9bf6-760cf0c5cc60", "736943f0de1991e06ad6da72132cc629"],
+   ["e065e881-8145-4e33-8feb-7ead82896181", "a62b99988da1c63bb01efc884dacf466"],
+   ["5f28ca0a-bd66-4022-951c-24320c22eb05", "35116b0e73c94d24f58f147bf5c148c7"],
+   ["3e93cc14-68fe-420f-924f-92403ac5fc00", "f0910090b6f6287274b4a0b33e1e3ff2"],
+   ["3a812e59-8b5c-41ff-a8bd-17e99ff10d30", "1f81e2f5f80f2f9bd98b8cadd6703ec7"],
+   ["f4d5f124-f01f-4aef-97d0-a91786b47d40", "bdd43914b579693690ede37097e1b0b7"],
+   ["7dd4b705-0239-408a-ab42-4b5e85db695a", "5ccc1009e316e7c4869275f303aa71ad"],
+   ["80603ecd-51b9-4d8a-9edf-a849a9f36dff", "f6a43796dba7848eb152dbf5157c6bbf"]
+  ],
+  "bloque": {
+   "id": "5b0d4e52-3d3e-4f39-8a53-0b8f3b6a1d11",
+   "block_type": "button",
+   "is_visible": true,
+   "block_data": {
+    "link": "/guias/medidas-de-neumaticos-de-bicicleta",
+    "text": "Busca tu medida y la cámara que le sirve",
+    "label": "Busca tu medida y la cámara que le sirve",
+    "style": "outline",
+    "actions": [
+     {
+      "to": "/guias/medidas-de-neumaticos-de-bicicleta",
+      "type": "navigate",
+      "label": "Busca tu medida y la cámara que le sirve",
+      "variant": "outline"
+     }
+    ],
+    "schemaVersion": 1
+   }
+  }
+ },
+ "categorias": {
+  "lugares": [
+   {"slug": "camaras", "nombre": "Cámaras"},
+   {"slug": "neumaticos", "nombre": "Neumáticos"}
+  ],
+  "antes": {
+   "label": "Lee la guía: pinchazos, cámara y tubeless",
+   "to": "/guias/pinchazos-camara-neumatico-tubeless"
+  },
+  "despues": {
+   "label": "Lee la guía: medidas de neumáticos y qué cámara les sirve",
+   "to": "/guias/medidas-de-neumaticos-de-bicicleta"
+  }
+ }
+}

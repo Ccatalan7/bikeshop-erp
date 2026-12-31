@@ -11,7 +11,10 @@ import 'home_page_model.dart';
 import 'website_brand_logos_view.dart';
 import 'website_contact_view.dart';
 import 'website_reviews_view.dart';
+import 'website_figure_view.dart';
 import 'website_route_view.dart';
+import 'website_sizes_view.dart';
+import 'website_table_view.dart';
 import 'website_section_blocks_view.dart';
 import 'website_video_banner_view.dart';
 
@@ -203,6 +206,8 @@ String homePageCss(WebsiteThemeRoles theme) =>
 ${websiteBlocksCss(theme)}
 ${carouselCss(theme)}
 $productsBlockCss
+$productListCss
+$sizePickerCss
 ${categoryGridCss(theme)}
 $brandLogosCss
 $videoBannerCss
@@ -210,6 +215,8 @@ $googleReviewsCss
 ${contentBlocksCss(theme)}
 ${sectionBlocksCss(theme)}
 ${routeBlockCss(theme)}
+${figureBlockCss(theme)}
+${tableBlockCss(theme)}
 ${bandVisibilityCss(homeBands)}
 ''';
 
@@ -567,6 +574,34 @@ final productsBlockCss =
 @media (max-width:899.98px){.prod-blk.cn .prod-car{--W:${unscaled('(100vw - 48px)')};--n:2.4!important}}
 @media (max-width:639.98px){.prod-blk.lg{${surfacePaddingInline(0)}}.prod-blk.lg .prod-head,.prod-blk.lg .prod-tabs{margin-inline:16px}.prod-blk.lg .prod-grid{--cols:2!important;gap:calc(var(--m-gap,10px) * 2.8) var(--m-gap,10px);padding:0 12px}.prod-blk.lg .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.lg .pcard-tag{top:8px;left:8px}.prod-blk.lg .pcard-name{font-size:14px}.prod-blk.lg .pcard-price{font-size:18px}.prod-blk.lg .prod-head h2{font-size:28px}.prod-blk.lg .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.lg .prod-nav .prod-prev,.prod-blk.lg .prod-nav .prod-next{display:none}.prod-blk.lg .prod-car{--gap:var(--m-gap,12px);--W:${unscaled('(100vw - 32px)')};--n:1.55!important;margin:20px 0 0}.prod-blk.lg .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.lg .prod-bar{margin-inline:16px}.prod-blk.lg .prod-tabs{gap:4px 22px}.prod-blk.lg .prod-tab{font-size:14px}}
 @media (max-width:599.98px){.prod-blk.cn{${surfacePaddingInline(0)}}.prod-blk.cn .prod-head,.prod-blk.cn .prod-tabs{margin-inline:16px}.prod-blk.cn .prod-grid{--cols:2!important;gap:calc(var(--m-gap,10px) * 2.8) var(--m-gap,10px);padding:0 12px}.prod-blk.cn .pcard-add{width:40px;height:40px;right:8px;bottom:8px}.prod-blk.cn .pcard-tag{top:8px;left:8px}.prod-blk.cn .pcard-name{font-size:14px}.prod-blk.cn .pcard-price{font-size:18px}.prod-blk.cn .prod-head h2{font-size:28px}.prod-blk.cn .prod-tools{width:100%;margin-left:0;justify-content:space-between}.prod-blk.cn .prod-nav .prod-prev,.prod-blk.cn .prod-nav .prod-next{display:none}.prod-blk.cn .prod-car{--gap:var(--m-gap,12px);--W:${unscaled('(100vw - 32px)')};--n:1.55!important;margin:20px 0 0}.prod-blk.cn .prod-row{padding:0 16px 4px;scroll-padding-inline:16px}.prod-blk.cn .prod-bar{margin-inline:16px}.prod-blk.cn .prod-tabs{gap:4px 22px}.prod-blk.cn .prod-tab{font-size:14px}}
+''';
+
+/// The products block's list layout: the store's card laid on its side, a
+/// row each. Its selectors name the block too: the phone's rules for a card
+/// in a grid do.
+const productListCss = '''
+.prod-list{margin:28px 0 0;padding:0;list-style:none;border-top:1px solid var(--w-on)}
+.prod-list>li{border-bottom:1px solid var(--w-ovar)}
+.prod-blk .prod-list .pcard{display:grid;grid-template-columns:72px minmax(0,1fr) 44px;align-items:center;column-gap:20px;height:auto;padding:12px 0}
+.prod-blk .prod-list .pcard-shot{display:contents}
+.prod-blk .prod-list .pcard-shot img{position:static;grid-area:1/1;width:72px;height:72px;transform:none}
+.prod-blk .prod-list .pcard-shot>svg{grid-area:1/1;width:40px;height:40px;justify-self:center}
+.prod-blk .prod-list :is(.pcard-alt,.pcard-tag){display:none}
+.prod-blk .prod-list .pcard.alt-ready:hover .pcard-img{opacity:1}
+.prod-blk .prod-list .pcard-add{position:relative;grid-area:1/3;inset:auto;width:44px;height:44px;border:1px solid var(--w-ovar);border-radius:0;box-shadow:none;opacity:1;transform:none}
+.prod-blk .prod-list .pcard-info{grid-area:1/2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:20px;padding:0}
+.prod-blk .prod-list .pcard-name{min-height:0}
+.prod-blk .prod-list .pcard-row{grid-column:2;margin:0}
+.prod-blk .prod-list :is(.pcard-brand,.pcard-sku){grid-column:1}
+@media (max-width:599.98px){
+.prod-blk .prod-list{margin-inline:16px}
+.prod-blk .prod-list .pcard{grid-template-columns:56px minmax(0,1fr) 44px;column-gap:14px}
+.prod-blk .prod-list .pcard-shot img{width:56px;height:56px}
+.prod-blk .prod-list .pcard-info{display:block}
+.prod-blk .prod-list .pcard-name{font-size:15px}
+.prod-blk .prod-list .pcard-row{margin-top:4px}
+.prod-blk .sz .prod-list{margin-inline:0}
+}
 ''';
 
 /// Category grid (`_AutoCategoryGrid`, `_CategoryGridLayout` and

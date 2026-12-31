@@ -10,7 +10,7 @@ import '../../accounting/models/cash_count_copy.dart'
     show cashFirstName, cashMoney;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/job_parts_copy.dart'
-    show jobPartBuyDays, jobPartDay, jobPartDays;
+    show jobPartBuyDays, jobPartDay, jobPartDays, jobPartHeardTitle;
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../messaging/models/message_delivery_state.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
@@ -48,6 +48,11 @@ enum AgentTodayAction {
 
   /// Los repuestos de ese trabajo: pedirlo, o decir cuál falta.
   openParts,
+
+  /// El taller le dijo al cliente que ya lo pidió: queda anotado ahí mismo, o
+  /// vuelve a estar por pedir.
+  confirmOrdered,
+  notOrdered,
   openWebOrder,
   openWebQuote,
   completeTask,
@@ -113,6 +118,8 @@ enum AgentTodayAction {
         openMonth =>
           true,
         jobStep ||
+        confirmOrdered ||
+        notOrdered ||
         call ||
         completeTask ||
         openHere ||
@@ -760,6 +767,24 @@ AgentTodayLine _line(
       final days = part == null ? 0 : jobPartDays(part.since, now: now);
       final name = part == null ? 'Repuesto' : part.label;
       final buy = part?.buy;
+      if (part?.heard case final heard?) {
+        return AgentTodayLine(
+          icon: Icons.inventory_2_outlined,
+          title: _join([name, who ?? job?.number]),
+          label: 'Pedido por confirmar',
+          facts: [
+            const AgentTodayFact('por confirmar', urgent: true),
+            if (jobPartHeardTitle(heard, now: now) case final said?)
+              AgentTodayFact(_lower(said)),
+            // Se confirma con lo que se dijo a la vista.
+            AgentTodayFact('«${_brief(heard.text, 56)}»', inBody: true),
+          ],
+          primary: const AgentTodayButton(
+              'Ya se pidió', AgentTodayAction.confirmOrdered),
+          secondary:
+              const AgentTodayButton('Repuestos', AgentTodayAction.openParts),
+        );
+      }
       return AgentTodayLine(
         icon: Icons.inventory_2_outlined,
         title: _join([name, who ?? job?.number]),
@@ -1653,6 +1678,9 @@ List<AgentTodayMessage> agentTodayMessages(AgentTodayItem item) {
       AgentTodayMessage(text: text, at: visit!.saidAt, fromCustomer: true),
     ];
   }
+  if (item.part?.heard case final heard?) {
+    return [AgentTodayMessage(text: heard.text, at: heard.at, by: heard.by)];
+  }
   final chat = item.chat;
   final waits = item.kind == AgentTodayKind.jobReply ||
       item.kind == AgentTodayKind.chatReply;
@@ -2186,6 +2214,13 @@ String agentTodaySentence(String text) =>
 
 String _lower(String text) =>
     text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);
+
+/// El comienzo de [text], sin partir una palabra: `ya está pedido, llega…`.
+String _brief(String text, int length) {
+  if (text.length <= length) return text;
+  final cut = text.lastIndexOf(' ', length);
+  return '${text.substring(0, cut > 0 ? cut : length)}…';
+}
 
 /// Días de calendario desde [from] hasta [to]: positivo si [from] ya pasó.
 int _daysBetween(DateTime from, DateTime to) =>

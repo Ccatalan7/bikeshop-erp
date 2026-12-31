@@ -7,6 +7,7 @@ import '../../inventory/services/stock_count_service.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../purchases/services/supplier_box_service.dart';
 import '../models/job_parts.dart';
+import 'chat_review_service.dart';
 
 /// Los repuestos que esperan los trabajos, leídos de la base (`job_parts_v1`,
 /// 20261218030000). Una para toda la app: la tabla, la ficha, el calendario y el
@@ -89,6 +90,23 @@ class JobPartsService extends ChangeNotifier {
           if (expectedOn != null) 'expected_on': _date(expectedOn),
         }),
       );
+
+  /// Contesta lo que el taller dijo por chat que ya pidió: lo confirma, dice que
+  /// todavía no o lo deshace. Vale para todo lo que nombra ese mensaje. Lanza si
+  /// no se guardó.
+  Future<void> answerHeard(
+    String jobId,
+    JobPartHeard heard,
+    ChatReviewCommand answer,
+  ) async =>
+      _keep(jobId, await _gateway.answerHeard(jobId, heard.id, answer));
+
+  /// [item] se contestó en su chat: cambia lo que se sabe de esos repuestos.
+  void followHeard(ChatReviewItem item) {
+    if (item.jobId case final jobId? when item.saysOrdered) {
+      unawaited(loadJob(jobId));
+    }
+  }
 
   /// Deja anotado para cuándo se le va a decir al cliente. Cuenta cuando el
   /// mensaje sale de su chat.
@@ -192,6 +210,19 @@ class JobPartsGateway {
           'p_details': details,
         }),
       );
+
+  Future<JobPartsRead?> answerHeard(
+    String jobId,
+    String heardId,
+    ChatReviewCommand answer,
+  ) async {
+    final item = await ChatReviewService().command(heardId, answer);
+    if (item.state == ChatReviewState.failed) {
+      throw StateError(item.applyError ?? 'chat_review_failed');
+    }
+    // Si alguien lo resolvió antes, se ve cómo quedó.
+    return load([jobId]);
+  }
 
   Future<void> tell(
     String jobId,

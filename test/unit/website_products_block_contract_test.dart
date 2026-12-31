@@ -100,6 +100,58 @@ void main() {
     });
   });
 
+  // Chosen by the size on the visitor's tyre, and the list layout (guide
+  // «Medidas de neumáticos», 2026-12-31).
+  group('WebsiteProductsBlockContract by size', () {
+    const byCategory = {
+      'productSource': 'category',
+      'categoryId': 'camaras',
+      'bySize': true,
+    };
+
+    test('only a category can be chosen by size', () {
+      expect(
+        WebsiteProductsBlockContract.fromData(byCategory).choosesSize,
+        isTrue,
+      );
+      for (final other in <Map<String, Object?>>[
+        {'productSource': 'featured'},
+        {'categoryId': '  '},
+        {'bySize': 'true'},
+        {
+          'tabs': [
+            {'id': 'a', 'productSource': 'trending'},
+            {'id': 'b', 'productSource': 'newest'},
+          ],
+        },
+      ]) {
+        expect(
+          WebsiteProductsBlockContract.fromData({...byCategory, ...other})
+              .choosesSize,
+          isFalse,
+          reason: '$other',
+        );
+      }
+    });
+
+    test('it opens with the size written, or the most common one', () {
+      String opening(Object? shown) => WebsiteProductsBlockContract.fromData(
+            {...byCategory, 'sizeShown': shown},
+          ).openingSize.label;
+      expect(opening('26x2.10'), '26 x 2.10');
+      expect(opening('algo que no es'), '29 x 2.25');
+      expect(opening(null), WebsiteProductsBlockContract.defaultSize);
+    });
+
+    test('a list is a layout; an unknown one is a grid', () {
+      String layout(Object? raw) =>
+          WebsiteProductsBlockContract.fromData({'layout': raw}).layout;
+      expect(layout('list'), 'list');
+      expect(layout('carousel'), 'carousel');
+      expect(layout('mosaico'), 'grid');
+    });
+  });
+
   // «Lo más visto», tabs, shuffle and autoplay (owner, 2026-11-30).
   group('WebsiteProductsBlockContract showcase', () {
     test('trending is a source; an old block keeps one list, still', () {

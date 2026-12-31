@@ -339,4 +339,6 @@ final Map<WebsiteBlockType, List<MeasureHandle>> _handles = {
     const MeasureHandle('mapWidth', on: '.rt-map', at: 'inner'),
     const MeasureHandle('mapHeight', on: '.rt-map', of: 'height', at: 'bottom'),
   ],
+  WebsiteBlockType.figure: [_column('.fg-key', by: -16)],
+  WebsiteBlockType.table: [_column('.tb-in', by: -16)],
 };

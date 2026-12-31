@@ -20,6 +20,7 @@ import 'website_section_frame.dart';
 /// - When interactive, tapping navigates to the product's public URL.
 /// - [showAdd] puts a «+» on the photo; [onAdd] adds one to the cart (inert
 ///   while editing).
+/// - [row] lays it on its side, a row of the products block's list layout.
 class PremiumProductCard extends StatefulWidget {
   final String productId;
   final String? productSku;
@@ -47,6 +48,9 @@ class PremiumProductCard extends StatefulWidget {
   /// The badge's color, the site's accent (the theme's tertiary when null).
   final Color? accentColor;
 
+  /// How it lies down as a row; an upright card when null.
+  final PremiumProductRow? row;
+
   const PremiumProductCard({
     super.key,
     required this.productId,
@@ -67,6 +71,7 @@ class PremiumProductCard extends StatefulWidget {
     this.onNavigate,
     this.isNew = false,
     this.accentColor,
+    this.row,
   });
 
   /// Whether a product created at [createdAt] is «Nuevo» (30 days).
@@ -155,10 +160,166 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
     final placeholder = Center(
       child: Icon(
         Icons.pedal_bike_outlined,
-        size: 48,
+        size: widget.row == null ? 48 : 40,
         color: Colors.grey.shade400,
       ),
     );
+
+    // The «+»: a round button on the photo's corner, or the square at a
+    // row's end.
+    Widget addButton({required bool square}) => Semantics(
+          button: true,
+          label: 'Agregar $name al carrito',
+          child: ExcludeSemantics(
+            child: Material(
+              key: PremiumProductCard.addKey,
+              color: Colors.white,
+              shape: square
+                  ? Border.all(color: scheme.outlineVariant)
+                  : const CircleBorder(),
+              elevation: square ? 0 : 2,
+              shadowColor: Colors.black26,
+              child: InkWell(
+                customBorder: square ? null : const CircleBorder(),
+                onTap: widget.interactionsEnabled ? widget.onAdd : () {},
+                child: SizedBox.square(
+                  dimension: square ? 44 : 42,
+                  child: Icon(Icons.add, size: 20, color: scheme.primary),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    final price = Text(
+      ChileanUtils.formatCurrency(widget.price),
+      style: text(19, FontWeight.w500, scheme.onSurface).copyWith(
+        fontFamily: widget.headingFont ??
+            Theme.of(context).textTheme.headlineSmall?.fontFamily,
+        height: 1.15,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final stock = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: const BoxDecoration(
+            color: _inStock,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text('En stock', style: text(13, FontWeight.w600, _inStock)),
+      ],
+    );
+    final brandLine = Text(
+      brand.toUpperCase(),
+      style: text(11, FontWeight.w600, scheme.onSurfaceVariant)
+          .copyWith(letterSpacing: 1.2, height: 1.3),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final nameLines = Text(
+      name,
+      style: text(15, FontWeight.w500, scheme.onSurface).copyWith(
+        decoration: hovered ? TextDecoration.underline : null,
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+    final skuLine = Text(
+      'SKU: $sku',
+      style: text(12, FontWeight.w500, scheme.onSurfaceVariant),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    if (widget.row case final row?) {
+      final words = [
+        if (widget.showBrand && brand.isNotEmpty) ...[
+          brandLine,
+          const SizedBox(height: 2),
+        ],
+        nameLines,
+        if (widget.showSku && sku.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          skuLine,
+        ],
+      ];
+      final cost = widget.showPrice || widget.showStock
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.showPrice) price,
+                if (widget.showPrice && widget.showStock)
+                  const SizedBox(width: 12),
+                if (widget.showStock) stock,
+              ],
+            )
+          : null;
+      final side = row.phone ? 56.0 : 72.0;
+      final gap = SizedBox(width: row.phone ? 14 : 20);
+      return _link(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: side,
+                  child: hasImage
+                      ? Image.network(
+                          widget.imageUrl!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              placeholder,
+                        )
+                      : placeholder,
+                ),
+              ),
+              gap,
+              Expanded(
+                child: ExcludeSemantics(
+                  child: row.phone
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ...words,
+                            if (cost != null) ...[
+                              const SizedBox(height: 4),
+                              cost,
+                            ],
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: words,
+                              ),
+                            ),
+                            if (cost != null) ...[gap, cost],
+                          ],
+                        ),
+                ),
+              ),
+              gap,
+              // Its room is kept without one, so the prices line up.
+              SizedBox(
+                width: 44,
+                child: widget.showAdd ? addButton(square: true) : null,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     final photo = ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -230,33 +391,7 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
               Positioned(
                 right: 12,
                 bottom: 12,
-                child: Semantics(
-                  button: true,
-                  label: 'Agregar $name al carrito',
-                  child: ExcludeSemantics(
-                    child: Material(
-                      key: PremiumProductCard.addKey,
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      elevation: 2,
-                      shadowColor: Colors.black26,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap:
-                            widget.interactionsEnabled ? widget.onAdd : () {},
-                        child: SizedBox(
-                          width: 42,
-                          height: 42,
-                          child: Icon(
-                            Icons.add,
-                            size: 20,
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: addButton(square: false),
               ),
           ],
         ),
@@ -270,35 +405,11 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Its line is kept without a brand, so a row of cards lines up.
-          if (widget.showBrand) ...[
-            Text(
-              brand.toUpperCase(),
-              style: text(11, FontWeight.w600, scheme.onSurfaceVariant)
-                  .copyWith(letterSpacing: 1.2, height: 1.3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-          ],
-          SizedBox(
-            height: 41,
-            child: Text(
-              name,
-              style: text(15, FontWeight.w500, scheme.onSurface).copyWith(
-                decoration: hovered ? TextDecoration.underline : null,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          if (widget.showBrand) ...[brandLine, const SizedBox(height: 4)],
+          SizedBox(height: 41, child: nameLines),
           if (widget.showSku && sku.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(
-              'SKU: $sku',
-              style: text(12, FontWeight.w500, scheme.onSurfaceVariant),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            skuLine,
           ],
           if (widget.showPrice || widget.showStock) ...[
             const SizedBox(height: 4),
@@ -307,42 +418,10 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 if (widget.showPrice)
-                  Expanded(
-                    child: Text(
-                      ChileanUtils.formatCurrency(widget.price),
-                      style:
-                          text(19, FontWeight.w500, scheme.onSurface).copyWith(
-                        fontFamily: widget.headingFont ??
-                            Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.fontFamily,
-                        height: 1.15,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  )
+                  Expanded(child: price)
                 else
                   const Spacer(),
-                if (widget.showStock)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: _inStock,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'En stock',
-                        style: text(13, FontWeight.w600, _inStock),
-                      ),
-                    ],
-                  ),
+                if (widget.showStock) stock,
               ],
             ),
           ],
@@ -350,6 +429,19 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
       ),
     );
 
+    return _link(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: photo),
+          ExcludeSemantics(child: info),
+        ],
+      ),
+    );
+  }
+
+  /// The whole card leads to the product.
+  Widget _link(Widget child) {
     return Semantics(
       button: _isInteractive,
       // En la tienda pública, con la semántica activa (rastreadores), sale
@@ -367,17 +459,19 @@ class _PremiumProductCardState extends State<PremiumProductCard> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _isInteractive ? _openProduct : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: photo),
-              ExcludeSemantics(child: info),
-            ],
-          ),
+          child: child,
         ),
       ),
     );
   }
+}
+
+/// How a [PremiumProductCard] lies down as a row.
+class PremiumProductRow {
+  const PremiumProductRow({required this.phone});
+
+  /// On a phone the photo is smaller and the price goes under the name.
+  final bool phone;
 }
 
 /// «En stock», the green the HTML card writes (#1F7A46).

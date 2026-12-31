@@ -105,6 +105,22 @@ void main() {
       );
     });
 
+    test('el taller dijo por chat que ya lo pidió: falta confirmarlo', () {
+      final said =
+          jobPart('n', 'NEUMÁTICO', buy: partBuy(), heard: partHeard());
+      expect(line(job([said])), 'Neumático · por confirmar');
+      expect(tone(job([said])), JobPartsTone.urgent);
+      // Con otro que nadie ha pedido, eso va primero.
+      expect(line(job([said, wheel])), '2 repuestos · 1 por pedir');
+      expect(
+        line(job([
+          said,
+          jobPart('m', 'MANILLA', step: 'ordered', order: partOrder()),
+        ])),
+        '2 repuestos · 1 por confirmar',
+      );
+    });
+
     test('en REPUESTOS y nadie dijo cuál', () {
       final job = JobParts.fromMap(partsJob('j1', unknown: true, lines: [
         {'id': 'p1', 'name': 'PEDAL', 'stock': 5, 'quantity': 1},
@@ -114,6 +130,29 @@ void main() {
       expect(job.lines.single.stock, 5);
       expect(line(null), isNull);
     });
+  });
+
+  test('lo que el taller dijo del pedido, y cuándo', () {
+    JobPartHeard heard({String? on = '2026-12-04', String? supplier}) =>
+        JobPart.fromMap(jobPart('n', 'NEUMÁTICO',
+                heard: partHeard(on: on, supplier: supplier)))!
+            .heard!;
+    String? title(JobPartHeard heard, {DateTime? at}) =>
+        jobPartHeardTitle(heard, now: at ?? now);
+    expect(title(heard()), 'Llega el 4 dic');
+    expect(title(heard(supplier: 'Distribuidora Norte')),
+        'Viene de Distribuidora Norte · llega el 4 dic');
+    expect(title(heard(on: null, supplier: 'Distribuidora Norte')),
+        'Viene de Distribuidora Norte');
+    expect(title(heard(on: null)), isNull, reason: 'no se inventa una fecha');
+    // Pasó el día y nadie lo confirmó.
+    expect(title(heard(), at: DateTime.utc(2026, 12, 7, 15)),
+        'Debía llegar el vie 4');
+    expect(jobPartHeardMoment(heard(), now: now), 'Elena · ayer 18:30');
+    expect(
+        JobPart.fromMap(jobPart('n', 'NEUMÁTICO', heard: {'id': 'x'}))!.heard,
+        isNull,
+        reason: 'sin el mensaje no hay qué confirmar');
   });
 
   test('una pieza sin nombre de pieza es un repuesto', () {

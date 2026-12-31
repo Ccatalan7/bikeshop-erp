@@ -90,6 +90,8 @@ void main() {
         WebsiteBlockType.brandLogos,
         WebsiteBlockType.googleReviews,
         WebsiteBlockType.route,
+        WebsiteBlockType.figure,
+        WebsiteBlockType.table,
       },
     );
 
@@ -119,6 +121,8 @@ void main() {
       WebsiteBlockType.brandLogos,
       WebsiteBlockType.googleReviews,
       WebsiteBlockType.route,
+      WebsiteBlockType.figure,
+      WebsiteBlockType.table,
     };
     expect(
       WebsiteBlockCapabilityRegistry.typesUsingSharedContentRendererInEdit()

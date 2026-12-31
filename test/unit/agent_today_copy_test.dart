@@ -2092,6 +2092,46 @@ void main() {
     expect(buy.facts.first.urgent, isTrue);
     expect(buy.primary!.action, AgentTodayAction.openParts);
 
+    // El taller le dijo al cliente que ya lo pidió: se confirma ahí mismo.
+    final heard = AgentTodayItem.fromMap({
+      'key': 'part:n1:buy',
+      'kind': 'part_buy',
+      'group': 'first',
+      'job': {'id': 'j1', 'number': 'PG-1'},
+      'customer': {'name': 'Marina'},
+      'part': {
+        'id': 'n1',
+        'name': 'NEUMÁTICO ANDINO 29X2.25',
+        'short': 'neumático',
+        'since': _now.subtract(const Duration(days: 6)).toIso8601String(),
+        'step': 'missing',
+        'heard': {
+          'id': 'oido-1',
+          'text': 'hola! te cuento que el pedido ya está hecho y debiese '
+              'llegar la próxima semana',
+          'by': 'Elena',
+          'at': _now.subtract(const Duration(hours: 20)).toIso8601String(),
+          'on': '2026-12-21',
+        },
+      },
+    })!;
+    final line = agentTodayLine(heard, now: _now);
+    expect(line.title, 'Neumático · Marina');
+    expect(
+      [for (final fact in line.facts) fact.text],
+      [
+        'por confirmar',
+        'llega el lun 21',
+        '«hola! te cuento que el pedido ya está hecho y debiese…»',
+      ],
+    );
+    expect(line.primary!.action, AgentTodayAction.confirmOrdered);
+    expect(line.primary!.action.onlyOpens, isFalse,
+        reason:
+            'lo que anota se puede mirar antes: tocar la fila abre su ficha');
+    expect(agentTodayMessages(heard).single.by, 'Elena');
+    expect(agentTodayDismissReasons(heard), isNot(contains('Ya está pedido')));
+
     final which = _line({
       'kind': 'part_which',
       'job': {

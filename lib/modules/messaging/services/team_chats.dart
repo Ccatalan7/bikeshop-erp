@@ -91,6 +91,7 @@ class TeamNeed {
     this.quantity = 1,
     this.step = TeamNeedStep.missing,
     this.on,
+    this.heard = false,
     this.photo,
     this.by,
     this.mine = false,
@@ -105,6 +106,7 @@ class TeamNeed {
         step: TeamNeedStep.values.asNameMap()[json['step']] ??
             TeamNeedStep.missing,
         on: _time(json['on']),
+        heard: json['heard'] == true,
         photo: json['photo'] as String?,
         by: json['by'] as String?,
         mine: json['mine'] == true,
@@ -119,6 +121,9 @@ class TeamNeed {
 
   /// El día en que debiera llegar.
   final DateTime? on;
+
+  /// El taller le dijo al cliente que ya lo pidió: falta confirmarlo.
+  final bool heard;
   final String? photo;
 
   /// Quién lo anotó.
@@ -134,7 +139,7 @@ class TeamNeed {
             ? ' · debía llegar ${jobPartDay(day, now: now)}'
             : ' · llega ${jobPartDay(day, now: now)}';
     return switch (step) {
-      TeamNeedStep.missing => 'Por pedir',
+      TeamNeedStep.missing => heard ? 'Pedido por confirmar' : 'Por pedir',
       TeamNeedStep.ordered => 'Pedido$arrival',
       TeamNeedStep.coming => 'En camino$arrival',
       TeamNeedStep.arrived => 'Llegó la caja',

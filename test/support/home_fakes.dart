@@ -126,8 +126,13 @@ class FakeReports extends FinancialReportsService {
       const [];
 }
 
-/// La franja con un trabajo en cada fila (los números son de prueba).
-HomeQueues sampleQueues({bool empty = false, int toCollect = 61000}) =>
+/// La franja con un trabajo en cada fila (los números son de prueba). [part]: lo
+/// que espera el último, si no es la cámara ya pedida.
+HomeQueues sampleQueues({
+  bool empty = false,
+  int toCollect = 61000,
+  Map<String, Object?>? part,
+}) =>
     HomeQueues.fromJson({
       'today': '2026-12-18',
       'pickup': {
@@ -183,13 +188,14 @@ HomeQueues sampleQueues({bool empty = false, int toCollect = 61000}) =>
                   'since': '2026-12-14',
                   'days': 4,
                   'parts': [
-                    {
-                      'name': 'Cámara de prueba 700 x 25',
-                      'short': 'cámara',
-                      'step': 'ordered',
-                      'supplier': 'Proveedor de prueba',
-                      'asked_at': '2026-12-10T20:27:00+00:00',
-                    },
+                    part ??
+                        {
+                          'name': 'Cámara de prueba 700 x 25',
+                          'short': 'cámara',
+                          'step': 'ordered',
+                          'supplier': 'Proveedor de prueba',
+                          'asked_at': '2026-12-10T20:27:00+00:00',
+                        },
                   ],
                 },
               ],

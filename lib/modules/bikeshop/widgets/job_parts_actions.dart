@@ -60,6 +60,9 @@ class JobPartsActions {
     );
   }
 
+  /// El chat del cliente, donde se dijo que ya se pidió.
+  void openChat(String conversationId) => _toolbar?.openChat(conversationId);
+
   /// Pregunta por un pedido, en el chat del proveedor.
   Future<void> askSupplier(JobPartOrder order, Iterable<JobPart> parts) =>
       _write(() async {

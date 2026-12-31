@@ -334,6 +334,7 @@ primero responder un chat, los sueldos y las cuentas por pagar.
 | Sin retirar, sin respuesta, cotización abierta | «Escribirle» abre el chat | Cuándo se le escribió | Un mensaje listo para cada caso | pendiente |
 | Transferencia web, pedido web, precio pedido | Abren su página | Si la plata llegó, dónde está, cuánto cuesta | «Llegó», «Listo para retirar», «Confirmar», ahí mismo | pendiente |
 | Repuesto por pedir o sin anotar | Abre una ventana | A quién y a cuánto | El repuesto, el proveedor y «Pedirlo» | pendiente |
+| Repuesto que el taller dijo que ya pidió | Se veía como por pedir | Qué se le dijo al cliente | El mensaje en la misma fila, y «Ya se pidió» o «Todavía no se pide» | hecho, apagado |
 | Tarea, tareas antiguas | «Listo»; la otra abre Tareas | El detalle | El detalle, «Listo» o pasarla | pendiente |
 | Flete sin anotar | «Anotar» lo deja en gastos | La factura | La factura a la vista | pendiente |
 | Caja en el local, en camino | Abren «Llegó la caja» | Quién espera algo de ahí | Lo pedido contra lo que viene | pendiente |
@@ -353,6 +354,14 @@ escribir y «Guardar» con algo escrito. «Otra» la deja para otro día. A medi
 que se muestra aunque ya toque otra. Le sale a quien trabaja en el local, con o sin la entrada puesta. El
 contrato está en [hoy-stock-y-precios.md](hoy-stock-y-precios.md), «El manual del taller».
 
+## Las fotos para la tienda
+
+Encima del manual, otra línea que no es una fila: «Sacar 3 fotos para la tienda» y, debajo, cuántos
+productos con stock no tienen. No se abre ahí: lleva a `/inventory/photos`, porque hace falta la cámara. No
+pesa, no se reparte ni queda en «Hecho hoy». Baja sola a medida que se sacan, y con las del día hechas se
+va. Apagada sin `store_photos_daily`. El contrato está en
+[fotos-de-la-tienda.md](fotos-de-la-tienda.md).
+
 ## Pruebas
 
 `supabase/tests/a_transfer_is_noted_when_it_is_made.sql`, `a_photo_is_not_a_payment.sql`,
@@ -362,4 +371,5 @@ contrato está en [hoy-stock-y-precios.md](hoy-stock-y-precios.md), «El manual 
 `agent_today_job_test.dart`, `agent_today_buy_test.dart`, `agent_today_transfer_test.dart`,
 `agent_today_transfer_proof_test.dart` y `supplier_advances_test.dart`;
 `test/unit/agent_today_plan_test.dart`, `agent_today_copy_test.dart`, `agent_today_statement_test.dart`,
-`job_glance_test.dart` y `supplier_transfer_copy_test.dart`.
+`job_glance_test.dart` y `supplier_transfer_copy_test.dart`; las líneas del final,
+`test/widget/today_asks_for_store_photos_test.dart`.

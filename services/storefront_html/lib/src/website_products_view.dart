@@ -14,6 +14,7 @@ import 'block_product_picks.dart';
 import 'material_icons.dart';
 import 'product_card.dart';
 import 'website_blocks_view.dart';
+import 'website_sizes_view.dart';
 
 /// Whether the block shows only the workshop's services: then it draws them
 /// as rows of a price list, as `/servicios` does, since a service has no
@@ -58,6 +59,10 @@ List<Product> productsTabItems(
   final keep = BlockProductList.poolSize(contract, tab);
   return items.take(keep).toList(growable: false);
 }
+
+/// Whether the block needs [sizePickerScript].
+bool productsBlockChoosesSize(Map<String, dynamic> data) =>
+    WebsiteProductsBlockContract.fromData(data).choosesSize;
 
 /// `_ProductsBlockWidget` (2026-11-30): the title and the subtitle, the
 /// arrows, the pause and «view all» at their right, the lists as tabs when
@@ -148,9 +153,35 @@ class ProductsBlockView extends StatelessComponent {
     }
     final services =
         !contract.hasTabs && productsBlockShowsServices(lists.first.items);
-    final carousel = !services && contract.layout == 'carousel';
+    // Chosen by size: what each product fits was read with the page. When it
+    // could not be, the block lists its category as any other, at most as
+    // many as it shows.
+    final sized = contract.choosesSize
+        ? sizedProducts(lists.first.items, context)
+        : const <SizedProduct>[];
+    if (contract.choosesSize && sized.isEmpty) {
+      lists[0] = (
+        tab: lists.first.tab,
+        items: lists.first.items
+            .take(contract.maxProducts)
+            .toList(growable: false),
+      );
+    }
+    final carousel =
+        !services && sized.isEmpty && contract.layout == 'carousel';
     final tabbed = contract.hasTabs && lists.length > 1;
     final base = 'pb-${composed.block.id}';
+    final all = viewAll == null || viewAllHref == null
+        ? null
+        : a(
+            classes: 'prod-all',
+            href: viewAllHref,
+            attributes: context.editButton(WebsiteButtonFields.viewAll, data),
+            [
+              span(attributes: context.buttonLabel, [.text(viewAll.label)]),
+              RawText(materialIcon(mdArrowForward, size: 18)),
+            ],
+          );
     return section(
       classes: [
         'prod-blk',
@@ -169,23 +200,9 @@ class ProductsBlockView extends StatelessComponent {
         div(classes: 'prod-in', [
           div(classes: 'prod-head', [
             _titles(data, title, subtitle),
-            if (carousel || (viewAll != null && viewAllHref != null))
+            if (carousel || (all != null && sized.isEmpty))
               div(classes: 'prod-tools', [
-                if (viewAll != null && viewAllHref != null)
-                  a(
-                    classes: 'prod-all',
-                    href: viewAllHref,
-                    attributes: context.editButton(
-                      WebsiteButtonFields.viewAll,
-                      data,
-                    ),
-                    [
-                      span(attributes: context.buttonLabel, [
-                        .text(viewAll.label),
-                      ]),
-                      RawText(materialIcon(mdArrowForward, size: 18)),
-                    ],
-                  ),
+                if (sized.isEmpty) ?all,
                 if (carousel)
                   div(classes: 'prod-nav', [
                     if (contract.autoplay)
@@ -262,6 +279,36 @@ class ProductsBlockView extends StatelessComponent {
               [
                 if (services)
                   _serviceRows(list.items, contract, title: title)
+                else if (sized.isNotEmpty)
+                  SizePickerView(
+                    id: composed.block.id,
+                    opening: contract.openingSize,
+                    items: sized,
+                    listAttributes: measuredList(
+                      'bloque-${composed.block.id}',
+                      title,
+                    ),
+                    whatsapp: context.shell.whatsappDigits,
+                    // Under the rows: what is picked comes first.
+                    all: all,
+                    card: (product) => _card(
+                      product,
+                      contract,
+                      canonical: canonical,
+                      sizes: '72px',
+                    ),
+                  )
+                else if (contract.layout == 'list')
+                  _list(
+                    list.items,
+                    contract,
+                    shuffled: BlockProductList.shuffles(contract, list.tab),
+                    canonical: canonical,
+                    listId: tabbed
+                        ? 'bloque-${composed.block.id}-${list.tab.id}'
+                        : 'bloque-${composed.block.id}',
+                    listName: tabbed ? list.tab.shownLabel : title,
+                  )
                 else if (carousel)
                   _carousel(
                     list.items,
@@ -312,6 +359,28 @@ class ProductsBlockView extends StatelessComponent {
     [
       for (final product in items)
         li([_card(product, contract, canonical: canonical)]),
+    ],
+  );
+
+  /// The list layout (2026-12-31, for the guides: «sin cajas flotando»): a
+  /// row each, split by lines — the photo, the name, the price and the «+»,
+  /// always there.
+  Component _list(
+    List<Product> items,
+    WebsiteProductsBlockContract contract, {
+    required bool shuffled,
+    required bool canonical,
+    required String listId,
+    required String listName,
+  }) => ul(
+    classes: 'prod-list',
+    attributes: {
+      ...measuredList(listId, listName),
+      if (shuffled) 'data-keep': '${contract.maxProducts}',
+    },
+    [
+      for (final product in items)
+        li([_card(product, contract, canonical: canonical, sizes: '72px')]),
     ],
   );
 

@@ -85,6 +85,11 @@ const Map<String, List<String>> kGlobalSearchDestinationNames =
     'Toma de inventario',
     'Inventario fisico',
   ],
+  '/inventory/photos': <String>[
+    'Sacar fotos',
+    'Productos sin foto',
+    'Foto del local',
+  ],
   // POS y sitio
   '/pos': <String>['Punto de venta'],
   '/website/product-visibility': <String>[

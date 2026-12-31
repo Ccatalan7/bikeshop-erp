@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "the-missing-photo-is-taken-at-the-shop",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "La foto que falta en la tienda se saca con el teléfono",
+  "summary": "«Fotos para la tienda» trae, de a tres, lo que tiene stock y no sale en la tienda por no tener foto. Se saca sobre una hoja blanca, se ve cómo queda y entra al producto al momento.",
+  "items": [
+    "Está en Inventario. En el computador, un código abre la misma página en el teléfono.",
+    "Con una hoja blanca debajo, el fondo queda blanco. Sin hoja, la foto va como salió.",
+    "«No está» saca el producto de la lista y lo deja para «Contar la bodega»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "432ac68589798c81e6cba624c4aa6edbe86d5d90876f65e09282bce112ec6b1c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_lines.dart",
+      "sha256": "18d701a8d221e2ef8b0452767fe2b464feeea701e5237c7e2fa2333284913527"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "7e251518b0aa4942c080f55c46b5a5bbec97b0c4e3cbc1baddbba6f9118c5d68"
+    },
+    {
+      "path": "lib/modules/inventory/models/store_photos.dart",
+      "sha256": "c4b088b6160c1fa6df2a320c1924db910a0f2f1d510b8f46bd94b4dc5390e680"
+    },
+    {
+      "path": "lib/modules/inventory/pages/store_photos_page.dart",
+      "sha256": "5a30a1ac1f8e4b5e938ffc94a766201f3ab43505bc6e04e1690a22a28d7fcb5f"
+    },
+    {
+      "path": "lib/modules/inventory/services/store_photo_studio.dart",
+      "sha256": "960e0f9f8dd707317a199581dff3d94b87aec5760a64d80d8bd83ab87ddc3f88"
+    },
+    {
+      "path": "lib/modules/inventory/services/store_photos_controller.dart",
+      "sha256": "ddd3a01cce486e9a247946224132ae9148dd66e3da0081798a60c4156be25309"
+    },
+    {
+      "path": "lib/modules/inventory/services/store_photos_service.dart",
+      "sha256": "1708fe8be627824a6ce76cc77b933caec98426b5d90bd6140d9ac0606956efc4"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/store_photo_review.dart",
+      "sha256": "fb65cc157c2fb4aa022ba3bbb2143c682be84166ac58d1543db8c6fd789106cc"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/store_photos_view.dart",
+      "sha256": "e556b9d7ad00284ccc67cabaee2c627153a23396504839692beb93a9e8202016"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "f47c01b21e9c125fc69a63ec43347d28bedfbcd6893f52260cf786e795828a23"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "5f86af617ef3c6b0eb85060f943a7d7d835c9c6b738660b68d3b848f9ca2a4c0"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_destination_names.dart",
+      "sha256": "67e675201ebf6e4a0a30f0290500cbe909877f40c99a80f53433f0a528617da9"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "fa19466904cf51e3b56922ead9973b7f4258fe2554b9fd8eba574cb4fd56247b"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "07544f703fb26c0c351f465111613d8fae3df387b9bcb6709ceb3ad1d8c25049"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "61908788157d37ecee11e814fd133a37f17ffae8030ef3d740ff84ac5f9c8154"
+    },
+    {
+      "path": "supabase/migrations/20261231610000_whoever_is_there_takes_the_photo.sql",
+      "sha256": "e1500da84b8a986c755a674f3397ae25e4ef1963be4d6d97a7aaa3aa3bca21cf"
+    }
+  ]
+}

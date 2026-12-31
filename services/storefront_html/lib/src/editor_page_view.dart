@@ -18,6 +18,7 @@ import 'website_carousel_view.dart';
 import 'website_contact_view.dart';
 import 'website_products_view.dart';
 import 'website_route_view.dart';
+import 'website_sizes_view.dart';
 
 /// A page the editor creates, as `DynamicWebsitePage` composes it; a page
 /// without blocks says it is under construction (`_buildEmptyState`). A
@@ -115,7 +116,9 @@ BlockRenderContext _renderContext(EditorPageModel model) => BlockRenderContext(
   products: model.products,
   productLists: model.productLists,
   prices: model.prices,
+  sizes: model.sizes,
   thumbnails: PublicImageThumbnail.byUrl(model.thumbnails),
+  leadBlock: model.blocks.firstOrNull?.block.id,
   draft: model.draft,
   tenantId: model.page.tenantId,
   now: model.page.now,
@@ -172,6 +175,13 @@ List<Component> windowPageScripts(List<ComposedBlock> blocks) {
           sharedBlockCovers(composed, pageCoveredBlockTypes),
     ))
       script(content: productsCarouselScript),
+    if (blocks.any(
+      (composed) =>
+          composed.block.type == WebsiteBlockType.products &&
+          productsBlockChoosesSize(composed.data) &&
+          sharedBlockCovers(composed, pageCoveredBlockTypes),
+    ))
+      script(content: sizePickerScript),
     if (blocks.any(
       (composed) =>
           composed.block.type == WebsiteBlockType.canvas &&

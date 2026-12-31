@@ -285,6 +285,11 @@ List<String> agentTodayDismissReasons(AgentTodayItem item) =>
       AgentTodayKind.jobDiagnose ||
       AgentTodayKind.jobPaused =>
         const ['Ya está hecho', 'Espera al cliente', 'Espera un repuesto'],
+      // Que ya se pidió, o que todavía no, tiene su botón.
+      AgentTodayKind.partBuy when item.part?.heard != null => const [
+          'Ya lo tenemos',
+          'No se necesita',
+        ],
       AgentTodayKind.partBuy || AgentTodayKind.partWhich => const [
           'Ya lo tenemos',
           'Ya está pedido',

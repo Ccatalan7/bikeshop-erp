@@ -14,6 +14,7 @@ import '../../purchases/widgets/stock_controls.dart'
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../models/job_parts.dart';
 import '../models/job_parts_copy.dart';
+import '../services/chat_review_service.dart' show ChatReviewCommand;
 import '../services/job_parts_service.dart';
 import 'job_parts_actions.dart';
 import 'job_parts_forms.dart';
@@ -109,8 +110,8 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
   bool _failed = false;
   bool _reading = false;
 
-  /// Lo último que se decidió aquí, para deshacerlo.
-  ({JobPart part, String said})? _last;
+  /// Lo último que se decidió aquí, y cómo se deshace.
+  ({String label, Future<void> Function() undo})? _last;
 
   @override
   void initState() {
@@ -137,12 +138,10 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
 
   DateTime get _now => widget.clock().toUtc();
 
-  Future<void> _decide(
-    List<JobPart> parts,
-    JobPartDecision decision, {
-    String? said,
-    String? supplierId,
-    DateTime? expectedOn,
+  /// Guarda algo, y deja a mano cómo deshacerlo.
+  Future<void> _save(
+    Future<void> Function() action, {
+    ({String label, Future<void> Function() undo})? last,
   }) async {
     if (_busy) return;
     setState(() {
@@ -150,24 +149,60 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
       _failed = false;
     });
     try {
-      for (final part in parts) {
-        await _service.decide(
-          widget.jobId,
-          part,
-          decision,
-          supplierId: supplierId,
-          expectedOn: expectedOn,
-        );
-      }
-      _last = said == null || parts.length > 1
-          ? null
-          : (part: parts.single, said: said);
+      await action();
+      _last = last;
       _view = _View.parts;
     } catch (error) {
-      debugPrint('[JobParts] decide: $error');
+      debugPrint('[JobParts] save: $error');
       _failed = true;
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _decide(
+    List<JobPart> parts,
+    JobPartDecision decision, {
+    String? said,
+    String? supplierId,
+    DateTime? expectedOn,
+  }) =>
+      _save(
+        () async {
+          for (final part in parts) {
+            await _service.decide(
+              widget.jobId,
+              part,
+              decision,
+              supplierId: supplierId,
+              expectedOn: expectedOn,
+            );
+          }
+        },
+        last: said == null || parts.length > 1
+            ? null
+            : (
+                label: '${parts.single.label}: $said',
+                undo: () => _service.decide(
+                    widget.jobId, parts.single, JobPartDecision.back),
+              ),
+      );
+
+  /// Lo que el taller dijo por chat, confirmado o no. Son todos los que nombra
+  /// ese mensaje.
+  Future<void> _answer(List<JobPart> parts, ChatReviewCommand answer) {
+    final heard = parts.first.heard!;
+    final said =
+        answer == ChatReviewCommand.apply ? 'ya se pidió' : 'todavía no';
+    return _save(
+      () => _service.answerHeard(widget.jobId, heard, answer),
+      last: (
+        label: parts.length > 1
+            ? '${parts.length} repuestos: $said'
+            : '${parts.single.label}: $said',
+        undo: () =>
+            _service.answerHeard(widget.jobId, heard, ChatReviewCommand.undo),
+      ),
+    );
   }
 
   void _show(_View view, [List<JobPart> asking = const []]) => setState(() {
@@ -226,7 +261,7 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
         );
       case _View.elsewhere:
         return widget.forms.elsewhere(
-          part: _asking.first,
+          parts: _asking,
           touch: widget.touch,
           busy: _busy,
           failed: _failed,
@@ -308,6 +343,9 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
             said: 'ya está aquí',
           )),
           onAsk: () => _show(_View.order, parts),
+          onAnswer: (answer) => unawaited(_answer(parts, answer)),
+          onOpenChat: (chatId) =>
+              _leave((actions) async => actions.openChat(chatId)),
           onElsewhere: () => _show(_View.elsewhere, parts),
           onSearch: () => _leave((actions) async => actions.open(Uri(
                 path: '/purchases/assistant',
@@ -356,10 +394,10 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
         ),
       if (_last case final last?)
         _Undo(
-          label: '${last.part.label}: ${last.said}',
+          label: last.label,
           side: side,
           busy: _busy,
-          onUndo: () => unawaited(_decide([last.part], JobPartDecision.back)),
+          onUndo: () => unawaited(_save(last.undo)),
         ),
     ];
     final footer = Column(
@@ -423,13 +461,17 @@ class _JobPartsPanelState extends State<JobPartsPanel> {
     );
   }
 
-  /// Los que vienen juntos, o se le piden al mismo, van juntos.
+  /// Los que vienen juntos, se le piden al mismo o se nombraron en el mismo
+  /// mensaje van juntos.
   static List<List<JobPart>> _groups(JobParts job) {
     final groups = <String, List<JobPart>>{};
     for (final part in job.parts) {
       final order = part.order;
       final key = switch (part.step) {
-        JobPartStep.missing => 'missing:${part.buy?.supplierId ?? part.id}',
+        JobPartStep.missing => switch (part.heard) {
+            final heard? => 'heard:${heard.id}',
+            _ => 'missing:${part.buy?.supplierId ?? part.id}',
+          },
         JobPartStep.here => 'here:${order?.id ?? part.id}',
         _ => 'order:${order?.id ?? '${order?.supplierId}:${order?.askedAt}'}',
       };
@@ -532,6 +574,8 @@ class _Group extends StatelessWidget {
     required this.side,
     required this.onHere,
     required this.onAsk,
+    required this.onAnswer,
+    required this.onOpenChat,
     required this.onElsewhere,
     required this.onSearch,
     required this.onOpenOrder,
@@ -550,6 +594,8 @@ class _Group extends StatelessWidget {
   final double side;
   final VoidCallback onHere;
   final VoidCallback onAsk;
+  final ValueChanged<ChatReviewCommand> onAnswer;
+  final ValueChanged<String> onOpenChat;
   final VoidCallback onElsewhere;
   final VoidCallback onSearch;
   final VoidCallback onOpenOrder;
@@ -563,6 +609,7 @@ class _Group extends StatelessWidget {
     final order = first.order;
     final many = parts.length > 1;
     final missing = first.step == JobPartStep.missing;
+    final heard = missing ? first.heard : null;
     final buy = first.buy;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, titled ? 14 : 4, side, 16),
@@ -574,6 +621,7 @@ class _Group extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 switch (first.step) {
+                  JobPartStep.missing when heard != null => 'Por confirmar',
                   JobPartStep.missing => 'Por pedir',
                   JobPartStep.here => 'En el taller',
                   _ => order?.supplier == null
@@ -593,10 +641,13 @@ class _Group extends StatelessWidget {
             _PartRow(
               part: part,
               now: now,
+              titled: titled,
               options: _optionsOf(part, alone: !many),
               onMore: busy ? null : (decision) => onMore(part, decision),
             ),
-          if (missing) ...[
+          if (heard != null)
+            _Heard(heard: heard, now: now, onOpenChat: onOpenChat)
+          else if (missing) ...[
             if (buy != null)
               _Seller(
                 name: buy.supplier,
@@ -622,12 +673,22 @@ class _Group extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: StockQuietButton(
-                    key: ValueKey('job-part-here-${first.id}'),
-                    label: many ? 'Ya están aquí' : 'Ya está aquí',
-                    touch: touch,
-                    onPressed: busy ? null : onHere,
-                  ),
+                  child: heard != null
+                      ? StockQuietButton(
+                          key: ValueKey('job-part-not-yet-${first.id}'),
+                          label: 'Todavía no',
+                          semanticLabel: 'Todavía no se pide',
+                          touch: touch,
+                          onPressed: busy
+                              ? null
+                              : () => onAnswer(ChatReviewCommand.dismiss),
+                        )
+                      : StockQuietButton(
+                          key: ValueKey('job-part-here-${first.id}'),
+                          label: many ? 'Ya están aquí' : 'Ya está aquí',
+                          touch: touch,
+                          onPressed: busy ? null : onHere,
+                        ),
                 ),
                 if (_next(order) case final next?) ...[
                   const SizedBox(width: 10),
@@ -659,10 +720,14 @@ class _Group extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: buy != null
+                child: heard != null || buy != null
                     ? _Link(
                         key: ValueKey('job-part-elsewhere-${first.id}'),
-                        label: 'Ya se pidió en otra parte',
+                        label: heard == null
+                            ? 'Ya se pidió en otra parte'
+                            : heard.on == null
+                                ? 'Ponerle fecha'
+                                : 'Cambiar la fecha',
                         touch: touch,
                         onPressed: busy ? null : onElsewhere,
                       )
@@ -683,6 +748,14 @@ class _Group extends StatelessWidget {
   ({String label, String? semantics, bool quiet, VoidCallback run})? _next(
       JobPartOrder? order) {
     if (parts.first.step == JobPartStep.missing) {
+      if (parts.first.heard != null) {
+        return (
+          label: 'Ya se pidió',
+          semantics: null,
+          quiet: false,
+          run: () => onAnswer(ChatReviewCommand.apply)
+        );
+      }
       final buy = parts.first.buy;
       return buy == null
           ? (
@@ -736,7 +809,11 @@ class _Group extends StatelessWidget {
       ];
     }
     return [
-      if (!alone) (JobPartDecision.here, 'Éste ya está aquí'),
+      // Por confirmar, los botones son para decir si se pidió.
+      if (part.heard != null)
+        (JobPartDecision.here, 'Ya está aquí')
+      else if (!alone)
+        (JobPartDecision.here, 'Éste ya está aquí'),
       if (order != null && order.byPerson)
         (JobPartDecision.back, 'Todavía no se pide')
       else if (order != null)
@@ -750,12 +827,16 @@ class _PartRow extends StatelessWidget {
   const _PartRow({
     required this.part,
     required this.now,
+    required this.titled,
     required this.options,
     required this.onMore,
   });
 
   final JobPart part;
   final DateTime now;
+
+  /// Su grupo ya dice en qué va.
+  final bool titled;
   final List<(JobPartDecision, String)> options;
   final ValueChanged<JobPartDecision>? onMore;
 
@@ -793,9 +874,11 @@ class _PartRow extends StatelessWidget {
                 Text.rich(
                   TextSpan(children: [
                     TextSpan(text: units),
-                    if (part.step == JobPartStep.missing)
+                    if (part.step == JobPartStep.missing &&
+                        !(titled && part.heard != null))
                       TextSpan(
                         text: ' · ${switch (days) {
+                          _ when part.heard != null => 'por confirmar',
                           <= 0 => 'por pedir',
                           1 => '1 día sin pedir',
                           _ => '$days días sin pedir',
@@ -920,6 +1003,96 @@ class _Seller extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Lo que el taller le escribió al cliente: para cuándo, de quién y con qué
+/// palabras. Tocarlo abre su chat.
+class _Heard extends StatelessWidget {
+  const _Heard({
+    required this.heard,
+    required this.now,
+    required this.onOpenChat,
+  });
+
+  final JobPartHeard heard;
+  final DateTime now;
+  final ValueChanged<String> onOpenChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final chatId = heard.conversationId;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: VinabikeThemeRoles.of(context).hairline),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        button: chatId != null,
+        hint: chatId == null ? null : 'Abre el chat',
+        child: Material(
+          color: scheme.surfaceContainerLow,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('job-part-heard-${heard.id}'),
+            onTap: chatId == null ? null : () => onOpenChat(chatId),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (jobPartHeardTitle(heard, now: now) case final title?)
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.35,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  Text(
+                    '«${heard.text}»',
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.4,
+                      height: 1.4,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          jobPartHeardMoment(heard, now: now),
+                          style: TextStyle(
+                            fontSize: 12.8,
+                            height: 1.35,
+                            color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (chatId != null)
+                        Icon(
+                          Icons.chat_outlined,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

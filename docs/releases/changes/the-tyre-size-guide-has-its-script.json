@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "the-tyre-size-guide-has-its-script",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/website/campaigns/apply_guia_medidas_2026_12.sh",
+      "sha256": "fe7880b180c2a60ffcb2b057917ad4ecc0c167739650f69f7a9fcf29a59d6acd"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12.links.json",
+      "sha256": "525de68b481cf1ed79d21a38e5dff1dd16990312032cbbd50ab33a77c6b8522d"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12.md",
+      "sha256": "21a083ab8b299465f84b5bfd9550b127f3c43eb2d8e627276ff5f944a9813592"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12.page.json",
+      "sha256": "eaa3a52a4be5fadf1b1af495a0796b46b5e2e54f0a48d7af8aac3c9996c0b841"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12_tools/armar.py",
+      "sha256": "959d96b3f14e51e679fcfc68ee7c614686497f26d07c41335012a1eafb83d117"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12_tools/neumatico.mjs",
+      "sha256": "1d661a43fa353e74e137c9e40b1ba98d9bacdc374c9d2368ac1e6ee812a7a905"
+    },
+    {
+      "path": "scripts/website/campaigns/guia_medidas_2026_12_tools/valvulas.mjs",
+      "sha256": "34efe618a5374876035fd6dd89f110a20e6be825c10958bc786aafc4edfd5990"
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "id": "website-figure-table-and-products-by-size",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "website",
+  "title": "«Imagen», «Tabla» y productos por medida en el editor del sitio",
+  "summary": "El editor tiene dos bloques nuevos: «Imagen», una foto con rótulos que apuntan a sus partes, y «Tabla», para comparar o listar. Un bloque de productos puede ir en lista, o dejar que el cliente elija su medida y vea sólo lo que le sirve y hay en stock.",
+  "items": [
+    "«Elegir por medida» es para cámaras y neumáticos: lee el aro y el ancho de la ficha de cada producto.",
+    "Al final de una guía, «Sigue leyendo» muestra primero las guías que se enlazan con ella."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/models/website_block_type.dart",
+      "sha256": "9bbd8c05c71f482a56c62419c642f710f1cd4732c674173224f0a46c8372d544"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
+      "sha256": "79487bb19aa30fd71f128086cc8d0aa27fabbf2a8668ed6fbe4b72bca9324f95"
+    },
+    {
+      "path": "lib/modules/website/widgets/premium_product_card.dart",
+      "sha256": "4c8100132f87e3d54bc0332dd1f32a7ea4a811d2cf47bef77ce81eff61d766d5"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "5617c1ece2273a0842ed28cbdd89e90644930f6c58832806a767b2fbd43ca696"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_editor_panel.dart",
+      "sha256": "5e0cfced027f4958c27ade4a5e6ae478aca8ea27183f74d19d3a132cc657bca7"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_figure_block_content.dart",
+      "sha256": "5c31fa674dc12c74473b6e0a79542bfaa73edb7485f9971e0e411032f8cb7d97"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_inline_field_binding.dart",
+      "sha256": "7780f51676b3474bfdbaf5572595482e231701bf7c05a0a01ff82325ee347ddc"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_product_size_picker.dart",
+      "sha256": "6ddc81b5b2c04c3b6457f0ea6004729eade491c5dd00b992723eb5daadc3391f"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_table_block_content.dart",
+      "sha256": "6058550696c7f4a6c0793216bd1fcf536e38e60686849cb104b2aee18d3f3d8c"
+    },
+    {
+      "path": "lib/public_store/services/public_inventory_service.dart",
+      "sha256": "3070cd36c6c25d87c9e93796c75a35a95b8eb2fc08668c575f4b7c4690d6b363"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart",
+      "sha256": "575b2c63ef647257e622df6def73066cbb3201ebfaa3308f8fd9628a9679ea32"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart",
+      "sha256": "c158caeb89a30c89ef3b3b595e3ead41d1f5cac1e6e2b0380e33b41ea95c6038"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_measures.dart",
+      "sha256": "d15b3e0c141cb00cf57049af2ebda552670fc7f9b435dffaee5b18772d2a4feb"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart",
+      "sha256": "78222c7e4213be5d725347cb649bebf63f99219836edfa45d973645478892e9c"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_block_type.dart",
+      "sha256": "cfff6c11e635385eeae4f99e2e2eb3d104f7ad7215594e3d8a0076d232ae08d9"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_figure_content.dart",
+      "sha256": "c52ad11ec0393464d2b1204ea328e1a71a008b8225604d812d2f37cb652e1bfa"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_image_fields.dart",
+      "sha256": "07b1066c5fc01aeefe085f26e7a88e3d15573b2da443e6bbff9198eb0eb612eb"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_table_content.dart",
+      "sha256": "51856e06646d7a2d2dca9ed53e1f252cb958271d49f9bbd7db65583d91e0efdc"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/modules/website/models/website_tyre_sizes.dart",
+      "sha256": "0bbc0454e107cb04e031fb35f9e8f0d61a9ca60ecf6f165152eaed2e81af6786"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/seo/public_guide.dart",
+      "sha256": "dccb145b87dc099ae77bfde427bcb6aeffe9c3d802b7bd191a49fa50dcdcb0c6"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_measures.dart",
+      "sha256": "0db7e349cd4012278a1b70dc69b015decc24fb4f0f945567289eb477a24723d8"
+    },
+    {
+      "path": "services/storefront_html/lib/src/block_product_picks.dart",
+      "sha256": "b5f7f3a66a98c1ba965beda50d9ef19949bb9c83f0d599a61b32047ffff2f97d"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "ea5532b6207a9fe2ef4b138363eed983695072a861c5fd5475fce86816d691d1"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_model.dart",
+      "sha256": "6e230b911aa8a658b75b55a03ea71402955d34ec955e80d1e2c49b46627799c6"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_page_view.dart",
+      "sha256": "d433bf6bd5a00b79f223f33f0c1f79e457012f862aea5bd31de57f83dac7ab63"
+    },
+    {
+      "path": "services/storefront_html/lib/src/guide_page.dart",
+      "sha256": "d5ee13ff9b2f22d06824772fa032c08ee07994bde6eb500e63b4df91a9131f2e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_model.dart",
+      "sha256": "e66c4ed4c7b048ddb736c138bc21b1c6e915d45291387867698d2489977a855f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/home_page_view.dart",
+      "sha256": "31571b74ed66c1eb2abc8012361a1134cb45ad4a1a3ae2065b2b77e447a6f3ad"
+    },
+    {
+      "path": "services/storefront_html/lib/src/policy_page_model.dart",
+      "sha256": "df670bc381675ecb147c3151901a47a9ea84bef37f59ce763024743f2e626ed7"
+    },
+    {
+      "path": "services/storefront_html/lib/src/policy_page_view.dart",
+      "sha256": "32ab695d254bf0efa736a11839e868395eecf6ce78bb646166f6c4b06988474a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "4db77a22b27afbe36a1b227ac30e790377d9b63a702e85cb6271280efdc6a970"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_blocks_view.dart",
+      "sha256": "e69fdcf071993c168d542dbc68810a4bba8421eaa87d630ce66dfc4e2ec3d301"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_figure_view.dart",
+      "sha256": "525b6524ff8a63015133610a78919a2ae189ed47c00d774ea693354c87264494"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_page_css.dart",
+      "sha256": "5430a333abb506949a1c6a3704955724315f1664febb313fdf18edf7421c5f1d"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_products_view.dart",
+      "sha256": "246c873a593c7abbe312449560570faa2af9129db379f8389a696e63894c79a5"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_sizes_view.dart",
+      "sha256": "c54ce0d76576df4803ede2a39fea7908525cc86a132cdcd4ae1a59dbf5733cdb"
+    },
+    {
+      "path": "services/storefront_html/lib/src/website_table_view.dart",
+      "sha256": "1a7b8bb94b675d60323566e0e72bd595ae4e27f87e991ec98a5d3fb71e6ecc3e"
+    }
+  ]
+}

@@ -724,11 +724,16 @@ class StockNeedsController extends ChangeNotifier {
             buy == null) {
           continue;
         }
+        final decision = _line('job:${part.id}');
         bySupplier.putIfAbsent(buy.supplierId, () => []).add(StockOrderJobLine(
               job: job,
               part: part,
-              included: _line('job:${part.id}')?.quantity != 0,
-              decision: _line('job:${part.id}'),
+              // El que quizás ya se pidió no va solo: se suma a mano. La base
+              // hace lo mismo (`stock_orders_internal`).
+              included: decision == null
+                  ? part.heard == null
+                  : decision.quantity != 0,
+              decision: decision,
             ));
       }
     }

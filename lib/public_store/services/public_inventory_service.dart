@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_brand_names.dart';
 import 'package:vinabike_public_core/public_store/models/public_catalog_facets.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_identity_columns.dart';
@@ -1278,6 +1279,26 @@ class PublicInventoryService extends ChangeNotifier {
       debugPrint(
           '❌ PublicInventoryService: Error fetching showcase products: $e');
       return [];
+    }
+  }
+
+  /// What the products of [categoryIds] say they fit, by product
+  /// (`get_public_product_size_fits_v1`, 2026-12-31), for the products block
+  /// chosen by size; the HTML store reads the same function. Empty when it
+  /// cannot be read: the block then lists its category as any other.
+  Future<Map<String, WebsiteProductSizes>> getProductSizesForTenant({
+    required String tenantId,
+    required List<String> categoryIds,
+  }) async {
+    try {
+      final rows = await _supabase.rpc(
+        'get_public_product_size_fits_v1',
+        params: {'p_tenant_id': tenantId, 'p_category_ids': categoryIds},
+      );
+      return WebsiteProductSizes.byProduct(rows as List);
+    } catch (e) {
+      debugPrint('❌ PublicInventoryService: Error fetching sizes: $e');
+      return const {};
     }
   }
 

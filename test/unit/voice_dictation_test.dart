@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -61,6 +63,20 @@ void main() {
     await voice.toggle();
     speech.fails('no-speech');
     expect(problems.last, 'No se oyó nada');
+  });
+
+  test('en Android la app puede ver el reconocedor del teléfono', () {
+    final manifest =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final queries = RegExp(r'<queries>(.*?)</queries>', dotAll: true)
+        .firstMatch(manifest)!
+        .group(1)!;
+    expect(
+      queries,
+      contains('<action android:name="android.speech.RecognitionService"/>'),
+      reason: 'Desde Android 11 un teléfono sólo le muestra a la app lo que '
+          'declara; sin esto speech_to_text dice recognizerNotAvailable.',
+    );
   });
 }
 

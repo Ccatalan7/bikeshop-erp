@@ -21,9 +21,7 @@ function textOf(value: unknown) {
 }
 
 export function classifyJobActionFailure(error: unknown): JobActionFailure {
-  const record = (error && typeof error === "object")
-    ? error as Record<string, unknown>
-    : {};
+  const record = (error && typeof error === "object") ? error as Record<string, unknown> : {};
   const code = textOf(record.code);
   const detail = textOf(record.message) || String(error);
   if (REFUSAL_CODES.has(code)) return { kind: "refused", code, detail };
@@ -44,6 +42,7 @@ const REASONS: ReadonlyArray<readonly [string, string]> = [
   ["La cotización ya no está pendiente", "El presupuesto ya no estaba pendiente."],
   ["La cotización venció", "El presupuesto estaba vencido."],
   ["El trabajo no es una cotización", "El trabajo ya no es un presupuesto."],
+  ["El trabajo está cancelado", "El trabajo está cancelado: el cliente todavía lo quiere."],
   [
     "No se pudo preparar el resumen",
     "No salió el resumen para aprobar: falta el nombre del cliente o de quien atiende el trabajo.",
@@ -106,8 +105,6 @@ export function jobActionRefusalNotice(params: {
   const job = params.jobNumber?.trim() || "Un trabajo";
   return {
     title: `${job}: «${label}» no se aplicó`,
-    body: `El cliente lo tocó en WhatsApp. ${
-      describeJobActionRefusal(params.detail)
-    }`,
+    body: `El cliente lo tocó en WhatsApp. ${describeJobActionRefusal(params.detail)}`,
   };
 }

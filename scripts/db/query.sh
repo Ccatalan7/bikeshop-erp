@@ -158,6 +158,18 @@ die() {
   finish 1 "$journal_sha" "$journal_source"
 }
 
+# psql takes a "-c" text that opens with one of its own commands (\set, \i) as
+# that single command: the SQL below it never runs and the exit status is 0. On
+# 2026-12-31 a production rehearsal "passed" that way without running anything.
+# Only --file with the table format goes through "-f", which reads both.
+if [[ "$format" != table || -z "$file" ]]; then
+  opening="$sql"
+  [[ -n "$file" && -f "$file" ]] && opening="$(<"$file")"
+  if [[ "$opening" == \\* && "$opening" == *$'\n'* ]]; then
+    die "The SQL opens with a psql command (\\set, \\i): only that line would run. Use --file with --format table."
+  fi
+fi
+
 # core_schema.sql is an incomplete historical/local reference, never a hosted
 # deployment or query input. Keep this executable boundary next to the hosted
 # guard so stale documentation cannot accidentally turn it into a remote path.

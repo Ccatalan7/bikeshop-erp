@@ -213,7 +213,9 @@ class AgentTodayCardRows extends StatelessWidget {
                 now: handlers.now, inCard: index > 0, closing: closing),
             showAllText: closing ||
                 item.kind == AgentTodayKind.notDelivered ||
-                item.kind.isPendingTransfer,
+                item.kind.isPendingTransfer ||
+                // El mensaje que lo dice es lo que se confirma.
+                item.part?.heard != null,
             handlers: handlers,
             first: index == 0,
             leadSurface: leadSurface,

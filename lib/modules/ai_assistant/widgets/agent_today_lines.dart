@@ -2,15 +2,15 @@ part of 'agent_today_view.dart';
 
 /// Una línea que se abre y dice qué trae adentro: «14 más · 5 en el taller»,
 /// «10 hechas hoy · 12 automáticas». Sin espacio nombra menos, y nunca corta una
-/// a la mitad.
+/// a la mitad. Sin [open], lleva a otra página.
 class _OpensLine extends StatelessWidget {
   const _OpensLine({
     super.key,
     required this.title,
     required this.facts,
-    required this.open,
     required this.touch,
     required this.onToggle,
+    this.open,
     this.icon,
     this.tone,
     this.below,
@@ -21,7 +21,7 @@ class _OpensLine extends StatelessWidget {
 
   /// Lo que tiene que leerse aunque el panel sea angosto: va bajo el título.
   final String? below;
-  final bool open;
+  final bool? open;
   final bool touch;
   final VoidCallback onToggle;
   final IconData? icon;
@@ -80,7 +80,11 @@ class _OpensLine extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Icon(
-                open ? Icons.expand_less : Icons.expand_more,
+                switch (open) {
+                  true => Icons.expand_less,
+                  false => Icons.expand_more,
+                  null => Icons.chevron_right,
+                },
                 size: 20,
                 color: scheme.onSurfaceVariant,
               ),

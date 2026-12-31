@@ -140,6 +140,8 @@ final Map<WebsiteBlockType, List<WebsiteBlockFieldSchema>> _measures = {
     _share('mapWidth', 'Ancho del mapa', 25, 75, 50),
     _size('mapHeight', 'Alto del mapa', '--m-row', 260, 1000, 10, 600),
   ],
+  WebsiteBlockType.figure: [_column(1136)],
+  WebsiteBlockType.table: [_column(1136)],
 };
 
 typedef _When = ({String key, Set<String> values});

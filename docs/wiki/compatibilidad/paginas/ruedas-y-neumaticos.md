@@ -5,7 +5,7 @@ fuentes: [sheldon-brown, park-tool]
 k: [K14, K15, K16, K37]
 claves_bici: [wheelSize, frontWheelBsdMm, rearWheelBsdMm, frontRimBsdMm, rearRimBsdMm, frontTireBsdMm, rearTireBsdMm]
 claves_producto: [bead_seat_diameter_mm, front_bead_seat_diameter_mm, rear_bead_seat_diameter_mm, wheel_size, rim_etrto, tire_etrto, rim_internal_width_mm, rim_external_width_mm, tire_width_mm, tire_width_in, max_tire_width_mm, tire_rim_configurations, rim_tubeless_ready, tire_tubeless_ready, rim_wall_type, tire_bead_type, fork_tire_clearance_configurations]
-revisado: 2026-10-02
+revisado: 2026-12-31
 ---
 
 # Ruedas, llantas y neumáticos
@@ -37,6 +37,7 @@ revisado: 2026-10-02
 | 451 | 20" fraccionario (20 × 1⅛) | BMX de carrera, plegables, reclinadas |
 | 507 | 24" decimal | MTB infantil |
 | 520 | 24 × 1 / 1⅛ | ruta pequeña (Terry) |
+| 540 | 24 × 1⅜ (E-5) | paseo antiguo, sillas de ruedas |
 | 559 | 26" decimal | MTB, cruiser, fatbike |
 | 571 | 26 × 1¾ / 650C | triatlón y ruta talla chica |
 | 584 | 27.5" / 650B / 26 × 1½ | MTB moderna, gravel, ciudad francesa |
@@ -48,7 +49,7 @@ revisado: 2026-10-02
 
 [SB][PT]
 
-**Ojo:** «26 × 1⅜» puede ser 590, 597 o 547; «28"» en Europa es 622 pero
+**Ojo:** «26 × 1⅜» puede ser 590 o 597, y «24 × 1⅜», 540 o 547; «28"» en Europa es 622 pero
 28 × 1½ es 635; «27"» (630) no es 700C (622) [SB][PT].
 
 ## Ancho de neumático según ancho interior de llanta

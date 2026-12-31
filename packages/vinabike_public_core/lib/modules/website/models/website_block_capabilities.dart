@@ -477,6 +477,38 @@ class WebsiteBlockCapabilityRegistry {
           },
           gaps: <WebsiteEditorGap>{},
         ),
+        // Imagen (2026-12-31): la foto se cambia en la página y sus rótulos,
+        // en el panel, con su lugar en porcentaje de la foto.
+        WebsiteBlockType.figure: WebsiteBlockCapabilityProfile(
+          type: WebsiteBlockType.figure,
+          controlMode: WebsiteBlockControlMode.genericSchema,
+          saveMode: WebsiteBlockSaveMode.staged,
+          hasExplicitEditableRenderer: false,
+          usesSharedContentRendererInEdit: true,
+          capabilities: <WebsiteEditorCapability>{
+            WebsiteEditorCapability.sidePanelEditing,
+            WebsiteEditorCapability.inlineText,
+            WebsiteEditorCapability.inlineMedia,
+            WebsiteEditorCapability.repeater,
+          },
+          gaps: <WebsiteEditorGap>{},
+        ),
+        // Tabla (2026-12-31): las filas se escriben una por línea, como los
+        // puntos de la Ruta.
+        WebsiteBlockType.table: WebsiteBlockCapabilityProfile(
+          type: WebsiteBlockType.table,
+          controlMode: WebsiteBlockControlMode.genericSchema,
+          saveMode: WebsiteBlockSaveMode.staged,
+          hasExplicitEditableRenderer: false,
+          usesSharedContentRendererInEdit: true,
+          capabilities: <WebsiteEditorCapability>{
+            WebsiteEditorCapability.sidePanelEditing,
+            WebsiteEditorCapability.inlineText,
+            WebsiteEditorCapability.repeater,
+            WebsiteEditorCapability.structuredList,
+          },
+          gaps: <WebsiteEditorGap>{},
+        ),
       };
 
   static Iterable<WebsiteBlockCapabilityProfile> get all =>
@@ -543,6 +575,10 @@ bool websiteBlockDefaultFullBleed(WebsiteBlockType? type) => switch (type) {
   WebsiteBlockType.cta ||
   WebsiteBlockType.contact ||
   // The map runs to the window's edge; its columns line up inside.
-  WebsiteBlockType.route => true,
+  WebsiteBlockType.route ||
+  // The picture does too, unless it is kept to its column.
+  WebsiteBlockType.figure ||
+  // The rows line up with the page's column, as the other sections do.
+  WebsiteBlockType.table => true,
   _ => false,
 };

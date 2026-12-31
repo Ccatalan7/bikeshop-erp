@@ -4,7 +4,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
-import '../../bikeshop/models/job_parts.dart' show JobParts;
+import '../../bikeshop/models/job_parts.dart' show JobPart, JobParts;
 import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
@@ -277,7 +277,7 @@ class StockSupplierOrder extends StatelessWidget {
             for (final line in order.jobs)
               _OrderLine(
                 title: stockProductName(line.part.name),
-                detail: stockOrderJobDetail(line.job, line.part.since),
+                detail: stockOrderJobDetail(line.job, line.part),
                 net: line.net,
                 faded: !line.included,
                 lead: StockOrderPill(
@@ -476,10 +476,13 @@ class _OwedState extends State<_Owed> {
       );
 }
 
-/// `Héctor · desde el lun 7`.
-String stockOrderJobDetail(JobParts job, DateTime since, {DateTime? now}) => [
+/// `Héctor · desde el lun 7`, o `Héctor · pedido por confirmar` si el taller dijo
+/// por chat que ya lo pidió.
+String stockOrderJobDetail(JobParts job, JobPart part, {DateTime? now}) => [
       job.who ?? job.number ?? 'Un trabajo',
-      'desde ${jobPartDay(since, now: now ?? DateTime.now().toUtc())}',
+      part.heard != null
+          ? 'pedido por confirmar'
+          : 'desde ${jobPartDay(part.since, now: now ?? DateTime.now().toUtc())}',
     ].join(' · ');
 
 /// Una parte del pedido: lo de los trabajos, lo que es para tener.

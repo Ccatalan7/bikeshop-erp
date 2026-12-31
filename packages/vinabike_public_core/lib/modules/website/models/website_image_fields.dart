@@ -40,7 +40,13 @@ enum WebsiteImageFields {
   video(['imageUrl']),
 
   /// The partners banner's photo.
-  partners(['imageUrl']);
+  partners(['imageUrl']),
+
+  /// The «Imagen» block's photo.
+  figure(['image']),
+
+  /// The photo over a table's column.
+  column(['image'], collection: ['columns']);
 
   const WebsiteImageFields(this.keys, {this.collection = const []});
 
@@ -63,6 +69,8 @@ enum WebsiteImageFields {
     category => WebsiteBlockType.categoryGrid,
     video => WebsiteBlockType.videoBanner,
     partners => WebsiteBlockType.partnersBanner,
+    figure => WebsiteBlockType.figure,
+    column => WebsiteBlockType.table,
   };
 
   /// How the editor's HTML names this photo: `about`, or `gallery#2` for the

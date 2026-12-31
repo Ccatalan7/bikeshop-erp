@@ -9,6 +9,7 @@ import '../../../shared/services/database_service.dart';
 import '../../../shared/services/device_identity.dart';
 import '../../../shared/services/new_screens.dart';
 import '../../../shared/services/right_toolbar_service.dart';
+import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -456,6 +457,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
             ]),
           ),
         ],
+      _photos(today, touch: handlers.touch),
       _manual(today, touch: handlers.touch),
     ]);
 
@@ -1004,6 +1006,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
               _statement(context, controller, waiting, now, isShort: false),
         ),
     ];
+    final photos = _photos(today, touch: handlers.touch);
     final manual = _manual(today, touch: handlers.touch);
 
     return RefreshIndicator(
@@ -1073,13 +1076,38 @@ class _AgentTodayViewState extends State<AgentTodayView>
                 ),
               ),
             ),
-          if (last.isNotEmpty || manual.isNotEmpty) ...[
+          if (last.isNotEmpty || photos.isNotEmpty || manual.isNotEmpty) ...[
             const SizedBox(height: 20),
-            AISurface.rows(children: _grouped([_ruled(last), manual])),
+            AISurface.rows(children: _grouped([_ruled(last), photos, manual])),
           ],
         ],
       ),
     );
+  }
+
+  /// Las fotos que le faltan a la tienda: una línea al final, que lleva a sacarlas.
+  /// No es una fila: no apura, y le sale igual a todos los que están en el local.
+  List<Widget> _photos(AgentToday today, {required bool touch}) {
+    final photos = today.photos;
+    if (photos == null) return const [];
+    return [
+      _OpensLine(
+        key: const ValueKey('agent-today-photos'),
+        icon: Icons.photo_camera_outlined,
+        title: photos.left == 1
+            ? 'Sacar una foto para la tienda'
+            : 'Sacar ${photos.left} fotos para la tienda',
+        facts: const [],
+        below: photos.waiting == 1
+            ? '1 producto con stock, sin foto'
+            : '${photos.waiting} productos con stock, sin foto',
+        touch: touch,
+        onToggle: () => unawaited(context
+            .read<WorkspaceManager>()
+            .pushActiveWorkspace<void>('/inventory/photos')
+            .whenComplete(_today.refreshSoon)),
+      ),
+    ];
   }
 
   /// Lo que falta en el manual: una línea al final, que se abre. No es algo por

@@ -735,6 +735,7 @@ class _FakeReads implements PublicReads {
       // As the real read: by id whatever the stock, each row with the offer
       // without stock it carries.
       prices: _pricesOf(products, wanted.priceIds),
+      sizes: const {},
     );
   }
 
@@ -6039,6 +6040,32 @@ void main() {
       expect(html, isNot(contains('guide-eyebrow')));
       expect(html, contains('class="home-page blocks guide-body"'));
     });
+
+    test(
+      '«Sigue leyendo» opens with the guide that links to this one',
+      () async {
+        final cadena = guide(
+          'cadena',
+          'Cuándo cambiar la cadena',
+          published: '2026-10-01T15:00:00Z',
+        );
+        (cadena['website_blocks'] as List).add({
+          ...block(2, {'label': 'La mantención', 'link': '/guias/mantencion'}),
+          'block_type': 'button',
+        });
+        final response = await _get(
+          _FakeReads(editorPages: {...pages, 'cadena': cadena}),
+          '/guias/mantencion',
+        );
+        final html = await response.readAsString();
+        expect(
+          RegExp(
+            'class="guide-row-t">([^<]+)<',
+          ).allMatches(html).map((match) => match[1]),
+          ['Cuándo cambiar la cadena', 'Frenos que no frenan'],
+        );
+      },
+    );
 
     test('a guide asked at /pagina moves to /guias, and a page that is not '
         'a guide goes back', () async {

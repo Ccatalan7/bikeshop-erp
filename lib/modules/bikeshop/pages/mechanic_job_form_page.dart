@@ -8745,6 +8745,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final chatReviewLineTasks = effectiveTab == _JobWorkbenchTab.products
         ? _buildChatReviewLineTasks(theme)
         : null;
+    // Lo que el taller dijo por chat que ya pidió se confirma sobre las líneas.
+    final orderedNotes = effectiveTab == _JobWorkbenchTab.products
+        ? _buildChatReviewFormNotes(
+            ChatReviewKind.task,
+            where: (item) => item.saysOrdered && item.needsReview,
+          )
+        : const <Widget>[];
     // Con el contenido en sólo lectura, las notas de Claude van arriba y
     // siguen vivas: su «Deshacer» no puede quedar bajo el candado.
     final lockedChatReviewNotes =
@@ -8761,6 +8768,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _buildWorkbenchTabs(theme),
         const SizedBox(height: 20),
         if (chatReviewLineTasks != null) chatReviewLineTasks,
+        if (orderedNotes.isNotEmpty) ...[
+          ...orderedNotes,
+          const SizedBox(height: 16),
+        ],
         if (lockedChatReviewNotes.isNotEmpty) ...[
           ...lockedChatReviewNotes,
           const SizedBox(height: 16),
@@ -9227,11 +9238,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     unawaited(_stageAndShowChatReviewLines(item));
   }
 
-  List<Widget> _buildChatReviewFormNotes(ChatReviewKind kind) {
+  List<Widget> _buildChatReviewFormNotes(
+    ChatReviewKind kind, {
+    bool Function(ChatReviewItem item)? where,
+  }) {
     final notes = _chatReviewNotes;
     if (notes == null) return const [];
     return [
-      for (final item in notes.ofKind(kind))
+      for (final item in notes.ofKind(kind).where(where ?? (_) => true))
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: ChatReviewNote(

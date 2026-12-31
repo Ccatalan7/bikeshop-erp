@@ -1999,6 +1999,12 @@ también admite restricciones del destinatario, así que se ofrece llamar
 sin dar por seguro que el número no tiene WhatsApp. Sigue abierto el
 resultado propio de cada aviso, incluidos los correos y sus otras pantallas.
 
+Medido el 2026-12-31: en 60 días, los 38 avisos por correo que salieron
+llegaron. El resultado que manda Resend ya se guarda y calza con el aviso por
+`provider_message_id` (53 de 53 sin cola propia quedan en
+`transactional_email_provider_events`): el día que uno rebote, falta sólo que
+`agent_today_undelivered_internal` lo lea ahí.
+
 **R-88 · Veintinueve fichas activas con stock negativo (2026-12-14).** Una venta
 puede salir sin que su compra esté ingresada, y la ficha queda bajo cero:
 −37 unidades, −$170.648 a costo. Ninguna tiene una compra esperando (25 nunca
@@ -2167,6 +2173,14 @@ pregunta en `agent_today_chats_internal`, incluso si ya había una revisión.
 puede resolver. Una entrega posterior acreditada o un mensaje del cliente
 retiran la alerta. El cierre cuenta una vez la conversación aunque haya
 varias bicicletas. Falta llevar el resultado a la ficha del trabajo (R-87).
+
+Cerrado el 2026-12-31. Medido en 45 días: 10 mensajes escritos por una persona
+fueron rechazados, y sólo dos conversaciones quedaron sin otro que llegara.
+Desde el 20 de diciembre «Hoy» muestra los del chat, los de bici lista y los
+de presupuesto. Los que no mostraba eran las tarjetas que salían desde otra
+pantalla, y ya no existen: el presupuesto va con plantilla y «Pedir el pago»
+deja el texto escrito en el chat (R-362), que pasa por la ventana de 24 horas
+como cualquier otro.
 
 **R-106 · No se sabe quién hizo cada cosa (2026-12-16).** El taller entero entra
 con una sola cuenta: el actor de casi todo lo que guarda la base es el mismo.
@@ -3281,12 +3295,46 @@ cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 Hoy 1 de 21 trabajos abiertos espera un repuesto. → Que avisen, y releer ese trabajo con `JobPartsService.loadJob`.
 Leer también mueve el trabajo si la pieza llegó: probar que dos equipos abiertos no se respondan entre sí.
 
-**R-199 · El caché de borde de Cloudflare sigue andando y ya nadie lo lee (2026-12-24, abierto, leve).** Se hizo para la portada
+**R-199 · El caché de borde de Cloudflare ya nadie lo lee (2026-12-24; dormido desde el 2026-12-31, falta sacar el código).** Se hizo para la portada
 en Flutter; hoy todas las páginas públicas salen del servidor de la tienda (medido ese día: ninguna de las nueve probadas
 carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minutos (360 veces al día), la precarga de
 `web/index.html`, la de `scripts/sync_seo_index.sh`, `_tryEdgeCache` en `website_service.dart` y la carpeta `cloudflare-worker/`.
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
-con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
+con su propio reloj (pasó ese día y se borró al tiro). **2026-12-31:** al apagar las llaves antiguas quedó contestando 401 y se le
+quitó el reloj desde la cuenta del sitio (entra con Google, la del taller): sus 360 llamadas al día se acabaron. No se borró, así
+volver atrás es agregarle el reloj otra vez. Desde ese momento la app pierde una vuelta preguntándole antes de ir a la base.
+→ Sacar el código (`_tryEdgeCache`, `warmUpEdgeCacheHost`, las precargas y la carpeta).
+
+**R-376 · El taller le dijo al cliente que ya pidió la pieza y el trabajo seguía «por pedir» (2026-12-31, en la base y en sombra).** Otra
+persona podía pedirla de nuevo. → La lectura de los chats lo deja propuesto en el repuesto que falta, con el mensaje, la fecha y el
+proveedor si se nombró, y una persona lo confirma en un toque: en el panel, en «Hoy», bajo el mensaje y en el trabajo. Nunca se anota
+solo, y mientras espera no entra a un pedido. Un solo dato (`heard`) para todas las pantallas. Con 60 días de chats hubo un caso real y
+ocho parecidos; el ensayo encontró que sin trabajo quedaba como una tarea suelta. Interruptor `chat_part_ordered_mode`. **Falta:** el
+examen con el modelo real y prenderlo con la próxima versión.
+
+**R-377 · Dos espacios de fotos de 2025 miraban el espacio y no a la persona (2026-12-31, cerrado, `20261231720000`).** `vinabike-assets` y
+`bug-screenshots` nacieron en octubre de 2025, cuando sólo entraba el taller; con cuentas de clientes y de otros talleres, sus reglas
+quedaron cortas. Lo encontró la sesión de las fotos; de 11.326 archivos, ninguno lo subió un cliente. → Cada taller guarda y cambia lo
+suyo, por el número que lleva la ruta; las antiguas, sin número, son de Viñabike. Ensayado con las cuentas reales y comprobado con la
+sesión del ERP (sube, lista y borra). La primera versión preguntaba por foto y una lista pasaba de 12 a 180 ms: el taller de la persona
+va en su propio `select` y la ruta se mira antes, y quedó en 30. **Falta:** que la app ponga siempre el número (hoy `inventory/products`
+va sin él); hasta entonces otro taller no podría subir por ese camino.
+
+**R-380 · «Sigue leyendo» ofrecía la romería en todas las guías (2026-12-31, cerrado).** Al final de cada guía del sitio salían las tres
+más nuevas, tuvieran o no que ver: desde noviembre la primera era Lo Vásquez, también para quien leía de frenos. → Van primero las guías
+que ésta enlaza o que la enlazan (`websiteGuidesToReadNext`), sin una lista aparte que mantener. En la misma tanda, los bloques «Imagen» y
+«Tabla» y «Productos» por medida (`get_public_product_size_fits_v1`, `20261231640000`), con la guía de medidas de neumáticos como primer
+uso. **Lección:** una equivalencia de medidas se comprueba en la tabla del fabricante, no en el resumen de un buscador: así apareció una
+frase falsa que ya estaba escrita.
+
+**R-379 · Un cliente podía aprobar por WhatsApp un trabajo ya cancelado (2026-12-31, cerrado, `20261231740000`).** Al cancelar, el
+presupuesto queda «pendiente» (25 de 53 cancelados) y el botón del mensaje seguía sirviendo. Lo encontró la inspección nocturna. → El
+toque no aplica y sale por el camino de un presupuesto vencido: el aviso en la campana, para conversarlo, porque quien aprueba algo
+cancelado todavía lo quiere. El estado del presupuesto no se toca: al deshacer la cancelación el mensaje vuelve a servir.
+
+**R-378 · Las capturas de fallas son del taller (2026-12-31, cerrado, `20261231730000`).** Completa R-377: en producción quedaba una regla
+de lectura de `bug-screenshots` puesta por un guion de febrero y no por una migración. Se quita y el espacio queda privado. Ninguna
+pantalla las muestra (son de `bug_reports`, la tabla anterior a `problem_reports`); el equipo las abre con su cuenta.
 
 **R-375 · La página de un trabajo se rehace por partes (2026-12-31, la primera lista y apagada).** Medida el 30 de diciembre en un
 teléfono: la primera línea del trabajo salía a 1.103 px, después del cliente, la bici, los plazos y el diagnóstico, y la página medía 4,3
@@ -3298,7 +3346,7 @@ nuevo: junta lo que la tabla, «Hoy» y el chat ya leían por separado (`JobPage
 y lo que queda para después, y el diagnóstico a la vista. El formulario de siempre sigue siendo el que edita, con `?tab=` o `?editar=1`.
 **Encenderla** cuando las tres estén y el dueño la haya mirado.
 
-**R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, las dos mitades listas; medir el 14 de enero).**
+**R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, las dos mitades andando desde el 31 de diciembre con la 1.31.0; medir el 14 de enero).**
 De 79 bicis recibidas entre el 21 de noviembre y el 27 de diciembre, 41 quedaron sin ninguna línea al recibirlas y 22 pasaron más
 de un día así. «Sigue», en la tabla, se usa (30 veces en dos semanas), pero «Diagnóstico» sólo cambia el estado y «Armar
 presupuesto» abre las líneas en blanco: a la revisión, que propone los servicios con su precio, se llegaba sólo desde «Hoy» y al
@@ -3309,7 +3357,7 @@ precio, y a ésas la revisión no les sirve: no hay nada que mirar. «Lo que pid
 escribe (desde el 23 de diciembre) y acierta casi siempre, pero hay que agregarlo línea por línea y nada dice que la bici entra en
 $0: con el bloque puesto entran con precio 4 de 7; antes, 11 de 21. → Con algo pedido sin agregar, el botón pasa a «Recibir sin
 precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en un toque (`JobIntakeSubmit`). Se enciende con
-`company_settings.intake_asked_price`, y no estorba al diagnóstico rápido, que se abre después de recibir. Un cuadro después de recibir no sirve: el mesón ya
+`company_settings.intake_asked_price` (encendido el 31 de diciembre), y no estorba al diagnóstico rápido, que se abre después de recibir. Un cuadro después de recibir no sirve: el mesón ya
 terminó. De 45 pedidos puntuales con precio completo desde septiembre, 27 quedaban a menos de $2.000 o 15 % de lo cobrado; en casi
 todos los demás se agregó algo por el camino.
 - 2026-12-29 · **R-273, abierta: la caja llega y la compra se ingresa días después.** De los pedidos de los últimos 60 días con entrega avisada por el
@@ -3349,6 +3397,11 @@ todos los demás se agregó algo por el camino.
   en la mañana y la de cerrar al cierre; y se contesta hablando (`spoken-text`), revisando el texto antes de guardarlo. Ni el audio ni lo
   dicho se guardan. De paso, el asistente leía sólo las ocho primeras líneas de cada regla y a tres les faltaba el final.
   **Medir el 14 de enero:** cuántas de las que faltan quedaron contestadas.
+  Y las fotos (`20261231610000`): lo que tiene stock y no sale en la tienda por no tener foto esperaba desde octubre que las sacara el
+  dueño, que no atiende el local. → «Fotos para la tienda» las pide de a tres a quien los tiene a mano, con su teléfono; el fondo blanco
+  lo hace la app con una hoja debajo, sin servicio pagado, y la foto queda puesta al momento. «No está» lo manda a «Contar la bodega».
+  Apagada en «Hoy» sin `store_photos_daily`. Contrato: `fotos-de-la-tienda.md`. **Medir el 14 de enero:** cuántas se sacaron y entre
+  cuántas personas; si nadie las saca, cambia cómo se pide.
 - 2026-12-31 · **R-370: una compra ingresada contando paquetes no se podía corregir** (`20261231590000`). Si «4 pares» quedó como una unidad,
   el stock nace corto y cada una cuesta el paquete entero; con la compra pagada y recibida, el origen de la línea no se deja editar. → Una
   resolución nueva reemplaza a la anterior con su motivo, y la compra la sigue: más unidades por los mismos pesos, con la fecha en que

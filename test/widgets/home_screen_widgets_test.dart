@@ -239,6 +239,33 @@ void main() {
       expect(find.text('Sin presupuestos por aprobar'), findsOneWidget);
     });
 
+    testWidgets('sin pedir, o pedido por confirmar si el taller ya lo dijo',
+        (tester) async {
+      for (final (heard, says) in [
+        (false, 'Sin pedir'),
+        (true, 'Pedido por confirmar'),
+      ]) {
+        await pumpAt(
+          tester,
+          1320,
+          HomeAttentionBand(
+            key: ValueKey(heard),
+            queues: sampleQueues(part: {
+              'name': 'Cámara de prueba 700 x 25',
+              'short': 'cámara',
+              'step': 'missing',
+              if (heard) 'heard': true,
+            }),
+            compact: false,
+            onOpenJob: (_) {},
+          ),
+        );
+        await tester.tap(find.text('Esperando repuesto'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(says), findsOneWidget);
+      }
+    });
+
     testWidgets('en el teléfono, por retirar abre su lista', (tester) async {
       await pumpAt(
         tester,

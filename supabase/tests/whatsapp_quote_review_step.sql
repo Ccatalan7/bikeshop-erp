@@ -4,7 +4,10 @@
 -- open, and only «Sí, apruebo» approves. All data is synthetic, rolled
 -- back, and dispatch to Meta is disabled in this transaction.
 begin;
-select plan(25);
+select plan(28);
+-- Cómo estaba el trabajo antes de cancelarlo.
+create temporary table r379_was(status text);
+create function pg_temp.r379_status() returns text language sql as $$ select status from r379_was $$;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -202,6 +205,17 @@ from review_taps where n = 1;
 
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
+reset role;
+insert into r379_was select status from public.mechanic_jobs where id = '9f032600-0000-4000-8000-000000000215';
+update public.mechanic_jobs set status = 'CANCELADO' where id = '9f032600-0000-4000-8000-000000000215';
+set local role service_role;
+select throws_ok(
+  $$select public.apply_whatsapp_job_action('9f032600-0000-4000-8000-000000000215',
+      'review_quote', 'wamid.review.tap.1', '{}'::jsonb, 'wamid.review.card', 1760000000001)$$,
+  '23514', 'El trabajo está cancelado', 'a cancelled job sends no summary to approve');
+reset role;
+update public.mechanic_jobs set status = pg_temp.r379_status() where id = '9f032600-0000-4000-8000-000000000215';
+set local role service_role;
 select lives_ok(
   $$select public.apply_whatsapp_job_action('9f032600-0000-4000-8000-000000000215',
       'review_quote', 'wamid.review.tap.1', '{}'::jsonb, 'wamid.review.card', 1760000000001)$$,
@@ -301,6 +315,18 @@ select is((select j.quotation_status || '|' || (m.metadata->>'status') || '|' ||
 
 -- «Sí, apruebo» on the same summary, later: the only tap that approves.
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+reset role;
+update public.mechanic_jobs set status = 'CANCELADO' where id = '9f032600-0000-4000-8000-000000000215';
+set local role service_role;
+select throws_ok(
+  $$select public.apply_whatsapp_job_action('9f032600-0000-4000-8000-000000000215',
+      'approve_quote', 'wamid.review.tap.3', '{}'::jsonb, 'wamid.review.confirm', 1760000000002)$$,
+  '23514', 'El trabajo está cancelado', 'nor is it approved from a summary sent before');
+reset role;
+select is((select quotation_status from public.mechanic_jobs where id = '9f032600-0000-4000-8000-000000000215'),
+  'pending', 'and its quote stays as it was, for when the cancellation is undone');
+update public.mechanic_jobs set status = pg_temp.r379_status() where id = '9f032600-0000-4000-8000-000000000215';
 set local role service_role;
 select lives_ok(
   $$select public.apply_whatsapp_job_action('9f032600-0000-4000-8000-000000000215',

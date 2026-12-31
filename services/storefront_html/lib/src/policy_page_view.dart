@@ -34,6 +34,7 @@ Component policyPageDocument(PolicyPageModel model) {
       products: model.products,
       productLists: model.productLists,
       prices: model.prices,
+      sizes: model.sizes,
       thumbnails: model.thumbnails,
       draft: model.page.showsHidden,
       tenantId: model.page.tenantId,

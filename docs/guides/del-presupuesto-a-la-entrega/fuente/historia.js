@@ -57,7 +57,7 @@
   const SHEETS = {
     noSale: () => {
       const c = [
-        ["Me equivoqué de estado", "«Deshacer», abajo, apenas se cambia. Más tarde, en «Pasos del trabajo», «Volver al taller»."],
+        ["Me equivoqué de estado", "«Deshacer», abajo, apenas se cambia. Hasta diez minutos después, arriba en el menú de su estado. Más tarde, en «Pasos del trabajo», «Volver al taller»."],
         ["El presupuesto salió con un error", "Se corrige en el trabajo y «Reenviar». Le llega el nuevo."],
         ["Dice que no lo puede abrir", "«Ajustar» escribe el detalle en el mensaje, sin PDF."],
         ["No aceptó", "«No aceptó». Pasa a «Retiro sin servicio» y se le avisa que puede retirarla."],

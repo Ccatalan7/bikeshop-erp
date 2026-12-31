@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "android-declares-the-speech-recognizer",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "android"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "efef7fd0ca1922c0af2428f59e43a341b3a2a5a078b08427570b30ae2d2c5b26"
+    }
+  ]
+}

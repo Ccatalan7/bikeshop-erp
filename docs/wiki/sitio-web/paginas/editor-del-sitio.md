@@ -1,10 +1,10 @@
 ---
 titulo: El editor del sitio
 resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos planos de control, los espacios de administración, los bloques, el guardado y el teléfono
-fuentes: [repositorio, referentes, editores-de-sitios]
-archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_texts.dart, packages/vinabike_public_core/lib/modules/website/models/website_page_heading.dart, services/storefront_html/lib/src/page_heading.dart, services/storefront_html/lib/src/website_contact_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_measure.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_content_scale.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_measures.dart, packages/vinabike_public_core/lib/modules/website/models/website_button_look.dart, packages/vinabike_public_core/lib/modules/website/models/website_section_anchor.dart, services/storefront_html/lib/src/editor_draft_patch.dart, services/storefront_html/lib/src/editor_preview_view.dart, lib/modules/website/widgets/website_editor_look.dart, lib/modules/website/widgets/website_link_picker.dart, lib/modules/website/widgets/website_product_picker.dart, lib/modules/website/services/website_editor_catalog.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart, lib/modules/website/widgets/website_block_header_inset.dart, lib/modules/website/widgets/website_hero_block_content.dart, services/storefront_html/lib/src/website_page_css.dart]
+fuentes: [repositorio, referentes, editores-de-sitios, medidas-de-neumaticos]
+archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_texts.dart, packages/vinabike_public_core/lib/modules/website/models/website_page_heading.dart, services/storefront_html/lib/src/page_heading.dart, services/storefront_html/lib/src/website_contact_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_measure.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_content_scale.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_measures.dart, packages/vinabike_public_core/lib/modules/website/models/website_button_look.dart, packages/vinabike_public_core/lib/modules/website/models/website_section_anchor.dart, services/storefront_html/lib/src/editor_draft_patch.dart, services/storefront_html/lib/src/editor_preview_view.dart, lib/modules/website/widgets/website_editor_look.dart, lib/modules/website/widgets/website_link_picker.dart, lib/modules/website/widgets/website_product_picker.dart, lib/modules/website/services/website_editor_catalog.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart, lib/modules/website/widgets/website_block_header_inset.dart, lib/modules/website/widgets/website_hero_block_content.dart, services/storefront_html/lib/src/website_page_css.dart, packages/vinabike_public_core/lib/modules/website/models/website_figure_content.dart, services/storefront_html/lib/src/website_figure_view.dart, lib/modules/website/widgets/website_figure_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_table_content.dart, services/storefront_html/lib/src/website_table_view.dart, lib/modules/website/widgets/website_table_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_tyre_sizes.dart, services/storefront_html/lib/src/website_sizes_view.dart, lib/modules/website/widgets/website_product_size_picker.dart, lib/modules/website/widgets/editor_panel/products_controls.dart, scripts/website/campaigns/guia_medidas_2026_12.md]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-12-21
+revisado: 2026-12-31
 ---
 
 # El editor del sitio
@@ -180,8 +180,9 @@ ficha del producto, y el panel dice dónde
 
 ## Bloques
 
-25 tipos en `WebsiteBlockType` (`hero`, `carousel`, `canvas`, `text`, `products`,
-`categoryGrid`, `brandLogos`, `googleReviews`, `faq`, `contact`, `route`…). En
+27 tipos en `WebsiteBlockType` (`hero`, `carousel`, `canvas`, `text`, `products`,
+`categoryGrid`, `brandLogos`, `googleReviews`, `faq`, `contact`, `route`,
+`figure`, `table`…). En
 producción se usan 11 tipos en 25 bloques: `hero` 5, `faq` 4, `about` 4,
 `features` 3, `contact` 3 y uno de `videoBanner`, `products`, `googleReviews`,
 `categoryGrid`, `brandLogos` y `carousel` `[Prod 2026-10-03]`. La altura de cada
@@ -192,8 +193,8 @@ El sitio público lo dibuja el **servidor HTML**, que hoy cubre `hero`,
 `contact`, `carousel`, `products`, `categoryGrid`, `brandLogos`,
 `videoBanner`, `googleReviews`, `text`, `button`, `divider`, `faq`, `cta`,
 `features`, `about` y, desde el 2026-10-07, `stats`, `services`, `pricing`,
-`testimonials`, `gallery`, `team` y `partnersBanner`, y desde el 2026-11-17
-`route` (`pageCoveredBlockTypes`);
+`testimonials`, `gallery`, `team` y `partnersBanner`, desde el 2026-11-17
+`route` y desde el 2026-12-31 `figure` y `table` (`pageCoveredBlockTypes`);
 las páginas de información leen `about`, `faq` y `features` como secciones de
 texto, como Flutter. También `canvas` (las campañas de capas libres), desde
 el 2026-10-07, con su video de fondo y sus capas de producto; el
@@ -255,6 +256,45 @@ delantera AE0151. El mapa base se subió como imagen WebP a
 `vinabike-assets/website-images/lo-vasquez-mapa-base.webp`, porque el lienzo
 de Flutter no dibuja SVG (`Image.network`). La portada no lleva la
 diapositiva: esa era la otra frase `[Prod 2026-11-18]`.
+
+**Imagen y Tabla (2026-12-31).** Dos bloques para explicar algo con una foto o
+comparándolo. Nacieron con la guía de medidas y sirven en cualquier página
+`[Repo 2026-12-31]`.
+
+- **«Imagen»** (`figure`): una foto de borde a borde o en la columna, con
+  rótulos que apuntan a sus partes y, debajo, qué es cada una. El lugar de un
+  rótulo es un porcentaje de la foto, como se ve en un computador. En el
+  teléfono una foto ancha se acerca al punto focal y se recorta a los lados, y
+  cada rótulo sigue sobre su parte; dos que se taparían se parten en dos
+  líneas, y el que no cabe queda sólo en la lista de abajo. Las cuentas están
+  en `WebsiteFigureContent` y las usan la tienda y el lienzo.
+- **«Tabla»** (`table`): se escribe una fila por línea y las celdas separadas
+  con «|», como los puntos de una Ruta. Una columna puede llevar foto, para
+  comparar dos cosas (las dos válvulas). Con «La primera columna: Nombra la
+  fila», en el teléfono el nombre va sobre sus datos en vez de quitarles ancho.
+- Una «Imagen» que abre una guía va pegada al título, sobre el mismo gris, y su
+  foto se pide con prioridad; las demás esperan a que alguien se acerque.
+
+**Productos en lista y por medida (2026-12-31).** El bloque «Productos» ganó
+dos controles en «Diseño de productos» `[Repo 2026-12-31]`:
+
+- **«Lista»**: una fila por producto (foto, nombre, precio y «+»), para pocos
+  productos dentro de un texto. La tarjeta es la misma (`productCard`,
+  `PremiumProductCard`) dibujada en fila.
+- **«Elegir por medida»**, con «Abre en»: el visitante marca aro, ancho y
+  válvula, y ve lo que le sirve de una categoría, con cuántos productos hay en
+  stock. Sólo ofrece las medidas que algún producto de la lista cubre. Si no
+  hay ninguno, ofrece preguntar por WhatsApp con la medida ya escrita. Sirve
+  sin JavaScript para la medida con que abre, y con el teclado.
+  - Qué le sirve a cada medida lo dice la ficha de cada producto: su aro y su
+    rango de ancho, leídos con `get_public_product_size_fits_v1`. Un producto
+    sin esa parte de la ficha no sale en ninguna medida.
+  - Las medidas y la regla están en `website_tyre_sizes.dart`, comprobadas en
+    [medidas de neumáticos](../fuentes/medidas-de-neumaticos.md).
+  - Es para una categoría de cámaras o de neumáticos. Si la función falla o
+    ninguna ficha trae medidas, el bloque muestra la lista de siempre.
+  - El conteo dice «1 producto en stock»: «1 en stock» se leía como la última
+    unidad.
 
 **La tarjeta de producto nueva (2026-10-24).** `PremiumProductCard` /
 `productCard` es una sola para todo el sitio (bloques, catálogo y relacionados
@@ -1190,7 +1230,10 @@ ruta de migas, el título, la descripción de Google como bajada, la fecha
 («Publicada el…», o «Actualizada el…» si cambió otro día; sale de
 `created_at`/`updated_at`, porque el editor no escribe `published_at`) y los
 minutos de lectura (200 palabras por minuto, contadas en los bloques que se
-ven), y debajo «Sigue leyendo» con otras tres. El índice `/guias` toma el
+ven), y debajo «Sigue leyendo» con otras tres: primero las que esta enlaza o
+la enlazan, después las más nuevas (`websiteGuidesToReadNext`, 2026-12-31;
+antes eran sólo las más nuevas, y en diciembre todas ofrecían la romería).
+El índice `/guias` toma el
 título y la descripción de la página `guias` y, después de la lista, sus
 bloques. Las cinco primeras (mantención, frenos, cadena, pinchazos y ruedas)
 se crearon el 2026-10-09 con las operaciones del editor (alta de la página,
@@ -1321,6 +1364,25 @@ imágenes del carrusel no se piden.
 - Lo que costó tiempo: una búsqueda con expresiones regulares sobre el HTML de
   la página (500 KB en pocas líneas) se quedó pegada dos minutos. Sobre ese
   HTML se busca con texto fijo.
+
+**La guía de medidas (2026-12-31).** «Medidas de neumáticos de bicicleta»
+(`/guias/medidas-de-neumaticos-de-bicicleta`) es la segunda del lienzo «Guías
+Viñabike» que se construye, después de la de Lo Vásquez. Siete bloques: el
+costado de un neumático con sus cuatro números señalados, «Busca tu cámara»
+(Productos por medida), la tabla de 14 medidas, las dos válvulas lado a lado,
+tres bombines, los servicios del taller y cuatro preguntas. Ninguna cifra de
+precio ni de stock está escrita en la página. Se llega desde la guía de
+pinchazos (un botón) y desde las categorías Cámaras y Neumáticos. Qué escribe,
+de dónde salen las medidas y en qué orden se publica está en
+`scripts/website/campaigns/guia_medidas_2026_12.md` `[Repo 2026-12-31]`.
+
+- El dibujo del neumático y los de las válvulas son vectores propios a escala,
+  no fotos ni imágenes generadas: una foto real del costado no deja leer los
+  números, que van en relieve del color de la goma, y las piezas generadas son
+  las que se notaron hechas por IA. El guion que los dibuja está junto a la
+  campaña.
+- El orden importa: función de la base, tienda HTML, versión de la app y al
+  final la página. Un servidor o una app de antes no conoce los dos bloques.
 
 **El texto de Google de las guías (2026-10-23).** Dos semanas después de
 publicadas estaban las seis indexadas y en la posición ~6, con 319 vistas y 2
@@ -1668,6 +1730,19 @@ Dos mejoras que nacieron con ellas y valen para cualquier página:
   `services/storefront_html/lib/src/website_route_view.dart` (`RouteBlockView`,
   `routeBlockCss`, `routeScript`) y Flutter en
   `lib/modules/website/widgets/website_route_block_content.dart` `[Repo]`.
+- Imagen y Tabla: el contenido y las cuentas en el núcleo
+  (`website_figure_content.dart`: `WebsiteFigureContent.places`, `phoneWindow`;
+  `website_table_content.dart`: `WebsiteTableContent`), el HTML en
+  `website_figure_view.dart` y `website_table_view.dart`, y Flutter en
+  `website_figure_block_content.dart` y `website_table_block_content.dart`
+  `[Repo]`.
+- Productos por medida: `WebsiteProductsBlockContract` (`bySize`, `sizeShown`,
+  `choosesSize`) y `website_tyre_sizes.dart` (`WebsiteTyreSizes`,
+  `WebsiteProductSizes`, `WebsiteSizeFinder`) en el núcleo; el HTML y su guion
+  en `website_sizes_view.dart`; Flutter en `website_product_size_picker.dart`,
+  con `PublicInventoryService.getProductSizesForTenant`; el panel en
+  `editor_panel/products_controls.dart`; la base,
+  `get_public_product_size_fits_v1` (`20261231640000`) `[Repo]`.
 - Precio del catálogo en un texto o botón: la regla en el núcleo
   (`website_catalog_price.dart`: `WebsiteCatalogPrice`, con `priceOfRow`, que
   decide si el carrito lo acepta hoy); el servidor lee esos productos aparte

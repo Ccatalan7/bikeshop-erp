@@ -32,5 +32,7 @@ extension WebsiteBlockTypeIcon on WebsiteBlockType {
         WebsiteBlockType.brandLogos => Icons.branding_watermark,
         WebsiteBlockType.googleReviews => Icons.reviews,
         WebsiteBlockType.route => Icons.route,
+        WebsiteBlockType.figure => Icons.image_outlined,
+        WebsiteBlockType.table => Icons.table_chart_outlined,
       };
 }

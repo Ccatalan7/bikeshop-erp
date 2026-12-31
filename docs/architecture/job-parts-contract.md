@@ -83,6 +83,30 @@ contarlo.
 En REPUESTOS sin nada que falte, `unknown` viene con los productos que lleva el trabajo
 para elegir cuál, y «Hoy» lo pregunta.
 
+### El taller ya le dijo al cliente que lo pidió (2026-12-31, `20261231710000`)
+
+El 30-dic un cliente supo por el chat que sus neumáticos venían la semana siguiente, y el
+trabajo siguió «por pedir»: otra persona podía pedirlos de nuevo. Quien ya lee los chats lo
+deja propuesto (`claude-en-los-chats.md`, «Ya se pidió») y **una persona lo confirma**; nunca
+se anota solo.
+
+- **Un solo dato:** `heard` en cada repuesto que falta (`job_parts_display_internal`): qué se
+  escribió, quién, cuándo, para cuándo y de quién. De ahí lo leen el panel, la línea de la
+  tabla («por confirmar»), «Hoy», el Inicio, el chat del equipo y el asistente. Una pantalla
+  nueva lee ese campo; no busca la propuesta por su cuenta.
+- **«Ya se pidió» y «Todavía no»** contestan la propuesta entera
+  (`chat_review_action_command_v1`): si el mensaje hablaba de dos piezas, quedan las dos.
+  Por dentro es `job_part_decide_v1` con `ordered`. Anotarla a mano también la contesta, y
+  «Deshacer» la deja otra vez por confirmar.
+- **Mientras espera, no entra sola a un pedido**: se suma a mano (`stock_orders_internal` y
+  `StockNeedsController` dicen lo mismo).
+- **Confirmada, el cliente ya lo sabe:** el mensaje que se lo dijo queda en `job_part_tells`
+  con sus palabras, y no se le ofrece avisarle de nuevo.
+- La fecha y el proveedor van sólo si se dijeron. Si no, queda «ya pedido».
+
+Interruptor: `company_settings.chat_part_ordered_mode`: `off`, `shadow` (sin fila: queda
+anotado lo que habría propuesto y nadie lo ve) u `on`.
+
 ## El cliente
 
 Se entera de dos maneras, y la pantalla, los chats y el ERP saben qué fecha se le dijo
@@ -110,7 +134,8 @@ para las pastillas.
 - **En el chat de un cliente** lee en qué va cada repuesto, a más tardar cuándo llega y qué
   fecha se le dijo (`chat_review_job_card_internal`): lo que contesta calza con lo dicho.
 - **En «Hoy»** pone lo que falta pedir, lo que nadie anotó, y quién espera cada pedido. Un
-  pedido atrasado que alguien espera sube arriba.
+  pedido atrasado que alguien espera sube arriba. Lo que el taller dijo que ya pidió va en
+  esa misma fila, con el mensaje a la vista.
 - **En el asistente**, «¿en qué va lo de Marcela?»: `search_workshop_jobs` trae
   `waitingFor` (`assistant_query_workshop_jobs_v4`, `20261218033000`). El servidor del
   asistente exige exactamente los campos que conoce: **un campo nuevo es una versión nueva
@@ -149,6 +174,8 @@ guardando.
 `supabase/tests/the_part_each_job_waits_for.sql`,
 `supabase/tests/the_customer_knows_when_the_part_arrives.sql`, `test/unit/job_parts_test.dart`,
 `test/widget/job_parts_panel_test.dart` y, para el pedido, `test/unit/stock_needs_test.dart`.
+De «ya se pidió»: `supabase/tests/what_the_chat_says_was_ordered.sql` y
+`test/widget/agent_today_ordered_test.dart`.
 
 ## Falta
 

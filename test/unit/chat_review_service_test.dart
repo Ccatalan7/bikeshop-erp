@@ -395,6 +395,54 @@ void main() {
     expect(ChatReviewOverview.fromMap({'mode': 'act'}).acts, isEmpty);
   });
 
+  test('what the shop said it already ordered is confirmed, not a task', () {
+    ChatReviewItem read(String state, {Map<String, dynamic>? payload}) =>
+        ChatReviewItem.fromMap({
+          if (state == 'applied') 'applied_by_name': 'Elena Prueba',
+          ..._action(
+            kind: 'task',
+            state: state,
+            payload: {
+              'paso': 'part_ordered',
+              'tarea_titulo': 'Anotar que ya se pidió el neumático',
+              'repuestos': [
+                {'need': 'n1', 'nombre': 'Neumático Andino 29'},
+              ],
+              'llega': '2027-01-08',
+              ...?payload,
+            },
+            result: {
+              if (state == 'applied') 'needs': ['n1'],
+            },
+          ),
+        })!;
+    final waits = read('proposed');
+    expect(waits.saysOrdered, isTrue);
+    expect(waits.canRunStep, isFalse, reason: 'no mueve la tabla');
+    expect(waits.canAddLines, isFalse);
+    expect(waits.applyLabel, 'Ya se pidió');
+    expect(waits.headline,
+        'Ya se pidió: Neumático Andino 29 · llega el vie 08-01');
+    expect(waits.noteText,
+        'propone anotar que ya se pidió: Neumático Andino 29 · llega el vie 08-01');
+    final done = read('applied', payload: {
+      'repuestos': [
+        {'need': 'n1', 'nombre': 'Neumático Andino 29'},
+        {'need': 'n2', 'nombre': 'Cámara 29'},
+      ],
+      'llega': null,
+      'proveedor': {'id': 's1', 'nombre': 'Distribuidora Norte'},
+    });
+    expect(
+        done.noteText,
+        'lo leyó y Elena lo confirmó: ya se pidió Neumático Andino 29 y '
+        'Cámara 29 · a Distribuidora Norte');
+    expect(done.stateLabel, 'Confirmado por Elena');
+    expect(done.canUndo, isTrue);
+    expect(done.explains, isEmpty, reason: 'no quedó una tarea abierta');
+    expect(ChatReviewItem.fromMap(_action())!.saysOrdered, isFalse);
+  });
+
   test('what the ERP already shows done is said in plain words', () {
     // La base cerró sola una tarea de Claude: el pago quedó registrado.
     final paid = ChatReviewItem.fromMap(_action(

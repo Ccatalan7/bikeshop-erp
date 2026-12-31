@@ -214,7 +214,7 @@ class ChatReviewRow extends StatelessWidget {
       );
     }
     return button(
-      'Aplicar',
+      item.applyLabel,
       onApply,
       busy: running == ChatReviewCommand.apply,
     );

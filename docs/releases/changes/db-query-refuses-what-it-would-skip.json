@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "db-query-refuses-what-it-would-skip",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/query.sh",
+      "sha256": "5607317cfe4e932e2594ca1fa6fca87066759eaa8f65a2f972fe6f44ab5a1343"
+    }
+  ]
+}

@@ -269,6 +269,13 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls>
     final writeAutoplay = _sharedMutationBinding(
       <WebsiteInlineManipulationProperty>[_sharedProperty('autoplay')],
     );
+    // The visitor picks the size on their tyre (2026-12-31).
+    final writeBySize = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('bySize')],
+    );
+    final writeSizeShown = _sharedMutationBinding(
+      <WebsiteInlineManipulationProperty>[_sharedProperty('sizeShown')],
+    );
     // The page's own margins (`fullBleed`, as the canvas block's «De borde a
     // borde»): without them the row of cards runs to the window's edge.
     final writeFullBleed = _sharedMutationBinding(
@@ -343,75 +350,82 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls>
           _PanelGroup(
             title: 'Presentación',
             children: [
-              _mountPresentationField<String>(
-                layoutBinding,
-                (binding) => VbSegmented<String>(
-                  groupLabel: 'Diseño de productos',
-                  value: binding.value ?? _contract.layout,
-                  options: const [
-                    VbSegmentedOption(value: 'grid', label: 'Cuadrícula'),
-                    VbSegmentedOption(value: 'carousel', label: 'Carrusel'),
-                  ],
-                  onChanged: binding.write,
-                ),
-              ),
-              // Items per row — same chips as before, now resolved through the
-              // canonical binding. It is a SHARED base value: on mobile and
-              // tablet the shell renders it inert with its reason, because the
-              // storefront decides the columns there by itself.
-              _mountPresentationField<num>(
-                _presentationBinding<num>(
-                  'itemsPerRow',
-                  WebsiteResponsiveScalarBinding.decodeNumber,
-                  unavailableReason: _itemsPerRowUnavailableReason,
-                ),
-                (binding) {
-                  final selectedCount = binding.value?.toInt() ?? _itemsPerRow;
-                  return VbSegmented<int>(
-                    groupLabel: 'Productos por fila',
-                    value: selectedCount,
+              // Chosen by size the products are always a row each, and the
+              // whole category is read: none of this applies.
+              if (!_contract.choosesSize) ...[
+                _mountPresentationField<String>(
+                  layoutBinding,
+                  (binding) => VbSegmented<String>(
+                    groupLabel: 'Diseño de productos',
+                    value: binding.value ?? _contract.layout,
                     options: const [
-                      VbSegmentedOption(value: 2, label: '2'),
-                      VbSegmentedOption(value: 3, label: '3'),
-                      VbSegmentedOption(value: 4, label: '4'),
+                      VbSegmentedOption(value: 'grid', label: 'Cuadrícula'),
+                      VbSegmentedOption(value: 'carousel', label: 'Carrusel'),
+                      VbSegmentedOption(value: 'list', label: 'Lista'),
                     ],
                     onChanged: binding.write,
-                  );
-                },
-              ),
-              _NumberSlider(
-                key: const Key('products-max-products-slider'),
-                binding: _asyncFieldBinding('root.maxProducts'),
-                label: 'Máximo de productos',
-                value: _maxProducts.toDouble(),
-                min: 4,
-                max: 16,
-                step: 2,
-                figure: (value) => '${value.round()}',
-                onChanged: (value) => _sharedMutationBinding(
-                  <WebsiteInlineManipulationProperty>[
-                    _sharedProperty('maxProducts'),
-                  ],
-                )(<String, Object?>{'maxProducts': value.toInt()}),
-              ),
-              // Each visit sees other products first (2026-11-30).
-              _EditorToggle(
-                key: const Key('products-rotate-toggle'),
-                label: 'Mezclar en cada visita',
-                value: _contract.rotate,
-                onChanged: (value) => writeRotate(
-                  <String, Object?>{'rotate': value},
-                ),
-              ),
-              if (_contract.layout == 'carousel')
-                _EditorToggle(
-                  key: const Key('products-autoplay-toggle'),
-                  label: 'Avanzar solo',
-                  value: _contract.autoplay,
-                  onChanged: (value) => writeAutoplay(
-                    <String, Object?>{'autoplay': value},
                   ),
                 ),
+                // Items per row — same chips as before, now resolved through the
+                // canonical binding. It is a SHARED base value: on mobile and
+                // tablet the shell renders it inert with its reason, because the
+                // storefront decides the columns there by itself.
+                if ((layoutBinding?.value ?? _contract.layout) != 'list')
+                  _mountPresentationField<num>(
+                    _presentationBinding<num>(
+                      'itemsPerRow',
+                      WebsiteResponsiveScalarBinding.decodeNumber,
+                      unavailableReason: _itemsPerRowUnavailableReason,
+                    ),
+                    (binding) {
+                      final selectedCount =
+                          binding.value?.toInt() ?? _itemsPerRow;
+                      return VbSegmented<int>(
+                        groupLabel: 'Productos por fila',
+                        value: selectedCount,
+                        options: const [
+                          VbSegmentedOption(value: 2, label: '2'),
+                          VbSegmentedOption(value: 3, label: '3'),
+                          VbSegmentedOption(value: 4, label: '4'),
+                        ],
+                        onChanged: binding.write,
+                      );
+                    },
+                  ),
+                _NumberSlider(
+                  key: const Key('products-max-products-slider'),
+                  binding: _asyncFieldBinding('root.maxProducts'),
+                  label: 'Máximo de productos',
+                  value: _maxProducts.toDouble(),
+                  min: 4,
+                  max: 16,
+                  step: 2,
+                  figure: (value) => '${value.round()}',
+                  onChanged: (value) => _sharedMutationBinding(
+                    <WebsiteInlineManipulationProperty>[
+                      _sharedProperty('maxProducts'),
+                    ],
+                  )(<String, Object?>{'maxProducts': value.toInt()}),
+                ),
+                // Each visit sees other products first (2026-11-30).
+                _EditorToggle(
+                  key: const Key('products-rotate-toggle'),
+                  label: 'Mezclar en cada visita',
+                  value: _contract.rotate,
+                  onChanged: (value) => writeRotate(
+                    <String, Object?>{'rotate': value},
+                  ),
+                ),
+                if (_contract.layout == 'carousel')
+                  _EditorToggle(
+                    key: const Key('products-autoplay-toggle'),
+                    label: 'Avanzar solo',
+                    value: _contract.autoplay,
+                    onChanged: (value) => writeAutoplay(
+                      <String, Object?>{'autoplay': value},
+                    ),
+                  ),
+              ],
               _EditorToggle(
                 key: const Key('products-full-bleed-toggle'),
                 label: 'De borde a borde',
@@ -513,6 +527,29 @@ class _ProductsBlockControlsState extends State<_ProductsBlockControls>
                     <String, Object?>{'categoryId': value},
                   ),
                 ),
+              if (_productSource == 'category') ...[
+                _EditorToggle(
+                  key: const Key('products-by-size-toggle'),
+                  label: 'Elegir por medida',
+                  value: _contract.bySize,
+                  onChanged: (value) => writeBySize(
+                    <String, Object?>{'bySize': value},
+                  ),
+                ),
+                if (_contract.bySize)
+                  _EditorDropdown(
+                    key: const Key('products-size-shown'),
+                    label: 'Abre en',
+                    value: _contract.openingSize.label,
+                    options: [
+                      for (final size in WebsiteTyreSizes.all)
+                        (size.label, size.label),
+                    ],
+                    onChanged: (value) => writeSizeShown(
+                      <String, Object?>{'sizeShown': value},
+                    ),
+                  ),
+              ],
               // «Lo más visto» may keep to one category and its children.
               if (_productSource == 'trending')
                 _buildCategorySelector(

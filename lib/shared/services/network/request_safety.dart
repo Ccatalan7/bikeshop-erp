@@ -380,6 +380,8 @@ const Set<String> _readsWithoutReadName = {
   'change_history_v1',
   'change_marks_v1',
   'shop_person_here_v1',
+  // Las fotos que le faltan a la tienda (20261231610000).
+  'store_photos_v1',
 };
 
 /// Funciones con nombre de lectura que hacen algo (volátiles en producción el
@@ -448,6 +450,10 @@ const Set<String> _notChangeRpcs = {
   'team_question_v1',
   'today_ask_read_v1',
   'today_ask_v1',
+  // La foto de un producto y «No está»: la página las muestra sin guardar, con su
+  // «Reintentar», y el mismo envío no queda dos veces.
+  'store_photo_save_v1',
+  'store_photo_missing_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
   // Lo que la app hace sola. Se dice de nuevo la próxima vez, y en «Sin guardar» nadie
@@ -608,8 +614,10 @@ RequestSafety classifyRequest(
       resourceKey: resourceKey,
       label: 'Archivo',
       // Las seis fotos de un ingreso se mandan juntas y la ficha ofrece
-      // reintentar: un corte no puede decir «6 cambios sin guardar».
-      notAChange: path.contains('/bike-intake/'),
+      // reintentar: un corte no puede decir «6 cambios sin guardar». La de un
+      // producto para la tienda, igual.
+      notAChange:
+          path.contains('/bike-intake/') || path.contains('/store-photo-'),
     );
   }
 

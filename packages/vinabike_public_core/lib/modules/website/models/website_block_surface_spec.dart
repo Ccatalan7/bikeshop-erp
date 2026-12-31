@@ -104,9 +104,12 @@ WebsiteSurfaceInsets websiteBlockSurfaceDefaultPadding({
     WebsiteBlockType.button ||
     WebsiteBlockType.divider ||
     WebsiteBlockType.footer ||
-    // The map runs from edge to edge; the block spaces its own columns.
-    WebsiteBlockType.route => WebsiteSurfaceInsets.zero,
-    WebsiteBlockType.products => WebsiteSurfaceInsets.symmetric(
+    // The map and the picture run from edge to edge; the blocks space
+    // their own columns.
+    WebsiteBlockType.route ||
+    WebsiteBlockType.figure => WebsiteSurfaceInsets.zero,
+    WebsiteBlockType.products ||
+    WebsiteBlockType.table => WebsiteSurfaceInsets.symmetric(
       vertical: 48,
       horizontal: standardHorizontal,
     ),

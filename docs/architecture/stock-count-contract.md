@@ -62,7 +62,9 @@ Desde el 2026-12-20 (`20261220141000`) también lo es lo que se compró por paqu
 entró como una unidad, mientras nadie lo cuente después de esa compra: dos
 publicaciones decían «4 pares» y entró un par por paquete, y una de las dos quedó
 bajo cero al venderse. El asistente avisa «hay una ficha bajo cero, conviene contar
-antes de pedir» en vez de proponer sólo la compra. Nada se ajusta sin contar.
+antes de pedir» en vez de proponer sólo la compra. Y desde `20261231610000`, lo que
+alguien buscó para sacarle la foto y marcó «No está»
+([fotos de la tienda](fotos-de-la-tienda.md)). Nada se ajusta sin contar.
 
 «Hoy» ofrece uno por día (`agent_today_counts_internal`), en «Con calma», después
 de la caja: esa parte muestra tres filas y guarda el resto, así que más abajo no se

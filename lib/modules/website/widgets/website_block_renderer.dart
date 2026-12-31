@@ -15,6 +15,7 @@ import 'package:vinabike_public_core/modules/website/models/website_collage.dart
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_google_reviews.dart';
 import 'package:vinabike_public_core/modules/website/models/website_hero_content.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 
 import '../../../public_store/providers/cart_provider.dart';
@@ -54,6 +55,7 @@ import 'website_contact_block_content.dart';
 import 'website_cta_block_content.dart';
 import 'website_faq_block_content.dart';
 import 'website_features_block_content.dart';
+import 'website_figure_block_content.dart';
 import 'website_collage_block_content.dart';
 import 'website_ribbon_block_content.dart';
 import 'website_gallery_block_content.dart';
@@ -61,8 +63,10 @@ import 'website_hero_block_content.dart';
 import 'website_partners_strip_content.dart';
 import 'website_route_block_content.dart';
 import 'website_pricing_block_content.dart';
+import 'website_product_size_picker.dart';
 import 'website_services_block_content.dart';
 import 'website_stats_block_content.dart';
+import 'website_table_block_content.dart';
 import 'website_team_block_content.dart';
 import 'website_testimonials_block_content.dart';
 import 'website_text_block_content.dart';
@@ -569,6 +573,31 @@ class WebsiteBlockRenderer {
             bodyFont: bodyFont,
             showEmptyHint: contentPresenters != null,
             interactive: visitorInteractionsEnabled,
+          );
+        case WebsiteBlockType.figure:
+          // `FigureBlockView` in the HTML storefront, from the same
+          // `WebsiteFigureContent`.
+          return WebsiteFigureBlockContent(
+            data: data,
+            accentColor: accentColor,
+            headingFont: headingFont,
+            bodyFont: bodyFont,
+            showEmptyHint: contentPresenters != null,
+          );
+        case WebsiteBlockType.table:
+          // `TableBlockView` in the HTML storefront, from the same
+          // `WebsiteTableContent`.
+          return WebsiteTableBlockContent(
+            data: data,
+            headingFont: headingFont,
+            bodyFont: bodyFont,
+            headingSize: headingSize ?? 48,
+            showEmptyHint: contentPresenters != null,
+            padding: _surfacePadding(
+              surfaceStyle,
+              blockType: WebsiteBlockType.table,
+              data: data,
+            ),
           );
       }
     }
@@ -3338,6 +3367,34 @@ class _ServicePriceRows extends StatelessWidget {
   }
 }
 
+/// Products a row each, split by lines: the block's list layout and what the
+/// finder by size shows.
+class _ProductRows extends StatelessWidget {
+  const _ProductRows({required this.products, required this.card});
+
+  final List<Product> products;
+  final Widget Function(Product product) card;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = BorderSide(
+      color: Theme.of(context).colorScheme.outlineVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final product in products)
+          DecoratedBox(
+            key: ValueKey<String>('products-row-${product.id}'),
+            decoration: BoxDecoration(border: Border(bottom: line)),
+            child: card(product),
+          ),
+      ],
+    );
+  }
+}
+
 class _ProductsBlockWidget extends StatefulWidget {
   final Map<String, dynamic> data;
   final WebsiteBlockSurfaceStyle surfaceStyle;
@@ -3376,6 +3433,9 @@ class _ProductsBlockWidget extends StatefulWidget {
 class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
   List<Product> _products = [];
   bool _isLoading = true;
+
+  /// What each product fits, for a block chosen by size (2026-12-31).
+  Map<String, WebsiteProductSizes> _sizes = const {};
 
   /// The tab shown when the block has several lists (2026-11-30).
   int _tabIndex = 0;
@@ -3433,6 +3493,7 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
         oldContract.selectionFingerprint != nextContract.selectionFingerprint ||
         oldContract.categoryId != nextContract.categoryId ||
         oldContract.maxProducts != nextContract.maxProducts ||
+        oldContract.choosesSize != nextContract.choosesSize ||
         tabsOf(oldContract) != tabsOf(nextContract) ||
         oldWidget.tenantId != widget.tenantId;
     final featuredInputChanged =
@@ -3569,8 +3630,9 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
 
       // Edit, Preview and Public consume the same catalog truth. Author-only
       // repair information belongs in the inspector, never in the canvas.
+      final sizes = _loadSizes(tenantId);
       final products = await _loadPublicProductsFromPolicy();
-      _applyLoadedProducts(products, loadToken: loadToken);
+      _applyLoadedProducts(products, sizes: await sizes, loadToken: loadToken);
     } catch (e) {
       debugPrint('[ProductsBlock] Error: $e');
       if (mounted && loadToken == _loadToken) {
@@ -3590,15 +3652,40 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
     }
   }
 
+  /// What the category's products fit, for a block chosen by size: with it
+  /// the block reads the whole category; without it, it lists what it shows.
+  Future<Map<String, WebsiteProductSizes>> _loadSizes(String tenantId) async {
+    final contract = _contract;
+    if (!contract.choosesSize) return const {};
+    PublicInventoryService inventoryService;
+    try {
+      inventoryService = context.read<PublicInventoryService>();
+    } catch (_) {
+      inventoryService = PublicInventoryService();
+    }
+    return inventoryService.getProductSizesForTenant(
+      tenantId: tenantId,
+      categoryIds: [contract.categoryId!],
+    );
+  }
+
   void _applyLoadedProducts(
     List<Product> products, {
+    required Map<String, WebsiteProductSizes> sizes,
     required int loadToken,
   }) {
     if (!mounted || loadToken != _loadToken) return;
-    final nextProducts = products.take(_maxProducts).toList(growable: false);
-    if (_isLoading || !_samePublicProductSnapshots(_products, nextProducts)) {
+    final bySize = products.any((product) => sizes.containsKey(product.id));
+    final nextProducts = products
+        .take(bySize ? WebsiteProductsBlockContract.sizePool : _maxProducts)
+        .toList(growable: false);
+    if (_isLoading ||
+        bySize ||
+        _sizes.isNotEmpty ||
+        !_samePublicProductSnapshots(_products, nextProducts)) {
       setState(() {
         _products = nextProducts;
+        _sizes = bySize ? sizes : const {};
         _isLoading = false;
       });
     }
@@ -3677,7 +3764,9 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
           policy: policy,
           onlyInStock: true,
           sortBy: 'name',
-          limit: _maxProducts,
+          limit: _contract.choosesSize
+              ? WebsiteProductsBlockContract.sizePool
+              : _maxProducts,
         );
         return page.products;
 
@@ -3841,6 +3930,66 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
       );
     }
 
+    final phone = viewport == WebsiteViewport.mobile;
+    final sized = <WebsiteSizedProduct>[
+      if (contract.choosesSize)
+        for (final product in displayProducts)
+          if (_sizes[product.id] case final sizes?)
+            (product: product, sizes: sizes),
+    ];
+    Widget rows(List<Product> products) => _ProductRows(
+          products: products,
+          card: (product) => _card(
+            product,
+            contract,
+            row: PremiumProductRow(phone: phone),
+          ),
+        );
+    final viewAll = viewAllAction == null
+        ? null
+        : TextButton.icon(
+            key: const ValueKey<String>('products-view-all'),
+            onPressed: widget.visitorInteractionsEnabled
+                ? () => widget.onNavigate?.call(viewAllAction.href)
+                : () {},
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: Text(viewAllAction.label),
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.primary,
+              minimumSize: const Size(0, 44),
+              padding: EdgeInsets.zero,
+              textStyle: TextStyle(
+                fontFamily: widget.bodyFont,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          );
+
+    // A row each: chosen by size, or the list layout.
+    final list = sized.isNotEmpty
+        ? WebsiteProductSizePicker(
+            opening: contract.openingSize,
+            items: sized,
+            rows: rows,
+            phone: phone,
+            whatsapp: WebsiteBlockRenderer._siteContactFacts(context).whatsapp,
+            all: viewAll,
+            headingFont: widget.headingFont,
+            bodyFont: widget.bodyFont,
+            interactive: widget.visitorInteractionsEnabled,
+            onNavigate: widget.onNavigate,
+          )
+        : layout == 'list'
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: scheme.onSurface)),
+                ),
+                child: rows(displayProducts),
+              )
+            : null;
+
     return Container(
       color: bgColor,
       width: double.infinity,
@@ -3910,26 +4059,9 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                       ],
                     ],
                   ),
-                  if (viewAllAction != null)
-                    TextButton.icon(
-                      key: const ValueKey<String>('products-view-all'),
-                      onPressed: widget.visitorInteractionsEnabled
-                          ? () => widget.onNavigate?.call(viewAllAction.href)
-                          : () {},
-                      iconAlignment: IconAlignment.end,
-                      icon: const Icon(Icons.arrow_forward, size: 18),
-                      label: Text(viewAllAction.label),
-                      style: TextButton.styleFrom(
-                        foregroundColor: scheme.primary,
-                        minimumSize: const Size(0, 44),
-                        padding: EdgeInsets.zero,
-                        textStyle: TextStyle(
-                          fontFamily: widget.bodyFont,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
+                  // Chosen by size it goes under the rows: what is picked
+                  // comes first.
+                  if (viewAll != null && sized.isEmpty) viewAll,
                 ],
               ),
               if (contract.hasTabs) ...[
@@ -3964,7 +4096,7 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                       interactionsEnabled: widget.visitorInteractionsEnabled,
                       onNavigate: widget.onNavigate,
                     )
-                  : layout == 'carousel'
+                  : layout == 'carousel' && sized.isEmpty
                       ? LayoutBuilder(
                           builder: (context, constraints) {
                             // The row that slides (2026-11-30), as the HTML's
@@ -4009,39 +4141,41 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
                             );
                           },
                         )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            // The tiles stand close together like one wall,
-                            // as the HTML's `.prod-grid` (2026-10-24).
-                            final gap =
-                                viewport == WebsiteViewport.mobile ? 6.0 : 8.0;
-                            final cellWidth = (constraints.maxWidth -
-                                    gap * (itemsPerRow - 1)) /
-                                itemsPerRow;
-                            return GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: itemsPerRow,
-                                // A square photo and its words.
-                                mainAxisExtent: PremiumProductCard.heightFor(
-                                  cellWidth,
-                                  brand: contract.showBrand,
-                                  sku: contract.showSku,
+                      : list ??
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              // The tiles stand close together like one wall,
+                              // as the HTML's `.prod-grid` (2026-10-24).
+                              final gap = viewport == WebsiteViewport.mobile
+                                  ? 6.0
+                                  : 8.0;
+                              final cellWidth = (constraints.maxWidth -
+                                      gap * (itemsPerRow - 1)) /
+                                  itemsPerRow;
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: itemsPerRow,
+                                  // A square photo and its words.
+                                  mainAxisExtent: PremiumProductCard.heightFor(
+                                    cellWidth,
+                                    brand: contract.showBrand,
+                                    sku: contract.showSku,
+                                  ),
+                                  crossAxisSpacing: gap,
+                                  mainAxisSpacing:
+                                      viewport == WebsiteViewport.mobile
+                                          ? 28
+                                          : 36,
                                 ),
-                                crossAxisSpacing: gap,
-                                mainAxisSpacing:
-                                    viewport == WebsiteViewport.mobile
-                                        ? 28
-                                        : 36,
-                              ),
-                              itemCount: displayProducts.length,
-                              itemBuilder: (context, index) =>
-                                  _card(displayProducts[index], contract),
-                            );
-                          },
-                        ),
+                                itemCount: displayProducts.length,
+                                itemBuilder: (context, index) =>
+                                    _card(displayProducts[index], contract),
+                              );
+                            },
+                          ),
             ],
           ),
         ),
@@ -4052,7 +4186,11 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
   /// One product of the block as the shared card, with the «+» when it can
   /// go straight to the cart (not a service, a set or without stock, as the
   /// HTML store's `productCard`).
-  Widget _card(Product product, WebsiteProductsBlockContract contract) {
+  Widget _card(
+    Product product,
+    WebsiteProductsBlockContract contract, {
+    PremiumProductRow? row,
+  }) {
     final canAdd = !product.isService &&
         !product.isSet &&
         product.price > 0 &&
@@ -4081,6 +4219,7 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
           !product.id.startsWith('preview-product-') &&
           PremiumProductCard.arrivedRecently(product.createdAt),
       accentColor: widget.accentColor,
+      row: row,
     );
   }
 

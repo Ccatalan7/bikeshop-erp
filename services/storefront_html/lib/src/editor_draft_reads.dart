@@ -128,6 +128,7 @@ class EditorDraftReads implements PublicReads {
         thumbnails: drawn.thumbnails,
         lists: drawn.lists,
         prices: drawn.prices,
+        sizes: drawn.sizes,
       );
     }
     return (
@@ -141,6 +142,7 @@ class EditorDraftReads implements PublicReads {
       thumbnails: data.thumbnails,
       lists: data.lists,
       prices: data.prices,
+      sizes: data.sizes,
     );
   }
 
@@ -153,6 +155,7 @@ class EditorDraftReads implements PublicReads {
     thumbnails: data.thumbnails,
     lists: data.lists,
     prices: data.prices,
+    sizes: data.sizes,
   );
 
   @override

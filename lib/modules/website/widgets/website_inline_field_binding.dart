@@ -767,8 +767,8 @@ class WebsiteInlineFieldBinding {
 
   /// Whether the block has a padding that shows: every block but a canvas
   /// and the footer, which have no surface (`WebsiteBlockSurfaceSpec`), the
-  /// route, whose map runs from edge to edge, and a gallery drawn as a
-  /// ribbon or a collage, bands of a height of their own. Measured
+  /// route and the picture, which run from edge to edge, and a gallery drawn
+  /// as a ribbon or a collage, bands of a height of their own. Measured
   /// 2026-12-10: a padding there moved nothing, in the page or the store,
   /// so neither the panel nor the page offers one.
   bool get hasPadding {
@@ -776,7 +776,8 @@ class WebsiteInlineFieldBinding {
     if (type == null ||
         type == WebsiteBlockType.canvas ||
         type == WebsiteBlockType.footer ||
-        type == WebsiteBlockType.route) {
+        type == WebsiteBlockType.route ||
+        type == WebsiteBlockType.figure) {
       return false;
     }
     if (type == WebsiteBlockType.gallery &&

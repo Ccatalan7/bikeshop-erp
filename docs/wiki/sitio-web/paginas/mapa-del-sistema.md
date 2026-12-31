@@ -86,7 +86,7 @@ devuelven sólo lo publicable) `[Prod 2026-10-03]`:
 `get_public_store_data` (configuración pública y bloques de la portada en un solo viaje; es lo que cachea el Worker),
 `get_public_products`, `get_public_products_faceted_v2`,
 `get_public_product_facets_v2`, `get_public_product_category_counts`,
-`get_public_featured_products`, `get_public_showcase_products_v1` (2026-11-30: la vitrina del inicio, «Lo más visto» y «Recién llegados»), `get_public_product_technical_specs`,
+`get_public_featured_products`, `get_public_showcase_products_v1` (2026-11-30: la vitrina del inicio, «Lo más visto» y «Recién llegados»), `get_public_product_size_fits_v1` (2026-12-31: el aro, el rango de ancho y la válvula de cada producto a la venta de unas categorías, para «Elegir por medida»), `get_public_product_technical_specs`,
 `get_public_spec_option_labels_v1`, `get_public_product_tax_classifications`,
 `search_public_products`, `get_public_search_facet_counts_v1` (2026-12-04: las categorías y las marcas de la caja del buscador, con nombre y logo), `get_public_search_correction_v1` (qué se buscó en vez de lo escrito), `resolve_public_product_url_alias`,
 `get_public_checkout_capabilities`, `quote_public_online_shipping`,

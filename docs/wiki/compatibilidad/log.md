@@ -3,6 +3,9 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-31 — corrección — [ruedas y neumáticos](paginas/ruedas-y-neumaticos.md): el 547 es de un
+  24 × 1⅜ antiguo, no de un 26 × 1⅜, y entra el 540 (24 × 1⅜, sillas de ruedas), con Park Tool y
+  Sheldon Brown abiertos ese día para la guía de medidas de la tienda.
 - 2026-12-22 — corrección — [cadenas](paginas/cadenas.md): entre dos que sirven se ofrece primero la
   hecha para esos piñones; la HV408 es la económica de KMC.
 - 2026-12-22 — corrección — [cadenas](paginas/cadenas.md) y [cámaras](paginas/camaras-y-valvulas.md):

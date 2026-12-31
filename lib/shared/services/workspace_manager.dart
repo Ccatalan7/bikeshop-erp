@@ -391,6 +391,7 @@ String getRouteTitle(String path) {
     '/inventory/categories/new': 'Nueva categoría',
     '/inventory/brands': 'Marcas',
     '/inventory/count': 'Contar la bodega',
+    '/inventory/photos': 'Fotos para la tienda',
     '/inventory/brands/new': 'Nueva marca',
     '/inventory/movements': 'Movimientos de stock',
     '/inventory/stock-movements': 'Movimientos de stock',

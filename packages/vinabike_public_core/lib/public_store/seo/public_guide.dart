@@ -31,6 +31,47 @@ bool isWebsiteGuidePageRow(Map<Object?, Object?> page) {
 String websiteGuidePath(String slug) =>
     '$websiteGuidesIndexPath/${Uri.encodeComponent(slug.trim().toLowerCase())}';
 
+/// The guides «Sigue leyendo» offers after the guide [slug], whose blocks
+/// are [blocks]: first the ones it links to or that link to it, then the
+/// others, both in the order of [guides] (newest first). Each row brings its
+/// `website_blocks`.
+List<Map<String, dynamic>> websiteGuidesToReadNext(
+  List<Map<String, dynamic>> guides, {
+  required String slug,
+  required Iterable<Object?> blocks,
+}) {
+  String slugOf(Map<String, dynamic> guide) =>
+      (guide['slug'] ?? '').toString().trim().toLowerCase();
+  final linked = <Map<String, dynamic>>[], others = <Map<String, dynamic>>[];
+  for (final guide in guides) {
+    if (slugOf(guide) == slug) continue;
+    final theirs = guide['website_blocks'];
+    final tied =
+        _linkToGuide(blocks, slugOf(guide)) ||
+        _linkToGuide(theirs is List ? theirs : const [], slug);
+    (tied ? linked : others).add(guide);
+  }
+  return [...linked, ...others];
+}
+
+/// Whether one of [blocks] (`website_blocks` rows) that a visitor sees links
+/// to the guide [slug].
+bool _linkToGuide(Iterable<Object?> blocks, String slug) {
+  final link = RegExp('${RegExp.escape(websiteGuidePath(slug))}(?![\\w%-])');
+  bool mentions(Object? value) => switch (value) {
+    final String text => link.hasMatch(text),
+    final Map<Object?, Object?> map => map.values.any(mentions),
+    final List<Object?> list => list.any(mentions),
+    _ => false,
+  };
+  return blocks.any(
+    (block) =>
+        block is Map &&
+        block['is_visible'] != false &&
+        mentions(block['block_data']),
+  );
+}
+
 /// Minutes to read [words] at 200 words a minute, at least one.
 int websiteGuideReadingMinutes(int words) =>
     words <= 0 ? 1 : (words / 200).ceil();

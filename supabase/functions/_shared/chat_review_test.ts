@@ -4,6 +4,8 @@ import {
   type ChatReviewBlock,
   chatReviewCostUsd,
   type ChatReviewMessage,
+  chatReviewNextEdits,
+  chatReviewNextOutputSchema,
   chatReviewNextSystemPrompt,
   chatReviewOutputSchema,
   chatReviewSystemPrompt,
@@ -187,6 +189,44 @@ Deno.test("every kind of task and every step the schema allows is explained", ()
   }
 });
 
+Deno.test("the instruction under exam says only what changes, and its format explains itself", () => {
+  // Cada cambio cae en un solo lugar de la de siempre: si alguien la corrige, se nota aquí.
+  for (const [before, after] of chatReviewNextEdits) {
+    assertEquals(chatReviewSystemPrompt.split(before).length, 2, before);
+    assertEquals(chatReviewNextSystemPrompt.includes(after), true, before);
+  }
+  const item = chatReviewNextOutputSchema.properties.acciones.items;
+  assertEquals([...item.required].sort(), Object.keys(item.properties).sort());
+  assertEquals(item.additionalProperties, false);
+  for (const step of item.properties.paso.enum.filter((step) => step !== "no_aplica")) {
+    assertEquals(chatReviewNextSystemPrompt.includes(`"${step}"`), true, step);
+  }
+  // La de siempre no lo conoce: sus chats siguen igual hasta pasar el examen.
+  assertEquals(chatReviewSystemPrompt.includes("ya_se_pidio"), false);
+  assertEquals(JSON.stringify(chatReviewOutputSchema).includes("ya_se_pidio"), false);
+  assertEquals("proveedor" in chatReviewOutputSchema.properties.acciones.items.properties, false);
+});
+
+Deno.test("what the shop already ordered is read by the database with the words the instruction teaches", async () => {
+  const rules = await Deno.readTextFile(
+    new URL(
+      "../../migrations/20261231710000_what_the_chat_says_was_ordered.sql",
+      import.meta.url,
+    ),
+  );
+  assertEquals(rules.includes("= 'ya_se_pidio' then 'part_ordered'"), true);
+  // Lo que la instrucción pide que llene es lo que la base lee.
+  for (const field of ["lineas", "plazo", "plazo_acordado", "proveedor", "seguridad"]) {
+    assertEquals(
+      rules.includes(`p_action->>'${field}'`) || rules.includes(`p_action->'${field}'`),
+      true,
+      field,
+    );
+  }
+  // Y nunca lo anota sola.
+  assertEquals(/if p_auto then\s+return 'proposed';/.test(rules), true);
+});
+
 Deno.test("what the job card says about a part on its way is explained", async () => {
   const card = (await Promise.all([
     "20261218030000_the_part_each_job_waits_for",
@@ -249,11 +289,18 @@ Deno.test("an instruction under exam reads only the cases that ask for it", asyn
     }, TICKET);
     const sent = JSON.stringify(params.messages);
     assertEquals(sent.includes("instruccion"), false, "Claude never sees which one it runs with");
-    return (params.system as { text: string }[])[0].text;
+    return {
+      system: (params.system as { text: string }[])[0].text,
+      schema: (params.output_config as { format: { schema: unknown } }).format.schema,
+    };
   };
-  assertEquals(await systemFor({}), chatReviewSystemPrompt);
-  assertEquals(await systemFor({ instruccion: "otra" }), chatReviewSystemPrompt);
-  assertEquals(await systemFor({ instruccion: "siguiente" }), chatReviewNextSystemPrompt);
+  const current = { system: chatReviewSystemPrompt, schema: chatReviewOutputSchema };
+  assertEquals(await systemFor({}), current);
+  assertEquals(await systemFor({ instruccion: "otra" }), current);
+  assertEquals(await systemFor({ instruccion: "siguiente" }), {
+    system: chatReviewNextSystemPrompt,
+    schema: chatReviewNextOutputSchema,
+  });
 });
 
 Deno.test("what the instruction calls automatic is what the database may do alone", async () => {

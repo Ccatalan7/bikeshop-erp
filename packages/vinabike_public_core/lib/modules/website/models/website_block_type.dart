@@ -40,6 +40,14 @@ enum WebsiteBlockType {
   /// points; with several starts the reader picks theirs (2026-11-17,
   /// `website_route_content.dart`).
   route,
+
+  /// A photo or a drawing with names that point at its parts and what each
+  /// one is under it (2026-12-31, `website_figure_content.dart`).
+  figure,
+
+  /// Rows and columns, with a photo over a column when things are compared
+  /// (2026-12-31, `website_table_content.dart`).
+  table,
 }
 
 extension WebsiteBlockTypeX on WebsiteBlockType {
@@ -60,8 +68,10 @@ extension WebsiteBlockTypeX on WebsiteBlockType {
         WebsiteBlockType.about ||
         WebsiteBlockType.services ||
         WebsiteBlockType.features ||
+        WebsiteBlockType.table ||
         WebsiteBlockType.route =>
           'Contenido',
+        WebsiteBlockType.figure ||
         WebsiteBlockType.gallery ||
         WebsiteBlockType.videoBanner ||
         WebsiteBlockType.brandLogos ||

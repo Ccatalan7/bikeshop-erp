@@ -246,6 +246,9 @@ class ChatReviewItem {
     this.step,
     this.lines = const [],
     this.changes = const [],
+    this.ordered = const [],
+    this.arrivesOn,
+    this.supplierName,
     this.linesAdded = false,
     this.approvedTotal,
     this.movedToName,
@@ -318,6 +321,12 @@ class ChatReviewItem {
 
   /// Líneas que el trabajo ya tiene y cambian de precio.
   final List<ChatReviewLine> changes;
+
+  /// Los repuestos que el taller dijo que ya pidió (20261231710000), para cuándo
+  /// y a quién, si lo dijo.
+  final List<String> ordered;
+  final DateTime? arrivesOn;
+  final String? supplierName;
 
   /// El mecánico ya guardó las líneas del adicional en el trabajo.
   final bool linesAdded;
@@ -404,6 +413,13 @@ class ChatReviewItem {
       step: JobStepCode.fromCode(payload['paso']),
       lines: _lines(payload['lineas']),
       changes: _lines(payload['cambios']),
+      ordered: [
+        if (payload['repuestos'] case final List parts)
+          for (final part in parts)
+            if (_text(_map(part)['nombre']) case final name?) name,
+      ],
+      arrivesOn: DateTime.tryParse('${payload['llega']}'),
+      supplierName: _text(_map(payload['proveedor'])['nombre']),
       linesAdded: _text(result['lines_added_at']) != null,
       approvedTotal: _number(result['total']),
       movedToName: _text(result['moved_to_name']) ?? _text(result['moved_to']),
@@ -458,6 +474,7 @@ class ChatReviewItem {
         'expired' => 'Esa fecha ya pasó.',
         'job_gone' => 'El trabajo ya no existe.',
         'already_moved' => 'La tabla ya muestra ese estado.',
+        'already_ordered' => 'Ese repuesto ya no está por pedir.',
         'changed_since' => 'Esa línea ya tiene otro precio.',
         'seen_gone' => 'Ya no hace falta.',
         'quote_closed' => 'El presupuesto ya no está por decidir.',
@@ -500,11 +517,21 @@ class ChatReviewItem {
     return name.split(RegExp(r'\s+')).first;
   }
 
+  /// El taller le contó al cliente que ya pidió lo que faltaba. No es una tarea:
+  /// confirmarla lo deja pedido.
+  bool get saysOrdered => ordered.isNotEmpty;
+
+  String? get _confirmedBy => appliedByName?.trim().split(RegExp(r'\s+')).first;
+
+  /// Lo que dice el botón que la acepta.
+  String get applyLabel => saysOrdered ? 'Ya se pidió' : 'Aplicar';
+
   bool get taskIsOpen =>
-      taskStatus == null ||
-      taskStatus == 'pending' ||
-      taskStatus == 'in_progress' ||
-      taskStatus == 'blocked';
+      !saysOrdered &&
+      (taskStatus == null ||
+          taskStatus == 'pending' ||
+          taskStatus == 'in_progress' ||
+          taskStatus == 'blocked');
 
   /// El presupuesto del trabajo está aprobado y sus líneas, cerradas: para
   /// agregar el adicional hay que reabrirlo.
@@ -539,6 +566,15 @@ class ChatReviewItem {
   String get _quoteAmount =>
       quoteTotal == null ? '' : ' · ${chatReviewMoney(quoteTotal!)}';
 
+  /// `Neumático Andino 29 · a Distribuidora Norte · llega el vie 08-01`.
+  String get _order => [
+        ordered.join(' y '),
+        if (supplierName case final supplier?) 'a $supplier',
+        if (arrivesOn case final on?)
+          'llega el ${_weekdaysShort[on.weekday - 1]} '
+              '${_two(on.day)}-${_two(on.month)}',
+      ].join(' · ');
+
   /// Lo que es, dentro de una oración: «la aprobación del presupuesto ·
   /// $140.000».
   String get subject => switch (kind) {
@@ -547,12 +583,14 @@ class ChatReviewItem {
         ChatReviewKind.deadline => deadline == null
             ? 'la entrega'
             : 'la entrega: ${chatReviewWhen(deadline!)}',
+        ChatReviewKind.task when saysOrdered => 'que ya se pidió: $_order',
         ChatReviewKind.task => 'la tarea: ${taskTitle ?? 'sin título'}',
       };
 
   /// Lo que propone, después de «Claude propone». Un paso o un precio ya
   /// vienen dichos como lo que hay que hacer («Marcar terminada la rueda»).
   String get proposal {
+    if (saysOrdered) return 'anotar $subject';
     final title = taskTitle;
     if (title == null || (step == null && !changesPrice)) return subject;
     return title[0].toLowerCase() + title.substring(1);
@@ -566,6 +604,7 @@ class ChatReviewItem {
         ChatReviewKind.deadline => deadline == null
             ? 'Entrega'
             : 'Entrega · ${chatReviewWhen(deadline!, long: true)}',
+        ChatReviewKind.task when saysOrdered => 'Ya se pidió: $_order',
         ChatReviewKind.task => _stepTaken ?? taskTitle ?? 'Tarea sin título',
       };
 
@@ -621,6 +660,10 @@ class ChatReviewItem {
               : 'registró $subject y pasó el trabajo a $movedToName',
       ChatReviewKind.deadline => 'puso $subject',
       ChatReviewKind.task when movedAlone => 'pasó el trabajo a $movedToName',
+      // Claude nunca lo anota solo.
+      ChatReviewKind.task when saysOrdered =>
+        'lo leyó y ${_confirmedBy ?? 'el taller'} lo confirmó: '
+            'ya se pidió $_order',
       ChatReviewKind.task => 'dejó $subject',
     };
   }
@@ -651,6 +694,10 @@ class ChatReviewItem {
             _ when movedAlone && !alreadyApproved =>
               'Automático · a $movedToName',
             ChatReviewKind.deadline when appliedAuto => 'Automático',
+            ChatReviewKind.task when saysOrdered => [
+                'Confirmado',
+                if (_confirmedBy case final who?) 'por $who',
+              ].join(' '),
             ChatReviewKind.task => linesAdded
                 ? (changesPrice ? 'Precio cambiado' : 'Agregado al trabajo')
                 : closedReason == 'already_paid'

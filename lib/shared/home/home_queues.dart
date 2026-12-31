@@ -124,11 +124,16 @@ class HomeWaitingPart {
     this.on,
     this.latest,
     this.lateDays,
+    this.heard = false,
   });
 
   final String name;
   final String? short;
   final HomePartStep step;
+
+  /// Sin pedir, pero el taller le dijo al cliente que ya lo pidió: falta
+  /// confirmarlo (20261231710000).
+  final bool heard;
   final String? supplier;
   final DateTime? askedAt;
 
@@ -154,6 +159,7 @@ class HomeWaitingPart {
       on: _date(json['on']),
       latest: _date(json['latest']),
       lateDays: json['late_days'] == null ? null : _integer(json['late_days']),
+      heard: json['heard'] == true,
     );
   }
 }
@@ -217,7 +223,9 @@ DateTime? _date(Object? value) {
   final text = value?.toString();
   if (text == null || text.length < 10) return null;
   final parsed = DateTime.tryParse(text.substring(0, 10));
-  return parsed == null ? null : DateTime(parsed.year, parsed.month, parsed.day);
+  return parsed == null
+      ? null
+      : DateTime(parsed.year, parsed.month, parsed.day);
 }
 
 DateTime? _instant(Object? value) =>

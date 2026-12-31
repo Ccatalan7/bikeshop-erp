@@ -46,6 +46,7 @@ import 'package:vinabike_public_core/modules/website/models/website_part_measure
 import 'package:vinabike_public_core/modules/website/models/website_ribbon.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/modules/website/models/website_text_style.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
 import '../models/website_product_canvas.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';

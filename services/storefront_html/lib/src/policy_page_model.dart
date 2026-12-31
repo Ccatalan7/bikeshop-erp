@@ -1,5 +1,6 @@
 import 'package:vinabike_public_core/modules/website/models/website_block_normalization.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/models/public_image_thumbnail.dart';
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
@@ -33,6 +34,7 @@ class PolicyPageModel {
     required this.products,
     required this.productLists,
     required this.prices,
+    required this.sizes,
     required this.thumbnails,
     this.scheduleChange,
   });
@@ -155,6 +157,7 @@ class PolicyPageModel {
       products: products,
       productLists: blockProductLists(catalog?.lists ?? const {}, products),
       prices: catalog?.prices ?? const {},
+      sizes: catalog?.sizes ?? const {},
       thumbnails: PublicImageThumbnail.byUrl(catalog?.thumbnails ?? const []),
       scheduleChange: page.draft
           ? null
@@ -188,6 +191,10 @@ class PolicyPageModel {
   /// Today's price of each product the page's words name the price of
   /// ([BlockRenderContext.prices]).
   final Map<String, double> prices;
+
+  /// What each product a block offers by size fits, by id
+  /// ([BlockRenderContext.sizes]).
+  final Map<String, WebsiteProductSizes> sizes;
   final Map<String, PublicImageThumbnail> thumbnails;
 
   /// The block types this page has that the HTML storefront does not draw

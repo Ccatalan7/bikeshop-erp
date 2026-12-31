@@ -51,6 +51,7 @@ void main() {
     String step = 'missing',
     String? on,
     bool mine = false,
+    bool heard = false,
   }) =>
       {
         'id': 'n1',
@@ -60,6 +61,7 @@ void main() {
         'quantity': 2,
         'step': step,
         if (on != null) 'on': on,
+        if (heard) 'heard': true,
         'by': 'benito',
         if (mine) 'mine': true,
       };
@@ -216,6 +218,11 @@ void main() {
     expect(find.text('2 × Camara ARO 20 X 1.95 Inventada'), findsOneWidget);
     expect(find.text('Por pedir · lo anotó Benito'), findsOneWidget);
     await captureFrame('pedir-anotado-cel');
+
+    // El taller ya le dijo al cliente que lo pidió.
+    stage.needs = [need(heard: true)];
+    await stage.changed(tester);
+    expect(find.text('Pedido por confirmar · lo anotó Benito'), findsOneWidget);
 
     // El día es del taller, corra a la hora que corra.
     final day = shopTime(DateTime.now()).add(const Duration(days: 1));

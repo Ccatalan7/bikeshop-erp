@@ -236,6 +236,10 @@ void main() {
         // La ruta (2026-11-17): el mapa, el perfil y los puntos se acomodan
         // solos al ancho; ningún campo cambia por pantalla.
         WebsiteBlockType.route,
+        // Imagen y Tabla (2026-12-31): el teléfono acerca la foto alrededor
+        // de su punto focal y acomoda la tabla solo.
+        WebsiteBlockType.figure,
+        WebsiteBlockType.table,
       };
 
       expect(

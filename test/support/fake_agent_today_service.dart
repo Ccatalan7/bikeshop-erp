@@ -17,6 +17,9 @@ class FakeAgentTodayService implements AgentTodayService {
 
   /// Lo que el manual pone delante hoy. Nulo: nada.
   final FakeShopManualService? manual;
+
+  /// Las fotos que le faltan a la tienda: `{'left': 3, 'waiting': 50}`.
+  Map<String, Object?>? photos;
   List<Map<String, Object?>> done = [];
   List<Map<String, Object?>> events = [];
   bool isOwner = false;
@@ -231,6 +234,7 @@ class FakeAgentTodayService implements AgentTodayService {
           ],
         'done': done,
         'claude': events,
+        if (photos != null) 'photos': photos,
       };
 
   final _hidden = <Object?>{};

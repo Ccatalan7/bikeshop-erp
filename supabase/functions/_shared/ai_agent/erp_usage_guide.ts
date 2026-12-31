@@ -438,6 +438,15 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "- Lo que falta en el manual del taller: «Hoy» muestra una pregunta por vez a quien " +
   "trabaja en el local. Se escribe o se contesta con «Hablar», y lo dicho queda escrito para " +
   "revisarlo antes de guardar. También en Taller → Manual del taller. Desde la versión 1.31.0.\n" +
+  "- Editor del sitio, bloques nuevos: «Imagen», una foto con rótulos que apuntan a sus " +
+  "partes, y «Tabla». En «Productos», con una categoría elegida, «Elegir por medida» deja " +
+  "que el cliente marque su aro y su ancho y vea lo que le sirve y hay; es para cámaras y " +
+  "neumáticos y lee la ficha de cada producto. Desde la versión 1.32.0.\n" +
+  "- Un producto que no sale en la tienda por no tener foto: Inventario → Fotos para la " +
+  "tienda, de a tres. Se toca el cuadro, se saca sobre una hoja blanca, se elige «Fondo " +
+  "blanco» o «Como salió» y «Usar»: queda en el producto al momento. «No está» lo saca de la " +
+  "lista y lo deja para «Contar la bodega». En el computador, el código abre la misma página " +
+  "en el celular. Desde la versión 1.32.0.\n" +
   "- Buscar cualquier cosa: ⌘K (Ctrl+K en Windows) desde cualquier pantalla: un cliente por " +
   "nombre o celular, una bici, un trabajo por su número, un producto. Aguanta letras mal " +
   "puestas.\n" +

@@ -51,6 +51,7 @@ class Element {
   }
 
   get children() { return this.nodes.filter((node) => node instanceof Element); }
+  get nextElementSibling() { const beside = this.parentNode?.children ?? []; return beside[beside.indexOf(this) + 1] ?? null; }
   get document() { let top = this; while (top.parentNode) top = top.parentNode; return top.owner ?? null; }
 
   getAttribute(name) { return this.attributes[name] ?? null; }

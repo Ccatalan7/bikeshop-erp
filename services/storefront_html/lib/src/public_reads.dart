@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price.dart';
+import 'package:vinabike_public_core/modules/website/models/website_tyre_sizes.dart';
 import 'package:vinabike_public_core/public_store/models/cart_suggestions_copy.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
 import 'package:vinabike_public_core/public_store/models/customer_portal_snapshot.dart';
@@ -153,6 +154,11 @@ typedef HomePageReads = ({
   /// price of (`WebsiteCatalogPrice`, [PagePicks.priceIds]), by id: one the
   /// cart does not take today is missing.
   Map<String, double> prices,
+
+  /// What each product a block offers by size fits, by id
+  /// ([PagePicks.sizeCategories]); empty when it could not be read, and the
+  /// block lists its category as any other.
+  Map<String, WebsiteProductSizes> sizes,
 });
 
 /// The saved cart's products by id, in stock or not (Flutter's
@@ -1093,6 +1099,7 @@ class SupabasePublicReads implements PublicReads {
       thumbnails: listing.thumbnails,
       lists: listing.lists,
       prices: listing.prices,
+      sizes: listing.sizes,
     );
   }
 
@@ -1107,6 +1114,7 @@ class SupabasePublicReads implements PublicReads {
       List<Object?> thumbnails,
       Map<String, List<String>> lists,
       Map<String, double> prices,
+      Map<String, WebsiteProductSizes> sizes,
     })
   >
   _pageProducts(PagePicks picks) async {
@@ -1117,9 +1125,11 @@ class SupabasePublicReads implements PublicReads {
         thumbnails: const <Object?>[],
         lists: const <String, List<String>>{},
         prices: const <String, double>{},
+        sizes: const <String, WebsiteProductSizes>{},
       );
     }
     final pricesRead = _prices(picks.priceIds);
+    final sizesRead = _sizes(picks.sizeCategories);
     // A list that cannot be read leaves its block empty, as Flutter's
     // products block does when its read fails, instead of the whole page.
     Future<Object?> optional(String what, Future<Object?> read) async {
@@ -1201,7 +1211,29 @@ class SupabasePublicReads implements PublicReads {
       thumbnails: listing.thumbnails,
       lists: lists,
       prices: await pricesRead,
+      sizes: await sizesRead,
     );
+  }
+
+  /// What the products of [categories] fit, by the size printed on a tyre
+  /// (`get_public_product_size_fits_v1`). A read that fails says nothing:
+  /// the block then lists its category as any other.
+  Future<Map<String, WebsiteProductSizes>> _sizes(
+    List<String> categories,
+  ) async {
+    if (categories.isEmpty) return const {};
+    try {
+      final read = await _rpc('get_public_product_size_fits_v1', {
+        'p_tenant_id': config.tenantId,
+        'p_category_ids': categories,
+      });
+      return WebsiteProductSizes.byProduct(
+        read is List ? read.cast<Object?>() : const <Object?>[],
+      );
+    } on Exception catch (error) {
+      stderr.writeln('page sizes read failed: $error');
+      return const {};
+    }
   }
 
   /// What a visitor pays today for each of [ids]
@@ -1278,6 +1310,7 @@ class SupabasePublicReads implements PublicReads {
               List<Object?> thumbnails,
               Map<String, List<String>> lists,
               Map<String, double> prices,
+              Map<String, WebsiteProductSizes> sizes,
             });
     return (
       shell: results[0] as Map<String, dynamic>,
@@ -1288,6 +1321,7 @@ class SupabasePublicReads implements PublicReads {
       thumbnails: listing.thumbnails,
       lists: listing.lists,
       prices: listing.prices,
+      sizes: listing.sizes,
     );
   }
 

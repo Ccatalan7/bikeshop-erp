@@ -305,8 +305,8 @@ class StockCartView extends StatelessWidget {
                                     touch: touch,
                                     onPressed: () => controller.toggleJob(j)),
                                 title: Text(j.part.name),
-                                subtitle: Text(
-                                    stockOrderJobDetail(j.job, j.part.since)),
+                                subtitle:
+                                    Text(stockOrderJobDetail(j.job, j.part)),
                                 trailing: Text(j.included && j.net > 0
                                     ? _money(order.paid(j.net))
                                     : '—')),
