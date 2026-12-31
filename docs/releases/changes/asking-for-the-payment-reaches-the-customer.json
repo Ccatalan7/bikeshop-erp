@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "asking-for-the-payment-reaches-the-customer",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Cobrar por el chat de un cliente deja el mensaje escrito",
+  "summary": "«Solicitud de pago» mandaba una tarjeta que no cobraba, y a quien no había escrito en 24 horas no le llegaba aunque el ERP decía «enviada».",
+  "items": [
+    "«Pedir el pago» escribe cuánto falta, de qué y a dónde transferir. Se revisa y se manda.",
+    "Se fue «Confirmación de entrega», que nadie usaba."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/models/conversation_smart_action_capabilities.dart",
+      "sha256": "f3482a80dc1de250a6bd6d1ef3b3d73a00f4ce04ca5d887d723ac4221e42882b"
+    },
+    {
+      "path": "lib/modules/messaging/models/payment_request_text.dart",
+      "sha256": "e4e0f2d674f90617054cec60c06de2baf60d3d45b878d7c23a9ef94e2e131b34"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "42e16de1be78ea2b9623511a5d7fc5460e055bc4053cd414e3b7e1b6a272911c"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "acf1b7c522bdd09803316b4e4a058d1a6216e18de77b39759c711bedbaabfd5a"
+    },
+    {
+      "path": "test/unit/payment_request_text_test.dart",
+      "sha256": "e578c0cf51f0e6165047a38cfde9f0537b547bb50aa1fd35dd9c3ab5cc4f1d40"
+    },
+    {
+      "path": "test/widget/chat_payment_request_test.dart",
+      "sha256": "0d3099f50eca217e7c96d792c5aa46bca93c94fd9132d41574e3f9874d3d5936"
+    }
+  ]
+}

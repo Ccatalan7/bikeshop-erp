@@ -22,7 +22,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../ai_assistant/models/ai_assistant_reference.dart';
 import '../../ai_assistant/services/ai_assistant_reference_picker.dart';
 import '../../ai_assistant/utils/cited_records.dart';
-import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/chat_review_service.dart';
 import '../../bikeshop/models/job_phase.dart';
@@ -40,6 +39,7 @@ import '../../crm/widgets/google_review_widgets.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/models/supplier_due_copy.dart';
 import '../../purchases/models/supplier_quote_copy.dart';
+import '../../sales/models/sales_models.dart' show Invoice;
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../settings/services/appearance_service.dart';
@@ -64,6 +64,7 @@ import '../models/message.dart';
 import '../models/message_reply.dart';
 import '../models/chat_attachment_draft.dart';
 import '../models/message_delivery_state.dart';
+import '../models/payment_request_text.dart';
 import '../models/autocomplete_suggestion.dart';
 import 'parsed_message_text.dart';
 import 'purchase_document_preview_dialog.dart';
@@ -9351,29 +9352,13 @@ class _ChatWindowState extends State<ChatWindow> {
                             _buildCommandActionTile(
                               icon: Icons.payments_outlined,
                               color: const Color(0xFF059669),
-                              title: 'Solicitud de pago',
+                              title: 'Pedir el pago',
                               subtitle:
-                                  'Envía el botón de pago para la venta asociada',
+                                  'Lo que falta y los datos para transferir, listo para revisar',
                               badge: 'COBRO',
                               onTap: () {
                                 _removeComposerMenuOverlay(notify: true);
-                                _sendActionRequest(parentContext, 'pay_now');
-                              },
-                            ),
-                          if (smartActions.canRequestDeliveryConfirmation)
-                            _buildCommandActionTile(
-                              icon: Icons.inventory_2_outlined,
-                              color: const Color(0xFF2563EB),
-                              title: 'Confirmación de entrega',
-                              subtitle:
-                                  'El cliente confirma recepción del producto o servicio',
-                              badge: 'ENTREGA',
-                              onTap: () {
-                                _removeComposerMenuOverlay(notify: true);
-                                _sendActionRequest(
-                                  parentContext,
-                                  'confirm_delivery',
-                                );
+                                unawaited(_writePaymentRequest(parentContext));
                               },
                             ),
                           if (smartActions.explanation != null) ...[
@@ -9822,49 +9807,49 @@ class _ChatWindowState extends State<ChatWindow> {
     }
   }
 
-  Future<String?> _buildTransferDataMessage() async {
-    final websiteService = context.read<WebsiteService>();
-    await websiteService.loadSettings();
+  /// Los datos de la cuenta del taller, uno por línea. Vacía si no están en
+  /// Sitio web.
+  Future<List<String>> _transferAccountLines() async {
+    final website = context.read<WebsiteService>();
+    await website.loadSettings();
+    String setting(String key) =>
+        website.getSetting('payment_transfer_$key', '').trim();
+    final lines = [
+      for (final (label, key) in const [
+        ('Banco', 'bank_name'),
+        ('Tipo de cuenta', 'account_type'),
+        ('N° de cuenta', 'account_number'),
+        ('Titular', 'account_holder'),
+        ('RUT', 'rut'),
+      ])
+        if (setting(key).isNotEmpty) '$label: ${setting(key)}',
+    ];
+    // El tipo solo no dice a dónde transferir.
+    return lines.length > 1 || setting('account_type').isEmpty
+        ? lines
+        : const [];
+  }
 
-    final bankName =
-        websiteService.getSetting('payment_transfer_bank_name', '').trim();
-    final accountType =
-        websiteService.getSetting('payment_transfer_account_type', '').trim();
-    final accountNumber =
-        websiteService.getSetting('payment_transfer_account_number', '').trim();
-    final accountHolder =
-        websiteService.getSetting('payment_transfer_account_holder', '').trim();
-    final rut = websiteService.getSetting('payment_transfer_rut', '').trim();
-    final contactEmail = websiteService
+  Future<String?> _buildTransferDataMessage() async {
+    final website = context.read<WebsiteService>();
+    final account = await _transferAccountLines();
+    final contactEmail = website
         .getSetting(
           'payment_transfer_contact_email',
-          websiteService.getSetting('contact_email', ''),
+          website.getSetting('contact_email', ''),
         )
         .trim();
     final instructions =
-        websiteService.getSetting('payment_transfer_instructions', '').trim();
+        website.getSetting('payment_transfer_instructions', '').trim();
 
-    final hasTransferDestination = [
-      bankName,
-      accountNumber,
-      accountHolder,
-      rut,
-    ].any((value) => value.isNotEmpty);
-
-    if (!hasTransferDestination &&
-        contactEmail.isEmpty &&
-        instructions.isEmpty) {
+    if (account.isEmpty && contactEmail.isEmpty && instructions.isEmpty) {
       return null;
     }
 
     final lines = <String>[
       'Hola, te compartimos los datos para transferencia bancaria:',
       '',
-      if (bankName.isNotEmpty) 'Banco: $bankName',
-      if (accountType.isNotEmpty) 'Tipo de cuenta: $accountType',
-      if (accountNumber.isNotEmpty) 'N° de cuenta: $accountNumber',
-      if (accountHolder.isNotEmpty) 'Titular: $accountHolder',
-      if (rut.isNotEmpty) 'RUT: $rut',
+      ...account,
       if (contactEmail.isNotEmpty) 'Comprobante: $contactEmail',
     ];
 
@@ -10054,169 +10039,84 @@ class _ChatWindowState extends State<ChatWindow> {
     }
   }
 
-  /// Una solicitud de pago o una confirmación de entrega: una tarjeta con dos
-  /// botones. El presupuesto no va por aquí ([_sendJobQuote]).
-  Future<void> _sendActionRequest(
-      BuildContext context, String actionType) async {
-    if (actionType == 'approve_quote') {
-      await _sendJobQuote(context);
-      return;
-    }
-    final smartActions = _smartActionCapabilities;
-    if (!smartActions.isEligibleCustomerConversation) {
-      _showErrorSnackBar(
-        context,
-        'Las solicitudes operativas solo se envían a conversaciones de clientes.',
-      );
-      return;
-    }
-
-    if (!_isWhatsAppConversation) {
-      _showErrorSnackBar(
-        context,
-        'Esta acción requiere una conversación de WhatsApp.',
-      );
-      return;
-    }
-
-    if (!smartActions.allows(actionType)) {
-      _showErrorSnackBar(
-        context,
-        smartActions.explanation ??
-            'La conversación no tiene el contexto necesario para esta solicitud.',
-      );
-      return;
-    }
-
-    final bikeshopService = context.read<BikeshopService>();
-    final salesService = context.read<SalesService>();
-    final contextType = _effectiveContextType;
-    final contextId = _effectiveContextId;
-
-    // Validate context
-    if (contextId == null) {
-      _showErrorSnackBar(
-          context, 'No hay contexto asociado a este chat (Job/Invoice).');
-      return;
-    }
-
-    String? invoiceId;
-    String? jobId;
-    MechanicJob? job;
-    double? amount;
-    String? actionTargetId;
-    String? actionKind;
-
-    if (contextType == 'job') {
-      jobId = contextId;
-      try {
-        job = await bikeshopService.getJobById(contextId);
-        if (job?.invoiceId != null) {
-          invoiceId = job?.invoiceId;
-        }
-      } catch (e) {
-        if (context.mounted) {
-          _showErrorSnackBar(context, 'Error al obtener datos del trabajo.');
-        }
-        return;
-      }
-    } else if (contextType == 'invoice') {
-      invoiceId = contextId;
-    }
-
-    // Get invoice amount for payment requests
-    if (invoiceId != null && actionType == 'pay_now') {
-      try {
-        final invoice = await salesService.fetchInvoice(invoiceId);
-        amount = invoice?.balance ?? invoice?.total ?? 0;
-      } catch (e) {
-        debugPrint('Error fetching invoice: $e');
-      }
-    }
-
-    if (!context.mounted) return;
-
-    if (actionType == 'confirm_delivery' && jobId == null) {
-      _showErrorSnackBar(
-        context,
-        'La confirmación de entrega por WhatsApp requiere un trabajo asociado.',
-      );
-      return;
-    }
-
-    if (actionType == 'pay_now' && invoiceId == null) {
-      _showErrorSnackBar(
-        context,
-        'No se encontró una factura asociada para solicitar el pago.',
-      );
-      return;
-    }
-
-    // Build message content
-    String content;
-    switch (actionType) {
-      case 'pay_now':
-        content = amount != null
-            ? 'Tienes un saldo pendiente de ${ChileanUtils.formatCurrency(amount)}. Por favor procede con el pago.'
-            : 'Por favor procede con el pago.';
-        actionTargetId = invoiceId;
-        actionKind = 'invoice';
-        break;
-      case 'confirm_delivery':
-        content = 'Tu pedido ha sido enviado. Por favor confirma la recepción.';
-        actionTargetId = jobId;
-        actionKind = 'job';
-        break;
-      default:
-        content = 'Acción requerida.';
-    }
-
-    if (actionTargetId == null || actionKind == null) {
-      _showErrorSnackBar(
-        context,
-        'No se pudo determinar el destino de la acción de WhatsApp.',
-      );
-      return;
-    }
-
+  /// Lo que falta pagar de la venta de este chat, escrito en la caja para que
+  /// la persona lo mire y lo mande.
+  ///
+  /// Hasta el 2026-12-30 salía solo, como una tarjeta con «Pagar» y «Rechazar»
+  /// que no cobraba nada. A quien no había escrito en 24 horas WhatsApp se la
+  /// rechazaba, y el ERP ya había dicho «enviada». Como un texto más, pasa por
+  /// lo mismo que los otros: fuera de esas horas ofrece el saludo primero.
+  Future<void> _writePaymentRequest(BuildContext context) async {
+    final conversation = widget.conversation;
+    final hint = conversation.contextHint;
+    final sales = context.read<SalesService>();
+    final bikeshop = context.read<BikeshopService>();
     try {
-      final receipt = await _sendWhatsAppInteractiveRequest(
-        context: context,
-        actionType: actionType,
-        actionKind: actionKind,
-        actionTargetId: actionTargetId,
-        message: content,
-        contextType: contextType,
-        contextId: contextId,
-        jobId: jobId,
-        amount: amount,
-        metadata: {
-          'action_type': actionType,
-          'target_id': actionTargetId,
-          if (invoiceId != null) 'invoiceId': invoiceId,
-          if (jobId != null) 'jobId': jobId,
-        },
-      );
-
-      if (!receipt.isSuccess || !context.mounted) {
+      var invoiceId = hint?.hasInvoice == true
+          ? hint!.invoiceId
+          : _effectiveContextType == 'invoice'
+              ? _effectiveContextId
+              : null;
+      if (invoiceId == null && _effectiveContextType == 'job') {
+        invoiceId =
+            (await bikeshop.getJobById(_effectiveContextId!))?.invoiceId;
+      }
+      final invoice = invoiceId == null
+          ? null
+          : await sales.fetchInvoice(invoiceId, refresh: true);
+      if (invoice == null) {
+        if (context.mounted) {
+          _showErrorSnackBar(
+              context, 'Este chat no tiene una venta vinculada.');
+        }
         return;
       }
+      if (invoice.balance < 1) {
+        if (context.mounted) {
+          _showErrorSnackBar(
+              context, 'La ${invoice.invoiceNumber} no tiene saldo por pagar.');
+        }
+        return;
+      }
+      final account = await _transferAccountLines();
+      Map<String, dynamic>? contact;
+      try {
+        contact = await _resolveConversationWhatsAppContact();
+      } catch (_) {
+        // Sin el nombre el cobro se escribe igual: «Hola, quedan…».
+      }
+      if (!mounted || widget.conversation.id != conversation.id) return;
 
-      _showWhatsAppResultSnackbar(
-        context: context,
-        deliveryMethod: receipt.deliveryMethod,
-        successMessage: 'Solicitud enviada por WhatsApp Cloud API',
-        fallbackMessage: 'WhatsApp abierto con la solicitud prellenada',
+      final text = paymentRequestText(
+        owed: invoice.balance,
+        greeting: contact?['template_contact_name']?.toString() ?? '',
+        about: _whatIsOwed(invoice, hint),
+        account: account,
       );
-    } catch (e) {
+      final written = _messageController.text.trim();
+      final next = written.isEmpty ? text : '$written\n\n$text';
+      _messageController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+      _restoreComposerFocus();
+    } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('No se pudo: ${errorWords(e)}'),
-              backgroundColor: VinabikeThemeRoles.of(context).danger.accent),
-        );
+        _showErrorSnackBar(
+            context, 'No se pudo preparar el cobro: ${errorWords(error)}');
       }
     }
+  }
+
+  /// De qué es la venta, como se le diría a su dueño.
+  static String _whatIsOwed(Invoice invoice, ConversationContextHint? hint) {
+    final number = invoice.jobNumber?.trim() ?? '';
+    if (number.isEmpty) {
+      return 'tu compra del ${DateFormat("d 'de' MMMM", 'es_CL').format(shopTime(invoice.date))}';
+    }
+    final bike =
+        hint?.jobNumber?.trim() == number ? hint?.bikeName?.trim() ?? '' : '';
+    return bike.isEmpty ? 'tu trabajo $number' : 'tu $bike ($number)';
   }
 
   Future<Map<String, dynamic>?> _getSenderInfo(String senderId) {
@@ -10344,64 +10244,6 @@ class _ChatWindowState extends State<ChatWindow> {
     return latestCustomerMessageAt.toUtc().isAfter(bindingInboundAt.toUtc())
         ? latestCustomerMessageAt
         : bindingInboundAt;
-  }
-
-  Future<WhatsAppSendReceipt> _sendWhatsAppInteractiveRequest({
-    required BuildContext context,
-    required String actionType,
-    required String actionKind,
-    required String actionTargetId,
-    required String message,
-    String? customerId,
-    String? contextType,
-    String? contextId,
-    String? jobId,
-    double? amount,
-    bool markQuoteSent = false,
-    Map<String, dynamic>? metadata,
-    String? documentUrl,
-    String? documentFilename,
-  }) async {
-    if (!_isWhatsAppConversation) {
-      throw Exception(
-        'Esta conversación no está vinculada a WhatsApp.',
-      );
-    }
-
-    final conversationId = widget.conversation.id;
-    final contact = await _resolveConversationWhatsAppContact();
-    final phone = contact?['phone']?.toString();
-
-    if (phone == null || phone.isEmpty) {
-      throw Exception(
-        'La conversación no tiene un contacto con teléfono para WhatsApp',
-      );
-    }
-
-    final customerName = contact?['name']?.toString();
-    final whatsappService = WhatsAppService();
-
-    return whatsappService.sendInteractiveAction(
-      context: context.mounted ? context : null,
-      customerPhone: phone,
-      customerName: customerName == null || customerName.isEmpty
-          ? 'Cliente'
-          : customerName,
-      conversationId: conversationId,
-      customerId: customerId ?? contact?['customer_id']?.toString(),
-      contextType: contextType,
-      contextId: contextId,
-      jobId: jobId,
-      actionType: actionType,
-      actionKind: actionKind,
-      actionTargetId: actionTargetId,
-      message: message,
-      amount: amount,
-      markQuoteSent: markQuoteSent,
-      metadata: metadata,
-      documentUrl: documentUrl,
-      documentFilename: documentFilename,
-    );
   }
 
   bool _isWhatsAppServiceWindowOpen(DateTime? lastInboundAt) {

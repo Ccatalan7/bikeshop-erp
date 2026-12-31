@@ -11,7 +11,6 @@ class ConversationSmartActionCapabilities {
   final bool supportsInteractiveTransport;
   final bool canRequestQuoteApproval;
   final bool canRequestPayment;
-  final bool canRequestDeliveryConfirmation;
   final String? explanation;
 
   const ConversationSmartActionCapabilities({
@@ -19,7 +18,6 @@ class ConversationSmartActionCapabilities {
     required this.supportsInteractiveTransport,
     required this.canRequestQuoteApproval,
     required this.canRequestPayment,
-    required this.canRequestDeliveryConfirmation,
     required this.explanation,
   });
 
@@ -36,7 +34,6 @@ class ConversationSmartActionCapabilities {
         supportsInteractiveTransport: false,
         canRequestQuoteApproval: false,
         canRequestPayment: false,
-        canRequestDeliveryConfirmation: false,
         explanation: null,
       );
     }
@@ -47,7 +44,6 @@ class ConversationSmartActionCapabilities {
         supportsInteractiveTransport: false,
         canRequestQuoteApproval: false,
         canRequestPayment: false,
-        canRequestDeliveryConfirmation: false,
         explanation:
             'Las solicitudes interactivas requieren abrir el WhatsApp del cliente.',
       );
@@ -59,13 +55,14 @@ class ConversationSmartActionCapabilities {
     final hasInvoiceContext = conversation.effectiveContextType == 'invoice' ||
         hint?.hasInvoice == true;
 
+    // Una venta pagada no tiene nada que cobrar; sin su saldo, se ofrece igual y
+    // se mira al pedirlo.
+    final isPaid = hasInvoiceContext && (hint?.invoiceBalance ?? 1) < 1;
+
     final explanation = switch ((hasJobContext, hasInvoiceContext)) {
-      (false, false) =>
-        'Vincula un trabajo para presupuesto o entrega, o una venta para solicitar pago.',
-      (true, false) =>
-        'La solicitud de pago aparecerá cuando exista una venta vinculada.',
-      (false, true) =>
-        'Presupuesto y entrega aparecerán cuando exista un trabajo vinculado.',
+      (false, false) => 'Sin un trabajo ni una venta vinculada.',
+      (true, false) => 'Sin una venta vinculada: nada que cobrar todavía.',
+      (false, true) => 'Sin un trabajo vinculado: no hay presupuesto.',
       _ => null,
     };
 
@@ -73,23 +70,11 @@ class ConversationSmartActionCapabilities {
       isEligibleCustomerConversation: true,
       supportsInteractiveTransport: true,
       canRequestQuoteApproval: hasJobContext,
-      canRequestPayment: hasInvoiceContext,
-      canRequestDeliveryConfirmation: hasJobContext,
+      canRequestPayment: hasInvoiceContext && !isPaid,
       explanation: explanation,
     );
   }
 
   bool get hasInteractiveActions =>
-      canRequestQuoteApproval ||
-      canRequestPayment ||
-      canRequestDeliveryConfirmation;
-
-  bool allows(String actionType) {
-    return switch (actionType) {
-      'approve_quote' => canRequestQuoteApproval,
-      'pay_now' => canRequestPayment,
-      'confirm_delivery' => canRequestDeliveryConfirmation,
-      _ => false,
-    };
-  }
+      canRequestQuoteApproval || canRequestPayment;
 }

@@ -109,8 +109,8 @@ void main() {
       );
       expect(find.text('Aprobación de presupuesto'), findsNothing);
       expect(find.textContaining('aprobar o rechazar'), findsNothing);
-      // The other requests of a job chat are still there.
-      expect(find.text('Confirmación de entrega'), findsOneWidget);
+      // Without a sale there is nothing to collect yet.
+      expect(find.text('Pedir el pago'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -3316,6 +3316,17 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-31 · **R-363: 39 pruebas iban a fallar el 1 de enero, y con ellas todas las versiones.** Tenían una fecha de 2026
+  escrita a mano, y la pantalla agrega el año cuando la fecha no es de éste: «27 oct» pasa a «27 oct 2026». Otras contaban
+  «hace cinco minutos», que a las 00:03 es ayer: ya había pasado el 22 de diciembre y se corrigió una sola. → Las pantallas
+  que dicen «hoy» o el año leen `shopNow()`, y la prueba lo fija con `pinShopNow()` (`test/support/pinned_clock.dart`).
+  `clock-edges.yml` corre la suite entera con el reloj pasada la medianoche. **Lección:** se buscó por dos pruebas que
+  frenaron la 1.30.0 una hora, y la fecha elegida (el primero de enero) mostró el resto.
+- 2026-12-31 · **R-362: «Solicitud de pago» decía «enviada» y no llegaba.** El 30 de diciembre a un cliente que debía no le
+  llegó: iba como tarjeta con botones, WhatsApp la rechaza si la persona no escribió en 24 horas, y el rechazo llega después.
+  Aunque llegara, «Pagar» no cobraba nada. Dos envíos en toda su vida. → «Pedir el pago» deja escrito en el chat cuánto
+  falta, de qué y a dónde transferir; la persona lo manda, y pasa por lo mismo que cualquier texto. Se fueron la tarjeta de
+  «Confirmación de entrega» (una vez, en abril) y cuatro mensajes de 2025 que nadie llamaba, uno con un horario inventado.
 - 2026-12-30 · **R-361: la base de pruebas del Mac quedaba prendida sin que nadie la usara.** El Mac tiene 16 GB y lo
   comparten cuatro apps en construcción. Esa noche había 14 GB de memoria pasada al disco y la carga llegó a 100: el dueño ya lo
   había reiniciado dos veces. Lo nuestro ahí era la máquina virtual de la base local, 3 a 6 GB desde la primera prueba hasta el

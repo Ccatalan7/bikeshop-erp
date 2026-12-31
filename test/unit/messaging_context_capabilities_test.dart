@@ -101,13 +101,12 @@ void main() {
       }
     });
 
-    test('job context allows quotation and delivery, but not payment', () {
+    test('job context allows quotation, but not payment', () {
       final capabilities = ConversationSmartActionCapabilities.fromConversation(
         conversation(contextType: 'job', contextId: 'job-1'),
       );
 
       expect(capabilities.canRequestQuoteApproval, isTrue);
-      expect(capabilities.canRequestDeliveryConfirmation, isTrue);
       expect(capabilities.canRequestPayment, isFalse);
       expect(capabilities.explanation, contains('venta vinculada'));
     });
@@ -119,7 +118,6 @@ void main() {
 
       expect(capabilities.canRequestPayment, isTrue);
       expect(capabilities.canRequestQuoteApproval, isFalse);
-      expect(capabilities.canRequestDeliveryConfirmation, isFalse);
       expect(capabilities.explanation, contains('trabajo vinculado'));
     });
 
@@ -138,7 +136,6 @@ void main() {
       expect(capabilities.hasInteractiveActions, isTrue);
       expect(capabilities.canRequestQuoteApproval, isTrue);
       expect(capabilities.canRequestPayment, isTrue);
-      expect(capabilities.canRequestDeliveryConfirmation, isTrue);
       expect(capabilities.explanation, isNull);
     });
 
@@ -167,16 +164,23 @@ void main() {
       }
     });
 
-    test('shared chat UI gates rendering and sending with the same contract',
-        () {
-      final source = File(
-        'lib/modules/messaging/widgets/chat_window.dart',
-      ).readAsStringSync();
-
-      expect(source, contains('smartActions.canRequestQuoteApproval'));
-      expect(source, contains('smartActions.canRequestPayment'));
-      expect(source, contains('smartActions.canRequestDeliveryConfirmation'));
-      expect(source, contains('if (!smartActions.allows(actionType))'));
+    test('a paid sale has nothing to ask for', () {
+      for (final (balance, asks) in [
+        (0.0, false),
+        (14000.0, true),
+        (null, true)
+      ]) {
+        final capabilities =
+            ConversationSmartActionCapabilities.fromConversation(
+          conversation(
+            hint: ConversationContextHint(
+              invoiceId: 'invoice-1',
+              invoiceBalance: balance,
+            ),
+          ),
+        );
+        expect(capabilities.canRequestPayment, asks, reason: '$balance');
+      }
     });
   });
 }

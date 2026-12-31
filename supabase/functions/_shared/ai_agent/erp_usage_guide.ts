@@ -419,6 +419,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "(«Primer contacto»), y lo escrito queda arriba del chat, a la vista de todos; cuando " +
   "contesta, «Usar» (desde la versión 1.28.0; antes quedaba sólo en ese computador). Un PDF " +
   "sí sale. El presupuesto, «está lista» y el comprobante salen siempre.\n" +
+  "- Cobrarle a un cliente por su chat de WhatsApp: «+», «Solicitud al cliente» y «Pedir el " +
+  "pago». Deja escrito cuánto falta, de qué y a dónde transferir, sin enviarlo: se revisa y " +
+  "se manda. Aparece si la venta del chat tiene saldo. Desde la versión 1.30.1.\n" +
   "- Venta Rápida, en la barra derecha: vender algo sin que haya una bici. Se busca, se " +
   "toca lo que lleva, «Cobrar» y el medio. Con tarjeta queda puesto «Incluye IVA (19%)»; en " +
   "efectivo se escribe con cuánto pagó y dice el vuelto. Queda a nombre de «Cliente " +
