@@ -3316,6 +3316,11 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-31 · **R-364: la contraseña correcta de una cuenta sin acceso dejaba la entrada girando, y con Google el celular volvía
+  a «Entrar» sin decir nada.** La pantalla lo miraba una sola vez, al nacer, y en la dirección del navegador, que en la app no
+  existe. Y no poder leer quién es se trataba como no tener acceso: en la web cerraba la sesión con un motivo falso. → La entrada
+  mira la sesión, y «No se pudo comprobar la cuenta» es otra cosa, con «Reintentar» y sin sacar a nadie. **Lección:** una lectura
+  que falla no es una respuesta vacía.
 - 2026-12-31 · **R-363: 39 pruebas iban a fallar el 1 de enero, y con ellas todas las versiones.** Tenían una fecha de 2026
   escrita a mano, y la pantalla agrega el año cuando la fecha no es de éste: «27 oct» pasa a «27 oct 2026». Otras contaban
   «hace cinco minutos», que a las 00:03 es ayer: ya había pasado el 22 de diciembre y se corrigió una sola. → Las pantallas
@@ -3337,8 +3342,7 @@ todos los demás se agregó algo por el camino.
   quién es; y si el enlace fallaba al abrir la app, el error llegaba en lugar del aviso de inicio y nadie terminaba la espera.
   → Recuperar también es entrar, un error también termina el arranque, y el enlace que no sirve lo dice. **Lección:** apagar lo
   que Flutter hacía solo con los enlaces (R-359) obliga a mirar todos los que abren la app, no sólo el que falló: esto salió de
-  probar la vuelta de Google y la de la contraseña. **Queda, visto en el código:** en la app, una cuenta de Google sin acceso
-  al ERP vuelve a «Entrar» sin decir por qué, porque la entrada lo mira en `Uri.base`, que sólo existe en la web.
+  probar la vuelta de Google y la de la contraseña, y de ahí salió R-364.
 - 2026-12-30 · **R-359: al volver a la app, el teléfono decía «Página no encontrada /open».** Le pasó al dueño dos veces en
   una tarde. Los avisos de la 1.29.0 abren la app con un enlace (`vinabike://app/open?route=…`). Lo sigue
   `DeepLinkHandler`, y desde la 3.27 también Flutter, que no conoce esa dirección. Con la app detrás, la página mala quedaba
