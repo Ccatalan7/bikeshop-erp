@@ -32,6 +32,10 @@
       "sha256": "11f256e7f5fe35ec758b6d36265c3bf4bad5b401df453ca62bbeca3dfce96927"
     },
     {
+      "path": "lib/modules/purchases/widgets/ali_match_sheet.dart",
+      "sha256": "8c6a4bd91ef8e98835d62549477466d4acd072f3a1632d4a5714cc89de31c9ba"
+    },
+    {
       "path": "lib/modules/purchases/widgets/purchase_goods_first.dart",
       "sha256": "c42e5dcd0c0c3b67fb11f4f23f4d1d9fbf1c94da63877e8cfdb50237ea4a39a8"
     },

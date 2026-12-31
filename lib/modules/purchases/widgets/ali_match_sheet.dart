@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/ali_offer.dart';
@@ -94,7 +95,7 @@ class _AliMatchViewState extends State<AliMatchView> {
     final muted = scheme.onSurfaceVariant;
     final urgent = stockUrgentInk(context);
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final now = DateTime.now();
+    final now = shopNow();
     String money(double value) => jobStepMoney(value.roundToDouble());
     final each = match.unitCostFor(quantity);
     // Lo que queda de cada venta: el precio sin IVA menos lo que cuesta traerla.
