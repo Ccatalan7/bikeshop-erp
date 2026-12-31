@@ -21,6 +21,7 @@ class JobGlanceLine {
     this.side,
     this.note,
     this.answers = const [],
+    this.options,
   });
 
   final String id;
@@ -45,6 +46,9 @@ class JobGlanceLine {
   /// Lo que se contestó al configurar el servicio, una respuesta por renglón.
   final List<String> answers;
 
+  /// Lo que se eligió en cada pregunta, por su clave.
+  final Map<String, dynamic>? options;
+
   /// Dónde y con qué indicación, debajo del nombre.
   String? get detail {
     final parts = [side, note].nonNulls;
@@ -53,33 +57,35 @@ class JobGlanceLine {
     return '${text[0].toUpperCase()}${text.substring(1)}';
   }
 
-  static JobGlanceLine? fromMap(Object? raw) {
-    if (raw is! Map) return null;
-    final id = _text(raw['id']);
-    final name = _text(raw['product_name']);
+  static JobGlanceLine? fromMap(Object? raw) => raw is Map
+      ? fromItem(MechanicJobItem.fromJson(Map<String, dynamic>.from(raw)))
+      : null;
+
+  static JobGlanceLine? fromItem(MechanicJobItem item) {
+    final id = _text(item.id);
+    final name = _text(item.productName);
     if (id == null || name == null) return null;
-    final quantity = _number(raw['quantity']) ?? 1;
-    final total = _number(raw['total_price']) ?? 0;
-    final answers = raw['service_configuration_data'];
-    final (:note, :given) = jobLineNote(raw['notes']?.toString(),
-        answers: answers is Map ? answers : null);
+    final answers = item.serviceConfigurationData;
+    final (:note, :given) = jobLineNote(item.notes, answers: answers);
     final readable = jobLineName(name);
     return JobGlanceLine(
       id: id,
-      productId: _text(raw['product_id']),
-      name: quantity == 1 ? readable : '$readable ×${_amount(quantity)}',
-      quantity: quantity,
-      amount: total != 0 ? total : quantity * (_number(raw['unit_price']) ?? 0),
-      isService: raw['item_type'] == 'service' ||
-          _text(raw['service_product_id']) != null,
-      side: _side(raw['location_key'], answers, readable),
+      productId: _text(item.productId),
+      name: item.quantity == 1
+          ? readable
+          : '$readable ×${_amount(item.quantity)}',
+      quantity: item.quantity,
+      amount: item.lineTotal,
+      isService: item.isService || _text(item.serviceProductId) != null,
+      side: _side(item.location, answers, readable),
       note: note,
       answers: given,
+      options: answers,
     );
   }
 
-  static String? _side(Object? location, Object? answers, String name) {
-    final side = switch (BikeMemoryLocation.fromDbValue(_text(location))) {
+  static String? _side(BikeMemoryLocation location, Map? answers, String name) {
+    final side = switch (location) {
       BikeMemoryLocation.front => 'adelante',
       BikeMemoryLocation.rear => 'atrás',
       BikeMemoryLocation.left => 'izquierda',
@@ -87,18 +93,19 @@ class JobGlanceLine {
       BikeMemoryLocation.center || BikeMemoryLocation.none => null,
     };
     final wheel = side ??
-        switch (answers is Map ? answers['which_wheel'] : null) {
+        switch (answers?['which_wheel']) {
           'front' => 'adelante',
           'rear' => 'atrás',
           'both' => 'adelante y atrás',
           _ => null,
         };
-    return wheel != null &&
-            RegExp('delanter|traser').hasMatch(name.toLowerCase())
-        ? null
-        : wheel;
+    return wheel != null && jobLineNameSaysSide(name) ? null : wheel;
   }
 }
+
+/// `Pastillas traseras`: el nombre ya dice de qué lado es.
+bool jobLineNameSaysSide(String name) =>
+    RegExp('delanter|traser').hasMatch(name.toLowerCase());
 
 /// Una bici del trabajo, con lo suyo.
 @immutable
@@ -140,6 +147,16 @@ class JobGlanceBike {
 
   Iterable<JobGlanceLine> get services => lines.where((line) => line.isService);
   Iterable<JobGlanceLine> get parts => lines.where((line) => !line.isService);
+
+  JobGlanceBike _with(List<JobGlanceLine> lines) => JobGlanceBike(
+        id: id,
+        bike: bike,
+        request: request,
+        notes: notes,
+        photo: photo,
+        lines: lines,
+        reviewedAt: reviewedAt,
+      );
 }
 
 /// Quién dejó la bici.
@@ -151,14 +168,19 @@ class JobGlance {
     required this.jobId,
     required this.bikes,
     this.number,
+    this.status,
     this.customer,
     this.arrivedAt,
     this.movedAt,
     this.discount = 0,
+    this.items = const [],
   });
 
   final String jobId;
   final String? number;
+
+  /// En qué estado está: su id, su nombre y su color.
+  final JobStatusCustom? status;
   final JobGlanceCustomer? customer;
   final DateTime? arrivedAt;
 
@@ -172,6 +194,45 @@ class JobGlance {
 
   Iterable<JobGlanceLine> get lines => bikes.expand((bike) => bike.lines);
 
+  /// Las líneas como las guarda la base, con su versión y en el orden en que se
+  /// agregaron: con ellas se cambian.
+  final List<MechanicJobItem> items;
+
+  /// El mismo trabajo con [items] en vez de sus líneas: lo que se está
+  /// cambiando, antes de que la base lo tome.
+  JobGlance withItems(List<MechanicJobItem> items) {
+    final own = bikes.where((bike) => bike.id != null).toList();
+    return JobGlance(
+      jobId: jobId,
+      number: number,
+      status: status,
+      customer: customer,
+      arrivedAt: arrivedAt,
+      movedAt: movedAt,
+      discount: discount,
+      items: items,
+      bikes: _place(items, own.isEmpty ? bikes.take(1).toList() : own),
+    );
+  }
+
+  /// Cada línea en su bici. Con una sola, o sin ninguna, todo es de ella; con
+  /// varias, lo que no es de ninguna va en una más, al final.
+  static List<JobGlanceBike> _place(
+      List<MechanicJobItem> items, List<JobGlanceBike> bikes) {
+    List<JobGlanceLine> linesOf(bool Function(String? bikeId) isHere) => [
+          for (final item in items)
+            if (isHere(_text(item.jobBikeId)))
+              if (JobGlanceLine.fromItem(item) case final line?) line,
+        ];
+    if (bikes.length == 1) return [bikes.single._with(linesOf((_) => true))];
+    final known = {for (final bike in bikes) bike.id};
+    final loose = linesOf((bikeId) => !known.contains(bikeId));
+    return [
+      for (final bike in bikes) bike._with(linesOf((id) => id == bike.id)),
+      if (loose.isNotEmpty) JobGlanceBike(lines: loose),
+    ];
+  }
+
   /// Una fila de `mechanic_jobs` con sus `bikes` y sus `items`.
   static JobGlance? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -182,41 +243,38 @@ class JobGlance {
             for (final row in list)
               if (row is Map) row,
         ]..sort((a, b) => _compare(a[order], b[order]));
-    final items = rows(raw['items'], 'created_at');
+    final items = [
+      for (final row in rows(raw['items'], 'created_at'))
+        if (_text(row['id']) != null)
+          MechanicJobItem.fromJson(Map<String, dynamic>.from(row)),
+    ];
     final jobBikes = rows(raw['bikes'], 'order_index');
-    List<JobGlanceLine> linesOf(bool Function(String? bikeId) isHere) => [
-          for (final item in items)
-            if (isHere(_text(item['job_bike_id'])))
-              if (JobGlanceLine.fromMap(item) case final line?) line,
-        ];
     // El encargo y la nota se guardan por bici, y la primera se repite en el
     // trabajo. Uno sin bici los tiene sólo ahí.
     final request = jobTextLines(raw['client_request']?.toString());
     final notes = jobTextLines(raw['notes']?.toString());
-    final known = {for (final bike in jobBikes) _text(bike['id'])};
-    final loose = linesOf((bikeId) => !known.contains(bikeId));
     return JobGlance(
       jobId: id,
       number: _text(raw['job_number']),
+      status: switch (raw['job_status']) {
+        final Map status when _text(status['name']) != null =>
+          JobStatusCustom.fromJson(Map<String, dynamic>.from(status)),
+        _ => null,
+      },
       customer: _customer(raw['customer']),
       arrivedAt: _instant(raw['arrival_date']),
       movedAt: _instant(raw['status_updated_at']),
       discount: _number(raw['discount_amount']) ?? 0,
-      bikes: [
+      items: items,
+      bikes: _place(items, [
         for (final (index, row) in jobBikes.indexed)
           _bike(
             row,
-            // Con una sola, todo es de ella, en el orden en que se agregó.
-            lines: linesOf(
-                (bikeId) => jobBikes.length == 1 || bikeId == _text(row['id'])),
             request: index == 0 ? request : const [],
             notes: index == 0 ? notes : const [],
           ),
-        if (jobBikes.isEmpty)
-          JobGlanceBike(request: request, notes: notes, lines: loose)
-        else if (jobBikes.length > 1 && loose.isNotEmpty)
-          JobGlanceBike(lines: loose),
-      ],
+        if (jobBikes.isEmpty) JobGlanceBike(request: request, notes: notes),
+      ]),
     );
   }
 
@@ -231,7 +289,6 @@ class JobGlance {
 
   static JobGlanceBike _bike(
     Map<Object?, Object?> row, {
-    required List<JobGlanceLine> lines,
     required List<String> request,
     required List<String> notes,
   }) {
@@ -251,7 +308,6 @@ class JobGlance {
               ? null
               : BikeIdentityDraft.photosOf(bike).firstOrNull) ??
           (photos is List ? photos.map(_text).nonNulls.firstOrNull : null),
-      lines: lines,
     );
   }
 
@@ -279,24 +335,58 @@ String jobLineName(String raw) => stockProductName(raw
 /// (`Tamaño de rueda: 26" · Perforaciones: 32H`) y abajo la indicación.
 ({String? note, List<String> given}) jobLineNote(String? notes,
     {Map? answers}) {
+  final (:answered, :written) = _splitNotes(notes, answers);
+  final said = [
+    for (final line in written)
+      if (_text(line) case final text?) text,
+  ];
+  final note = said.isEmpty
+      ? _text(answers?['_notes'])
+      // Un renglón puede traer su punto: `Cambio de herradura., +instalación`.
+      : said.join('\n').replaceAll(RegExp(r'\s*[.,;]*\n'), ', ');
+  return (
+    note: note == null ? null : jobPlainText(note),
+    given: answered?.split(' · ') ?? const [],
+  );
+}
+
+/// Lo que alguien escribió en una línea, tal cual lo escribió: lo que se edita.
+String jobLineWritten(String? notes, {Map? answers}) {
+  final written = _splitNotes(notes, answers).written.join('\n').trim();
+  return written.isEmpty ? _text(answers?['_notes']) ?? '' : written;
+}
+
+/// [notes] con otra indicación. Lo contestado al configurar el servicio queda en
+/// su renglón. Nulo si no queda nada.
+String? jobLineNotesWith(String written, {String? notes, Map? answers}) =>
+    _text([
+      _splitNotes(notes, answers).answered,
+      _text(written),
+    ].nonNulls.join('\n'));
+
+({String? answered, List<String> written}) _splitNotes(
+    String? notes, Map? answers) {
+  // La rueda y la indicación se guardan con las respuestas y no se escriben
+  // entre ellas.
   final asked = answers != null &&
-      answers.keys.any((key) => key != '_notes' && key != 'part_change');
+      answers.keys.any((key) =>
+          key != '_notes' && key != 'part_change' && key != 'which_wheel');
+  String? answered;
   final written = <String>[];
-  final given = <String>[];
   for (final line in (notes ?? '').split('\n')) {
     final text = line.trim();
-    if (text.isEmpty) continue;
-    final parts = text.split(' · ');
     // Una indicación también puede llevar dos puntos: es respuesta si todas sus
     // partes lo son.
-    if (asked && given.isEmpty && parts.every(_answer.hasMatch)) {
-      given.addAll(parts);
+    if (asked &&
+        answered == null &&
+        text.isNotEmpty &&
+        text.split(' · ').every(_answer.hasMatch)) {
+      answered = text;
     } else {
-      written.add(text);
+      written.add(line);
     }
   }
-  final note = written.isEmpty ? _text(answers?['_notes']) : written.join(', ');
-  return (note: note == null ? null : jobPlainText(note), given: given);
+  return (answered: answered, written: written);
 }
 
 final _answer = RegExp(r'^\S.{1,60}?: \S');

@@ -52,6 +52,7 @@ void main() {
         );
       }),
     );
+    await _signIn();
   });
 
   setUp(() {
@@ -94,7 +95,6 @@ void main() {
 
   test('al cambiar uno, su código no viaja: por él se reconoce el efectivo',
       () async {
-    await _signIn();
     await service.loadPaymentMethods();
     sent.clear();
     await service.updatePaymentMethod(
@@ -103,6 +103,26 @@ void main() {
     final saved = jsonDecode(sent.single.body) as Map<String, dynamic>;
     expect(saved['name'], 'Caja');
     expect(saved.keys, isNot(contains('code')));
+  });
+
+  test('quien los pide mientras vienen en camino espera la misma lectura',
+      () async {
+    final first = service.loadPaymentMethods();
+    // Antes volvía al tiro con la lista vacía: «no hay medios de pago».
+    await service.loadPaymentMethods();
+    expect([for (final m in service.paymentMethods) m.code], ['cash', 'card']);
+    await first;
+    expect(sent, hasLength(1));
+    expect(sent.single.url.queryParameters['tenant_id'], 'eq.t');
+  });
+
+  test('refrescar mientras vienen en camino los vuelve a leer', () async {
+    final first = service.loadPaymentMethods();
+    await Future.wait([service.refresh(), service.refresh()]);
+    await first;
+    // La que venía puede ser de antes del cambio; una sola más basta para los
+    // dos que pidieron refrescar.
+    expect(sent, hasLength(2));
   });
 
   test('si un guardado falla, la lista sigue ahí', () async {

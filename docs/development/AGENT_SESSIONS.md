@@ -163,6 +163,13 @@ El árbol, el índice y `main` local son compartidos:
   se corren ahí. Se empuja con `git push origin <sha>:refs/heads/main`. Tu
   rama conserva el commit viejo: lo que tenga encima entra después solo, con
   su propio `cherry-pick`.
+- **Si una versión salió en un solo commit, la copia junta primero su historia**
+  (2026-12-31). La 1.32.0 quedó en `main` como un commit y sus pasos en la rama
+  `historia-1.32.0`. Una copia que ya traía parte de esos pasos chocaría con ese
+  commit en cada archivo nuevo, aunque diga lo mismo. Se hace, en este orden:
+  `git merge <rama de la historia>`; si `git diff --stat <rama> <commit>` sale
+  vacío, `git merge -s ours <commit>`, que sólo anota que ya está; y
+  `git merge main`. Al final `git diff --stat main` muestra sólo lo propio.
 - **Se empuja primero y después se avanza el `main` local** (2026-12-10).
   Si el `merge --ff-only` en el checkout compartido va antes del push y el
   push se rechaza, el `main` local queda con tu commit y sin los de

@@ -320,6 +320,36 @@ void main() {
       expect(service.forJob('j1')?.parts, hasLength(1));
     });
 
+    test('lo que se decide en otro equipo llega solo, una vez por decisión',
+        () async {
+      final gateway = FakeJobPartsGateway([partsJob('j1')]);
+      final service = JobPartsService(gateway: gateway);
+      addTearDown(service.dispose);
+      // Dos pantallas abiertas escuchan una sola vez.
+      service
+        ..watch()
+        ..watch();
+      await Future<void>.delayed(Duration.zero);
+      expect(gateway.commands, ['follow']);
+
+      // La necesidad y su pedido: dos avisos.
+      gateway.elsewhere!();
+      gateway.elsewhere!();
+      expect(gateway.loads, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      expect(gateway.loads, 1);
+      expect(service.forJob('j1'), isNotNull);
+
+      service.unwatch();
+      await Future<void>.delayed(Duration.zero);
+      expect(gateway.elsewhere, isNotNull);
+      gateway.elsewhere!();
+      service.unwatch();
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      expect(gateway.elsewhere, isNull);
+      expect(gateway.loads, 1, reason: 'cerradas las dos, no lee');
+    });
+
     test('una caja que entra o una repisa contada los vuelve a leer', () async {
       final gateway = FakeJobPartsGateway();
       final service = JobPartsService(gateway: gateway, followsStock: true);

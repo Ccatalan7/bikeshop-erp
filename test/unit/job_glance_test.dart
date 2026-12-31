@@ -106,6 +106,28 @@ void main() {
     test('varias indicaciones van juntas', () {
       expect(jobLineNote('+LIMPIEZA DE CASSETTE\n+REGULACIÓN DE FRENOS').note,
           '+Limpieza de cassette, +regulación de frenos');
+      expect(jobLineNote('CAMBIO DE HERRADURA. \n+INSTALACIÓN.').note,
+          'Cambio de herradura, +instalación.');
+    });
+
+    test('la rueda se contesta aparte: no vuelve respuesta a lo escrito', () {
+      final read =
+          jobLineNote('Color: el negro', answers: {'which_wheel': 'both'});
+      expect(read.given, isEmpty);
+      expect(read.note, 'Color: el negro');
+    });
+
+    test('para cambiarla se lee como se escribió', () {
+      const answers = {'wheel_size': 'v_24', '_notes': 'RAYOS NUEVOS\nOJO'};
+      const notes = 'Tamaño de rueda: 24"\nRAYOS NUEVOS\nOJO';
+      expect(jobLineWritten(notes, answers: answers), 'RAYOS NUEVOS\nOJO');
+      expect(jobLineNotesWith('Otra cosa', notes: notes, answers: answers),
+          'Tamaño de rueda: 24"\nOtra cosa');
+      expect(jobLineNotesWith(' ', notes: notes, answers: answers),
+          'Tamaño de rueda: 24"');
+      expect(jobLineNotesWith(' ', notes: 'algo'), isNull);
+      expect(jobLineWritten(null, answers: answers), 'RAYOS NUEVOS\nOJO');
+      expect(jobLineWritten(null), '');
     });
 
     test('lo contestado, sin el texto, no se pierde', () {
@@ -180,6 +202,18 @@ void main() {
       expect(job.lines.map((line) => line.id), ['1', '2']);
     });
 
+    test('trae su estado, y lo conserva mientras se le cambian las líneas', () {
+      final job = JobGlance.fromMap({
+        'id': 'j',
+        'job_status': {'id': 's-1', 'name': 'EN CURSO', 'color': '#3B82F6'},
+        'bikes': [bike('uno', 0)],
+        'items': [_item('1')],
+      })!;
+      expect((job.status!.id, job.status!.name), ('s-1', 'EN CURSO'));
+      expect(job.withItems(const []).status, same(job.status));
+      expect(JobGlance.fromMap(const {'id': 'j'})!.status, isNull);
+    });
+
     test('con dos bicis, cada una lo suyo y lo suelto al final', () {
       final job = JobGlance.fromMap({
         'id': 'j',
@@ -223,6 +257,52 @@ void main() {
       expect(job.bikes.single.name, isNull);
       expect(job.bikes.single.request, ['Cotizar una rueda']);
       expect(job.lines, hasLength(1));
+    });
+
+    test('con otras líneas, cada una sigue en su bici', () {
+      List<List<String>> shown(JobGlance job) => [
+            for (final bike in job.bikes)
+              [for (final line in bike.lines) line.id],
+          ];
+      final two = JobGlance.fromMap({
+        'id': 'j',
+        'bikes': [bike('uno', 0), bike('dos', 1)],
+        'items': [_item('a', bike: 'uno'), _item('b')],
+      })!;
+      expect(shown(two), [
+        ['a'],
+        <String>[],
+        ['b'],
+      ]);
+      final moved = [
+        ...two.items.skip(1),
+        two.items.first.copyWith(id: 'nueva', jobBikeId: 'dos'),
+      ];
+      expect(shown(two.withItems(moved)), [
+        <String>[],
+        ['nueva'],
+        ['b'],
+      ]);
+      expect(shown(two.withItems([moved.last])), [
+        <String>[],
+        ['nueva'],
+      ]);
+      for (final bikes in [
+        const <Object?>[],
+        [bike('uno', 0)],
+      ]) {
+        final job = JobGlance.fromMap({
+          'id': 'j',
+          'client_request': 'Frenos',
+          'bikes': bikes,
+          'items': [_item('a')],
+        })!;
+        final now = job.withItems([...job.items, ...moved]);
+        expect(shown(now), [
+          ['a', 'b', 'nueva'],
+        ]);
+        expect(now.bikes.single.request, ['Frenos']);
+      }
     });
 
     test('lo que no trae su llave no rompe la lectura', () {

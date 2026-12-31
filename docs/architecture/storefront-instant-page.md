@@ -208,12 +208,11 @@ que su antigüedad no tiene tope garantizado.
   retira y vuelve el splash.
 - **Portada:** su firma (`seoInstantHomeFreshnessPaths`: tipo, claves, alto,
   puntos y lo que dibuja la primera diapositiva) se compara con el primer
-  bloque de la precarga pública que la página ya pidió
-  (`window.flutter_injected_preloaded_data`, `get_public_store_data` por el
-  worker del borde). Si el carrusel cambió desde el build, se retira
-  (`stale`) y vuelve el splash. Sin precarga (otro dominio, error) no se
-  verifica. Dart y el script normalizan igual; comprobado con la portada real
-  el 2026-09-24.
+  bloque que el script lee de la base (`get_public_store_data`; hasta el
+  2026-12-31, por el caché de Cloudflare que ya no existe). Si el carrusel
+  cambió desde el build, se retira (`stale`) y vuelve el splash. Si la
+  lectura falla no se verifica. Dart y el script normalizan igual; comprobado
+  con la portada real el 2026-09-24.
 - **Lo que no se revalida:** el nombre y la foto de una ficha que sigue
   publicada (la antigüedad del último build, igual que el `<noscript>`), la
   portada de una categoría despublicada o renombrada después del build, y el

@@ -168,11 +168,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: MockClient(
-          (request) async => throw StateError(
-            'replacePageBlocks must not use the WebsiteService edge client.',
-          ),
-        ),
       );
       addTearDown(() {
         service.dispose();
@@ -350,11 +345,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: MockClient(
-          (request) async => throw StateError(
-            'replacePageBlocks must not use the WebsiteService edge client.',
-          ),
-        ),
       );
       addTearDown(() {
         service.dispose();
@@ -443,9 +433,6 @@ void main() {
             profileLookup: (_) async => const [
               {'tenant_id': tenantId, 'role': 'admin', 'permissions': null},
             ],
-          ),
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
           ),
         );
 
@@ -569,8 +556,7 @@ void main() {
     test('a null RPC result is a valid missing page', () async {
       final client = MockClient(
         (request) async => http.Response('null', 200,
-            headers: {'content-type': 'application/json'},
-            request: request),
+            headers: {'content-type': 'application/json'}, request: request),
       );
       final service = serviceWith(client);
       expect(
@@ -660,9 +646,6 @@ void main() {
             ),
           ),
           tenantService: tenant,
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 
     test(
@@ -756,9 +739,6 @@ void main() {
           currentUserId: () => 'editor-user',
           profileLookup: (_) async => const [],
         ),
-        httpClient: MockClient(
-          (request) async => throw StateError('no edge calls'),
-        ),
       );
       addTearDown(service.dispose);
 
@@ -819,9 +799,6 @@ void main() {
           currentUserId: () => 'editor-user',
           profileLookup: (_) async => const [],
         ),
-        httpClient: MockClient(
-          (request) async => throw StateError('no edge calls'),
-        ),
       );
       addTearDown(service.dispose);
 
@@ -881,8 +858,7 @@ void main() {
         'is in flight leaves the local projection and listeners of the new '
         'session untouched (typed superseded outcome)', () async {
       const tenantId = _editorRpcTenantId;
-      Map<String, String> jsonHeaders() =>
-          {'content-type': 'application/json'};
+      Map<String, String> jsonHeaders() => {'content-type': 'application/json'};
       Map<String, dynamic> navRow() => {
             'id': '7e290100-0000-4000-8000-0000000000aa',
             'tenant_id': tenantId,
@@ -960,9 +936,6 @@ void main() {
         tenantService: TenantService.testing(
           currentUserId: () => 'editor-user',
           profileLookup: (_) async => const [],
-        ),
-        httpClient: MockClient(
-          (request) async => throw StateError('no edge calls'),
         ),
       );
       addTearDown(service.dispose);
@@ -1117,9 +1090,6 @@ void main() {
           currentUserId: () => 'editor-user',
           profileLookup: (_) async => const [],
         ),
-        httpClient: MockClient(
-          (request) async => throw StateError('no edge calls'),
-        ),
       );
       addTearDown(service.dispose);
       void guard() {
@@ -1214,9 +1184,6 @@ void main() {
         tenantService: TenantService.testing(
           currentUserId: () => 'editor-user',
           profileLookup: (_) async => const [],
-        ),
-        httpClient: MockClient(
-          (request) async => throw StateError('no edge calls'),
         ),
       );
       addTearDown(service.dispose);
@@ -1329,9 +1296,6 @@ class _SeoGuardProbeService extends WebsiteService {
           tenantService: TenantService.testing(
             currentUserId: () => 'editor-user',
             profileLookup: (_) async => const [],
-          ),
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
           ),
         );
 

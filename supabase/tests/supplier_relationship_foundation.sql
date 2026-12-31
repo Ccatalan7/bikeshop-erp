@@ -1529,7 +1529,7 @@ select throws_ok(
     'a8082100-0200-4000-8000-000000000002',
     null
   )$$,
-  '40001',
+  'PT409',
   'Classification definition changed concurrently',
   'classification definition update requires optimistic concurrency token'
 );
@@ -1865,7 +1865,7 @@ select throws_ok(
     '{"operation_id":"a8082100-0100-4000-8000-000000000003","display_name":"Proveedor Base A"}'::jsonb,
     '[]'::jsonb, '[]'::jsonb, '[]'::jsonb
   )$$,
-  '40001',
+  'PT409',
   'Supplier profile changed concurrently',
   'stale profile update is rejected'
 );
@@ -1978,7 +1978,7 @@ select throws_ok(
     'a8082100-0110-4000-8000-000000000003',
     '{"enabled":false,"discount_parser":"none"}'::jsonb
   )$$,
-  '40001',
+  'PT409',
   'Supplier changed concurrently',
   'stale OCR update cannot overwrite a newer supplier version'
 );
@@ -3155,7 +3155,7 @@ select throws_ok(
     (select updated_at from origin_metadata_snapshot),
     'https://stale-origin.example.test', false
   )$$,
-  '40001',
+  'PT409',
   'Supplier credential changed concurrently',
   'stale origin metadata cannot overwrite a newer credential generation'
 );
@@ -3450,7 +3450,7 @@ select throws_ok(
     null, null, 'Puerto 8443', 'port-user',
     'stale-rotation', false, false
   )$$,
-  '40001',
+  'PT409',
   'Supplier credential changed concurrently',
   'stale credential rotation cannot overwrite a newer secret'
 );
@@ -5128,7 +5128,7 @@ select throws_ok(
     'a8082100-0400-4000-8000-000000000009',
     ((select payload->>'updated_at' from port_credential_rotated))::timestamptz
   )$$,
-  '40001',
+  'PT409',
   'Supplier credential changed concurrently or was deleted',
   'new stale delete cannot act after the credential was removed'
 );
@@ -5448,7 +5448,7 @@ select throws_ok(
     'a8082100-0120-4000-8000-000000000002',
     '{"name":null,"phone":null,"email":null}'::jsonb
   )$$,
-  '40001',
+  'PT409',
   'Supplier changed concurrently',
   'a stale expected updated_at is rejected'
 );

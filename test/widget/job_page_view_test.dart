@@ -1,79 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_glance.dart';
-import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_page_reading.dart';
-import 'package:vinabike_erp/modules/bikeshop/models/job_parts.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/job_page_view.dart';
-import 'package:vinabike_erp/shared/themes/app_theme.dart';
-import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/frame_capture.dart';
+import '../support/job_page_host.dart';
 import '../support/job_page_samples.dart';
 
 void main() {
   setUpAll(prepareFrameCapture);
 
-  JobPageReading read(
-    Map<String, Object?> plan, {
-    Map<String, Object?>? job,
-    Map<String, Object?>? part,
-  }) =>
-      JobPageReading(
-        glance: JobGlance.fromMap(job ?? jobPageRow())!,
-        now: jobPageNow,
-        plan: JobNextPlan.fromMap(plan),
-        parts: part == null ? null : JobParts.fromMap(jobPageParts(part)),
-      );
-
-  /// Lo que se tocó, en orden.
-  final touched = <String>[];
-
-  Future<void> show(
-    WidgetTester tester,
-    JobPageReading reading, {
-    Size size = const Size(384, 832),
-    bool dark = false,
-    double letters = 1,
-    bool busy = false,
-  }) async {
-    touched.clear();
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.resolve(
-        preset: AppearancePresets.all.first,
-        brightness: dark ? Brightness.dark : Brightness.light,
-      ),
-      home: MediaQuery(
-        data:
-            MediaQueryData(size: size, textScaler: TextScaler.linear(letters)),
-        child: Scaffold(
-          body: JobPageView(
-            reading: reading,
-            status: (name: 'En curso', color: const Color(0xFF3B82F6)),
-            photos: const {'bici-1': 4},
-            busy: busy,
-            chat: const SizedBox.square(
-                dimension: 48, child: Icon(Icons.chat_bubble_outline)),
-            history: (_) => const Text('lun 28 · Recibida'),
-            onStatus: (_) => touched.add('estado'),
-            onStep: (option, _) => touched.add(option.step.code),
-            onEdit: () => touched.add('líneas'),
-            onAccepted: (id) => touched.add('aceptó $id'),
-            onCustomer: () => touched.add('cliente'),
-            onInvoice: () => touched.add('factura'),
-            onReview: () => touched.add('diagnóstico'),
-            onBike: (bike) => touched.add('bici ${bike.id}'),
-            onPhotos: (bike) => touched.add('fotos ${bike.id}'),
-            onAccountCode: () => touched.add('qr'),
-          ),
-        ),
-      ),
-    ));
-    await tester.pump();
-  }
+  const read = readJobPage;
+  final page = JobPageHost();
+  final show = page.show;
+  final touched = page.touched;
 
   Finder key(String name) => find.byKey(ValueKey('job-page-$name'));
 
@@ -137,18 +77,22 @@ void main() {
     await tester.tap(key('status'));
     await tester.tap(key('customer'));
     await tester.tap(key('accepted-add'));
-    await tester.tap(key('line-l-rueda'));
-    for (final name in ['add', 'review', 'bike-b-1', 'photos-b-1']) {
+    for (final name in [
+      // Se abre ahí mismo; sin partes que contestar, lleva a la hoja completa.
+      'review-b-1',
+      'review-sheet',
+      'bike-b-1',
+      'photos-b-1',
+    ]) {
       await tester.ensureVisible(key(name));
       await tester.pump();
       await tester.tap(key(name));
+      await tester.pump();
     }
     expect(touched, [
       'estado',
       'cliente',
       'aceptó a-1',
-      'líneas',
-      'líneas',
       'diagnóstico',
       'bici b-1',
       'fotos b-1',
@@ -195,11 +139,42 @@ void main() {
   testWidgets('mientras corre un paso nada se aprieta dos veces',
       (tester) async {
     await show(tester, read(busyJob, part: coming), busy: true);
-    for (final name in ['status', 'step-finish', 'line-l-rueda']) {
+    for (final name in ['status', 'step-finish', 'line-l-rueda', 'add']) {
+      await tester.ensureVisible(key(name));
       await tester.tap(key(name), warnIfMissed: false);
+      await tester.pump();
     }
     expect(touched, isEmpty);
+    expect(find.byType(TextField), findsNothing);
   });
+
+  // El paso que sigue llega después, y corría lo que ya estaba (2026-12-31).
+  for (final size in const [Size(384, 832), Size(1280, 860)]) {
+    testWidgets('lo que llega después no corre nada: ${size.width.round()}',
+        (tester) async {
+      List<Rect> places() => [
+            tester.getRect(key('status')),
+            tester.getRect(find.byIcon(Icons.chat_bubble_outline)),
+            tester.getRect(find.byTooltip('Más opciones')),
+          ];
+      await show(
+        tester,
+        JobPageReading(
+          glance: JobGlance.fromMap(jobPageRow())!,
+          now: jobPageNow,
+          isStepComing: true,
+        ),
+        size: size,
+      );
+      final before = places();
+      expect(key('step-finish'), findsNothing);
+      for (final step in const ['finish', 'start', 'send_quote', 'collect']) {
+        await show(tester, read(jobPagePlan(steps: [step])), size: size);
+        expect(key('step-$step'), findsOneWidget);
+        expect(places(), before, reason: step);
+      }
+    });
+  }
 
   testWidgets('sin plan todavía se ve la bici y lo que lleva', (tester) async {
     await show(
@@ -210,5 +185,8 @@ void main() {
     expect(key('line-l-rueda'), findsOneWidget);
     expect(find.text(r'$51.000'), findsOneWidget);
     expect(find.byKey(const ValueKey('job-page-step-finish')), findsNothing);
+    // Todavía no se sabe si está protegido: se cambia en el formulario.
+    await tester.tap(key('line-l-rueda'));
+    expect(touched, ['formulario']);
   });
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../../../shared/widgets/vb_money_text.dart';
@@ -215,10 +214,7 @@ class _CapCellState extends State<_CapCell> {
                   onChanged: (_) => widget.onChanged(_written),
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.done,
-                  inputFormatters: const [
-                    ClpAmountInputFormatter(),
-                    _WithPeso(),
-                  ],
+                  inputFormatters: const [ClpAmountInputFormatter(sign: true)],
                   textAlign: TextAlign.center,
                   style: style,
                   cursorColor: style.color,
@@ -238,18 +234,5 @@ class _CapCellState extends State<_CapCell> {
         ),
       ),
     );
-  }
-}
-
-class _WithPeso extends TextInputFormatter {
-  const _WithPeso();
-
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    if (newValue.text.isEmpty) return newValue;
-    final text = '\$${newValue.text}';
-    return TextEditingValue(
-        text: text, selection: TextSelection.collapsed(offset: text.length));
   }
 }

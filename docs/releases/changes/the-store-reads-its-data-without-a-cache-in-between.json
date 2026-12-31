@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "the-store-reads-its-data-without-a-cache-in-between",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "84b706fc03c7c53e575089e7156c14fa227f710f9f6b09a20437272d755bf2db"
+    },
+    {
+      "path": "lib/modules/website/services/website_service_support.dart",
+      "sha256": "9581356ad3dae4912ead6ad8c55e91069cda000c86689f43598513409575b708"
+    },
+    {
+      "path": "lib/public_store/widgets/public_store_bootstrap.dart",
+      "sha256": "f2d6927d9fa4e72309a0b4a6931651daa83daf7e5326374c135e4facc853e7a5"
+    },
+    {
+      "path": "lib/shared/utils/web_data_bridge.dart",
+      "sha256": "d79d5270992952d8782bbef45f28746788433de7eb24afcad60356a69588119e"
+    },
+    {
+      "path": "lib/shared/utils/web_data_bridge_stub.dart",
+      "sha256": "b614ff2b70df5c84c9e910334b7d151f76f0917c3a7163a5c9cf46f5e9366eee"
+    },
+    {
+      "path": "lib/shared/utils/web_data_bridge_web.dart",
+      "sha256": "4e09a5d3fe1d28991333bd9a4a1c5a40201139eae3267b82fab30966f1e59b83"
+    },
+    {
+      "path": "scripts/dev/technology_radar_report.mjs",
+      "sha256": "19514d083377a04cd5835e21d3611d650da92524b976b547cc1325913e63a677"
+    },
+    {
+      "path": "scripts/generate_product_seo_snapshots.dart",
+      "sha256": "cd41b95c7f91deaa05d70ad859e78951557d579d3ff39a686d6b2e61b50ee6dc"
+    },
+    {
+      "path": "scripts/storefront_instant_page/instant_page.js",
+      "sha256": "9dee2e87d4182c6f4ddd4bbcbb8cf28fa7b88515d35b258dba95ac889b21bfe4"
+    },
+    {
+      "path": "scripts/sync_seo_index.sh",
+      "sha256": "8701077778adbdf57e411bf0a27bab88e4597c7ece3486cd544823b73ecebe43"
+    },
+    {
+      "path": "web/index.html",
+      "sha256": "2897cf078cf891304e80b6e15fd2a5621caec472b0d5691d8807b8ac494d800a"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import '../../../shared/utils/row_search.dart' show foldSearchText;
 import '../../../shared/utils/shop_time.dart';
 import '../models/bikeshop_models.dart';
 import 'chat_review_service.dart' show chatReviewMoney;
+import 'job_diagnosis_gaps.dart' show JobDiagnosisGapService;
 import 'job_line_approvals.dart' show JobLineApprovalService;
 
 /// Por qué una línea que salió de un trabajo cuenta como pendiente
@@ -127,9 +128,13 @@ class BikePendingGap {
 
   /// Lo que cuesta una, puesta. Nulo si nadie lo sabe todavía.
   double? get price => switch (best) {
-        final best? => best.price + (best.service ? 0 : install),
+        final best? => priceWith(best),
         null => about == null ? null : about! + install,
       };
+
+  /// Lo que costaría una con [option], puesta.
+  double priceWith(JobDiagnosisOption option) =>
+      option.price + (option.service ? 0 : install);
 
   /// El precio trae la instalación del repuesto.
   bool get installed => install > 0 && price != null && best?.service != true;
@@ -452,6 +457,11 @@ class BikePendingWorkService {
 
   /// «Ya no corre». Con [dismissed] en falso, vuelve a estar pendiente.
   Future<void> dismiss(BikePendingWork item, {bool dismissed = true}) async {
+    // Lo que pidió un diagnóstico nunca fue una línea: se descarta en su hoja.
+    if (item.gap != null) {
+      return JobDiagnosisGapService(client: _client)
+          .dismiss(item, dismissed: dismissed);
+    }
     await _supabase.rpc(
       'dismiss_bike_pending_work_v1',
       params: {

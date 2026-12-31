@@ -218,7 +218,7 @@ select throws_ok(
       'ed17e000-0000-4000-8000-000000000041', 'tube', '[]'::jsonb,
       'ed17e000-0000-4000-8000-0000000000b1'
     )$$,
-  '40001',
+  'PT409',
   'La necesidad cambió; vuelve a cargarla antes de guardar.',
   'precisar sobre una fila que ya cambió se rechaza'
 );
@@ -231,7 +231,7 @@ select throws_ok(
       'ed17e000-0000-4000-8000-000000000041', 'tube', '[]'::jsonb,
       'ed17e000-0000-4000-8000-0000000000b2'
     )$$,
-  '40001',
+  'PT409',
   'La ficha cambió; vuelve a abrirla antes de guardar.',
   'precisar sobre una ficha que alguien reemplazó se rechaza'
 );
@@ -337,7 +337,7 @@ select throws_ok(
       'ed17e000-0000-4000-8000-000000000041', 'tire', '[]'::jsonb,
       'ed17e000-0000-4000-8000-0000000000c2'
     )$$,
-  '40001',
+  'PT409',
   'La ficha técnica de esa categoría cambió; vuelve a abrirla antes de guardar.',
   'una familia distinta a la del registro se rechaza en vez de persistirse'
 );

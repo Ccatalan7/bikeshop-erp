@@ -22,7 +22,6 @@ void main() {
         currentUserId: () => null,
         profileLookup: (_) async => const [],
       ),
-      httpClient: MockClient((_) async => http.Response('{}', 200)),
     );
   });
 

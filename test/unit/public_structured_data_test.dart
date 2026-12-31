@@ -563,5 +563,13 @@ void main() {
       expect(missing.length, lessThanOrEqualTo((lines.length * 0.15).ceil()),
           reason: 'líneas fuera de la plantilla: $missing');
     }
+    // Lo mismo con los íconos y lo que la hace app en un teléfono: agregados
+    // sólo en web/index.html, correr el guion los borraba del ERP web.
+    Iterable<String> tags(String html) => RegExp(
+          '<(?:link rel="(?:icon|apple-touch-icon)"'
+          '|meta name="(?:apple-)?mobile-web-app-capable")[^>]*>',
+        ).allMatches(html).map((match) => match[0]!);
+    expect(tags(index), hasLength(greaterThan(5)));
+    expect(tags(template), tags(index));
   });
 }

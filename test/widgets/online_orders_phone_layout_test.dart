@@ -525,7 +525,7 @@ void main() {
     final service = _OrdersFake(
         [_transferOrder().copyWith(status: 'shipped', paymentStatus: 'paid')])
       ..refuses = const PostgrestException(
-          code: '40001',
+          code: 'PT409',
           hint: 'order_changed',
           message: 'El pedido WEB-26-00033 cambió mientras lo mirabas.');
     await openTransfer(tester, service);

@@ -37,6 +37,13 @@ String errorSentence(Object? error,
   return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
 }
 
+/// Whether a refusal means that somebody changed the same thing first. The
+/// base says it with `PT409` since 2026-12-31. It used to say it with `40001`,
+/// which PostgREST takes for a stumble and repeats without limit, so the app
+/// got a timeout instead of the answer.
+bool changedMeanwhile(String? code) =>
+    const {'PT409', '40001'}.contains(code?.toUpperCase());
+
 const _busy = 'la base está ocupada; hay que reintentar';
 const _moved = 'cambió en otro equipo; hay que recargar';
 const _noPermission = 'esta cuenta no tiene permiso';
@@ -80,7 +87,7 @@ String _database(String message, String code) =>
     _readable(message) ??
     switch (code) {
       '40P01' || '55P03' || '57014' || '53300' || '53400' => _busy,
-      '40001' => _moved,
+      '40001' || 'PT409' => _moved,
       '42501' => _noPermission,
       '23505' => 'ya hay uno igual',
       '23503' => 'otro registro lo está usando',

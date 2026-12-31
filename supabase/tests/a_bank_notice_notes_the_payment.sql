@@ -338,7 +338,7 @@ update public.mechanic_job_items set unit_price = 6000 where id = pg_temp.k(301)
 set local session_replication_role = origin;
 select pg_temp.aviso('e6', 'NORA PRUEBA DIAZ');
 select pg_temp.corre();
-select is(pg_temp.quedo('e6') || ' · ' || pg_temp.saldo(300), 'waiting refused 40001 · draft 20000 0 20000', 'si el trabajo cambió y su borrador no, el comando lo niega y el aviso espera');
+select is(pg_temp.quedo('e6') || ' · ' || pg_temp.saldo(300), 'waiting refused PT409 · draft 20000 0 20000', 'si el trabajo cambió y su borrador no, el comando lo niega y el aviso espera');
 rollback to savepoint encendido;
 set local session_replication_role = replica;
 update public.mechanic_jobs set discount_amount = 2000 where id = pg_temp.k(100);

@@ -498,7 +498,7 @@ select throws_ok(
       )
     )
   ),
-  '40001',
+  'PT409',
   'bank_reconciliation_revision_conflict',
   'a new apply operation cannot use a stale import revision'
 );

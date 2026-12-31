@@ -4864,7 +4864,7 @@ String _profileOwnedServerFingerprint(SupplierProfile profile) {
 }
 
 bool _isOptimisticConflict(Object error) =>
-    error is PostgrestException && error.code == '40001';
+    error is PostgrestException && changedMeanwhile(error.code);
 
 bool _isTransientSupplierWriteContention(Object error) =>
     error is PostgrestException &&

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'chat_review_service.dart' show chatReviewMoney;
+import '../../../shared/utils/error_words.dart';
 
 /// Cómo está una línea frente a la aprobación vigente (B3.1 del plan del
 /// ciclo del trabajo, `mechanic_job_line_approvals_v1`, 20261207130000).
@@ -210,14 +211,15 @@ class JobLineApprovalService {
 
   /// La línea sale del trabajo y queda como recomendada. [seenVersion] es el
   /// `updated_at` con que el formulario la cargó: si otra persona la cambió,
-  /// no se toca. La misma [operationKey] no la saca dos veces.
-  Future<void> decline({
+  /// no se toca. La misma [operationKey] no la saca dos veces. Devuelve con qué
+  /// se repone ([restore]).
+  Future<String?> decline({
     required String itemId,
     required String operationKey,
     String? seenVersion,
     String? note,
   }) async {
-    await _supabase.rpc(
+    final result = await _supabase.rpc(
       'decline_mechanic_job_line_v1',
       params: {
         'p_item_id': itemId,
@@ -226,6 +228,7 @@ class JobLineApprovalService {
         'p_operation_key': operationKey,
       },
     );
+    return result is Map ? result['declined_id']?.toString() : null;
   }
 
   /// La línea vuelve al trabajo con su mismo id.
@@ -248,7 +251,7 @@ class JobLineApprovalService {
       if (error.code == '42501') {
         return 'Tu cuenta no puede cambiar las líneas de este trabajo.';
       }
-      if (error.code == '40001') {
+      if (changedMeanwhile(error.code)) {
         return 'Otra persona cambió esta línea. Recarga el trabajo.';
       }
       final message = error.message.trim();

@@ -222,7 +222,7 @@ select pg_temp.compra('g');
 select is(pg_temp.paga('g', 'ERROR-1'), 'pagado', 'uno pagado');
 create temp table pagado as select pg_temp.va('g') as va, pg_temp.libros() as libros;
 savepoint con_pago;
-select matches(pg_temp.no_llego('g', 'prueba-1', 1), '^40001 order_changed El pedido WEB-.* cambió mientras lo mirabas', 'si cambió, se mira de nuevo');
+select matches(pg_temp.no_llego('g', 'prueba-1', 1), '^PT409 order_changed El pedido WEB-.* cambió mientras lo mirabas', 'si cambió, se mira de nuevo');
 select pg_temp.soy(8);
 select matches(pg_temp.no_llego('g', 'prueba-1', 1), '^42501 ', 'otro taller no lo toca');
 select pg_temp.soy(7);

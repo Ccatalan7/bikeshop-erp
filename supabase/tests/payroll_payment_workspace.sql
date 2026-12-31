@@ -965,7 +965,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_workspace_version_conflict',
   'new workspaces require the zero CAS version'
 );

@@ -328,7 +328,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'Expense was modified after this form was loaded',
   'stale form version is rejected without overwriting newer data'
 );

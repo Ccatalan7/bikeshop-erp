@@ -20,6 +20,7 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Otra tarea activa ya cubre alguno de los servicios pedidos: la UI ofrece
 /// colaborar o traspasar, nunca decide sola.
@@ -1432,7 +1433,7 @@ class TaskService extends ChangeNotifier {
 
   Never _rethrowCommandError(Object error) {
     if (error is PostgrestException) {
-      if (error.code == '40001') {
+      if (changedMeanwhile(error.code)) {
         throw TaskVersionConflictException(error.message);
       }
       if (error.hint == 'job_items_overlap' && error.details != null) {

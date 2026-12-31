@@ -19,6 +19,7 @@ import '../widgets/bike_portrait.dart';
 import '../widgets/quick_review_bike.dart';
 import '../widgets/quick_review_parts.dart';
 import '../widgets/quick_review_proposal.dart';
+import '../widgets/quick_review_retry.dart';
 
 Future<void> openQuickReview(BuildContext context, String jobBikeId,
     {bool fromIntake = false}) async {
@@ -78,28 +79,8 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
     if (_leaving || await review.canLeave()) return true;
     if (!mounted || review.quoting) return false;
     // Dos salidas a la vez (la flecha y la barra) son la misma pregunta.
-    return _asking ??= _ask().whenComplete(() => _asking = null);
-  }
-
-  Future<bool> _ask() async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hay marcas sin guardar'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Seguir revisando')),
-          TextButton(
-              key: const ValueKey('quick-leave'),
-              onPressed: () => Navigator.of(context).pop(true),
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error),
-              child: const Text('Salir sin guardar')),
-        ],
-      ),
-    );
-    return leave == true;
+    return _asking ??=
+        askToLeaveQuickReview(context).whenComplete(() => _asking = null);
   }
 
   Future<void> _close() async {
@@ -195,7 +176,8 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _PhoneHeader(review: review),
-                        if (review.error != null) _Retry(review: review),
+                        if (review.error != null)
+                          QuickReviewRetry(review: review),
                         _Progress(review: review, desktop: false),
                         if (first) result,
                         parts,
@@ -224,7 +206,7 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
                           padding: const EdgeInsets.only(top: 12),
                           child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: _Retry(review: review))),
+                              child: QuickReviewRetry(review: review))),
                     const SizedBox(height: 16),
                     if (sideBySide)
                       Row(
@@ -252,45 +234,6 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
       compactHeader: const MainLayoutCompactHeader(title: ''),
       body: body,
     );
-  }
-}
-
-class _Retry extends StatelessWidget {
-  const _Retry({required this.review});
-  final QuickReviewController review;
-  @override
-  Widget build(BuildContext context) {
-    final warning = VinabikeThemeRoles.of(context).warning;
-    return Material(
-        color: warning.container,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Wrap(
-              spacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(review.error!,
-                    style: TextStyle(
-                        color: warning.onContainer,
-                        fontWeight: FontWeight.w700)),
-                if (review.conflict)
-                  VbButton(
-                      label: 'Conservar mis marcas',
-                      onPressed: review.keepLocalAnswers,
-                      density: VbDensity.touch)
-                else
-                  VbButton(
-                      label: 'Reintentar',
-                      onPressed: review.flush,
-                      density: VbDensity.touch),
-                if (review.unconfirmed)
-                  VbButton(
-                      label: 'Usar hoja del taller',
-                      onPressed: review.load,
-                      density: VbDensity.touch,
-                      variant: VbButtonVariant.secondary),
-              ]),
-        ));
   }
 }
 

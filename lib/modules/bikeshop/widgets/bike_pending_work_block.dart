@@ -8,6 +8,7 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/bike_pending_work.dart';
 import '../services/chat_review_service.dart' show chatReviewMoney;
 import '../services/job_diagnosis_gaps.dart';
+import 'job_gap_options.dart';
 import 'job_line_row.dart';
 
 /// «Ya no corre»: deja de estar pendiente en la bici, con su «Deshacer».
@@ -586,7 +587,7 @@ class _Row extends StatelessWidget {
 
 /// Lo que hay para resolver lo que pide el diagnóstico, en las mismas
 /// columnas: «Agregar» y el monto por las piezas que faltan.
-class _Options extends StatefulWidget {
+class _Options extends StatelessWidget {
   const _Options({
     super.key,
     required this.item,
@@ -605,45 +606,14 @@ class _Options extends StatefulWidget {
   final VoidCallback? onSearch;
 
   @override
-  State<_Options> createState() => _OptionsState();
-}
+  Widget build(BuildContext context) =>
+      JobGapOptions(load: load, builder: _list);
 
-class _OptionsState extends State<_Options> {
-  List<JobDiagnosisOption>? _options;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    List<JobDiagnosisOption>? options;
-    try {
-      options = await widget.load();
-    } catch (error) {
-      debugPrint('Could not read the options of a diagnosis gap: $error');
-    }
-    if (!mounted) return;
-    setState(() {
-      _options = options;
-      _failed = options == null;
-    });
-  }
-
-  void _retry() {
-    setState(() => _failed = false);
-    unawaited(_load());
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _list(BuildContext context, List<JobDiagnosisOption>? options,
+      VoidCallback? retry) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final compact = widget.compact;
-    final quantity = widget.item.quantity;
-    final options = _options;
+    final quantity = item.quantity;
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -651,14 +621,13 @@ class _OptionsState extends State<_Options> {
     final left = compact ? 14.0 : 16 + JobLineRow.thumbSize + 14;
 
     Widget option(JobDiagnosisOption option) {
-      final install = option.service ? 0.0 : widget.item.gap?.install ?? 0;
-      final price = option.price + install;
+      final price = item.gap?.priceWith(option) ?? option.price;
       final total = chatReviewMoney(price * quantity);
       final facts = [
         if (quantity != 1)
           '${bikePendingQuantity(quantity)} × ${chatReviewMoney(price)}',
         if (compact) total,
-        if (install > 0) 'con instalación',
+        if (price > option.price) 'con instalación',
         if (option.stock case final stock?) bikePendingStock(stock),
       ].join(' · ');
       return Semantics(
@@ -699,7 +668,7 @@ class _OptionsState extends State<_Options> {
                   density: compact ? VbDensity.touch : VbDensity.compact,
                   expand: true,
                   semanticLabel: 'Agregar: ${option.name}',
-                  onPressed: widget.busy ? null : () => widget.onPick(option),
+                  onPressed: busy ? null : () => onPick(option),
                 ),
               ),
               if (!compact)
@@ -751,23 +720,23 @@ class _OptionsState extends State<_Options> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (options == null && !_failed)
+          if (options == null && retry == null)
             const LinearProgressIndicator(minHeight: 2),
-          for (final item in options ?? const <JobDiagnosisOption>[])
-            option(item),
-          if (_failed || (options?.isEmpty ?? false))
+          for (final one in options ?? const <JobDiagnosisOption>[])
+            option(one),
+          if (retry != null || (options?.isEmpty ?? false))
             Padding(
               padding: EdgeInsets.fromLTRB(left, 10, 14, 4),
               child: Text(
-                _failed
+                retry != null
                     ? 'No se pudo leer el catálogo'
                     : 'Sin opciones en el catálogo',
                 style: muted,
               ),
             ),
-          if (_failed) link('bike-pending-retry', 'Reintentar', _retry),
-          if ((_failed || options != null) && widget.onSearch != null)
-            link('bike-pending-search', 'Buscar otro', widget.onSearch!),
+          if (retry != null) link('bike-pending-retry', 'Reintentar', retry),
+          if ((retry != null || options != null) && onSearch != null)
+            link('bike-pending-search', 'Buscar otro', onSearch!),
         ],
       ),
     );

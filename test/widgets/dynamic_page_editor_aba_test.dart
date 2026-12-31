@@ -74,9 +74,6 @@ class _AbaWebsiteService extends WebsiteService {
             currentUserId: () => 'user-a',
             profileLookup: (_) async => const [],
           ),
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 
   final List<Completer<CachedPageSnapshot?>> editorLoads = [];

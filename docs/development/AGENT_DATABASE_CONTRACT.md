@@ -2680,22 +2680,15 @@ la corrección del diagnóstico del 15-09 están en
   `pg_terminate_backend(pid)` de esas conexiones, con
   `VINABIKE_DB_WRITE_CONFIRM=production` y el `pid` y la sentencia en el
   mismo `where`. `pg_cancel_backend` no basta: PostgREST empieza otra vuelta.
-- **Cuáles quedan:**
-
-  ```sql
-  select n.nspname || '.' || p.proname
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname in ('public', 'private') and p.prokind = 'f'
-     and (pg_get_functiondef(p.oid) ilike '%serialization_failure%'
-          or pg_get_functiondef(p.oid) ilike '%''40001''%');
-  ```
-
-  79 el 2026-09-28, antes de `20260928052000` (que saca las dos de la ficha
-  de la bici). 84 el 2026-12-15, ya sin las de la ficha de producto, sus
-  componentes y el modelo con tallas (`20261215214128`, `20261215201743`). De
-  las que quedan en productos y compras, la app llama tres:
-  `save_product_set_aggregate`, la conversión a juego y
-  `prepare_purchase_plan_product_v1`.
+- **Cuáles quedan: cuatro, a propósito** (`20261231760000`, 2026-12-31, que
+  cambió las otras 77). En `sync_job_to_invoice`,
+  `create_billable_invoice_from_mechanic_job`, `classify_mechanic_job_as_sale`
+  y `decide_mechanic_job_warranty_claim` la factura del trabajo cambió entre
+  leerla y tomarla: repetida, la transacción lee la de ahora y pasa. Una nueva
+  la frenan `supabase/tests/a_conflict_answers_at_once.sql` y
+  `test/unit/a_conflict_answers_at_once_test.dart`. En la app, un choque se
+  reconoce con `changedMeanwhile(code)` (`error_words.dart`), no comparando el
+  código a mano: la nómina lo compara en minúsculas.
 - **Costo:** una prueba del ítem 3 con la bici fixture abrió tres bucles en
   producción durante ~20 minutos hasta que se terminaron a mano; ninguno
   escribió (el conflicto aborta cada vuelta).

@@ -303,8 +303,6 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="preconnect" href="https://vinabike-edge-cache.vinabike.workers.dev" crossorigin>
-  <link rel="dns-prefetch" href="//vinabike-edge-cache.vinabike.workers.dev">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="//www.gstatic.com">
   <link rel="preconnect" href="https://xzdvtzdqjeyqxnkqprtf.supabase.co" crossorigin>
@@ -373,58 +371,6 @@
   {"@context":"https://schema.org","@type":"BikeStore","@id":"https://vinabike.cl/#negocio","name":"Viñabike","legalName":"NEWEN SpA","taxID":"77.541.999-7","telephone":"+56 9 9835 7797","email":"contacto@vinabike.cl","url":"https://vinabike.cl","address":{"@type":"PostalAddress","streetAddress":"Alvarez 32, Local 17","addressLocality":"Viña del Mar","addressRegion":"Valparaíso","postalCode":"2520000","addressCountry":"Chile"},"areaServed":{"@type":"Country","name":"Chile"},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","telephone":"+56 9 9835 7797","email":"contacto@vinabike.cl","availableLanguage":["es"]},"sameAs":["https://www.instagram.com/vina.bike"]}
   </script>
 
-  <!-- Pre-fetch public store data ASAP (overlaps Flutter engine startup) -->
-  <script>
-    (function () {
-      try {
-        // Prefetch only for the canonical configured host.
-        var host = (window.location.host || '').toLowerCase();
-        if (host.startsWith('www.')) host = host.substring(4);
-
-        var canonicalHost = "vinabike.cl";
-        if (host !== canonicalHost) return;
-
-        var tenantId = '5443b130-cc28-45af-a420-cd500b288890';
-        var edgeUrl = 'https://vinabike-edge-cache.vinabike.workers.dev/cache/public-store-data';
-
-        // Exposed as a Promise so Flutter can await it via WebDataBridge
-        window.flutter_injected_preloaded_data = (async function () {
-          var controller = new AbortController();
-          var timeout = setTimeout(function () { controller.abort(); }, 4500);
-          try {
-            var res = await fetch(edgeUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ p_tenant_id: tenantId }),
-              signal: controller.signal,
-              credentials: 'omit',
-            });
-
-            if (!res.ok) return null;
-            var responseData = await res.json();
-            if (
-              !responseData ||
-              typeof responseData !== 'object' ||
-              Array.isArray(responseData) ||
-              responseData.tenant_id !== tenantId
-            ) {
-              return null;
-            }
-            return {
-              tenant_id: responseData.tenant_id,
-              payload: responseData,
-            };
-          } catch (e) {
-            return null;
-          } finally {
-            clearTimeout(timeout);
-          }
-        })();
-      } catch (e) {
-        // Ignore prefetch failures
-      }
-    })();
-  </script>
 </head>
 
 <body>

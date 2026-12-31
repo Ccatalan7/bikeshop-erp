@@ -96,9 +96,6 @@ class _NavWebsiteService extends WebsiteService {
       : super(
           supabase: _offlineClient(),
           tenantService: tenantService,
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 
   final created = <WebsiteNavigation>[];

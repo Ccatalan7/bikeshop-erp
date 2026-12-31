@@ -124,13 +124,18 @@
     setTimeout(function () { api.release('timeout'); }, 8000);
   };
 
-  // Portada: su primer bloque se compara con la precarga pública que la
-  // página ya pidió (get_public_store_data, la misma que usa la tienda). Si
-  // el carrusel cambió desde el build, se retira en vez de mostrarlo viejo.
-  // Mismos caminos que seoInstantHomeFreshnessPaths en el generador.
+  var base = template.getAttribute('data-ip-api');
+  var key = template.getAttribute('data-ip-key');
+  var tenant = template.getAttribute('data-ip-tenant');
+  var reads = !!(base && key && tenant && window.fetch);
+  var readHeaders = { apikey: key, Authorization: 'Bearer ' + key };
+
+  // Portada: su primer bloque se compara con la lectura pública de la tienda
+  // (get_public_store_data). Si el carrusel cambió desde el build, se retira
+  // en vez de mostrarlo viejo. Mismos caminos que
+  // seoInstantHomeFreshnessPaths en el generador.
   var front = page.querySelector('[data-ip-home-sig]');
-  var preloaded = window.flutter_injected_preloaded_data;
-  if (front && preloaded && typeof preloaded.then === 'function') {
+  if (front && reads) {
     var homePaths = [
       'block_type',
       'block_data.#keys',
@@ -160,8 +165,15 @@
       'block_data.slides.0.subtitleFormatting.fontSize',
       'block_data.slides.0.subtitleFormatting.textAlign'
     ];
-    preloaded.then(function (result) {
-      var blocks = result && result.payload && result.payload.blocks;
+    fetch(base + '/rest/v1/rpc/get_public_store_data', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, readHeaders),
+      body: JSON.stringify({ p_tenant_id: tenant }),
+      credentials: 'omit'
+    }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).then(function (data) {
+      var blocks = data && data.tenant_id === tenant && data.blocks;
       if (!Array.isArray(blocks)) return;
       var signature = homePaths.map(function (path) {
         return norm(pathValue(blocks[0], path));
@@ -181,10 +193,7 @@
   // lo descuentan reservas que la fila no refleja.
   var product = page.querySelector('[data-ip-sku][data-ip-sig]');
   var sku = product && product.getAttribute('data-ip-sku');
-  var base = template.getAttribute('data-ip-api');
-  var key = template.getAttribute('data-ip-key');
-  var tenant = template.getAttribute('data-ip-tenant');
-  if (!sku || !base || !key || !tenant || !window.fetch) return;
+  if (!sku || !reads) return;
   var fields = ['website_price', 'price'];
   function pathValue(root, path) {
     var value = root;
@@ -218,7 +227,7 @@
   fetch(base + '/rest/v1/products?select=' + fields.join(',') +
       '&tenant_id=eq.' + encodeURIComponent(tenant) +
       '&sku=eq.' + encodeURIComponent(sku) + '&limit=1', {
-    headers: { apikey: key, Authorization: 'Bearer ' + key },
+    headers: readHeaders,
     credentials: 'omit'
   }).then(function (response) {
     return response.ok ? response.json() : null;

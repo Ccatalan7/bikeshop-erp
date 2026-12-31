@@ -560,7 +560,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
     JobPartsService.shared
       ..addListener(_onNextStepsChanged)
-      ..moved.addListener(_onJobsMovedByParts);
+      ..moved.addListener(_onJobsMovedByParts)
+      ..watch();
     // «Recibir» (flujo del trabajo, bloque 3): con el interruptor prendido,
     // «Nuevo trabajo» no pregunta el tipo; lo dice «Deja» en el alta.
     JobIntakeService.shared.addListener(_onNextStepsChanged);
@@ -966,7 +967,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
     JobPartsService.shared
       ..removeListener(_onNextStepsChanged)
-      ..moved.removeListener(_onJobsMovedByParts);
+      ..moved.removeListener(_onJobsMovedByParts)
+      ..unwatch();
     JobIntakeService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
     _stepPressGuard.dispose();

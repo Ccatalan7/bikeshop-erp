@@ -452,7 +452,7 @@ select throws_ok(
       '99a70000-0000-4000-8000-000000000041', 99, 5,
       jsonb_build_object('gama', 'alta'), 'ct-stale-version'
     )$$,
-  '40001',
+  'PT409',
   'La necesidad cambió; vuelve a cargarla antes de fijar el objetivo.',
   'a stale need version is refused'
 );
@@ -461,7 +461,7 @@ select throws_ok(
       '99a70000-0000-4000-8000-000000000041', 6, 99,
       jsonb_build_object('gama', 'alta'), 'ct-stale-target'
     )$$,
-  '40001',
+  'PT409',
   'El objetivo comercial cambió; vuelve a cargarlo.',
   'and so is a stale commercial revision, even with the right need version'
 );

@@ -490,7 +490,7 @@ class _ShipmentReceiptDialogState extends State<ShipmentReceiptDialog> {
     if (error is ShipmentReceiptException) return error.message;
     if (error is GeminiProxyException) return error.userMessage;
     if (error is PostgrestException) {
-      if (error.code == '40001') {
+      if (changedMeanwhile(error.code)) {
         return 'El pedido cambió mientras lo registrabas. Ciérralo y vuelve a abrirlo.';
       }
     }

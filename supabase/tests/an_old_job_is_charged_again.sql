@@ -97,7 +97,7 @@ select isnt(public.workshop_job_commercial_snapshot(pg_temp.k(100)), public.work
 create temp table antes as select pg_temp.lineas(100) as lineas, pg_temp.asiento_id(100) as asiento, pg_temp.bodega() as bodega;
 savepoint antiguo;
 insert into public.company_settings (tenant_id, key, value) values (pg_temp.k(1), 'job_charge_exact', 'on');
-select is(pg_temp.cobra(100, 'exacto', 20000), '40001 El trabajo cambió mientras se preparaba el pago. Guarda o recarga el trabajo y vuelve a cobrar; no se registró ningún pago.', 'con el ajuste, como antes: no se cobra');
+select is(pg_temp.cobra(100, 'exacto', 20000), 'PT409 El trabajo cambió mientras se preparaba el pago. Guarda o recarga el trabajo y vuelve a cobrar; no se registró ningún pago.', 'con el ajuste, como antes: no se cobra');
 rollback to savepoint antiguo;
 select is(pg_temp.cobra(100, 'primero', 20000), 'bien', 'se cobra');
 select is(pg_temp.saldo(100), 'paid 20000 20000 0', 'y queda pagada');
@@ -183,7 +183,7 @@ rollback to savepoint limpio;
 -- 5. Abierta, la factura sigue teniendo que decir lo mismo que el trabajo --------------------------------------------------------------
 update public.sales_invoices set status = 'draft' where id = pg_temp.venta(100);
 select pg_temp.envejece(100);
-select alike(pg_temp.cobra(100, 'abierta', 20000), '40001 El trabajo cambió mientras se preparaba el pago.%', 'guardar el trabajo la pone al día, y eso se pide');
+select alike(pg_temp.cobra(100, 'abierta', 20000), 'PT409 El trabajo cambió mientras se preparaba el pago.%', 'guardar el trabajo la pone al día, y eso se pide');
 rollback to savepoint limpio;
 
 -- 6. Una de hoy: cambiar una línea en la factura sigue llegando al trabajo ---------------------------------------------------------------

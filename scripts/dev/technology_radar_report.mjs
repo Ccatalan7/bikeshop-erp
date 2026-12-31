@@ -21,7 +21,6 @@ const checks = [
   ['Supabase CLI', toolchain.supabaseCli, () => npmLatest('supabase')],
   ['Firebase CLI', toolchain.firebaseCli, () => npmLatest('firebase-tools')],
   ['Playwright', toolchain.playwright, () => npmLatest('@playwright/test')],
-  ['Wrangler', toolchain.wrangler, () => npmLatest('wrangler')],
 ];
 
 const rows = [];

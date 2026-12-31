@@ -13,6 +13,7 @@ class PaymentMethodService extends ChangeNotifier {
   List<PaymentMethod> _inactiveMethods = [];
   final Map<String, PaymentMethod> _historicalMethods = {};
   bool _isLoading = false;
+  Future<void>? _reading;
   String? _error;
 
   List<PaymentMethod> get paymentMethods => _paymentMethods;
@@ -31,18 +32,32 @@ class PaymentMethodService extends ChangeNotifier {
 
   /// Load the payment methods from database, sorted by sort_order. Only the
   /// active ones are offered.
+  ///
+  /// Whoever asks while a read is on its way waits for that same one. It used
+  /// to come back at once with an empty list, as if the shop had no way of
+  /// being paid. [forceRefresh] reads again after it: what it brings may be
+  /// from before the change that asked for the refresh.
   Future<void> loadPaymentMethods({bool forceRefresh = false}) async {
-    if (_isLoading) return;
+    final reading = _reading;
+    if (reading != null) {
+      await reading;
+      if (!forceRefresh) return;
+    }
     if (!forceRefresh && _paymentMethods.isNotEmpty) return;
+    await (_reading ??= _read().whenComplete(() => _reading = null));
+  }
 
+  Future<void> _read() async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
+      final tenantId = await _requireTenantId();
       final response = await _supabase
           .from('payment_methods')
           .select()
+          .eq('tenant_id', tenantId)
           .order('sort_order', ascending: true);
       final methods = [
         for (final row in response as List)

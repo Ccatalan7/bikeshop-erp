@@ -1215,7 +1215,7 @@ void main() {
           name: 'voucher version conflict',
           failure: PostgrestException(
             message: 'payroll_statement_voucher_version_conflict',
-            code: '40001',
+            code: 'PT409',
             details: 'reload payroll liabilities before applying',
           ),
           recoveryAction: 'reload',

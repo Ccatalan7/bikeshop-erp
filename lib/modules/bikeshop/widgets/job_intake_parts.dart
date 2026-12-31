@@ -160,8 +160,11 @@ class JobIntakeChip extends StatelessWidget {
 }
 
 /// Las pestañas de «Deja»: Bicicleta, Componente, Sólo cotiza, Garantía. La
-/// elegida va con el texto lleno y una raya abajo. Si no caben, se corren de
-/// lado.
+/// elegida va con el texto lleno y una raya abajo.
+///
+/// Se ven todas siempre: si no caben se junta el espacio entre ellas y, con la
+/// letra grande, también se achica la letra. Antes se corrían de lado, y en un
+/// celular de 384 «Garantía» quedaba cortada (2026-12-31).
 class JobIntakeTabs<T> extends StatelessWidget {
   const JobIntakeTabs({
     super.key,
@@ -180,39 +183,69 @@ class JobIntakeTabs<T> extends StatelessWidget {
   final bool touch;
   final Key Function(T value)? keyOf;
 
+  static const _gap = 22.0;
+  static const _leastGap = 10.0;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
+    final style = Theme.of(context)
+        .textTheme
+        .titleSmall
+        ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700);
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: roles.hairline)),
+        border: Border(
+            bottom: BorderSide(color: VinabikeThemeRoles.of(context).hairline)),
       ),
       child: SizedBox(
         height: touch ? 48 : 44,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, value) in values.indexed) ...[
-                if (index > 0) const SizedBox(width: 22),
-                _tab(context, theme, scheme, value),
+        child: LayoutBuilder(builder: (context, box) {
+          final words = _wordsWidth(context, style);
+          final gaps = values.length - 1;
+          final room = box.maxWidth - _leastGap * gaps;
+          // Una letra achicada no mide justo la proporción.
+          final fit = words <= room ? 1.0 : .98 * room / words;
+          final gap = gaps == 0
+              ? 0.0
+              : ((box.maxWidth - words * fit) / gaps).clamp(_leastGap, _gap);
+          final fitted = style?.copyWith(
+            fontSize: 15 * fit,
+            letterSpacing: (style.letterSpacing ?? 0) * fit,
+          );
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, value) in values.indexed) ...[
+                  if (index > 0) SizedBox(width: gap),
+                  _tab(context, fitted, value),
+                ],
               ],
-            ],
-          ),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }
 
-  Widget _tab(
-    BuildContext context,
-    ThemeData theme,
-    ColorScheme scheme,
-    T value,
-  ) {
+  double _wordsWidth(BuildContext context, TextStyle? style) {
+    var width = 0.0;
+    for (final value in values) {
+      final painter = TextPainter(
+        text: TextSpan(text: labelOf(value), style: style),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      width += painter.width.ceilToDouble();
+      painter.dispose();
+    }
+    return width;
+  }
+
+  Widget _tab(BuildContext context, TextStyle? style, T value) {
+    final scheme = Theme.of(context).colorScheme;
     final isSelected = value == selected;
     final label = labelOf(value);
     final onTap = onSelected == null ? null : () => onSelected!(value);
@@ -226,7 +259,6 @@ class JobIntakeTabs<T> extends StatelessWidget {
         key: keyOf?.call(value),
         onTap: onTap,
         child: Container(
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
@@ -235,12 +267,15 @@ class JobIntakeTabs<T> extends StatelessWidget {
               ),
             ),
           ),
-          child: Text(
-            label,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: isSelected ? scheme.onSurface : scheme.onSurfaceVariant,
+          // Mide lo que su palabra, sin repartirse el ancho que sobra.
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: style?.copyWith(
+                color: isSelected ? scheme.onSurface : scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),

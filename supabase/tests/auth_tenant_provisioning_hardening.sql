@@ -989,6 +989,9 @@ select ok(
         'public.get_public_online_shipping_tiers(uuid)'::regprocedure,
         'public.get_public_product_facets_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,boolean,boolean)'::regprocedure,
         'public.get_public_product_fits_v1(uuid,uuid,integer)'::regprocedure,
+        -- La guía de medidas (20261231640000), revisada el 2026-12-31: qué
+        -- medidas calza una cámara o un neumático publicado, y nada más.
+        'public.get_public_product_size_fits_v1(uuid,uuid[])'::regprocedure,
         'public.get_public_product_model_v1(uuid,uuid)'::regprocedure,
         'public.get_public_product_models_v1(uuid,uuid[])'::regprocedure,
         'public.get_public_products_faceted_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,text,integer,integer,boolean,boolean)'::regprocedure,
@@ -2208,7 +2211,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'Worker credential issuance state changed',
   'stale issuance completion cannot mark a newer reset attempt'
 );

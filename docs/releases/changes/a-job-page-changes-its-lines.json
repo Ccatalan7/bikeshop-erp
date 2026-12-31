@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "a-job-page-changes-its-lines",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_glance.dart",
+      "sha256": "720299a332a808e5aa5bf7c1f73fc622db45cf25a918d172e54358c2efca8ca8"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_page_reading.dart",
+      "sha256": "fa585a8fd197fe37b6dd8d2d74389dd4930bb1074e79149409c3007e7e960c84"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/job_page.dart",
+      "sha256": "ad226461681dcc004075314328ad8d0219b2268dc4bd53fdaf533d3208a24a13"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_product_compatibility_service.dart",
+      "sha256": "ec9548d5743fc1ef37fa60b9aebd8ffc982171ff9c687f622f7fb574ff32805d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_glance_service.dart",
+      "sha256": "9a5568c327cd50bed3a9903b5f0e5324f5e3a536aef8c54acae4d1d26bf390d1"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_line_approvals.dart",
+      "sha256": "92bfe48466fdd21bde31349c2a8de73e4e169ac42c64ec11bf39afd6754e6807"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_line_edits.dart",
+      "sha256": "37a602c6ee3eb67b043f382b6c5519fb667d1387c691b687109717742d637f89"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_lines_editor.dart",
+      "sha256": "ae8505ef090e988a6ac91dfc79827eaf04eb1c299fbf0711c0b216fe367ff309"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_lines_gateway.dart",
+      "sha256": "a730ab83dbd515917b4b300776185efb6b315918e0687100c69a9dd908de0aef"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_page_controller.dart",
+      "sha256": "2878675d16156c9ab932a99b91cb4fa74111db617dae09be915c1638eb551f05"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_add.dart",
+      "sha256": "4e76cdb3c3c6e2a8c69d211ac01d7625d7da62ceef31a3655511900198a85848"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_line.dart",
+      "sha256": "7c844566cf3e27cc6166a9ac4af28c41d505c78ba44675895eca76b95e9ad0b0"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_text.dart",
+      "sha256": "bde1830e1d74ed6cbd8e108345c1c23140d6c98ca54b6d57696eb7f35a6a1d49"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_view.dart",
+      "sha256": "84de13fa0bdbecca986cd907e327414418ec3287820b4182f4158b8e44740b8d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_page_work.dart",
+      "sha256": "6c15143c7cf156ecd1ca4a721dff5c58359a53cba49eee45cbc2bf1f59cf76d6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quote_kind_bar.dart",
+      "sha256": "ba9479aba723fd48c9f90f5e959554e5632814e409fc8c5594ab934206b86fba"
+    },
+    {
+      "path": "lib/shared/utils/clp_amount_input_formatter.dart",
+      "sha256": "d21a12e773d0239da8e9f6752163c965891baa5e14aad3239796491b27df51e0"
+    },
+    {
+      "path": "lib/shared/widgets/vb_segmented.dart",
+      "sha256": "035a4baed59b1a4031dc5570bb7aae744b721130074f10ef9771d12dec95de04"
+    }
+  ]
+}

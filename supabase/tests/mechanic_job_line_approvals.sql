@@ -142,7 +142,7 @@ select is((public.decline_mechanic_job_line_v1(
 select throws_ok(
   $$select public.decline_mechanic_job_line_v1('b3100000-0000-4000-8000-000000000502',
       '2000-01-01T00:00:00Z', null, 'b31-viejo')$$,
-  '40001', null, 'si la línea cambió desde que se vio, no se toca');
+  'PT409', null, 'si la línea cambió desde que se vio, no se toca');
 
 -- Se marcó por error: vuelve al trabajo con su mismo id.
 create temp table devuelto as

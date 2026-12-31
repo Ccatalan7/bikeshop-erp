@@ -671,7 +671,8 @@ class _PurchasePaymentEditPageState extends State<PurchasePaymentEditPage> {
 
   bool _isStaleError(Object error) {
     final text = error.toString();
-    return text.contains('40001') ||
+    return text.contains('PT409') ||
+        text.contains('40001') ||
         text.contains('PAYMENT_STALE') ||
         text.contains('PURCHASE_PAYMENT_STALE') ||
         text.contains('modified after this form was loaded');

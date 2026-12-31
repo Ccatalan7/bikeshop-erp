@@ -686,7 +686,7 @@ set local session_replication_role=replica;
 update public.sales_payments set amount=6003 where id=pg_temp.k(88);
 set local session_replication_role=origin;
 select throws_ok($$select public.answer_bank_question_v1(row_id,0,version,'cambio') from public.bank_questions
- where row_id=pg_temp.batch_row(2)$$,'40001','bank_reconciliation_target_changed','el escritor rechaza el monto que cambió');
+ where row_id=pg_temp.batch_row(2)$$,'PT409','bank_reconciliation_target_changed','el escritor rechaza el monto que cambió');
 set local session_replication_role=replica;
 update public.sales_payments set amount=6002 where id=pg_temp.k(88);
 set local session_replication_role=origin;

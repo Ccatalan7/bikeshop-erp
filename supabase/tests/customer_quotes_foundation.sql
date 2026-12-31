@@ -476,7 +476,7 @@ select throws_ok(
            jsonb_build_object('operation_key', '8a1c2a3b-4d5e-4f60-8a71-000000000002',
                               'offer_id', %L, 'delivery_type', 'pickup', 'payment_method', 'transfer'))$$,
          current_setting('quote.token'), current_setting('quote.offer1')),
-  '40001', 'quote_offer_outdated', 'accepting an old offer is refused');
+  'PT409', 'quote_offer_outdated', 'accepting an old offer is refused');
 select throws_ok(
   $$select public.accept_public_customer_quote_v1(repeat('y', 43),
       '{"operation_key":"8a1c2a3b-4d5e-4f60-8a71-000000000003","delivery_type":"pickup","payment_method":"transfer"}')$$,

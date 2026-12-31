@@ -829,7 +829,7 @@ void main() {
       );
       // Un choque de concurrencia se recupera releyendo.
       expect(
-        supplyCommandFailure('need-1', code: '40001', message: 'serialization'),
+        supplyCommandFailure('need-1', code: 'PT409', message: 'cambió'),
         isA<SupplyConcurrencyConflict>(),
       );
       // Otro P0001 no es éste: no se le inventa significado.

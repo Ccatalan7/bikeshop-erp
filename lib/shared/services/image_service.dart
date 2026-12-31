@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:mime/mime.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'error_reporting_service.dart';
+import 'tenant_service.dart';
 import '../constants/storage_constants.dart';
 import '../utils/readable_image_bytes.dart';
 
@@ -110,7 +111,11 @@ class ImageService {
       final sanitizedFileName = _sanitizeFileName(fileName);
       final uniqueFileName =
           '${DateTime.now().millisecondsSinceEpoch}_$sanitizedFileName';
-      final normalizedFolder = _normalizePath(folder);
+      final normalizedFolder = folderOfShop(
+        bucket,
+        _normalizePath(folder),
+        TenantService().currentTenantId,
+      );
       final segments = <String>[];
       if (normalizedFolder.isNotEmpty) {
         segments.add(normalizedFolder);
@@ -143,6 +148,17 @@ class ImageService {
       ErrorReportingService.report('Image upload failed: $e', stackTrace);
       rethrow;
     }
+  }
+
+  /// La carpeta con el número del taller, si no lo trae. La base deja cambiar
+  /// sólo las fotos propias y las reconoce por ese número (20261231720000): sin
+  /// él, otro taller no podría subir ninguna.
+  @visibleForTesting
+  static String folderOfShop(String bucket, String folder, String? shop) {
+    if (bucket != StorageConfig.defaultBucket || shop == null || shop.isEmpty) {
+      return folder;
+    }
+    return folder.split('/').contains(shop) ? folder : '$folder/$shop';
   }
 
   /// La URL pública de un objeto, antes o después de subirlo.
@@ -292,62 +308,6 @@ class ImageService {
     } catch (e) {
       debugPrint('⚠️ Image optimization error: $e');
       return null;
-    }
-  }
-
-  /// Upload website block image with automatic optimization.
-  ///
-  /// For banners, heroes, and other website blocks.
-  /// Returns optimized URL (falls back to original if optimization fails).
-  ///
-  /// Unlike product images, we only return the optimized URL since
-  /// website blocks don't need dual storage tracking.
-  static Future<String?> uploadWebsiteImageWithOptimization({
-    required Uint8List bytes,
-    required String fileName,
-  }) async {
-    try {
-      // Try to create optimized version first
-      Uint8List bytesToUpload = bytes;
-      String uploadFileName = fileName;
-      String folder = 'website/blocks';
-      String? contentType;
-
-      try {
-        final optimizedBytes = await _createOptimizedImage(bytes, fileName);
-        if (optimizedBytes != null && optimizedBytes.length < bytes.length) {
-          // Optimization successful and smaller - use it
-          bytesToUpload = optimizedBytes;
-          final baseName = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
-          uploadFileName = '${baseName}_optimized.jpg';
-          folder = 'website/blocks/optimized';
-          contentType = 'image/jpeg';
-
-          final originalKB = (bytes.length / 1024).toStringAsFixed(1);
-          final optimizedKB = (optimizedBytes.length / 1024).toStringAsFixed(1);
-          final reduction = ((1 - optimizedBytes.length / bytes.length) * 100)
-              .toStringAsFixed(0);
-          debugPrint(
-              '🌐 Website image optimized: $originalKB KB → $optimizedKB KB ($reduction% smaller)');
-        }
-      } catch (e) {
-        debugPrint('⚠️ Website image optimization failed (using original): $e');
-      }
-
-      // Upload (either optimized or original)
-      final url = await ImageService.uploadBytes(
-        bytes: bytesToUpload,
-        fileName: uploadFileName,
-        bucket: StorageConfig.defaultBucket,
-        folder: folder,
-        contentType: contentType,
-      );
-
-      return url;
-    } catch (e, stackTrace) {
-      ErrorReportingService.report(
-          'Website image upload failed: $e', stackTrace);
-      rethrow;
     }
   }
 

@@ -60,7 +60,7 @@ void main() {
     expect(source, contains('ReturnNavigation.close('));
     expect(source, isNot(contains('PurchaseService')));
     expect(source, isNot(contains('saveSupplier(')));
-    expect(source, contains("error.code == '40001'"));
+    expect(source, contains('changedMeanwhile(error.code)'));
     expect(source, contains("'No se pudo guardar el proveedor'"));
     expect(source, contains('jsonEncode({'));
     expect(source, isNot(contains("].join('|')")));

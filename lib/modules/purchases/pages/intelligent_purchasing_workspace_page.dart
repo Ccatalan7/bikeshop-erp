@@ -2153,7 +2153,7 @@ class _IntelligentPurchasingWorkspacePageState
       });
     } on PostgrestException catch (error) {
       if (!mounted) return;
-      final conflict = error.code == '40001';
+      final conflict = changedMeanwhile(error.code);
       setState(() {
         _addingQuoteProductId = null;
         _needsReload = conflict;
@@ -8629,7 +8629,7 @@ class _IntelligentPurchasingWorkspacePageState
           VbNotice(
             title: _decisionError!,
             tone: _needsReload ? VbNoticeTone.warning : VbNoticeTone.danger,
-            // Un 40001 no se reintenta con la versión vieja: se relee. La
+            // Un choque no se reintenta con la versión vieja: se relee. La
             // acción está en el aviso porque es la única salida.
             action: _needsReload
                 ? TextButton(

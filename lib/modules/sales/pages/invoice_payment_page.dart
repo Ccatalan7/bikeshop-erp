@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/services/new_screens.dart';
+import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -45,6 +48,9 @@ class _InvoicePaymentPageState extends State<InvoicePaymentPage> {
 
   Future<void> _loadInvoice() async {
     final salesService = context.read<SalesService>();
+    // The form asks for them once the sale is here; asked for now, both come
+    // in the same trip.
+    unawaited(context.read<PaymentMethodService>().loadPaymentMethods());
     final isNew = NewScreens.shared.isOn('cobrar');
     final invoice =
         await salesService.fetchInvoice(widget.invoiceId, refresh: true);

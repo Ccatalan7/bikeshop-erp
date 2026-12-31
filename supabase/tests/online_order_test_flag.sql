@@ -160,7 +160,7 @@ select throws_ok(
       1,
       'test-flag-stale-001'
     )$$,
-  '40001',
+  'PT409',
   null,
   'a stale version is rejected'
 );

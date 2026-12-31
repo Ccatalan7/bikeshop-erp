@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "charging-opens-in-one-trip",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Cobrar abre más rápido",
+  "summary": "Al abrir el cobro de una venta, los medios de pago se piden junto con la venta. Antes se pedían después, y quien los pedía mientras venían en camino seguía sin ninguno.",
+  "items": [
+    "Vale la primera vez que se cobra en el día; después ya quedan guardados."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/sales/pages/invoice_payment_page.dart",
+      "sha256": "325d49feb840e4be667f49aa60a8d618d2e1af11ad3fe0a906b210e2d98d9161"
+    },
+    {
+      "path": "lib/shared/services/payment_method_service.dart",
+      "sha256": "3d7ddb6834000c49d681b0d00b84f0404bf1f31cabbc758b44e97c5af3392fcb"
+    }
+  ]
+}

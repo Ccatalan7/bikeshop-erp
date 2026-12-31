@@ -6,6 +6,7 @@ import '../../../shared/services/database_service.dart';
 import '../models/payroll_statement_reconciliation.dart';
 import '../payroll/payment_workspace/payroll_payment_workspace_models.dart';
 import 'payroll_voucher_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 typedef PayrollPaymentWorkspaceRpc = Future<dynamic> Function(
   String functionName,
@@ -1020,7 +1021,7 @@ class PayrollPaymentWorkspaceService {
         'servidor. No se registró ningún pago.',
       );
     }
-    if (code == '40001' || evidence.contains('version_conflict')) {
+    if (changedMeanwhile(code) || evidence.contains('version_conflict')) {
       return const PayrollVoucherPreflightException.rejected(
         'La nómina o la cartola cambió mientras editabas. Recarga antes de '
         'volver a guardar.',
@@ -1067,7 +1068,7 @@ class PayrollPaymentWorkspaceService {
         'No se confirmó ninguna semana.',
       );
     }
-    if (code == '40001' || evidence.contains('version_conflict')) {
+    if (changedMeanwhile(code) || evidence.contains('version_conflict')) {
       return const PayrollVoucherPreflightException.rejected(
         'Una semana cambió mientras preparabas los pagos. Recarga antes de '
         'aprobarlas.',

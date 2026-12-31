@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../inventory/services/stock_count_service.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../purchases/services/supplier_box_service.dart';
@@ -52,6 +54,35 @@ class JobPartsService extends ChangeNotifier {
       _loading ??= _read().whenComplete(() => _loading = null);
 
   void _reload() => unawaited(load());
+
+  int _watchers = 0;
+  Future<AsyncCallback?>? _following;
+  Timer? _changed;
+
+  /// Una pantalla abierta: lo que se decide en otro equipo llega solo. Cada
+  /// [watch] va con su [unwatch].
+  void watch() {
+    if (_watchers++ > 0) return;
+    _following = _gateway.follow(_soon).catchError((Object error) {
+      debugPrint('[JobParts] follow: $error');
+      return null;
+    });
+  }
+
+  void unwatch() {
+    if (_watchers == 0 || --_watchers > 0) return;
+    _changed?.cancel();
+    final following = _following;
+    _following = null;
+    unawaited(following?.then((stop) => stop?.call()));
+  }
+
+  /// Una decisión toca dos tablas: es una sola lectura. Leer no escribe si no
+  /// hay nada que poner al día, así que dos equipos abiertos no se responden.
+  void _soon() {
+    _changed?.cancel();
+    _changed = Timer(const Duration(milliseconds: 400), _reload);
+  }
 
   Future<void> _read() async {
     try {
@@ -151,6 +182,7 @@ class JobPartsService extends ChangeNotifier {
     for (final changes in _stockChanges) {
       changes.removeListener(_reload);
     }
+    _changed?.cancel();
     moved.dispose();
     super.dispose();
   }
@@ -196,6 +228,29 @@ class JobPartsGateway {
       if (error.code == 'PGRST202') return null;
       rethrow;
     }
+  }
+
+  /// Llama a [changed] cuando alguien decide algo de un repuesto. Devuelve cómo
+  /// dejar de escuchar.
+  Future<AsyncCallback?> follow(VoidCallback changed) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) return null;
+    final listening = [
+      for (final table in const ['supply_needs', 'supply_need_links'])
+        await TenantTableChanges.instance.listen(
+          client: _supabase,
+          tenantId: tenant,
+          table: table,
+          readRows: false,
+          onChange: (_) => changed(),
+          onReload: changed,
+        ),
+    ];
+    return () async {
+      for (final one in listening) {
+        await one.unsubscribe();
+      }
+    };
   }
 
   Future<JobPartsRead?> decide(

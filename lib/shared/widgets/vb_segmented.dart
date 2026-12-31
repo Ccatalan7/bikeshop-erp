@@ -164,6 +164,9 @@ class VbSegmented<T> extends StatefulWidget {
         );
 
   final List<VbSegmentedOption<T>> options;
+
+  /// A null that no option holds means nobody has chosen: none is marked. The
+  /// first one used to look chosen (2026-12-31).
   final T value;
 
   /// Null disables the whole group and requires [groupDisabledReason].
@@ -221,10 +224,11 @@ class _VbSegmentedState<T> extends State<VbSegmented<T>> {
     return null;
   }
 
+  /// -1 while nobody has chosen.
   int get _selectedIndex {
     final index =
         widget.options.indexWhere((option) => option.value == widget.value);
-    return index < 0 ? 0 : index;
+    return index < 0 && widget.value != null ? 0 : index;
   }
 
   void _select(int index) {
@@ -239,6 +243,7 @@ class _VbSegmentedState<T> extends State<VbSegmented<T>> {
 
   /// Moves to the next enabled option in [direction], without wrapping.
   void _move(int direction) {
+    if (_selectedIndex < 0) return _moveToEdge(last: direction < 0);
     var index = _selectedIndex + direction;
     while (index >= 0 && index < widget.options.length) {
       if (widget.options[index].enabled) {

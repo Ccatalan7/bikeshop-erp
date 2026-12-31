@@ -372,7 +372,7 @@ select isnt((select value->'observations' from independent_research_state where 
 set local role authenticated;
 select throws_ok($$select public.preview_product_spec_research_v1('f2222300-0000-4000-8000-000000000020',
  (select value->>'snapshot_sha256' from independent_research_state where label='orphan_before'))$$,
- '40001',null,'RS3 old orphan preimage cannot simulate');
+ 'PT409',null,'RS3 old orphan preimage cannot simulate');
 reset role;
 update public.spec_definition_values set code='review_01_revised' where id='f2222300-0000-4000-8000-000000000061';
 select isnt(public.get_product_spec_research_snapshot_v1('f2222300-0000-4000-8000-000000000020')->>'snapshot_sha256',

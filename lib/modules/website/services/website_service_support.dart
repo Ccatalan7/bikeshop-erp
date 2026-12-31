@@ -15,11 +15,6 @@ Map<String, dynamic> filterPublicWebsiteSettingsForCache(
   };
 }
 
-typedef WebsitePreloadedStoreDataLoader = Future<Map<String, dynamic>?>
-    Function(
-  String expectedTenantId,
-);
-
 String _publicStoreCacheKey(String kind, String tenantId) =>
     '${_publicStoreCacheNamespace}_${kind}_$tenantId';
 

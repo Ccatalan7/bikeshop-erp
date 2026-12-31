@@ -339,7 +339,7 @@ select throws_ok(
       '7f2a0100-0000-4000-8000-000000000402'
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_employee_payment_method_version_conflict',
   'a stale employee version is rejected before writing'
 );

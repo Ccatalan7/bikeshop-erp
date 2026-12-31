@@ -279,6 +279,38 @@ void main() {
       expect(emitted, ['mobile']);
     });
 
+    for (final (key, chosen) in [
+      (LogicalKeyboardKey.arrowRight, 'desktop'),
+      (LogicalKeyboardKey.arrowLeft, 'mobile'),
+    ]) {
+      testWidgets('sin elegir no marca ninguna, y ${key.keyLabel} parte',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        final emitted = <String?>[];
+        await tester.pumpWidget(host(
+          child: VbSegmented<String?>(
+            options: [
+              for (final option in viewportOptions())
+                VbSegmentedOption(value: option.value, label: option.label),
+            ],
+            value: null,
+            onChanged: emitted.add,
+          ),
+        ));
+        for (final label in ['Escritorio', 'Tablet', 'Móvil']) {
+          expect(tester.getSemantics(find.text(label)),
+              containsSemantics(isSelected: false),
+              reason: label);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(emitted, isEmpty);
+        await tester.sendKeyEvent(key);
+        expect(emitted, [chosen]);
+        handle.dispose();
+      });
+    }
+
     testWidgets('el grupo es un solo stop de Tab', (tester) async {
       await tester.pumpWidget(
         host(

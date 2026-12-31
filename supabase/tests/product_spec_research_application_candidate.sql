@@ -152,7 +152,7 @@ update public.products set cost=51 where id='f1112300-0000-4000-8000-00000000002
 insert into application_fixture values('before_stale',public.get_product_spec_research_snapshot_v1('f1112300-0000-4000-8000-000000000020'));
 set local role authenticated;
 select throws_ok($$select public.apply_product_spec_research_v1((select (value#>>'{}')::uuid from application_fixture where label='stale_application'))$$,
- '40001',null,'changed commercial state invalidates research without overwriting it');
+ 'PT409',null,'changed commercial state invalidates research without overwriting it');
 select is(public.get_product_spec_research_snapshot_v1('f1112300-0000-4000-8000-000000000020'),
  (select value from application_fixture where label='before_stale'),'failed stale operation leaves full state intact');
 reset role;

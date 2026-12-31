@@ -243,6 +243,8 @@ const Set<String> _readsWithoutReadName = {
   'job_diagnosis_gap_options_v1',
   'job_part_options_v1',
   'job_quote_adjust_v1',
+  // A qué grupo va cada línea de un presupuesto y qué le falta (20261231750000).
+  'job_quote_kinds_v1',
   'brand_directory_v1',
   'brand_page_v1',
   'build_purchase_scenarios_v1',

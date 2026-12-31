@@ -1525,7 +1525,7 @@ select throws_ok(
       '[]'::jsonb
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_draft_version_conflict',
   'a stale full-snapshot draft update fails before deleting any line'
 );
@@ -1877,7 +1877,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_statement_import_revision_superseded',
   'a stale create retry cannot restore invalidated OCR row IDs'
 );
@@ -3186,7 +3186,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_statement_voucher_version_conflict',
   'a stale expected voucher version fails before any payment'
 );
@@ -5935,7 +5935,7 @@ select throws_ok(
       )::bigint
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_voucher_lifecycle_version_conflict',
   'a second confirmer holding the stale draft version loses deterministically'
 );
@@ -6059,7 +6059,7 @@ select throws_ok(
       )
     )
   $$,
-  '40001',
+  'PT409',
   'payroll_voucher_lifecycle_version_conflict',
   'delete compares the expected version before exposing later voucher state'
 );

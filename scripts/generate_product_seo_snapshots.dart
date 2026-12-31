@@ -4548,7 +4548,7 @@ String buildSeoInstantCategoryTemplate({
 // -----------------------------------------------------------------------------
 
 /// Campos del primer bloque de la portada que deciden lo que dibuja la
-/// instantánea. `instant_page.js` los relee de la precarga pública
+/// instantánea. `instant_page.js` los relee de la base
 /// (`get_public_store_data`, la misma que usa la tienda) y retira la portada
 /// si difieren del build: un carrusel editado no se muestra viejo. Cada
 /// entrada es un camino de claves; `#keys` son las claves del objeto

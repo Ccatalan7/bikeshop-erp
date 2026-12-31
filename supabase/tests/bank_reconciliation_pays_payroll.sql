@@ -292,7 +292,7 @@ select throws_ok(
       '{0,payroll,expected_amount}', '70000'::jsonb
     )
   ),
-  '40001',
+  'PT409',
   'bank_reconciliation_payroll_line_changed',
   'a salary that changed since the review is not paid'
 );
@@ -681,7 +681,7 @@ select throws_ok(
       '"e4000000-0000-4000-8000-0000000009ff"'::jsonb
     )
   ),
-  '40001',
+  'PT409',
   'bank_reconciliation_payroll_advance_invalid',
   'an advance that is not this worker''s open one is refused'
 );

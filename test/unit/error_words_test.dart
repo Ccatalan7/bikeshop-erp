@@ -34,11 +34,18 @@ void main() {
         errorWords(base(
             'duplicate key value violates unique constraint "x"', '23505')),
         'ya hay uno igual');
-    expect(
-        errorWords(base(
-            'Bicycle changed since it was loaded; reload before saving',
-            '40001')),
-        'cambió en otro equipo; hay que recargar');
+    for (final code in ['PT409', '40001']) {
+      expect(
+          errorWords(base(
+              'Bicycle changed since it was loaded; reload before saving',
+              code)),
+          'cambió en otro equipo; hay que recargar');
+      expect(changedMeanwhile(code), isTrue);
+      // La nómina compara los códigos en minúsculas.
+      expect(changedMeanwhile(code.toLowerCase()), isTrue);
+    }
+    expect(changedMeanwhile(null), isFalse);
+    expect(changedMeanwhile('55P03'), isFalse);
     expect(
         errorWords(
             base('canceling statement due to statement timeout', '57014')),

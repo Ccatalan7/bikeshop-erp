@@ -491,7 +491,7 @@ void main() {
 
     testWidgets('otro rechazo sigue saliendo como error', (tester) async {
       _server.refusals.add({
-        'code': '40001',
+        'code': 'PT409',
         'message': 'La factura ya no coincide con el trabajo.',
         'hint': null,
         'details': null,

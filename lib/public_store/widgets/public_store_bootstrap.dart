@@ -169,18 +169,13 @@ class _PublicStoreBootstrapState extends State<PublicStoreBootstrap>
       );
 
       // Step 2: Pre-populate from fresh sync cache for faster first paint.
-      final didPreloadFromCache =
-          websiteService.preloadPublicStoreFromSynchronousCache(tenantId);
+      websiteService.preloadPublicStoreFromSynchronousCache(tenantId);
       _configureMetaPixel(websiteService);
 
       // Start the heavier store-data load immediately. The shell only waits for
       // navigation below, so settings/blocks are already in flight by the time
       // the first visible Flutter frame is ready.
-      unawaited(_loadStoreDataInBackground(
-        websiteService,
-        tenantId,
-        didPreloadFromCache: didPreloadFromCache,
-      ));
+      unawaited(_loadStoreDataInBackground(websiteService, tenantId));
 
       // Old authenticated storefront sessions may have cached an empty
       // navigation response from before the public RLS policy allowed them to
@@ -314,36 +309,16 @@ class _PublicStoreBootstrapState extends State<PublicStoreBootstrap>
 
   Future<void> _loadStoreDataInBackground(
     WebsiteService websiteService,
-    String tenantId, {
-    required bool didPreloadFromCache,
-  }) async {
+    String tenantId,
+  ) async {
     try {
-      unawaited(websiteService.warmUpEdgeCacheHost());
-
-      if (didPreloadFromCache) {
-        await websiteService.loadPublicStoreDataUnified(
-          tenantId,
-          forceRefresh: true,
-        );
-        _configureMetaPixel(websiteService);
-        return;
-      }
-
-      await websiteService.loadPublicStoreDataUnified(tenantId);
+      // Always from the database: the first frame may have come from this
+      // device's copy.
+      await websiteService.loadPublicStoreDataUnified(
+        tenantId,
+        forceRefresh: true,
+      );
       _configureMetaPixel(websiteService);
-
-      // The fast path may use prefetch/edge cache. Keep the existing freshness
-      // contract by following it with an origin read after first paint.
-      try {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        await websiteService.loadPublicStoreDataUnified(
-          tenantId,
-          forceRefresh: true,
-        );
-        _configureMetaPixel(websiteService);
-      } catch (e) {
-        debugPrint('⚠️ [Bootstrap] Origin revalidation failed: $e');
-      }
     } catch (e) {
       debugPrint('⚠️ [Bootstrap] Network load failed: $e');
     }

@@ -736,6 +736,9 @@ void main() {
           .map((m) => m.group(1))
           .toList();
       expect(paths, snapshots.seoInstantHomeFreshnessPaths);
+      // Lo lee el propio script: la página ya no lo pide por adelantado.
+      expect(script, contains("'/rest/v1/rpc/get_public_store_data'"));
+      expect(script, contains('data.tenant_id === tenant'));
     });
 
     test('toma el primer bloque visible de la única portada', () {

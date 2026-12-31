@@ -1,6 +1,6 @@
 # Vinabike ERP Toolchain
 
-`toolchain.json` is the machine-readable source of truth. `.fvmrc`, `.node-version`, `.python-version`, the root `package.json`, and the Cloudflare Worker lockfile implement those pins.
+`toolchain.json` is the machine-readable source of truth. `.fvmrc`, `.node-version`, `.python-version` and the root `package.json` implement those pins.
 
 ## Command surface
 
@@ -33,6 +33,5 @@ pwsh -File scripts/dev/doctor.ps1
 - Java 17 is the supported Android baseline.
 - Python service environments are recreated with `uv sync`; never commit `venv` or `.venv`.
 - Supabase, Firebase and Playwright run from the root lockfile in CI. The standalone Supabase binary remains available for local Docker workflows.
-- Wrangler is isolated and pinned in `cloudflare-worker/package.json`.
 
 Tool upgrades follow `UPGRADE_POLICY.md`; a bootstrap run must not broadly upgrade an already working machine.

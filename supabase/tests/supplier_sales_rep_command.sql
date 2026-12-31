@@ -110,7 +110,7 @@ select throws_ok(
     'b2c40902-0120-4000-8000-000000000002',
     '{"name":null,"phone":null,"email":null}'::jsonb
   )$$,
-  '40001',
+  'PT409',
   'Supplier changed concurrently',
   'a stale expected updated_at is rejected'
 );

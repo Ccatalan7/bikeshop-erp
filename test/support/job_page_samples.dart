@@ -1,3 +1,5 @@
+import 'package:vinabike_erp/shared/models/product.dart';
+
 // Un trabajo inventado para probar su página: la fila como la lee
 // `JobGlanceGateway` y el plan como lo contesta `mechanic_job_next_steps_v1`.
 
@@ -152,3 +154,25 @@ Map<String, Object?> jobPageParts(Map<String, Object?> part) => {
         },
       ],
     };
+
+Product jobPageProduct(
+  String id, {
+  String? name,
+  double price = 9000,
+  int stock = 4,
+  bool isService = false,
+  bool isActive = true,
+}) =>
+    Product(
+      id: id,
+      name: name ?? id,
+      sku: 'SKU-$id',
+      price: price,
+      cost: price / 2,
+      stockQuantity: stock,
+      category: ProductCategory.parts,
+      createdAt: jobPageNow,
+      updatedAt: jobPageNow,
+      productType: isService ? ProductType.service : ProductType.product,
+      isActive: isActive,
+    );

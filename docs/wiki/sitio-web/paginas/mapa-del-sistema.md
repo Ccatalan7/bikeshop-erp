@@ -2,9 +2,9 @@
 titulo: Mapa del sistema
 resumen: de punta a punta, quién es dueño de qué — editor, base, funciones, build, hosting, borde y navegador — con los nombres exactos de archivos, tablas y funciones
 fuentes: [repositorio]
-archivos: [lib/main_store.dart, supabase/functions/web-presence-collect/index.ts, lib/modules/website/presence/website_presence_page.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/pubspec.yaml, lib/public_store/routes/public_store_router.dart, lib/public_store/widgets/public_store_bootstrap.dart, lib/modules/website/services/website_service.dart, lib/modules/website/services/website_save_coordinator.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, .github/workflows/firebase-hosting-store.yml, firebase.json, web/index.html, cloudflare-worker/src/index.js]
+archivos: [lib/main_store.dart, supabase/functions/web-presence-collect/index.ts, lib/modules/website/presence/website_presence_page.dart, services/storefront_html/lib/src/storefront_handler.dart, packages/vinabike_public_core/pubspec.yaml, lib/public_store/routes/public_store_router.dart, lib/public_store/widgets/public_store_bootstrap.dart, lib/modules/website/services/website_service.dart, lib/modules/website/services/website_save_coordinator.dart, scripts/generate_product_seo_snapshots.dart, scripts/sync_seo_index.sh, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, .github/workflows/firebase-hosting-store.yml, firebase.json, web/index.html]
 tablas: [business_hours_places, business_hours_sync, online_transfer_settings, online_transfer_stock, online_transfer_receipts, website_settings, web_presence_instagram_daily, web_presence_instagram_media, meta_instagram_media_checks, online_order_payment_settlements, public_image_thumbnails, website_pages, website_blocks, website_navigation, website_content, website_banners, website_backups, featured_products, products, product_categories, online_orders, online_order_items, online_shipping_rate_tiers, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs, web_presence_settings, web_presence_items_daily]
-revisado: 2026-12-21
+revisado: 2026-12-31
 ---
 
 # Mapa del sistema
@@ -16,17 +16,22 @@ ERP (editor del sitio, ficha de producto, catálogo web)
   │  guarda en Supabase (tablas website_*, products, product_categories…)
   ▼
 Supabase (Postgres + RLS + funciones públicas + Edge Functions)
-  │                                   │
-  │ build de la tienda (GitHub Actions)│ datos en vivo para la app
-  ▼                                   ▼
-HTML por ruta + sitemap + redirecciones   Cloudflare Worker (caché 5 min de
-  + main.dart.js (Flutter)                get_public_store_data)
-  ▼                                   │
-Firebase Hosting, target `store` ─────┴──► navegador del visitante:
-  vinabike.cl y vinabike-store.web.app      1) HTML instantáneo  2) Flutter toma la página
+  │                                        │
+  │ build de la tienda (GitHub Actions)     │ cada visita
+  ▼                                        ▼
+sitemap, redirecciones, fotos y            servidor HTML (Cloud Run `storefront-html`):
+  `app.html` (la tienda Flutter)             arma la página y guarda las ya armadas
+  ▼                                        ▲
+Firebase Hosting, target `store` ──────────┘
+  vinabike.cl y vinabike-store.web.app: sus archivos, y todo lo demás al servidor HTML
 ```
 
-`[Repo]` `[Prod 2026-10-03]`
+Medido en vivo el 2026-12-31: portada, productos, categorías, servicios,
+contacto, guías, páginas, carrito, pago, cuenta y una dirección que no existe
+salen del servidor HTML, sin cargar Flutter. La tienda Flutter queda de
+reserva (`app.html`): el servidor la entrega a la vuelta de Google del editor
+(`/cuenta/login?enlace=1`) y si una página tiene un bloque que no sabe dibujar.
+En el ERP es la que se monta en `/tienda/*` `[Repo]` `[Prod 2026-12-31]`.
 
 ## Dos apps, dos destinos de hosting
 
@@ -40,7 +45,7 @@ Firebase Hosting, target `store` ─────┴──► navegador del visit
 El ERP también monta la tienda dentro de sí en `/tienda/*` para editarla en vivo
 ([rutas-y-navegacion](rutas-y-navegacion.md)) `[Repo]`.
 
-**Tercera pieza, en migración (fases 0 y 1, 2026-10-04→05):** el servidor HTML
+**Tercera pieza (nació en las fases 0 y 1, 2026-10-04→05):** el servidor HTML
 `services/storefront_html/` (Dart con Jaspr y `shelf`) arma en cada visita la
 ficha (`get_public_storefront_shell_v1` + `get_public_product_page_v1`) y, desde
 la fase 1, `/productos`, la búsqueda y las categorías
@@ -53,8 +58,8 @@ nodo `BikeStore`, menús, tema, horario). Vive en Cloud Run (`storefront-html`,
 `southamerica-east1`, `min-instances 0`) y desde el 2026-10-05 responde las
 rutas públicas `/productos`, `/productos/**` y `/producto/**` (reescrituras del
 target `store`), además de la copia `noindex` en `/_html/**`; el build deja de
-escribir instantáneas bajo esas rutas. Portada, páginas del editor, carrito,
-checkout y portal siguen en Flutter. Plan y fases en
+escribir instantáneas bajo esas rutas. Las demás pasaron en las fases
+siguientes, hasta que ninguna quedó en Flutter. Plan y fases en
 `docs/architecture/storefront-html-migration-plan.md` `[Repo]`.
 
 ## Dueños de datos (Supabase, `public`)
@@ -83,7 +88,7 @@ checkout y portal siguen en Flutter. Plan y fases en
 
 Funciones `SECURITY DEFINER` de lectura pública (todas filtran por empresa y
 devuelven sólo lo publicable) `[Prod 2026-10-03]`:
-`get_public_store_data` (configuración pública y bloques de la portada en un solo viaje; es lo que cachea el Worker),
+`get_public_store_data` (configuración pública y bloques de la portada en un solo viaje; la lee la tienda Flutter),
 `get_public_products`, `get_public_products_faceted_v2`,
 `get_public_product_facets_v2`, `get_public_product_category_counts`,
 `get_public_featured_products`, `get_public_showcase_products_v1` (2026-11-30: la vitrina del inicio, «Lo más visto» y «Recién llegados»), `get_public_product_size_fits_v1` (2026-12-31: el aro, el rango de ancho y la válvula de cada producto a la venta de unas categorías, para «Elegir por medida»), `get_public_product_technical_specs`,
@@ -153,14 +158,17 @@ Disparadores: push a `main` que toque `lib/**`, `web/**`, el generador o
 
 ## En el navegador
 
-1. `web/index.html` (con lo que inyectó el build) pinta la **página
-   instantánea** de esa ruta y precarga los datos desde el Worker
-   (`window.flutter_injected_preloaded_data`) ([rendimiento](rendimiento.md)).
-2. `flutter_bootstrap.js` baja `main.dart.js` y CanvasKit; `lib/main_store.dart`
-   arranca, `WebsiteService` toma la precarga (`lib/shared/utils/web_data_bridge.dart`)
-   y `public_store_router.dart` resuelve la ruta.
-3. Flutter dibuja su versión y retira la instantánea; GA4 recibe `store_ready`
-   ([medicion](medicion.md)).
+Hoy llega el HTML del servidor y sus scripts chicos
+([rendimiento](rendimiento.md)). Lo que sigue es la tienda Flutter de reserva:
+
+1. `app.html` muestra el logo mientras `flutter_bootstrap.js` baja
+   `main.dart.js` y CanvasKit. La **página instantánea** existe para las rutas
+   que el servidor HTML no responde, y hoy responde todas.
+2. `lib/main_store.dart` arranca, `WebsiteService` lee
+   `get_public_store_data` de la base y `public_store_router.dart` resuelve la
+   ruta. Hasta el 2026-12-31 pasaba antes por un caché de Cloudflare
+   (`vinabike-edge-cache`), que nadie leía (R-199).
+3. GA4 recibe `store_ready` ([medicion](medicion.md)).
 
 ## En el código y la base
 
@@ -179,6 +187,4 @@ Disparadores: push a `main` que toque `lib/**`, `web/**`, el generador o
   con Flutter).
 - Guardado del editor: `WebsiteSaveCoordinator` (un solo «Guardar») →
   `WebsiteService`.
-- Borde: `cloudflare-worker/src/index.js` (`vinabike-edge-cache`), caché de 5
-  minutos de los datos públicos.
 - Cada superficie tiene su fila en `docs/architecture/canonical-ui-surfaces.md`.

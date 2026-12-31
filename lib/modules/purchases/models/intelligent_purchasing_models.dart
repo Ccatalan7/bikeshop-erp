@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// Product photo of one catalog identity, resolved in the order the design
 /// handoff fixed: optimized, raw, then the first usable entry of the gallery.
@@ -2099,7 +2100,7 @@ Object? supplyCommandFailure(
   if (code == 'P0001' && message.contains('stock_first_required')) {
     return SupplyStockFirstRequired(needId);
   }
-  if (code == '40001') return SupplyConcurrencyConflict(needId);
+  if (changedMeanwhile(code)) return SupplyConcurrencyConflict(needId);
   return null;
 }
 

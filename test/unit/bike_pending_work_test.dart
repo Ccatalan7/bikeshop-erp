@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_pending_work.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_form_lines.dart';
@@ -93,6 +97,53 @@ class _FakeService implements BikePendingWorkService {
 }
 
 void main() {
+  test('lo que pidió el diagnóstico de otra visita se descarta en su hoja',
+      () async {
+    final asked = <(String, Map<String, dynamic>)>[];
+    final service = BikePendingWorkService(
+      client: SupabaseClient('http://127.0.0.1:54321', 'local',
+          httpClient: MockClient((request) async {
+        asked.add((request.url.pathSegments.last, jsonDecode(request.body)));
+        return http.Response('{}', 200,
+            request: request,
+            headers: const {'content-type': 'application/json'});
+      })),
+    );
+    // Nunca fue una línea: no tiene id. Antes se mandaba vacío y la base no lo
+    // tomaba.
+    await service.dismiss(_work(_row(
+        declinedId: null,
+        item: '',
+        basis: 'sheet',
+        reason: 'Muy gastada',
+        line: {
+          'gap': {
+            'key': 'chain:chain',
+            'job_bike_id': 'union-1',
+            'side': 'none'
+          },
+        })));
+    await service.dismiss(_work(_row()), dismissed: false);
+    expect([for (final (name, _) in asked) name],
+        ['dismiss_job_diagnosis_gap_v1', 'dismiss_bike_pending_work_v1']);
+    expect([
+      for (final (_, params) in asked) params
+    ], [
+      {
+        'p_job_bike_id': 'union-1',
+        'p_key': 'chain:chain',
+        'p_name': 'Cadena 8 velocidades',
+        'p_reason': 'Muy gastada',
+        'p_dismissed': true,
+      },
+      {
+        'p_item_id': 'linea-1',
+        'p_declined_id': 'salida-1',
+        'p_dismissed': false,
+      },
+    ]);
+  });
+
   group('cómo se lee', () {
     test('la línea vuelve como nueva, con la cantidad y el precio de hoy', () {
       final item = _work(_row(

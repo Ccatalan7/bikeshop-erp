@@ -8,7 +8,6 @@
   "supabaseCli": "2.109.1",
   "firebaseCli": "15.23.0",
   "playwright": "1.61.1",
-  "wrangler": "4.110.0",
   "fvm": "4.1.2",
   "volta": "2.0.2",
   "uv": "0.11.28",

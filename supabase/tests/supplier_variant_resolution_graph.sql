@@ -1329,7 +1329,7 @@ select throws_ok(
     null, 'Attempted stale revocation', 'administrative_correction',
     (select evidence from correction_decision_fixture)
   )$$,
-  '40001',
+  'PT409',
   'Revocation requires the exact active revision and a reason.',
   'a stale or missing expected revision cannot revoke authority'
 );

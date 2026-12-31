@@ -917,7 +917,9 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
     if (error is PostgrestException) {
       return switch (error.code) {
         '23505' => 'Otro contacto de este proveedor ya tiene ese número.',
-        '40001' => 'El contacto cambió mientras editabas. Vuelve a intentarlo.',
+        'PT409' ||
+        '40001' =>
+          'El contacto cambió mientras editabas. Vuelve a intentarlo.',
         '42501' => 'No tienes permiso para editar contactos.',
         _ => errorSentence(error),
       };

@@ -182,6 +182,77 @@ void main() {
     });
   });
 
+  group('una línea que todavía no dice de qué sistema es', () {
+    ({Object? side, Object? system}) saved({
+      required String name,
+      String? notes,
+      Map<String, dynamic>? answers,
+      BikeMemoryLocation side = BikeMemoryLocation.none,
+      bool isPart = false,
+    }) {
+      final line = (service.buildJobLineSaveParams(
+        jobId: _jobId,
+        seenLines: const [],
+        lines: [
+          JobLineToSave(
+            clientKey: 'nueva',
+            persisted: false,
+            item: MechanicJobItem(
+              tenantId: _tenantId,
+              jobId: _jobId,
+              productId: isPart ? 'p-1' : null,
+              serviceProductId: isPart ? null : 's-1',
+              productName: name,
+              quantity: 1,
+              unitPrice: 9000,
+              totalPrice: 9000,
+              itemType: isPart ? 'product' : 'service',
+              notes: notes,
+              serviceConfigurationData: answers,
+              location: side,
+            ),
+          ),
+        ],
+        bikeFacts: const {},
+      )['p_lines'] as List)
+          .single as Map;
+      return (side: line['location_key'], system: line['system_key']);
+    }
+
+    test('su lado se saca de las palabras', () {
+      expect(saved(name: 'Purga de freno', notes: 'LA TRASERA PRIMERO'),
+          (side: 'rear', system: 'rear_brake'));
+    });
+
+    test('si alguien eligió «Las dos», las palabras no lo cambian', () {
+      expect(
+          saved(
+              name: 'Purga de freno',
+              notes: 'LA TRASERA PRIMERO',
+              answers: {'which_wheel': 'both'}),
+          (side: 'none', system: 'brakes'),
+          reason: 'quedaba sólo atrás');
+    });
+
+    test('nombrar el cassette en la nota no le quita su lado', () {
+      expect(
+          saved(
+              name: 'Cambio de piola + regulación',
+              notes: 'LIMPIAR CASSETTE',
+              side: BikeMemoryLocation.rear),
+          (side: 'rear', system: 'drivetrain'));
+    });
+
+    test('un repuesto de transmisión sigue sin lado: lo dice su ficha', () {
+      expect(
+          saved(
+              name: 'CASSETTE SHIMANO 11-42',
+              isPart: true,
+              side: BikeMemoryLocation.rear),
+          (side: 'none', system: null));
+    });
+  });
+
   group('la cantidad en el formulario', () {
     test('vaciar el campo no la vuelve 1: queda como borrador', () {
       final line = JobPartItem(

@@ -309,7 +309,7 @@ void main() {
     final service = BankReconciliationService(
       database: _FakeDatabaseService(),
       rpc: (name, params) async => throw Exception(
-        'PostgrestException(message: bank_reconciliation_payroll_line_changed, code: 40001)',
+        'PostgrestException(message: bank_reconciliation_payroll_line_changed, code: PT409)',
       ),
     );
     await expectLater(

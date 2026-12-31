@@ -313,7 +313,7 @@ select throws_ok(
     'c0a70903-0120-4000-8000-000000000009',
     true
   )$$,
-  '40001',
+  'PT409',
   'Supplier contact changed concurrently',
   'a stale expected updated_at is rejected'
 );

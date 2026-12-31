@@ -121,7 +121,8 @@ build) `[Repo]`.
   Firebase sirve versiones viejas `[FL]` `[Prod]`.
 - Los JS y CanvasKit: CanvasKit se sirve desde gstatic con caché inmutable; uno
   propio se descartó (mismo peso y Firebase lo serviría sin caché) `[Repo]`.
-- Datos de portada: Worker de Cloudflare, 5 minutos.
+- Datos: sin caché en el camino; el servidor HTML guarda las páginas ya armadas
+  hasta que algo cambia ([rendimiento](rendimiento.md#borde-y-datos)).
 
 ## Costo de Hosting (2026-10-06)
 

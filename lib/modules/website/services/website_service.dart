@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/foundation.dart';
@@ -24,7 +23,6 @@ import '../models/website_page_models.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
-import '../../../shared/utils/web_data_bridge.dart';
 import '../../../shared/utils/error_words.dart';
 
 part 'website_service_support.dart';
@@ -143,15 +141,8 @@ class WebsiteService extends ChangeNotifier {
   WebsiteService({
     SupabaseClient? supabase,
     TenantService? tenantService,
-    http.Client? httpClient,
-    WebsitePreloadedStoreDataLoader? preloadedStoreDataLoader,
   })  : _supabase = supabase ?? Supabase.instance.client,
-        _tenantService = tenantService ?? TenantService(),
-        _httpClient = httpClient ?? http.Client(),
-        _preloadedStoreDataLoader = preloadedStoreDataLoader ??
-            ((expectedTenantId) => WebDataBridge.getPreloadedStoreData(
-                  expectedTenantId: expectedTenantId,
-                )) {
+        _tenantService = tenantService ?? TenantService() {
     // The standalone storefront (main_store.dart) provides no TenantService
     // and nothing rebuilds on auth events by itself, so this service owns
     // that lifecycle: subscribe the identity owner idempotently and relay
@@ -165,8 +156,6 @@ class WebsiteService extends ChangeNotifier {
 
   final SupabaseClient _supabase;
   final TenantService _tenantService;
-  final http.Client _httpClient;
-  final WebsitePreloadedStoreDataLoader _preloadedStoreDataLoader;
   final Set<String> _legacyPublicCacheEvictionStarted = <String>{};
 
   // Perf logs are enabled in debug, or in release via:
@@ -462,17 +451,15 @@ class WebsiteService extends ChangeNotifier {
   // UNIFIED PUBLIC STORE DATA LOADER (PERFORMANCE OPTIMIZED)
   // ============================================================================
 
-  // Cloudflare edge cache URL - caches Supabase responses at edge nodes
-  static const String _edgeCacheUrl =
-      'https://vinabike-edge-cache.vinabike.workers.dev';
-
   // Local cache refresh TTL for public store bootstrap.
   // If we have recent cached settings+blocks, skip the immediate network refresh.
   static const Duration _publicStoreBootstrapRefreshTTL = Duration(seconds: 30);
   static const Duration _publicStoreBootstrapRetainTTL = Duration(hours: 24);
 
-  /// Load ALL public store data - tries edge cache first, falls back to Supabase
-  /// Edge cache: ~50ms (cache hit) vs Supabase direct: ~700ms
+  /// Load ALL public store data in one read (`get_public_store_data`).
+  ///
+  /// [forceRefresh] reads it even when this device's copy is a few seconds
+  /// old.
   Future<void> loadPublicStoreDataUnified(
     String tenantId, {
     bool forceRefresh = false,
@@ -512,9 +499,8 @@ class WebsiteService extends ChangeNotifier {
 
   Map<String, dynamic>? _validatedPublicStorePayload(
     Object? candidate,
-    _WebsiteTenantScopeLease lease, {
-    required String source,
-  }) {
+    _WebsiteTenantScopeLease lease,
+  ) {
     if (!_ownsTenantScope(lease) || candidate is! Map) return null;
 
     final payload = Map<String, dynamic>.from(candidate);
@@ -523,7 +509,7 @@ class WebsiteService extends ChangeNotifier {
         payload['settings'] is! Map ||
         payload['blocks'] is! List) {
       debugPrint(
-        '⚠️ [WebsiteService] Rejected $source public-store payload: '
+        '⚠️ [WebsiteService] Rejected public-store payload: '
         'tenant identity or shape mismatch.',
       );
       return null;
@@ -612,109 +598,20 @@ class WebsiteService extends ChangeNotifier {
             '⏱️ [PublicStorePerf] loadPublicStoreDataUnified start tenant=$tenantId');
       }
 
-      // Try edge cache first (Cloudflare Worker - 5 min TTL)
-      // Cache HIT: ~100ms, Cache MISS: ~1000ms
-      Map<String, dynamic>? response;
-      String source = 'unknown';
-
-      // 1. Try PRE-FETCHED data (injected by index.html)
-      // This is the fastest path (0ms wait if download is faster than app load)
-      // NOTE: For explicit user refresh (logo/home), skip prefetch to avoid
-      // reusing stale boot-time data.
-      if (!forceRefresh) {
-        try {
-          final swPrefetch = Stopwatch()..start();
-          final preloaded = await _preloadedStoreDataLoader(tenantId);
-          if (!_ownsTenantScope(lease)) return;
-          if (preloaded != null) {
-            response = _validatedPublicStorePayload(
-              preloaded,
-              lease,
-              source: 'PREFETCH_JS',
-            );
-            if (response != null) {
-              source = 'PREFETCH_JS';
-              if (_perfLogsEnabled) {
-                debugPrint(
-                    '⏱️ [PublicStorePerf] Source=$source step=${swPrefetch.elapsedMilliseconds}ms');
-              }
-            }
-          }
-          if (response == null) {
-            if (_perfLogsEnabled) {
-              debugPrint(
-                  '⏱️ [PublicStorePerf] Prefetch miss: ${swPrefetch.elapsedMilliseconds}ms');
-            }
-          }
-        } catch (e) {
-          if (_perfLogsEnabled) {
-            debugPrint('⏱️ [PublicStorePerf] Prefetch error: $e');
-          }
-        }
-      }
-
-      // 2. Try edge cache (if pre-fetch missed)
-      // Explicit force refreshes should bypass cached worker responses.
-      if (response == null && !forceRefresh) {
-        try {
-          final swEdge = Stopwatch()..start();
-          final cacheResponse = await _tryEdgeCache(tenantId);
-          if (!_ownsTenantScope(lease)) return;
-          if (cacheResponse != null) {
-            response = _validatedPublicStorePayload(
-              cacheResponse,
-              lease,
-              source: 'EDGE_CACHE',
-            );
-            if (response != null) {
-              source = cacheResponse['_cache'] == 'HIT'
-                  ? 'EDGE_CACHE_HIT'
-                  : 'EDGE_CACHE_MISS';
-              if (_perfLogsEnabled) {
-                debugPrint(
-                    '⏱️ [PublicStorePerf] Source=$source step=${swEdge.elapsedMilliseconds}ms');
-              }
-            }
-          }
-          if (response == null) {
-            if (_perfLogsEnabled) {
-              debugPrint(
-                  '⏱️ [PublicStorePerf] Edge cache miss/null: ${swEdge.elapsedMilliseconds}ms');
-            }
-          }
-        } catch (e) {
-          if (_perfLogsEnabled) {
-            debugPrint('⏱️ [PublicStorePerf] Edge cache error: $e');
-          }
-        }
-      }
-
-      // Fallback to direct Supabase RPC if edge cache fails
+      final swRpc = Stopwatch()..start();
+      final answer = await _supabase
+          .rpc('get_public_store_data', params: {'p_tenant_id': tenantId});
+      if (!_ownsTenantScope(lease)) return;
+      final response = _validatedPublicStorePayload(answer, lease);
       if (response == null) {
-        final swRpc = Stopwatch()..start();
-        final directResponse = await _supabase
-            .rpc('get_public_store_data', params: {'p_tenant_id': tenantId});
-        if (!_ownsTenantScope(lease)) return;
-        response = _validatedPublicStorePayload(
-          directResponse,
-          lease,
-          source: 'SUPABASE_DIRECT',
+        throw StateError(
+          'La proyección pública no declaró el tenant solicitado.',
         );
-        if (response == null) {
-          throw StateError(
-            'La proyección pública no declaró el tenant solicitado.',
-          );
-        }
-        source = 'SUPABASE_DIRECT';
-
-        if (_perfLogsEnabled) {
-          debugPrint(
-              '⏱️ [PublicStorePerf] Source=$source step=${swRpc.elapsedMilliseconds}ms');
-        }
       }
-
-      // debugPrint(
-      //     '⏱️ [WebsiteService] Data loaded ($source): ${sw.elapsedMilliseconds}ms');
+      if (_perfLogsEnabled) {
+        debugPrint('⏱️ [PublicStorePerf] get_public_store_data: '
+            '${swRpc.elapsedMilliseconds}ms');
+      }
 
       // Parse settings/blocks.
       // NOTE: On the public store we don't need theme presets, so avoid
@@ -782,7 +679,7 @@ class WebsiteService extends ChangeNotifier {
           debugPrint(
               '⏱️ [PublicStorePerf] Network payload matches cache; skipping notify');
           debugPrint(
-              '⏱️ [PublicStorePerf] Total loadPublicStoreDataUnified: ${swTotal.elapsedMilliseconds}ms (source=$source)');
+              '⏱️ [PublicStorePerf] Total loadPublicStoreDataUnified: ${swTotal.elapsedMilliseconds}ms');
         }
         return;
       }
@@ -803,7 +700,7 @@ class WebsiteService extends ChangeNotifier {
       }
 
       // Persist caches and refresh time BEFORE we log completion.
-      // This makes the next app launch able to skip the edge-cache call.
+      // This makes the next app launch able to skip this read.
       await _persistSettingsToLocalCache(lease, settingsData);
       await _persistBlocksToLocalCache(lease, _blocks);
       await _persistPublicStoreLastRefresh(lease);
@@ -830,7 +727,7 @@ class WebsiteService extends ChangeNotifier {
 
       if (!_ownsTenantScope(lease)) return;
       if (_perfLogsEnabled) {
-        debugPrint('✅ [WebsiteService] Load complete ($source): '
+        debugPrint('✅ [WebsiteService] Load complete: '
             '${_settings.length} settings, ${_blocks.length} blocks');
       }
 
@@ -841,7 +738,7 @@ class WebsiteService extends ChangeNotifier {
 
       if (_perfLogsEnabled) {
         debugPrint(
-            '⏱️ [PublicStorePerf] Total loadPublicStoreDataUnified: ${swTotal.elapsedMilliseconds}ms (source=$source)');
+            '⏱️ [PublicStorePerf] Total loadPublicStoreDataUnified: ${swTotal.elapsedMilliseconds}ms');
       }
     } catch (e) {
       if (!_ownsTenantScope(lease)) return;
@@ -1131,50 +1028,6 @@ class WebsiteService extends ChangeNotifier {
       await prefs.setString(cacheKey, jsonEncode(blocks));
     } catch (e) {
       // Ignore cache write errors
-    }
-  }
-
-  /// Try to fetch data from Cloudflare edge cache
-  /// Returns null if cache is unavailable, otherwise returns the cached data
-  Future<Map<String, dynamic>?> _tryEdgeCache(String tenantId) async {
-    try {
-      final uri = Uri.parse('$_edgeCacheUrl/cache/public-store-data');
-
-      final response = await _httpClient
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'p_tenant_id': tenantId}),
-          )
-          .timeout(const Duration(seconds: 5)); // Don't wait too long
-
-      if (response.statusCode == 200) {
-        // Avoid blocking the UI isolate on mobile.
-        // compute() uses a background isolate on native platforms.
-        return await compute(_decodeJsonMap, response.body);
-      }
-      debugPrint(
-          '⚠️ [WebsiteService] Edge cache returned status: ${response.statusCode}');
-      return null;
-    } catch (e) {
-      debugPrint('⚠️ [WebsiteService] Edge cache request failed: $e');
-      return null;
-    }
-  }
-
-  static Map<String, dynamic> _decodeJsonMap(String body) {
-    return jsonDecode(body) as Map<String, dynamic>;
-  }
-
-  /// Opens a quick connection to the edge-cache host to warm up DNS/TLS.
-  /// This can shave noticeable time off the first real request on mobile.
-  Future<void> warmUpEdgeCacheHost() async {
-    if (kIsWeb) return; // Web uses preconnect/prefetch in index.html.
-    try {
-      final uri = Uri.parse(_edgeCacheUrl);
-      await _httpClient.get(uri).timeout(const Duration(seconds: 2));
-    } catch (_) {
-      // Ignore warmup errors
     }
   }
 
@@ -5666,7 +5519,6 @@ class WebsiteService extends ChangeNotifier {
     _tenantService.removeListener(_onTenantIdentityChanged);
     _ordersChannel?.unsubscribe();
     _cmsPageFreshnessSignal.dispose();
-    _httpClient.close();
     super.dispose();
   }
 }

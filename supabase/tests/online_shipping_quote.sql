@@ -242,7 +242,7 @@ select throws_ok(
       ))
     )
   $$,
-  '40001',
+  'PT409',
   'Shipping quote changed; refresh checkout before paying',
   'checkout rejects a stale customer shipping quote'
 );

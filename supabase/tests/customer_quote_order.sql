@@ -462,7 +462,7 @@ select throws_ok(
     '{"operation_key":"5e1c2a3b-4d5e-4f60-8a71-000000000096","delivery_type":"shipping","payment_method":"transfer",
       "shipping_address_line1":"Calle Uno 123","shipping_city":"Viña del Mar","shipping_state":"Valparaíso",
       "shipping_quote_cost":1000}')$$, current_setting('q5.c')::jsonb ->> 'access_token'),
-  '40001', 'Shipping quote changed; refresh checkout before paying',
+  'PT409', 'Shipping quote changed; refresh checkout before paying',
   'the shipping cost the customer saw has to be the current one');
 select set_config('q5.co', public.accept_public_customer_quote_v1(
   current_setting('q5.c')::jsonb ->> 'access_token',
@@ -552,7 +552,7 @@ select throws_ok(
   format($$select public.accept_public_customer_quote_v1(%L,
     '{"operation_key":"5e1c2a3b-4d5e-4f60-8a71-000000000004","delivery_type":"pickup","payment_method":"transfer"}')$$,
     current_setting('q5.d')::jsonb ->> 'access_token'),
-  '40001', 'quote_stock_changed', 'what the offer promised in stock and is gone is not sold on order silently');
+  'PT409', 'quote_stock_changed', 'what the offer promised in stock and is gone is not sold on order silently');
 reset role;
 select is(
   (select status from public.customer_quotes where id = (current_setting('q5.d')::jsonb ->> 'quote_id')::uuid),

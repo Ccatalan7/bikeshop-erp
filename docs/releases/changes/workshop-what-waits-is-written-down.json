@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "workshop-what-waits-is-written-down",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Lo que el cliente deja para después queda anotado en su bici",
+  "summary": "Antes, una línea que salía con «Ajustar presupuesto» poco después de agregarla no quedaba entre lo pendiente de la bici. Ahora queda siempre, y un presupuesto que ya pasó su fecha también se puede ajustar.",
+  "items": [
+    "«Ya no corre» saca también lo que pidió el diagnóstico de otra visita; antes daba un error."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bike_pending_work.dart",
+      "sha256": "ddd6a82a01500d9d3e09acf9e2f428b8b8d9b56cbe1f7564f3c21c6ca4d0e90e"
+    },
+    {
+      "path": "supabase/migrations/20261231750000_what_waits_stays_in_the_quote.sql",
+      "sha256": "7995f4e76b87655c8552a07ad27dc86e0b011b6619caaeb9da38e83aaaa118ad"
+    }
+  ]
+}

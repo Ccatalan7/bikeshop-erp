@@ -280,7 +280,7 @@ void main() {
     expect(edit, contains('operationKey: _operationKey'));
     expect(edit, contains("_operationKey = const Uuid().v4()"));
     expect(edit, contains('_operationPayload != operationPayload'));
-    expect(edit, contains("text.contains('40001')"));
+    expect(edit, contains("text.contains('PT409')"));
     expect(edit, contains("label: const Text('Recargar pago')"));
     expect(edit, isNot(contains('_db.update(')));
     expect(edit, isNot(contains('_db.insert(')));

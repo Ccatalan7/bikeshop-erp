@@ -518,7 +518,7 @@ begin
     'TRACK-STALE'
   );
   insert into online_lifecycle_results values ('stale', false, 'unexpected success');
-exception when sqlstate '40001' then
+exception when sqlstate 'PT409' then
   insert into online_lifecycle_results values ('stale', true, sqlerrm);
 when others then
   insert into online_lifecycle_results values ('stale', false, sqlstate || ': ' || sqlerrm);

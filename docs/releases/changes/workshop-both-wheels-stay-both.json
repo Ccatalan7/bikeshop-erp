@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "workshop-both-wheels-stay-both",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Un servicio para las dos ruedas queda en las dos",
+  "summary": "Antes, si la indicación nombraba una sola («la trasera primero»), se guardaba sólo en ésa. Ahora queda como se eligió.",
+  "items": [
+    "Al recibir en un celular, «Garantía» se lee entera y la fila no se corre hacia el lado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "7f33cf0be61d0d6232474960c8645abe0f00be5c47a04822e0151734376d67b0"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_parts.dart",
+      "sha256": "bc4c2dd176320ecb1c46b8b292c8e50d3985a6846d2714e5d48c0d90de21788c"
+    }
+  ]
+}

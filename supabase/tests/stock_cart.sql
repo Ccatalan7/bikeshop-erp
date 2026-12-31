@@ -136,7 +136,7 @@ create temp table auto_line as
 select public.stock_cart_ask_v1(pg_temp.cid(21),jsonb_build_array((select line from auto_line)));
 select is((select count(*)::int from public.stock_need_asks_open_internal(pg_temp.cid(1))),1,'la propuesta se convierte en una sola solicitud');
 select throws_ok($$select public.stock_cart_ask_v1(pg_temp.cid(21),jsonb_build_array((select line from auto_line)))$$,
-  '40001','stock_cart_changed','segundo envío de la propuesta anterior');
+  'PT409','stock_cart_changed','segundo envío de la propuesta anterior');
 rollback to auto_request;
 select is(public.stock_cart_save_v1(pg_temp.line(3),0)#>>'{line,revision}','1','la primera persona deja tres');
 select pg_temp.who(12);
@@ -156,7 +156,7 @@ select is(public.stock_cart_identify_v1('123456','sku:101','sin datos')->>'suppl
 select throws_ok($$select public.stock_cart_save_v1(pg_temp.line(7),0)$$,'22023','stock_supplier_unknown','el otro taller no cambia el pedido');
 select pg_temp.who(11);
 select throws_ok($$select public.stock_cart_ask_v1(pg_temp.cid(21),jsonb_build_array(pg_temp.line(3)||'{"revision":3}'))$$,
- '40001','stock_cart_changed','no se pide lo de una lectura vieja');
+ 'PT409','stock_cart_changed','no se pide lo de una lectura vieja');
 create temp table solicitada as select public.stock_cart_ask_v1(pg_temp.cid(21),
   jsonb_build_array((pg_temp.line(3)-'product_id')||'{"revision":4}')) ids;
 select is(public.stock_needs_v1()->'cart','[]'::jsonb,'pedido fuera del carro');
@@ -167,7 +167,7 @@ select is(public.stock_cart_save_v1(pg_temp.line(2)||jsonb_build_object('kind','
           #>>'{line,buy,name}','Ficha de prueba 34','se agrega un producto que no se proponía');
 select throws_ok($$select public.stock_cart_remove_v1(jsonb_build_array(
  pg_temp.line(0)||jsonb_build_object('kind','product','product_id',pg_temp.cid(34),'revision',1),
- pg_temp.line(0)||'{"revision":1}'))$$,'40001','stock_cart_changed','un retiro grupal con conflicto se revierte entero');
+ pg_temp.line(0)||'{"revision":1}'))$$,'PT409','stock_cart_changed','un retiro grupal con conflicto se revierte entero');
 select is((select quantity from public.stock_cart_lines where tenant_id=pg_temp.cid(1) and kind='product'),2,'ni la primera se quitó');
 select public.stock_cart_remove_v1(jsonb_build_array(
  pg_temp.line(0)||jsonb_build_object('kind','product','product_id',pg_temp.cid(34),'revision',1),

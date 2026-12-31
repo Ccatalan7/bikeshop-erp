@@ -438,7 +438,7 @@ select throws_ok(
     (select receipt->>'need_id' from supply_free_text_result),
     'stale edit', 'unit', 'supply-update-stale'
   ),
-  '40001',
+  'PT409',
   'La necesidad cambió; vuelve a cargarla antes de guardar.',
   'stale edits cannot overwrite a newer operator decision'
 );

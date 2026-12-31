@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_parts.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/chat_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
@@ -17,6 +18,16 @@ class FakeJobPartsGateway implements JobPartsGateway {
 
   /// Cómo queda el trabajo después de una decisión.
   List<Map<String, Object?>>? after;
+
+  /// Alguien decidió algo en otro equipo. Nulo si nadie escucha.
+  VoidCallback? elsewhere;
+
+  @override
+  Future<AsyncCallback?> follow(VoidCallback changed) async {
+    commands.add('follow');
+    elsewhere = changed;
+    return () async => elsewhere = null;
+  }
 
   @override
   Future<JobPartsRead?> load([List<String>? jobIds]) async {

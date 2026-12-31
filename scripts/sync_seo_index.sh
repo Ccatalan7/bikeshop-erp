@@ -804,10 +804,19 @@ cat > "$INDEX_FILE" << HEREDOC
   </script>
 
   <meta name="mobile-web-app-capable" content="yes">
+  <!-- Un iPhone sólo recibe avisos en la página que abre como app: esto lo asegura
+       aunque no alcance a leer el manifiesto al agregarla a Inicio. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="$BUSINESS_NAME_HTML">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-  <link rel="icon" type="image/png" href="favicon.png" />
+  <!-- Chrome puntúa cada ícono contra 16 y 32 px y baja uno solo: con sólo el
+       de 16 lo estira al doble en una pantalla Retina y la pestaña se ve
+       pixelada (2026-11-13). El de 32 gana por calce exacto. -->
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon.png" />
   <script>
     (function () {
       var path = window.location.pathname || '';
@@ -831,8 +840,6 @@ cat > "$INDEX_FILE" << HEREDOC
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="preconnect" href="https://vinabike-edge-cache.vinabike.workers.dev" crossorigin>
-  <link rel="dns-prefetch" href="//vinabike-edge-cache.vinabike.workers.dev">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="//www.gstatic.com">
   <link rel="preconnect" href="https://xzdvtzdqjeyqxnkqprtf.supabase.co" crossorigin>
@@ -901,58 +908,6 @@ cat > "$INDEX_FILE" << HEREDOC
   $JSON_LD_SAFE
   </script>
 
-  <!-- Pre-fetch public store data ASAP (overlaps Flutter engine startup) -->
-  <script>
-    (function () {
-      try {
-        // Prefetch only for the canonical configured host.
-        var host = (window.location.host || '').toLowerCase();
-        if (host.startsWith('www.')) host = host.substring(4);
-
-        var canonicalHost = $CANONICAL_HOST_JSON;
-        if (host !== canonicalHost) return;
-
-        var tenantId = '$TENANT_ID';
-        var edgeUrl = 'https://vinabike-edge-cache.vinabike.workers.dev/cache/public-store-data';
-
-        // Exposed as a Promise so Flutter can await it via WebDataBridge
-        window.flutter_injected_preloaded_data = (async function () {
-          var controller = new AbortController();
-          var timeout = setTimeout(function () { controller.abort(); }, 4500);
-          try {
-            var res = await fetch(edgeUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ p_tenant_id: tenantId }),
-              signal: controller.signal,
-              credentials: 'omit',
-            });
-
-            if (!res.ok) return null;
-            var responseData = await res.json();
-            if (
-              !responseData ||
-              typeof responseData !== 'object' ||
-              Array.isArray(responseData) ||
-              responseData.tenant_id !== tenantId
-            ) {
-              return null;
-            }
-            return {
-              tenant_id: responseData.tenant_id,
-              payload: responseData,
-            };
-          } catch (e) {
-            return null;
-          } finally {
-            clearTimeout(timeout);
-          }
-        })();
-      } catch (e) {
-        // Ignore prefetch failures
-      }
-    })();
-  </script>
 </head>
 
 <body>

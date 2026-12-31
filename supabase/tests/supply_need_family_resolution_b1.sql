@@ -606,7 +606,7 @@ select throws_ok(
       '99d40000-0000-4000-8000-000000000081', 2, 99,
       'Motivo.', 'b1-stale-revision'
     )$$,
-  '40001',
+  'PT409',
   'La interpretación cambió; vuelve a revisar el stock.',
   'a rejection cannot refer to an interpretation that is no longer governing'
 );

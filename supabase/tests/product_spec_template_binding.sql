@@ -66,8 +66,8 @@ select is((select to_jsonb(p)-array['spec_template_id','spec_revision','updated_
 select ok((pg_temp.assign_binding('bind-tire','tire')->>'replayed')::boolean,'retry replays the reviewed assignment');
 select is((select spec_revision from public.products where id='99b80000-0000-4000-8000-000000000020'),(select spec_revision+1 from original_revision),'replay does not advance revision');
 select throws_ok($$select pg_temp.assign_binding('bind-tire','chain')$$,'23505',null,'same operation cannot mean a different assignment');
-select throws_ok($$select pg_temp.assign_binding('stale-bind','chain',p_revision=>-1)$$,'40001',null,'stale revision cannot reassign');
-select throws_ok($$select pg_temp.assign_binding('stale-time','chain',p_updated=>'2000-01-01'::timestamptz)$$,'40001',null,'stale timestamp cannot reassign');
+select throws_ok($$select pg_temp.assign_binding('stale-bind','chain',p_revision=>-1)$$,'PT409',null,'stale revision cannot reassign');
+select throws_ok($$select pg_temp.assign_binding('stale-time','chain',p_updated=>'2000-01-01'::timestamptz)$$,'PT409',null,'stale timestamp cannot reassign');
 select throws_ok($$select public.save_product_spec_facts_v1('99b80000-0000-4000-8000-000000000020',array[(select id from public.spec_definitions where key='link_count')],'{}')$$,'23514',null,'legacy writer cannot delete a preserved former-family fact');
 select is(public.get_product_spec_editor_context_v1('99b80000-0000-4000-8000-000000000020',null)->>'technical_family','tire','draft without category keeps explicit identity');
 update public.products set category_id=null where id='99b80000-0000-4000-8000-000000000020';

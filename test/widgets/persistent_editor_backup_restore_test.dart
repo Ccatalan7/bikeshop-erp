@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -44,9 +43,6 @@ class _RestoreWebsiteService extends WebsiteService {
           tenantService: TenantService.testing(
             currentUserId: () => null,
             profileLookup: (_) async => const [],
-          ),
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
           ),
         );
 

@@ -225,11 +225,6 @@ _ServiceHarness _service(
       currentUserId: () => null,
       profileLookup: (_) async => const [],
     ),
-    httpClient: MockClient(
-      (request) async => throw StateError(
-        'Tenant projection tests must not use the WebsiteService edge client.',
-      ),
-    ),
   );
   return _ServiceHarness(service: service, supabase: supabase);
 }

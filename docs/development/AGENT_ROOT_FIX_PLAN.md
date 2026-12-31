@@ -2130,15 +2130,16 @@ con el cursor en un campo cuenta sólo si termina en Enter. Dónde:
 `product_list_page.dart`, `pos_dashboard_page.dart`, `sales_invoice_editor.dart`,
 `invoice_form_page.dart` y `purchase_invoice_form_page.dart`. Liviano.
 
-**R-101 · Guardar un juego, convertir a juego o preparar una compra se queda
-esperando si otra persona guardó antes (2026-12-15).** 84 funciones rechazan
-un choque con `40001`, que PostgREST 14 repite sin tope: la app recibe un corte
-y no el aviso, y la base sigue dando vueltas. La app llama tres de ellas desde
-productos y compras (`save_product_set_aggregate`, la conversión a juego y
-`prepare_purchase_plan_product_v1`); las demás, sin revisar. Arreglo: `PT409`,
-función por función, mirando que la app reconozca el código nuevo, como en la
-ficha de producto (`20261215214128`). La consulta que las lista está en
-`AGENT_DATABASE_CONTRACT.md`. Liviano por función.
+**R-101 · Un choque entre dos personas dejaba a la app esperando y a la base
+dando vueltas (2026-12-15, cerrado el 2026-12-31, `20261231760000`).** 81
+funciones contestaban «otra persona lo cambió antes» con `40001`, que PostgREST
+14 repite sin tope: guardar una tarea, un carro, una nómina, un proveedor o una
+conciliación que otro acababa de cambiar terminaba en un corte y no en el
+aviso. → 77 contestan `PT409`, que llega al tiro; el mensaje y la pista de cada
+una quedan iguales, y la app lo reconoce en un solo lugar
+(`changedMeanwhile`). Cuatro se quedan con `40001` porque ahí repetir sí
+resuelve. Ensayado en producción con su vuelta atrás: de 3.730 funciones
+cambian 77, y sólo su código. Con `R-383`.
 
 **R-103 · Una misma persona puede quedar con dos fichas de cliente
 (2026-12-15).** Con el nombre escrito de otra forma y sin celular nada avisa:
@@ -3289,11 +3290,11 @@ trabajo está a nombre de la otra, `ensure_whatsapp_conversation_binding` lo rec
 se construye nada por ahora. → Si llega a pasar, que el aviso salga por la conversación que ya tiene ese celular, sin
 cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 
-**R-198 · El repuesto decidido en un equipo no llega a la tabla abierta en otro (2026-12-24, abierto, leve).**
-`job_parts_v1` se lee al cargar la tabla, y sus tablas (`supply_need_links`, `job_part_tells`) no avisan por
-`table-changes`. Con «pedido» marcado en el celular, el computador sigue diciendo «por pedir» hasta la próxima carga.
-Hoy 1 de 21 trabajos abiertos espera un repuesto. → Que avisen, y releer ese trabajo con `JobPartsService.loadJob`.
-Leer también mueve el trabajo si la pieza llegó: probar que dos equipos abiertos no se respondan entre sí.
+**R-198 · El repuesto decidido en un equipo no llegaba a la tabla abierta en otro (2026-12-24; cerrado el 2026-12-31).** Con «pedido»
+marcado en el celular, el computador seguía diciendo «por pedir» hasta la próxima carga: otra persona podía pedirlo de nuevo.
+→ `supply_needs` y `supply_need_links` ya avisaban por `table-changes`, desde el carro por proveedor; faltaba quien escuchara. La tabla
+de trabajos escucha mientras está abierta (`JobPartsService.watch`) y lee una vez por decisión. Leer no escribe si no hay nada que poner
+al día (medido con `rollback`: dos lecturas seguidas, 65 y 40 ms, cero escrituras), así que dos equipos abiertos no se responden.
 
 **R-199 · El caché de borde de Cloudflare ya nadie lo lee (2026-12-24; dormido desde el 2026-12-31, falta sacar el código).** Se hizo para la portada
 en Flutter; hoy todas las páginas públicas salen del servidor de la tienda (medido ese día: ninguna de las nueve probadas
@@ -3317,8 +3318,9 @@ examen con el modelo real y prenderlo con la próxima versión.
 quedaron cortas. Lo encontró la sesión de las fotos; de 11.326 archivos, ninguno lo subió un cliente. → Cada taller guarda y cambia lo
 suyo, por el número que lleva la ruta; las antiguas, sin número, son de Viñabike. Ensayado con las cuentas reales y comprobado con la
 sesión del ERP (sube, lista y borra). La primera versión preguntaba por foto y una lista pasaba de 12 a 180 ms: el taller de la persona
-va en su propio `select` y la ruta se mira antes, y quedó en 30. **Falta:** que la app ponga siempre el número (hoy `inventory/products`
-va sin él); hasta entonces otro taller no podría subir por ese camino.
+va en su propio `select` y la ruta se mira antes, y quedó en 30. La app ponía el número en unas carpetas y en otras no (productos,
+categorías, clientes y el logo): ahora lo pone la única función por donde sube todo (`ImageService.folderOfShop`), y otro taller también
+puede.
 
 **R-380 · «Sigue leyendo» ofrecía la romería en todas las guías (2026-12-31, cerrado).** Al final de cada guía del sitio salían las tres
 más nuevas, tuvieran o no que ver: desde noviembre la primera era Lo Vásquez, también para quien leía de frenos. → Van primero las guías
@@ -3336,15 +3338,33 @@ cancelado todavía lo quiere. El estado del presupuesto no se toca: al deshacer 
 de lectura de `bug-screenshots` puesta por un guion de febrero y no por una migración. Se quita y el espacio queda privado. Ninguna
 pantalla las muestra (son de `bug_reports`, la tabla anterior a `problem_reports`); el equipo las abre con su cuenta.
 
-**R-375 · La página de un trabajo se rehace por partes (2026-12-31, la primera lista y apagada).** Medida el 30 de diciembre en un
+**R-375 · La página de un trabajo se rehace por partes (2026-12-31, lista y apagada).** Medida el 30 de diciembre en un
 teléfono: la primera línea del trabajo salía a 1.103 px, después del cliente, la bici, los plazos y el diagnóstico, y la página medía 4,3
 pantallas para dos líneas de mediana. Mostraba además un trabajo con repuestos por pedir igual que uno sin nada pendiente. → `JobPage`:
 el encargo, las líneas con lo que espera cada una (por pedir, en camino, por aprobar, sin stock), cuánto, y lo demás en filas que se
 abren; un botón, el paso que sigue. La primera línea queda entre 290 y 420 px, y en el computador entra entera en una pantalla. No lee nada
 nuevo: junta lo que la tabla, «Hoy» y el chat ya leían por separado (`JobPageReading`). Sale con «trabajo» en `new_screens`.
-**Falta:** (2) cambiar una línea, su precio y el lado ahí mismo, y agregar otra, sin abrir el formulario; (3) el presupuesto con lo que va
-y lo que queda para después, y el diagnóstico a la vista. El formulario de siempre sigue siendo el que edita, con `?tab=` o `?editar=1`.
-**Encenderla** cuando las tres estén y el dueño la haya mirado.
+**Segunda parte (31 de diciembre):** una línea se abre donde se lee y ahí se le cambian cantidad, precio, lado e indicaciones; «Quitar»,
+«El cliente no quiso» y «Agregar», con el catálogo o escrito a mano. Se guarda solo y se deshace diez segundos (`JobLinesEditor`), por los
+mismos comandos del formulario. Ensayado con los 18 trabajos abiertos y vuelta atrás: guardar sin cambiar nada deja todo igual; un precio,
+una cantidad, quitar o agregar mueve sólo esa línea, el costo del trabajo y su factura en borrador; los 5 que la base no deja tocar son
+los mismos que la página protege. Con las 2.173 líneas reales, cambiar una cosa no arrastra otra. Siguen en el formulario, que se abre en
+«Productos»: las preguntas de un servicio («Configurar»), cambiar un producto por otro, pasar una línea a otra bici y ordenarlas.
+**Tercera parte (31 de diciembre):** mientras el cliente no dice que sí, las líneas van en «Lo que pidió», «Recomendado» y «Puede
+esperar», cada una con su porqué y su casilla; sin marcar, espera en su lugar y el total cambia al tocar. Lo que el diagnóstico encontró
+y nadie agregó va al final de su grupo: se agrega con un toque o se elige ahí mismo. Aprobado, lo que esperó y lo de otras visitas es una
+fila, «Para después», que parte abierta al retirar. El diagnóstico se contesta en la página, por partes; en una bici sin líneas que nadie
+ha mirado va primero. No escribe otra regla: usa `job_quote_kinds_v1`, «Ajustar», lo pendiente de la bici y el diagnóstico rápido
+(`20261231750000`). Abre en 1,2 a 2,2 segundos desde Seattle, en la app de prueba. **Encenderla** cuando el dueño la haya mirado.
+
+**R-384 · La vigencia de un presupuesto corre desde que se crea y no desde que se envía (2026-12-31, abierto, leve).** Por eso 4 de los
+9 abiertos estaban vencidos sin haber salido nunca. → Que parta al enviarlo; hoy «Sigue» y «Ajustar» la borran al volver a presentarlo.
+También chicas: «No hace falta» se guarda por pieza y motivo, no por lado, así que con las dos ruedas gastadas se descartan juntas; y una
+línea de $0 que sale no queda anotada, porque no hay monto que ofrecer.
+
+**R-382 · La búsqueda de productos ofrece lo archivado (2026-12-31, abierto, leve).** 57 fichas que no están unidas a otra. El formulario
+del trabajo, la venta rápida, el punto de venta y la factura las muestran para agregar; la página nueva del trabajo, no. En 120 días
+nadie agregó una a un trabajo. → Que `searchProducts` lo diga por quien vende, porque Movimientos sí necesita encontrarlas.
 
 **R-250 · La mitad de las bicis entra sin precio y el botón que debería ponérselo no lo pone (2026-12-29, las dos mitades andando desde el 31 de diciembre con la 1.31.0; medir el 14 de enero).**
 De 79 bicis recibidas entre el 21 de noviembre y el 27 de diciembre, 41 quedaron sin ninguna línea al recibirlas y 22 pasaron más
@@ -3360,6 +3380,15 @@ precio» y al lado queda «Recibir · ≈ $12.000», que lo agrega y recibe en u
 `company_settings.intake_asked_price` (encendido el 31 de diciembre), y no estorba al diagnóstico rápido, que se abre después de recibir. Un cuadro después de recibir no sirve: el mesón ya
 terminó. De 45 pedidos puntuales con precio completo desde septiembre, 27 quedaban a menos de $2.000 o 15 % de lo cobrado; en casi
 todos los demás se agregó algo por el camino.
+- 2026-12-31 · **Lo que el cliente dejaba para después se perdía si la línea llevaba menos de una hora.** Una línea que sale de un
+  trabajo antes de una hora se toma por una corrección, y «Ajustar presupuesto» usaba ese mismo camino: el mensaje al cliente decía que
+  quedaba anotado y no quedaba. Además, de 26 cosas que `job_quote_kinds_v1` daba por no agregadas en 60 días, 10 ya las había descartado
+  alguien o habían salido de ese presupuesto. → Lo que se deja a propósito lleva su marca y cuenta desde el primer minuto; lo descartado
+  no vuelve (`20261231750000`). **Lección:** «salió del trabajo» no dice por qué salió: quien lo saca lo escribe en el momento.
+- 2026-12-31 · **Un presupuesto que pasó su fecha no se podía ajustar.** → Guardar no mira la fecha; volver a presentarlo lo reabre,
+  como ya hacía «Sigue». El que alguien marcó vencido o rechazado se sigue protegiendo.
+- 2026-12-31 · **«Ya no corre» daba un error en lo que pidió el diagnóstico de otra visita**, en el formulario y en la ficha de la bici:
+  eso nunca fue una línea, y se mandaba un id vacío. → Lo reparte `BikePendingWorkService.dismiss`.
 - 2026-12-29 · **R-273, abierta: la caja llega y la compra se ingresa días después.** De los pedidos de los últimos 60 días con entrega avisada por el
   courier, entre la entrega y el ingreso pasaron de 2 a 7 días, y en uno 25. Mientras tanto el ERP no tiene ese stock y se puede volver a pedir.
 - 2026-12-29 · **R-265: el turno terminaba y nadie dejaba dicho nada** (`20261231080000` a `20261231082000`, apagado con `today_handoff_mode`). En 60 días hubo
@@ -3376,6 +3405,12 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-31 · **R-381: «Las dos» ruedas se guardaba en una sola si la indicación la nombraba.** Al guardar, una línea que todavía no
+  dice de qué sistema es saca su lado de las palabras del nombre y de la nota (`_systemNamedBy`), y eso pisaba lo que alguien había
+  elegido: 1 de las 21 líneas con «Las dos» quedó atrás, y a 26 de las reales les habría pasado al elegirlo. Nombrar el cassette en la
+  nota le quitaba el lado a un cambio de piola. → Lo elegido manda. Un repuesto de transmisión sigue sin lado: lo dice su ficha.
+  Pruebas en `job_form_lines_test.dart`. De paso, un control de opciones sin valor (`VbSegmented`) ya no muestra elegida la primera, y
+  «Garantía» se lee entera al recibir en un celular.
 - 2026-12-31 · **R-374: lo que un proveedor dejó de traer se le seguía pidiendo** (`20261231630000`). Quitarle una marca a un proveedor la
   sacaba de su ficha y del buscador, pero la lista de compras miraba sólo a quién se le compró la última vez. Un distribuidor avisó en
   noviembre que desde el 1 de enero deja una marca: 43 productos de la lista habrían ido en su pedido. → `supplier_left_brands_internal`

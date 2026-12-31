@@ -1901,7 +1901,10 @@ class AppRouter {
                 return NewScreenGate(
                   'trabajo',
                   title: 'Trabajo',
-                  fresh: (_) => workshop.JobPage(jobId: jobId),
+                  fresh: (_) => workshop.JobPage(
+                    jobId: jobId,
+                    exitGuardScope: jobFormExitKey(state),
+                  ),
                   usual: (_) => form(),
                 );
               },

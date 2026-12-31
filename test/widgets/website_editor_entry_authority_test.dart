@@ -48,7 +48,6 @@ class _FakeCapabilityWebsiteService extends WebsiteService {
   _FakeCapabilityWebsiteService({
     required super.supabase,
     required super.tenantService,
-    required super.httpClient,
     this.syncSnapshot,
   });
 
@@ -95,10 +94,6 @@ SupabaseClient _gateSupabaseClient() => SupabaseClient(
       ),
     );
 
-MockClient _gateHttpClient() => MockClient(
-      (request) async => throw StateError('no edge calls in gate tests'),
-    );
-
 _FakeCapabilityWebsiteService _service({
   WebsiteEditorCapabilitySnapshot? sync,
 }) {
@@ -108,7 +103,6 @@ _FakeCapabilityWebsiteService _service({
       currentUserId: () => null,
       profileLookup: (_) async => const [],
     ),
-    httpClient: _gateHttpClient(),
     syncSnapshot: sync,
   );
 }
@@ -185,7 +179,6 @@ class _AuthLifecycleWebsiteService extends WebsiteService {
   _AuthLifecycleWebsiteService({
     required super.supabase,
     required _MutableTenantService tenantService,
-    required super.httpClient,
   })  : mutableTenant = tenantService,
         super(tenantService: tenantService);
 
@@ -233,7 +226,6 @@ class _SequencedResolveWebsiteService extends WebsiteService {
   _SequencedResolveWebsiteService({
     required super.supabase,
     required super.tenantService,
-    required super.httpClient,
   });
 
   String identity = 'user-a';
@@ -400,7 +392,6 @@ void main() {
           profileLookup: (_) async =>
               throw http.ClientException('profile lookup down'),
         ),
-        httpClient: _gateHttpClient(),
       );
       expect(service.editorCapabilitySync('tenant-1'), isNull,
           reason: 'Cold cache stays cold after a failed lookup.');
@@ -417,7 +408,6 @@ void main() {
           currentUserId: () => 'user-a',
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       );
       final snapshot = await service.resolveEditorCapability('tenant-1');
       expect(snapshot.granted, isFalse);
@@ -798,7 +788,6 @@ void main() {
       final service = _AuthLifecycleWebsiteService(
         supabase: _gateSupabaseClient(),
         tenantService: tenantService,
-        httpClient: _gateHttpClient(),
       );
       final harness = await pumpStorefront(
         tester,
@@ -847,7 +836,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       );
       final harness = await pumpStorefront(
         tester,
@@ -910,7 +898,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )
         ..identity = 'user-a'
         ..syncSnapshot = _grantedA;
@@ -963,7 +950,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )
         ..identity = 'user-a'
         ..syncSnapshot = _grantedA;
@@ -1024,7 +1010,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'user-a';
       final harness = await pumpStorefront(
         tester,
@@ -1058,7 +1043,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )
         ..identity = 'user-a'
         ..syncSnapshot = _grantedA;
@@ -1098,7 +1082,6 @@ void main() {
       final service = _SequencedResolveWebsiteService(
         supabase: _gateSupabaseClient(),
         tenantService: tenantService,
-        httpClient: _gateHttpClient(),
       )..identity = 'user-a';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1130,7 +1113,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'user-a';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1199,7 +1181,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'user-a';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1226,7 +1207,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'anon';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1260,7 +1240,6 @@ void main() {
       final service = WebsiteService(
         supabase: _gatedPagesSupabase(gate, requestStarted),
         tenantService: tenantService,
-        httpClient: _gateHttpClient(),
       );
       addTearDown(service.dispose);
       await tenantService.getTenantId();
@@ -1296,7 +1275,6 @@ void main() {
       final service = WebsiteService(
         supabase: _gatedPagesSupabase(gate, requestStarted),
         tenantService: tenantService,
-        httpClient: _gateHttpClient(),
       );
       addTearDown(service.dispose);
       await tenantService.getTenantId();
@@ -1331,7 +1309,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'user-b';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1370,7 +1347,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'anon';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);
@@ -1406,7 +1382,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )
         ..identity = 'user-a'
         ..syncSnapshot = _grantedA;
@@ -1455,7 +1430,6 @@ void main() {
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-        httpClient: _gateHttpClient(),
       )..identity = 'user-b';
       final provider = WebsiteEditModeProvider();
       addTearDown(provider.dispose);

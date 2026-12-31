@@ -4,6 +4,11 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-31 — publicación — [estado](paginas/estado-y-pendientes.md#hecho): en vivo la guía «Medidas de neumáticos de
+  bicicleta», con el botón en la guía de pinchazos y las categorías Cámaras y Neumáticos apuntando a ella. [Prod]
+- 2026-12-31 — corrección — [mapa](paginas/mapa-del-sistema.md), [rendimiento](paginas/rendimiento.md#borde-y-datos),
+  [publicación](paginas/publicacion-y-despliegue.md): sale el caché de Cloudflare que ya nadie leía, y el esquema del mapa dice
+  lo que se midió hoy: todas las páginas las responde el servidor HTML y Flutter queda de reserva. [Repo] [Prod]
 - 2026-12-31 — capacidad — [editor](paginas/editor-del-sitio.md#bloques): bloques «Imagen» (rótulos sobre una foto) y «Tabla»,
   y «Productos» en lista o por medida, con lo que cada ficha dice que calza. Con ellos, la guía «Medidas de neumáticos de
   bicicleta», lista para publicar. «Sigue leyendo» parte por las guías que se enlazan. [Repo]

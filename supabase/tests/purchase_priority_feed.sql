@@ -370,7 +370,7 @@ select throws_ok(
     120,
     'priority-context-stale'
   )$$,
-  '40001',
+  'PT409',
   null,
   'una identidad ausente del feed falla cerrada como selección obsoleta'
 );

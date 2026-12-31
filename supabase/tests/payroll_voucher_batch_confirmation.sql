@@ -354,7 +354,7 @@ select throws_ok(
     'batch:stale:00001',
     '[{"voucher_id":"9b333333-3333-4333-8333-333333333333","expected_reconciliation_version":1}]'::jsonb
   )$$,
-  '40001',
+  'PT409',
   'payroll_voucher_batch_version_conflict',
   'one stale version rejects the batch before confirmation'
 );

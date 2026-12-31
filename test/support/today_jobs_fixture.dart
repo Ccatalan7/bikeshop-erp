@@ -313,7 +313,7 @@ List<Map<String, Object?>> todayJobGlances({String? photo}) => [
               notes:
                   'Tamaño de rueda: 27.5" · Cantidad de perforaciones: 32H · '
                   'Plataforma de freno: Disco Mecánico',
-              answers: {'which_wheel': 'rear'},
+              answers: {'which_wheel': 'rear', 'wheel_size': 'v_27_5'},
               bike: 'jb-w2'),
           _line('l4', 'Mecánica media',
               type: 'service',

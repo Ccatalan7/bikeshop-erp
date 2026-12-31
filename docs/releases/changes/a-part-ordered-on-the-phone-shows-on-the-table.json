@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "a-part-ordered-on-the-phone-shows-on-the-table",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "El repuesto marcado en un equipo se ve al tiro en los otros",
+  "summary": "Lo que se decide de un repuesto en el celular aparece solo en la tabla de trabajos abierta en el computador. Antes seguía «por pedir» hasta volver a cargarla.",
+  "items": [
+    "Vale para «Ya lo pedí», el proveedor, el día en que llega y «Llegó»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "e9374b59858c81a9b346cd0e90de967c2a90c8159c090edc30b0d4f7d9f2f471"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_parts_service.dart",
+      "sha256": "9296af8a3522993c533149d711a3afaff647127cc2cdc595e9c20264ea55fbe4"
+    }
+  ]
+}

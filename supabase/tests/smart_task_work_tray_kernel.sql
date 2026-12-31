@@ -608,7 +608,7 @@ select throws_ok(
   $$select public.smart_task_command_v1(
       (select id from tray_ctx where key = 'task1'), 1, 'complete',
       '{}'::jsonb, 'tray-complete-stale')$$,
-  '40001', null, 'una versión vencida no puede mutar (conflicto optimista)');
+  'PT409', null, 'una versión vencida no puede mutar (conflicto optimista)');
 select lives_ok(
   $$select public.smart_task_command_v1(
       (select id from tray_ctx where key = 'task1'), null, 'unblock',

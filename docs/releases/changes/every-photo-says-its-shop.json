@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "every-photo-says-its-shop",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/image_service.dart",
+      "sha256": "254dc70c1c80c5a34ea35f9a2833fd045b49aba76e81f142b9e4d5a4b88cad03"
+    }
+  ]
+}

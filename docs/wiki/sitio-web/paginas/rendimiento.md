@@ -2,9 +2,9 @@
 titulo: Rendimiento y carga
 resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra contenido antes de Flutter, el borde, las imágenes y cómo se mide contra las Core Web Vitals
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
-archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
+archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-28
+revisado: 2026-12-31
 ---
 
 # Rendimiento y carga
@@ -490,11 +490,13 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
     de 64 bits; el ahorro sería ~1 s de base al día.
   - Un servidor que guardaba la huella de antes recibe el armazón una vez:
     la estampa es texto opaco para él.
-- `web/index.html` precarga `get_public_store_data` desde el Worker de Cloudflare
-  `vinabike-edge-cache` (caché 5 min por región): ~50 ms en caché frente a
-  ~700 ms a Supabase `[Repo: cloudflare-worker/README.md]`.
-- La tienda además llama la función directo aunque acepte la precarga (no
-  investigado, 2026-09-24).
+- **Sin caché de Cloudflare (2026-12-31, R-199).** El Worker
+  `vinabike-edge-cache` se hizo en diciembre de 2025 para la portada en
+  Flutter. Cuando todas las páginas pasaron al servidor HTML dejó de leerlo
+  alguien, y su reloj siguió preguntándole a la base 360 veces al día. Se
+  sacaron el Worker, la precarga de `web/index.html` y la segunda lectura que la
+  tienda Flutter hacía a los 250 ms sólo para corregir lo que traía el caché:
+  ahora lee la base una vez `[Repo 2026-12-31]`.
 
 ## Imágenes
 
@@ -836,7 +838,7 @@ antes de subir.
   contrato en `docs/architecture/storefront-instant-page.md`.
 - Medición en el sitio: evento GA4 `store_ready` con `load_ms` y `load_bucket`
   ([medicion](medicion.md)).
-- Borde: `cloudflare-worker/`. Presupuesto: `scripts/check_storefront_bundle_budget.sh`.
+- Presupuesto: `scripts/check_storefront_bundle_budget.sh`.
 - Archivos compartidos: `SharedFile`, `sharedStylesheet`, `sharedScripts` y
   `sharedFileResponse` en `services/storefront_html/lib/src/shared_files.dart`;
   los valores del tema en `storefrontThemeCss` (`storefront_css.dart`) y

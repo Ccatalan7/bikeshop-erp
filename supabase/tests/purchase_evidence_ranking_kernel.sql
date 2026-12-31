@@ -953,7 +953,7 @@ select throws_ok(
     'balanced',
     'purchase-plan-stale-version-qa'
   ),
-  '40001',
+  'PT409',
   'El plan cambió; vuelve a cargarlo antes de guardar.',
   'stale plan versions cannot overwrite a newer decision'
 );

@@ -316,111 +316,37 @@ void main() {
     );
   });
 
-  test('tenant-mismatched prefetch is discarded before edge hydration',
-      () async {
-    var rpcRequests = 0;
-    var edgeRequests = 0;
-    final harness = _service(
-      (request) async {
-        if (request.url.path.endsWith('/rpc/get_public_store_data')) {
-          rpcRequests++;
-          return _jsonResponse(request, {
-            'tenant_id': _tenantB,
-            'settings': {'store_name': 'Tienda B directa'},
-            'blocks': [_block('direct-block-b')],
-          });
-        }
-        final tenantId = _tenantFromRequest(request);
-        if (request.url.path.endsWith('/website_pages')) {
-          return _jsonResponse(
-            request,
-            [_page(tenantId, title: 'Inicio ${_suffix(tenantId)}')],
-          );
-        }
-        if (request.url.path.endsWith('/website_navigation')) {
-          return _jsonResponse(
-            request,
+  test('a first load reads the store once, from the database', () async {
+    final paths = <String>[];
+    final harness = _service((request) async {
+      paths.add(request.url.path.split('/').last);
+      final tenantId = request.url.path.endsWith('/rpc/get_public_store_data')
+          ? jsonDecode(request.body)['p_tenant_id']?.toString() ?? ''
+          : _tenantFromRequest(request);
+      return _jsonResponse(
+        request,
+        switch (paths.last) {
+          'get_public_store_data' => {
+              'tenant_id': tenantId,
+              'settings': {'store_name': 'Tienda B'},
+              'blocks': [_block('direct-block-b')],
+            },
+          'website_pages' => [
+              _page(tenantId, title: 'Inicio ${_suffix(tenantId)}'),
+            ],
+          'website_navigation' =>
             _navigation(tenantId, label: 'Inicio ${_suffix(tenantId)}'),
-          );
-        }
-        throw StateError(
-          'Unexpected Supabase request: ${request.method} ${request.url}',
-        );
-      },
-      preloadedStoreDataLoader: (_) async => {
-        'tenant_id': _tenantA,
-        'settings': {'store_name': 'Tienda A inyectada'},
-        'blocks': [_block('prefetch-block-a')],
-      },
-      edgeHandler: (request) async {
-        edgeRequests++;
-        return _jsonResponse(request, {
-          'tenant_id': _tenantB,
-          'settings': {'store_name': 'Tienda B edge'},
-          'blocks': [_block('edge-block-b')],
-          '_cache': 'HIT',
-        });
-      },
-    );
+          _ => throw StateError('Unexpected request: ${request.url}'),
+        },
+      );
+    });
     addTearDown(harness.dispose);
 
     await harness.service.loadPublicStoreDataUnified(_tenantB);
 
-    expect(edgeRequests, 1);
-    expect(rpcRequests, 0);
-    expect(harness.service.getSetting('store_name'), 'Tienda B edge');
-    expect(harness.service.blocks.single['id'], 'edge-block-b');
-    final prefs = await SharedPreferences.getInstance();
     expect(
-      prefs.getString('website_public_v2_settings_$_tenantB'),
-      isNot(contains('Tienda A inyectada')),
-    );
-  });
-
-  test('tenant-mismatched edge payload falls through to direct origin',
-      () async {
-    var rpcRequests = 0;
-    final harness = _service(
-      (request) async {
-        if (request.url.path.endsWith('/rpc/get_public_store_data')) {
-          rpcRequests++;
-          return _jsonResponse(request, {
-            'tenant_id': _tenantB,
-            'settings': {'store_name': 'Tienda B directa'},
-            'blocks': [_block('direct-block-b')],
-          });
-        }
-        final tenantId = _tenantFromRequest(request);
-        if (request.url.path.endsWith('/website_pages')) {
-          return _jsonResponse(
-            request,
-            [_page(tenantId, title: 'Inicio ${_suffix(tenantId)}')],
-          );
-        }
-        if (request.url.path.endsWith('/website_navigation')) {
-          return _jsonResponse(
-            request,
-            _navigation(tenantId, label: 'Inicio ${_suffix(tenantId)}'),
-          );
-        }
-        throw StateError(
-          'Unexpected Supabase request: ${request.method} ${request.url}',
-        );
-      },
-      preloadedStoreDataLoader: (_) async => null,
-      edgeHandler: (request) async => _jsonResponse(request, {
-        'tenant_id': _tenantA,
-        'settings': {'store_name': 'Tienda A edge'},
-        'blocks': [_block('edge-block-a')],
-        '_cache': 'HIT',
-      }),
-    );
-    addTearDown(harness.dispose);
-
-    await harness.service.loadPublicStoreDataUnified(_tenantB);
-
-    expect(rpcRequests, 1);
-    expect(harness.service.getSetting('store_name'), 'Tienda B directa');
+        paths.where((path) => path == 'get_public_store_data'), hasLength(1));
+    expect(harness.service.getSetting('store_name'), 'Tienda B');
     expect(harness.service.blocks.single['id'], 'direct-block-b');
   });
 
@@ -468,7 +394,6 @@ void main() {
           'Unexpected Supabase request: ${request.method} ${request.url}',
         );
       },
-      preloadedStoreDataLoader: (_) async => null,
     );
     addTearDown(harness.dispose);
 
@@ -783,8 +708,6 @@ class _ServiceHarness {
 _ServiceHarness _service(
   Future<http.Response> Function(http.Request request) handler, {
   TenantService? tenantService,
-  WebsitePreloadedStoreDataLoader? preloadedStoreDataLoader,
-  Future<http.Response> Function(http.Request request)? edgeHandler,
 }) {
   final supabase = SupabaseClient(
     'https://example.supabase.co',
@@ -799,13 +722,6 @@ _ServiceHarness _service(
           currentUserId: () => null,
           profileLookup: (_) async => const [],
         ),
-    preloadedStoreDataLoader: preloadedStoreDataLoader,
-    httpClient: MockClient(
-      edgeHandler ??
-          (request) async => throw StateError(
-                'The edge client is not expected in force-refresh tests.',
-              ),
-    ),
   );
   return _ServiceHarness(service: service, supabase: supabase);
 }

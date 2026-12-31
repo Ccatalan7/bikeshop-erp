@@ -209,7 +209,7 @@ select throws_ok(
       'Con la versión vieja',
       'note-4-stale'
     )$$,
-  '40001',
+  'PT409',
   'El plan cambió; vuelve a cargarlo antes de guardar.',
   'a stale plan version is refused, not merged'
 );

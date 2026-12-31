@@ -34,6 +34,7 @@ revisado: 2026-10-04
 | 2026-09-27 | el diseño de todo el ERP queda a criterio del agente |
 | 2026-10-03 | nace este wiki |
 | 2026-10-04 | plan de migración del sitio y su editor a HTML, con una ficha de prueba en Dart medida (2,6 s contra 23,9 s); el dueño la aprueba el mismo día y empieza la fase 0 |
+| 2026-12-31 | sale el Worker de Cloudflare de los datos de portada: ninguna página lo leía (R-199) |
 
 `[Repo]` `[Consola]`
 

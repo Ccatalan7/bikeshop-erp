@@ -156,9 +156,6 @@ class _HubWebsiteService extends WebsiteService {
               {'tenant_id': _tenantId, 'role': 'admin', 'permissions': null},
             ],
           ),
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 
   @override

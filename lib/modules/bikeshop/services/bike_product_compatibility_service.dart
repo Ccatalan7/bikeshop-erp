@@ -526,7 +526,7 @@ class BikeProductCompatibilityService {
       return const {};
     }
 
-    await _ensureProductSpecs(products: products, tenantId: bike.tenantId);
+    await _ensureProductSpecs(products.map((product) => product.id));
 
     final assessments = <String, ProductCompatibilityAssessment>{};
     for (final product in products) {
@@ -604,12 +604,17 @@ class BikeProductCompatibilityService {
   Future<Map<String, Map<String, dynamic>>> productSpecValues({
     required List<Product> products,
     required String tenantId,
-  }) async {
-    if (products.isEmpty) return const {};
-    await _ensureProductSpecs(products: products, tenantId: tenantId);
+  }) =>
+      specValuesOf([for (final product in products) product.id]);
+
+  /// Lo mismo, sabiendo sólo qué productos son.
+  Future<Map<String, Map<String, dynamic>>> specValuesOf(
+      Iterable<String> productIds) async {
+    if (productIds.isEmpty) return const {};
+    await _ensureProductSpecs(productIds);
     return {
-      for (final product in products)
-        product.id: _productSpecCache[product.id]?.values ?? const {},
+      for (final id in productIds)
+        id: _productSpecCache[id]?.values ?? const {},
     };
   }
 
@@ -628,11 +633,9 @@ class BikeProductCompatibilityService {
     }
   }
 
-  Future<void> _ensureProductSpecs({
-    required List<Product> products,
-    required String tenantId,
-  }) async {
-    final missingIds = products.map((product) => product.id).where((productId) {
+  /// El taller lo pone la sesión, en la base.
+  Future<void> _ensureProductSpecs(Iterable<String> productIds) async {
+    final missingIds = productIds.toSet().where((productId) {
       final cached = _productSpecCache[productId];
       return cached == null ||
           !cached.values.containsKey('__binding_source') ||

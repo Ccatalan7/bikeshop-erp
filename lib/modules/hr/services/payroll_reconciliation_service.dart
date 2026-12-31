@@ -14,6 +14,7 @@ import 'payroll_statement_extraction_service.dart';
 import 'payroll_statement_matcher.dart';
 import 'payroll_statement_veryfi_ocr.dart';
 import 'payroll_voucher_service.dart';
+import '../../../shared/utils/error_words.dart';
 
 typedef PayrollReconciliationRpc = Future<dynamic> Function(
   String functionName,
@@ -899,7 +900,7 @@ class PayrollReconciliationService {
       );
     }
 
-    if (code == '40001' ||
+    if (changedMeanwhile(code) ||
         code == '23505' ||
         _containsAny(evidence, const <String>[
           'version conflict',

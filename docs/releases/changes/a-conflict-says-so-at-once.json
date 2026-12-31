@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "a-conflict-says-so-at-once",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Si otra persona lo cambió antes, se sabe al tiro",
+  "summary": "Al guardar algo que otra persona acaba de cambiar, la app lo dice de inmediato y ofrece recargar. Antes quedaba esperando y terminaba en un error sin explicación.",
+  "items": [
+    "Vale para tareas, carros de compra, nóminas, proveedores, pedidos web y conciliación bancaria."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/job_line_approvals.dart",
+      "sha256": "92bfe48466fdd21bde31349c2a8de73e4e169ac42c64ec11bf39afd6754e6807"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_employee_payment_method_command.dart",
+      "sha256": "8969136db5576a423dab62584e1d2d33a4415a12e45a3c4c412b5f09eb02bab8"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_payment_workspace_service.dart",
+      "sha256": "9d5dba96b918b348ea002ac0b26a381654fae1edf3e76807a8f418bcc5a38f18"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_reconciliation_service.dart",
+      "sha256": "c2effa62bcf63716f169c81491d37fdcfe121adfadc47ef38c0ddaf29fd5b989"
+    },
+    {
+      "path": "lib/modules/purchases/models/intelligent_purchasing_models.dart",
+      "sha256": "c0df8aa56cbe434666596ce861888865ffe41d54f391f7833d4b362d0d95339c"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_workspace_page.dart",
+      "sha256": "21a001ebecc88ca36cc045b33baea51ed5c34afe25b04d7718e67afc13dc8a91"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payment_edit_page.dart",
+      "sha256": "18961829fed9211051a1fd9148f4f147b46eeb8dc0fb78354cfb7e9456ec7554"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_detail_page.dart",
+      "sha256": "e36a8d95579f884e169246979e5d3617ffc3b03ae9d2481ed1c9bb26fd0a6cc1"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_form_page.dart",
+      "sha256": "c77cfbee2a03809ec5c59b7f3084c4f114c1a72091871f27700afa222042c94f"
+    },
+    {
+      "path": "lib/modules/tasks/services/task_service.dart",
+      "sha256": "1805194d08d1d9042617ba94b5d09e3becb2996604107045870c7530b7df9309"
+    },
+    {
+      "path": "lib/modules/website/widgets/shipment_receipt_dialog.dart",
+      "sha256": "e9c5a5ac6fbf432c8baf02db7c4144083c6f95cf01f6f745b5ffa81ae3be0330"
+    },
+    {
+      "path": "lib/shared/utils/error_words.dart",
+      "sha256": "88488b514bb85b14106d115988344b8192930aa5aea0ca8d6c2826f8b5c813db"
+    }
+  ]
+}

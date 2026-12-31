@@ -278,7 +278,7 @@ select throws_ok(
     ),
     jsonb_build_array(jsonb_build_object(
       'product_id', '96500000-0000-4000-8000-000000000010', 'quantity', 1)))$$,
-  '40001',
+  'PT409',
   'Shipping quote changed; refresh checkout before paying',
   'an order quoted without the bicycle''s shipping is not taken'
 );

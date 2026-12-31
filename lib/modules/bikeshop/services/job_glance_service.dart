@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../messaging/utils/conversation_preview.dart';
 import '../models/job_glance.dart';
+import '../models/job_quote_works.dart';
+import 'bike_pending_work.dart';
 import 'job_line_stock.dart';
 
 /// Lo último que escribió el cliente en su chat.
@@ -16,6 +18,9 @@ class JobLastWord {
   final String text;
   final DateTime at;
 }
+
+/// A qué grupo va cada línea de un presupuesto, y lo que quedó sin hacer.
+typedef JobQuoteRead = ({JobQuoteWorks works, List<BikePendingWork> pending});
 
 /// Lo que hay que saber de un trabajo para resolverlo desde una lista: su bici,
 /// su encargo y sus líneas.
@@ -35,6 +40,7 @@ class JobGlanceService extends ChangeNotifier {
   final Map<String, JobGlance> _jobs = {};
   final Map<String, Map<String, JobLineStock>> _stock = {};
   final Map<String, JobLastWord> _lastWords = {};
+  final Map<String, JobQuoteRead> _quotes = {};
   final Set<String> _failed = {};
 
   /// Otra cuenta: lo que venía en camino ya no es suyo.
@@ -50,6 +56,12 @@ class JobGlanceService extends ChangeNotifier {
   Map<String, JobLineStock> stockOf(String jobId) => _stock[jobId] ?? const {};
 
   JobLastWord? lastWordOf(String? conversationId) => _lastWords[conversationId];
+
+  /// Cómo se leyó el presupuesto la última vez: al volver a abrir el trabajo, sus
+  /// líneas salen en sus grupos sin esperar.
+  JobQuoteRead? quoteOf(String jobId) => _quotes[jobId];
+
+  void keepQuote(String jobId, JobQuoteRead quote) => _quotes[jobId] = quote;
 
   /// Lee [jobId], y con él los de [also] que todavía no se han leído.
   Future<void> load(String jobId, {Iterable<String> also = const []}) => _read([
@@ -115,6 +127,7 @@ class JobGlanceService extends ChangeNotifier {
     _jobs.clear();
     _stock.clear();
     _lastWords.clear();
+    _quotes.clear();
     _failed.clear();
   }
 }
@@ -132,14 +145,20 @@ class JobGlanceGateway {
   /// La hoja de diagnóstico no viene: pesa más que todo lo demás junto.
   static const _columns = 'id, job_number, arrival_date, status_updated_at, '
       'client_request, notes, discount_amount, '
+      // Con lo demás: su nombre no llega después ni corre lo que hay al lado.
+      'job_status:job_statuses!mechanic_jobs_status_id_fkey('
+      'id, name, color), '
       'customer:customers!mechanic_jobs_customer_id_fkey(id, name, phone), '
       'bikes:mechanic_job_bikes!mechanic_job_bikes_job_id_fkey('
       'id, order_index, work_requested, technician_notes, image_urls, '
       'diagnosis_sheet_updated_at, bike:bikes(*)), '
       'items:mechanic_job_items!mechanic_job_items_job_id_fkey('
-      'id, job_bike_id, item_type, product_id, service_product_id, '
-      'product_name, quantity, unit_price, total_price, notes, location_key, '
-      'service_configuration_data, created_at)';
+      'id, job_id, job_bike_id, item_type, product_id, service_product_id, '
+      'product_name, product_sku, quantity, unit_price, total_price, notes, '
+      'service_configuration_data, location_key, system_key, '
+      'component_slot_key, intervention_type, creates_lifecycle, created_at, '
+      // La versión de cada línea: con ella se cambia sin pisar a otra persona.
+      'updated_at)';
 
   Future<List<JobGlance>> read(List<String> jobIds) async {
     final rows = await _client

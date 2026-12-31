@@ -13,6 +13,9 @@ import 'real_fonts.dart';
 /// los íconos de la app, en el Mac o en la nube (2026-12-12).
 /// `scripts/dev/capture_widget.sh` fija esta carpeta y `--update-goldens`.
 /// Sin ella la prueba corre igual que siempre: ni letras ni archivos.
+/// Así corre en GitHub, con la letra de prueba, que mide cerca del doble: una
+/// pantalla se prueba de las dos maneras. El 2026-12-31 siete pruebas pasaban con
+/// capturas y fallaban sin ellas, por una fila que no bajaba de renglón.
 /// docs/development/AGENT_VISUAL_WORKFLOW.md.
 String? get frameCaptureDir {
   final dir = Platform.environment['VINABIKE_CAPTURE_DIR']?.trim();

@@ -1991,7 +1991,6 @@ Commit the manifests and lockfiles instead:
 
 - `pubspec.yaml` + `pubspec.lock`
 - root `package.json` + `package-lock.json`
-- `cloudflare-worker/package.json` + `cloudflare-worker/package-lock.json`
 - `ios/Podfile` + `ios/Podfile.lock`
 - `macos/Podfile` + `macos/Podfile.lock`
 
@@ -2004,8 +2003,7 @@ After pulling changes on any machine:
 1. Run `flutter pub get` at the repo root.
 2. If working on the mobile scanner app, run `flutter pub get` in `mobile_scanner_app/`.
 3. If root Node scripts are needed, run `npm ci` at the repo root.
-4. If Cloudflare Worker scripts are needed, run `npm ci` in `cloudflare-worker/`.
-5. For macOS/iOS native dependency changes, let Flutter run CocoaPods or run `pod install` in the relevant `macos/` or `ios/` folder.
+4. For macOS/iOS native dependency changes, let Flutter run CocoaPods or run `pod install` in the relevant `macos/` or `ios/` folder.
 
 Use lockfiles for repeatability. Do not use `npm install`, `flutter pub upgrade`, or broad package upgrades as a default fix for machine-specific build problems.
 
@@ -2058,7 +2056,7 @@ These are safe to remove when disk space is low because they are regenerated fro
   rebuilt on the next compile.
 - Android Gradle intermediates such as `android/.gradle/` and `mobile_scanner_app/android/.gradle/`
 - Flutter ephemeral folders such as `macos/Flutter/ephemeral/`, `ios/Flutter/ephemeral/`, and their `mobile_scanner_app/` equivalents
-- local dependency installs such as root `node_modules/`, `cloudflare-worker/node_modules/`, `ios/Pods/`, `macos/Pods/`, and mobile scanner Pods when the relevant lockfiles are present
+- local dependency installs such as root `node_modules/`, `ios/Pods/`, `macos/Pods/`, and mobile scanner Pods when the relevant lockfiles are present
 
 Check for a live canonical Flutter session before removing root `build/` or
 `.dart_tool/`: `pgrep -f "flutter run|vinabike_erp.app"` (PIDs only). The running app
@@ -2516,7 +2514,7 @@ For cross-device inconsistency, compare toolchain versions before changing app c
 - `dart --version`
 - `xcodebuild -version` on macOS
 - `pod --version` on macOS/iOS work
-- `node --version` and `npm --version` for JS/Cloudflare work
+- `node --version` and `npm --version` for JS work
 
 ## macOS `MallocStackLogging` Warning
 
@@ -4738,7 +4736,7 @@ Search the repo for hardcoded product URL construction before finishing:
 
 ```bash
 rg -n 'vinabike\.cl/productos/\$\{|/productos/\$\{[^}]*\.id\}|\$\{storeUrl\}/productos/' \
-  lib supabase/functions scripts cloudflare-worker
+  lib supabase/functions scripts services
 ```
 
 UUID fallback handling inside a compatibility route/snapshot is allowed.
@@ -4955,12 +4953,10 @@ la parte de base de datos):**
 - **Una validación nueva del cliente se prueba contra la respuesta real del
   servidor.** Desde 2026-07-31 la tienda exige `tenant_id` en
   `get_public_store_data`, y la función nunca lo devolvió: cada carga
-  descartaba la precarga del borde y la respuesta directa, y rehacía el
+  descartaba la respuesta y rehacía el
   trabajo con consultas separadas. Pasó dos meses sin verse porque el respaldo
   funcionaba; sólo lo delataba `All methods failed, falling back to separate
-  queries` en la consola. Corregido en `20260924030000`. El worker desplegado
-  en Cloudflare es más viejo que `cloudflare-worker/src/index.js` (servía
-  entradas sin `tenant_id` como HIT).
+  queries` en la consola. Corregido en `20260924030000`.
 - **Una URL que la tienda no conoce no es la portada.** go_router mostraba su
   pantalla de error en inglés y la URL quedaba con el `index,follow` y la
   canónica de la portada (soft 404). La ruta comodín `/:rutaInexistente(.*)`
@@ -6432,8 +6428,8 @@ The current intended architecture is:
 - `lib/main_store.dart` initializes `SharedPreferences` before the app starts and injects it into `WebsiteService`.
 - `PublicStoreBootstrap` detects the tenant, optionally hydrates a synchronous local cache, renders the storefront quickly, then revalidates in the background.
 - `WebsiteService.preloadPublicStoreFromSynchronousCache()` may hydrate settings, blocks, and navigation only when the local cache is fresh according to `website_public_store_last_refresh_<tenantId>`.
-- `WebsiteService.loadPublicStoreDataUnified(forceRefresh: true)` must bypass JS prefetch and edge cache, reading origin data directly so editor changes repair the first paint quickly.
-- The normal fast path may use JS prefetch / edge cache, but the origin revalidation after first paint is mandatory.
+- `WebsiteService.loadPublicStoreDataUnified(forceRefresh: true)` reads the database directly, so editor changes repair the first paint quickly.
+- The first paint may come from the device's own copy; the read from the database after it is mandatory. There is no cache in between since 2026-12-31 (R-199): the Cloudflare one was built for the Flutter home and nobody read it once the HTML store answered every page.
 
 Deployment/cache rules:
 

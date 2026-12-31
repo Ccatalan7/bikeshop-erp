@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../models/hr_models.dart';
+import '../../../shared/utils/error_words.dart';
 
 /// **5g · cómo se le paga a un trabajador, escrito sin pisar a nadie.**
 ///
@@ -287,7 +288,7 @@ class PayrollEmployeePaymentMethodCommand {
 /// `check`, `exclusion`—. Ahí vive `employees_bank_account_type_check`, que es
 /// el rechazo real que esta hoja puede provocar.
 ///
-/// `42501` es *insufficient_privilege*. `40001` es el guard de versión del RPC
+/// `42501` es *insufficient_privilege*. `PT409` es el guard de versión del RPC
 /// y `P0002` su desenlace opaco de ficha ausente o fuera del tenant.
 ///
 /// Todo lo demás —transporte, disponibilidad, errores del servidor— es «no se
@@ -299,7 +300,7 @@ PayrollEmployeePaymentWriteStatus classifyStoreFailure(String? code) {
   if (normalized == '42501') {
     return PayrollEmployeePaymentWriteStatus.notAuthorized;
   }
-  if (normalized == '40001') {
+  if (changedMeanwhile(normalized)) {
     return PayrollEmployeePaymentWriteStatus.versionConflict;
   }
   if (normalized == 'P0002') {

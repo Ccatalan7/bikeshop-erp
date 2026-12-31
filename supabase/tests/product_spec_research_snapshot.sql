@@ -68,8 +68,8 @@ select is((select jsonb_array_length(o->'readings') from research_read_state cro
 select matches((select value->>'snapshot_sha256' from research_read_state where label='before'),'^[a-f0-9]{64}$','snapshot has a server SHA-256');
 select throws_ok($$select public.get_product_spec_research_snapshot_v1('f1112300-0000-4000-8000-000000000021')$$,'42501',null,'foreign product is rejected');
 select throws_ok($$select public.get_product_spec_research_snapshot_v1('f1112300-0000-4000-8000-000000000099')$$,'42501',null,'absent product uses the same non-disclosing error');
-select throws_ok($$select public.preview_product_spec_research_v1('f1112300-0000-4000-8000-000000000020',null)$$,'40001',null,'missing preimage is rejected');
-select throws_ok($$select public.preview_product_spec_research_v1('f1112300-0000-4000-8000-000000000020',repeat('0',64))$$,'40001',null,'stale preimage is rejected');
+select throws_ok($$select public.preview_product_spec_research_v1('f1112300-0000-4000-8000-000000000020',null)$$,'PT409',null,'missing preimage is rejected');
+select throws_ok($$select public.preview_product_spec_research_v1('f1112300-0000-4000-8000-000000000020',repeat('0',64))$$,'PT409',null,'stale preimage is rejected');
 insert into research_read_state select 'preview',public.preview_product_spec_research_v1('f1112300-0000-4000-8000-000000000020',value->>'snapshot_sha256','{"gtin":"000123"}','{"research_amount":"10"}') from research_read_state where label='before';
 select is((select value#>>'{identity,gtin}' from research_read_state where label='preview'),'000123','identity retains leading zero');
 select is((select value#>>'{values,research_amount}' from research_read_state where label='preview'),'10','candidate contains explicit proposed delta');

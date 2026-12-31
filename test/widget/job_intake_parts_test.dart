@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_intake.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_intake_parts.dart';
@@ -124,6 +125,59 @@ void main() {
     );
     handle.dispose();
   });
+
+  for (final (name, width, letters) in const [
+    ('celular', 352.0, 1.0),
+    ('celular angosto', 328.0, 1.0),
+    ('letra grande', 352.0, 1.3),
+    ('letra muy grande', 328.0, 2.0),
+    ('computador', 900.0, 1.0),
+  ]) {
+    testWidgets('las cuatro de «Deja» se ven enteras: $name', (tester) async {
+      await _pump(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(letters)),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: JobIntakeTabs<JobIntakeLeaves>(
+                values: JobIntakeLeaves.values,
+                selected: JobIntakeLeaves.bike,
+                labelOf: (value) => value.label,
+                touch: true,
+                keyOf: (value) => ValueKey(value),
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final edge =
+          tester.getTopLeft(find.byType(JobIntakeTabs<JobIntakeLeaves>));
+      Rect? before;
+      for (final value in JobIntakeLeaves.values) {
+        final word = tester.getRect(find.text(value.label));
+        expect(word.right, lessThanOrEqualTo(edge.dx + width + .5),
+            reason: value.label);
+        expect(
+            tester
+                .renderObject<RenderParagraph>(find.text(value.label))
+                .didExceedMaxLines,
+            isFalse,
+            reason: 'la palabra entera: ${value.label}');
+        if (before != null) {
+          expect(word.left - before.right, inInclusiveRange(9.5, 22.5),
+              reason: 'separada de la anterior: ${value.label}');
+        }
+        expect(tester.getSize(find.byKey(ValueKey(value))).height,
+            greaterThanOrEqualTo(48));
+        before = word;
+      }
+    });
+  }
 
   testWidgets('la sección lleva su rótulo como encabezado, también en oscuro',
       (tester) async {

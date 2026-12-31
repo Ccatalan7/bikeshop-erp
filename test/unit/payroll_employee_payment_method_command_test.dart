@@ -203,11 +203,11 @@ void main() {
       expect(outcome.status, PayrollEmployeePaymentWriteStatus.unreachable);
     });
 
-    test('40001 es conflicto y relee la versión vigente', () async {
+    test('PT409 es conflicto y relee la versión vigente', () async {
       final store = _FakeEmployeeStore(
         row: _row(updatedAt: '2026-08-01T09:00:00.000000+00:00'),
         writeError: _postgrest(
-          '40001',
+          'PT409',
           'payroll_employee_payment_method_version_conflict',
         ),
       );

@@ -54,8 +54,5 @@ class OfflineWebsiteService extends WebsiteService {
       : super(
           supabase: offlineSupabase(),
           tenantService: tenants,
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 }

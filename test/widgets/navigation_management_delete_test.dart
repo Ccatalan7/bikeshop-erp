@@ -62,9 +62,6 @@ class _NavWebsiteService extends WebsiteService {
             ),
           ),
           tenantService: tenantService,
-          httpClient: MockClient(
-            (request) async => throw StateError('no edge calls'),
-          ),
         );
 
   int deleteCalls = 0;

@@ -1488,7 +1488,10 @@ class BikeshopService extends ChangeNotifier {
       MechanicJobItem item) {
     final name = foldSearchText(item.productName);
     final all = foldSearchText('${item.productName} ${item.notes ?? ''}');
-    final side = item.location != BikeMemoryLocation.none
+    // Lo que eligió una persona manda sobre las palabras: «Las dos», con «la trasera
+    // primero» en la nota, quedaba sólo atrás (2026-12-31).
+    final side = item.location != BikeMemoryLocation.none ||
+            item.serviceConfigurationData?['which_wheel'] == 'both'
         ? item.location
         : _sideWords.entries
                 .where((words) => words.value.any(all.contains))
@@ -1499,7 +1502,10 @@ class BikeshopService extends ChangeNotifier {
       for (final MapEntry(key: system, value: words) in _systemWords.entries) {
         if (!words.any(text.contains)) continue;
         if (system == 'drivetrain') {
-          return (system: system, side: BikeMemoryLocation.none);
+          return (
+            system: system,
+            side: _isPart(item) ? BikeMemoryLocation.none : item.location
+          );
         }
         return switch (side) {
           BikeMemoryLocation.front || BikeMemoryLocation.rear => (
