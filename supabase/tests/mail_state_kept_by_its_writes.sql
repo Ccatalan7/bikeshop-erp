@@ -198,7 +198,7 @@ select is(
                        'public.mail_state_stale_from_mail()'::regprocedure,
                        'public.mail_state_stale_from_mailbox()'::regprocedure)
       and t.tgtype & 1 = 1 and t.tgtype & 2 = 0),
-  22, 'twenty-two signals, every one by row and after the write');
+  24, 'twenty-four signals, every one by row and after the write');
 
 select is(
   (select count(distinct t.tgrelid)::integer from pg_trigger t
@@ -206,7 +206,7 @@ select is(
       and t.tgfoid in ('public.mail_state_stale_from_row()'::regprocedure,
                        'public.mail_state_stale_from_mail()'::regprocedure,
                        'public.mail_state_stale_from_mailbox()'::regprocedure)),
-  11, 'on the eleven tables the state reads');
+  12, 'on the twelve tables the state reads');
 
 select is(
   (select count(*)::integer from pg_trigger t
@@ -241,7 +241,7 @@ select is(
       and has_function_privilege(role.name, p.oid, 'execute')),
   0, 'none of its functions can be called by the app or by the service role');
 
-select is(pg_temp.arm(), 22, 'the twenty-two signals are woken for this test');
+select is(pg_temp.arm(), 24, 'the twenty-four signals are woken for this test');
 
 -- ---------------------------------------------------------------------------
 -- 2. Lo guardado por primera vez es lo que dice la regla, y las listas lo leen

@@ -1,0 +1,2 @@
+select 1 / (case when (select count(*) from pg_trigger where tgrelid = 'public.google_reviews'::regclass and tgname in ('mail_state_stale_write', 'mail_state_stale_update') and tgenabled = 'O') = 2 then 1 else 0 end) as recalcula;
+select 1 / (case when position('Respondida en Google' in pg_get_functiondef('public.mail_message_state_parts_internal(uuid)'::regprocedure)) > 0 then 1 else 0 end) as regla;

@@ -3280,8 +3280,9 @@ entonces una categoría de Componentes no se renombra.
 **R-196 · Pendientes del correo que nadie puede cerrar solos (2026-12-24, abierto, leve).** Un recibo de Google Play o de
 WhatsApp no trae folio y la regla busca el gasto por folio: 9 en cuatro meses. Una reseña contestada en Google sigue
 pidiendo respuesta: 10 en «Para hoy». → El recibo se cierra con el cargo del banco ya conciliado con su gasto, como las
-transferencias desde `20261224060000`; la reseña, leyendo su respuesta en Google. El aviso «Review Business Profile
-policies» no es una reseña: `mail_classify_message_internal` mira sólo la palabra.
+transferencias desde `20261224060000`. **La reseña, hecha el 2026-12-31** (`20261231780000`): su aviso se cruza con la reseña que el
+ERP lee cada día, por el primer nombre y la fecha (19 de 20 reales se reconocen), y se cierra al tener respuesta en Google; con más
+de 45 días deja de pedirse, y «Review Business Profile policies» ya no cuenta como reseña. Faltan los recibos.
 
 **R-197 · Un aviso no sale si el celular ya conversa a nombre de otra ficha (2026-12-24, abierto, leve).** La conversación de
 WhatsApp queda ligada a un cliente y no cambia de dueño. Si la misma persona tiene dos fichas con el mismo celular y el
@@ -3296,7 +3297,7 @@ marcado en el celular, el computador seguía diciendo «por pedir» hasta la pr�
 de trabajos escucha mientras está abierta (`JobPartsService.watch`) y lee una vez por decisión. Leer no escribe si no hay nada que poner
 al día (medido con `rollback`: dos lecturas seguidas, 65 y 40 ms, cero escrituras), así que dos equipos abiertos no se responden.
 
-**R-199 · El caché de borde de Cloudflare ya nadie lo lee (2026-12-24; dormido desde el 2026-12-31, falta sacar el código).** Se hizo para la portada
+**R-199 · El caché de borde de Cloudflare ya nadie lo lee (2026-12-24; cerrado el 2026-12-31: el código salió con la 1.32.1).** Se hizo para la portada
 en Flutter; hoy todas las páginas públicas salen del servidor de la tienda (medido ese día: ninguna de las nueve probadas
 carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minutos (360 veces al día), la precarga de
 `web/index.html`, la de `scripts/sync_seo_index.sh`, `_tryEdgeCache` en `website_service.dart` y la carpeta `cloudflare-worker/`.
