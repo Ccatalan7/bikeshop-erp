@@ -1,7 +1,7 @@
 -- Cada llamada a Claude dice su tarea y el medidor del mes las cuenta todas (20261231340000), con lo del taller aparte de lo que
 -- probamos nosotros (20261231341000).
 begin;
-select plan(20);
+select plan(21);
 
 insert into public.tenants (id, shop_name, timezone) values
   ('9f340000-0000-4000-8000-000000000001', 'Gasto A', 'America/Santiago'),
@@ -138,5 +138,14 @@ select ok(has_function_privilege('service_role', 'public.ai_usage_record_v1(uuid
   and not has_function_privilege('service_role', 'private.ai_claude_calls(uuid,timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'public.ai_claude_spend_by_day_internal(uuid,timestamptz)', 'execute'), 'anota la función; leer el detalle, sólo la base');
 
+-- 5. La fecha en que se acaba sale de una semana del taller, sin lo nuestro (20261231800000).
+delete from public.ai_usage_events where tenant_id = pg_temp.t();
+delete from public.chat_reviews where tenant_id = pg_temp.t();
+select set_config('gasto.antes', private.ai_claude_daily_use(pg_temp.t())::text, true); -- lo de las personas de arriba
+select pg_temp.anota('mail_reply', 7000000, clock_timestamp() - interval '1 day');
+select pg_temp.anota('mail_reply', 99000000, clock_timestamp() - interval '10 days');
+insert into public.ai_usage_events (tenant_id, actor_user_id, source, task, model, input_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, cost_microusd, created_at)
+values (pg_temp.t(), '9f340000-0001-4000-8000-000000000001', 'erp_tasks', 'mail_reply', 'claude-x', 1, 0, 0, 0, 1, 70000000, clock_timestamp() - interval '1 day');
+select is(private.ai_claude_daily_use(pg_temp.t()) - current_setting('gasto.antes')::bigint, 1000000::bigint, 'ni lo de la cuenta general ni lo de hace diez días');
 select * from finish();
 rollback;

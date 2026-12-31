@@ -286,7 +286,8 @@ select is(public.claude_trial_verdict_internal('assistant', null, pg_temp.side()
 -- ---------------------------------------------------------------------------
 insert into public.ai_credit_settings (tenant_id, monthly_credit_microusd, credit_day, workspace_cap_microusd, configured_at) values (pg_temp.k(1), 200000000, 25, 60000000, '2026-12-01');
 insert into public.ai_usage_events (tenant_id, source, model, input_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, cost_microusd, created_at)
-values (pg_temp.k(1), 'erp_tasks', 'claude-haiku-5-5', 1, 0, 0, 0, 1, 28000000, '2026-12-15 12:00Z');
+values (pg_temp.k(1), 'erp_tasks', 'claude-haiku-5-5', 1, 0, 0, 0, 1, 14000000, '2026-12-08 12:00Z'), -- cuenta en el mes, no en la semana
+       (pg_temp.k(1), 'erp_tasks', 'claude-haiku-5-5', 1, 0, 0, 0, 1, 14000000, '2026-12-16 12:00Z');
 select results_eq($$ select enough, left_usd, needed_usd, resets_at from public.claude_exam_budget_internal(pg_temp.k(1), 5, '2026-12-22 00:00Z') $$,
   $$ values (true, 32.00, 25.00, '2027-01-01 00:00Z'::timestamptz) $$, 'US$2 al día por diez días más la prueba: alcanza');
 select ok(not (select enough from public.claude_exam_budget_internal(pg_temp.k(1), 13, '2026-12-22 00:00Z')), 'una más cara dejaría corto al taller');

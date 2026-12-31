@@ -3308,12 +3308,13 @@ quitó el reloj desde la cuenta del sitio (entra con Google, la del taller): sus
 volver atrás es agregarle el reloj otra vez. Desde ese momento la app pierde una vuelta preguntándole antes de ir a la base.
 → Sacar el código (`_tryEdgeCache`, `warmUpEdgeCacheHost`, las precargas y la carpeta).
 
-**R-376 · El taller le dijo al cliente que ya pidió la pieza y el trabajo seguía «por pedir» (2026-12-31, en la base y en sombra).** Otra
+**R-376 · El taller le dijo al cliente que ya pidió la pieza y el trabajo seguía «por pedir» (2026-12-31, cerrado).** Otra
 persona podía pedirla de nuevo. → La lectura de los chats lo deja propuesto en el repuesto que falta, con el mensaje, la fecha y el
 proveedor si se nombró, y una persona lo confirma en un toque: en el panel, en «Hoy», bajo el mensaje y en el trabajo. Nunca se anota
 solo, y mientras espera no entra a un pedido. Un solo dato (`heard`) para todas las pantallas. Con 60 días de chats hubo un caso real y
-ocho parecidos; el ensayo encontró que sin trabajo quedaba como una tarea suelta. Interruptor `chat_part_ordered_mode`. **Falta:** el
-examen con el modelo real y prenderlo con la próxima versión.
+ocho parecidos; el ensayo encontró que sin trabajo quedaba como una tarea suelta. Interruptor `chat_part_ordered_mode`. **Cerrado el
+2026-12-31:** el examen con el modelo real dio 74 de 74 (los 25 nuevos y los 49 de siempre, dos de los cuales antes fallaban), la
+instrucción quedó escrita en la de siempre y el interruptor está en `on`.
 
 **R-377 · Dos espacios de fotos de 2025 miraban el espacio y no a la persona (2026-12-31, cerrado, `20261231720000`).** `vinabike-assets` y
 `bug-screenshots` nacieron en octubre de 2025, cuando sólo entraba el taller; con cuentas de clientes y de otros talleres, sus reglas
@@ -3358,6 +3359,12 @@ y nadie agregó va al final de su grupo: se agrega con un toque o se elige ahí 
 fila, «Para después», que parte abierta al retirar. El diagnóstico se contesta en la página, por partes; en una bici sin líneas que nadie
 ha mirado va primero. No escribe otra regla: usa `job_quote_kinds_v1`, «Ajustar», lo pendiente de la bici y el diagnóstico rápido
 (`20261231750000`). Abre en 1,2 a 2,2 segundos desde Seattle, en la app de prueba. **Encenderla** cuando el dueño la haya mirado.
+
+**R-385 · «Claude alcanza hasta el…» contaba nuestras pruebas (2026-12-31, cerrado, `20261231800000`).** El promedio era de 14 días de
+todo el ERP menos los exámenes de modelos: una tanda de casos contestados otra vez o la lectura de todas las fichas dejaban dos semanas
+una fecha falsa. Decía US$5,49 al día y que se acababa el 11 de enero; el taller gasta US$2,2 y alcanza hasta que se renueva. → Sale de
+una semana de lo del taller (`ai_claude_calls`, sin `ours`). También estaba mal lo anotado del plan: trae US$100 al mes y llega el 24, no
+US$200 el 25. Ese dato no se puede leer solo: se mira en la facturación de la Consola y se corrige en Asistente › «Crédito de Claude».
 
 **R-384 · La vigencia de un presupuesto corre desde que se crea y no desde que se envía (2026-12-31, abierto, leve).** Por eso 4 de los
 9 abiertos estaban vencidos sin haber salido nunca. → Que parta al enviarlo; hoy «Sigue» y «Ajustar» la borran al volver a presentarlo.
