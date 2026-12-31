@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "an-invoice-signature-gives-way",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "127a4862f4ac30b6bf707fc8f5a592b02f9865d6b73b625cba1e497f0a53f7c7"
+    },
+    {
+      "path": "test/widgets/sales_invoice_editor_mobile_test.dart",
+      "sha256": "001bd9a4ea1685c9bb6ea17db16e0148a81275d42d0c725b1829b3f573d91c3c"
+    }
+  ]
+}

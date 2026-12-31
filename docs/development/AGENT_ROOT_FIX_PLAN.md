@@ -3104,6 +3104,13 @@ esas cuentas): lo malo es el informe. Arreglo de raíz: un asiento mensual que s
 débito, con su reverso si el mes cambia; los meses pasados, uno por mes. Antes de
 hacerlo, el resultado del mes tiene que dejar de restar aparte ese mismo IVA, o lo
 descontaría dos veces. Se ensaya con el examen de `month-review-contract.md`.
+Medido el 2026-12-30, antes de construirlo: (1) lo pagado por mes no es lo que el ERP
+calcula, y la diferencia (PPM, reajustes, meses anteriores a las ventas del ERP) no se
+puede clasificar sin los F29 presentados, que están en el SII con la clave del dueño: se
+miran primero, o quedaría plata sin explicar en 2150; (2) `vat_months_internal` lee como
+pago todo débito de 2150 que no viene de una venta, y como crédito todo lo de 2120: el
+asiento nuevo necesita su propio `source_module`, y las dos funciones que leen esas
+cuentas (ella y `business_result_internal`) tienen que saltárselo.
 
 En la misma vuelta, **el PPM del F29 está al 1 %** (`generate_f29_from_accounting_internal`),
 ocho veces lo que paga una Pro Pyme. La

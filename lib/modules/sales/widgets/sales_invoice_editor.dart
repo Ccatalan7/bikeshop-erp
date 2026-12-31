@@ -3129,10 +3129,17 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
         children: [
           Row(
             children: [
-              const Expanded(
-                  child: Text('Estado:',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
-              _mark('status'),
+              const Text('Estado:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(width: 8),
+              // Con un día antes («ayer 16:42») la firma es más larga: se
+              // acorta ella, no empuja el estado fuera de la pantalla.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _mark('status'),
+                ),
+              ),
               const SizedBox(width: 12),
               DropdownButton<InvoiceStatus>(
                   value: _status,
