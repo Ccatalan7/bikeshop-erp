@@ -6,7 +6,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(83);
+select plan(101);
 
 -- ── El taller ──────────────────────────────────────────────────────────────
 create function pg_temp.id(p_kind text, p_n integer) returns uuid language sql immutable as
@@ -18,7 +18,7 @@ on conflict (singleton) do nothing;
 insert into public.tenants (id, shop_name, owner_email, timezone) values
   (pg_temp.t(), 'Lo que hace solo', 'solo@example.invalid', 'America/Santiago');
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select pg_temp.id('f', n), 'authenticated', 'authenticated', 'solo-' || n || '@example.invalid', '', now(), '{}', '{}', now(), now()
+select pg_temp.id('f', n), 'authenticated', 'authenticated', 'solo-' || n || '@example.invalid', '', now(), '{"account_type": "erp_staff"}', '{}', now(), now()
   from generate_series(1, 2) n;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
@@ -370,6 +370,75 @@ select public.transition_mechanic_job_status_v2(pg_temp.id('a', 46), (select id 
 select pg_temp.soy(0);
 select public.claude_acts_follow_internal(pg_temp.t());
 select is(pg_temp.modo('ready_button'), 'propose', 'a la segunda, el aviso vuelve a no tocar el trabajo');
+-- ── Pagó en el local una bici lista (20261231820000) ───────────────────────
+insert into public.company_settings (tenant_id, key, value, updated_at) values (pg_temp.t(), 'claude_act_paid_gone', 'on', now() - interval '5 hours');
+-- Terminada hace una hora, con su factura; y se paga hace tantos minutos.
+create function pg_temp.lista(p_n integer) returns void language plpgsql as $$
+begin
+  perform pg_temp.caso(p_n, 'EN_CURSO');
+  perform pg_temp.soy(2);
+  perform public.transition_mechanic_job_status_v2(pg_temp.id('a', p_n), (select id from st where code = 'FINALIZADO'), 'solo:lista-' || p_n,
+            p_step => 'finish', p_approval_channel => 'in_person');
+  perform pg_temp.soy(0);
+  update public.mechanic_job_status_transitions set occurred_at = occurred_at - interval '1 hour' where job_id = pg_temp.id('a', p_n);
+  update public.mechanic_jobs set status_updated_at = clock_timestamp() - interval '1 hour' where id = pg_temp.id('a', p_n);
+end $$;
+create function pg_temp.paga(p_n integer, p_minutes integer, p_medio text default 'card_debit', p_monto numeric default 24000) returns uuid language sql as $$
+  insert into public.sales_payments (tenant_id, invoice_id, payment_method_id, amount, date, created_at)
+  select pg_temp.t(), job.invoice_id, (select id from public.payment_methods where tenant_id = pg_temp.t() and code = p_medio limit 1), p_monto, now(), clock_timestamp() - make_interval(mins => p_minutes)
+    from public.mechanic_jobs job where job.id = pg_temp.id('a', p_n) returning id $$;
+insert into public.payment_methods (tenant_id, code, name, is_active)
+select pg_temp.t(), v.code, v.name, true from (values ('card_debit', 'Tarjeta de débito'), ('transfer', 'Transferencia')) v(code, name)
+ where not exists (select 1 from public.payment_methods m where m.tenant_id = pg_temp.t() and m.code = v.code);
+create function pg_temp.pendiente(p_n integer) returns text language sql as $$
+  select case when pending.due_at <= clock_timestamp() then 'toca' else 'espera' end from public.paid_gone_pending_internal(clock_timestamp()) pending where pending.job_id = pg_temp.id('a', p_n) $$;
+select pg_temp.lista(n) from generate_series(60, 67) n;
+select pg_temp.paga(60, 25), pg_temp.paga(61, 5), pg_temp.paga(62, 25, 'transfer'), pg_temp.paga(63, 25, 'cash', 10000), pg_temp.paga(64, 25), pg_temp.paga(65, 25), pg_temp.paga(66, 90), pg_temp.paga(67, 25);
+select pg_temp.dice(64, 'cliente', 'ya voy', 10);
+select pg_temp.soy(2);
+select public.transition_mechanic_job_status_v2(pg_temp.id('a', 65), (select id from st where code = 'EN_CURSO'), 'solo:vuelve-65', 'trabajo_pendiente');
+select pg_temp.soy(0);
+select is(pg_temp.pendiente(60), 'toca', 'pagó con tarjeta hace 25 minutos una bici lista: toca');
+select is(pg_temp.pendiente(61), 'espera', 'hace cinco: todavía la puede marcar quien le cobró');
+select is(pg_temp.pendiente(62), null, 'una transferencia se hace desde la casa');
+select is(pg_temp.pendiente(63), null, 'un abono no es el pago entero');
+select is(pg_temp.pendiente(64), null, 'escribió después de pagar: puede venir en camino');
+select is(pg_temp.pendiente(65), null, 'alguien la movió después: manda esa persona');
+select is(pg_temp.pendiente(66), null, 'la pagó antes de que estuviera lista');
+delete from public.work_wakeups;
+insert into public.work_wakeups (worker, source) values ('paid_gone', 'heartbeat');
+select public.run_due_work_v1();
+select is(pg_temp.estado(60) || ' ' || pg_temp.estado(61) || ' ' || pg_temp.estado(62) || ' ' || pg_temp.estado(64), 'ENTREGADO FINALIZADO FINALIZADO FINALIZADO', 'la pasada entrega sólo la que toca');
+select is((select (change_actor->>'kind') || ' ' || (change_actor->>'source') || ' ' || step_source || ' ' || (actor_user_id is null)::text from public.mechanic_job_status_transitions
+            where job_id = pg_temp.id('a', 60) order by occurred_at desc limit 1), 'system rule accion true', 'firmada por la regla, no por una persona');
+select is((select (item->>'type') || ' ' || (item->>'title') || ' ' || (item ? 'undo_id')::text from public.claude_did_internal(pg_temp.t(), now() - interval '1 hour') where item->>'job_id' = pg_temp.id('a', 60)::text),
+  'paid_gone Camila · pagó en el local, a Entregado true', 'se ve en «Automático», con «Deshacer»');
+select is(public.paid_gone_run_internal(clock_timestamp()) ->> 'moved', '0', 'una sola vez');
+select ok(pg_temp.cuadra(), 'y la contabilidad sigue cuadrada');
+-- La marca del estado ofrece deshacerlo ahí mismo (20261231830000).
+create function pg_temp.marca(p_n integer) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.soy(1);
+  v := public.change_marks_v1('job', array[pg_temp.id('a', p_n)::text], array['status']) #> array[pg_temp.id('a', p_n)::text, 'status'];
+  perform pg_temp.soy(0);
+  return v;
+end $$;
+select is((select (m#>>'{actor,kind}') || ' ' || (m->>'what') || ' ' || (m->>'undo_id' = 'status:' || (select t.id from public.mechanic_job_status_transitions t
+            where t.job_id = pg_temp.id('a', 60) and t.step_source = 'accion'))::text from pg_temp.marca(60) m), 'system deliver true', 'la marca del estado trae con qué deshacerlo');
+select is(coalesce(pg_temp.marca(61)->>'undo_id', 'nada'), 'nada', 'lo que movió una persona no se deshace desde la marca');
+update public.mechanic_job_status_transitions set occurred_at = occurred_at - interval '3 hours' where job_id = pg_temp.id('a', 60);
+select pg_temp.soy(1);
+select is((select public.transition_mechanic_job_status_v2(pg_temp.id('a', 60), (select id from st where code = 'FINALIZADO'), 'solo:deshace-60',
+             p_undoes_transition_id => (select id from public.mechanic_job_status_transitions where job_id = pg_temp.id('a', 60) and step_source = 'accion')) is not null)::text || ' ' || pg_temp.estado(60),
+  'true FINALIZADO', 'se deshace también tres horas después');
+select pg_temp.soy(0);
+select is(coalesce(pg_temp.pendiente(60), 'nada'), 'nada', 'lo que alguien deshizo no se mueve de nuevo');
+select public.claude_acts_follow_internal(pg_temp.t());
+select is(pg_temp.modo('paid_gone'), 'propose', 'le mandó el comprobante al cliente: con una deshecha vuelve a proponer');
+select pg_temp.lista(68), pg_temp.paga(68, 25);
+select is(coalesce(pg_temp.pendiente(68), 'nada'), 'nada', 'y apagada no toca ninguna otra');
+
 select pg_temp.soy(1);
 select public.chat_review_set_mode_v1(pg_temp.t(), 'shadow');
 select pg_temp.soy(0);
@@ -384,10 +453,10 @@ select ok((select bool_and(item ? 'undo_id') from public.claude_did_internal(pg_
 select pg_temp.soy(1);
 create temp table ov on commit drop as select a.value from jsonb_array_elements(public.chat_review_overview_v1(pg_temp.t())->'acts') a;
 select is((select string_agg((value->>'type') || ' ' || (value->>'done') || coalesce('-' || (value->>'undone'), ''), ', ') from ov),
-  'ready_button 4-3, approval 2, deadline 1-1, start 4-3, finish 3-1, deliver 1', 'cada tipo dice cuántas hizo y cuántas se deshicieron');
+  'ready_button 4-3, approval 2, deadline 1-1, start 4-3, finish 3-1, paid_gone 2-1, deliver 1', 'cada tipo dice cuántas hizo y cuántas se deshicieron');
 select is((select string_agg((value->>'type') || ' ' || coalesce(value->>'recent', '-') || coalesce(' ' || (value->>'rested'), ''), ', ') from ov),
-  'ready_button 0100 true, approval 11, deadline 0, start 0010 true, finish 011 true, deliver 1', 'sus últimas veinte, de la más antigua a la más nueva, y si se apagó sola');
-select is((select string_agg(value->>'type', ', ') from ov where (value->>'rested_at')::timestamptz > now() - interval '1 minute'), 'ready_button, start, finish', 'y desde cuándo');
+  'ready_button 0100 true, approval 11, deadline 0, start 0010 true, finish 011 true, paid_gone 01 true, deliver 1', 'sus últimas veinte, de la más antigua a la más nueva, y si se apagó sola');
+select is((select string_agg(value->>'type', ', ') from ov where (value->>'rested_at')::timestamptz > now() - interval '1 minute'), 'ready_button, start, finish, paid_gone', 'y desde cuándo');
 select is((select public.claude_act_set_v1(pg_temp.t(), 'finish', true)->>'mode' || ' ' || pg_temp.modo('finish')), 'shadow on', 'el dueño lo vuelve a prender cuando quiera');
 select is((select coalesce(a.value->>'rested', 'no') || ' ' || coalesce(a.value->>'rested_at', 'no') from jsonb_array_elements(public.chat_review_overview_v1(pg_temp.t())->'acts') a where a.value->>'type' = 'finish'), 'no no', 'prendido de nuevo, ya no lo dice');
 select * from finish();

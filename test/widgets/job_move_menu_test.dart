@@ -13,9 +13,12 @@ import 'package:vinabike_erp/modules/bikeshop/services/job_status_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_move_questions.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_status_manager.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_status_phase_list.dart';
+import 'package:vinabike_erp/shared/models/record_change.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/vb_anchored_popover.dart';
+
+import '../support/fake_change_history_service.dart';
 
 class _Statuses extends Fake with ChangeNotifier implements JobStatusService {
   @override
@@ -45,6 +48,8 @@ Future<List<String>> _open(WidgetTester tester, JobNextPlan plan,
     bool prompt = false,
     bool withoutRead = false,
     ValueChanged<JobStatusChange>? onUndoMove,
+    RecordChange? movedAlone,
+    ValueChanged<RecordChange>? onMovedAlone,
     String? jobBikeId}) async {
   tester.view
     ..devicePixelRatio = 1
@@ -85,6 +90,8 @@ Future<List<String>> _open(WidgetTester tester, JobNextPlan plan,
           return true;
         },
         onUndoMove: onUndoMove,
+        movedAlone: movedAlone,
+        onMovedAlone: onMovedAlone,
         jobBikeId: jobBikeId,
       );
   await tester.pumpWidget(MaterialApp(
@@ -135,6 +142,35 @@ JobNextPlan _delivered(
             returns: returns));
 
 void main() {
+  testWidgets(
+      'dice que el estado lo puso Claude, con la frase, y abre su ficha',
+      (tester) async {
+    final change = changesFrom([
+      changeMap('status', DateTime.now(),
+          before: 'Esperando aprobación',
+          after: 'En curso',
+          quote: 'sí, dale nomás',
+          actor: claudeReadTheChat),
+    ]).single;
+    final opened = <RecordChange>[];
+    await _open(tester, _delivered(left: const Duration(minutes: -1)),
+        movedAlone: change, onMovedAlone: opened.add);
+
+    const row = ValueKey('job-moved-alone');
+    expect(find.byKey(row), findsOneWidget);
+    expect(find.textContaining('Claude · hoy'), findsOneWidget);
+    expect(find.text('«sí, dale nomás»'), findsOneWidget);
+    await tester.tap(find.byKey(row));
+    await tester.pumpAndSettle();
+    expect(opened, [change]);
+    expect(find.byKey(row), findsNothing, reason: 'el menú se cierra');
+  });
+
+  testWidgets('si lo movió una persona, el menú no dice nada', (tester) async {
+    await _open(tester, _delivered(left: const Duration(minutes: -1)));
+    expect(find.byKey(const ValueKey('job-moved-alone')), findsNothing);
+  });
+
   for (final phone in [false, true]) {
     testWidgets(
         'Deshacer va primero, con lo que vuelve, y pide lo mismo que la franja · ${phone ? 'teléfono' : 'escritorio'}',

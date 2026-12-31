@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
 import '../models/job_next_step.dart';
 
 /// Al avanzar una fila puede desaparecer del filtro o cambiar de posición.
@@ -217,6 +220,7 @@ class JobStatusStepCell extends StatefulWidget {
     this.busy = false,
     this.statusKey,
     this.statusAction = 'abrir menú',
+    this.recordId,
   });
 
   static const double statusWidth = 214;
@@ -241,6 +245,9 @@ class JobStatusStepCell extends StatefulWidget {
   final bool busy;
   final Key? statusKey;
   final String statusAction;
+
+  /// El trabajo, para saber si el estado lo puso Claude (`ChangeMarksScope`).
+  final String? recordId;
 
   @override
   State<JobStatusStepCell> createState() => _JobStatusStepCellState();
@@ -399,6 +406,7 @@ class _JobStatusStepCellState extends State<JobStatusStepCell>
       if (widget.timestamp case final at?) jobStatusAge(at, DateTime.now()),
       if (widget.metaText case final text? when text.isNotEmpty) text,
     ].join(' · ');
+    final alone = ChangeMarksScope.alone(context, widget.recordId, 'status');
     // Mientras llega el plan nuevo la pieza conserva su ancho.
     final waiting = next == null && (_awaiting?.isActive ?? false);
     final hasRight = next != null || waiting || _held;
@@ -433,10 +441,13 @@ class _JobStatusStepCellState extends State<JobStatusStepCell>
                 label: widget.onStatus == null
                     ? name
                     : 'Estado: $name, ${widget.statusAction}',
-                hint: detail,
+                hint: [
+                  if (alone != null) changeSpoken(alone, now: shopNow()),
+                  if (detail.isNotEmpty) detail,
+                ].join(' · '),
                 onTap: widget.busy ? null : widget.onStatus,
-                builder: (context, hot, focus) =>
-                    _status(context, name, detail, hot, focus, hasRight),
+                builder: (context, hot, focus) => _status(
+                    context, name, detail, alone?.actor, hot, focus, hasRight),
               ),
             ),
             if (hasRight)
@@ -653,8 +664,8 @@ class _JobStatusStepCellState extends State<JobStatusStepCell>
             offset: Offset(12 * (1 - progress), 0), child: child),
       );
 
-  Widget _status(BuildContext context, String name, String detail, bool hot,
-      bool focus, bool hasRight) {
+  Widget _status(BuildContext context, String name, String detail,
+      ChangeActor? doneBy, bool hot, bool focus, bool hasRight) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final roles = VinabikeThemeRoles.of(context);
@@ -703,13 +714,25 @@ class _JobStatusStepCellState extends State<JobStatusStepCell>
                       size: 15, color: scheme.onSurfaceVariant),
                 ],
               ]),
-              if (detail.isNotEmpty) ...[
+              if (detail.isNotEmpty || doneBy != null) ...[
                 const SizedBox(height: 2),
                 Padding(
                   padding: const EdgeInsets.only(left: 15),
-                  child: _line(
-                      detail, widget.metaColor ?? scheme.onSurfaceVariant,
-                      small: true, strong: widget.metaColor != null),
+                  // La marca va pegada al tiempo que lleva: «IA 2 h».
+                  child: Row(children: [
+                    if (doneBy != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1.5),
+                        child: ChangeSign(doneBy, size: 12.5),
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: _line(
+                          detail, widget.metaColor ?? scheme.onSurfaceVariant,
+                          small: true, strong: widget.metaColor != null),
+                    ),
+                  ]),
                 ),
               ],
             ],

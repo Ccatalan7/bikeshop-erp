@@ -130,6 +130,38 @@ class ChangeMarksScope extends StatefulWidget {
   static ChangeMarksData? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_ChangeMarksInherited>()?.data;
 
+  /// Lo último de un dato, si nadie del taller lo hizo con su mano. Es lo único
+  /// que se marca en una lista larga: con la firma de cada persona, todas las
+  /// filas tendrían una y ninguna diría nada (dueño, 2026-12-31).
+  static RecordChange? alone(
+    BuildContext context,
+    String? recordId,
+    String slot,
+  ) =>
+      _alone(maybeOf(context), recordId, slot);
+
+  /// Lo mismo al tocar algo: no deja a [context] pendiente de las marcas.
+  static RecordChange? readAlone(
+    BuildContext context,
+    String? recordId,
+    String slot,
+  ) =>
+      _alone(
+        context.getInheritedWidgetOfExactType<_ChangeMarksInherited>()?.data,
+        recordId,
+        slot,
+      );
+
+  static RecordChange? _alone(
+    ChangeMarksData? data,
+    String? recordId,
+    String slot,
+  ) {
+    if (data == null || recordId == null) return null;
+    final change = data.of(recordId)[slot];
+    return change != null && change.alone ? change : null;
+  }
+
   @override
   State<ChangeMarksScope> createState() => _ChangeMarksScopeState();
 }

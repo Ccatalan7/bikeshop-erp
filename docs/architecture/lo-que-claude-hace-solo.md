@@ -34,14 +34,25 @@ El interruptor es `company_settings.claude_act_<tipo>` (`on` o `propose`; sin fi
 | `deadline` | El taller le da un día | La entrega del trabajo | prendido |
 | `start` | El taller escribe que ya la está reparando | En curso | prendido |
 | `finish` | El taller escribe que ya está lista | Terminado | prendido |
+| `paid_gone` | Paga en el local, con tarjeta o en efectivo, una bici que ya estaba lista | Entregado, a los 20 minutos si nadie la marcó | prendido (2026-12-31) |
 | `deliver` | El cliente cuenta que ya la tiene, y está pagada | Entregado | propone: ningún caso real lo prueba y le manda el comprobante |
 | `task` | Una promesa, una pregunta sin responder | Una tarea en la bandeja | propone: ya se ven en «Hoy» |
 
 Un precio, una línea, un ajuste del presupuesto, «no aceptó», «falta un repuesto», una pausa y el comprobante de un
 cliente **siempre** quedan con su botón: ahí hay algo que elegir.
 
-**Pagó y la bici está lista no es entregada.** Hubo quien pagó y volvió a buscarla al otro día. Marcarla mal le agradece
-el retiro a alguien que no ha pasado. Es una pregunta en «Hoy», no un hecho.
+**Pagó en el local una bici lista: se la llevó** (medido el 2026-12-31, corrige lo anterior). En 200 días hubo 106 pagos
+así con tarjeta o efectivo; en 94 alguien la marcó dentro de dos horas y en 12 la tabla quedó diciendo «Terminado» hasta el
+otro día o más, con el comprobante atrasado. De esas doce, once ya se habían ido. La que no, escribió «ya voy» doce minutos
+después de pagar: por eso se esperan veinte, y **si el cliente escribe después de pagar, lo dice una persona**. Una
+transferencia se hace desde la casa (12 de 36 la retiraron otro día), y lo pagado antes de estar lista tampoco cuenta: esas
+siguen siendo una pregunta en «Hoy».
+
+**Lo que mueve la tabla se lee al minuto** (`20261231810000`). Claude esperaba diez minutos de silencio más la vuelta de
+cada cinco, trece en lo típico, y el taller mueve el trabajo quince minutos después del sí y tres después de avisar que
+está lista: llegaba tarde siempre, y en tres días hizo una sola cosa. Ahora un sí con un presupuesto esperando, o «ya está
+lista» escrito por el taller, se leen con un minuto de silencio (`chat_moves_a_job_internal`). Lo demás espera igual:
+leerlo antes no cambia nada y costaría una lectura de más.
 
 ## La compuerta
 

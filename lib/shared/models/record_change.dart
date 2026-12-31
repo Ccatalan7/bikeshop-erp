@@ -164,6 +164,16 @@ class RecordChange {
   bool get byAnother =>
       switch (actor) { null => false, final who => !who.mine };
 
+  /// Nadie del taller lo hizo con su mano: lo hizo Claude, o se movió solo por
+  /// el cliente, por una regla o por la hora. Si detrás hay una persona del
+  /// taller (mandó el presupuesto y el estado cambió con eso), no.
+  bool get alone => switch (actor) {
+        ChangeActor(kind: ChangeActorKind.claude) => true,
+        ChangeActor(kind: ChangeActorKind.system, :final cause) =>
+          cause?.kind != ChangeActorKind.person,
+        _ => false,
+      };
+
   static RecordChange? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final aspect = _text(raw['aspect']);

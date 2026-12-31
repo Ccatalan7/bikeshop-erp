@@ -37,6 +37,8 @@ enum ClaudeActType {
       issues: 'factura'),
   readyButton('ready_button', 'El taller toca «Lista para retiro»', 'Terminado',
       issues: 'factura'),
+  paidGone('paid_gone', 'Paga en el local una bici lista', 'Entregada',
+      issues: 'comprobante'),
   deliver('deliver', 'El cliente dice que ya la tiene, pagada', 'Entregada',
       issues: 'comprobante');
 

@@ -88,7 +88,9 @@ lo causó en `cause`, y en la historia va dentro de lo que lo causó (`then`). U
 es uno solo, a la hora del primero. Una compra registrada trae su monto: un pedido puede tener dos facturas.
 
 `undo_change_v1` deshace lo que aplicó Claude o lo que se movió solo, si sigue siendo lo último de ese dato; si alguien
-lo cambió después, contesta `changed_later`. Pagos y facturas se corrigen con lo suyo.
+lo cambió después, contesta `changed_later`. Pagos y facturas se corrigen con lo suyo. La ficha lo ofrece (`undo_id`) para
+lo que salió de un chat y, desde `20261231830000`, para lo que una regla pasó a «Terminado» o a «Entregado»: antes decía
+«Automático» y había que moverlo a mano, y así la regla no se enteraba de que se había equivocado.
 
 ## La marca
 
@@ -98,6 +100,10 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
 
 - **Letras, se sabe quién del taller; dibujos, lo demás.** La inicial en un círculo; `IA`; un computador si la cuenta es de
   alguien que no estaba; silueta del cliente, camión, rayo. Todos chicos y en el mismo gris: ninguno lleva color propio.
+- **En una lista larga, sólo lo que nadie del taller movió** (dueño, 2026-12-31: «lo que no he visto son esos hints
+  ultraminimalista… que marquen dónde ha participado Claude en acciones automatizadas, como cambios de status en la tabla
+  de trabajos»). `IA`, o el rayo si se movió solo por el cliente o por una regla. Lo que cambió con lo que hizo una persona
+  (mandó el presupuesto) no se marca: con la firma de todos, cada fila tendría una y ninguna diría nada.
 - **La hora sólo donde no se confunde con el dato.** «30/12/2026 IA 16:02» se leía como una entrega a las 16:02: junto a una
   fecha o un estado va el signo solo, en la línea del nombre del dato, y la hora al tocarlo.
 - **Un total no lleva la firma del último.** «Pagado» dice «2 pagos ›» y al tocarlo sale cada uno con su autor (`ChangeTally`).
@@ -114,6 +120,7 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
 | Dónde | Qué lleva |
 |---|---|
 | Detalle del trabajo | Estado, prioridad, plazo y cada texto; «Historia» (el reloj) en el encabezado, haya marcas o no |
+| Tabla de Trabajos y sus tarjetas | Pegado al tiempo del estado (`IA 2 h`) y al lado del plazo, sólo lo que nadie del taller hizo con su mano (`RecordChange.alone`); el menú del estado dice quién, cuándo y con qué frase, y abre la ficha |
 | Factura | Estado; en «Pagado», cuántos pagos |
 | Llegó la caja | Quién la ingresó |
 | Gasto | En la línea del monto, lo último que se corrigió; si fue quien mira, el reloj. Uno que nadie tocó no lleva nada |

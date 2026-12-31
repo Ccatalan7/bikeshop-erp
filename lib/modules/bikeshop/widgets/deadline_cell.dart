@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
 import '../models/bikeshop_models.dart';
 
 /// El plazo de un trabajo. Sin plazo, la celda ofrece agregarlo, siempre a la
@@ -70,13 +73,28 @@ class DeadlineCell extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           widthFactor: 1,
-          child: _buildCompactView(
-              VinabikeThemeRoles.of(context),
-              showDiagnosticAsPrimary,
-              isDiagOverdue,
-              isDeliveryOverdue,
-              hasDiagnostic,
-              hasDelivery),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildCompactView(
+                  VinabikeThemeRoles.of(context),
+                  showDiagnosticAsPrimary,
+                  isDiagOverdue,
+                  isDeliveryOverdue,
+                  hasDiagnostic,
+                  hasDelivery),
+              // El plazo que Claude tomó del chat.
+              if (ChangeMarksScope.alone(context, job.id, 'deadline')
+                  case final change?) ...[
+                const SizedBox(width: 5),
+                Semantics(
+                  label: changeSpoken(change, now: shopNow()),
+                  excludeSemantics: true,
+                  child: ChangeSign(change.actor, size: 12.5),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

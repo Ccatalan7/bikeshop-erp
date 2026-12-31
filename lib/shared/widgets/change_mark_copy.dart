@@ -181,7 +181,8 @@ String? _moved(RecordChange change, ChangeActor actor) {
     'missing_part' => 'Al faltar un repuesto',
     'finish' => 'Al terminar',
     'ready_button' => 'Al avisar que está lista',
-    'deliver' => 'Al entregar',
+    // Pagó en el local una bici lista y nadie la marcó (20261231820000).
+    'deliver' => 'Pagó en el local',
     _ => null,
   };
   if (step != null) return step;

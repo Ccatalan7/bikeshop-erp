@@ -142,6 +142,7 @@ IconData claudeActIcon(ClaudeActType type) => switch (type) {
       ClaudeActType.start => Icons.build_outlined,
       ClaudeActType.finish => Icons.check_circle_outline,
       ClaudeActType.readyButton => Icons.send_outlined,
+      ClaudeActType.paidGone => Icons.point_of_sale_outlined,
       ClaudeActType.deliver => Icons.directions_bike_outlined,
     };
 
@@ -151,7 +152,10 @@ Color claudeActColor(BuildContext context, ClaudeActType type) {
     ClaudeActType.approval || ClaudeActType.deliver => roles.avatarA,
     ClaudeActType.deadline => roles.avatarD,
     ClaudeActType.start => roles.avatarB,
-    ClaudeActType.finish || ClaudeActType.readyButton => roles.avatarC,
+    ClaudeActType.finish ||
+    ClaudeActType.readyButton ||
+    ClaudeActType.paidGone =>
+      roles.avatarC,
   };
 }
 

@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -99,6 +103,11 @@ class JobStatusManager extends StatefulWidget {
   /// abre. Se ofrece mientras la base lo acepte ([JobNextPlan.undo]).
   final ValueChanged<JobStatusChange>? onUndoMove;
 
+  /// El estado lo puso Claude, o se movió solo: quién, cuándo y con qué frase
+  /// del chat. Tocarlo abre su ficha, con «Deshacer» y la historia.
+  final RecordChange? movedAlone;
+  final ValueChanged<RecordChange>? onMovedAlone;
+
   const JobStatusManager({
     super.key,
     required this.job,
@@ -123,6 +132,8 @@ class JobStatusManager extends StatefulWidget {
     this.onPlannedStatusSelected,
     this.onPlannedAction,
     this.onUndoMove,
+    this.movedAlone,
+    this.onMovedAlone,
   });
 
   @override
@@ -500,6 +511,9 @@ class _JobStatusManagerState extends State<JobStatusManager> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_movedAloneEntry(context, touch: usesCompactLayout)
+                case final entry?)
+              entry,
             if (undo != null) undo,
             if (plan != null && !offerMenu && widget.jobBikeId == null)
               ..._pendingEntries(plan, touch: usesCompactLayout),
@@ -731,6 +745,91 @@ class _JobStatusManagerState extends State<JobStatusManager> {
       JobMoveEffect.tellsCustomer => 'Avisa al cliente',
       _ => null,
     };
+  }
+
+  /// Por qué está en este estado, cuando nadie del taller lo movió.
+  Widget? _movedAloneEntry(BuildContext context, {required bool touch}) {
+    final change = widget.movedAlone;
+    if (change == null) return null;
+    final scheme = Theme.of(context).colorScheme;
+    final now = shopNow();
+    final who = [
+      changeActorName(change.actor),
+      changeWhen(change.at, now: now, withDay: true),
+    ].join(' · ');
+    final why = change.quote == null ? changeHow(change) : '«${change.quote}»';
+    void open() {
+      Navigator.pop(context);
+      widget.onMovedAlone?.call(change);
+    }
+
+    final onTap = widget.onMovedAlone == null ? null : open;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: onTap != null,
+          label: [who, if (why != null) why].join(' · '),
+          excludeSemantics: true,
+          onTap: onTap,
+          child: InkWell(
+            key: const ValueKey('job-moved-alone'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: touch ? 48 : 38),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      child: Center(child: ChangeSign(change.actor, size: 16)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            who,
+                            style: TextStyle(
+                              fontSize: touch ? 15 : 14,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          if (why != null)
+                            Text(
+                              why,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: touch ? 13 : 12,
+                                fontWeight: FontWeight.w500,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (onTap != null)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Divider(height: 10),
+      ],
+    );
   }
 
   /// El último cambio, para quien se da cuenta tarde de que se equivocó: a

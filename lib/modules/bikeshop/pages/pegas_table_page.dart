@@ -17,6 +17,8 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/models/record_change.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/guides/app_guide.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/layer_rect.dart';
@@ -3463,31 +3465,51 @@ class _PegasTablePageState extends State<PegasTablePage>
       builder: (context, constraints) {
         final usesTabletGrid =
             constraints.maxWidth >= _mobileJobsTabletGridMinWidth;
-        return ListView.builder(
-          key: const PageStorageKey('workshop-jobs-mobile'),
-          controller: _mobileJobsScrollController,
-          padding: const EdgeInsets.fromLTRB(0, 10, 0, 24),
-          itemCount: usesTabletGrid ? (jobs.length / 2).ceil() : jobs.length,
-          itemBuilder: (context, index) {
-            if (!usesTabletGrid) {
-              return _buildMobileJobCard(jobs[index]);
-            }
+        return _withAutomationMarks(
+            jobs,
+            ListView.builder(
+              key: const PageStorageKey('workshop-jobs-mobile'),
+              controller: _mobileJobsScrollController,
+              padding: const EdgeInsets.fromLTRB(0, 10, 0, 24),
+              itemCount:
+                  usesTabletGrid ? (jobs.length / 2).ceil() : jobs.length,
+              itemBuilder: (context, index) {
+                if (!usesTabletGrid) {
+                  return _buildMobileJobCard(jobs[index]);
+                }
 
-            final firstIndex = index * 2;
-            final secondIndex = firstIndex + 1;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildMobileJobCard(jobs[firstIndex])),
-                if (secondIndex < jobs.length)
-                  Expanded(child: _buildMobileJobCard(jobs[secondIndex]))
-                else
-                  const Expanded(child: SizedBox.shrink()),
-              ],
-            );
-          },
-        );
+                final firstIndex = index * 2;
+                final secondIndex = firstIndex + 1;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildMobileJobCard(jobs[firstIndex])),
+                    if (secondIndex < jobs.length)
+                      Expanded(child: _buildMobileJobCard(jobs[secondIndex]))
+                    else
+                      const Expanded(child: SizedBox.shrink()),
+                  ],
+                );
+              },
+            ));
       },
+    );
+  }
+
+  /// Qué puso Claude, o se movió solo, en los trabajos que se ven: el estado y
+  /// el plazo llevan su signo. Una lectura por página; sin ella, no hay marcas
+  /// y la tabla sigue igual.
+  Widget _withAutomationMarks(List<MechanicJob> jobs, Widget child) {
+    final shown = jobs.take(60);
+    return ChangeMarksScope(
+      kind: ChangeKind.job,
+      ids: [
+        for (final job in shown)
+          if (job.id case final id?) id
+      ],
+      slots: const ['status', 'deadline'],
+      version: Object.hashAll([for (final job in shown) job.updatedAt]),
+      child: child,
     );
   }
 
@@ -5305,10 +5327,13 @@ class _PegasTablePageState extends State<PegasTablePage>
                       Expanded(
                         child: Container(
                           color: tableBodyColor,
-                          child: ListView.builder(
-                            itemCount: paginatedJobs.length,
-                            itemBuilder: (context, index) => _buildTableRow(
-                                paginatedJobs[index], tableWidth),
+                          child: _withAutomationMarks(
+                            paginatedJobs,
+                            ListView.builder(
+                              itemCount: paginatedJobs.length,
+                              itemBuilder: (context, index) => _buildTableRow(
+                                  paginatedJobs[index], tableWidth),
+                            ),
                           ),
                         ),
                       ),
@@ -5775,6 +5800,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     final warranty = _serviceWarrantyMeta(job);
     return JobStatusStepCell(
       key: ValueKey('job-state-$jobKey-${jobBike?.id ?? "main"}'),
+      recordId: jobBike == null ? job.id : null,
       guard: _stepPressGuard,
       statusKey: statusKey,
       mobile: mobile,
@@ -11302,6 +11328,9 @@ class _PegasTablePageState extends State<PegasTablePage>
               ? _jobStepsForMenu(job, popoverContext, anchorContext)
               : null,
           startsWithParts: startsWithParts,
+          movedAlone:
+              ChangeMarksScope.readAlone(anchorContext, job.id, 'status'),
+          onMovedAlone: (change) => _showWhoMovedIt(job, change, anchorContext),
         ),
       );
       return;
@@ -11316,8 +11345,31 @@ class _PegasTablePageState extends State<PegasTablePage>
             ? _jobStepsForMenu(job, dialogContext, anchorContext)
             : null,
         startsWithParts: startsWithParts,
+        movedAlone: anchorContext == null || !anchorContext.mounted
+            ? null
+            : ChangeMarksScope.readAlone(anchorContext, job.id, 'status'),
+        onMovedAlone: anchorContext == null
+            ? null
+            : (change) => _showWhoMovedIt(job, change, anchorContext),
       ),
     );
+  }
+
+  /// La ficha del cambio: qué era y qué quedó, la frase del chat, «Deshacer»,
+  /// «Ver chat» y la historia del trabajo.
+  void _showWhoMovedIt(
+    MechanicJob job,
+    RecordChange change,
+    BuildContext anchorContext,
+  ) {
+    if (!anchorContext.mounted) return;
+    unawaited(showChangeCard(
+      anchor: anchorContext,
+      change: change,
+      kind: ChangeKind.job,
+      recordId: job.id,
+      onUndone: () => unawaited(_loadData()),
+    ));
   }
 
   Widget _buildStatusManager(
@@ -11326,9 +11378,13 @@ class _PegasTablePageState extends State<PegasTablePage>
     bool asPopover = false,
     Widget? jobSteps,
     bool startsWithParts = false,
+    RecordChange? movedAlone,
+    ValueChanged<RecordChange>? onMovedAlone,
   }) {
     final dialogContext = hostContext;
     return JobStatusManager(
+      movedAlone: movedAlone,
+      onMovedAlone: onMovedAlone,
       asPopover: asPopover,
       jobSteps: jobSteps ??
           (_tablePlan(job)?.hasMovePlan == true

@@ -3360,6 +3360,14 @@ fila, «Para después», que parte abierta al retirar. El diagnóstico se contes
 ha mirado va primero. No escribe otra regla: usa `job_quote_kinds_v1`, «Ajustar», lo pendiente de la bici y el diagnóstico rápido
 (`20261231750000`). Abre en 1,2 a 2,2 segundos desde Seattle, en la app de prueba. **Encenderla** cuando el dueño la haya mirado.
 
+**R-386 · Lo que Claude hace solo llegaba tarde y no se veía (2026-12-31, cerrado, `20261231810000` a `20261231830000`, app 1.33.0).** El
+dueño preguntó dónde se veía y no se veía en ninguna parte: en tres días prendido había hecho una cosa, un plazo. Leía un chat trece
+minutos después del último mensaje, y el taller mueve el trabajo quince después del sí y tres después de avisar «ya está lista»: cuando
+llegaba, ya estaba hecho. → Lo que mueve la tabla se lee al minuto; el resto espera igual, porque leerlo antes no cambia nada y se
+paga. Una bici lista que se paga en el local pasa sola a «Entregado» a los veinte minutos (de 106 pagos en 200 días, 12 quedaron en
+«Terminado» hasta el otro día o más). La tabla lleva `IA` o el rayo pegado al tiempo del estado y al plazo, sólo en lo que nadie del
+taller movió. **Lección:** algo automático se mide por cuántas veces alcanzó a actuar, no por si está prendido.
+
 **R-385 · «Claude alcanza hasta el…» contaba nuestras pruebas (2026-12-31, cerrado, `20261231800000`).** El promedio era de 14 días de
 todo el ERP menos los exámenes de modelos: una tanda de casos contestados otra vez o la lectura de todas las fichas dejaban dos semanas
 una fecha falsa. Decía US$5,49 al día y que se acababa el 11 de enero; el taller gasta US$2,2 y alcanza hasta que se renueva. → Sale de

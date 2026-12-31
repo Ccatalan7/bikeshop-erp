@@ -1514,6 +1514,12 @@ deshacer y con el diseño de dónde se ve.
   9 a 21 h de Chile, las conversaciones de WhatsApp ligadas a un cliente con
   mensajes nuevos del cliente y 10 minutos de calma.
 
+  **Lo que mueve la tabla no espera (20261231810000).** Un sí con un
+  presupuesto esperando, o «ya está lista» escrito por el taller, se leen con
+  un minuto de calma, en la pasada de cada minuto (`chat_moves`). Con los diez
+  más la vuelta de cada cinco, Claude llegaba después de que alguien ya lo
+  había movido a mano.
+
   Por cada una deja un boleto de un solo uso: `chat_reviews` guarda sólo el
   hash y hasta qué mensaje lee. La función `chat-review` lo canjea con
   `redeem_chat_review` y recibe el contexto:

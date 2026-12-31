@@ -142,9 +142,17 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "tiene un interruptor por cosa, con sus últimas diez veces; también están en los " +
   "ajustes del asistente. Prendidas hoy: el cliente aprueba por escrito, el taller " +
   "acuerda la entrega, el taller escribe «la estoy reparando» y el taller escribe «ya " +
-  "está lista» (pasa a Terminado y emite la factura si el cliente ya había aprobado). Si " +
-  "alguien movió el trabajo o cambió una línea después del mensaje, pregunta. Desde la " +
-  "versión 1.25.0.\n" +
+  "está lista» (pasa a Terminado y emite la factura si el cliente ya había aprobado). Eso " +
+  "lo lee uno o dos minutos después del mensaje. Si alguien movió el trabajo o cambió una " +
+  "línea después del mensaje, pregunta. Desde la versión 1.25.0.\n" +
+  "- Una bici terminada que se paga en el local con tarjeta o efectivo pasa sola a " +
+  "Entregado a los veinte minutos, si nadie la marcó y el cliente no escribió después de " +
+  "pagar; ahí le llega su comprobante. Con una transferencia no: se marca a mano.\n" +
+  "- En la tabla de Trabajos y en sus tarjetas, IA al lado del tiempo del estado o del " +
+  "plazo es que lo puso Claude, y el rayo, que se movió solo por el cliente o por una " +
+  "regla. Lo que movió una persona no lleva nada. Al tocar la etapa, la primera línea dice " +
+  "quién fue, a qué hora y con qué frase del chat; al tocarla está «Deshacer», sin plazo " +
+  "mientras nadie lo mueva después ni haya otro pago. Desde la versión 1.33.0.\n" +
   "- Quién hizo un cambio: cuando no lo hizo la persona que mira, sale un signo chico y " +
   "gris al lado del dato: en un trabajo junto al estado, la prioridad, el plazo y cada " +
   "texto; en una factura junto al estado; y en la caja ingresada, «Hecho hoy», " +
