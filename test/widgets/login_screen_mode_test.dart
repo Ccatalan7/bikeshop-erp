@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:vinabike_erp/shared/screens/login_screen.dart';
+import 'package:vinabike_erp/shared/services/auth_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+class _NobodyIn extends Fake with ChangeNotifier implements AuthService {
+  @override
+  Null get currentSession => null;
+}
 
 void main() {
   testWidgets('switching from signup clears stale field validation state',
@@ -14,7 +21,10 @@ void main() {
       MaterialApp(
         theme: AppTheme.resolve(
             preset: AppearancePresets.all.first, brightness: Brightness.light),
-        home: const LoginScreen(),
+        home: ChangeNotifierProvider<AuthService>(
+          create: (_) => _NobodyIn(),
+          child: const LoginScreen(),
+        ),
       ),
     );
 

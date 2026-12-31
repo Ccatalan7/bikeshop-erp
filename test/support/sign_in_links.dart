@@ -23,6 +23,12 @@ class SignInLinks extends AppLinksPlatform {
   /// El servidor no reconoce el código: venció o ya se usó.
   bool codesAreSpent = false;
 
+  /// Ana es del equipo.
+  bool isStaff = true;
+
+  /// La cuenta entra, y el servidor no alcanza a decir quién es.
+  bool isBroken = false;
+
   /// Lo que se demora el servidor en cambiar un código por la sesión.
   Future<void>? wait;
 
@@ -45,8 +51,13 @@ class SignInLinks extends AppLinksPlatform {
     _taps.add(Uri.parse(link));
   }
 
-  /// La próxima vez la app se abre sola, sin un enlace.
-  void close() => _opened = null;
+  /// Como al partir: la app se abre sola y el servidor contesta al tiro.
+  void reset() {
+    _opened = null;
+    wait = null;
+    codesAreSpent = isBroken = false;
+    isStaff = true;
+  }
 
   @override
   Future<Uri?> getInitialLink() async => _opened;
@@ -67,13 +78,17 @@ class SignInLinks extends AppLinksPlatform {
         404,
       );
     }
+    if (isBroken && path.startsWith('/rest/')) {
+      return _json(request, {'code': 'XX000', 'message': 'internal'}, 500);
+    }
     return _json(
       request,
       switch (path) {
         '/auth/v1/recover' => const <String, Object?>{},
         '/auth/v1/token' => _session(),
         '/rest/v1/user_profiles' => [
-            {'user_id': ana, 'role': 'mechanic', 'is_active': true},
+            if (isStaff)
+              {'user_id': ana, 'role': 'mechanic', 'is_active': true},
           ],
         _ => null,
       },

@@ -232,6 +232,7 @@ class AuthService extends ChangeNotifier {
   bool _isStaffProfileLoaded = false;
   bool _isWorkerProfileLoaded = false;
   String? _profilesOf;
+  Object? _accessError;
 
   /// La sesión es de [userId] y ya se leyó qué puede hacer.
   bool isReadyFor(String userId) =>
@@ -255,6 +256,10 @@ class AuthService extends ChangeNotifier {
   bool get isWorkerProfileLoaded => _isWorkerProfileLoaded;
   bool get isAccessProfileLoaded =>
       _isStaffProfileLoaded && _isWorkerProfileLoaded;
+
+  /// Por qué no se pudo leer quién es. Mientras haya uno, no estar en el equipo
+  /// no quiere decir que esa cuenta no tenga acceso.
+  Object? get accessError => _accessError;
   Map<String, dynamic>? get staffProfile => _staffProfile;
   Map<String, dynamic>? get workerProfile => _workerProfile;
 
@@ -446,8 +451,13 @@ class AuthService extends ChangeNotifier {
     _syncAuth(_client.auth.currentSession);
   }
 
+  /// Ya se leyó una vez quién es la persona de esta sesión. Si volver a leerlo
+  /// falla, lo que se sabía sigue valiendo: no se la saca de lo que hacía.
+  bool get _isKnown => _profilesOf != null && _profilesOf == _currentUser?.id;
+
   Future<void> _loadAccessProfiles() async {
     final userId = _currentUser?.id;
+    _accessError = null;
     // Los dos a la vez: ninguno necesita al otro, y la primera pantalla espera a
     // ambos. Cada uno atiende su propia falla.
     await Future.wait([
@@ -502,9 +512,10 @@ class AuthService extends ChangeNotifier {
       }
 
       if (notify) notifyListeners(); // Notify Router to re-evaluate
-    } catch (_) {
+    } catch (error) {
       debugPrint('⚠️ [AuthService] Staff profile lookup failed');
-      _staffProfile = null;
+      _accessError = error;
+      if (!_isKnown) _staffProfile = null;
       _isStaffProfileLoaded = true; // Still mark as loaded (failed check)
       if (notify) notifyListeners();
     }
@@ -539,9 +550,10 @@ class AuthService extends ChangeNotifier {
       }
 
       if (notify) notifyListeners();
-    } catch (_) {
+    } catch (error) {
       debugPrint('⚠️ [AuthService] Worker profile lookup failed');
-      _workerProfile = null;
+      _accessError = error;
+      if (!_isKnown) _workerProfile = null;
       _isWorkerProfileLoaded = true;
       if (notify) notifyListeners();
     }

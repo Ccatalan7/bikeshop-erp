@@ -66,6 +66,39 @@ class _Auth extends Fake with ChangeNotifier implements AuthService {
   bool recovering = false;
 
   @override
+  Session? currentSession;
+
+  @override
+  bool isStaff = false;
+
+  @override
+  Object? accessError;
+
+  @override
+  bool get isWorker => false;
+
+  @override
+  bool get isAccessProfileLoaded => currentSession != null;
+
+  /// Entró Ana, y todavía no se sabe si es del equipo.
+  void someoneEntered({Object? butCouldNotRead}) {
+    currentSession = Session(
+      accessToken: 'una',
+      tokenType: 'bearer',
+      user: _user('ana@example.com'),
+    );
+    accessError = butCouldNotRead;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> refreshStaffProfile() async {
+    accessError = null;
+    isStaff = true;
+    notifyListeners();
+  }
+
+  @override
   bool get isPasswordRecovery => recovering;
 
   void theLinkOpened() {
@@ -113,7 +146,11 @@ class _Auth extends Fake with ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<void> signOut() async => closed++;
+  Future<void> signOut() async {
+    closed++;
+    currentSession = null;
+    notifyListeners();
+  }
 
   @override
   Future<void> refreshSession() async {}
@@ -220,6 +257,39 @@ void main() {
     // Lo escrito sigue ahí para corregirlo.
     expect(find.text('ana@example.com'), findsOneWidget);
     await captureFrame('entrar-celular-no-calza');
+  });
+
+  testWidgets('una cuenta que no es del equipo lo dice, y se entra con otra',
+      (tester) async {
+    final auth = await _open(tester, _phone);
+    await tester.tap(find.text('Entrar con Google'));
+    auth.someoneEntered();
+    await tester.pumpAndSettle();
+    expect(find.text('Esa cuenta no tiene acceso al ERP'), findsOneWidget);
+    expect(auth.closed, 1, reason: 'abierta, volvería a entrar sola');
+    await captureFrame('entrar-celular-sin-acceso');
+
+    await _write(tester, 'auth-email', 'ana@example.com');
+    await _write(tester, 'login-password', 'la-buena');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Inicio'), findsOneWidget);
+  });
+
+  testWidgets('si no se pudo leer quién es, no se la saca', (tester) async {
+    final auth = await _open(tester, _phone);
+    auth.someoneEntered(
+      butCouldNotRead: Exception('SocketException: Failed host lookup: x.co'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo comprobar la cuenta'), findsOneWidget);
+    expect(find.text('Sin conexión con el servidor'), findsOneWidget);
+    await captureFrame('entrar-celular-sin-poder-comprobar');
+
+    await tester.tap(find.text('Reintentar'));
+    await tester.pump();
+    expect(auth.closed, 0);
+    expect(auth.isStaff, isTrue);
   });
 
   testWidgets('quien vuelve de Google sin haber entrado puede seguir',

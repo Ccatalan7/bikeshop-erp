@@ -37,6 +37,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   VbNotice? _notice;
+  AuthService? _authService;
+  bool _isClosing = false;
 
   bool get _isRegisterMode => _door == _Door.create;
 
@@ -44,12 +46,25 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (Uri.base.queryParameters['error'] == 'access_denied') {
+        _fail(_noAccess);
+      }
       _handleAccessDeniedSession();
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final authService = context.read<AuthService>();
+    if (identical(authService, _authService)) return;
+    _authService?.removeListener(_handleAccessDeniedSession);
+    _authService = authService..addListener(_handleAccessDeniedSession);
+  }
+
+  @override
   void dispose() {
+    _authService?.removeListener(_handleAccessDeniedSession);
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -62,11 +77,21 @@ class _LoginScreenState extends State<LoginScreen> {
         _notice = null;
       });
 
-  void _fail(String title, {String? body, bool stuck = false}) {
+  void _fail(
+    String title, {
+    String? body,
+    Widget? action,
+    bool stuck = false,
+  }) {
     if (!mounted) return;
     setState(() {
       _isLoading = stuck;
-      _notice = VbNotice(title: title, body: body, tone: VbNoticeTone.danger);
+      _notice = VbNotice(
+        title: title,
+        body: body,
+        action: action,
+        tone: VbNoticeTone.danger,
+      );
     });
   }
 
@@ -86,33 +111,56 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  Future<void> _handleAccessDeniedSession() async {
-    if (Uri.base.queryParameters['error'] != 'access_denied' || !mounted) {
-      return;
-    }
+  static const _noAccess = 'Esa cuenta no tiene acceso al ERP';
 
-    final authService = context.read<AuthService>();
+  /// Entró una cuenta que no es del equipo, con su contraseña o con Google. Se
+  /// mira la sesión y no la dirección: con la contraseña correcta la entrada
+  /// quedaba girando, y en la app no decía nada (2026-12-30).
+  Future<void> _handleAccessDeniedSession() async {
+    final authService = _authService;
+    if (!mounted || _isClosing || authService == null) return;
     final hasUnassignedSession = authService.currentSession != null &&
         authService.isAccessProfileLoaded &&
         !authService.isStaff &&
         !authService.isWorker;
+    if (!hasUnassignedSession) return;
 
-    if (hasUnassignedSession) {
-      _start();
-      try {
-        // Google may authenticate an identity that has no active ERP/worker
-        // membership. Clear it before allowing another login or owner signup.
-        await authService.signOut();
-      } catch (_) {
-        // Abierta, volvería a entrar con la cuenta sin acceso.
-        _fail('No se pudo cerrar la sesión de esa cuenta',
-            body: 'Hay que recargar la aplicación antes de entrar con otra.',
-            stuck: true);
-        return;
-      }
+    if (authService.accessError case final error?) {
+      // Sin haber podido leer quién es, no se la saca.
+      _fail(
+        'No se pudo comprobar la cuenta',
+        body: errorSentence(error),
+        action: TextButton(
+          onPressed: _checkAgain,
+          child: const Text('Reintentar'),
+        ),
+      );
+      return;
     }
 
-    _fail('Esa cuenta no tiene acceso al ERP');
+    _isClosing = true;
+    _start();
+    try {
+      // Google may authenticate an identity that has no active ERP/worker
+      // membership. Clear it before allowing another login or owner signup.
+      await authService.signOut();
+    } catch (_) {
+      // Abierta, volvería a entrar con la cuenta sin acceso.
+      _fail('No se pudo cerrar la sesión de esa cuenta',
+          body: 'Hay que recargar la aplicación antes de entrar con otra.',
+          stuck: true);
+      return;
+    } finally {
+      _isClosing = false;
+    }
+
+    _fail(_noAccess);
+  }
+
+  /// Si ahora se sabe quién es, el router abre el ERP.
+  void _checkAgain() {
+    _start();
+    _authService?.refreshStaffProfile();
   }
 
   void _submit() {

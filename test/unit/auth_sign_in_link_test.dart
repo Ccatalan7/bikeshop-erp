@@ -11,7 +11,7 @@ import '../support/sign_in_links.dart';
 void main() {
   final links = SignInLinks();
   setUpAll(links.start);
-  tearDown(() => links.codesAreSpent = false);
+  tearDown(links.reset);
 
   Future<void> settle() async {
     for (var i = 0; i < 20; i++) {
@@ -55,6 +55,18 @@ void main() {
     expect(auth.currentUser?.id, ana);
     expect(auth.isStaff, isTrue);
     expect(auth.isAccessProfileLoaded, isTrue);
+  });
+
+  test('si volver a leer quién es falla, sigue siendo del equipo', () async {
+    // Queda la sesión de la prueba anterior.
+    final auth = AuthService();
+    addTearDown(auth.dispose);
+    await settle();
+    expect(auth.isStaff, isTrue);
+    links.isBroken = true;
+    await auth.refreshStaffProfile();
+    expect(auth.accessError, isNotNull);
+    expect(auth.isStaff, isTrue);
   });
 
   test('en la web el código ya viene cambiado por la sesión', () async {

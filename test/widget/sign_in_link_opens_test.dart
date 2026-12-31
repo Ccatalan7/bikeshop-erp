@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
 import 'package:vinabike_erp/public_router_app.dart';
+import 'package:vinabike_erp/shared/screens/sign_in_frame.dart'
+    show SignInButton;
 import 'package:vinabike_erp/shared/services/auth_service.dart';
 import 'package:vinabike_erp/shared/services/barcode_scanner_service.dart';
 import 'package:vinabike_erp/shared/services/deep_link_handler.dart';
@@ -60,7 +62,7 @@ void main() {
       auth.dispose();
       appearance.dispose();
       DeepLinkHandler.instance.dispose();
-      links.close();
+      links.reset();
       await tester.pump(const Duration(minutes: 1));
     });
     await settle(tester);
@@ -110,6 +112,44 @@ void main() {
     await settle(tester);
     expect(find.text('Entrar con Google'), findsOneWidget);
     expect(auth.isAuthenticated, isFalse);
+  });
+
+  void expectItSays(String text) {
+    expect(find.text(text), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  }
+
+  Future<void> enter(WidgetTester tester) async {
+    await tester.enterText(
+        find.byKey(const ValueKey('auth-email')), 'ana@example.com');
+    await tester.enterText(
+        find.byKey(const ValueKey('login-password')), 'una-cualquiera-2026');
+    await tester.tap(find.widgetWithText(SignInButton, 'Entrar'));
+    await settle(tester);
+  }
+
+  testWidgets('una cuenta que no es del equipo no se queda girando',
+      (tester) async {
+    links.isStaff = false;
+    final auth = await open(tester);
+    await enter(tester);
+    expectItSays('Esa cuenta no tiene acceso al ERP');
+    expect(auth.isAuthenticated, isFalse);
+  });
+
+  testWidgets('sin poder leer quién es, se dice y se puede reintentar',
+      (tester) async {
+    links.isBroken = true;
+    final auth = await open(tester);
+    await enter(tester);
+    expectItSays('No se pudo comprobar la cuenta');
+    await tester.tap(find.text('Reintentar'));
+    await settle(tester);
+    expectItSays('No se pudo comprobar la cuenta');
+    expect(auth.isAuthenticated, isTrue);
+
+    unawaited(auth.signOut());
+    await settle(tester);
   });
 
   testWidgets('el de un chat espera a que alguien entre', (tester) async {
