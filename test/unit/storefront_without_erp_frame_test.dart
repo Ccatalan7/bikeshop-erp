@@ -78,7 +78,7 @@ void main() {
     final main = File('lib/main.dart').readAsStringSync();
     final install = main.indexOf('ErpFrame.install(');
     expect(install, greaterThan(0));
-    expect(install, lessThan(main.indexOf('runApp(const VinabikeApp())')));
+    expect(install, lessThan(main.indexOf('const VinabikeApp()')));
     expect(
       File('lib/main_store.dart').readAsStringSync(),
       isNot(contains('ErpFrame.install')),
