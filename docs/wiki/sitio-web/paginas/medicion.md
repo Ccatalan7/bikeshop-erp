@@ -221,8 +221,17 @@ faltan visitas a la portada, no medición.
 
 ## Eventos clave
 
-`purchase` ya es evento clave en GA4; `contact` hay que marcarlo con la estrella
-(no aparecía para marcar el 24-sep: un evento nuevo tarda ~24 h) `[Consola]` `[GA]`.
+`purchase` y, desde el 31 de diciembre de 2026, `contact` son eventos clave en GA4
+`[Consola 2026-12-31]`. Los dos se marcan con la estrella en Administrar › Eventos; un
+evento nuevo tarda ~24 h en aparecer ahí `[GA]`. Un informe que compare eventos clave de
+diciembre con los de enero mezcla dos cuentas distintas: antes sólo contaba la compra.
+
+Ese día quedaron fuera de las referencias `accounts.google.com` (volver de «Continuar con
+Google») y `mercadopago` (volver de pagar): sin eso, quien llegó por una búsqueda y entró o
+pagó aparecía como llegado desde ahí. Vive en Flujo de datos › Configurar etiqueta ›
+Configuración › «Enumerar referencias no deseadas». La etiqueta es ahora un contenedor de Tag
+Manager: guardar no basta, el cambio sale recién con «Enviar» y «Publicar» (versión 3)
+`[Consola 2026-12-31]`.
 
 ## Píxel de Meta
 
