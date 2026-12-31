@@ -17,11 +17,11 @@
   "evidence": [
     {
       "path": ".github/workflows/clock-edges.yml",
-      "sha256": "25c31f4744e20d9cfa31f6bccb0c1a966c132be25becd6c79bc2b2d2e5dc367e"
+      "sha256": "f8704555240481db508678b1f10e21314621190978995f1b02b2f3b5a05cdcc6"
     },
     {
-      "path": "scripts/flutter_at_midnight.sh",
-      "sha256": "98a36370b34069277c03e7dad87efa2897c2e2b60df353e7fe0193ce76ba2002"
+      "path": "scripts/clock_at_midnight.sh",
+      "sha256": "46892b27b68578829a02a877ebb607809d78702a986c4a98f7f9a5f8115e8737"
     }
   ]
 }

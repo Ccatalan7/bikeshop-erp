@@ -1,18 +1,16 @@
 name: Suite at midnight
 
-# La suite con el reloj puesto dos minutos después de la medianoche del taller.
-# Una prueba que lee la hora pasa de día y cae en la media hora que sigue al
-# cambio de día: el 2026-12-30 dos así frenaron la 1.30.0 una hora, una detrás de
-# la otra. El primero de enero cambian juntos el día, el mes y el año, y por eso
-# es la fecha de siempre; `at` elige otra. No publica ni cuenta como control de
-# ese commit: ése es «ERP Integrity Gate».
+# La suite con el reloj puesto un minuto después de la próxima medianoche del taller.
+# Una prueba que lee la hora pasa de día y cae en la media hora que sigue al cambio
+# de día: el 2026-12-30 dos así frenaron la 1.30.0 una hora, una detrás de la otra.
+# No publica ni cuenta como control de ese commit: ése es «ERP Integrity Gate».
 on:
   schedule:
     - cron: "40 11 * * 0"
   workflow_dispatch:
     inputs:
       at:
-        description: UTC start of the clock, such as 2027-01-01 03:02:00
+        description: UTC start of the clock, such as 2027-01-01 03:01:00 (at most a day ahead)
         required: false
         type: string
         default: ""
@@ -57,12 +55,17 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Install the clock
-        run: sudo apt-get install -y -q faketime
+      - name: Move the clock past midnight
+        env:
+          AT: ${{ inputs.at }}
+        run: bash scripts/clock_at_midnight.sh set "$AT"
 
       - name: Run this shard of the Flutter suite after midnight
         env:
           FLUTTER_TEST_SHARD_INDEX: ${{ matrix.shard }}
           FLUTTER_TEST_SHARD_TOTAL: ${{ strategy.job-total }}
-          FLUTTER_TEST_CLOCK: ${{ inputs.at }}
-        run: bash scripts/run_flutter_test_gate.sh scripts/flutter_at_midnight.sh
+        run: bash scripts/run_flutter_test_gate.sh flutter
+
+      - name: Give the clock back
+        if: always()
+        run: bash scripts/clock_at_midnight.sh back

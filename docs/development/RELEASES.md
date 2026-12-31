@@ -177,7 +177,7 @@ corre también sin él en el `PATH` antes de empujar.
 entre medio; la otra decía «hace media hora», y a las 00:21 del taller eso ya era ayer:
 el texto era más largo y se salía de la fila. La hora de una prueba se lee una vez, y lo
 que cambia de día se prueba con su día puesto a mano. `clock-edges.yml` corre la suite
-entera a las 00:02 de un primero de enero, cada domingo o a mano
+entera un minuto después de la próxima medianoche del taller, cada domingo o a mano
 (`gh workflow run clock-edges.yml`), para encontrarlas antes que una versión.
 
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
