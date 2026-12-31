@@ -142,10 +142,29 @@ journal_append() {
 
 ensure_docker() {
   require_command docker
+  # Se apaga sola a los quince minutos sin uso: aquí se dice que alguien la usa.
+  bash "$DB_ROOT/scripts/db/local_rest.sh" used
   if ! docker info >/dev/null 2>&1 && command -v colima >/dev/null 2>&1; then
     colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 8 --disk 60 >/dev/null
   fi
   docker info >/dev/null 2>&1 || die "Docker is unavailable; start Docker Desktop or Colima"
+}
+
+# El contenedor de la base de pruebas, prendida y lista. Recién prendida demora
+# unos segundos en aceptar consultas.
+local_db_container() {
+  local container="" i
+  ensure_docker
+  for ((i = 0; i < 60; i++)); do
+    container="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -m1 '^supabase_db_' || true)"
+    if [[ -n "$container" ]] &&
+      docker exec "$container" pg_isready -q -U postgres >/dev/null 2>&1; then
+      printf '%s\n' "$container"
+      return 0
+    fi
+    sleep 1
+  done
+  die "The local Supabase database is not running (scripts/db/ensure_local.sh)"
 }
 
 local_db_url() {

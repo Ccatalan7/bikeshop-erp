@@ -160,6 +160,13 @@ Every ordinary pgTAP rerun reuses the already prepared local database. It does
 not copy production and does not rebuild from scratch unless the local fixture
 inputs actually changed.
 
+La máquina de esa base (Colima) se apaga sola a los quince minutos sin uso, con sus bases
+intactas, y la primera prueba que la necesita la prende en un minuto
+(`scripts/db/local_rest.sh`, desde `ensure_docker` y `local_db_container`). «Sin uso» es sin
+scripts y sin consultas: quien mira la app contra la base local la mantiene prendida.
+`VINABIKE_LOCAL_DB_IDLE_SECONDS=0` la deja prendida. Un contenedor que no sea `supabase_*`
+también la detiene de apagarse.
+
 **Includes pgTAP fuera de `supabase/tests` (2026-09-30).** El runner del CLI
 ejecuta los archivos seleccionados dentro de su contenedor. Un `\ir` hacia
 `../manual_checks/probes/...sql` falló con `No such file or directory`, aunque

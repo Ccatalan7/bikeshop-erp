@@ -3316,6 +3316,11 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-30 · **R-361: la base de pruebas del Mac quedaba prendida sin que nadie la usara.** El Mac tiene 16 GB y lo
+  comparten cuatro apps en construcción. Esa noche había 14 GB de memoria pasada al disco y la carga llegó a 100: el dueño ya lo
+  había reiniciado dos veces. Lo nuestro ahí era la máquina virtual de la base local, 3 a 6 GB desde la primera prueba hasta el
+  próximo reinicio, y la app de debug con su compilador, otros 3. → Se apaga sola a los quince minutos sin uso y la prende la
+  prueba que la necesita (`scripts/db/local_rest.sh`, con sus pruebas).
 - 2026-12-30 · **R-360: «Olvidé mi contraseña» no dejaba poner otra en Android ni en el Mac, y un enlace vencido dejaba el ERP
   en «Cargando…», también en la web.** La app espera a saber si hay sesión y de quién es. Al volver por el enlace no se leía
   quién es; y si el enlace fallaba al abrir la app, el error llegaba en lugar del aviso de inicio y nadie terminaba la espera.

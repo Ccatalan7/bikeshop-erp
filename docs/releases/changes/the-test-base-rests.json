@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "the-test-base-rests",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/lib.sh",
+      "sha256": "3cb32290709df08e7a0d7410fc45845c9dbda3ce0914bab76f41e945fb93b645"
+    },
+    {
+      "path": "scripts/db/local_rest.sh",
+      "sha256": "c9a8a119d060a514776e607c025a1e51cea7203029fa2fba444c8fb47d23c44e"
+    },
+    {
+      "path": "scripts/db/local_rest.test.mjs",
+      "sha256": "8b4c1b9be29fdbd74e1fc0608e9ba808724e1af89dcdd4f7198f35731f23f6e8"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "638284cef06223b23ca0870fec2696202921e654852471f72cc6ce628b6c6d8a"
+    }
+  ]
+}

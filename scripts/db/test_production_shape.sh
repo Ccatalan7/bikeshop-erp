@@ -100,8 +100,7 @@ require_command python3
 require_command docker
 [[ "$offline" == true ]] || require_command psql
 
-container="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -m1 '^supabase_db_' || true)"
-[[ -n "$container" ]] || die "The local Supabase database is not running (scripts/db/ensure_local.sh)"
+container="$(local_db_container)"
 
 readonly SHAPE_PROJECT_REF="xzdvtzdqjeyqxnkqprtf"
 if [[ "$offline" == false ]]; then

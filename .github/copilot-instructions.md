@@ -2175,6 +2175,12 @@ nada compilando (`./gradlew --status` en `IDLE`, sin `xcodebuild` ni emulador):
   `./gradlew --status` dice cuáles están en `IDLE` y `./gradlew --stop` los
   cierra: a **todos** los de esa versión, también los de otra app, así que
   primero se mira que ninguno diga `BUSY`.
+- **La base de pruebas se apaga sola (R-361).** Colima se quedaba con 3 a 6 GB
+  desde la primera prueba hasta el próximo reinicio. Desde el 2026-12-30
+  `scripts/db/local_rest.sh` la apaga a los quince minutos sin uso, y
+  `ensure_docker` la prende cuando una prueba la necesita (un minuto). Antes de
+  buscar qué cerrar, se mira lo propio: la app de debug con su compilador son
+  otros 3 GB (`scripts/dev/native_session.sh stop`).
 - **Sacar la caché de Gradle tiene su costo:** la siguiente compilación de
   Android la hace de nuevo, 3,8 GB en 4 minutos. Se saca al terminar una
   ronda, no antes de compilar.
