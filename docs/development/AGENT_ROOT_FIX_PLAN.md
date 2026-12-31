@@ -3316,6 +3316,13 @@ todos los demás se agregó algo por el camino.
 
 ### Cerrado
 
+- 2026-12-30 · **R-360: «Olvidé mi contraseña» no dejaba poner otra en Android ni en el Mac, y un enlace vencido dejaba el ERP
+  en «Cargando…», también en la web.** La app espera a saber si hay sesión y de quién es. Al volver por el enlace no se leía
+  quién es; y si el enlace fallaba al abrir la app, el error llegaba en lugar del aviso de inicio y nadie terminaba la espera.
+  → Recuperar también es entrar, un error también termina el arranque, y el enlace que no sirve lo dice. **Lección:** apagar lo
+  que Flutter hacía solo con los enlaces (R-359) obliga a mirar todos los que abren la app, no sólo el que falló: esto salió de
+  probar la vuelta de Google y la de la contraseña. **Queda, visto en el código:** en la app, una cuenta de Google sin acceso
+  al ERP vuelve a «Entrar» sin decir por qué, porque la entrada lo mira en `Uri.base`, que sólo existe en la web.
 - 2026-12-30 · **R-359: al volver a la app, el teléfono decía «Página no encontrada /open».** Le pasó al dueño dos veces en
   una tarde. Los avisos de la 1.29.0 abren la app con un enlace (`vinabike://app/open?route=…`). Lo sigue
   `DeepLinkHandler`, y desde la 3.27 también Flutter, que no conoce esa dirección. Con la app detrás, la página mala quedaba
