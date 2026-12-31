@@ -1566,7 +1566,6 @@ class _ChatWindowState extends State<ChatWindow> {
   /// Los trabajos del chat para la franja (B2.2, R-27). Sólo en los chats
   /// con clientes: no en proveedores, equipo ni canales de tareas.
   ConversationJobsController? _conversationJobs;
-  String? _conversationJobsSignature;
   bool _conversationJobStatusOpening = false;
   bool _conversationJobActionBusy = false;
 
@@ -1575,7 +1574,6 @@ class _ChatWindowState extends State<ChatWindow> {
       ?..removeListener(_onConversationJobsChanged)
       ..dispose();
     _conversationJobs = null;
-    _conversationJobsSignature = null;
     final conversation = widget.conversation;
     if (!widget.showJobStrip ||
         !conversation.isSupport ||
@@ -1589,6 +1587,7 @@ class _ChatWindowState extends State<ChatWindow> {
     )..addListener(_onConversationJobsChanged);
     _conversationJobs = controller;
     unawaited(controller.load());
+    unawaited(controller.watch());
   }
 
   void _onConversationJobsChanged() {
@@ -1670,19 +1669,6 @@ class _ChatWindowState extends State<ChatWindow> {
 
   void _reloadConversationJobs() {
     unawaited(_conversationJobs?.load());
-  }
-
-  /// Un mensaje nuevo puede ser el aviso de un cambio del trabajo: la franja
-  /// se vuelve a leer, juntando los que llegan seguidos.
-  void _noteConversationJobsMessages(List<Message> messages) {
-    final controller = _conversationJobs;
-    if (controller == null) return;
-    final signature = messages.isEmpty
-        ? '0'
-        : '${messages.length}:${messages.first.id}:${messages.last.id}';
-    final previous = _conversationJobsSignature;
-    _conversationJobsSignature = signature;
-    if (previous != null && previous != signature) controller.refreshSoon();
   }
 
   Widget _buildConversationJobStrip(ConversationJobsController controller) {
@@ -5488,7 +5474,7 @@ class _ChatWindowState extends State<ChatWindow> {
     final messages =
         chatProvider.messagesForConversation(widget.conversation.id);
     _schedulePendingAttachmentReconciliation(messages);
-    _noteConversationJobsMessages(messages);
+    _conversationJobs?.messagesChanged(messages);
     final isLoading =
         chatProvider.isConversationLoading(widget.conversation.id);
     final streamError = chatProvider.messageStreamErrorForConversation(
@@ -5977,12 +5963,7 @@ class _ChatWindowState extends State<ChatWindow> {
                             // Con la franja, el trabajo ya está debajo.
                             if (teammate != null &&
                                 (conversationJob != null || !hasContext))
-                              TeamRingLine(
-                                userId: teammate,
-                                fallback: subtitle,
-                                lastMessageAt: conversation.lastMessageAt,
-                                compact: widget.compact,
-                              )
+                              _teamRingLine(conversation, teammate, subtitle)
                             else if (conversationJob != null)
                               Text(
                                 subtitle,
@@ -5998,6 +5979,7 @@ class _ChatWindowState extends State<ChatWindow> {
                               _buildHeaderContextSummary(
                                 conversation,
                                 fallback: subtitle,
+                                teammate: teammate,
                               ),
                           ],
                         ),
@@ -6163,9 +6145,23 @@ class _ChatWindowState extends State<ChatWindow> {
     );
   }
 
+  Widget _teamRingLine(
+    Conversation conversation,
+    String teammate,
+    String fallback,
+  ) =>
+      TeamRingLine(
+        userId: teammate,
+        fallback: fallback,
+        lastMessageAt: conversation.lastMessageAt,
+        compact: widget.compact,
+        hourBelow: _teamChat?.lastWaits ?? false,
+      );
+
   Widget _buildHeaderContextSummary(
     Conversation conversation, {
     required String fallback,
+    String? teammate,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -6181,6 +6177,11 @@ class _ChatWindowState extends State<ChatWindow> {
         !hasBike &&
         invoiceLabel == null &&
         purchaseInvoiceLabel == null) {
+      // Citar algo en un chat del equipo no lo hace el tema del chat: sin nada
+      // que mostrar aquí, si le suena.
+      if (teammate != null) {
+        return _teamRingLine(conversation, teammate, fallback);
+      }
       return Text(
         fallback,
         maxLines: 1,
@@ -13751,6 +13752,7 @@ class _ChatWindowState extends State<ChatWindow> {
             mine: msg.isMe,
             chat: team,
             mate: TeamPeople.shared.of(_teammate),
+            onRingNow: () => TeamChats.shared.ringNow(msg.id),
           ));
     return LayoutBuilder(
       builder: (context, constraints) {

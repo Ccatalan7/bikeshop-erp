@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../bikeshop/models/job_stage.dart';
 import '../../bikeshop/services/chat_review_service.dart' show chatReviewMoney;
 import '../../bikeshop/models/job_quote_version.dart';
@@ -306,6 +308,26 @@ class ConversationJobsService {
       for (final row in rows)
         if (ConversationJobEvent.fromMap(row) case final event?) event,
     ];
+  }
+
+  /// Avisa cada trabajo y cada factura del taller que cambia, lo cambie quien
+  /// lo cambie. Devuelve cómo dejar de oír; null si aquí no se oye.
+  Future<Future<void> Function()?> watch(
+    void Function(PostgresChangePayload change) onChange,
+  ) async {
+    final tenantId = TenantService().currentTenantId;
+    if (tenantId == null || tenantId.isEmpty) return null;
+    final heard = await Future.wait([
+      for (final table in const ['mechanic_jobs', 'sales_invoices'])
+        TenantTableChanges.instance.listen(
+          client: _supabase,
+          tenantId: tenantId,
+          table: table,
+          readRows: false,
+          onChange: onChange,
+        ),
+    ]);
+    return () => Future.wait([for (final one in heard) one.unsubscribe()]);
   }
 
   Future<List<ConversationJob>> forConversation(String conversationId) async {

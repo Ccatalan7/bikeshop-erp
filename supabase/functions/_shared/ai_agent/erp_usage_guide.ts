@@ -212,7 +212,14 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "pregunta algo; se ve si se le avisó y si lo vio. «Lo reviso» y «Estoy atendiendo» avisan " +
   "sin contestar. Si un mensaje dice «hay que pedir…», «Anotar por pedir» lo deja en los " +
   "repuestos de ese trabajo. Lo que se escribe con el taller cerrado le suena al abrir, o " +
-  "cuando marque su entrada. Desde la versión 1.27.0.\n" +
+  "cuando marque su entrada; si esa persona escribió hace menos de una hora, le suena al " +
+  "tiro. Desde la versión 1.27.0.\n" +
+  "- Que un mensaje al equipo llegue con el taller cerrado: «Avisar ahora», bajo el mensaje, " +
+  "junto a cuándo le llega el aviso. Lo ve quien lleva la contabilidad. Desde la versión " +
+  "1.33.2.\n" +
+  "- Un chat con un cliente que alguien del taller leyó: deja de aparecer sin leer en los " +
+  "demás aparatos al tiro. El trabajo que se ve arriba del chat se actualiza cuando alguien " +
+  "lo cambia. Desde la versión 1.33.2.\n" +
   "- Un mensaje al equipo escrito sin señal: queda en el chat con un reloj y sale solo " +
   "cuando vuelve la conexión, también si se cerró la app; no hay que escribirlo de nuevo. " +
   "El de hace más de un día vuelve al chat como «Quedó sin enviar», para usarlo o " +

@@ -100,7 +100,7 @@ void main() {
       }
       expect(find.text('Lo estás viendo · espera desde ayer 17:43'),
           findsOneWidget);
-      expect(find.text('Fuera del taller · le suena mañana a las 10:30'),
+      expect(find.text('Fuera del taller · aviso mañana a las 10:30'),
           findsOneWidget);
       expect(cutTexts(), isEmpty);
       expect(tester.takeException(), isNull);

@@ -358,6 +358,89 @@ void main() {
     ]);
   });
 
+  testWidgets('«Avisar ahora»: con el taller cerrado, que le llegue ya',
+      (tester) async {
+    TeamStage closed() => TeamStage(people: [
+          {'user_id': 'aurora', 'name': 'Aurora', 'rings': 'now'},
+          {
+            'user_id': 'benito',
+            'name': 'Benito',
+            'out': true,
+            'rings': 'opening',
+            'rings_at': '2030-01-05T13:30:00Z',
+            'phone': 'iPhone',
+          },
+        ], sent: [
+          {'id': 'm2', 'waits': true},
+        ]);
+    final ringNow = find.byKey(const ValueKey('team-ring-now'));
+    TeamStage writes(TeamStage stage) => stage
+      ..messages = [
+        stageMessage('m2', 'aurora', '¿Mañana puedes abrir?',
+            stage: stage, ago: const Duration(minutes: 3)),
+      ];
+
+    // Quien no puede pedirlo ve sólo cuándo le llega.
+    // Una vez, bajo el mensaje: arriba queda dónde está.
+    await writes(closed()).pumpChat(tester);
+    expect(find.text('Aviso el sábado a las 10:30'), findsOneWidget);
+    expect(find.text('Fuera del taller'), findsOneWidget);
+    expect(ringNow, findsNothing);
+
+    final stage = writes(closed())..ringNow = true;
+    await stage.pumpChat(tester);
+    expect(find.text('Avisar ahora'), findsOneWidget);
+    expect(tester.getSize(ringNow).height, greaterThanOrEqualTo(48));
+    await captureFrame('equipo-avisar-ahora-cel-light');
+
+    // No salió: se dice y se puede tocar otra vez.
+    stage.told = 0;
+    await tester.tap(ringNow);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('No se pudo avisar'), findsOneWidget);
+    expect(find.text('Avisar ahora'), findsOneWidget);
+
+    // Dos toques son uno.
+    stage.told = 1;
+    await tester.tap(ringNow);
+    await tester.tap(ringNow, warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Avisando'), findsOneWidget);
+    expect([
+      for (final (name, params) in stage.calls)
+        if (name == 'team_ring_now_v1') params['p_message_id']
+    ], [
+      'm2',
+      'm2'
+    ]);
+
+    // Salió.
+    stage.sent = [
+      {'id': 'm2', 'waits': true, 'rang_at': DateTime.now().toIso8601String()},
+    ];
+    await stage.changed(tester);
+    expect(find.textContaining('Aviso enviado'), findsOneWidget);
+    expect(ringNow, findsNothing);
+    // Para lo que se escriba ahora, la hora vuelve a la cabecera.
+    expect(find.text('Aviso el sábado a las 10:30'), findsOneWidget);
+  });
+
+  testWidgets('escribió recién: lo que esperaba va saliendo', (tester) async {
+    final stage = TeamStage(sent: [
+      {'id': 'm2', 'waits': true},
+    ])
+      ..ringNow = true;
+    stage.messages = [
+      stageMessage('m2', 'aurora', '¿Mañana puedes abrir?',
+          stage: stage, ago: const Duration(minutes: 3)),
+    ];
+    await stage.pumpChat(tester);
+    expect(find.text('Avisando'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-ring-now')), findsNothing);
+  });
+
   testWidgets('en el computador de quien ya salió, tapado y sin leer',
       (tester) async {
     final stage = asked()..away = true;

@@ -622,7 +622,10 @@ devuelve a `pending`.
 - **En la app (B2.2, 1.0.83).** `ConversationJobsService` lee
   `conversation_jobs_v1` y `ConversationJobsController` la guarda por chat;
   `ConversationJobStrip` la muestra arriba de `ChatWindow` en los chats con
-  clientes. El estado abre el menú de la tabla, que salió de
+  clientes. Se relee cuando cambia uno de esos trabajos o su factura
+  (`TenantTableChanges`), lo cambie quien lo cambie, y con un mensaje que hable
+  de un trabajo. Hasta el 2026-12-31 se leía con todos, y lo que otra persona
+  movía no se veía hasta el siguiente. El estado abre el menú de la tabla, que salió de
   `pegas_table_page.dart` a `JobStatusManager` (`job_status_manager.dart`):
   un solo dueño para la tabla y el chat, con los mismos comandos de estado,
   aprobación, presupuesto y repuestos. «Cobrar» abre el pago de la factura y

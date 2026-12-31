@@ -57,6 +57,20 @@ class Message {
       metadata['pending'] != false &&
       metadata['external_status'] == null;
 
+  /// El mismo mensaje con otros datos (un visto que avanzó).
+  Message withMetadata(Map<String, dynamic> metadata) => Message(
+        id: id,
+        conversationId: conversationId,
+        senderId: senderId,
+        content: content,
+        type: type,
+        metadata: metadata,
+        createdAt: createdAt,
+        messageSequence: messageSequence,
+        threadRootMessageId: threadRootMessageId,
+        isMe: isMe,
+      );
+
   bool get isThreadReply => threadRootMessageId != null;
   bool get isTopLevelMessage => threadRootMessageId == null;
 

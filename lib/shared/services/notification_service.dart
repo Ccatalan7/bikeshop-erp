@@ -1890,10 +1890,7 @@ class NotificationService {
         topic: messagingTopic(tenantId),
         onEvent: (payload) {
           if (!identical(listener, _desktopMessagesChannel)) return;
-          if (payload['table'] != 'messages' ||
-              payload['operation'] != 'insert') {
-            return;
-          }
+          if (!mayRingHere(payload)) return;
           final messageId = payload['message_id']?.toString();
           if (messageId == null || messageId.isEmpty) return;
           unawaited(
@@ -1925,6 +1922,20 @@ class NotificationService {
       }
     }
   }
+
+  /// Si vale la pena leer ese mensaje para avisarlo en este computador
+  /// (2026-12-31: se leían todos, también los que salen del taller).
+  @visibleForTesting
+  bool mayRingHere(Map<String, dynamic> signal) =>
+      signal['table'] == 'messages' &&
+      signal['operation'] == 'insert' &&
+      // Lo que sale por WhatsApp, Instagram o Messenger nace con su estado de
+      // envío, y lo que entra no trae ninguno.
+      signal['external_status'] == null &&
+      // El chat que está a la vista lee sus mensajes él mismo, y no se avisa.
+      shouldPresentForegroundMessage(RemoteMessage(
+        data: {'conversation_id': signal['conversation_id']?.toString() ?? ''},
+      ));
 
   /// Dice si quien tiene la sesión ya no está frente a este computador. Lo pone
   /// la app al partir (`TeamDesk`).

@@ -5,13 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/messaging/models/message.dart';
 import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
 
-Message _said(int number, {String? status}) => Message(
+Message _said(int number, {String? status, bool accepted = false}) => Message(
       id: 'm$number',
       conversationId: 'chat',
       senderId: 'benito',
       content: 'Mensaje $number',
       type: 'text',
-      metadata: {if (status != null) 'external_status': status},
+      metadata: {
+        if (status != null) 'external_status': status,
+        if (accepted) 'external_message_id': 'wamid.$number',
+      },
       createdAt: DateTime.utc(2026).add(Duration(minutes: number)),
       messageSequence: number,
     );
@@ -31,6 +34,8 @@ class _Chat {
   Completer<void>? hold;
   Object? fails;
   late ValueChanged<String?> say;
+  late void Function(String id, String status) receipt;
+  late ValueChanged<int> missed;
   late VoidCallback comesBack;
   int released = 0;
 
@@ -53,8 +58,14 @@ class _Chat {
 
   StreamSubscription<List<Message>> open() => MessagingService.openChatStream(
         read: read,
-        listen: ({required onMessage, required onGap}) async {
+        listen: (
+            {required onMessage,
+            required onReceipt,
+            required onMissed,
+            required onGap}) async {
           say = onMessage;
+          receipt = onReceipt;
+          missed = onMissed;
           comesBack = onGap;
           return () async => released++;
         },
@@ -66,6 +77,9 @@ class _Chat {
   }
 
   List<String> get shown => [for (final message in seen.last) message.id];
+  String? status(int number) => seen.last
+      .firstWhere((message) => message.id == 'm$number')
+      .metadata['external_status'] as String?;
 }
 
 /// El chat abierto (2026-12-31): los 250 últimos una vez, y después sólo lo que
@@ -87,14 +101,94 @@ void main() {
     ]);
     expect(chat.shown, ['m1', 'm2', 'm3', 'm4']);
 
-    // Un visto de WhatsApp cambia uno que ya estaba.
-    chat.arrives(2, status: 'read');
-    await pumpEventQueue();
-    expect(chat.asked.last, {'m2'});
-    expect(chat.shown, ['m1', 'm2', 'm3', 'm4']);
-    expect(chat.seen.last[1].metadata['external_status'], 'read');
     await open.cancel();
     expect(chat.released, 1);
+  });
+
+  test('un WhatsApp que sale se lee dos veces, y sus vistos ninguna', () async {
+    final chat = _Chat(1);
+    final open = chat.open();
+    await pumpEventQueue();
+    chat.arrives(2, status: 'queued');
+    await pumpEventQueue();
+    // Aceptado trae el número que le puso el proveedor: con él se le contesta.
+    chat.rows[2] = _said(2, status: 'accepted', accepted: true);
+    chat.receipt('m2', 'accepted');
+    await pumpEventQueue();
+    expect(chat.asked, [
+      250,
+      {'m2'},
+      {'m2'}
+    ]);
+    for (final status in ['sent', 'delivered', 'read']) {
+      chat.receipt('m2', status);
+      await pumpEventQueue();
+      expect(chat.status(2), status);
+    }
+    expect(chat.asked, hasLength(3));
+    // Uno que llega atrasado no lo devuelve: se mira qué más cambió.
+    chat.rows[2] = _said(2, status: 'read', accepted: true);
+    chat.receipt('m2', 'delivered');
+    await pumpEventQueue();
+    expect(chat.asked, hasLength(4));
+    expect(chat.status(2), 'read');
+    await open.cancel();
+  });
+
+  test('uno que falla se lee, porque ahí viene el motivo', () async {
+    final chat = _Chat(0)..rows[1] = _said(1, status: 'sent', accepted: true);
+    final open = chat.open();
+    await pumpEventQueue();
+    chat.rows[1] = _said(1, status: 'failed', accepted: true);
+    chat.receipt('m1', 'failed');
+    await pumpEventQueue();
+    expect(chat.asked.last, {'m1'});
+    expect(chat.status(1), 'failed');
+    await open.cancel();
+  });
+
+  test('una lectura que salió antes del visto no lo devuelve', () async {
+    final chat = _Chat(0)
+      ..rows[1] = _said(1, status: 'accepted', accepted: true);
+    final open = chat.open();
+    await pumpEventQueue();
+    final held = chat.hold = Completer<void>();
+    chat.say('m1');
+    await pumpEventQueue();
+    chat.receipt('m1', 'delivered');
+    await pumpEventQueue();
+    expect(chat.status(1), 'delivered');
+    held.complete();
+    await pumpEventQueue();
+    expect(chat.status(1), 'delivered');
+    await open.cancel();
+  });
+
+  test('si la lista muestra uno que aquí no llegó, se pone al día', () async {
+    final chat = _Chat(1);
+    final open = chat.open();
+    await pumpEventQueue();
+    // Viene en camino: no se pide otra vez.
+    final held = chat.hold = Completer<void>();
+    chat.arrives(2);
+    chat.missed(2);
+    held.complete();
+    await pumpEventQueue();
+    expect(chat.asked, [
+      250,
+      {'m2'}
+    ]);
+    // El aviso no llegó.
+    chat.rows[3] = _said(3);
+    chat.missed(3);
+    await pumpEventQueue();
+    expect(chat.asked.last, MessagingService.afterGapLimit);
+    expect(chat.shown, ['m1', 'm2', 'm3']);
+    // Uno que esta persona no puede ver no se busca sin fin.
+    chat.missed(9);
+    await pumpEventQueue();
+    expect(chat.asked, hasLength(4));
+    await open.cancel();
   });
 
   test('una ráfaga mientras se lee es una lectura más', () async {

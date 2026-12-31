@@ -10,17 +10,16 @@ void main() {
   TeamPerson person(Map<String, dynamic> said) => TeamPerson.fromJson(
       {'user_id': 'benito', 'name': 'Benito', 'rings': 'now', ...said});
 
-  test('a qué hora le suena, con el reloj del taller', () {
+  test('a qué hora le llega el aviso, con el reloj del taller', () {
     String at(String iso, {DateTime? from}) =>
         person({'rings': 'opening', 'rings_at': iso})
             .ringWords(now: from ?? now);
-    expect(at('2026-12-30T13:30:00Z'), 'le suena mañana a las 10:30');
-    expect(at('2026-12-31T13:30:00Z'), 'le suena el jueves a las 10:30');
+    expect(at('2026-12-30T13:30:00Z'), 'aviso mañana a las 10:30');
+    expect(at('2026-12-31T13:30:00Z'), 'aviso el jueves a las 10:30');
     // Desde las 00:10 de Chile ya es hoy, aunque quien escribe siga en ayer.
     expect(at('2026-12-30T13:30:00Z', from: DateTime.utc(2026, 12, 30, 3, 10)),
-        'le suena a las 10:30');
-    expect(
-        person({'rings': 'opening'}).ringWords(now: now), 'le suena al abrir');
+        'aviso a las 10:30');
+    expect(person({'rings': 'opening'}).ringWords(now: now), 'aviso al abrir');
   });
 
   test('en qué teléfono, o qué le falta', () {

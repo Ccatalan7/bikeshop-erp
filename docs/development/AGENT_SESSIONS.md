@@ -254,6 +254,17 @@ El árbol, el índice y `main` local son compartidos:
   costo se cuida evitando repetir exploraciones, no cortando una
   investigación antes de que pueda concluir.
 
+**Probar una versión ya publicada contra algo nuevo de la base.** Una migración que cambia una señal o una
+respuesta la van a leer también las apps que ya están instaladas. No hace falta otra copia del repo:
+
+```bash
+git archive <commit de la versión> lib test/support packages assets web windows_notification_stub \
+  pubspec.yaml pubspec.lock analysis_options.yaml | tar -x -C <carpeta del scratchpad>
+```
+
+Ahí, `flutter pub get --offline` y la prueba copiada a su `test/unit`: pesa 90 MB y corre en medio minuto. Se
+nombra el commit, no `origin/main`: si alguien acaba de empujar es otra versión (pasó el 2026-12-31).
+
 ## Continuidad
 
 - La sesión sigue en el mismo chat mientras esté sana; la compactación

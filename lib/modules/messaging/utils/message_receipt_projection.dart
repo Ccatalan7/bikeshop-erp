@@ -16,6 +16,59 @@ const Map<String, int> _receiptRank = {
 int receiptRank(String? status) =>
     _receiptRank[status?.trim().toLowerCase()] ?? 0;
 
+String? _receiptOf(Message message) =>
+    message.metadata['external_status']?.toString();
+
+/// Un estado que sólo mueve los vistos. Un fallo trae su motivo en el mensaje.
+bool isPlainReceipt(String status) =>
+    const {'accepted', 'sent', 'delivered', 'read'}.contains(status);
+
+/// El mensaje con el visto que dice la señal, sin leerlo otra vez (2026-12-31:
+/// un WhatsApp que sale se leía cuatro veces sólo por sus vistos).
+///
+/// Null si hay que leerlo: falló, todavía no trae el número que le puso el
+/// proveedor, o el estado no avanzó y entonces cambió otra cosa.
+Message? paintedReceipt(Message message, String status) {
+  final known = message.metadata['external_message_id']?.toString() ?? '';
+  if (known.isEmpty ||
+      !isPlainReceipt(status) ||
+      receiptRank(status) <= receiptRank(_receiptOf(message))) {
+    return null;
+  }
+  return message.withMetadata({...message.metadata, 'external_status': status});
+}
+
+/// Lo mismo en la fila de la bandeja, si ése es su último mensaje.
+Conversation paintedInboxReceipt(Conversation chat, String status) =>
+    projectLatestMessageReceipt(
+      chat,
+      Message(
+        id: chat.lastMessageId ?? '',
+        conversationId: chat.id,
+        senderId: chat.lastMessageSenderId,
+        content: chat.lastMessageContent ?? '',
+        type: chat.lastMessageType ?? 'text',
+        metadata: {
+          ...chat.lastMessageMetadata,
+          'message_direction': chat.lastMessageDirection,
+          'external_status': status,
+        },
+        createdAt: chat.lastMessageAt ?? chat.updatedAt,
+        messageSequence: chat.lastMessageSequence,
+        isMe: chat.lastMessageIsMine,
+      ),
+    );
+
+/// Una lectura que salió antes del último visto no lo devuelve.
+Message keepStrongerReceipt(Message read, Message? shown) {
+  final status = shown == null ? null : _receiptOf(shown);
+  return status != null &&
+          isPlainReceipt(status) &&
+          receiptRank(status) > receiptRank(_receiptOf(read))
+      ? read.withMetadata({...read.metadata, 'external_status': status})
+      : read;
+}
+
 /// Projects the authoritative latest message into one inbox row without
 /// changing conversation activity ordering or unrelated unread/context state.
 ///

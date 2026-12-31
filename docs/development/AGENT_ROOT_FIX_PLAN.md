@@ -3389,6 +3389,33 @@ leía unas veinte cosas. Con el cambio, volver antes de cinco minutos lee sólo 
 **R-391 · Los mensajes de clientes y proveedores no tienen quien repita su aviso (2026-12-31, abierto, leve).** Es si la llamada se pierde.
 Hoy contestaron 137 de 137. → La misma red que los del equipo, si un día falla.
 
+**R-392 · Un WhatsApp se leía hasta 21 veces en cada aparato (2026-12-31, cerrado, `20261231850000`, app 1.33.2).** Cada aviso de la
+mensajería decía «cambió este chat» sin decir qué, y cada aparato con el ERP abierto preguntaba tres cosas en dos viajes, de dos a cuatro
+veces por mensaje: el mensaje, la hora del chat, el envío que volvía a escribir la misma fila y quien lo leía avisaban por separado. Los
+vistos leían el chat aunque el aviso traía el estado; el computador leía cada mensaje que salía del taller para no avisarlo; la franja del
+trabajo se leía con un «gracias»; y una factura abierta buscaba sus chats con cada mensaje de cualquiera. → El aviso dice si sólo se leyó y
+hasta dónde, trae el número del mensaje y no sale por la hora; las tres preguntas son una (`inbox_changes_v1`); los vistos se pintan con la
+señal; la franja oye al trabajo. De 17 a 3 lecturas al entrar y de 21 a 4 al salir, con el chat abierto: «antes» está medido en producción y
+«ahora», contado en una prueba (`one_whatsapp_reads_test.dart`); falta medirlo con la versión en uso. **Lección:** un aviso que no dice qué
+cambió obliga a todos a preguntar todo. Y lo que se pinta sin leer necesita cómo notar el aviso que faltó: aquí, el número del mensaje.
+
+**R-393 · Con el taller cerrado, la respuesta a quien acaba de escribir le llegaba al abrir (2026-12-31, cerrado, `20261231860000` y
+`20261231870000`, app 1.33.2).** Un mecánico contestó a las 19:11 desde su casa y la respuesta, de las 19:18, iba a avisarle el sábado a las
+10:30. El dueño leyó «Le suena el sábado» y entendió que el aviso llegaba sin sonido: no llegaba nada. → Quien escribió en un chat del equipo
+hace menos de una hora está ahí, y le suena. Si no, quien lleva la contabilidad tiene «Avisar ahora» bajo el mensaje. El texto dice «Aviso el
+sábado a las 10:30». Los dos mensajes de ese día salieron a las 19:25, apenas entró la regla. De paso, en un celular la cabecera de un chat
+del equipo decía «Interno» cuando se había citado un trabajo: ahora dice si está y si le suena. **Lección:** una regla de horario se piensa
+también desde quien está conversando, y un texto que dice «suena» tiene que decir qué pasa con el aviso entero.
+
+**R-394 · Con el taller cerrado, que un mensaje del equipo llegue al tiro sin sonido (2026-12-31, abierto).** Es lo que el dueño entendió
+que pasaba. → En el navegador, `silent: true` en `showNotification` (Safari 16.6 en adelante, según MDN); en Android, `setSilent`. Suena al
+abrir si no lo ha visto. Antes hay que verlo en un iPhone de verdad con el ERP en la pantalla de inicio, en horario: el sábado 2 de enero,
+con un aviso de prueba que pregunte si sonó.
+
+**R-395 · «Hoy» se relee entera con cada mensaje que entra o sale (2026-12-31, abierto).** Es a propósito (`AgentTodayChanges`: contestar
+saca una fila), y son 1,19 s de base cada vez, 2.809 lecturas en lo que lleva la cuenta: la consulta que más tiempo ocupa de las que se
+miraron. → Que un mensaje pregunte sólo por la fila de ese chat, como ya hacen las marcas (`agent_today_marks`).
+
 **R-386 · Lo que Claude hace solo llegaba tarde y no se veía (2026-12-31, cerrado, `20261231810000` a `20261231830000`, app 1.33.0).** El
 dueño preguntó dónde se veía y no se veía en ninguna parte: en tres días prendido había hecho una cosa, un plazo. Leía un chat trece
 minutos después del último mensaje, y el taller mueve el trabajo quince después del sí y tres después de avisar «ya está lista»: cuando

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -126,6 +128,7 @@ class TeamMessageFoot extends StatelessWidget {
     required this.mine,
     required this.chat,
     this.mate,
+    this.onRingNow,
     this.now,
   });
 
@@ -133,6 +136,9 @@ class TeamMessageFoot extends StatelessWidget {
   final bool mine;
   final TeamChatState chat;
   final TeamPerson? mate;
+
+  /// Que le llegue ya, con el taller cerrado. `false` si no salió.
+  final Future<bool> Function()? onRingNow;
 
   @visibleForTesting
   final DateTime? now;
@@ -157,6 +163,14 @@ class TeamMessageFoot extends StatelessWidget {
           if (waits)
             TeamWaitsLabel(mine ? 'Sin contestar' : 'Espera tu respuesta'),
           if (told != null) told,
+          if (onRingNow case final ringNow?
+              when told != null &&
+                  receipt!.waits &&
+                  receipt.rangAt == null &&
+                  receipt.seenAt == null &&
+                  chat.mayRingNow &&
+                  mate?.rings == TeamRings.opening)
+            _RingNow(onPressed: ringNow),
         ],
       ),
     );
@@ -184,6 +198,12 @@ class TeamMessageFoot extends StatelessWidget {
           'No le suena',
           roles.danger.accent
         ),
+      // Llegó o acaba de escribir: sale en la próxima pasada.
+      _ when receipt.waits && person.rings == TeamRings.now => (
+          Icons.schedule_rounded,
+          'Avisando',
+          scheme.onSurfaceVariant
+        ),
       _ when receipt.waits || person.rings == TeamRings.opening => (
           Icons.schedule_rounded,
           _capital(person.ringWords(now: at, short: true)),
@@ -205,6 +225,72 @@ class TeamMessageFoot extends StatelessWidget {
 
   static String _capital(String text) =>
       text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+}
+
+/// «Avisar ahora»: queda «Avisando» hasta que el aviso sale, y entonces lo
+/// reemplaza «Aviso enviado».
+class _RingNow extends StatefulWidget {
+  const _RingNow({required this.onPressed});
+
+  final Future<bool> Function() onPressed;
+
+  @override
+  State<_RingNow> createState() => _RingNowState();
+}
+
+class _RingNowState extends State<_RingNow> {
+  bool _busy = false;
+  Timer? _again;
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _press() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+    final told = await widget.onPressed();
+    if (!told) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('No se pudo avisar')));
+    }
+    if (!mounted) return;
+    if (!told) {
+      setState(() => _busy = false);
+      return;
+    }
+    // Si su teléfono no contesta, se puede pedir otra vez.
+    _again = Timer(const Duration(minutes: 1), () {
+      if (mounted) setState(() => _busy = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      key: const ValueKey('team-ring-now'),
+      onPressed: _busy ? null : _press,
+      icon: const Icon(Icons.notifications_active_outlined, size: 17),
+      label: Text(_busy ? 'Avisando' : 'Avisar ahora'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        shape: const StadiumBorder(),
+        side: BorderSide(color: scheme.outline),
+        foregroundColor: scheme.primary,
+        textStyle: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
 }
 
 /// En el computador del taller, con la cuenta de alguien que ya salió: lo que

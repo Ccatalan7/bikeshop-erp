@@ -79,7 +79,30 @@ class _Inbox extends Fake implements MessagingService {
     prefetched.add(conversationId);
     return [];
   }
+
+  /// Los mensajes que se leyeron por su visto.
+  final receipts = <String>[];
+
+  @override
+  Future<Map<String, Message>> getMessagesByIds(
+      Iterable<String> messageIds) async {
+    receipts.addAll(messageIds);
+    return {};
+  }
+
+  @override
+  Future<Map<String, Message>> getLatestMessagesForConversations(
+          Iterable<String> conversationIds) async =>
+      {};
 }
+
+MessageReceiptRealtimeUpdate _receipt(int number, String status,
+        {bool numbered = true}) =>
+    MessageReceiptRealtimeUpdate(
+        conversationId: 'a',
+        messageId: 'm-a-$number',
+        messageSequence: numbered ? number : null,
+        externalStatus: status);
 
 void _exercise(void Function(FakeAsync, _Inbox, ChatProvider) body) {
   fakeAsync((clock) {
@@ -234,6 +257,144 @@ void main() {
         null,
         {'a'},
         null
+      ]);
+    });
+  });
+
+  test('un aviso de un mensaje que la lista ya trajo no suma otro sin leer',
+      () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 1);
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      service.rows['a'] = _chat('a', 2, unread: 1);
+      provider.conversationChanged('a');
+      clock.elapse(window);
+      for (final data in [
+        // El computador trae el número; el teléfono, sólo cuál es.
+        {'id': 'otro', 'message_sequence': 2},
+        {'message_id': 'm-a-2'},
+      ]) {
+        provider.applyIncomingNotification(
+            RemoteMessage(data: {'conversation_id': 'a', ...data}));
+        clock.elapse(const Duration(seconds: 1));
+      }
+      expect(provider.conversations.single.unreadCount, 1);
+      expect(service.reads, [
+        null,
+        {'a'}
+      ]);
+    });
+  });
+
+  test('lo que otra persona leyó se borra sin pedir el chat', () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 3, unread: 2);
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      // La señal de la persona no dice hasta dónde: la del chat viene con ella.
+      provider.conversationRead('a');
+      clock.elapse(window);
+      expect(provider.conversations.single.unreadCount, 2);
+      provider.conversationRead('a', through: 3);
+      clock.elapse(window);
+      expect(provider.conversations.single.unreadCount, 0);
+      expect(service.reads, [null]);
+
+      // Leyó hasta el tercero y ya hay un cuarto: se pregunta cuánto falta.
+      service.rows['a'] = _chat('a', 4, unread: 1);
+      provider.conversationChanged('a');
+      clock.elapse(window);
+      provider.conversationRead('a', through: 3);
+      clock.elapse(window);
+      expect(provider.conversations.single.unreadCount, 1);
+      expect(service.reads, hasLength(3));
+    });
+  });
+
+  test('una lectura que salió antes no devuelve el «sin leer»', () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 2);
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      // Llega el tercero, y mientras se lee el chat otra persona lo abre.
+      service.rows['a'] = _chat('a', 3, unread: 1);
+      final held = service.hold = Completer<void>();
+      provider.conversationChanged('a');
+      clock.elapse(window);
+      provider.conversationRead('a', through: 3);
+      clock.elapse(window);
+      held.complete();
+      clock.flushMicrotasks();
+      expect(provider.conversations.single.lastMessageSequence, 3);
+      expect(provider.conversations.single.unreadCount, 0);
+    });
+  });
+
+  test('un visto que avanza se pinta con la señal, sin leer nada', () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 3, receipt: 'queued');
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      for (final status in ['accepted', 'sent', 'delivered', 'read']) {
+        provider.receiptSignalled(_receipt(3, status));
+        expect(provider.conversations.single.lastMessageExternalStatus, status);
+      }
+      // Uno anterior no cambia la lista.
+      provider.receiptSignalled(_receipt(1, 'read'));
+      clock.elapse(const Duration(seconds: 1));
+      expect(service.reads, [null]);
+      expect(service.receipts, isEmpty);
+      // Una base que no dice el número: puede ser anterior o uno que se perdió.
+      provider.receiptSignalled(_receipt(1, 'read', numbered: false));
+      clock.elapse(const Duration(seconds: 1));
+      expect(service.receipts, ['m-a-1']);
+    });
+  });
+
+  test('un visto se lee si falló, si no avanzó o si la lista va atrasada', () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 3, receipt: 'sent');
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      provider.receiptSignalled(_receipt(3, 'failed'));
+      clock.elapse(window);
+      expect(service.receipts, ['m-a-3']);
+      // El mismo estado: al mensaje le cambió otra cosa.
+      provider.receiptSignalled(_receipt(3, 'sent'));
+      clock.elapse(window);
+      expect(service.receipts, ['m-a-3', 'm-a-3']);
+      // El cuarto se está leyendo.
+      final held = service.hold = Completer<void>();
+      provider.conversationChanged('a');
+      clock.elapse(window);
+      provider.receiptSignalled(_receipt(4, 'sent'));
+      clock.elapse(window);
+      expect(service.receipts.last, 'm-a-4');
+      held.complete();
+      clock.flushMicrotasks();
+    });
+  });
+
+  test(
+      'si se perdió el aviso de un mensaje, lo delata su visto o quien lo leyó',
+      () {
+    _exercise((clock, service, provider) {
+      service.rows['a'] = _chat('a', 3, unread: 1);
+      unawaited(provider.loadConversations());
+      clock.flushMicrotasks();
+      service.rows['a'] = _chat('a', 4, receipt: 'sent');
+      provider.receiptSignalled(_receipt(4, 'sent'));
+      clock.elapse(window);
+      expect(provider.conversations.single.lastMessageSequence, 4);
+      service.rows['a'] = _chat('a', 5);
+      provider.conversationRead('a', through: 5);
+      clock.elapse(window);
+      expect(provider.conversations.single.lastMessageSequence, 5);
+      expect(service.reads, [
+        null,
+        {'a'},
+        {'a'}
       ]);
     });
   });

@@ -83,7 +83,8 @@ class TeamPerson {
           ? 'Fuera del taller'
           : null;
 
-  /// «le suena en su iPhone», «le suena mañana a las 10:30», «no le suena».
+  /// «le suena en su iPhone», «aviso mañana a las 10:30», «no le suena». Antes de
+  /// abrir no le llega nada, ni con sonido ni sin él: por eso ahí dice «aviso».
   /// La hora es la del taller, también para quien escribe desde otro país.
   String ringWords({required DateTime now, bool short = false}) {
     switch (rings) {
@@ -93,7 +94,7 @@ class TeamPerson {
         return 'no le suena';
       case TeamRings.opening:
         final at = ringsAt;
-        if (at == null) return 'le suena al abrir';
+        if (at == null) return 'aviso al abrir';
         final there = shopTime(at), here = shopTime(now);
         final days = DateTime.utc(there.year, there.month, there.day)
             .difference(DateTime.utc(here.year, here.month, here.day))
@@ -101,9 +102,9 @@ class TeamPerson {
         String two(int value) => value.toString().padLeft(2, '0');
         final hour = 'a las ${two(there.hour)}:${two(there.minute)}';
         return switch (days) {
-          0 => 'le suena $hour',
-          1 => 'le suena mañana $hour',
-          _ => 'le suena el ${_weekdays[there.weekday - 1]} $hour',
+          0 => 'aviso $hour',
+          1 => 'aviso mañana $hour',
+          _ => 'aviso el ${_weekdays[there.weekday - 1]} $hour',
         };
     }
   }

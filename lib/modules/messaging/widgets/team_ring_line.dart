@@ -17,6 +17,7 @@ class TeamRingLine extends StatefulWidget {
     required this.fallback,
     this.lastMessageAt,
     this.compact = false,
+    this.hourBelow = false,
     this.now,
   });
 
@@ -28,6 +29,10 @@ class TeamRingLine extends StatefulWidget {
   /// Cambia con cada mensaje: entonces se vuelve a mirar.
   final DateTime? lastMessageAt;
   final bool compact;
+
+  /// Lo último que escribí espera y dice bajo él cuándo llega: aquí, sólo si
+  /// está en el taller.
+  final bool hourBelow;
 
   @visibleForTesting
   final DateTime? now;
@@ -84,13 +89,16 @@ class _TeamRingLineState extends State<TeamRingLine> {
           return Text(widget.fallback,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
         }
+        final opening = person.rings == TeamRings.opening;
+        final placeOnly = widget.hourBelow && opening && person.place != null;
         final words = [
           // En un teléfono cabe una de las dos: con el taller cerrado, la hora.
           if (person.place case final place?
-              when !widget.compact || person.rings != TeamRings.opening)
+              when !widget.compact || !opening || placeOnly)
             place,
-          person.ringWords(
-              now: widget.now ?? DateTime.now(), short: widget.compact),
+          if (!placeOnly)
+            person.ringWords(
+                now: widget.now ?? DateTime.now(), short: widget.compact),
         ].join(' · ');
         final (icon, color) = switch (person.rings) {
           TeamRings.now => (

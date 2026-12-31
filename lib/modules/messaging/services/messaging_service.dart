@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +11,7 @@ import '../models/conversation_context_hint.dart';
 import '../models/message.dart';
 import '../models/message_reaction.dart';
 import '../utils/conversation_activity.dart';
+import '../utils/message_receipt_projection.dart';
 import '../utils/message_side.dart';
 import '../utils/whatsapp_message_filters.dart';
 import 'message_outbox.dart';
@@ -25,6 +27,9 @@ class MessageReceiptRealtimeUpdate {
   final String messageId;
   final String externalStatus;
 
+  /// El número del mensaje, si la señal lo dice (`20261231850000`).
+  final int? messageSequence;
+
   /// The row as realtime delivered it: enough to paint the receipt without
   /// another round trip to the server.
   final Map<String, dynamic> record;
@@ -33,6 +38,7 @@ class MessageReceiptRealtimeUpdate {
     required this.conversationId,
     required this.messageId,
     required this.externalStatus,
+    this.messageSequence,
     this.record = const {},
   });
 }
@@ -1211,14 +1217,13 @@ class MessagingService {
   }) async {
     final stopwatch = Stopwatch()..start();
     final filter = type == 'support' || type == 'internal' ? type : null;
-    final rows = requestedIds == null
-        ? await _client.rpc('inbox_conversations_v1', params: {
-            'p_type': filter,
-          })
-        : await _client.rpc('inbox_conversations_by_ids_v1', params: {
-            'p_conversation_ids': requestedIds.toList(),
-            'p_type': filter,
-          });
+    final changes = requestedIds == null
+        ? null
+        : await _inboxChanges(requestedIds.toList(), filter);
+    final rows = changes?.conversations ??
+        await _client.rpc('inbox_conversations_v1', params: {
+          'p_type': filter,
+        });
     final data = (rows as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList(growable: false);
@@ -1256,15 +1261,11 @@ class MessagingService {
     }
 
     final unreadFuture = (() async {
-      final response = requestedIds == null
-          ? await _client
+      final List<dynamic> rows = changes?.unread ??
+          await _client
               .from('conversation_unread_counts')
               .select('conversation_id, unread_count')
-              .eq('user_id', userId)
-          : await _client.rpc('inbox_unread_counts_by_ids_v1', params: {
-              'p_conversation_ids': conversationIds.toList(),
-            });
-      final rows = response as List<dynamic>;
+              .eq('user_id', userId);
       _debugInboxService(
         'getConversations:unread',
         stopwatch,
@@ -1274,10 +1275,9 @@ class MessagingService {
     })();
 
     final latestMessagesFuture = (() async {
-      final latestMessages = await _fetchLatestMessagesForConversations(
-        conversationIds,
-        strict: requestedIds != null,
-      );
+      final latestMessages = changes == null
+          ? await _fetchLatestMessagesForConversations(conversationIds)
+          : _latestByConversation(changes.latest);
       _debugInboxService(
         'getConversations:latestMessages',
         stopwatch,
@@ -1468,38 +1468,70 @@ class MessagingService {
     return conversations;
   }
 
+  /// Lo que la lista muestra de esos chats, en una pregunta
+  /// (`inbox_changes_v1`). Eran tres, en dos viajes, y las hacía cada aparato
+  /// con cada mensaje de cualquier chat.
+  Future<
+      ({
+        List<dynamic> conversations,
+        List<dynamic> unread,
+        List<dynamic> latest
+      })> _inboxChanges(List<String> ids, String? type) async {
+    final asked = {'p_conversation_ids': ids};
+    try {
+      final answer = await _client.rpc('inbox_changes_v1',
+          params: {...asked, 'p_type': type}) as Map<String, dynamic>;
+      return (
+        conversations: answer['conversations'] as List,
+        unread: answer['unread'] as List,
+        latest: answer['latest'] as List,
+      );
+    } on PostgrestException catch (error) {
+      // Una base sin la migración 20261231850000 contesta de a una.
+      if (error.code != 'PGRST202') rethrow;
+      final answers = await Future.wait<dynamic>([
+        _client.rpc('inbox_conversations_by_ids_v1',
+            params: {...asked, 'p_type': type}),
+        _client.rpc('inbox_unread_counts_by_ids_v1', params: asked),
+        _client.rpc('inbox_latest_messages_v1', params: asked),
+      ]);
+      return (
+        conversations: answers[0] as List,
+        unread: answers[1] as List,
+        latest: answers[2] as List,
+      );
+    }
+  }
+
   Future<Map<String, Map<String, dynamic>>>
-      _fetchLatestMessagesForConversations(
-    Set<String> conversationIds, {
-    required bool strict,
-  }) async {
+      _fetchLatestMessagesForConversations(Set<String> conversationIds) async {
     if (conversationIds.isEmpty) return {};
 
     try {
       // One read that decides access once per conversation and returns the
       // three newest rows of each, newest first. The former cross-conversation
       // sort paid row-level security per message row (2.1 s on average).
-      final rows = await _client.rpc(
+      return _latestByConversation(await _client.rpc(
         'inbox_latest_messages_v1',
         params: {'p_conversation_ids': conversationIds.toList()},
-      ) as List<dynamic>;
-
-      final latestByConversation = <String, Map<String, dynamic>>{};
-      for (final row in rows) {
-        final message = Map<String, dynamic>.from(row as Map);
-        if (isUnsupportedWhatsAppCompanionRow(message)) continue;
-
-        final conversationId = message['conversation_id']?.toString();
-        if (conversationId == null) continue;
-        latestByConversation.putIfAbsent(conversationId, () => message);
-      }
-
-      return latestByConversation;
+      ) as List<dynamic>);
     } catch (e) {
-      if (strict) rethrow;
       debugPrint('⚠️ Error fetching latest message previews: $e');
       return {};
     }
+  }
+
+  Map<String, Map<String, dynamic>> _latestByConversation(List<dynamic> rows) {
+    final latestByConversation = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final message = Map<String, dynamic>.from(row as Map);
+      if (isUnsupportedWhatsAppCompanionRow(message)) continue;
+
+      final conversationId = message['conversation_id']?.toString();
+      if (conversationId == null) continue;
+      latestByConversation.putIfAbsent(conversationId, () => message);
+    }
+    return latestByConversation;
   }
 
   bool _currentUserParticipates(dynamic conversation, String userId) {
@@ -1835,12 +1867,12 @@ class MessagingService {
   /// viva la revisión de cambios de la base toda la noche (2026-12-04). A
   /// store customer has no tenant profile and keeps the RLS-scoped stream.
   ///
-  /// [missed]: quien muestra la lista vio en ella un mensaje que este chat no
-  /// tiene.
+  /// [missed]: el número de un mensaje de este chat que la lista ya muestra y
+  /// aquí no está.
   Stream<List<Message>> getMessagesStream(
     String conversationId, {
     String? staffTenantId,
-    Stream<void>? missed,
+    Stream<int>? missed,
   }) {
     List<Message> timeline(List<Map<String, dynamic>> data) {
       final messages = data
@@ -1866,19 +1898,29 @@ class MessagingService {
             for (final row in rows) Map<String, dynamic>.from(row),
           ]);
         },
-        listen: ({required onMessage, required onGap}) async {
+        listen: (
+            {required onMessage,
+            required onReceipt,
+            required onMissed,
+            required onGap}) async {
           final topic = messagingTopic(staffTenantId);
           // Con el tema ya andando no hubo un rato sin señal: lo que cambie
           // desde ahora llega, y la primera lectura trae lo anterior.
           var away = !TenantBroadcastHub.instance.isLive(topic);
-          final again = missed?.listen((_) => onGap());
+          final again = missed?.listen(onMissed);
           final listener = await TenantBroadcastHub.instance.listen(
             client: _client,
             topic: topic,
             onEvent: (payload) {
               if (payload['table'] != 'messages') return;
               if (_text(payload['conversation_id']) != conversationId) return;
-              onMessage(_text(payload['message_id']));
+              final id = _text(payload['message_id']);
+              final status = payload['operation'] == 'update'
+                  ? _text(payload['external_status'])
+                  : null;
+              id != null && status != null
+                  ? onReceipt(id, status)
+                  : onMessage(id);
             },
             onStatus: (status, _) {
               final live = status == TenantBroadcastStatus.subscribed;
@@ -1907,7 +1949,8 @@ class MessagingService {
   ///
   /// **Por qué (2026-12-31).** Cada aviso leía otra vez los 250 últimos
   /// mensajes: hasta 457 kB, y cuatro veces por un WhatsApp que sale (enviado,
-  /// aceptado, entregado, leído). El aviso ya dice cuál cambió.
+  /// aceptado, entregado, leído). El aviso ya dice cuál cambió, y un visto dice
+  /// además en qué quedó ([paintedReceipt]): ése no se lee.
   ///
   /// Broadcast no repite lo que mandó mientras nadie escuchaba: cuando la señal
   /// vuelve se lee lo último ([afterGapLimit]), siempre. Antes la segunda vuelta
@@ -1921,6 +1964,8 @@ class MessagingService {
     }) read,
     required Future<Future<void> Function()> Function({
       required ValueChanged<String?> onMessage,
+      required void Function(String id, String status) onReceipt,
+      required ValueChanged<int> onMissed,
       required VoidCallback onGap,
     }) listen,
   }) {
@@ -1933,12 +1978,31 @@ class MessagingService {
     var latest = false;
     final changed = <String>{};
     final known = <String, Message>{};
+    var newest = 0;
+    var missed = 0;
+
+    void show() {
+      final timeline = known.values.toList()..sort(compareMessageTimelineOrder);
+      while (timeline.length > recentMessageStreamLimit) {
+        known.remove(timeline.removeAt(0).id);
+      }
+      controller.add(timeline);
+    }
+
+    bool waits() {
+      if (whole || latest || changed.isNotEmpty) return true;
+      // La lista ya muestra uno que aquí no llegó. Se mira al terminar de leer:
+      // casi siempre es el mismo que venía en camino.
+      if (missed <= newest) return false;
+      missed = 0;
+      return latest = true;
+    }
 
     Future<void> pump() async {
       if (closed || reading) return;
       reading = true;
       try {
-        while (whole || latest || changed.isNotEmpty) {
+        while (waits()) {
           final List<Message> rows;
           final opening = whole;
           if (whole) {
@@ -1957,14 +2021,10 @@ class MessagingService {
           // Un mensaje que esta persona no puede ver no trae nada.
           if (rows.isEmpty && !opening) continue;
           for (final message in rows) {
-            known[message.id] = message;
+            known[message.id] = keepStrongerReceipt(message, known[message.id]);
+            newest = math.max(newest, message.messageSequence ?? 0);
           }
-          final timeline = known.values.toList()
-            ..sort(compareMessageTimelineOrder);
-          while (timeline.length > recentMessageStreamLimit) {
-            known.remove(timeline.removeAt(0).id);
-          }
-          controller.add(timeline);
+          show();
         }
       } catch (error, stackTrace) {
         // No se sabe qué faltó: el próximo aviso lee todo.
@@ -1983,6 +2043,23 @@ class MessagingService {
             final joined = await listen(
               onMessage: (id) {
                 id == null ? latest = true : changed.add(id);
+                unawaited(pump());
+              },
+              onReceipt: (id, status) {
+                if (closed) return;
+                final shown = known[id];
+                final painted =
+                    shown == null ? null : paintedReceipt(shown, status);
+                if (painted == null) {
+                  changed.add(id);
+                } else {
+                  known[id] = painted;
+                  show();
+                }
+                unawaited(pump());
+              },
+              onMissed: (number) {
+                missed = math.max(missed, number);
                 unawaited(pump());
               },
               onGap: () {
@@ -2661,10 +2738,8 @@ class MessagingService {
   /// Broadcast topic per tenant, fed by the triggers of migration
   /// `20260916010000`, instead of three unfiltered postgres_changes
   /// subscriptions. The payload carries only the table, the operation, the
-  /// ids and a delivery status: [onMessageReceiptUpdate] therefore receives
-  /// an update whose `record` holds just those keys and the caller must
-  /// re-read the row before painting anything else. Other changes are
-  /// scoped to one conversation when possible. Listeners without
+  /// ids and, for a receipt, the delivery status: never content. What each
+  /// callback means is in [readMessagingSignal]; listeners without
   /// [onConversationUpdate] still receive [onUpdate].
   ///
   /// [onTeamUpdate]: en un chat del equipo se avisó un mensaje (`isReceipt`) o
@@ -2674,9 +2749,10 @@ class MessagingService {
     required String tenantId,
     required VoidCallback onUpdate,
     ValueChanged<String>? onConversationUpdate,
+    ValueChanged<String>? onMessage,
     void Function(String conversationId, {required bool isReceipt})?
         onTeamUpdate,
-    void Function(String conversationId)? onRead,
+    void Function(String conversationId, {int? through})? onRead,
     ValueChanged<MessageReceiptRealtimeUpdate>? onMessageReceiptUpdate,
     void Function(TenantBroadcastStatus status, Object? error)? onStatus,
   }) {
@@ -2684,56 +2760,76 @@ class MessagingService {
       client: _client,
       topic: messagingTopic(tenantId),
       onStatus: onStatus,
-      onEvent: (payload) {
-        final rawId = payload['conversation_id'];
-        final conversationId = rawId is String ? _text(rawId) : null;
-        if (payload['table'] == 'messages' &&
-            payload['operation'] == 'update') {
-          final messageId = _text(payload['message_id']);
-          final externalStatus = _text(payload['external_status']);
-          if (messageId != null &&
-              conversationId != null &&
-              externalStatus != null) {
-            onMessageReceiptUpdate?.call(
-              MessageReceiptRealtimeUpdate(
-                conversationId: conversationId,
-                messageId: messageId,
-                externalStatus: externalStatus,
-                record: {
-                  'id': messageId,
-                  'conversation_id': conversationId,
-                  'external_status': externalStatus,
-                },
-              ),
-            );
-            return;
-          }
-        }
-        final table = payload['table'];
-        if (conversationId != null) {
-          if (onTeamUpdate != null &&
-              const {'team_message_notices', 'team_questions'}
-                  .contains(table)) {
-            onTeamUpdate(
-              conversationId,
-              isReceipt: table == 'team_message_notices',
-            );
-            return;
-          }
-          if (onRead != null &&
-              table == 'conversation_participants' &&
-              payload['operation'] == 'update') {
-            onRead(conversationId);
-            return;
-          }
-        }
-        if (onConversationUpdate != null && conversationId != null) {
-          onConversationUpdate(conversationId);
-        } else {
-          onUpdate();
-        }
-      },
+      onEvent: (payload) => readMessagingSignal(
+        payload,
+        onUpdate: onUpdate,
+        onConversationUpdate: onConversationUpdate,
+        onMessage: onMessage,
+        onTeamUpdate: onTeamUpdate,
+        onRead: onRead,
+        onMessageReceiptUpdate: onMessageReceiptUpdate,
+      ),
     );
+  }
+
+  /// Qué dice un aviso de la mensajería, para que cada quien lea sólo lo que
+  /// le falta (`broadcast_messaging_change`):
+  /// - [onMessage]: llegó o salió un mensaje de ese chat;
+  /// - [onRead]: alguien lo leyó, y en uno con clientes hasta qué mensaje;
+  /// - [onMessageReceiptUpdate]: avanzó el visto de un mensaje que salió;
+  /// - [onConversationUpdate]: cambió otra cosa del chat, y lo que no tenga a
+  ///   quién decírselo aparte;
+  /// - [onUpdate]: no dice de qué chat.
+  @visibleForTesting
+  static void readMessagingSignal(
+    Map<String, dynamic> payload, {
+    required VoidCallback onUpdate,
+    ValueChanged<String>? onConversationUpdate,
+    ValueChanged<String>? onMessage,
+    void Function(String conversationId, {required bool isReceipt})?
+        onTeamUpdate,
+    void Function(String conversationId, {int? through})? onRead,
+    ValueChanged<MessageReceiptRealtimeUpdate>? onMessageReceiptUpdate,
+  }) {
+    String? text(Object? value) {
+      final said = value is String ? value.trim() : '';
+      return said.isEmpty ? null : said;
+    }
+
+    final id = text(payload['conversation_id']);
+    if (id == null) return onUpdate();
+    final table = payload['table'];
+    final updated = payload['operation'] == 'update';
+    if (table == 'messages' && updated) {
+      final messageId = text(payload['message_id']);
+      final status = text(payload['external_status']);
+      if (messageId != null && status != null) {
+        onMessageReceiptUpdate?.call(
+          MessageReceiptRealtimeUpdate(
+            conversationId: id,
+            messageId: messageId,
+            externalStatus: status,
+            messageSequence: (payload['message_sequence'] as num?)?.toInt(),
+          ),
+        );
+        return;
+      }
+    }
+    if (table == 'messages' && !updated && onMessage != null) {
+      return onMessage(id);
+    }
+    if (onTeamUpdate != null &&
+        const {'team_message_notices', 'team_questions'}.contains(table)) {
+      return onTeamUpdate(id, isReceipt: table == 'team_message_notices');
+    }
+    if (onRead != null && updated) {
+      if (table == 'conversation_participants') return onRead(id);
+      if (payload['read_through'] case final num through
+          when table == 'conversations') {
+        return onRead(id, through: through.toInt());
+      }
+    }
+    onConversationUpdate == null ? onUpdate() : onConversationUpdate(id);
   }
 
   MessageReceiptRealtimeUpdate? _messageReceiptUpdate(

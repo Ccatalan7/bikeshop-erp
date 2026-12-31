@@ -113,11 +113,11 @@ void main() {
     await pump(tester,
         {'rings': 'opening', 'out': true, 'rings_at': opens.toIso8601String()},
         size: phone);
-    expect(find.textContaining('Le suena mañana a las'), findsOneWidget);
+    expect(find.textContaining('Aviso mañana a las'), findsOneWidget);
     await captureFrame('chat-al-abrir-cel-light');
     await pump(tester,
         {'rings': 'opening', 'out': true, 'rings_at': opens.toIso8601String()});
-    expect(find.textContaining('Fuera del taller · le suena mañana a las'),
+    expect(find.textContaining('Fuera del taller · aviso mañana a las'),
         findsOneWidget);
   });
 

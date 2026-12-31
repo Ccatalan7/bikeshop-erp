@@ -588,9 +588,11 @@ que `20260726164000` ya usa para la proyección financiera.
   del workspace (`lib/main.dart`) se une a los dos.
 - Mensajería: triggers en `messages` (insert/update), `conversations` y
   `conversation_participants` (insert/update/delete) envían a
-  `messaging:<tenant>` sólo tabla, operación, ids y `external_status`
-  (recibos de entrega); nunca contenido, remitente ni identidad del
-  participante. `ChatProvider` del ERP (`ChatInboxTransport.tenantBroadcast`),
+  `messaging:<tenant>` sólo tabla, operación, ids, el número del mensaje y
+  `external_status` (recibos de entrega); nunca contenido, remitente ni
+  identidad del participante. Desde `20261231850000`, un chat que sólo se leyó
+  trae `read_through` y uno al que sólo se le movió la hora no avisa: qué lee
+  cada señal está en `docs/architecture/mensajes-del-equipo.md`. `ChatProvider` del ERP (`ChatInboxTransport.tenantBroadcast`),
   `EntityChatSidebar` y los toasts de escritorio (`NotificationService`, que
   relee el mensaje por PostgREST bajo RLS antes de mostrarlo) usan ese
   tópico; si el canal degrada, `ChatProvider` vuelve a `postgres_changes`.

@@ -85,7 +85,7 @@ void main() {
   test('desktop toasts re-read the message under RLS before presenting', () {
     expect(notificationService, isNot(contains("table: 'messages'")));
     expect(notificationService, contains('messagingTopic(tenantId)'));
-    expect(notificationService, contains("payload['operation'] != 'insert'"));
+    expect(notificationService, contains("signal['operation'] == 'insert'"));
     expect(notificationService, contains(".from('messages')"));
     expect(notificationService, contains('.maybeSingle()'));
     expect(notificationService,

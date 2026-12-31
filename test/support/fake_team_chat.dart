@@ -74,6 +74,10 @@ class TeamStage {
   final bool on;
   bool away;
 
+  /// Puede pedir que suene con el taller cerrado, y a cuántos les salió.
+  bool ringNow = false;
+  int told = 1;
+
   /// La prueba corre como computador.
   bool desk = true;
   List<Message> messages;
@@ -171,6 +175,7 @@ class TeamStage {
     return switch (name) {
       'team_chat_v1' => {
           'mode': 'on',
+          if (ringNow) 'ring_now': true,
           'sent': sent,
           'questions': questions,
           'needs': needs,
@@ -187,6 +192,7 @@ class TeamStage {
               }
           ],
         },
+      'team_ring_now_v1' => {'told': told},
       _ => {'mode': 'on'},
     };
   }

@@ -1,14 +1,35 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangePayload;
 
+import '../models/message.dart';
 import 'conversation_job_events.dart';
 import 'conversation_jobs_service.dart';
 
+/// Un mensaje que trae algo de un trabajo: un aviso, una tarjeta, su botón.
+bool messageTellsOfAJob(Message message) =>
+    message.type == 'system' ||
+    const [
+      'job_id',
+      'jobId',
+      'workshop_notice_id',
+      'whatsapp_job_action',
+      'reception_document_id',
+      'card_kind',
+      'card_reply_kind',
+      'action_kind',
+    ].any((key) => message.metadata[key] != null);
+
 /// Los trabajos de un chat abierto (B2.2): los lee al abrirlo, los vuelve a
-/// leer cuando llega un mensaje o cambia el trabajo desde la franja, y
-/// recuerda cuál eligió quien atiende mientras la app sigue abierta. Si la
+/// leer cuando cambia uno de ellos o llega un mensaje que habla de un trabajo,
+/// y recuerda cuál eligió quien atiende mientras la app sigue abierta. Si la
 /// lectura falla, la franja no aparece y el chat sigue igual.
+///
+/// Hasta el 2026-12-31 se leían con cada mensaje, también con un «gracias», y
+/// lo que otra persona cambiaba en el trabajo no se veía hasta el siguiente.
 class ConversationJobsController extends ChangeNotifier {
   ConversationJobsController({
     required this.conversationId,
@@ -30,6 +51,8 @@ class ConversationJobsController extends ChangeNotifier {
   bool _disposed = false;
   int _request = 0;
   Timer? _refreshTimer;
+  Future<void> Function()? _stopWatching;
+  int? _readThrough;
 
   List<ConversationJob> get jobs => _jobs;
   List<ConversationJobEvent> get events => _events;
@@ -65,6 +88,45 @@ class ConversationJobsController extends ChangeNotifier {
     }
     _loaded = true;
     notifyListeners();
+  }
+
+  /// Oye los trabajos del taller mientras el chat está abierto.
+  Future<void> watch() async {
+    try {
+      final stop = await _service.watch(_changed);
+      _disposed ? await stop?.call() : _stopWatching = stop;
+    } catch (error) {
+      // Sin eso se lee con cada mensaje, como antes.
+      debugPrint('Conversation jobs are not heard: $error');
+    }
+  }
+
+  void _changed(PostgresChangePayload change) {
+    final id = (change.newRecord['id'] ?? change.oldRecord['id'])?.toString();
+    final isJob = change.table == 'mechanic_jobs';
+    if (id == null ||
+        // Uno nuevo puede ser de este cliente.
+        isJob && change.eventType == PostgresChangeEvent.insert ||
+        _jobs.any((job) => id == (isJob ? job.jobId : job.invoiceId))) {
+      refreshSoon();
+    }
+  }
+
+  /// Los mensajes del chat, cada vez que cambian. Los que había al abrirlo ya
+  /// se contaron en la primera lectura.
+  void messagesChanged(List<Message> messages) {
+    final newest = messages.fold(
+        0, (last, message) => math.max(last, message.messageSequence ?? 0));
+    final before = _readThrough;
+    if (newest == 0 || before != null && newest <= before) return;
+    _readThrough = newest;
+    if (before == null) return;
+    if (_stopWatching == null ||
+        messages.any((message) =>
+            (message.messageSequence ?? 0) > before &&
+            messageTellsOfAJob(message))) {
+      refreshSoon();
+    }
   }
 
   String? _placedKey;
@@ -112,6 +174,7 @@ class ConversationJobsController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _refreshTimer?.cancel();
+    unawaited(_stopWatching?.call());
     super.dispose();
   }
 }

@@ -31,9 +31,34 @@ a los segundos y lo escrito volvía a la caja aunque hubiera llegado: tocar «en
   vuelve como «Quedó sin enviar».
 - Si el servidor lo rechaza, vuelve a la caja, o a una franja con el motivo si ya se escribía otra cosa.
 
-**Cada señal lee sólo lo que cambió.** Un mensaje nuevo trae esa fila, y no el chat entero, que en el más
-largo pesaba 457 KB. Al volver la señal en vivo se leen los últimos 40, por si alguno llegó mientras no
-estaba. Un visto lee los vistos; lo que se leyó en otro aparato no vuelve a pedir la bandeja.
+**Cada señal lee sólo lo que cambió** (`MessagingService.readMessagingSignal`, también en los chats con
+clientes y proveedores):
+
+| La base avisa | Se lee |
+|---|---|
+| Llegó o salió un mensaje | Su fila en la lista, en una pregunta (`inbox_changes_v1`). El mensaje, si ese chat está abierto o si este computador puede avisarlo; el que sale del taller y el del chat a la vista no se avisan |
+| Avanzó un visto | Nada: la señal trae el estado. Se lee si falló, porque ahí viene el motivo, y al aceptarlo WhatsApp, que trae su número |
+| Alguien leyó el chat | Con un cliente, nada: la señal trae hasta qué mensaje (`read_through`). Del equipo, los vistos |
+| Cambió un trabajo o una factura | La franja del trabajo, si es de ese chat |
+| Sólo se movió la hora del chat | No avisa: ya avisó el mensaje |
+
+Un aviso se puede perder. Al volver la conexión se lee la lista y los últimos 40 del chat abierto, y al abrir
+un chat, lo último entero. Con la conexión viva, el número del mensaje delata al que falta: si un visto o una
+lectura habla de uno más nuevo que el último de la lista, se pregunta. La segunda vez que se corta en cinco
+minutos, la lista espera hasta 90 segundos; el chat abierto, no.
+
+Lecturas de un WhatsApp en un aparato con el ERP abierto (`one_whatsapp_reads_test.dart` las cuenta con las
+señales de la base; «antes» es la mediana medida el 2026-12-31):
+
+| | Antes | Ahora |
+|---|---|---|
+| Entra, con ese chat abierto | 17 | 3 |
+| Sale, con ese chat abierto | 21 | 4, con el envío |
+| Entra, en los demás | 7 | 2 |
+| Sale, en los demás | 11 | 1 |
+
+Si el mensaje trae algo del trabajo (un aviso, una tarjeta, un botón), dos más por la franja: 161 de 654 en
+dos semanas.
 
 Medido el 2026-12-31 con mensajes reales: 0,1 s en guardarse desde Chile (0,2 a 0,4 desde fuera, que es
 distancia), medio segundo en verse en la otra pantalla, 0,7 a 1 s en salir el aviso (1,8 con la función
@@ -50,12 +75,25 @@ de quien lleva la asistencia.
 | Lleva la contabilidad | A toda hora |
 | Taller abierto | Sí |
 | Cerrado, pero marcó su entrada | Sí: está trabajando. Sólo los mensajes del equipo; los demás avisos esperan |
-| Cerrado | Al abrir, o cuando marque su entrada si llega antes |
+| Cerrado, pero escribió en un chat del equipo hace menos de una hora | Sí, igual: está ahí esperando la respuesta (`team_person_talking_internal`, `20261231860000`) |
+| Cerrado | Al abrir, o cuando marque su entrada si llega antes. Antes de eso no le llega nada, ni sin sonido |
+| Cerrado, y quien escribe toca «Avisar ahora» | Al tiro, y lo que se le escriba en los diez minutos que siguen (`team_ring_now_v1`, `20261231870000`). Lo ve quien lleva la contabilidad |
 | Ningún teléfono con avisos | No, y se dice qué falta: el ícono, activarlos, o están bloqueados |
 | Los apagó en la Configuración de su teléfono | No, y se dice en cuál. Los demás avisos le llegan si apagó sólo los mensajes |
 
 El dueño de «a quién le suena ahora» es `notice_devices_internal`. `notice_devices_v1` (los avisos de
 siempre) y `team_message_devices_v1` (los mensajes del equipo) sólo le preguntan.
+
+El 31 de diciembre de 2026 un mecánico contestó desde su casa once minutos después de cerrar, y la
+respuesta del dueño iba a llegarle dos días después. Bajo el mensaje decía «Le suena el sábado a las
+10:30», y el dueño entendió que el aviso llegaba igual, sin sonido. Por eso ahora dice «Aviso el sábado
+a las 10:30» y tiene al lado «Avisar ahora».
+
+Lo que él entendió —que llegue al tiro sin sonido y suene al abrir— sería mejor de partida y falta
+probarlo (R-394): una página puede pedir `silent` desde Safari 16.6 según
+[MDN](https://developer.mozilla.org/docs/Web/API/Notification/silent), pero nadie lo ha visto en un iPhone
+con el ERP en la pantalla de inicio. Si el teléfono no lo respeta, un mensaje escrito de noche despierta a
+la persona.
 
 ## El que no pudo sonar, espera
 

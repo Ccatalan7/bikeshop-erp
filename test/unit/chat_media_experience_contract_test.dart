@@ -291,10 +291,11 @@ void main() {
       final service =
           File('lib/modules/messaging/services/messaging_service.dart')
               .readAsStringSync();
-      expect("'inbox_latest_messages_v1'".allMatches(service).length, 2,
-          reason: 'the inbox load and the receipt coalescer share the read');
+      expect("'inbox_latest_messages_v1'".allMatches(service).length, 3,
+          reason: 'the whole inbox, the receipt coalescer, and a base without '
+              '`inbox_changes_v1`');
       final previews = service.substring(
-        service.indexOf('_fetchLatestMessagesForConversations(\n'),
+        service.indexOf('_inboxChanges(List<String> ids, String? type)'),
         service.indexOf('bool _currentUserParticipates('),
       );
       expect(previews, isNot(contains(".from('messages')")));

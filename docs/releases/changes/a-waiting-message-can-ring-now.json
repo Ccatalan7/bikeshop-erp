@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "a-waiting-message-can-ring-now",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "Un mensaje al equipo puede llegar aunque el taller esté cerrado",
+  "summary": "Antes, lo que se le escribía a un trabajador con el taller cerrado le llegaba recién al abrir, aunque estuviera contestando desde su casa. Ahora, si escribió hace menos de una hora, le llega al tiro; y si no, está «Avisar ahora» bajo el mensaje.",
+  "items": [
+    "«Avisar ahora» lo ve quien lleva la contabilidad. A los demás les sigue llegando en horario."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/services/team_chats.dart",
+      "sha256": "6bd00cbecb0db3a3dfe2eeb82bb67681120610ce3ffdc1a22b9b031eaf9bb402"
+    },
+    {
+      "path": "lib/modules/messaging/services/team_people.dart",
+      "sha256": "8d5c3652ae430e73f7ff498aeaa785af6cd5de5c0c26da29acab4046d95e67ae"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "d2ee5f90f5a1e774394341c1131505544406b8112a099b0acd801bd085bd9330"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_chat_parts.dart",
+      "sha256": "86b37e243ec49a2b5b73ed0901e353fcfe58f57fc6fcce689a2c1617a8b0ebe6"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/team_ring_line.dart",
+      "sha256": "0a9fc23b3aa4d99d757774345549d1c4665bf90acb20455edec4ce473d265bf1"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "c14e2183d147a2b87a84ae71324504456a9e80b5cee43e328a51d5fd7cab1a7e"
+    }
+  ]
+}

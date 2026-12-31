@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +12,9 @@ import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 import 'package:vinabike_erp/shared/services/realtime_health.dart';
 import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_realtime_server.dart';
 
 /// 2026-12-04: los oyentes del hub no leían ningún aviso.
 ///
@@ -27,12 +26,12 @@ import '../support/fake_agent_today_service.dart';
 /// aviso entra por el socket, como lo manda el servidor, y se mira qué recibe
 /// quien escucha.
 void main() {
-  late _FakeRealtimeServer server;
+  late FakeRealtimeServer server;
   late SupabaseClient client;
   late Future<http.Response> Function(http.Request request) answer;
 
   setUp(() {
-    server = _FakeRealtimeServer();
+    server = FakeRealtimeServer();
     answer = (request) async => http.Response('{}', 503);
     client = SupabaseClient(
       'http://localhost:54321',
@@ -67,7 +66,7 @@ void main() {
       'conversation_id': 'chat-1',
       'external_status': null,
     });
-    await _until(() => received.isNotEmpty);
+    await until(() => received.isNotEmpty);
 
     expect(received.single, {
       'event_id': 'aviso-1',
@@ -76,7 +75,7 @@ void main() {
       'message_id': 'mensaje-1',
       'conversation_id': 'chat-1',
       'external_status': null,
-      'id': _realtimeMessageId,
+      'id': realtimeMessageId,
     });
   });
 
@@ -91,14 +90,14 @@ void main() {
     await server.joined('directo');
 
     server.send('directo', {'table': 'products', 'operation': 'update'});
-    await _until(() => delivered.isNotEmpty);
+    await until(() => delivered.isNotEmpty);
 
     expect(delivered.single['type'], 'broadcast');
     expect(delivered.single['event'], 'changed');
     expect(delivered.single['payload'], {
       'table': 'products',
       'operation': 'update',
-      'id': _realtimeMessageId,
+      'id': realtimeMessageId,
     });
     expect(delivered.single.containsKey('table'), isFalse);
   });
@@ -115,10 +114,10 @@ void main() {
     server
         .sendRaw('messaging:tienda', {'type': 'broadcast', 'event': 'changed'});
     server.send('messaging:tienda', {'table': 'conversations'});
-    await _until(() => received.isNotEmpty);
+    await until(() => received.isNotEmpty);
 
     expect(
-        received.single, {'table': 'conversations', 'id': _realtimeMessageId});
+        received.single, {'table': 'conversations', 'id': realtimeMessageId});
   });
 
   test('la bandeja lee sólo el mensaje de un «entregado», no todo de nuevo',
@@ -140,7 +139,7 @@ void main() {
       'conversation_id': 'chat-1',
       'external_status': 'delivered',
     });
-    await _until(() => receipts.isNotEmpty);
+    await until(() => receipts.isNotEmpty);
 
     expect(receipts.single.messageId, 'mensaje-1');
     expect(receipts.single.conversationId, 'chat-1');
@@ -154,7 +153,7 @@ void main() {
       'conversation_id': 'chat-1',
       'external_status': null,
     });
-    await _until(() => reloads > 0);
+    await until(() => reloads > 0);
 
     expect(reloads, 1);
     expect(receipts, hasLength(1));
@@ -203,7 +202,7 @@ void main() {
         'conversation_id': value,
       });
     }
-    await _until(() => ids.length + receipts.length + reloads >= 7);
+    await until(() => ids.length + receipts.length + reloads >= 7);
     expect(ids, ['chat-1', 'chat-2', 'chat-3']);
     expect(receipts.single.messageId, 'mensaje-1');
     expect(reloads, 3);
@@ -231,7 +230,7 @@ void main() {
     addTearDown(open.cancel);
     await server.joined('messaging:tienda');
     // Al abrirlo y al quedar unido al tema.
-    await _until(() => reads == 2);
+    await until(() => reads == 2);
 
     // De otro chat, y de este pero no un mensaje: no se lee.
     server.send('messaging:tienda', {
@@ -253,7 +252,7 @@ void main() {
       'conversation_id': 'chat-1',
       'external_status': null,
     });
-    await _until(() => reads == 3);
+    await until(() => reads == 3);
     await Future<void>.delayed(const Duration(milliseconds: 60));
 
     expect(reads, 3);
@@ -265,7 +264,7 @@ void main() {
     await MessagingService(client: client)
         .subscribeToTenantMessagingUpdates(tenantId: 'tienda', onUpdate: () {});
     await server.joined('messaging:tienda');
-    await _until(() => TenantBroadcastHub.instance.isLive('messaging:tienda'));
+    await until(() => TenantBroadcastHub.instance.isLive('messaging:tienda'));
 
     final asked = <String>[];
     answer = (request) async {
@@ -281,7 +280,7 @@ void main() {
         .getMessagesStream('chat-1', staffTenantId: 'tienda')
         .listen((_) {});
     addTearDown(open.cancel);
-    await _until(() => asked.isNotEmpty);
+    await until(() => asked.isNotEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(asked, ['los 250 últimos'], reason: 'no se perdió nada: una vez');
 
@@ -292,13 +291,13 @@ void main() {
       'conversation_id': 'chat-1',
       'external_status': null,
     });
-    await _until(() => asked.length == 2);
+    await until(() => asked.length == 2);
     expect(asked.last, 'in.("mensaje-1")');
 
     // Se corta dos veces seguidas: las dos se pone al día.
     for (final reads in [3, 4]) {
       server.drop();
-      await _until(() => asked.length == reads,
+      await until(() => asked.length == reads,
           within: const Duration(seconds: 12));
       expect(asked.last, 'los 40 últimos');
     }
@@ -312,7 +311,8 @@ void main() {
       onConversationUpdate: (id) => said.add('bandeja $id'),
       onTeamUpdate: (id, {required isReceipt}) =>
           said.add('${isReceipt ? 'aviso' : 'pregunta'} $id'),
-      onRead: (id) => said.add('leído $id'),
+      onRead: (id, {through}) =>
+          said.add('leído $id${through == null ? '' : ' hasta $through'}'),
     );
     await server.joined('messaging:tienda');
     for (final (table, operation) in [
@@ -328,14 +328,51 @@ void main() {
         'conversation_id': 'chat-1',
       });
     }
-    await _until(() => said.length >= 5);
+    // Uno con clientes dice hasta qué mensaje se leyó; sin ese número no se
+    // sabe qué borrar.
+    for (final through in [42, null]) {
+      server.send('messaging:tienda', {
+        'table': 'conversations',
+        'operation': 'update',
+        'conversation_id': 'chat-2',
+        'read_through': through,
+      });
+    }
+    await until(() => said.length >= 7);
     expect(said, [
       'bandeja chat-1',
       'aviso chat-1',
       'pregunta chat-1',
       'leído chat-1',
       'bandeja chat-1',
+      'leído chat-2 hasta 42',
+      'bandeja chat-2',
     ]);
+  });
+
+  test('quien quiere saber aparte de los mensajes, lo sabe', () async {
+    final said = <String>[];
+    await MessagingService(client: client).subscribeToTenantMessagingUpdates(
+      tenantId: 'tienda',
+      onUpdate: () => said.add('todo'),
+      onConversationUpdate: (id) => said.add('cambió $id'),
+      onMessage: (id) => said.add('mensaje $id'),
+    );
+    await server.joined('messaging:tienda');
+    for (final (table, operation) in [
+      ('messages', 'insert'),
+      // Un audio que recibió su texto: es el mismo mensaje.
+      ('messages', 'update'),
+      ('conversations', 'insert'),
+    ]) {
+      server.send('messaging:tienda', {
+        'table': table,
+        'operation': operation,
+        'conversation_id': 'chat-1',
+      });
+    }
+    await until(() => said.length >= 3);
+    expect(said, ['mensaje chat-1', 'cambió chat-1', 'cambió chat-1']);
   });
 
   test('Hoy junta los avisos del taller y del chat sin descargar las filas',
@@ -382,7 +419,7 @@ void main() {
       'count': 70,
       'rows': null,
     });
-    await _until(() => service.loads == 2);
+    await until(() => service.loads == 2);
     controller.detach();
     jump += const Duration(minutes: 5);
     server.send('messaging:tienda', {
@@ -390,20 +427,20 @@ void main() {
       'operation': 'insert',
       'conversation_id': 'chat',
     });
-    await _until(() => service.loads == 3);
+    await until(() => service.loads == 3);
     jump += const Duration(minutes: 5);
     server.send('erp-notifications:tienda:persona', {
       'operation': 'insert',
       'record': {'type': 'day_closed'},
     });
-    await _until(() => service.loads == 4);
+    await until(() => service.loads == 4);
     jump += const Duration(minutes: 5);
     finance.recordCommitted(const FinancialProjectionChange(
       kind: FinancialProjectionChangeKind.journalEntry,
       origin: FinancialProjectionChangeOrigin.remoteRealtime,
       tenantId: 'tienda',
     ));
-    await _until(() => service.loads == 5);
+    await until(() => service.loads == 5);
     finance.recordLifecycleResume();
     server.send('table-changes:tienda', {
       'table': 'email_push_subscriptions',
@@ -415,7 +452,7 @@ void main() {
     expect(paths.every((path) => path.endsWith('/table_changes_since_v1')),
         isTrue);
     controller.unwatch();
-    await _until(() => TenantBroadcastHub.instance.openTopics == 0);
+    await until(() => TenantBroadcastHub.instance.openTopics == 0);
   });
 
   test('una lista en vivo se entera del cambio de su tabla', () async {
@@ -451,7 +488,7 @@ void main() {
         {'id': 'producto-1'},
       ],
     });
-    await _until(() => changes.isNotEmpty);
+    await until(() => changes.isNotEmpty);
 
     expect(changes.single.table, 'products');
     expect(changes.single.eventType, PostgresChangeEvent.update);
@@ -512,19 +549,19 @@ void main() {
     addTearDown(customers.unsubscribe);
     await server.joined('table-changes:tienda');
     // La hora de la base, para saber desde cuándo contar.
-    await _until(() => asked.isNotEmpty);
+    await until(() => asked.isNotEmpty);
     expect(asked.single, isNull);
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     server.drop();
     // El SDK vuelve a conectar y a unir el tema por su cuenta.
-    await _until(
+    await until(
       () => productReloads > 0,
       within: const Duration(seconds: 12),
     );
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
-    expect(server.connections, hasLength(2));
+    expect(server.connections, 2);
     expect(asked, hasLength(2), reason: 'una sola pregunta para los dos');
     expect(asked.last, isA<String>());
     expect(productReloads, 1);
@@ -552,147 +589,9 @@ void main() {
         {'id': 'tarea-1', 'assigned_to': 'persona-1'},
       ],
     });
-    await _until(() => changes.isNotEmpty);
+    await until(() => changes.isNotEmpty);
 
     expect(changes.single.eventType, PostgresChangeEvent.insert);
     expect(changes.single.newRecord['id'], 'tarea-1');
   });
-}
-
-const _realtimeMessageId = 'mensaje-de-realtime';
-
-Future<void> _until(
-  bool Function() condition, {
-  Duration within = const Duration(seconds: 3),
-}) async {
-  final deadline = DateTime.now().add(within);
-  while (!condition()) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail('lo esperado no ocurrió en ${within.inSeconds} s');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-}
-
-/// A Realtime server behind the socket: it accepts every join, answers
-/// heartbeats and sends a Broadcast the way the real one does.
-class _FakeRealtimeServer {
-  final List<_FakeConnection> connections = [];
-  final Set<String> _joined = {};
-
-  WebSocketChannel open(String url, Map<String, String> headers) {
-    final connection = _FakeConnection(this);
-    connections.add(connection);
-    return connection;
-  }
-
-  /// Waits until the client asked to join [topic] and got its answer.
-  Future<void> joined(String topic) =>
-      _until(() => _joined.contains('realtime:$topic'));
-
-  /// What `realtime.send(payload, 'changed', topic, true)` puts on the socket.
-  void send(String topic, Map<String, dynamic> payload) {
-    sendRaw(topic, {
-      'type': 'broadcast',
-      'event': 'changed',
-      // Realtime le agrega su propio id a lo que mandó la base.
-      'payload': {...payload, 'id': _realtimeMessageId},
-      'meta': {'id': _realtimeMessageId},
-    });
-  }
-
-  /// The socket goes away, as when the network does.
-  void drop() {
-    _joined.clear();
-    connections.last.dropFromServer();
-  }
-
-  void sendRaw(String topic, Map<String, dynamic> message) {
-    connections.last
-        .push([null, null, 'realtime:$topic', 'broadcast', message]);
-  }
-}
-
-class _FakeConnection implements WebSocketChannel {
-  _FakeConnection(this._server);
-
-  final _FakeRealtimeServer _server;
-  final StreamController<dynamic> _toClient = StreamController<dynamic>();
-  late final _FakeSink _sink = _FakeSink(this);
-
-  @override
-  int? closeCode;
-
-  @override
-  String? closeReason;
-
-  @override
-  String? get protocol => null;
-
-  @override
-  Future<void> get ready => Future<void>.value();
-
-  @override
-  Stream<dynamic> get stream => _toClient.stream;
-
-  @override
-  WebSocketSink get sink => _sink;
-
-  void push(List<Object?> frame) {
-    if (!_toClient.isClosed) _toClient.add(jsonEncode(frame));
-  }
-
-  void _fromClient(Object? frame) {
-    if (frame is! String) return;
-    // Protocol 2.0.0 text frames are [join_ref, ref, topic, event, payload].
-    final message = jsonDecode(frame);
-    if (message is! List || message.length < 5) return;
-    final event = message[3];
-    if (event != 'phx_join' && event != 'phx_leave' && event != 'heartbeat') {
-      return;
-    }
-    push([
-      message[0],
-      message[1],
-      message[2],
-      'phx_reply',
-      {'status': 'ok', 'response': <String, dynamic>{}},
-    ]);
-    if (event == 'phx_join') _server._joined.add(message[2] as String);
-    if (event == 'phx_leave') _server._joined.remove(message[2]);
-  }
-
-  void dropFromServer() {
-    closeCode = 1006;
-    unawaited(_toClient.close());
-  }
-
-  void _closeFromClient(int? code, String? reason) {
-    if (_toClient.isClosed) return;
-    closeCode = code;
-    closeReason = reason;
-    unawaited(_toClient.close());
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeSink implements WebSocketSink {
-  _FakeSink(this._connection);
-
-  final _FakeConnection _connection;
-
-  @override
-  void add(Object? data) => _connection._fromClient(data);
-
-  @override
-  Future<void> close([int? closeCode, String? closeReason]) async =>
-      _connection._closeFromClient(closeCode, closeReason);
-
-  @override
-  Future<void> get done => Future<void>.value();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

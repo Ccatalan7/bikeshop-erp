@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "whatsapp-message-reads-once",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "Los chats con clientes se ponen al día sin volver a pedir todo",
+  "summary": "Antes, cada WhatsApp que entraba o salía hacía que cada aparato pidiera lo mismo varias veces. Ahora lo pide una vez: de 17 lecturas a 3 al entrar y de 21 a 4 al salir, con ese chat abierto.",
+  "items": [
+    "Lo que otra persona del taller lee deja de aparecer sin leer al tiro en los demás aparatos.",
+    "El trabajo que se ve arriba del chat se actualiza cuando alguien lo cambia, sin esperar el mensaje siguiente."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/models/message.dart",
+      "sha256": "0b1995d7bbf2188f05b70f43faa1c38b72ec2f43a1b003c584a046c9b3aacfe3"
+    },
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "fccd963c29ee3e5de4c0ca729d92bd80cb4cdd402c5741f5f510874d66cc0e24"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_controller.dart",
+      "sha256": "7440ef178cd6a158d3556f99e1bd5472fcb918ea996fdb4f8f8401a84e30cb58"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_service.dart",
+      "sha256": "35a89242d28055da707c0bef53049e0f927d357339d15a1a3bdb101124bec883"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "2174958d24d61af42973e0f5b381b486a786d2dc07b1a55a3993a5cce229b69d"
+    },
+    {
+      "path": "lib/modules/messaging/utils/message_receipt_projection.dart",
+      "sha256": "91d80341f560d73ed50c28070a24145b988d5f7a7260164d79d5b9f45706b320"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "d2ee5f90f5a1e774394341c1131505544406b8112a099b0acd801bd085bd9330"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "2e44b3d66aa4685fafbc07d6ce9ea9d84ca4bcde04d822678f05e4f67b2ffbef"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "118d36dd227d95f3718511eea258870d35e813cab96567e71a03ae599ef10c05"
+    },
+    {
+      "path": "supabase/migrations/20261231850000_a_chat_signal_says_what_changed.sql",
+      "sha256": "91498299fb854a7065d679cb3e90f90d6716ee84fa977e2ac003827a04d752fd"
+    },
+    {
+      "path": "test/unit/one_whatsapp_reads_test.dart",
+      "sha256": "1008c52da6eb742d847f1c62f5a22eeed97b62bcfb84ecdcafad9a666e62c917"
+    }
+  ]
+}

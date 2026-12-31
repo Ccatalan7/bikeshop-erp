@@ -72,6 +72,7 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
   Timer? _refreshTimer;
   Future<void>? _refreshing;
   bool _refreshAll = false;
+  bool _linksMayDiffer = true;
   (String?, String?)? _loadedFor;
   int _recordEpoch = 0;
 
@@ -177,6 +178,8 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
           tenantId: tenantId,
           onUpdate: _scheduleRefresh,
           onConversationUpdate: _scheduleRefresh,
+          onMessage: _chatSpoke,
+          onRead: (id, {through}) => _chatSpoke(id),
         )
             .then((listener) {
           if (!mounted) {
@@ -203,13 +206,23 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
     _startConversationLoading();
   }
 
-  void _scheduleRefresh([String? conversationId]) {
+  /// Un mensaje, o alguien lo leyó: no cambia qué chats son de este documento.
+  /// Sólo se vuelve a leer si es uno de ellos (2026-12-31: una factura abierta
+  /// buscaba sus chats con cada mensaje de cualquiera).
+  void _chatSpoke(String conversationId) {
+    if (_conversations.any((chat) => chat.id == conversationId)) {
+      _scheduleRefresh(conversationId, false);
+    }
+  }
+
+  void _scheduleRefresh([String? conversationId, bool mayLink = true]) {
     if (!mounted) return;
     if (conversationId == null) {
       _refreshAll = true;
     } else {
       _changedIds.add(conversationId);
     }
+    _linksMayDiffer |= mayLink;
     if (_refreshing != null) return;
     _refreshTimer ??= Timer(const Duration(milliseconds: 80), _flushRefresh);
   }
@@ -242,8 +255,10 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
           for (final chat in _conversations)
             if (!_changedIds.contains(chat.id)) chat.id: chat,
       };
+      final sameLinks = !_refreshAll && !_linksMayDiffer && _loadedFor == scope;
+      final linkedBefore = {for (final chat in _conversations) chat.id};
       // Los avisos que lleguen durante esta lectura se recogen en la siguiente.
-      _refreshAll = false;
+      _refreshAll = _linksMayDiffer = false;
       _changedIds.clear();
 
       Future<List<Conversation>> visible(Set<String> ids) async {
@@ -260,10 +275,12 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
       try {
         // El vínculo puede aparecer o desaparecer aunque no se abra este chat.
         // Se consultan sus ids por registro y se leen sólo los chats que cambiaron.
-        final linked = await service.getConversationIdsForContext(
-          contextType: widget.entityType,
-          contextId: widget.entityId,
-        );
+        final linked = sameLinks
+            ? linkedBefore
+            : await service.getConversationIdsForContext(
+                contextType: widget.entityType,
+                contextId: widget.entityId,
+              );
         if (!current()) continue;
         var chats = await visible(linked);
         if (!current()) continue;

@@ -187,6 +187,9 @@ class ChatProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isLoadingConversations = false;
   _InboxRead? _pendingInboxRead;
+
+  /// Los que se están leyendo; null, todos.
+  Set<String>? _readingInboxIds;
   Completer<void>? _activeConversationLoadCompleter;
   Completer<void>? _pendingConversationRefreshCompleter;
   Future<void>? _contextHintCacheLoadFuture;
@@ -951,9 +954,9 @@ class ChatProvider extends ChangeNotifier {
   /// most; the open conversation reads its own right away (`openChatStream`).
   static const Duration topicRejoinResyncSpacing = Duration(minutes: 5);
 
-  /// Avisa al chat abierto que le falta un mensaje.
-  final StreamController<void> _openChatMissed =
-      StreamController<void>.broadcast();
+  /// Al chat abierto: el número del mensaje que la lista muestra y él no tiene.
+  final StreamController<int> _openChatMissed =
+      StreamController<int>.broadcast();
 
   /// La lista trae de ese chat un mensaje que él no tiene.
   void _catchUpOpenChat() {
@@ -968,7 +971,7 @@ class ChatProvider extends ChangeNotifier {
                 .where((message) => message.messageSequence != null))
         ?.messageSequence;
     if (listed != null && known != null && known < listed) {
-      _openChatMissed.add(null);
+      _openChatMissed.add(listed);
     }
   }
 
@@ -1025,9 +1028,9 @@ class ChatProvider extends ChangeNotifier {
 
   /// ERP staff inbox: one private Broadcast topic per tenant fed by the
   /// database (migration 20260916010000) instead of three unfiltered
-  /// postgres_changes subscriptions. Receipts arrive without the row, so the
-  /// coalesced re-read paints them; the optimistic merge stays on the
-  /// postgres_changes path only.
+  /// postgres_changes subscriptions. A receipt arrives without the row but
+  /// with its status ([receiptSignalled]); the optimistic merge of the whole
+  /// row stays on the postgres_changes path only.
   Future<void> _initTenantBroadcastListener(int epoch, String tenantId) async {
     var fellBack = false;
     var everSubscribed = false;
@@ -1046,16 +1049,13 @@ class ChatProvider extends ChangeNotifier {
         if (!_isCurrentSession(epoch) || fellBack) return;
         TeamChats.shared.changed(id, receipt: isReceipt);
       },
-      onRead: (id) {
+      onRead: (id, {through}) {
         if (!_isCurrentSession(epoch) || fellBack) return;
-        conversationRead(id);
+        conversationRead(id, through: through);
       },
       onMessageReceiptUpdate: (update) {
         if (!_isCurrentSession(epoch)) return;
-        _messageReceiptRefreshCoalescer.schedule(
-          conversationId: update.conversationId,
-          messageId: update.messageId,
-        );
+        receiptSignalled(update);
       },
       onStatus: (status, error) {
         if (!_isCurrentSession(epoch) || fellBack) return;
@@ -1140,6 +1140,19 @@ class ChatProvider extends ChangeNotifier {
       return;
     }
 
+    // La lista ya lo trajo con la señal en vivo: pintarlo otra vez sumaría dos
+    // sin leer, y pedirlo otra vez no trae nada.
+    final sequence = _intValue(data['message_sequence']);
+    final messageId = _textValue(data['id']) ?? _textValue(data['message_id']);
+    final listed =
+        _conversations.where((chat) => chat.id == conversationId).firstOrNull;
+    if (listed != null &&
+        (messageId != null && messageId == listed.lastMessageId ||
+            sequence != null &&
+                sequence <= (listed.lastMessageSequence ?? 0))) {
+      return;
+    }
+
     _applyIncomingMessagePreview(
       conversationId: conversationId,
       content: content,
@@ -1148,10 +1161,24 @@ class ChatProvider extends ChangeNotifier {
       direction: _textValue(data['message_direction']),
       externalStatus: _textValue(data['external_status']),
       createdAt: createdAt,
-      messageSequence: _intValue(data['message_sequence']),
+      messageSequence: sequence,
     );
 
+    // Con la señal en vivo, ella ya pidió este chat y viene en camino.
+    if (_messagingTopicLive && _inboxAwaits(conversationId)) return;
     conversationChanged(conversationId);
+  }
+
+  /// La lista todavía no trae lo último de ese chat: se está leyendo, o está
+  /// por leerse.
+  bool _inboxAwaits(String id) {
+    if (_fullInboxScheduled || _changedConversationIds.contains(id)) {
+      return true;
+    }
+    if (!_isLoadingConversations) return false;
+    final pending = _pendingInboxRead;
+    return (_readingInboxIds?.contains(id) ?? true) ||
+        pending != null && (pending.ids?.contains(id) ?? true);
   }
 
   bool _isNonChatNotification(Map<String, dynamic> data) {
@@ -1315,12 +1342,32 @@ class ChatProvider extends ChangeNotifier {
 
   /// Alguien leyó ese chat. En uno del equipo sin nada por leer aquí, fue la
   /// otra persona: cambian los vistos, no la bandeja.
-  void conversationRead(String id) {
+  ///
+  /// En uno con clientes lo leído es de todo el taller, y el aviso dice hasta
+  /// qué mensaje ([through]): el «sin leer» se borra sin volver a pedirlo.
+  void conversationRead(String id, {int? through}) {
     if (!_sessionReady || _disposed) return;
     final chat = _conversations.where((chat) => chat.id == id).firstOrNull;
-    chat != null && chat.isInternal && chat.unreadCount == 0
-        ? TeamChats.shared.changed(id)
-        : conversationChanged(id);
+    if (chat == null) return conversationChanged(id);
+    if (chat.isInternal) {
+      return chat.unreadCount == 0
+          ? TeamChats.shared.changed(id)
+          : conversationChanged(id);
+    }
+    if (through == null) return;
+    final last = chat.lastMessageSequence ?? 0;
+    final awaits = _inboxAwaits(id);
+    // Leyeron uno que aquí no está ni viene en camino: su aviso se perdió.
+    if (through > last && !awaits) return conversationChanged(id);
+    if (through >= last) {
+      _markConversationLocallyRead(
+        id,
+        readAt: chat.lastMessageAt,
+        readThroughMessageSequence: through,
+      );
+    } else if (chat.unreadCount > 0 || awaits) {
+      conversationChanged(id);
+    }
   }
 
   void _scheduleConversationRefresh([
@@ -1347,6 +1394,53 @@ class ChatProvider extends ChangeNotifier {
         unawaited(_readInbox(_InboxRead(ids: ids, hints: false)));
       }
     });
+  }
+
+  /// Avanzó el visto de un mensaje que salió. El aviso dice en qué quedó: se
+  /// pinta con eso, y sólo se lee si no alcanza.
+  void receiptSignalled(MessageReceiptRealtimeUpdate update) {
+    if (!_sessionReady || _disposed || _paintReceipt(update)) return;
+    _messageReceiptRefreshCoalescer.schedule(
+      conversationId: update.conversationId,
+      messageId: update.messageId,
+    );
+  }
+
+  /// Falso si hay que leerlo: falló, no avanzó (cambió otra cosa del mensaje) o
+  /// la lista todavía no lo trae.
+  bool _paintReceipt(MessageReceiptRealtimeUpdate update) {
+    final id = update.conversationId;
+    final status = update.externalStatus;
+    if (!isPlainReceipt(status)) return false;
+    final at = _conversations.indexWhere((chat) => chat.id == id);
+    final chat = at == -1 ? null : _conversations[at];
+    final isLast = chat?.lastMessageId == update.messageId;
+    if (isLast) {
+      if (receiptRank(status) <= receiptRank(chat?.lastMessageExternalStatus)) {
+        return false;
+      }
+    } else {
+      final number = update.messageSequence;
+      if (number == null ||
+          _inboxAwaits(id) ||
+          _outgoingConversationPreviews.containsKey(id)) {
+        return false;
+      }
+      // Más nuevo que el último de la lista: el aviso de ese mensaje se perdió.
+      if (number > (chat?.lastMessageSequence ?? 0)) conversationChanged(id);
+    }
+    // El chat abierto oye sus propios vistos (`openChatStream`).
+    final cached = _activeConversationId == id
+        ? null
+        : _cachedMessageLocation(update.messageId);
+    if (cached case (final messages, final index)) {
+      final painted = paintedReceipt(messages[index], status);
+      if (painted == null) return false;
+      messages[index] = painted;
+    }
+    if (isLast) _conversations[at] = paintedInboxReceipt(chat!, status);
+    if (isLast || cached != null) notifyListeners();
+    return true;
   }
 
   /// Paints a provider receipt straight from the realtime row, on the bubble
@@ -1805,6 +1899,7 @@ class ChatProvider extends ChangeNotifier {
     final startedAt = DateTime.now();
     final ids = _hasInboxSnapshot ? request.ids : null;
     final type = request.ids == null ? request.type : _inboxType;
+    _readingInboxIds = ids;
     try {
       // The device and the server can answer independently. Only the merge
       // needs both, and only within the session that started the read.

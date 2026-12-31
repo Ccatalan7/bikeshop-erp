@@ -95,6 +95,68 @@ select is(pg_temp.due(pg_temp.opening() + interval '1 minute'), '12:2 ya', 'al a
 select pg_temp.says(34, 12, 21, 'Quedó lista');
 select is(pg_temp.state(34), '11 sonando', 'a quien lleva la contabilidad, siempre');
 
+-- Quien acaba de escribir está ahí (20261231860000): lo que le contestan le suena, y lo que le esperaba también.
+select is(pg_temp.due(), '12:2 ya', 'escribió recién: le toca lo que esperaba');
+select ok(exists (select from public.work_wakeups where worker = 'team_messages' and due_at <= clock_timestamp()), 'y la pasada parte al tiro');
+select is((select count(*) from public.notice_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 0::bigint, 'sólo los mensajes del equipo');
+select pg_temp.says(43, 11, 21, 'Gracias');
+select is(pg_temp.state(43), '12 sonando', 'y la respuesta le suena aunque esté cerrado');
+delete from public.team_message_notices where message_id = pg_temp.id(43);
+select is(pg_temp.due(clock_timestamp() + interval '61 minutes'), '12:2 después', 'una hora después ya no está');
+update public.messages set created_at = now() - interval '61 minutes' where id = pg_temp.id(34);
+select is(pg_temp.due(), '12:2 después', 'lo que escribió hace más de una hora no cuenta');
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type) values (pg_temp.id(44), pg_temp.id(21), pg_temp.id(12), pg_temp.id(1), 'Tarea', 'system');
+select pg_temp.says(45, 12, 23, 'A un cliente de la web');
+select is(pg_temp.due(), '12:2 después', 'ni lo del sistema, ni lo que contestó a un cliente');
+
+-- Quien le escribe lo lee igual, y «Avisar ahora» (20261231870000).
+create function pg_temp.as_person(p_who integer, p_sql text) returns jsonb language plpgsql as $$
+declare answer jsonb;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.id(p_who), 'role', 'authenticated')::text, true),
+          set_config('request.jwt.claim.sub', pg_temp.id(p_who)::text, true);
+  set local role authenticated;
+  execute p_sql into answer;
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+  return answer;
+end $$;
+create function pg_temp.rings() returns text language sql as $$
+  select p ->> 'rings' from jsonb_array_elements(pg_temp.as_person(11, 'select public.team_people_v1()') -> 'people') p
+   where p ->> 'user_id' = pg_temp.id(12)::text $$;
+create function pg_temp.may_say_now() returns text language sql as $$
+  select case when public.bike_portrait_host_internal() is null
+                or not exists (select from vault.decrypted_secrets where name = 'push_notification_webhook_secret' and nullif(decrypted_secret, '') is not null)
+              then '0' else '1' end $$;
+select is(pg_temp.rings(), 'opening', 'quien le escribe ve que le llega al abrir');
+update public.messages set created_at = now() where id = pg_temp.id(34);
+select is(pg_temp.rings(), 'now', 'y si acaba de escribir, que le suena');
+update public.messages set created_at = now() - interval '61 minutes' where id = pg_temp.id(34);
+select is(pg_temp.as_person(11, 'select public.team_chat_v1(''' || pg_temp.id(21) || ''')') ->> 'ring_now',
+  case when public.team_chat_mode_internal(pg_temp.id(1)) = 'on' then 'true' end, 'quien lleva la contabilidad puede pedirlo');
+select throws_ok(format('select pg_temp.as_person(12, %L)', 'select public.team_ring_now_v1(''' || pg_temp.id(34) || ''')'), '42501', null, 'un mecánico no');
+reset role;
+select throws_ok(format('select pg_temp.as_person(11, %L)', 'select public.team_ring_now_v1(''' || pg_temp.id(34) || ''')'), '42501', null, 'ni con lo que escribió otro');
+reset role;
+select throws_ok(format('select pg_temp.as_person(11, %L)', 'select public.team_ring_now_v1(''' || pg_temp.id(39) || ''')'), '42501', null, 'ni en un chat con un cliente');
+reset role;
+select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+delete from public.work_wakeups where worker = 'team_messages';
+select is(pg_temp.as_person(11, 'select public.team_ring_now_v1(''' || pg_temp.id(33) || ''')') ->> 'told', pg_temp.may_say_now(), 'sale al tiro, uno por persona');
+select is((select string_agg(asked::text || ' ' || (now_at is not null)::text, ', ' order by message_sequence) from public.team_message_notices
+            where message_id in (pg_temp.id(32), pg_temp.id(33))), '1 true, 1 true', 'con lo demás que le esperaba en ese chat');
+select ok(exists (select from public.work_wakeups where worker = 'team_messages'), 'y la pasada queda mirando');
+select is((select count(*) from public.team_message_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 1::bigint, 'le suena aunque esté cerrado');
+select is((select count(*) from public.notice_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 0::bigint, 'los demás avisos no');
+select is(pg_temp.as_person(11, 'select public.team_ring_now_v1(''' || pg_temp.id(33) || ''')') ->> 'told', '0', 'dos toques son un aviso');
+select is(pg_temp.due(), '12:2 después', 'si no contesta, se insiste a los cinco minutos');
+select pg_temp.says(46, 11, 21, 'Y otra cosa');
+select is(pg_temp.state(46), '12 sonando', 'lo que se escribe detrás le suena también');
+update public.team_message_notices set now_at = now() - interval '11 minutes' where message_id in (pg_temp.id(32), pg_temp.id(33));
+select is((select count(*) from public.team_message_devices_v1(pg_temp.id(1), array[pg_temp.id(12)])), 0::bigint, 'diez minutos después vuelve a esperar');
+delete from public.team_message_notices where message_id = pg_temp.id(46);
+update public.team_message_notices set now_at = null, asked = 0, asked_at = null where message_id in (pg_temp.id(32), pg_temp.id(33));
+
 -- Llega antes de que abra.
 insert into public.attendances (tenant_id, employee_id, check_in, check_out) values (pg_temp.id(1), pg_temp.id(112), clock_timestamp() - interval '3 minutes', null);
 select is(pg_temp.due(), '12:2 ya', 'al marcar su entrada le toca');

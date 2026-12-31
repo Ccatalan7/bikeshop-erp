@@ -157,9 +157,11 @@ class TeamChatState {
     this.sent = const {},
     this.questions = const [],
     this.needs = const [],
+    this.mayRingNow = false,
   });
 
   factory TeamChatState.fromJson(Map<String, dynamic> json) => TeamChatState(
+        mayRingNow: json['ring_now'] == true,
         sent: {
           for (final one in _maps(json['sent']))
             one['id'] as String: TeamReceipt.fromJson(one)
@@ -169,6 +171,9 @@ class TeamChatState {
         ],
         needs: [for (final one in _maps(json['needs'])) TeamNeed.fromJson(one)],
       );
+
+  /// Quien mira puede pedir que suene con el taller cerrado (20261231870000).
+  final bool mayRingNow;
 
   /// Por mensaje, del más antiguo al más nuevo.
   final Map<String, TeamReceipt> sent;
@@ -193,6 +198,15 @@ class TeamChatState {
   /// Las que me toca contestar.
   Iterable<TeamQuestion> get asksMe =>
       questions.where((one) => one.open && !one.mine);
+
+  /// Lo último que escribí todavía no le llega.
+  bool get lastWaits {
+    final last = sent.values.lastOrNull;
+    return last != null &&
+        last.waits &&
+        last.rangAt == null &&
+        last.seenAt == null;
+  }
 
   /// Se dice bajo el último que vio y bajo el último: en cada uno sería repetir.
   bool tells(String messageId) {
@@ -421,6 +435,19 @@ class TeamChats extends ChangeNotifier {
       return true;
     } catch (error) {
       debugPrint('⚠️ Team question not changed: ${error.runtimeType}');
+      return false;
+    }
+  }
+
+  /// Que lo mío que espera en ese chat le llegue ya. `false` si no salió. Que
+  /// llegó lo dice después su aviso, con la señal en vivo.
+  Future<bool> ringNow(String messageId) async {
+    try {
+      final answer =
+          await _call('team_ring_now_v1', {'p_message_id': messageId});
+      return answer is Map && ((answer['told'] as num?) ?? 0) > 0;
+    } catch (error) {
+      debugPrint('⚠️ Team message not rung: ${error.runtimeType}');
       return false;
     }
   }

@@ -38,20 +38,46 @@ String _path(http.Request request) => request.url.pathSegments.last;
 Map<String, dynamic> _params(http.Request request) =>
     jsonDecode(request.body) as Map<String, dynamic>;
 
+/// Lo que `inbox_changes_v1` junta: cada parte se contesta por su nombre.
+const _parts = {
+  'conversations': 'inbox_conversations_by_ids_v1',
+  'unread': 'inbox_unread_counts_by_ids_v1',
+  'latest': 'inbox_latest_messages_v1',
+};
+
+http.Response _together(
+    http.Request request, http.Response Function(http.Request) respond) {
+  final answer = <String, Object?>{};
+  for (final MapEntry(:key, value: name) in _parts.entries) {
+    final part = http.Request('POST', request.url.resolve(name))
+      ..body = request.body;
+    final response = respond(part);
+    if (response.statusCode != 200) return response;
+    answer[key] = jsonDecode(utf8.decode(response.bodyBytes));
+  }
+  return _json(answer);
+}
+
 void main() {
   late _Inbox service;
   late List<http.Request> calls;
   late http.Response Function(http.Request) respond;
+  late bool oldBase;
 
   setUp(() {
     calls = [];
+    oldBase = false;
     final client = SupabaseClient(
       'http://localhost:54321',
       'test-anon-key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
       httpClient: MockClient((request) async {
         calls.add(request);
-        final response = respond(request);
+        final response = _path(request) != 'inbox_changes_v1'
+            ? respond(request)
+            : oldBase
+                ? _json({'code': 'PGRST202', 'message': 'no está'}, status: 404)
+                : _together(request, respond);
         return http.Response.bytes(response.bodyBytes, response.statusCode,
             request: request, headers: response.headers);
       }),
@@ -119,18 +145,13 @@ void main() {
     expect(row.contextHint?.toJson(), full.first.contextHint?.toJson());
 
     final byPath = {for (final call in calls) _path(call): call};
-    expect(calls, hasLength(6));
-    expect(_params(byPath['inbox_conversations_by_ids_v1']!), {
+    expect(calls, hasLength(4));
+    expect(_params(byPath['inbox_changes_v1']!), {
       'p_type': 'support',
       'p_conversation_ids': ['a', 'removed'],
     });
-    for (final name in [
-      'inbox_unread_counts_by_ids_v1',
-      'inbox_latest_messages_v1',
-      'inbox_context_hint_rows_v1',
-    ]) {
-      expect(_params(byPath[name]!)['p_conversation_ids'], ['a'], reason: name);
-    }
+    expect(_params(byPath['inbox_context_hint_rows_v1']!)['p_conversation_ids'],
+        ['a']);
     expect(
         _params(byPath['inbox_context_hint_rows_v1']!)['p_job_ids'], ['job-a']);
     expect(
@@ -190,23 +211,35 @@ void main() {
     expect(await service.getConversationsByIds({}), isEmpty);
     expect(calls, isEmpty);
     expect(await service.getConversationsByIds({'removed'}), isEmpty);
-    expect(calls.map(_path), ['inbox_conversations_by_ids_v1']);
+    expect(calls.map(_path), ['inbox_changes_v1']);
   });
 
-  test('sin contexto sólo pide filas, último mensaje y no leídos por ids',
-      () async {
-    respond = (call) => _json(
-        _path(call) == 'inbox_conversations_by_ids_v1' ? [_row('a')] : []);
-    final result =
-        await service.getConversationsByIds({'a'}, includeContextHints: false);
-    expect(result.single.id, 'a');
-    expect(
-        calls.map(_path),
-        unorderedEquals([
-          'inbox_conversations_by_ids_v1',
-          'inbox_latest_messages_v1',
-          'inbox_unread_counts_by_ids_v1',
-        ]));
+  test('sin contexto, un chat que cambió es una sola pregunta', () async {
+    respond = (call) => _json(switch (_path(call)) {
+          'inbox_conversations_by_ids_v1' => [_row('a')],
+          'inbox_unread_counts_by_ids_v1' => [
+              {'conversation_id': 'a', 'unread_count': 2},
+            ],
+          _ => [
+              {'conversation_id': 'a', 'id': 'ultimo', 'message_sequence': 9},
+            ],
+        });
+    Future<(int, String?)> read() async {
+      calls.clear();
+      final chat = (await service
+              .getConversationsByIds({'a'}, includeContextHints: false))
+          .single;
+      return (chat.unreadCount, chat.lastMessageId);
+    }
+
+    expect(await read(), (2, 'ultimo'));
+    expect(calls.map(_path), ['inbox_changes_v1']);
+
+    // Una base que todavía no la tiene contesta lo mismo, de a una.
+    oldBase = true;
+    expect(await read(), (2, 'ultimo'));
+    expect(calls.map(_path),
+        unorderedEquals(['inbox_changes_v1', ..._parts.values]));
   });
 
   test('una falla de lectura no se interpreta como chat eliminado', () async {
@@ -256,17 +289,10 @@ void main() {
     final result = await service.getConversationsByIds(ids.toSet(),
         includeContextHints: false);
     expect(result.map((c) => c.id), ids..sort());
-    for (final name in [
-      'inbox_conversations_by_ids_v1',
-      'inbox_latest_messages_v1',
-      'inbox_unread_counts_by_ids_v1',
-    ]) {
-      final batches = calls
-          .where((call) => _path(call) == name)
-          .map((call) => _params(call)['p_conversation_ids'] as List);
-      expect(batches.every((batch) => batch.length <= 500), isTrue);
-      expect(batches.expand((batch) => batch), unorderedEquals(ids));
-    }
+    final batches =
+        calls.map((call) => _params(call)['p_conversation_ids'] as List);
+    expect(batches.every((batch) => batch.length <= 500), isTrue);
+    expect(batches.expand((batch) => batch), unorderedEquals(ids));
   });
 
   test('el lateral busca sólo identificadores por folio, sin comodines',

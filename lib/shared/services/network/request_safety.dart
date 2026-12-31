@@ -451,6 +451,7 @@ const Set<String> _notChangeRpcs = {
   'team_about_v1',
   'team_need_v1',
   'team_question_v1',
+  'team_ring_now_v1',
   'today_ask_read_v1',
   'today_ask_v1',
   // La foto de un producto y «No está»: la página las muestra sin guardar, con su
