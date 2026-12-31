@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../shared/models/record_change.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_skeleton.dart';
@@ -256,7 +258,25 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
           final id? => '/inventory/products/$id',
           null => null,
         },
-        child: _buildPane(context),
+        // Quién puso el precio, si no fue quien mira.
+        child: ChangeMarksScope(
+          kind: ChangeKind.product,
+          ids: [if (widget.product.id case final id?) id],
+          slots: const ['price', 'website_price'],
+          version: widget.product.updatedAt,
+          child: _buildPane(context),
+        ),
+      );
+
+  /// La marca va a la izquierda de la cifra: así las cifras siguen en su
+  /// columna.
+  Widget _marked(String slot, Widget value) => Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          ChangeMark(recordId: widget.product.id ?? '', slot: slot),
+          value,
+        ],
       );
 
   Widget _buildPane(BuildContext context) {
@@ -814,7 +834,10 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
         websitePrice != null && (websitePrice - product.price).abs() >= 1;
 
     return [
-      _DetailRow(label: 'Precio venta', value: VbMoneyText(product.price)),
+      _DetailRow(
+        label: 'Precio venta',
+        value: _marked('price', VbMoneyText(product.price)),
+      ),
       _DetailRow(
         label: 'Costo',
         value: product.cost > 0
@@ -858,7 +881,10 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
               ),
       ),
       if (showsWebPrice)
-        _DetailRow(label: 'Precio web', value: VbMoneyText(websitePrice)),
+        _DetailRow(
+          label: 'Precio web',
+          value: _marked('website_price', VbMoneyText(websitePrice)),
+        ),
     ];
   }
 

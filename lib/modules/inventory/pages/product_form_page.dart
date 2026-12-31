@@ -14,6 +14,7 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/access/erp_access.dart';
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/gemini_proxy_service.dart' show AiTask;
@@ -27,6 +28,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/gtin_utils.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/models/supplier.dart';
 import '../../../public_store/models/public_commerce_product_projection.dart';
@@ -4763,7 +4765,14 @@ class _ProductFormPageState extends State<ProductFormPage>
       key: _draft,
       draftKey: _productDraftKey,
       ready: !_isLoading,
-      child: form,
+      // Quién puso el precio, si no fue quien mira.
+      child: ChangeMarksScope(
+        kind: ChangeKind.product,
+        ids: [if (_existingProduct?.id case final id?) id],
+        slots: const ['price', 'website_price'],
+        version: _existingProduct?.updatedAt,
+        child: form,
+      ),
     );
 
     // No ERP frame inside a dialog
@@ -7433,6 +7442,9 @@ class _ProductFormPageState extends State<ProductFormPage>
         ErpAccess.prices,
       );
 
+  Widget _priceMark(String slot) =>
+      ChangeMark(recordId: _existingProduct?.id ?? '', slot: slot);
+
   List<Widget> _buildPricingFields(ThemeData theme) {
     return [
       LayoutBuilder(builder: (context, constraints) {
@@ -7447,6 +7459,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                 labelText: _isServiceForm ? 'Precio' : 'Precio de venta',
                 helperText: _pricesLocked ? 'Sin permiso para cambiarlo' : null,
                 prefixText: 'CLP ',
+                suffix: _priceMark('price'),
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -7910,6 +7923,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                       : _priceController.text.trim(),
                   helperText: 'Vacío = usa el precio normal.',
                   prefixText: 'CLP ',
+                  suffix: _priceMark('website_price'),
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,

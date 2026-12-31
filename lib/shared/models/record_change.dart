@@ -8,6 +8,7 @@ enum ChangeKind {
   task('task'),
   expense('expense'),
   attendance('attendance'),
+  product('product'),
   setting('setting');
 
   const ChangeKind(this.code);

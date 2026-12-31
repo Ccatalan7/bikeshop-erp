@@ -4,7 +4,11 @@ import 'package:vinabike_erp/modules/bikeshop/models/job_quote_version.dart';
 import 'package:vinabike_erp/modules/messaging/services/conversation_jobs_service.dart';
 import 'package:vinabike_erp/modules/messaging/widgets/conversation_job_strip.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/models/record_change.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/change_mark.dart';
+
+import '../support/fake_change_history_service.dart';
 
 // B2.2 (R-27): la franja del trabajo arriba del chat, como en el lienzo
 // «El mismo chat, con el trabajo arriba».
@@ -96,6 +100,58 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('dice si el estado lo puso Claude, y no si lo puso una persona',
+      (tester) async {
+    final job = _job();
+    final at = DateTime(2026, 12, 31, 14, 32);
+    Future<void> pump(Map<String, dynamic> actor) => _pump(
+          tester,
+          ChangeMarksScope(
+            key: ValueKey(actor['kind']),
+            kind: ChangeKind.job,
+            ids: [job.jobId],
+            slots: const ['status'],
+            clock: () => at.add(const Duration(hours: 1)),
+            service: FakeChangeHistoryService(changes: {
+              job.jobId: changesFrom([
+                changeMap('status', at,
+                    before: 'En curso',
+                    after: 'Terminado',
+                    quote: 'ya está lista tu bici',
+                    actor: actor),
+              ]),
+            }),
+            child: ConversationJobStrip(job: job, jobs: [job]),
+          ),
+          width: 390,
+        );
+
+    await pump(claudeReadTheChat);
+    await tester.pumpAndSettle();
+    expect(find.text('IA'), findsOneWidget);
+    // Se toca y dice con qué frase.
+    await tester.tap(find.text('IA'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ya está lista tu bici'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+
+    await pump(personActor('Vera Ejemplo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChangeSign), findsNothing);
+  });
+
+  testWidgets('el recuadro del estado mide lo que dice, no más',
+      (tester) async {
+    final job = _job(statusName: 'Listo');
+    await _pump(tester, ConversationJobStrip(job: job, jobs: [job]),
+        width: 390);
+    final chip =
+        tester.getSize(find.byKey(const ValueKey('conversation-job-status')));
+    expect(chip.width, lessThan(130),
+        reason: 'el sobrante se lo quitaba al nombre de la bici');
+  });
 
   testWidgets('el estado abre el menú anclado a él', (tester) async {
     final job = _job();

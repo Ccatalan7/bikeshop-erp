@@ -93,6 +93,22 @@ class _Chats extends ChatProvider {
           },
           createdAt: DateTime(2026, 10, 8, 10, 30),
         ),
+        // Un aviso del taller: sale con la cuenta de quien movió el trabajo.
+        Message(
+          id: 'notice-1',
+          conversationId: id,
+          senderId: 'staff-diego',
+          content: 'Terminamos el trabajo y ya está todo listo para el retiro.',
+          type: 'text',
+          metadata: const {
+            'message_direction': 'outbound',
+            'external_provider': 'whatsapp',
+            'external_status': 'delivered',
+            'source': 'workshop_notice',
+            'template_purpose': 'workshop_ready',
+          },
+          createdAt: DateTime(2026, 10, 8, 17, 27),
+        ),
         // Claude respondió con el taller cerrado: sale con la cuenta de quien
         // lo prendió (20261211234457).
         Message(
@@ -349,6 +365,34 @@ void main() {
       matching: find.text('confírmame si es eso entonces'),
     );
     expect(tester.getRect(inbound).left, lessThan(width * 0.4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que salió solo lleva el rayo, y no el nombre de nadie',
+      (tester) async {
+    final chats = _Chats(initial: [_supplierChat()]);
+    final toolbar = await pumpPhone(tester, chats);
+
+    toolbar.openConversation(
+      tool: ToolbarTool.supplierMessages,
+      conversationId: 'conv-supplier',
+    );
+    CompactMessagesHost.ensureOpen(homeContext(tester));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('chat-message-row-notice-1'));
+    expect(
+        find.descendant(
+            of: row,
+            matching:
+                find.byKey(const ValueKey('chat-went-out-alone-notice-1'))),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-business-author-notice-1')),
+        findsNothing,
+        reason: 'salió con su cuenta, pero no lo escribió');
+    expect(find.byKey(const ValueKey('chat-went-out-alone-teammate-1')),
+        findsNothing,
+        reason: 'lo que escribió una persona no lleva nada');
     expect(tester.takeException(), isNull);
   });
 

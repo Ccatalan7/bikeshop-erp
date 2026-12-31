@@ -73,27 +73,32 @@ class DeadlineCell extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           widthFactor: 1,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildCompactView(
-                  VinabikeThemeRoles.of(context),
-                  showDiagnosticAsPrimary,
-                  isDiagOverdue,
-                  isDeliveryOverdue,
-                  hasDiagnostic,
-                  hasDelivery),
-              // El plazo que Claude tomó del chat.
-              if (ChangeMarksScope.alone(context, job.id, 'deadline')
-                  case final change?) ...[
-                const SizedBox(width: 5),
-                Semantics(
-                  label: changeSpoken(change, now: shopNow()),
-                  excludeSemantics: true,
-                  child: ChangeSign(change.actor, size: 12.5),
-                ),
+          // Con la letra grande o la columna angosta se achica: nada se corta.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildCompactView(
+                    VinabikeThemeRoles.of(context),
+                    showDiagnosticAsPrimary,
+                    isDiagOverdue,
+                    isDeliveryOverdue,
+                    hasDiagnostic,
+                    hasDelivery),
+                // El plazo que Claude tomó del chat.
+                if (ChangeMarksScope.alone(context, job.id, 'deadline')
+                    case final change?) ...[
+                  const SizedBox(width: 5),
+                  Semantics(
+                    label: changeSpoken(change, now: shopNow()),
+                    excludeSemantics: true,
+                    child: ChangeSign(change.actor, size: 12.5),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

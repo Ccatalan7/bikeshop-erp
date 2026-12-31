@@ -256,6 +256,10 @@ String changeField(RecordChange change, {ChangeKind kind = ChangeKind.job}) =>
         change.what == 'registered' ? 'Compra registrada' : 'Ingresada',
       'value' => 'Ajuste',
       'check_out' => 'Salida',
+      'price' => 'Precio',
+      'website_price' => 'Precio web',
+      'on_website' => 'En la tienda',
+      'name' => 'Nombre',
       _ => 'Cambio',
     };
 
@@ -356,6 +360,10 @@ String? changeValue(
       return value.length < 280 ? value : '${value.trimRight()}…';
     case 'line' when change.what == 'price':
       return _pesos(num.tryParse(value)) ?? value;
+    case 'price' || 'website_price':
+      return _pesos(num.tryParse(value)) ?? value;
+    case 'on_website':
+      return const {'true': 'Visible', 'false': 'Oculto'}[value] ?? value;
     case 'status' || 'created':
       return const {
             'draft': 'Borrador',

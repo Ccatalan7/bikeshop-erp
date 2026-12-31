@@ -3366,7 +3366,9 @@ minutos después del último mensaje, y el taller mueve el trabajo quince despu�
 llegaba, ya estaba hecho. → Lo que mueve la tabla se lee al minuto; el resto espera igual, porque leerlo antes no cambia nada y se
 paga. Una bici lista que se paga en el local pasa sola a «Entregado» a los veinte minutos (de 106 pagos en 200 días, 12 quedaron en
 «Terminado» hasta el otro día o más). La tabla lleva `IA` o el rayo pegado al tiempo del estado y al plazo, sólo en lo que nadie del
-taller movió. **Lección:** algo automático se mide por cuántas veces alcanzó a actuar, no por si está prendido.
+taller movió. Al buscar dónde más faltaba, los chats: los avisos y lo que contesta Claude salían con el nombre de la cuenta con que se
+mandan, y 142 de los 411 mensajes del taller en dos semanas llevaban el nombre de alguien que no los escribió. **Lección:** algo
+automático se mide por cuántas veces alcanzó a actuar, no por si está prendido.
 
 **R-385 · «Claude alcanza hasta el…» contaba nuestras pruebas (2026-12-31, cerrado, `20261231800000`).** El promedio era de 14 días de
 todo el ERP menos los exámenes de modelos: una tanda de casos contestados otra vez o la lectura de todas las fichas dejaban dos semanas

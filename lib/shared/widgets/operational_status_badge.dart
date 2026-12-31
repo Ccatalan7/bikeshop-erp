@@ -18,6 +18,7 @@ class OperationalStatusBadge extends StatelessWidget {
     this.onTap,
     this.maxWidth = 132,
     this.compact = false,
+    this.hug = false,
     this.tooltip,
   });
 
@@ -33,6 +34,10 @@ class OperationalStatusBadge extends StatelessWidget {
   final VoidCallback? onTap;
   final double maxWidth;
   final bool compact;
+
+  /// Del ancho de lo que dice, hasta [maxWidth]. En una tabla todos miden lo
+  /// mismo; al lado de un texto, el sobrante se lo quita a ese texto.
+  final bool hug;
   final String? tooltip;
 
   @override
@@ -51,7 +56,7 @@ class OperationalStatusBadge extends StatelessWidget {
     final badge = AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
-      width: constrainedMaxWidth,
+      width: hug ? null : constrainedMaxWidth,
       constraints: BoxConstraints(
         minWidth: minWidth,
         maxWidth: constrainedMaxWidth,

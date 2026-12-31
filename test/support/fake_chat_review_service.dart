@@ -62,6 +62,7 @@ class FakeChatReviewService implements ChatReviewService {
           'rested': true,
         },
         {'type': 'ready_button', 'on': true, 'done': 4, 'recent': '1111'},
+        {'type': 'paid_gone', 'on': true, 'done': 1, 'recent': '1'},
         {
           'type': 'deliver',
           'on': false,

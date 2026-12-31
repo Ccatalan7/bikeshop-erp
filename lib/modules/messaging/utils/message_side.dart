@@ -1,3 +1,4 @@
+import '../../../shared/models/record_change.dart';
 import '../models/conversation.dart';
 import '../models/message.dart';
 
@@ -44,14 +45,39 @@ bool cameFromContact({
   return senderId == null && type != 'system' && content.trim().isNotEmpty;
 }
 
+/// Quién puso un mensaje que nadie del taller escribió: Claude, que contestó
+/// solo, o un aviso del taller, la respuesta a un botón o el pedido de una
+/// reseña (`system`). Salen con la cuenta de quien los prendió o de quien movió
+/// el trabajo, y su nombre ahí no es cierto. El presupuesto y un cambio por
+/// aprobar los manda alguien. `null`: lo escribió una persona.
+ChangeActor? nobodyTyped(Map<String, dynamic> metadata) {
+  final source = metadata['source']?.toString();
+  final clientId = metadata['client_message_id']?.toString() ?? '';
+  if (source == 'claude_after_hours' || clientId.startsWith('after-hours:')) {
+    return const ChangeActor(kind: ChangeActorKind.claude);
+  }
+  final alone = switch (source) {
+    'workshop_notice' => !const {
+        'workshop_quote_ready',
+        'workshop_change_approval',
+      }.contains(metadata['template_purpose']?.toString()),
+    'workshop_card_reply' ||
+    'workshop_quote_confirmation' ||
+    'review_request' =>
+      true,
+    _ => false,
+  };
+  return alone ? const ChangeActor(kind: ChangeActorKind.system) : null;
+}
+
 /// Lo mandó Claude solo, porque nadie había contestado (20261211234457): sale
 /// con la cuenta de quien lo prendió, pero en el chat no lo firma esa persona.
-bool isClaudeAfterHoursReply(Message message) {
-  final metadata = message.metadata;
-  if (metadata['source']?.toString() == 'claude_after_hours') return true;
-  final clientId = metadata['client_message_id']?.toString() ?? '';
-  return clientId.startsWith('after-hours:');
-}
+bool isClaudeAfterHoursReply(Message message) =>
+    nobodyTyped(message.metadata)?.kind == ChangeActorKind.claude;
+
+/// Un aviso que salió solo.
+bool wentOutByItself(Message message) =>
+    nobodyTyped(message.metadata)?.kind == ChangeActorKind.system;
 
 /// La firma de esa respuesta dentro del chat.
 const String claudeAfterHoursAuthorLabel = 'Claude';

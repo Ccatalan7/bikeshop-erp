@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "who-set-a-price",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Al lado de un precio se ve quién lo cambió",
+  "summary": "En un producto o un servicio, junto al precio sale «IA», la inicial de la persona o nada si fue quien mira. Al tocarlo dice cuánto valía antes y cuándo cambió.",
+  "items": [
+    "Sale en el panel de la lista y en la ficha, también para el precio web."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "0c6e4f41e81be244e342542274c550a0acda6f96922afc45440bde5f5d0c8405"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "fc79ff2ec30f60365581303a4b116c54985d12c392fc3d185f6c69ee60918eb6"
+    },
+    {
+      "path": "lib/shared/models/record_change.dart",
+      "sha256": "2f74dbaaa868a69cdfec01ee3cab56a70bb7a94ffd5750b5f690cb8d19799fc4"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark_copy.dart",
+      "sha256": "2674aad1c1c8e78845a98dc36d6bf539dcfd98ce8edc2bd35dfc731e6338daff"
+    }
+  ]
+}

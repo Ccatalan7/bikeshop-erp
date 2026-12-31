@@ -412,6 +412,19 @@ void main() {
         'Salida: lun 28 dic 18:30 → lun 28 dic 19:05');
   });
 
+  test('un producto: su precio y si se ve en la tienda', () {
+    String title(Map<String, dynamic> map) =>
+        changeLine(change(map), now: now, kind: ChangeKind.product).title;
+    expect(title(changeMap('price', now, before: '4990', after: '8000')),
+        r'Precio: $4.990 → $8.000');
+    expect(title(changeMap('website_price', now, after: '12990')),
+        r'Precio web: $12.990');
+    expect(title(changeMap('on_website', now, before: 'false', after: 'true')),
+        'En la tienda: Oculto → Visible');
+    expect(title(changeMap('name', now, before: 'Camara', after: 'Cámara 29')),
+        'Nombre: Camara → Cámara 29');
+  });
+
   test('la fecha de un gasto es un día, también si se anotó de noche', () {
     String day(String raw) => changeValue(
         change(changeMap('date', now, before: raw, actor: null)), raw,

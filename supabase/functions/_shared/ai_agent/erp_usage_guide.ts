@@ -138,7 +138,7 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "«Hoy no tiene» es lo que dice el archivo de ese proveedor. Desde la versión 1.27.0.\n" +
   "- Lo que Claude hace solo en los chats: barra derecha → Asistente IA → el globo " +
   "«Acuerdos». Arriba va lo que hay que decidir, con un botón por fila; descartar, " +
-  "deshacer, ver el chat y abrir el trabajo están en «⋯». «Hace solo N de 6» se abre y " +
+  "deshacer, ver el chat y abrir el trabajo están en «⋯». «Hace solo N de 7» se abre y " +
   "tiene un interruptor por cosa, con sus últimas diez veces; también están en los " +
   "ajustes del asistente. Prendidas hoy: el cliente aprueba por escrito, el taller " +
   "acuerda la entrega, el taller escribe «la estoy reparando» y el taller escribe «ya " +
@@ -153,6 +153,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "regla. Lo que movió una persona no lleva nada. Al tocar la etapa, la primera línea dice " +
   "quién fue, a qué hora y con qué frase del chat; al tocarla está «Deshacer», sin plazo " +
   "mientras nadie lo mueva después ni haya otro pago. Desde la versión 1.33.0.\n" +
+  "- En los chats, el rayo es un aviso que salió solo e IA lo que contestó Claude; antes " +
+  "llevaban el nombre de quien movió el trabajo, que no los escribió. Y al lado del precio " +
+  "de un producto o de un servicio sale quién lo cambió si no fue quien mira; al tocarlo, " +
+  "cuánto valía. Desde la versión 1.33.0.\n" +
   "- Quién hizo un cambio: cuando no lo hizo la persona que mira, sale un signo chico y " +
   "gris al lado del dato: en un trabajo junto al estado, la prioridad, el plazo y cada " +
   "texto; en una factura junto al estado; y en la caja ingresada, «Hecho hoy», " +

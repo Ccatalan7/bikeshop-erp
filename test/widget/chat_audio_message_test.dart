@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/models/record_change.dart';
 import 'package:vinabike_erp/modules/messaging/models/conversation.dart';
 import 'package:vinabike_erp/modules/messaging/models/message.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
@@ -142,6 +143,50 @@ void main() {
         'Nota de voz');
     expect(line({'content_type': 'application/pdf', 'filename': 'factura.pdf'}),
         'Archivo: factura.pdf');
+  });
+
+  // «Vicente: Comprobante» era un aviso, y «Tú: Hola…» lo contestó Claude
+  // (2026-12-31).
+  test('en la lista, lo que nadie escribió no lleva el nombre de nadie', () {
+    Conversation last(Map<String, dynamic> metadata) => Conversation.fromJson({
+          'id': 'chat',
+          'tenant_id': 'taller',
+          'type': 'support',
+          'created_at': '2026-12-31T14:00:00Z',
+          'updated_at': '2026-12-31T14:00:00Z',
+          'last_message_type': 'text',
+          'last_message_content': 'Hola, ya está lista.',
+          'last_message_direction': 'outbound',
+          'last_message_is_mine': true,
+          'last_message_sender_id': 'yo',
+          'last_message_metadata': metadata,
+        });
+    final notice = last({
+      'source': 'workshop_notice',
+      'template_purpose': 'workshop_ready',
+    });
+    final claude = last({'source': 'claude_after_hours'});
+    final mine = last({'source': 'flutter_erp'});
+    final quote = last({
+      'source': 'workshop_notice',
+      'template_purpose': 'workshop_quote_ready',
+    });
+    expect(conversationPreviewLine(notice, _NoChat()), 'Hola, ya está lista.');
+    expect(conversationPreviewLine(claude, _NoChat()),
+        'Claude: Hola, ya está lista.');
+    expect(conversationPreviewLine(claude, _NoChat(), signed: false),
+        'Hola, ya está lista.',
+        reason: 'la lista ya le pone su signo');
+    expect(
+        conversationPreviewLine(mine, _NoChat()), 'Tú: Hola, ya está lista.');
+    expect(
+        conversationPreviewLine(quote, _NoChat()), 'Tú: Hola, ya está lista.',
+        reason: 'el presupuesto lo mandó una persona');
+    expect(conversationLastTypedByNobody(notice, _NoChat())?.kind,
+        ChangeActorKind.system);
+    expect(conversationLastTypedByNobody(claude, _NoChat())?.kind,
+        ChangeActorKind.claude);
+    expect(conversationLastTypedByNobody(mine, _NoChat()), isNull);
   });
 }
 

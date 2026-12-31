@@ -328,6 +328,40 @@ class ChangeMark extends StatelessWidget {
   }
 }
 
+/// La marca donde sólo importa lo que nadie del taller hizo con su mano: una
+/// lista, la franja de un chat ([ChangeMarksScope.alone]). Lo demás no ocupa
+/// lugar.
+class AloneMark extends StatelessWidget {
+  const AloneMark({
+    super.key,
+    required this.recordId,
+    required this.slot,
+    this.size = 14,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final String recordId;
+  final String slot;
+  final double size;
+
+  /// Lo que la separa del dato; sin marca no hay hueco.
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) =>
+      ChangeMarksScope.alone(context, recordId, slot) == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: padding,
+              child: ChangeMark(
+                recordId: recordId,
+                slot: slot,
+                showTime: false,
+                size: size,
+              ),
+            );
+}
+
 /// La marca de un cambio que ya se tiene: una fila de actividad, por ejemplo.
 class ChangeMarkButton extends StatelessWidget {
   const ChangeMarkButton({

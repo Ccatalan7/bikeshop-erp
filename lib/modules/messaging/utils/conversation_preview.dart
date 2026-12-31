@@ -1,7 +1,9 @@
+import '../../../shared/models/record_change.dart';
 import '../../../shared/services/route_share_service.dart';
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../providers/chat_provider.dart';
+import 'message_side.dart';
 
 /// The last line of a conversation as every surface shows it: the inbox tile
 /// and the daily summary say the same words for the same message.
@@ -9,10 +11,15 @@ import '../providers/chat_provider.dart';
 /// On 2026-10-14 the inbox said «Claudio: Foto» and the summary «Tú: Imagen
 /// enviada» for one photo a colleague sent: the summary called every outbound
 /// message «Tú» and printed the media placeholder as text. One owner now.
+///
+/// Lo que nadie del taller escribió no lleva su nombre: «Vicente: Comprobante»
+/// era un aviso, y «Tú: Hola…» lo contestó Claude (2026-12-31). [signed] en
+/// `false`: quien la dibuja ya pone el signo ([conversationLastTypedByNobody]).
 String conversationPreviewLine(
   Conversation conv,
   ChatProvider chat, {
   String fallback = '',
+  bool signed = true,
 }) {
   var preview = messagePreviewText(
     type: conv.lastMessageType,
@@ -25,6 +32,11 @@ String conversationPreviewLine(
           '${RouteShareService.publicOpenPath}') ||
       RouteShareService.isShareLink(preview)) {
     preview = 'Página compartida del ERP';
+  }
+  if (conversationLastTypedByNobody(conv, chat) case final actor?) {
+    return signed && preview.isNotEmpty && actor.kind == ChangeActorKind.claude
+        ? 'Claude: $preview'
+        : preview;
   }
   if (conv.lastMessageIsMine && preview.isNotEmpty) {
     return 'Tú: $preview';
@@ -75,6 +87,15 @@ String messagePreviewText({
   }
   return preview.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
+
+/// Claude o un aviso que salió solo, si la última línea es de ellos.
+ChangeActor? conversationLastTypedByNobody(
+  Conversation conv,
+  ChatProvider chat,
+) =>
+    conversationLastMessageIsFromBusiness(conv, chat)
+        ? nobodyTyped(conv.lastMessageMetadata)
+        : null;
 
 /// La última línea la escribió Viñabike —yo o un compañero—: lleva sus
 /// checks y su firma, no se lee como si la hubiera escrito el contacto.

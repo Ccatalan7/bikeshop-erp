@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/responsive_viewport.dart';
+import '../../../shared/widgets/change_mark.dart';
 import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
@@ -80,11 +81,22 @@ class ConversationJobStrip extends StatelessWidget {
       onPickJob: onPickJob,
       onOpenJob: onOpenJob,
     );
-    final status = _JobStatus(
-      job: job,
-      compact: compact,
-      busy: statusBusy,
-      onTap: onStatusTap,
+    final status = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // El estado lo puso Claude, o se movió solo.
+        AloneMark(
+          recordId: job.jobId,
+          slot: 'status',
+          padding: const EdgeInsets.only(right: 6),
+        ),
+        _JobStatus(
+          job: job,
+          compact: compact,
+          busy: statusBusy,
+          onTap: onStatusTap,
+        ),
+      ],
     );
     final moneyText = money.isEmpty ? null : _MoneyLine(text: money);
     final actionButton = action == null || onAction == null
@@ -417,6 +429,7 @@ class _JobStatus extends StatelessWidget {
           accentColor: jobStatusColorFromHex(job.statusColor),
           maxWidth: compact ? 168 : 200,
           compact: compact,
+          hug: true,
           tooltip: tap == null ? null : 'Cambiar estado',
           onTap: tap,
         );

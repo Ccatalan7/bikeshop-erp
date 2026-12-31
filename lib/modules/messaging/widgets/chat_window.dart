@@ -12,6 +12,8 @@ import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/row_search.dart';
 import 'counterparty_avatar_image.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
 import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -81,6 +83,7 @@ import 'assign_supplier_dialog.dart';
 import 'chat_attachment_viewer.dart';
 import 'message_delivery_indicator.dart';
 import '../../storage/models/app_stored_file.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/services/route_share_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
@@ -1684,6 +1687,21 @@ class _ChatWindowState extends State<ChatWindow> {
 
   Widget _buildConversationJobStrip(ConversationJobsController controller) {
     final job = controller.focus!;
+    // Al leer el chat se ve si el estado lo puso Claude con lo que dice aquí.
+    return ChangeMarksScope(
+      kind: ChangeKind.job,
+      ids: [job.jobId],
+      slots: const ['status'],
+      version: '${job.jobId}|${job.statusId}|${job.updatedAt}',
+      onUndone: (_) => _reloadConversationJobs(),
+      child: _conversationJobStripOf(controller, job),
+    );
+  }
+
+  Widget _conversationJobStripOf(
+    ConversationJobsController controller,
+    ConversationJob job,
+  ) {
     return ConversationJobStrip(
       job: job,
       jobs: controller.jobs,
@@ -13699,6 +13717,7 @@ class _ChatWindowState extends State<ChatWindow> {
         // Lo que respondió Claude solo va firmado como suyo,
         // aunque salga con la cuenta de quien lo prendió.
         final byClaude = isMe && isClaudeAfterHoursReply(msg);
+        final byItself = isMe && wentOutByItself(msg);
         final isThreadReply =
             widget.conversation.isInternal && msg.isThreadReply;
         final contentIsMe = isThreadReply ? false : isMe;
@@ -14153,9 +14172,12 @@ class _ChatWindowState extends State<ChatWindow> {
                                   children: [
                                     // Un compañero firma como Viñabike con
                                     // su nombre, una vez por grupo; Claude,
-                                    // en cada respuesta suya.
+                                    // en cada respuesta suya. Lo que salió
+                                    // solo no lo firma nadie: lleva el rayo
+                                    // junto a la hora.
                                     if (byClaude ||
                                         (isTeammate &&
+                                            !byItself &&
                                             !grouping.withPrevious)) ...[
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -14710,6 +14732,20 @@ class _ChatWindowState extends State<ChatWindow> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (wentOutByItself(msg)) ...[
+          Tooltip(
+            message: changeActorName(
+              const ChangeActor(kind: ChangeActorKind.system),
+            ),
+            child: ChangeSign(
+              const ChangeActor(kind: ChangeActorKind.system),
+              key: ValueKey('chat-went-out-alone-${msg.id}'),
+              size: size + 2,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 2),
+        ],
         Text(
           timeStr,
           style: TextStyle(

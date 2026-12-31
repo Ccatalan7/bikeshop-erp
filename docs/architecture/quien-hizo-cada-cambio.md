@@ -78,7 +78,7 @@ minutos, es un solo cambio; si vuelve a como estaba, no queda ninguno. Un ajuste
 - `change_history_v1(tipo, id, antes_de, cuántos)`: lo último primero.
 - `change_marks_v1(tipo, ids[], datos[])`: lo último de cada dato y lo último de todo (`last`). Una lista pide `last`.
 - Tipos: `job`, `invoice`, `order`, `task`, `product`, `expense`, `setting` (el id es la clave del ajuste), `attendance` (la leen
-  quien lleva la asistencia y la persona de esa marca). El producto no tiene pantalla: en dos semanas cambiaron dos precios.
+  quien lleva la asistencia y la persona de esa marca).
 - **El asistente la lee solo**: encuentra los cálculos de la base por su nombre y su descripción (`comment on function`),
   y con eso contesta «¿quién cambió el plazo de este trabajo?». Lo que haya que saber para no acusar a nadie va escrito
   en esa descripción.
@@ -106,6 +106,11 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
   (mandó el presupuesto) no se marca: con la firma de todos, cada fila tendría una y ninguna diría nada.
 - **La hora sólo donde no se confunde con el dato.** «30/12/2026 IA 16:02» se leía como una entrega a las 16:02: junto a una
   fecha o un estado va el signo solo, en la línea del nombre del dato, y la hora al tocarlo.
+- **Un mensaje lo firma quien lo escribió** (`nobodyTyped`, 2026-12-31). Los avisos del taller salen con la cuenta de quien
+  movió el trabajo, y lo que contesta Claude, con la de quien lo prendió: la lista de chats decía «Vicente: Comprobante» y
+  «Tú: Hola…» de cosas que ninguno escribió: 142 de los 411 mensajes que mandó el taller en dos semanas (130 avisos y 12
+  de Claude). Llevan el rayo o `IA` en vez de un nombre. El presupuesto y un cambio por aprobar los manda alguien, y llevan
+  el suyo.
 - **Un total no lleva la firma del último.** «Pagado» dice «2 pagos ›» y al tocarlo sale cada uno con su autor (`ChangeTally`).
 - **Lo que ya está dicho no se repite.** En «Automático» no hay rayos, ni `IA` donde el texto dice «Claude respondió».
 - **Se toca y se abre**, pegada en el computador y desde abajo en el teléfono: quién y por dónde, qué era y qué quedó, la
@@ -121,6 +126,9 @@ la base, porque la cuenta no basta) y lo que no se sabe no se marcan; están en 
 |---|---|
 | Detalle del trabajo | Estado, prioridad, plazo y cada texto; «Historia» (el reloj) en el encabezado, haya marcas o no |
 | Tabla de Trabajos y sus tarjetas | Pegado al tiempo del estado (`IA 2 h`) y al lado del plazo, sólo lo que nadie del taller hizo con su mano (`RecordChange.alone`); el menú del estado dice quién, cuándo y con qué frase, y abre la ficha |
+| Lista de chats | Antes de la última línea, `IA` o el rayo en vez del nombre, si no la escribió una persona |
+| Chat | El rayo junto a la hora de lo que salió solo; lo que contestó Claude ya dice «Claude». En la franja del trabajo, al lado del estado (`AloneMark`) |
+| Producto o servicio | Al lado del precio y del precio web, en el panel y en su ficha |
 | Factura | Estado; en «Pagado», cuántos pagos |
 | Llegó la caja | Quién la ingresó |
 | Gasto | En la línea del monto, lo último que se corrigió; si fue quien mira, el reloj. Uno que nadie tocó no lleva nada |

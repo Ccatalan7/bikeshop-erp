@@ -15,6 +15,8 @@ import 'package:vinabike_erp/shared/widgets/vb_skeleton.dart';
 import 'package:vinabike_erp/shared/widgets/vb_status_badge.dart';
 import 'package:vinabike_erp/shared/widgets/vb_sub_tabs.dart';
 
+import '../support/fake_change_history_service.dart';
+
 /// Panel de detalle del split pane de Productos.
 ///
 /// Guarda lo que el panel le contesta al operador sin abrir la ficha: los
@@ -164,6 +166,27 @@ void main() {
     );
     return badge.label;
   }
+
+  testWidgets('el precio dice si lo puso Claude, y cuánto valía',
+      (tester) async {
+    final service = FakeChangeHistoryService(changes: {
+      'p1': changesFrom([
+        changeMap('price', DateTime.now().subtract(const Duration(days: 40)),
+            before: '4990',
+            after: '8000',
+            actor: const {'kind': 'claude', 'source': 'maintenance'}),
+      ]),
+    });
+    FakeChangeHistoryService.use(service, addTearDown);
+    await pumpPane(tester, record: product(price: 8000));
+    await tester.pumpAndSettle();
+    expect(find.text('IA'), findsOneWidget);
+    await tester.tap(find.text('IA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Precio'), findsOneWidget);
+    expect(find.textContaining(r'$4.990'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   group('ProductMargin', () {
     test('es el precio de venta menos el costo con IVA redondeado a pesos', () {

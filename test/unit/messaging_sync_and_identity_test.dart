@@ -162,6 +162,45 @@ void main() {
       );
       expect(isClaudeAfterHoursReply(sent(const {})), isFalse);
     });
+
+    test('un aviso que salió solo no lo escribió la persona de la cuenta', () {
+      Message sent(String? source, [String? purpose]) => Message(
+            id: 'm-aviso',
+            conversationId: 'conv-supplier',
+            senderId: 'staff-claudio',
+            content: 'Hola, tu bicicleta ya está lista.',
+            type: 'text',
+            metadata: {
+              'message_direction': 'outbound',
+              if (source != null) 'source': source,
+              if (purpose != null) 'template_purpose': purpose,
+            },
+            createdAt: DateTime(2026, 12, 31, 17, 7),
+          );
+      // Recibida, lista, entregada, recordatorio: los manda la hora o el estado.
+      for (final purpose in [
+        'workshop_received',
+        'workshop_ready',
+        'workshop_delivered',
+        'workshop_pickup_reminder',
+        'workshop_reception_copy',
+      ]) {
+        expect(wentOutByItself(sent('workshop_notice', purpose)), isTrue,
+            reason: purpose);
+      }
+      expect(wentOutByItself(sent('workshop_card_reply')), isTrue);
+      expect(wentOutByItself(sent('review_request')), isTrue);
+      // El presupuesto y un cambio por aprobar los manda alguien.
+      expect(wentOutByItself(sent('workshop_notice', 'workshop_quote_ready')),
+          isFalse);
+      expect(
+          wentOutByItself(sent('workshop_notice', 'workshop_change_approval')),
+          isFalse);
+      expect(wentOutByItself(sent('flutter_erp')), isFalse);
+      expect(wentOutByItself(sent(null)), isFalse);
+      expect(wentOutByItself(sent('claude_after_hours')), isFalse,
+          reason: 'ése lo contestó Claude, y dice Claude');
+    });
   });
 
   group('Realtime', () {

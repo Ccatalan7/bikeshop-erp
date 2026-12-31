@@ -9,7 +9,10 @@ import '../utils/conversation_channel_presentation.dart';
 import '../utils/conversation_preview.dart';
 import 'counterparty_avatar_image.dart';
 import 'message_delivery_indicator.dart';
+import '../../../shared/models/record_change.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../../../shared/widgets/change_mark.dart';
+import '../../../shared/widgets/change_mark_copy.dart';
 
 class ConversationTile extends StatefulWidget {
   final Conversation conversation;
@@ -181,6 +184,15 @@ class _ConversationTileState extends State<ConversationTile> {
                       children: [
                         if (_lastMessageIsFromBusiness(conv)) ...[
                           _buildDeliveryIcon(conv),
+                          const SizedBox(width: 4),
+                        ],
+                        if (_typedByNobody(conv) case final actor?) ...[
+                          Semantics(
+                            key: ValueKey('chat-row-alone-${conv.id}'),
+                            label: changeActorName(actor),
+                            excludeSemantics: true,
+                            child: ChangeSign(actor),
+                          ),
                           const SizedBox(width: 4),
                         ],
                         if (_previewIcon(conv) != null) ...[
@@ -676,7 +688,12 @@ class _ConversationTileState extends State<ConversationTile> {
         conv,
         context.read<ChatProvider>(),
         fallback: widget.subtitle,
+        signed: false,
       );
+
+  /// Lo contestó Claude o salió solo: lleva su signo en vez de un nombre.
+  ChangeActor? _typedByNobody(Conversation conv) =>
+      conversationLastTypedByNobody(conv, context.read<ChatProvider>());
 
   bool _lastMessageIsFromBusiness(Conversation conv) =>
       conversationLastMessageIsFromBusiness(

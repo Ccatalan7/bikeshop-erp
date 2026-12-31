@@ -509,7 +509,7 @@ void main() {
     await open(tester, service);
 
     // Cerrada: cuántas están prendidas. Un tipo que esta app no conoce no sale.
-    expect(lineSays('Hace solo  4 de 6'), findsOneWidget);
+    expect(lineSays('Hace solo  5 de 7'), findsOneWidget);
     expect(find.text(ClaudeActType.approval.label), findsNothing);
     await captureFrame('acuerdos-computador-cerrado');
 
@@ -542,7 +542,7 @@ void main() {
     await tester.tap(toggle('deliver'));
     await tester.pumpAndSettle();
     expect(service.commands, ['on:deliver']);
-    expect(lineSays('5 de 6'), findsOneWidget);
+    expect(lineSays('6 de 7'), findsOneWidget);
     expect(isOn(tester, 'deliver'), isTrue);
 
     // Lo que no se pudo guardar vuelve donde estaba, y lo dice.
@@ -567,7 +567,7 @@ void main() {
     // La línea lo abre entero y lo cierra entero.
     await tester.tap(line);
     await tester.pumpAndSettle();
-    expect(find.byType(Switch), findsNWidgets(6));
+    expect(find.byType(Switch), findsNWidgets(ClaudeActType.values.length));
     await tester.tap(line);
     await tester.pumpAndSettle();
     expect(find.byType(Switch), findsNothing);

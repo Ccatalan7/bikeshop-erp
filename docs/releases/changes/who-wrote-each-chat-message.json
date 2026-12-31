@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "who-wrote-each-chat-message",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "messaging",
+  "title": "En los chats se ve qué mandó Claude y qué salió solo",
+  "summary": "En la lista y dentro del chat, un aviso que salió solo lleva un rayo y lo que contestó Claude dice «IA». Antes salían con el nombre de alguien del taller, que no los había escrito.",
+  "items": [
+    "El presupuesto y lo que escribe una persona siguen con su nombre.",
+    "Arriba del chat, el estado del trabajo también lo dice, y el nombre de la bici ya no se corta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/utils/conversation_preview.dart",
+      "sha256": "e1409124978cb3dcbd5405eb936d2bd548bc2b7444b77a610b190f7b9508aeb4"
+    },
+    {
+      "path": "lib/modules/messaging/utils/message_side.dart",
+      "sha256": "6b03794e7ccfba7859c788252001aa4d23fcc7c62ad289ce1c7a10bc132d4af4"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "008543c5fd5525ad33cfb1e6b4697229673f10535ae1c3c0eb9a87c9f178147f"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_strip.dart",
+      "sha256": "c148b603b3a06c7383f0d7b891ede78293d3404f05ac403d836ad876a5b056f3"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_tile.dart",
+      "sha256": "650945c58c2a4b86b9e34623c8817e944478c6f87bfbd12e00dc495a01ed59ab"
+    },
+    {
+      "path": "lib/shared/widgets/change_mark.dart",
+      "sha256": "99d4b35698e9e19f7e9dddf1a5aa2901e9fb3ed9525e5e6254e4e1496663943d"
+    },
+    {
+      "path": "lib/shared/widgets/operational_status_badge.dart",
+      "sha256": "128f6820536048e2dbcc59768052aac8d40cef7955b383e418bf90028612110a"
+    }
+  ]
+}

@@ -33,7 +33,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/deadline_cell.dart",
-      "sha256": "d929f25d6f3b9bc16517db76dfa235fedb05832a6db5d8db701e325dc0a777e2"
+      "sha256": "570d9b1d1019ae784acfaf4f89352bc2edc28c3a6f38246926c23f663d161034"
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_status_manager.dart",
@@ -45,15 +45,15 @@
     },
     {
       "path": "lib/shared/models/record_change.dart",
-      "sha256": "9e9e6c99c22507febdb1d0bd3b1565de2cd113057d1c68ecb532469ac1507a98"
+      "sha256": "2f74dbaaa868a69cdfec01ee3cab56a70bb7a94ffd5750b5f690cb8d19799fc4"
     },
     {
       "path": "lib/shared/widgets/change_mark.dart",
-      "sha256": "4b3999aed31f8a5ff7acaed4813c56f811cee0a7b374be8cecb5e8b4ea84c9f1"
+      "sha256": "99d4b35698e9e19f7e9dddf1a5aa2901e9fb3ed9525e5e6254e4e1496663943d"
     },
     {
       "path": "lib/shared/widgets/change_mark_copy.dart",
-      "sha256": "966af9c5acbd9c632a70059f325b7262d7f5729cfa03daf02b5849fb699210f8"
+      "sha256": "2674aad1c1c8e78845a98dc36d6bf539dcfd98ce8edc2bd35dfc731e6338daff"
     }
   ]
 }
