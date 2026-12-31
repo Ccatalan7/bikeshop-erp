@@ -274,19 +274,39 @@ void main() {
   });
 
   // Eran cincuenta páginas con «Viñabike ERP» en una línea propia.
-  testWidgets('la página que no da su nombre lleva el de su pestaña',
+  testWidgets('la página que trae su título en el cuerpo no gasta otra línea',
       (tester) async {
-    await _pump(tester, width: 384, tab: 'Movimientos de inventario');
+    await _pump(tester, width: 384);
     expect(find.text('Viñabike ERP'), findsNothing);
     expect(find.byKey(const ValueKey('main-layout-compact-page-row')),
         findsNothing);
-    final title = tester.renderObject<RenderParagraph>(
-      find.descendant(
-        of: find.text('Movimientos de inventario'),
-        matching: find.byType(RichText),
-      ),
-    );
-    expect(title.didExceedMaxLines, isFalse);
+    expect(
+        find.byKey(const ValueKey('main-layout-mobile-menu')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('una palabra larga se achica antes que partirse', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    for (final width in const [360.0, 384.0]) {
+      await _pump(
+        tester,
+        width: width,
+        header: MainLayoutCompactHeader(
+          title: 'Cotizaciones',
+          contextLine: '12',
+          search: MainLayoutCompactSearch(
+              controller: controller, onChanged: (_) {}),
+        ),
+      );
+      final title = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.textContaining('Cotizaciones'),
+          matching: find.byType(RichText)));
+      // En el más angosto no entra ni así: se corta, pero no baja de línea.
+      expect(title.didExceedMaxLines, width < 384, reason: '$width');
+      expect(title.size.height, lessThan(22), reason: '$width');
+      expect(find.text('12'), findsOneWidget, reason: '$width');
+    }
   });
 
   testWidgets('un título que casi cabe se achica y no pierde su dato',
@@ -314,10 +334,11 @@ void main() {
   testWidgets('con buscador, un título largo usa dos líneas', (tester) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);
-    Future<RenderParagraph> titled(String title, String context) async {
+    Future<RenderParagraph> titled(String title, String context,
+        {double width = 412}) async {
       await _pump(
         tester,
-        width: 412,
+        width: width,
         header: MainLayoutCompactHeader(
           title: title,
           contextLine: context,
@@ -346,6 +367,12 @@ void main() {
         '168 cosas del taller, 12 agotadas y 4 pedidas');
     expect(alone.didExceedMaxLines, isFalse);
     expect(alone.text.toPlainText(), 'Lo que no puede faltar');
+
+    // En un teléfono más angosto se achica: decía «Lo que no puede fal…».
+    final narrow =
+        await titled('Lo que no puede faltar', '168 cosas', width: 384);
+    expect(narrow.didExceedMaxLines, isFalse);
+    expect(narrow.text.toPlainText(), startsWith('Lo que no puede faltar'));
   });
 }
 
@@ -353,15 +380,10 @@ Future<void> _pump(
   WidgetTester tester, {
   required double width,
   MainLayoutCompactHeader? header,
-  String? tab,
   double scale = 1,
 }) async {
   final navigation = NavigationService();
   final workspaces = WorkspaceManager(sessionIdentity: 'compact-$width-$scale');
-  if (tab != null) {
-    workspaces.addWorkspace(title: tab, initialRoute: '/inventory/movements');
-    workspaces.activeWorkspace!.title = tab;
-  }
   final appearance = AppearanceService();
   final chat = ChatProvider();
   addTearDown(navigation.dispose);
@@ -381,8 +403,6 @@ Future<void> _pump(
         ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
         ChangeNotifierProvider<AppearanceService>.value(value: appearance),
         ChangeNotifierProvider<ChatProvider>.value(value: chat),
-        if (tab != null)
-          Provider<Workspace>.value(value: workspaces.activeWorkspace!),
       ],
       child: MaterialApp(
         theme: AppTheme.resolve(

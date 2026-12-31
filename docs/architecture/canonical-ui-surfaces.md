@@ -2619,9 +2619,9 @@ and only there; `test/unit/erp_web_program_parts_test.dart` catches it. What the
 right toolbar, the phone's inboxes or the search open goes in
 `lib/shared/widgets/toolbar_panels.dart`, never as an import of whoever opens it.
 
-On a phone the bar takes the page's own `title`, or the name of its tab when the
-page gives none (2026-12-31: fifty pages read «Viñabike ERP» in a line of their
-own). Its search is 48 high for everyone.
+On a phone the bar shows the page's own `title`; a page that gives none carries
+its heading in the body, and the bar says nothing (2026-12-31: fifty pages read
+«Viñabike ERP» in a line of their own). Its search is 48 high for everyone.
 
 The `GoRoute` wraps the page in `MainLayout(child: …)` unless the page wraps
 itself (the older pages do). Without it the page still opens, but with no side

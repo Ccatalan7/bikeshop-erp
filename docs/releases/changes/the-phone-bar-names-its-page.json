@@ -9,20 +9,12 @@
     "web"
   ],
   "module": "general",
-  "title": "En el celular la barra dice en qué página estás",
-  "summary": "Unas cincuenta páginas decían «Viñabike ERP» en una línea aparte, el menú tocaba el título y la fecha del Inicio salía cortada.",
+  "title": "En el celular la página parte más arriba",
+  "summary": "Unas cincuenta páginas gastaban una línea en «Viñabike ERP», el menú tocaba el título y la fecha del Inicio salía cortada.",
   "items": [
-    "La barra lleva el nombre de la página en la línea de los íconos, y la página gana ese espacio."
+    "Esa línea ya no está; el buscador se toca mejor y los títulos largos no se parten."
   ],
   "evidence": [
-    {
-      "path": "lib/shared/widgets/main_layout.dart",
-      "sha256": "a9f5c3fbbe82ffd38c8e8059f01ea29c42c32f9cbe802a7057be16b647b52e47"
-    },
-    {
-      "path": "lib/shared/screens/dashboard_screen.dart",
-      "sha256": "a44d733c9d299c478793d67201a23c7addf2c64fb80269a33b32f7eca57063d1"
-    },
     {
       "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
       "sha256": "82a979e51e6d6540899f879b274341b49fa9d54915e0be9b4a0a293e3dd52866"
@@ -40,8 +32,20 @@
       "sha256": "34f5c53d8686c3afddf6110fa9c321189ea7d60e674ab5793d535b6863ef505e"
     },
     {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "48b9428c8e684c4e8d123e1ce47b90985bc9bedb1802ac2aefed3909cda07c8e"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "a44d733c9d299c478793d67201a23c7addf2c64fb80269a33b32f7eca57063d1"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "d2f4f05e432e9d7f6042bb86a41cebcb5d10651be4f24947edd956db638ae445"
+    },
+    {
       "path": "test/widgets/main_layout_compact_actions_test.dart",
-      "sha256": "9b8b3468f3d70d6e975f6800042cfe41cfa215222e76eeec7a52f650ad510a01"
+      "sha256": "55d1e5b0544c876c8b75685c7c59a24379c52a60829e22cdb6dbff33152a3783"
     }
   ]
 }

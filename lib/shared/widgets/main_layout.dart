@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -1644,14 +1645,10 @@ class _MainLayoutState extends State<MainLayout> {
     super.dispose();
   }
 
-  /// El nombre de la pestaña, para la página que no dio el suyo: sin él, la
-  /// barra del celular decía «Viñabike ERP» en una línea propia, y eran
-  /// cincuenta páginas (2026-12-30).
-  String? _tabTitle;
-
-  String? get _ownTitle => widget.compactHeader?.title ?? widget.title;
-
-  String get _compactTitle => _ownTitle ?? _tabTitle ?? 'Viñabike ERP';
+  /// Sin valor, la página trae su título en el cuerpo y la barra del celular no
+  /// dice nada: decía «Viñabike ERP» en una línea propia, y eran cincuenta
+  /// páginas (2026-12-30).
+  String? get _compactTitle => widget.compactHeader?.title ?? widget.title;
 
   TextStyle? _compactTitleStyle(
     BuildContext context,
@@ -1678,10 +1675,10 @@ class _MainLayoutState extends State<MainLayout> {
         (header.search != null || header.actions.isNotEmpty)) {
       return true;
     }
-    if (_ownTitle == null) return false;
-    return _widthOf(
-            context, _compactTitle, _compactTitleStyle(context, chrome)) >
-        width - _compactLeadingWidth - _CompactShellActions.width;
+    final title = _compactTitle;
+    return title != null &&
+        _widthOf(context, title, _compactTitleStyle(context, chrome)) >
+            width - _compactLeadingWidth - _CompactShellActions.width;
   }
 
   static const double _compactLeadingWidth = 56;
@@ -1742,6 +1739,7 @@ class _MainLayoutState extends State<MainLayout> {
     WorkspaceChromeStyleData chrome, {
     required bool pageRow,
   }) {
+    if (_compactTitle == null) return null;
     final searching = widget.compactHeader?.search != null;
     if (!pageRow) {
       return searching
@@ -1820,7 +1818,7 @@ class _MainLayoutState extends State<MainLayout> {
     WorkspaceChromeStyleData chrome,
   ) {
     final contextLine = widget.compactHeader?.contextLine?.trim() ?? '';
-    final title = _compactTitle;
+    final title = _compactTitle ?? '';
     final style = _compactTitleStyle(context, chrome);
     final quiet = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: chrome.mutedForeground,
@@ -1832,13 +1830,30 @@ class _MainLayoutState extends State<MainLayout> {
       builder: (context, box) {
         // El título entero va antes que su dato, y su dato antes que el tamaño:
         // «Productos» no cabía por cuatro puntos y se quedaba sin su cuenta.
-        final small = style?.copyWith(fontSize: 14, height: 1.2);
+        // Una palabra larga se achica antes que partirse («Cotizacion/es»).
+        var small = style?.copyWith(fontSize: 14, height: 1.2);
+        final longest = [
+          for (final word in title.split(' ')) _widthOf(context, word, small),
+        ].reduce(math.max);
+        if (longest > box.maxWidth) {
+          small = small?.copyWith(
+              fontSize: math.max(11, 13.8 * box.maxWidth / longest));
+        }
         final fitting = [style, small]
-            .where((one) => _widthOf(context, title, one) <= box.maxWidth)
-            .firstOrNull;
+                .where((one) => _widthOf(context, title, one) <= box.maxWidth)
+                .firstOrNull ??
+            (title.contains(' ') ? null : small);
         // En dos líneas cabe junto a los cinco accesos («Lo que no p…»), con su
         // dato al final si le queda lugar («Caja de Andes · 2 de 3»).
         if (fitting == null) {
+          for (final size in const [13.0, 12.0]) {
+            if (_fitsInTwoLines(
+                context, TextSpan(text: title, style: small), box.maxWidth)) {
+              break;
+            }
+            small = small?.copyWith(
+                fontSize: math.min(small.fontSize ?? size, size));
+          }
           final whole = TextSpan(text: title, style: small, children: [
             if (contextLine.isNotEmpty)
               TextSpan(text: ' · $contextLine', style: quiet),
@@ -1928,8 +1943,6 @@ class _MainLayoutState extends State<MainLayout> {
     final workspaceState = scopedWorkspace == null
         ? null
         : workspaceManager.workspaceById(scopedWorkspace.id);
-    final tabTitle = workspaceState?.title.trim() ?? '';
-    _tabTitle = tabTitle.isEmpty ? null : tabTitle;
     final isPinnedWorkspace = workspaceState?.isPinned ?? false;
     final isDrawerVisible = !isPinnedWorkspace &&
         (workspaceState?.isDrawerVisible ?? navigationService.isDrawerVisible);

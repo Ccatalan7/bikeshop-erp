@@ -227,7 +227,8 @@ class _AppGuideButtonState extends State<AppGuideButton> {
         listenable: AppGuideService.shared,
         builder: (context, _) {
           if (AppGuideService.shared.link(widget.guide) == null) {
-            return const SizedBox.shrink();
+            // En la barra deja su margen: sin él, el buscador llegaba al borde.
+            return SizedBox(width: widget._onBar ? 12 : 0);
           }
           return Padding(
             padding: widget.margin,
