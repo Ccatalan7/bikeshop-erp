@@ -80,6 +80,38 @@ select is((select t #> '{products,0,marks}' from camaras),
   '[{"says":"yes","label":"Aro"},{"who":"bike","says":"missing","label":"Ancho del neumático"},{"says":"yes","label":"Válvula"}]'::jsonb,
   'y dice en qué coincide y qué falta mirar');
 
+-- Una bici que no está en el ERP: por su modelo, su aro o lo que cuenta quien pregunta.
+insert into public.bike_brands (id, tenant_id, name) values (pg_temp.i(901), pg_temp.i(1), 'Quillay'), (pg_temp.i(902), pg_temp.i(1), '-----'), (pg_temp.i(903), pg_temp.i(2), 'Boldo');
+insert into public.bike_models (id, tenant_id, brand_id, name) values
+  (pg_temp.i(911), pg_temp.i(1), pg_temp.i(901), 'Cerro 5'), (pg_temp.i(912), pg_temp.i(1), pg_temp.i(901), 'Cerro 7'), (pg_temp.i(913), pg_temp.i(1), pg_temp.i(901), 'Cerro'),
+  (pg_temp.i(914), pg_temp.i(1), pg_temp.i(902), '-----'), (pg_temp.i(915), pg_temp.i(2), pg_temp.i(903), 'Cerro 5');
+insert into public.bike_model_sheets (model_id, wheel_size, facts, varies, question, versions) values
+  (pg_temp.i(911), '', '{"bikeType":{"v":"mountain_hardtail"},"rearCogCount":{"v":8},"brakeType":{"v":"mechanical_disc"}}', '{}', '¿Cuántos platos tiene?', '2021 y 2022'),
+  (pg_temp.i(911), '29"', '{"frontWheelBsdMm":{"v":622},"rearWheelBsdMm":{"v":622}}', '{}', null, null),
+  (pg_temp.i(911), '27.5"', '{"frontWheelBsdMm":{"v":584},"rearWheelBsdMm":{"v":584}}', '{}', null, null);
+create function pg_temp.nombre(dicho text) returns text language sql as $$
+  select string_agg(name || case when sure then ' ✓' else '' end, ', ' order by name) from public.bike_models_named_internal(pg_temp.i(1), dicho) where name like 'Quillay%' or name like '%-' $$;
+select is(pg_temp.nombre(x.dicho), x.es, x.dicho) from (values
+  ('Quillay Cerro 5', 'Quillay Cerro 5 ✓'), ('quillay cerro 5 2022 aro 29', 'Quillay Cerro 5 ✓'), ('quillay cerro', 'Quillay Cerro ✓'), ('cerro 5', 'Quillay Cerro 5 ✓'),
+  ('quillay cerro 950', 'Quillay Cerro'), ('quillay', 'Quillay Cerro, Quillay Cerro 5, Quillay Cerro 7'), ('una bici cualquiera', null)) x(dicho, es);
+
+select pg_temp.entra(41);
+create function pg_temp.describe(dicho jsonb, familia text default null) returns jsonb language sql as $$ select public.bike_fit_board_v1(null, familia, dicho) $$;
+select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5","wheel":"29"}'), 'tube') ->> 'takes', 'Aro 29 o 700C (622)', 'el modelo y su aro');
+select is((pg_temp.describe('{"model":"quillay cerro 5","wheel":"29"}') -> 'bike') - 'model_id',
+  '{"ask":"¿Cuántos platos tiene?","name":"Quillay Cerro 5","wheels":["27.5\"","29\""],"versions":"2021 y 2022"}'::jsonb, 'dice qué modelo entendió y qué preguntar para distinguir su versión');
+select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5"}'), 'tube') ->> 'matches', '0', 'sin el aro el modelo deja dos medidas, y ninguna cámara se da por buena');
+select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5","wheel":"29","facts":{"drivetrainConfig":"2x11"}}'), 'chain') ->> 'takes', '11 piñones', 'lo que dice la persona va antes que el modelo');
+select is(pg_temp.pieza(pg_temp.describe('{"tire":"26x1.95","facts":{"valveType":"schrader"}}'), 'tube') ->> 'matches', '1', 'con la medida del neumático basta');
+select is(pg_temp.pieza(pg_temp.describe('{"wheel":"29","facts":{"rotorSizeMm":160}}'), 'rotor') ->> 'takes', '160 mm', 'una medida sin lado vale para las dos ruedas');
+select is(pg_temp.describe('{"model":"quillay cerro 950"}') #>> '{bike,could_be,0,name}', 'Quillay Cerro', 'si no está seguro del modelo, lo propone y no lo usa');
+select throws_ok($$select public.bike_fit_board_v1(null, null, '{"wheel":"29","facts":{"rotorSizeMm":161,"inventado":1}}')$$, '22023', 'bike_fact_not_valid: inventado, rotorSizeMm', 'una medida que no existe se devuelve con su nombre');
+select throws_ok('select public.bike_fit_board_v1()', '22023', 'bike_not_described', 'sin bici ni descripción no hay respuesta');
+select is((select string_agg((x ->> 'name') || ' ' || (x ->> 'verdict'), ', ' order by n)
+    from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(603), pg_temp.i(601)]), 'tube') -> 'products') with ordinality y(x, n)),
+  'Cámara 29 americana matches, Cámara 26 americana differs', 'por un repuesto puntual contesta también cuando no va');
+select is(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(607)]), 'rim_brake') ->> 'not_worn', 'true', 'y avisa si esa bici no lleva esa pieza');
+
 -- Cada dato que compara una unión tiene nombre: si nace uno sin palabra, aquí se sabe cuál.
 select is((select string_agg(distinct u.fact, ', ') from public.fit_unions u where u.is_active and public.fit_fact_label_internal(u.fact) is null), null,
   'todos los datos de las uniones se dicen en palabras');
@@ -91,8 +123,10 @@ select pg_temp.entra(42);
 select throws_ok(format('select public.bike_fit_board_v1(%L)', pg_temp.i(301)), 'P0002', 'bike_not_found', 'otro taller no ve la bici');
 select pg_temp.entra(43);
 select throws_ok(format('select public.bike_fit_board_v1(%L)', pg_temp.i(301)), '42501', 'bike_fit_forbidden', 'la cuenta de un cliente no entra');
-select ok(not has_function_privilege('anon', 'public.bike_fit_board_v1(uuid,text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.bike_fit_board_internal(uuid,uuid,text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.fit_fact_label_internal(text)', 'execute'), 'el cálculo sigue cerrado');
+select ok(not has_function_privilege('anon', 'public.bike_fit_board_v1(uuid,text,jsonb,uuid[])', 'execute')
+  and not has_function_privilege('authenticated', 'public.bike_fit_board_internal(uuid,uuid,text,jsonb,uuid[])', 'execute')
+  and not has_function_privilege('authenticated', 'public.fit_fact_label_internal(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.fit_told_internal(uuid,jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.bike_models_named_internal(uuid,text)', 'execute'), 'el cálculo sigue cerrado');
 select * from finish();
 rollback;
