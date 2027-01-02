@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "product-measures-come-from-a-list",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Las medidas de la ficha se eligen de una lista",
+  "summary": "Aro, tija, motor, disco, maza o manubrio ofrecen sólo las medidas que existen, y las demás avisan si el número no es posible.",
+  "items": [
+    "En las medidas de una cámara se elige el diámetro con su nombre: 622 dice aro 29 y 700C.",
+    "Lo que va escrito a mano muestra un ejemplo y avisa si no tiene esa forma."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "32e229a9ba50946791b4e3cebea1e27463aaa494f42e3c7d99bafd59aafd8b2c"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_spec_rows_field.dart",
+      "sha256": "3a5765a50acf43d2182255ffb7331f9dd2c18e58e2468be46f16a472a4b905bb"
+    }
+  ]
+}

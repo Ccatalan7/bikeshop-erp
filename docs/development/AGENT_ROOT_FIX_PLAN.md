@@ -3539,7 +3539,11 @@ Matrix». Medido ese día: de 732 campos, 309 son lista cerrada, 63 sí o no y 3
 abiertos, y la forma de la pastilla es texto libre. Del otro lado, 606 bicis con 12 diámetros de rueda exactos. Plan: un registro
 de **uniones** (dónde se tocan dos piezas, con qué campo de cada lado, en qué medida, qué pasa si falta y qué lo resuelve) del que
 salen los campos de cada ficha, lo que compara el motor, con qué se agrupa una compra y qué se le pregunta a un cliente. Hecho: la
-ficha de la bici se llena sola (`20270102150000`: 1.147 → 2.532 datos) y la primera tanda de fichas revisadas con GPT.
+ficha de la bici se llena sola (`20270102150000`), con 256 modelos de fábrica cargados: 1.147 → 4.282 datos, y de 12 a 498 bicis con
+el diámetro exacto de su rueda. Todas las fichas de productos revisadas con GPT: 855 datos nuevos o corregidos y 68 archivados. Listas
+cerradas en todas las fichas (`20270102180000` y `190000`): de 397 campos que deciden, los abiertos bajaron de 176 a 5 (códigos y
+contenidos de un juego), y las dos piezas de una unión comparten su lista. Falta: el motor por uniones, lo que le sirve a cada bici en
+una pantalla y que el asistente lo use.
 
 **R-411 · El comprador de AliExpress no cuenta para el despacho gratis lo elegido a mano (2027-01-02, abierto, chico).** Lo que
   puso una persona y lo de los trabajos entra en su cuenta como un solo monto (`fijo`, `purchase_brief_internal`): sirve para el cupón y

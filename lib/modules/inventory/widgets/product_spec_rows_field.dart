@@ -27,9 +27,11 @@ class ProductSpecRowsField extends StatefulWidget {
       this.helperText,
       this.showLabel = true,
       this.conditions,
+      Map<String, dynamic> cellRules = const {},
       Map<String, Map<String, String>> tokenLabels = const {},
       Map<String, ProductSpecRowLinkOptions> referenceOptions = const {}})
       : _referenceOptions = referenceOptions,
+        _cellRules = cellRules,
         _tokenLabels = tokenLabels;
 
   final String fieldKey;
@@ -49,6 +51,15 @@ class ProductSpecRowsField extends StatefulWidget {
       _referenceOptions ?? const {};
   final Map<String, Map<String, String>>? _tokenLabels;
   Map<String, Map<String, String>> get tokenLabels => _tokenLabels ?? const {};
+
+  /// What a measure may be, by column: `one_of` lists the ones that exist and
+  /// `reads` says each in the shop's words; `min` and `max` bound the rest.
+  final Map<String, dynamic>? _cellRules;
+  Map<String, dynamic> ruleOf(String column) =>
+      switch ((_cellRules ?? const {})[column]) {
+        final Map<dynamic, dynamic> rule => Map<String, dynamic>.from(rule),
+        _ => const {},
+      };
 
   @override
   State<ProductSpecRowsField> createState() => _ProductSpecRowsFieldState();
@@ -529,6 +540,35 @@ class _ProductSpecRowsFieldState extends State<ProductSpecRowsField> {
               enabled ? (next) => _changeCell(id, column.key, next) : null);
     }
     final numeric = column.type == 'decimal' || column.type == 'integer';
+    final rule = widget.ruleOf(column.key);
+    if (rule['one_of'] case final List<dynamic> exist when exist.isNotEmpty) {
+      final choices = exist.map((measure) => '$measure').toList();
+      final reads = rule['reads'];
+      return VbSearchableSelect<String>(
+          key: key,
+          label: column.label,
+          showLabel: false,
+          semanticLabel: column.label,
+          value: value?.toString(),
+          sheetTitle: column.label,
+          allowClear: true,
+          clearLabel: 'Sin dato',
+          // A measure written before the list stays readable.
+          placeholder: value != null && !choices.contains('$value')
+              ? '$value · no existe'
+              : null,
+          helperText: helperText,
+          errorText: errorText,
+          options: [
+            for (final measure in choices)
+              VbSearchableSelectOption(
+                  value: measure,
+                  label:
+                      reads is Map ? '${reads[measure] ?? measure}' : measure)
+          ],
+          onChanged:
+              enabled ? (next) => _changeCell(id, column.key, next) : null);
+    }
     return Semantics(
         label: column.label,
         child: TextFormField(
@@ -555,7 +595,16 @@ class _ProductSpecRowsFieldState extends State<ProductSpecRowsField> {
               } on FormatException catch (error) {
                 return error.message;
               }
-              return null;
+              final measure = num.tryParse(text.replaceAll(',', '.'));
+              final least = num.tryParse('${rule['min']}');
+              final most = num.tryParse('${rule['max']}');
+              return numeric &&
+                      measure != null &&
+                      least != null &&
+                      most != null &&
+                      (measure < least || measure > most)
+                  ? 'Va de $least a $most'
+                  : null;
             },
             onChanged: enabled
                 ? (text) {

@@ -78,6 +78,22 @@ Deno.test("the request carries the product, its fields and only https photos", (
   assertStringIncludes(fieldLine(input.fields[1]), "(number, mm)");
 });
 
+Deno.test("a measure says which ones exist, how far it goes or how it is written", () => {
+  const field = { field: "x", label: "Medida" };
+  assertStringIncludes(
+    fieldLine({ ...field, type: "number", unit: "mm", options: ["584", "622"] }),
+    "(number, mm). options: 584 | 622",
+  );
+  assertStringIncludes(
+    fieldLine({ ...field, type: "number", unit: "mm", range: [70, 320] }),
+    "va de 70 a 320",
+  );
+  assertStringIncludes(
+    fieldLine({ ...field, type: "text", written_like: "54-622" }),
+    "se escribe como 54-622",
+  );
+});
+
 Deno.test("only facts of its own sheet come back, once each", async () => {
   const { reading: read, failure } = await readProductSheet(
     () => Promise.resolve(answer(reading)),

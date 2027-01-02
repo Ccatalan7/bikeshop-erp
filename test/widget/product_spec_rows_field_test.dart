@@ -89,6 +89,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'a measure with a list is picked, and a bounded one says its reach',
+      (tester) async {
+    // «Una cámara no puede ser 27.6» (dueño, 2027-01-01).
+    Map<String, dynamic>? value = observations();
+    await tester.pumpWidget(host(StatefulBuilder(
+        builder: (context, setState) => ProductSpecRowsField(
+            fieldKey: 'fits',
+            label: 'Medidas admitidas',
+            schema: schema,
+            value: value,
+            cellRules: const {
+              'bsd': {
+                'one_of': ['559', '622'],
+                'reads': {'622': '622 · aro 29 y 700C'}
+              },
+              'min': {'min': '15', 'max': '125'},
+            },
+            onChanged: (next) => setState(() => value = next)))));
+    final bsd = find.byKey(const ValueKey('fits-a-bsd'));
+    final control = tester.widget<VbSearchableSelect<String>>(bsd);
+    expect(control.options.map((o) => o.label), ['559', '622 · aro 29 y 700C']);
+    expect(control.value, '622');
+    control.onChanged!('559');
+    await tester.pumpAndSettle();
+    expect(((value!['rows'] as List).first as Map)['values']['bsd'], '559');
+
+    await tester.enterText(find.byKey(const ValueKey('fits-a-min')), '4');
+    await tester.pumpAndSettle();
+    expect(find.text('Va de 15 a 125'), findsOneWidget);
+
+    // What was written before the list stays readable.
+    await tester.tap(find.byKey(const ValueKey('fits-row-b')));
+    await tester.pumpAndSettle();
+    expect(find.text('584 · no existe'), findsOneWidget);
+  });
+
   testWidgets('missing family names never remove an allowed or stored choice',
       (tester) async {
     final rowSchema = ProductSpecRowSchema.fromJson({

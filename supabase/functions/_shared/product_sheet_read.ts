@@ -26,6 +26,10 @@ export interface SheetField {
   type: string;
   unit?: string;
   options?: string[];
+  /// Entre qué medidas puede estar un número que no tiene lista.
+  range?: [number, number];
+  /// Cómo se escribe un texto que es una medida: «54-622».
+  written_like?: string;
   only_when?: { field: string; is: unknown };
   hint?: string;
   matters?: boolean;
@@ -106,8 +110,8 @@ Qué anotar:
 
 Cómo escribir value:
 - single_select: una de sus options, escrita igual. multi_select: las que correspondan, separadas por «;».
-- number: sólo el número, en la unidad del campo. boolean: sí o no.
-- text: corto, como se dice en el mesón. Un código, como viene grabado.
+- number: sólo el número, en la unidad del campo. Si tiene options, una de ellas: si la que dice el producto no está, esa medida no existe y va a doubts. boolean: sí o no.
+- text: corto, como se dice en el mesón. Un código, como viene grabado. Con «se escribe como», igual que el ejemplo.
 - tube_fit_rows: el aro ISO y los anchos de neumático en milímetros que cubre: «622: 25-32». Si son varios aros, separados por «;».
 - from: nombre, descripción, foto, modelo (lo sabes de ese modelo exacto) o norma (siempre es así en esa clase de pieza).
 
@@ -130,6 +134,8 @@ export function fieldLine(field: SheetField): string {
   const kind = field.type + (field.unit ? `, ${field.unit}` : "");
   const parts = [`${field.field} — ${field.label} (${kind})`];
   if (field.options?.length) parts.push(`options: ${field.options.join(" | ")}`);
+  if (field.range) parts.push(`va de ${field.range[0]} a ${field.range[1]}`);
+  if (field.written_like) parts.push(`se escribe como ${field.written_like}`);
   if (field.only_when) {
     const { field: other, is } = field.only_when;
     const wanted = Array.isArray(is)

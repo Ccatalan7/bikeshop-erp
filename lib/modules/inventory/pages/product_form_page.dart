@@ -1794,6 +1794,13 @@ class _ProductFormPageState extends State<ProductFormPage>
       return null;
     }
 
+    if (def.dataType == 'text') {
+      // A text that is a measure has one way of being written.
+      final shape = def.validationRules['pattern'];
+      return shape is! String || RegExp(shape).hasMatch(trimmed)
+          ? null
+          : 'Se escribe como ${def.validationRules['example']}.';
+    }
     if (def.dataType != 'number') {
       return null;
     }
@@ -6227,6 +6234,11 @@ class _ProductFormPageState extends State<ProductFormPage>
                 label: label,
                 showLabel: false,
                 schema: schema,
+                cellRules: switch (def.validationRules['cells']) {
+                  final Map<dynamic, dynamic> cells =>
+                    Map<String, dynamic>.from(cells),
+                  _ => const {},
+                },
                 tokenLabels: _specRowTokenLabels(def.key, schema),
                 value: currentValue,
                 itemLabel: def.validationRules['row_label'] as String? ??
@@ -6363,8 +6375,12 @@ class _ProductFormPageState extends State<ProductFormPage>
                   decoration: _specInputDecoration(
                       hint: isSource
                           ? 'Envase, manual o enlace (opcional)'
-                          : 'Sin dato',
+                          : switch (def.validationRules['example']) {
+                              final String example => 'Como $example',
+                              _ => 'Sin dato',
+                            },
                       suffix: def.unit),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) =>
                       _validateSpecField(field, value, values),
                   onChanged:

@@ -25,7 +25,11 @@ llena vale menos que una corta que dice lo que decide.
 - `labels`: cómo se pregunta en esa ficha («Va en un cuadro u horquilla», no «frame_mount»).
 - `allowed_when` y `required_when`: cuándo existe y cuándo decide. Una manilla izquierda pide platos;
   una derecha, piñones; un par, los dos.
-- `allowed_options`: las opciones que tienen sentido en esa ficha.
+- `allowed_options`: las opciones que tienen sentido en esa ficha. **También las de un número:** el diámetro de una
+  llanta se elige entre los que existen.
+
+`spec_definitions.validation_rules` dice cómo es un valor posible: `min` y `max` en un número; `pattern` y `example` en un
+texto que es una medida («54-622»); `cells`, lo mismo para las celdas de una tabla.
 
 Cambiar el contrato sube `contract_version` solo. Quien tenía la ficha abierta la recarga.
 
@@ -41,6 +45,12 @@ Cambiar el contrato sube `contract_version` solo. Quien tenía la ficha abierta 
 5. **Está en palabras de acá.** [Vocabulario](chilean-bicycle-language.md), con su prueba
    (`chilean_words_contract_test.dart`).
 6. **Lo que no se sabe queda vacío.** «Desconocido» no es una opción.
+7. **Una medida se elige, no se escribe** (dueño, 2027-01-01: «una cámara no puede ser 27.6 por ejemplo»). Si es de las que
+   se fabrican en pocos valores, va con lista; si puede ser cualquiera, con límites; si tiene una forma, con ejemplo. Un
+   número que decide sin ninguna de las tres no pasa la prueba. Un código o una nota siguen siendo texto: cerrarlos
+   obligaría a un cambio por cada producto nuevo.
+8. **Los dos lados de una unión usan la misma lista.** Llanta, neumático, rueda, horquilla y cámara dicen el diámetro
+   igual; por eso se pueden comparar sin adivinar.
 
 ## 3. Qué dato manda
 
@@ -94,11 +104,13 @@ superiores».
 
 1. Leer la página de la pieza en el [wiki de compatibilidad](../wiki/compatibilidad/index.md) y los
    datos reales.
-2. Una migración que cambia la ficha, mueve los datos a su campo nuevo y archiva el resto con
-   `spec_archive_facts_internal_v1`. Se ensaya con `begin … rollback` en producción contando los
-   datos antes y después.
+2. Una migración que dice sólo lo que cambia, con dos funciones: `spec_definitions_adjust_internal_v1` (un campo: sus
+   opciones, sus límites, un texto que pasa a lista con la traducción de cada dato en uso) y
+   `spec_sheets_adjust_internal_v1` (una ficha: qué sale, qué entra, qué se elige de una lista y qué decide, en orden).
+   Lo que sale se archiva; un dato sin traducción frena el cambio entero. Se ensaya con `begin … rollback` en producción
+   contando los datos antes y después, y mirando qué conceptos de compra cambian.
 3. Pruebas: `sheets_that_can_be_filled.sql`, `a_product_reads_its_sheet.sql`,
-   `a_product_finds_its_sheet.sql`, `a_reading_never_blocks_a_save.sql`,
+   `a_product_finds_its_sheet.sql`, `a_reading_never_blocks_a_save.sql`, `a_measure_comes_from_its_list.sql`,
    `product_spec_contract.sql` y las de la pieza.
 4. Corregir la página del wiki en la misma tarea.
 
