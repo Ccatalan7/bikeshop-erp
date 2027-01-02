@@ -580,7 +580,7 @@ resultados se queda como está: no es un juicio de si calza.
 
 ### 6.7 Lo que ya calcula
 
-**Una tabla de uniones, no una función por repuesto** (`fit_unions`, `20270102200000`): 83 uniones de 33
+**Una tabla de uniones, no una función por repuesto** (`fit_unions`, `20270102200000`): 84 uniones de 33
 tipos de pieza. Cada fila dice qué dato de la ficha se compara con qué dato de la bici, cómo (igual, en la
 lista, al menos, a lo más), cuánto pesa que no coincida (`stops`, `limits`, `warns`), qué lo resuelve, qué
 se pregunta y de qué fuente sale; `if_known` cuenta sólo si los dos lados lo saben. Agregar una pieza es
@@ -592,13 +592,14 @@ agregar filas. Cámaras y cadenas conservan su cálculo: miran un intervalo y un
 | `fit_judge_internal(caso)` | La pura: `fit_by_union_internal`, `fit_tube_internal`, `fit_chain_internal` |
 | `fit_answer_internal(regla, comparaciones, pregunta)` | De las comparaciones a una de las cinco respuestas |
 | `fit_sources_internal(taller, bici, trabajo, fecha, piezas)` | Lo que se sabe de la bici, en orden: lo nuevo del trabajo, lo puesto, la ficha, la foto, el aro escrito |
+| `fit_usual_internal(tipo, fuentes)` | Al final y sólo donde nadie midió, lo normal en una bici así (`bike_norms`): supuesto, nunca confirma. `bike_norms_exam_internal()` la apaga sola si lo medido le da la razón en menos de nueve de cada diez. No se supone lo que entra igual y frena mal: líquido, diámetro del disco, tiro del disco mecánico |
 | `fit_pick_internal(familia, lado, uniones, fuentes)` | Con qué se juzga: nada se confirma solo, y **lo que se saca es la mejor pista de lo que va**, como declarado |
 | `fit_parts_internal(taller, familia, productos)` | Lo que dice la ficha de esos productos, con el origen y la certeza de cada dato |
 | `bike_fit_board_v1(bici, familia, lo contado, productos)` | Qué le sirve a una bici registrada o contada: por tipo de pieza, qué lleva y de dónde se sabe, cuántos coinciden, cuántos hay y el dato que falta y decide. La usan «Repuestos» de la ficha de la bici y `what_fits` del asistente |
 | `fit_exam_internal(taller, familia, desde)` | El examen con lo ya hecho |
 | `job_part_options_internal(taller, pregunta, …)` | Con qué se resuelve lo que pide el diagnóstico, lo mejor primero |
 
-**Qué dijo el examen** (un año de trabajos, al 2027-01-02): ninguna pieza puesta sale «no calza», y 17 no
+**Qué dijo el examen** (un año de trabajos, al 2027-01-02): ninguna pieza puesta sale «no calza», y 18 no
 coinciden con la ficha, que es lo que hay que mirar. Los exámenes de antes daban mejor de lo que era:
 la ficha ya traía la válvula de la misma cámara que se evaluaba (89 de 89). Ahora se descarta lo que dejó
 ese mismo trabajo. **Lo que más falta saber:** la medida del neumático, los piñones de atrás y la forma de la

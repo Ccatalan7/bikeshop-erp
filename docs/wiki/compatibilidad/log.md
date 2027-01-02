@@ -167,3 +167,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   además del diámetro, cada pieza declara su propia medida para coincidir y se pregunta el dato
   que más separa lo que hay. En
   [modelo-vinabike](paginas/modelo-vinabike.md#qué-le-sirve-a-una-bici-2027-01-02).
+- 2027-01-02 — Lo normal en una bici así, medido con las fichas de fábrica, y ocho formas de
+  pastilla que faltaban: la K de Shimano estaba junto con la G
+  ([frenos de disco](paginas/frenos-de-disco.md),
+  [modelo-vinabike](paginas/modelo-vinabike.md#qué-le-sirve-a-una-bici-2027-01-02)).

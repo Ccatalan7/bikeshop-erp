@@ -3542,9 +3542,11 @@ salen los campos de cada ficha, lo que compara el motor, con qué se agrupa una 
 ficha de la bici se llena sola (`20270102150000`), con 256 modelos de fábrica cargados: 1.147 → 4.282 datos, y de 12 a 498 bicis con
 el diámetro exacto de su rueda. Todas las fichas de productos revisadas con GPT: 855 datos nuevos o corregidos y 68 archivados. Listas
 cerradas en todas las fichas (`20270102180000` y `190000`): de 397 campos que deciden, los abiertos bajaron de 176 a 5 (códigos y
-contenidos de un juego), y las dos piezas de una unión comparten su lista. El motor compara por 83 uniones de 33 tipos de pieza
+contenidos de un juego), y las dos piezas de una unión comparten su lista. El motor compara por 84 uniones de 33 tipos de pieza
 (`20270102200000` a `270000`); la ficha de la bici dice qué repuestos le sirven («Repuestos») y el asistente lo contesta con `what_fits`,
-también de una bici que no está registrada. Falta: llenar las 31 medidas nuevas de la ficha de la bici, encender familias de a una en el
+también de una bici que no está registrada. En las 72 bicis más recientes, 865 de 2.682 piezas tenían algo que les sirviera; con las
+medidas que se leen en los componentes de fábrica y lo normal en cada tipo de bici (`20270102280000`), 1.294. Las fichas de las bicis
+pasaron de 4.282 a 5.791 datos. El examen encontró que una maza sin lado se comparaba con las dos ruedas (`285000`, corregido). Falta: encender familias de a una en el
 diagnóstico (Master Schema §6.6), y usarlo al elegir un repuesto en el trabajo, en los chats y en la tienda.
 
 **R-411 · El comprador de AliExpress no cuenta para el despacho gratis lo elegido a mano (2027-01-02, abierto, chico).** Lo que

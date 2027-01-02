@@ -29,7 +29,7 @@ Para confirmar el freno de disco revisa estas cinco uniones [K24].
 | Montaje | Cómo se reconoce | Notas |
 |---|---|---|
 | **IS** (International Standard) | dos agujeros sin rosca con pernos transversales | para un cáliper post mount necesitas adaptador IS→PM |
-| **Post mount** (PM) | dos postes roscados | común en MTB. Confirma el disco nativo del cuadro o la horquilla (PM160, PM180…) |
+| **Post mount** (PM) | dos postes con hilo en el cuadro o la horquilla; los hoyos del cáliper dejan centrarlo | común en MTB. Confirma el disco nativo del cuadro o la horquilla (PM160, PM180…) |
 | **Flat mount** (FM) | apoyo plano del cáliper | común en ruta y gravel. Revisa montaje delantero o trasero y diámetro de disco admitido |
 
 [PT][Taller]
@@ -131,8 +131,22 @@ letra final del código de ZTTO es la que separa formas.
 | Elixir, DB1, DB3, DB5 y Level de forma chica simétrica | DS-06S | 02D |
 | SRAM Guide, G2 y Trail | DS-15S | 02F |
 | Magura MT2, MT4, MT6 y MT8 | DS-09S | 03F |
-| Zoom de piola (redonda de 18 mm con lengüeta) | DS-11S | 11C |
+| Zoom de piola (redonda con lengüeta, 18,5 × 23,1 mm) | DS-11S | 11C |
 | Redonda de 23,5 mm (JAK-5, B777) | DS-19S | |
+
+Otras formas que traen de fábrica las bicis que llegan [Fab]:
+
+| Forma | Cálipers | Repuesto |
+|---|---|---|
+| K de Shimano (con aletas, L) | BR-RX400, R7070, RS505, RS805, M9100 | K05S, K04S |
+| Tektro antigua | IO y Novela de antes de 2010 | N11.11 |
+| Tektro nueva | Novela desde 2010, IOX y Lyra | IOX.11, L10.11 |
+| Hayes CX, MX y Sole | CX Expert, CX Comp, MX-2 a MX-4, Bengal MB606 | Kool-Stop D220, PH02 |
+| Hayes HFX-9 | HFX-Mag, MX-1, Promax DSK-908 | EBC CFA277 |
+| Hayes Ryde | Dyno, Radar, Stroker Ryde, Prime | EBC CFA466 |
+
+La K y la G de Shimano son formas distintas. Un Novela se pide con foto: según el
+año lleva una u otra.
 
 Las referencias de DUST y ZTTO orientan la búsqueda por publicación y silueta.
 Antes de instalar verifica el cáliper, el retén y la forma completa. La MJ-944

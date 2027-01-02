@@ -47,7 +47,7 @@ Hay dos interruptores, uno en la base y otro en la app.
 `kWorkshopCompatibilityChecks` en la app. Las pruebas del motor lo encienden en
 su transacción.
 
-El cálculo nuevo compara por **uniones** (`fit_unions`, 2027-01-02): 83, de 33
+El cálculo nuevo compara por **uniones** (`fit_unions`, 2027-01-02): 84, de 33
 tipos de pieza. Cada una dice qué dato de la ficha se compara con qué dato de la
 bici, cuánto pesa que no coincida, qué lo resuelve, qué se pregunta y su fuente.
 Cámaras y cadenas conservan su propio cálculo. Al resolver el diagnóstico ordena
@@ -82,6 +82,21 @@ la persona haya medido.
   127,5 mm: se pregunta el largo del que sale, no la caja.
 - **Un modelo que no se reconoce entero no se adivina.** Si al nombre le sobra un
   número que no es año ni aro, es otra versión y quedan las posibles.
+- **Lo normal en una bici así** (`bike_norms`, 2027-01-02) entra donde nadie midió:
+  una de cerro lleva los mandos en 22,2 mm y el pedal de 9/16. Cada norma se probó
+  con las versiones de fábrica de los modelos del taller y se queda sólo si
+  acierta en nueve de cada diez. Ordena repuestos y nunca confirma, y lo que se
+  sabe de verdad siempre manda. Cada madrugada se compara con lo que el taller
+  midió, y la que baja de 90 % deja de usarse sola: el núcleo HG de una de 8
+  piñones acertó 17 de 19 y quedó fuera.
+- **No se supone lo que entra igual y frena mal**: el líquido, el diámetro del
+  disco y el tiro de un disco mecánico. Esos se leen en la pieza. Un supuesto
+  equivocado tiene que notarse al poner la pieza.
+- **Los componentes de fábrica dicen sus medidas.** De «trae un BR-MT200» sale la
+  forma de la pastilla, del cassette 12-32 el piñón más grande, y de los platos y
+  piñones de la misma versión, la capacidad.
+- **Un rayo se busca por su largo**, el de uno sano del mismo lado, y una tija por
+  la medida de la que sale.
 - **Lo que falta se anota ahí mismo** y va a la ficha de la bici como medido por
   el taller. La ficha guarda 31 medidas más desde ese día, entre ellas el largo
   del eje del motor, el círculo de pernos del volante, cómo se fija la pata de
@@ -236,8 +251,8 @@ Ver `test/unit/ali_listing_advisor_test.dart`.
 
 ## Qué queda por comprobar
 
-- Las 31 medidas nuevas de la ficha de la bici están casi vacías: se llenan con lo
-  que se mide en el taller y con las fichas de fábrica.
+- Cuántos platos y piñones tiene: es lo que más separa los repuestos de la
+  transmisión y falta en casi la mitad de las bicis que llegan.
 - El cuadro puede declarar la interfaz de postiza, el ancho máximo de neumático
   y el disco máximo trasero. Confirma que corresponda a la bici del cliente.
 - En 16 direcciones del extracto de inventario del 2027-01-01 hay 9 datos SHIS

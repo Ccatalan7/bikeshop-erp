@@ -187,6 +187,14 @@ const _padShapes = [
   'Magura MT de 2 pistones',
   'Zoom',
   'Redonda de 23,5 mm',
+  'Shimano K05S',
+  'SRAM Code',
+  'SRAM HRD',
+  'Tektro N11.11',
+  'Tektro IOX.11',
+  'Hayes CX y MX',
+  'Hayes HFX-9',
+  'Hayes Ryde',
 ];
 
 const _tireWidths = [

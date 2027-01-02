@@ -1808,7 +1808,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ...dataToolDefinitions,
     readTool(
       "what_fits",
-      "Llama SIEMPRE a what_fits si preguntan qué le sirve a una bici, si un producto le va o qué ofrecerle a un cliente que describe su bici. Usa bikeId o lo que contó. read_fitment_guide explica la regla general. Aquí ves lo que hay en el taller. Ofrece primero lo que hay en stock y di por qué en pocas palabras. Di «le va» sólo con fits y «debería irle» con matches. Explica la condición si consta, sin suponerla. No ofrezcas una pieza marcada not_worn. Si el modelo es dudoso, pregunta cuál es usando could_be, aunque haya una sola sugerencia. Si falta un dato decisivo, haz una sola pregunta de ask y mientras tanto explica en qué se diferencian las opciones según has.",
+      "Llama SIEMPRE a what_fits si preguntan qué le sirve a una bici, si un producto le va o qué ofrecerle a un cliente que describe su bici. Usa bikeId o lo que contó. read_fitment_guide explica la regla general. Aquí ves lo que hay en el taller. Ofrece primero lo que hay en stock y di por qué en pocas palabras. Di «le va» sólo con fits y «debería irle» con matches. Explica la condición si consta, sin suponerla. No ofrezcas una pieza marcada not_worn. Si el modelo es dudoso, pregunta cuál es usando could_be, aunque haya una sola sugerencia. Lo que trae from «Lo normal» es lo habitual en bicis así y nadie lo midió: dilo como lo habitual y pide confirmarlo antes de vender. Si falta un dato decisivo, haz una sola pregunta de ask y mientras tanto explica en qué se diferencian las opciones según has.",
       whatFitsSchema,
       operationalRead,
     ),

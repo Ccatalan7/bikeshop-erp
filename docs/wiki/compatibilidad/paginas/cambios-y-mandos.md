@@ -46,6 +46,7 @@ específicas [SB].
 
 - **Capacidad total** = (plato grande − plato chico) + (piñón grande − piñón
   chico). Debe ser menor o igual a la capacidad de la pata de cambio [Taller][Fab].
+  El TZ50 tiene capacidad de 34 y sube sólo hasta un piñón de 28. El TX35 llega a 34 [Fab].
 - **Piñón máximo** es el más grande que admite esa pata de cambio. Revisa
   el límite del modelo para la cantidad de platos que lleva la bici [BM][Fab].
 - **Largo de jaula** (corta, media, larga). Confirma la capacidad en dientes
