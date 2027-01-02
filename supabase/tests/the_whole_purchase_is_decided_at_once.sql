@@ -132,6 +132,19 @@ select is((select count(*)::integer from jsonb_array_elements(public.purchase_op
 select is(pg_temp.compra(), 'refused 100', 'lo rechazado pesa más que lo elegido');
 update public.purchase_lessons set retired_at = now() where tenant_id = pg_temp.i(1);
 
+-- Una marca más cara no saca la pieza del carro: cuánto deja se mira con la más barata que calza.
+set local session_replication_role = replica;
+update public.aliexpress_quotes set price = 90000 where tenant_id = pg_temp.i(1) and item_id = '300';
+set local session_replication_role = origin;
+select is(public.purchase_option_say_v1('pastillas:z1', '300', '31', 'listing_yes') #>> '{lessons,0,rule}', 'listing_yes', 'se elige una que cuesta más que el precio de venta');
+select is(pg_temp.compra(), 'ok 300', 'y ésa es la que va');
+select ok((select p.ratio > 1 from public.stock_need_position_internal(pg_temp.i(1)) p where p.need_key = 'pastillas:z1'), 'la pieza sigue valiendo lo que deja con la más barata');
+select ok((select n.suggest > 0 from public.stock_needs_now_internal(pg_temp.i(1)) n where n.need_key = 'pastillas:z1'), 'y sigue en el carro');
+update public.purchase_lessons set retired_at = now() where tenant_id = pg_temp.i(1) and retired_at is null;
+set local session_replication_role = replica;
+update public.aliexpress_quotes set price = 9000 where tenant_id = pg_temp.i(1) and item_id = '300';
+set local session_replication_role = origin;
+
 -- En sombra, pagar anota el producto del carro.
 set local session_replication_role = replica;
 insert into public.purchase_options (tenant_id, need_key, item_id, sku_id, fits, units, brand, product_id, seen) values (pg_temp.i(1), 'pastillas:z1', '20000', '21000', 'yes', 10, 'Beta', pg_temp.i(32), 'a');
