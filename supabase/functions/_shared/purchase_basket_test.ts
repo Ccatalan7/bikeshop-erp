@@ -59,7 +59,7 @@ Deno.test("un paquete más grande alcanza el cupón aunque no roten los dos pare
   assertEquals(best.pay, 15_620);
 });
 
-Deno.test("el envío no suma para el cupón y el medio peso se mide sin IVA", () => {
+Deno.test("el margen del 0,1 % rige sólo para el cupón, sin contar el despacho", () => {
   const offer = { code: "neto", over: 1_003, off: 100 };
   const price = (list: number) =>
     bestBasket(
@@ -69,11 +69,23 @@ Deno.test("el envío no suma para el cupón y el medio peso se mide sin IVA", ()
       [offer],
       rules,
     ).best;
-  // Faltan $0,57 con IVA, menos de $0,50 netos.
-  assertEquals(price(1_193).coupon, offer);
+  // Con $1.193 se redondea a favor del despacho. El cupón exige $1.194,76357.
+  assertEquals(price(1_193).coupon, null);
   assertEquals(price(1_193).shipping, 0);
   assertEquals(price(1_192).coupon, null);
   assertEquals(price(1_192).pay, 1_392);
+  assertEquals(price(1_194).coupon, null);
+  assertEquals(price(1_195).coupon, offer);
+  assertEquals(price(1_195).pay, 1_076);
+});
+
+Deno.test("un peso bajo el margen cambia el carro incluso si alcanzaba el mínimo anterior", () => {
+  const big = { ...coupon, over: 100_000 };
+  const needs = [need("piola", [way("justa", 119_118), way("otra", 119_119)])];
+  const result = bestBasket(needs, [big], rules);
+  assertEquals(result.best.ways.piola, "otra");
+  assertEquals(result.best.pay, 116_739);
+  assertEquals(result, bruteForce(needs, [big], null));
 });
 
 Deno.test("un solo despacho por grupo, con mínimo común y tarifas distintas", () => {
@@ -196,10 +208,30 @@ Deno.test("sobrantes al menor costo unitario, hasta el cuarto mes", () => {
   ]);
   const { best } = bestBasket([n], [], rules);
   assertEquals(best.ways.pares, "6");
-  assertEquals(best.spare, 2_960); // $800 × (0,97 + 0,94 + 0,91 + 0,88).
-  assertEquals(best.score, 3_040);
+  assertEquals(best.spare, 2_184); // $800 × (0,94 + 0,91 + 0,88).
+  assertEquals(best.score, 3_816);
   const slow = bestBasket([{ ...n, monthly: 0.5 }], [], rules).best;
-  assertEquals(slow.spare, 1_456);
+  assertEquals(slow.spare, 704);
+});
+
+Deno.test("la existencia, lo que viene y lo pedido consumen los mismos ocho meses", () => {
+  const box = need("pares", [way("6", 6_000, { units: 6 })], { wanted: 2 });
+  const value = (ahead: number, monthly = 1) =>
+    bestBasket([{ ...box, ahead, monthly }], [], { ...rules, months: 8 }).best.spare;
+  assertEquals(value(2), 3_220); // Meses 5, 6, 7 y 8.
+  assertEquals(value(5), 760);
+  assertEquals(value(6), 0);
+  assertEquals(value(1, 0.5), 760);
+  assertEquals(value(2, 0.5), 0);
+  assertEquals(value(1, 4), 970 + 3 * 940);
+});
+
+Deno.test("con stock para ocho meses el paquete grande pierde su ventaja", () => {
+  const choices = [way("justo", 1_000), way("dos", 1_500, { units: 2 })];
+  const choose = (ahead: number) =>
+    bestBasket([need("piola", choices, { ahead })], [], { ...rules, months: 8 }).best;
+  assertEquals(choose(0).ways.piola, "dos");
+  assertEquals(choose(8).ways.piola, "justo");
 });
 
 Deno.test("el redondeo final conserva las fracciones del cupón y de los sobrantes", () => {
@@ -211,18 +243,18 @@ Deno.test("el redondeo final conserva las fracciones del cupón y de los sobrant
     rules,
   );
   assertEquals(best.pay, 998);
-  assertEquals(best.spare, 323);
-  assertEquals(best.score, 674);
+  assertEquals(best.spare, 303);
+  assertEquals(best.score, 694);
 });
 
 Deno.test("un sobrante grande de medio peso se redondea hacia arriba", () => {
   const { best } = bestBasket(
-    [need("x", [way("5", 300_000_025, { units: 5 })])],
+    [need("x", [way("5", 300_000_250, { units: 5 })])],
     [],
     rules,
   );
-  assertEquals(best.spare, 222_000_019);
-  assertEquals(best.score, 78_000_007);
+  assertEquals(best.spare, 163_800_137);
+  assertEquals(best.score, 136_200_114);
 });
 
 Deno.test("el riesgo, los sobrantes y el envío no aumentan el subtotal del cupón", () => {
@@ -239,17 +271,17 @@ Deno.test("el riesgo, los sobrantes y el envío no aumentan el subtotal del cup�
 
 Deno.test("dos cupones equivalentes se resuelven por código sin tocar la entrada", () => {
   const coupons = [{ ...coupon, code: "Z" }, { ...coupon, code: "A" }];
-  const needs = [need("a", [way("a", 17_850)])];
+  const needs = [need("a", [way("a", 17_868)])];
   const { best } = bestBasket(needs, coupons, rules);
   assertEquals(best.coupon?.code, "A");
-  assertEquals(best.pay, 15_470);
+  assertEquals(best.pay, 15_488);
   assertEquals(coupons[0].code, "Z");
 });
 
 Deno.test("empates por pago, preocupación e id, independientes del orden de entrada", () => {
   const rows = [
     need("pago", [way("a", 1_100), way("b", 1_000, { worry: 100 })]),
-    need("riesgo", [way("a", 200, { units: 2, worry: 97 }), way("b", 200)]),
+    need("riesgo", [way("a", 200, { units: 2, worry: 94 }), way("b", 200)]),
     need("id", [way("z", 500), way("a", 500)]),
   ];
   const copy = structuredClone(rows);
@@ -261,12 +293,12 @@ Deno.test("empates por pago, preocupación e id, independientes del orden de ent
 });
 
 // 840 es múltiplo de 1 a 8. Así el oráculo calcula hasta los sobrantes en enteros.
-function bruteForce(needs: Need[], coupons: Coupon[], budget: number | null) {
+function bruteForce(needs: Need[], coupons: Coupon[], budget: number | null, months = 4) {
   const scale = 840 * 100;
   const pesos = (n: number) => Math.round(n / scale);
-  const reaches = (list: number, over: number) => list * 200 >= (2 * over - 1) * 119;
+  const reaches = (list: number, over: number) => list * 100_000 >= over * 119_119;
   const fee = (w: Way, sum = w.list) =>
-    w.freeOver !== null && reaches(sum, w.freeOver) ? 0 : w.shipping;
+    w.freeOver !== null && sum * 200 >= (2 * w.freeOver - 1) * 119 ? 0 : w.shipping;
   const rows = [...needs].sort((a, b) => a.key.localeCompare(b.key));
 
   function quote(picks: (Way | null)[], apart: boolean): Basket {
@@ -284,8 +316,8 @@ function bruteForce(needs: Need[], coupons: Coupon[], budget: number | null) {
       worry += w.worry;
       const unit = Math.min(...n.ways.map((x) => x.list * 840 / x.units));
       for (let j = 1; j <= w.units - n.wanted; j++) {
-        const month = Math.ceil(j / n.monthly);
-        if (month <= 4) spare += unit * (100 - 3 * month);
+        const month = Math.ceil(((n.ahead ?? 0) + n.wanted + j) / n.monthly);
+        if (month <= months) spare += unit * (100 - 3 * month);
       }
       if (apart || w.parcel === null) shipping += fee(w);
       else groups.set(w.parcel, [...(groups.get(w.parcel) ?? []), w]);
@@ -346,17 +378,19 @@ function generator(seed: number) {
   };
 }
 
-Deno.test("coincide con fuerza bruta en 500 compras con semilla fija", () => {
+Deno.test("coincide con fuerza bruta en 500 compras a cuatro meses y 500 a ocho", () => {
   const random = generator(0xB01);
-  for (let trial = 0; trial < 500; trial++) {
+  for (let trial = 0; trial < 1_000; trial++) {
     const budget = trial % 3 ? random(6000) : null;
-    const rules = { tax: 1.19, holding: 0.03, months: 4, budget };
+    const months = trial < 500 ? 4 : 8;
+    const rules = { tax: 1.19, holding: 0.03, months, budget };
     const needs = Array.from({ length: 1 + random(5) }, (_, i): Need => {
       const wanted = 1 + random(3);
       return {
         key: String(5 - i),
         must: !!random(2),
         wanted,
+        ahead: months === 4 ? undefined : random(8),
         monthly: random(7) / 2,
         skip: random(20) * 200,
         ways: Array.from({ length: random(8) ? 1 + random(4) : 0 }, (_, j) => ({
@@ -375,7 +409,7 @@ Deno.test("coincide con fuerza bruta en 500 compras con semilla fija", () => {
       over: 500 + random(9) * 500,
       off: 1 + random(5) * 100,
     }));
-    const expected = bruteForce(needs, coupons, budget);
+    const expected = bruteForce(needs, coupons, budget, months);
     assertEquals(bestBasket(needs, coupons, rules), expected, `Caso ${trial}`);
   }
 });
@@ -392,8 +426,8 @@ Deno.test("un millón de combinaciones en menos de medio segundo", () => {
   const start = performance.now();
   const { best } = bestBasket(needs, [coupon], rules);
   const elapsed = performance.now() - start;
-  assertEquals(best.list, 17_850);
-  assertEquals(best.pay, 15_470);
+  assertEquals(best.list, 17_900);
+  assertEquals(best.pay, 15_520);
   assert(elapsed < 500, `Demoró ${elapsed} ms`);
 });
 

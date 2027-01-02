@@ -125,6 +125,9 @@ comprador tiene su ruta, `purchase_plan`.
 - El ahorro se mide contra el mismo carro con las publicaciones de siempre **y su propio cupón**. Si no, el cupón parece
   mérito de la elección.
 - La primera «memoria» guardaba cifras que la base ya entregaba en cada compra. Estorbaban.
+- Una factura no siempre anota los números de todos sus pedidos, y casi ninguna publicación tiene producto conocido: pieza por
+  pieza, ninguna de las 32 líneas pagadas figuraba completa aunque las tres compras llegaron enteras. Si llegó todo lo de la
+  factura, llegaron todos sus pedidos; sólo cuando falta algo hace falta saber qué venía en cuál.
 - El mismo producto en otra tienda también es una opción: el 2027-01-02 no estaba entre las comparadas, y uno salía 35 %
   menos que el elegido. Se vio dibujando el carro con los datos de verdad antes de prenderlo.
 

@@ -12,7 +12,11 @@ import {
   type Plan,
 } from "./purchase_buyer.ts";
 
-const option = (id: string, price: number, over: Partial<Option> = {}): Option => ({
+const option = (
+  id: string,
+  price: number,
+  over: Partial<Option> = {},
+): Option => ({
   id,
   units: 1,
   price,
@@ -39,7 +43,11 @@ const option = (id: string, price: number, over: Partial<Option> = {}): Option =
   days: [9, 14],
   ...over,
 });
-const need = (key: string, options: Option[], over: Partial<Need> = {}): Need => ({
+const need = (
+  key: string,
+  options: Option[],
+  over: Partial<Need> = {},
+): Need => ({
   need: key,
   label: key,
   count: "unidad",
@@ -78,13 +86,19 @@ const campaign = (over: Partial<Campaign> = {}): Campaign => ({
 
 Deno.test("las pastillas más caras completan el cupón y bajan el total con IVA", () => {
   const plan = optimize(brief([
-    need("pastillas:b01", [option("1:1", 5700, { usual: true }), option("1:2", 5900)]),
+    need("pastillas:b01", [
+      option("1:1", 5700, { usual: true }),
+      option("1:2", 5912),
+    ]),
     need("piñón", [option("2:1", 6000, { usual: true })]),
   ], { campaign: campaign() }));
-  assertEquals(plan.picks.find((p) => p.need === "pastillas:b01")?.option, "1:2");
-  assertEquals(plan.totals.listed, 11900);
+  assertEquals(
+    plan.picks.find((p) => p.need === "pastillas:b01")?.option,
+    "1:2",
+  );
+  assertEquals(plan.totals.listed, 11912);
   assertEquals(plan.totals.coupon?.code, "ENE");
-  assertEquals(plan.totals.pay, 9520);
+  assertEquals(plan.totals.pay, 9532);
   assertEquals(plan.totals.usual, 11700);
 });
 
@@ -92,8 +106,12 @@ Deno.test("Choice suma dos tiendas para el despacho, y las demás van cada una p
   const cost = (choice: boolean, store_id: string) => {
     const shared = { choice, usual: true, free_over: 10000 };
     return optimize(brief([
-      need("maza", [option("1:1", 6000, { ...shared, shipping: 2100, store_id: "a" })]),
-      need("motor", [option("2:1", 5900, { ...shared, shipping: 1800, store_id })]),
+      need("maza", [
+        option("1:1", 6000, { ...shared, shipping: 2100, store_id: "a" }),
+      ]),
+      need("motor", [
+        option("2:1", 5900, { ...shared, shipping: 1800, store_id }),
+      ]),
     ])).totals;
   };
   assertEquals(cost(true, "b").shipping, 0);
@@ -123,27 +141,55 @@ Deno.test("la marca nueva sólo se ofrece si ahorra $1.500 aun perdiendo el cup�
 Deno.test("van los paquetes justos: sumar uno para el cupón lo decide una persona", () => {
   const packs = (wanted: number, units: number, stock: number) =>
     optimize(brief([
-      need("piola", [option("1:1", 6000, { stock, units })], { monthly: 9, wanted }),
-    ], { campaign: campaign({ coupons: [{ code: "DOS", over: 10000, off: 6000 }] }) }))
+      need("piola", [option("1:1", 6000, { stock, units })], {
+        monthly: 9,
+        wanted,
+      }),
+    ], {
+      campaign: campaign({
+        coupons: [{ code: "DOS", over: 10000, off: 6000 }],
+      }),
+    }))
       .picks[0]?.packs;
-  assertEquals([packs(1, 1, 9), packs(5, 2, 9), packs(5, 2, 2)], [1, 3, undefined]);
+  assertEquals([packs(1, 1, 9), packs(5, 2, 9), packs(5, 2, 2)], [
+    1,
+    3,
+    undefined,
+  ]);
 });
 
 Deno.test("lo que suele bajar y lo que se demora en llegar pesan al elegir, no en el total", () => {
-  const choose = (first: Partial<Option>, second: Partial<Option>, loses = 10000) =>
+  const choose = (
+    first: Partial<Option>,
+    second: Partial<Option>,
+    loses = 10000,
+  ) =>
     optimize(brief([
-      need("disco", [option("1:1", 10000, first), option("2:1", 10300, second)], { loses }),
+      need(
+        "disco",
+        [option("1:1", 10000, first), option("2:1", 10300, second)],
+        { loses },
+      ),
     ]));
   assertEquals(choose({}, {}).picks[0].option, "1:1");
   const learned = choose({}, { likely: [0.1, 0.1, 0.2] });
   assertEquals([learned.picks[0].option, learned.totals.pay], ["2:1", 10300]);
-  assertEquals(choose({ days: [20, 35] }, { days: [7, 12] }).picks[0].option, "2:1");
-  assertEquals(choose({ days: [20, 35] }, { days: [7, 12] }, 0).picks[0].option, "1:1");
+  assertEquals(
+    choose({ days: [20, 35] }, { days: [7, 12] }).picks[0].option,
+    "2:1",
+  );
+  assertEquals(
+    choose({ days: [20, 35] }, { days: [7, 12] }, 0).picks[0].option,
+    "1:1",
+  );
 });
 
 Deno.test("lo que se ahorra es contra el mismo carro con la de siempre, también con su cupón", () => {
   const { totals } = optimize(brief([
-    need("pastillas:b01", [option("1:1", 13000, { usual: true }), option("1:2", 12500)]),
+    need("pastillas:b01", [
+      option("1:1", 13000, { usual: true }),
+      option("1:2", 12500),
+    ]),
   ], { campaign: campaign() }));
   assertEquals([totals.pay, totals.usual], [10120, 10620]);
 });
@@ -161,7 +207,10 @@ Deno.test("en Chile el precio es por unidad, en AliExpress por paquete", () => {
 });
 
 const january = campaign({ starts_on: "2027-01-08", ends_on: "2027-01-10" });
-const motor = need("motor", [option("1:1", 11900)], { loses: 3000, monthly: 2 });
+const motor = need("motor", [option("1:1", 11912)], {
+  loses: 3000,
+  monthly: 2,
+});
 
 Deno.test("espera si el cupón cubre la venta en riesgo y la fecha está confirmada", () => {
   const buy = (next: Campaign, open: Campaign | null = null) =>
@@ -174,11 +223,17 @@ Deno.test("espera si el cupón cubre la venta en riesgo y la fecha está confirm
   });
   assertEquals(buy({ ...january, expected: true }).wait, null);
   assertEquals(buy(january, campaign()).wait, null);
-  assertEquals(buy({ ...january, starts_on: "2027-01-23", ends_on: "2027-01-25" }).wait, null);
+  assertEquals(
+    buy({ ...january, starts_on: "2027-01-23", ends_on: "2027-01-25" }).wait,
+    null,
+  );
 });
 
 Deno.test("el cambio de una bici en el taller sale hoy y sólo el motor espera", () => {
-  const urgent = need("cambio", [option("2:1", 2000)], { must: true, loses: 0 });
+  const urgent = need("cambio", [option("2:1", 2000)], {
+    must: true,
+    loses: 0,
+  });
   const plan = optimize(brief([motor, urgent], { next: january }));
   assertEquals(plan.picks.map((p) => p.need), ["cambio"]);
   assertEquals(plan.left.map((p) => [p.need, p.kind]), [["motor", "wait"]]);
@@ -189,11 +244,11 @@ Deno.test("el cambio de una bici en el taller sale hoy y sólo el motor espera",
 Deno.test("se compra todo hoy si dos despachos se comen el cupón", () => {
   const parcel = { choice: true, shipping: 1900, free_over: 11000 };
   const plan = optimize(brief([
-    { ...motor, options: [option("1:1", 11900, parcel)] },
+    { ...motor, options: [option("1:1", 11912, parcel)] },
     need("cambio", [option("2:1", 2000, parcel)], { must: true }),
   ], { next: january }));
   assertEquals(plan.wait, null);
-  assertEquals(plan.totals.pay, 13900);
+  assertEquals(plan.totals.pay, 13912);
 });
 
 const pads = need("pastillas:b01", [
@@ -202,7 +257,11 @@ const pads = need("pastillas:b01", [
   option("333:3", 7000, { trusted: false }),
 ]);
 const cart = brief([pads]);
-const pick = (option = "111:1", kind: Plan["picks"][number]["kind"] = "price", why = "") => ({
+const pick = (
+  option = "111:1",
+  kind: Plan["picks"][number]["kind"] = "price",
+  why = "",
+) => ({
   need: pads.need,
   option,
   packs: 1,
@@ -213,11 +272,26 @@ const answer = (picks: unknown[], over = {}) => ({
   stop_reason: "end_turn",
   content: [{
     type: "text",
-    text: JSON.stringify({ picks, left: [], offers: [], says: "", learned: [], ...over }),
+    text: JSON.stringify({
+      picks,
+      left: [],
+      offers: [],
+      says: "",
+      learned: [],
+      ...over,
+    }),
   }],
 });
-const call = (id: string, name: string, input: unknown) => ({ type: "tool_use", id, name, input });
-const deps = (message: Record<string, unknown>, over: Partial<BuyerDeps> = {}): BuyerDeps => ({
+const call = (id: string, name: string, input: unknown) => ({
+  type: "tool_use",
+  id,
+  name,
+  input,
+});
+const deps = (
+  message: Record<string, unknown>,
+  over: Partial<BuyerDeps> = {},
+): BuyerDeps => ({
   elapsed: () => 0,
   claude: () => Promise.resolve(message),
   search: () => Promise.resolve([]),
@@ -225,14 +299,22 @@ const deps = (message: Record<string, unknown>, over: Partial<BuyerDeps> = {}): 
 });
 
 Deno.test("un id inventado, paquetes imposibles o líneas repetidas no cambian el óptimo", async () => {
-  for (const picks of [[pick("999:5")], [{ ...pick(), packs: 2 }], [pick(), pick()], []]) {
+  for (
+    const picks of [[pick("999:5")], [{ ...pick(), packs: 2 }], [
+      pick(),
+      pick(),
+    ], []]
+  ) {
     const { plan } = await buy(cart, deps(answer(picks)));
     assertEquals(plan, optimize(cart));
   }
 });
 
 Deno.test("Claude sólo puede proponer la marca nueva, incluso si la elige para comprar", async () => {
-  const { plan } = await buy(cart, deps(answer([pick("333:3")], { says: "Total $7.000" })));
+  const { plan } = await buy(
+    cart,
+    deps(answer([pick("333:3")], { says: "Total $7.000" })),
+  );
   assertEquals(plan.picks[0].option, "111:1");
   assertEquals(plan.offers.map((o) => [o.option, o.saves]), [["333:3", 3000]]);
   assertEquals(plan.totals.pay, 10000);
@@ -240,28 +322,41 @@ Deno.test("Claude sólo puede proponer la marca nueva, incluso si la elige para 
 });
 
 Deno.test("más de 5% exige un motivo de calidad, tienda o venta en la línea cambiada", async () => {
-  for (const p of [pick("222:2", "price", "Más cara"), pick("222:2", "quality", " ")]) {
+  for (
+    const p of [
+      pick("222:2", "price", "Más cara"),
+      pick("222:2", "quality", " "),
+    ]
+  ) {
     assertEquals((await buy(cart, deps(answer([p])))).plan, optimize(cart));
   }
   const choice = pick("222:2", "quality", "Nota 4,5 en vez de 3,5");
-  const { plan, error } = await buy(cart, deps(answer([choice], { totals: { pay: 1 } })));
+  const { plan, error } = await buy(
+    cart,
+    deps(answer([choice], { totals: { pay: 1 } })),
+  );
   assertEquals(error, null);
   assert(plan.reviewed);
-  assertEquals(plan.picks, [choice]);
+  assertEquals(plan.picks, [{ ...choice, price: 10600 }]);
   assertEquals(plan.totals.pay, 10600);
   const capped = { ...cart, budget: 10500 };
-  assertEquals((await buy(capped, deps(answer([choice])))).plan, optimize(capped));
+  assertEquals(
+    (await buy(capped, deps(answer([choice])))).plan,
+    optimize(capped),
+  );
 });
 
 Deno.test("basta superar $3.000 aunque sea menos de 5%, y el límite exacto se admite", async () => {
   for (const extra of [3000, 3001]) {
-    const b = brief([need(pads.need, [option("1", 100000), option("2", 100000 + extra)])]);
+    const b = brief([
+      need(pads.need, [option("1", 100000), option("2", 100000 + extra)]),
+    ]);
     const { plan } = await buy(b, deps(answer([pick("2")])));
     assertEquals(plan.reviewed, extra === 3000);
   }
 });
 
-Deno.test("no conviene traerlo, con motivo y memoria tomada de pagos reales", async () => {
+Deno.test("queda fuera con motivo y los índices de la memoria antigua ya no enseñan", async () => {
   const why = "La variante es para otro freno";
   const b = { ...cart, paid: [{ way: "Choice", off: 0.05, lines: 7 }] };
   const { plan } = await buy(
@@ -275,8 +370,7 @@ Deno.test("no conviene traerlo, con motivo y memoria tomada de pagos reales", as
   assert(plan.reviewed);
   assertEquals(plan.picks, []);
   assertEquals(plan.left[0].why, why);
-  assertEquals(plan.learned.length, 1);
-  assert(plan.learned[0].says.includes("5%"));
+  assertEquals(plan.learned, []);
   assertEquals(plan.says?.length, 110);
   assert(!plan.says?.includes("\n"));
 });
@@ -287,8 +381,14 @@ Deno.test("API caída, corte de tokens, rechazo o respuesta ilegible dejan la cu
       deps({}, { claude: () => Promise.reject(new Error("sin_red")) }),
       deps({ ...answer([pick()]), stop_reason: "max_tokens" }),
       deps({ ...answer([pick()]), stop_reason: "refusal" }),
-      deps({ stop_reason: "end_turn", content: [{ type: "text", text: "no sé" }] }),
-      deps({ stop_reason: "end_turn", content: [{ type: "text", text: "{}" }] }),
+      deps({
+        stop_reason: "end_turn",
+        content: [{ type: "text", text: "no sé" }],
+      }),
+      deps({
+        stop_reason: "end_turn",
+        content: [{ type: "text", text: "{}" }],
+      }),
     ]
   ) {
     const result = await buy(cart, d);
@@ -310,14 +410,23 @@ Deno.test("calcular devuelve el pago y cuánto falta al próximo tramo, sin perd
         if (++turn === 1) {
           return Promise.resolve({
             stop_reason: "tool_use",
-            content: [signed, call("c1", "calcular", { picks: [pick("222:2")] })],
+            content: [
+              signed,
+              call("c1", "calcular", { picks: [pick("222:2")] }),
+            ],
           });
         }
-        const messages = request.messages as { content: { text?: string; content: string }[] }[];
+        const messages = request.messages as {
+          content: { text?: string; content: string }[];
+        }[];
         assertEquals<unknown>(messages[1].content[0], signed);
         const result = JSON.parse(messages[2].content[0].content);
-        assertEquals([result.pay, result.shipping, result.coupon], [10600, 0, null]);
-        assertEquals(result.next, { code: "ENE", off: 2380, missing: 1300 });
+        assertEquals([result.pay, result.shipping, result.coupon], [
+          10600,
+          0,
+          null,
+        ]);
+        assertEquals(result.next, { code: "ENE", off: 2380, missing: 1312 });
         return Promise.resolve(answer([pick()]));
       },
     }),
@@ -341,7 +450,11 @@ Deno.test("buscar agota sus tres cupos, el nuevo id sirve en calcular y en el ci
         if (++turn === 1) {
           const content = Array.from(
             { length: 5 },
-            (_, i) => call("b" + i, "buscar", { need: pads.need, words: "brake pads " + i }),
+            (_, i) =>
+              call("b" + i, "buscar", {
+                need: pads.need,
+                words: "brake pads " + i,
+              }),
           );
           content.push(call("c", "calcular", { picks: [pick("444:1")] }));
           return Promise.resolve({ stop_reason: "tool_use", content });
@@ -391,9 +504,9 @@ Deno.test("a los 110 segundos no parte otra vuelta, pero alcanza a guardar la pr
 
 Deno.test("sin pérdida por esperar, la próxima campaña puede justificar el paquete más caro", () => {
   const b = brief([
-    need("pastillas", [option("1", 11700), option("2", 11900)], { loses: 0 }),
+    need("pastillas", [option("1", 11700), option("2", 11912)], { loses: 0 }),
   ], { next: { ...january, expected: true } });
-  assertEquals(optimize(b).wait?.saves, 990);
+  assertEquals(optimize(b).wait?.saves, 978);
   b.needs[0].options[1].grade = 2;
   assertEquals(optimize(b).wait, null);
   b.needs[0].options[1].grade = 4;
@@ -430,23 +543,45 @@ Deno.test("pesan los pesos en riesgo, y la oferta se mide contra el carro finalm
       }],
     })),
   );
-  assertEquals(plan.offers, [{ need: pads.need, option: "8000", saves: 2000, why: "Mejor nota" }]);
+  assertEquals(plan.offers, [{
+    need: pads.need,
+    option: "8000",
+    saves: 2000,
+    why: "Mejor nota",
+  }]);
 });
 
 Deno.test("la confianza viene de la base y nunca revierte una duda de calce", () => {
-  const judged = [{ item_id: "9", sku_id: "1", fits: "yes", units: 1, grade: 3, reviews: 60 }];
+  const judged = [{
+    item_id: "9",
+    sku_id: "1",
+    fits: "yes",
+    units: 1,
+    grade: 3,
+    reviews: 60,
+  }];
   const saved = [option("9:1", 5950), option("8:2", 100)];
   assertEquals(foundOptions(saved, judged, [], 1.19), [saved[0]]);
   const doubt = [{ ...judged[0], fits: "doubt" }];
-  assertEquals(foundOptions({ options: saved }, doubt, [], 1.19)[0].trusted, false);
-  const q = { item_id: "9", sku_id: "1", state: "ok", price: 5000, price_include_tax: false };
+  assertEquals(
+    foundOptions({ options: saved }, doubt, [], 1.19)[0].trusted,
+    false,
+  );
+  const q = {
+    item_id: "9",
+    sku_id: "1",
+    state: "ok",
+    price: 5000,
+    price_include_tax: false,
+  };
   assertEquals(foundOptions(null, judged, [q], 1.19), []);
   const [fresh] = foundOptions(null, judged, [{ ...q, shipping: 0 }], 1.19);
   assertEquals([fresh.id, fresh.price, fresh.trusted], ["9:1", 5950, false]);
-  const card = { words: ["a", "b", "c"], must: ["B01S"], avoid: [] };
+  const card = { words: ["a", "b", "c"], must: ["B01S"], avoid: [], proof: ["B01S", "B03S"] };
   const concept = conceptFor({ ...pads, card }, "brake pads B01S");
   assertEquals(concept.card?.words, ["brake pads B01S"]);
   assertEquals(concept.card?.must, card.must);
+  assertEquals(concept.card?.proof, card.proof);
 });
 
 Deno.test("una respuesta final que llega tarde se descarta aunque el JSON sea válido", async () => {
@@ -465,21 +600,363 @@ Deno.test("una respuesta final que llega tarde se descarta aunque el JSON sea v�
   assertEquals(plan, optimize(cart));
 });
 
-Deno.test("la memoria distingue los tramos observados de una fecha probable", async () => {
-  const close = deps(answer([pick()], { learned: [1] }));
-  const { plan } = await buy({ ...cart, campaign: campaign() }, close);
-  assertEquals(plan.learned, [{
-    need: null,
-    says: "Enero · 2027-01-01 al 2027-01-03 · Cupón de $2.380 desde $11.900 con IVA",
-  }]);
-  const probable = await buy({ ...cart, next: { ...january, expected: true } }, close);
-  assertEquals(probable.plan.learned, []);
-});
-
 Deno.test("si una bici excede la caja se muestra lo que falta y no se agrega otra línea", () => {
   const now = { ...motor, must: true };
   const plan = optimize(brief([now, pads], { budget: 11000, next: january }));
   assertEquals(plan.picks.map((p) => p.need), [now.need]);
   assertEquals(plan.wait, null);
-  assert(plan.says?.includes("$900"));
+  assert(plan.says?.includes("$912"));
+});
+
+Deno.test("la probabilidad aprendida cambia la espera, una confirmada vale entera", () => {
+  const wait = (weight: number, expected = true) =>
+    optimize(brief([motor], { next: { ...january, expected, weight } })).wait;
+  assertEquals(wait(1 / 3), null);
+  assertEquals(wait(2 / 3)?.saves, 1587);
+  assertEquals(wait(0, false)?.saves, 2380);
+});
+
+const seen = {
+  id: "caja",
+  need: pads.need,
+  option_id: "111:1",
+  title: "Frenox B01",
+  variant: "10Pairs resina",
+  complete: false,
+  packs: 1,
+};
+const team = {
+  id: "equipo",
+  need: pads.need,
+  rule: "says",
+  target: null,
+  source: "team" as const,
+  says: "El paquete viene completo",
+};
+const previous = {
+  ...team,
+  id: "vieja",
+  source: "claude" as const,
+  says: "Buscar pastillas metálicas",
+};
+const learn = brief([{
+  ...pads,
+  options: [
+    {
+      ...pads.options[0],
+      title: "Frenox B01 metálicas",
+      variant: "10Pairs resina",
+    },
+    ...pads.options.slice(1),
+  ],
+}], { results: [seen], memory: [team, previous] });
+const proof = {
+  results: [] as string[],
+  options: ["111:1"],
+  searches: [] as string[],
+};
+const add = {
+  action: "add" as const,
+  need: pads.need,
+  id: "",
+  says: "En B01 la variante 10Pairs es de resina",
+  reason: "La variante contradice al título",
+  proof,
+};
+const close = async (learned: unknown[], b = learn) => {
+  const { error, plan } = await buy(b, deps(answer([pick()], { learned })));
+  assertEquals(error, null);
+  assert(plan.reviewed);
+  return plan;
+};
+
+Deno.test("se cotizan las variantes vistas, incluida la oferta, sin inventar precios antiguos", () => {
+  const p = optimize(learn);
+  assertEquals(p.quotes.map((q) => [q.option, q.quoted, q.usual]), [
+    ["111:1", 10000, 10000],
+    ["222:2", 10600, 10000],
+    ["333:3", 7000, 10000],
+  ]);
+  const packs = optimize(
+    brief([need("disco", [option("1", 7500, { units: 2 })], { wanted: 5 })]),
+  );
+  assertEquals(packs.quotes, [{
+    need: "disco",
+    option: "1",
+    brand: "ZTTO",
+    packs: 3,
+    quoted: 22500,
+    usual: null,
+  }]);
+  assertEquals(p.seen, []);
+});
+
+Deno.test("se reciben resultados y lecciones con id, sólo una revisión cerrada los da por vistos", async () => {
+  const { plan } = await buy(
+    learn,
+    deps({}, {
+      claude: (request) => {
+        const messages = request.messages as { content: { text: string }[] }[];
+        const b = JSON.parse(messages[0].content[0].text);
+        assertEquals(b.results, [seen]);
+        assertEquals(b.memory, [team, previous]);
+        assert(!("memoria" in b));
+        return Promise.resolve(
+          answer([pick()], { learned: [add], seen: ["inventada"] }),
+        );
+      },
+    }),
+  );
+  assertEquals(plan.learned, [add]);
+  assertEquals(plan.seen, ["caja"]);
+  const failed = await buy(learn, deps(answer([], { learned: [add] })));
+  assertEquals(failed.plan.seen, []);
+  assertEquals(failed.plan.learned, []);
+});
+
+Deno.test("no se aceptan datos del día, números parciales, ids, precios ni citas ajenas", async () => {
+  const bad = [
+    { ...add, proof: null },
+    { ...add, proof: { ...proof, options: [] } },
+    { ...add, proof: { ...proof, results: ["inventada"] } },
+    { ...add, proof: { ...proof, options: ["111:1", "otra"] } },
+    { ...add, proof: { ...proof, searches: ["B01"] } },
+    { ...add, need: "disco" },
+    ...[
+      "Diámetro 0",
+      "Diámetro 111",
+      "Diámetro 10000",
+      "Diámetro 10,5",
+      "10 ventas al año",
+      "10 pedidos recibidos sin problemas",
+      "Nota 1",
+      "Cuesta $10",
+      "Descuento 10%",
+    ].map((says) => ({ ...add, says })),
+  ];
+  for (const row of bad) assertEquals((await close([row])).learned, []);
+});
+
+Deno.test("sólo la búsqueda ejecutada permite aprender esa frase", async () => {
+  const words = "MT200 pads";
+  const good = {
+    ...add,
+    says: "Para B01 buscar MT200 pads",
+    proof: { ...proof, searches: [words] },
+  };
+  const fake = { ...add, proof: { ...proof, searches: ["B01S"] } };
+  let turns = 0;
+  const { plan } = await buy(
+    learn,
+    deps({}, {
+      claude: () =>
+        Promise.resolve(
+          ++turns === 1
+            ? {
+              stop_reason: "tool_use",
+              content: [call("b", "buscar", { need: pads.need, words })],
+            }
+            : answer([pick()], { learned: [fake, good] }),
+        ),
+      search: () => Promise.resolve([option("444:1", 10500)]),
+    }),
+  );
+  assertEquals(plan.learned, [good]);
+  assert(plan.quotes.some((q) => q.option === "444:1" && q.quoted === 10500));
+  assertEquals((await close([good])).learned, []);
+});
+
+Deno.test("una objeción al equipo sólo genera aviso y requiere un resultado", async () => {
+  const retire = {
+    ...add,
+    action: "retire" as const,
+    says: "",
+    id: team.id,
+    reason: "Faltaron piezas",
+  };
+  const result = {
+    ...retire,
+    proof: { ...proof, results: [seen.id], options: [] },
+  };
+  assertEquals((await close([retire])).alerts, []);
+  const plan = await close([result]);
+  assertEquals(plan.learned, []);
+  assertEquals(plan.alerts, [{ ...result, action: "alert" }]);
+  assertEquals(plan.picks[0].option, optimize(learn).picks[0].option);
+});
+
+Deno.test("para retirar o reemplazar se exige id vigente, motivo y prueba de la misma ficha", async () => {
+  const replace = { ...add, action: "replace" as const, id: previous.id };
+  const retire = { ...replace, action: "retire" as const, says: "" };
+  assertEquals((await close([replace, retire])).learned, [replace]);
+  assertEquals((await close([retire])).learned, [retire]);
+  assertEquals(
+    (await close([{ ...replace, reason: "" }, { ...retire, id: "retirada" }, {
+      ...replace,
+      need: null,
+    }, { ...replace, proof: {} }])).learned,
+    [],
+  );
+});
+
+Deno.test("tres cambios como máximo y sin desplazar lecciones para hacer espacio", async () => {
+  const rows = [
+    "Mirar el reverso",
+    "Comparar los bordes",
+    "Revisar la forma",
+    "Ver el ancho",
+  ]
+    .map((says) => ({ ...add, says }));
+  assertEquals((await close([add, add, ...rows])).learned, [
+    add,
+    rows[0],
+    rows[1],
+  ]);
+  const full = (need: string | null, size: number) => ({
+    ...learn,
+    memory: [
+      team,
+      ...Array.from({ length: size }, (_, i) => ({
+        ...previous,
+        need,
+        id: String(i),
+        says: "Otro criterio " + i,
+      })),
+    ],
+  });
+  for (const need of [pads.need, null]) {
+    const cap = need ? 5 : 12;
+    const row = { ...add, need };
+    assertEquals((await close([row], full(need, cap))).learned, []);
+    assertEquals((await close([row], full(need, cap - 1))).learned, [row]);
+  }
+});
+
+Deno.test("una lección no permite sacar el monto fijo ni aprobar una marca", async () => {
+  const fixed = need("fijo", [option("fijo:0", 2500)], { must: true });
+  const b = { ...learn, needs: [...learn.needs, fixed] };
+  const { plan } = await buy(
+    b,
+    deps(answer([pick()], {
+      left: [{ need: "fijo", kind: "no_option", why: "No hace falta" }],
+      learned: [add],
+    })),
+  );
+  assertEquals(plan, optimize(b));
+  const { plan: other } = await buy(
+    learn,
+    deps(answer([pick("333:3")], { learned: [add] })),
+  );
+  assertEquals(other.picks[0].option, "111:1");
+  assertEquals(other.learned, [add]);
+});
+
+Deno.test("un veto comprobable avisa aunque la respuesta no mencione el conflicto", async () => {
+  const veto = { ...team, rule: "store_no", target: "az", says: "Evitar esa tienda" };
+  const b = {
+    ...learn,
+    memory: [veto],
+    results: [{ ...seen, store_id: "az", paid_at: "2026-12-01" }],
+  };
+  const { alerts, learned } = await close([], b);
+  assertEquals(alerts.map((a) => [a.id, a.proof.results]), [[team.id, ["caja"]]]);
+  assertEquals(learned, []);
+  const later = { ...b, memory: [{ ...veto, on: "2026-12-15" }] };
+  assertEquals((await close([], later)).alerts, []);
+});
+
+Deno.test("una elección fija no se cambia, se deja fuera ni se posterga por un cupón", async () => {
+  const b = brief([{
+    ...pads,
+    fixed: true,
+    local: { supplier: "Cerro", cost: 10, on: "2027-01-01" },
+    loses: 0,
+  }], {
+    budget: 5000,
+    next: { ...january, coupons: [{ code: "X", over: 5000, off: 2000 }] },
+  });
+  const base = optimize(b);
+  assertEquals(base.picks.map((p) => [p.option, p.price]), [["111:1", 10000]]);
+  assertEquals(base.wait, null);
+  assertEquals(base.offers, []);
+  for (
+    const msg of [
+      answer([pick("222:2", "quality", "Mejor material")]),
+      answer([pick("333:3")]),
+      answer([{ ...pick(), packs: 2 }]),
+      answer([], { left: [{ need: pads.need, kind: "local", why: "En Chile" }] }),
+    ]
+  ) {
+    const result = await buy(b, deps(msg));
+    assert(result.error);
+    assertEquals(result.plan, base);
+  }
+  const { plan } = await buy(b, deps(answer([{ ...pick(), price: 1, why: "Cambiar" }])));
+  assert(plan.reviewed);
+  assertEquals(plan.picks, base.picks);
+});
+
+Deno.test("buscar una fija devuelve el motivo sin consultar la tienda ni gastar una búsqueda", async () => {
+  let called = 0, turn = 0;
+  const b = brief([{ ...pads, fixed: true }]);
+  const { plan } = await buy(
+    b,
+    deps({}, {
+      search: () => {
+        called++;
+        return Promise.resolve([]);
+      },
+      claude: (request) => {
+        if (++turn === 1) {
+          return Promise.resolve({
+            stop_reason: "tool_use",
+            content: [call("b", "buscar", { need: pads.need, words: "B01" })],
+          });
+        }
+        const messages = request.messages as {
+          content: { is_error: boolean; content: string }[];
+        }[];
+        assert(messages[2].content[0].is_error);
+        assert(JSON.parse(messages[2].content[0].content).error.includes("ya está elegida"));
+        return Promise.resolve(answer([pick()]));
+      },
+    }),
+  );
+  assert(plan.reviewed);
+  assertEquals(called, 0);
+});
+
+Deno.test("el precio guardado es por paquete, incluso al revisar y aunque Claude mande otro", async () => {
+  const n = { ...pads, wanted: 3 };
+  const b = brief([n]);
+  const { plan } = await buy(b, deps(answer([{ ...pick(), packs: 3, price: 1 }])));
+  assert(plan.reviewed);
+  for (const p of [plan, optimize(b)]) {
+    assertEquals(p.picks[0].price, 10000);
+    assertEquals(p.totals.listed, 30000);
+  }
+});
+
+Deno.test("en el límite del cupón falta el margen y en el del despacho no", () => {
+  const totals = (price: number) =>
+    optimize(
+      brief([need("aro", [option("1", price, { free_over: 10000, shipping: 1000 })])], {
+        campaign: campaign(),
+      }),
+    ).totals;
+  assertEquals(totals(11900).shipping, 0);
+  assertEquals(totals(11911).coupon, null);
+  assertEquals(totals(11912).coupon?.code, "ENE");
+});
+
+Deno.test("el comprador cuenta tanto las existencias como lo que viene antes de valorar sobras", () => {
+  const choice = (have: number, coming: number) =>
+    optimize(brief([need("piola", [
+      option("chico", 1000),
+      option("grande", 1400, { units: 2 }),
+    ], { have, coming, monthly: 1 })])).picks[0].option;
+  assertEquals(choice(0, 0), "grande");
+  assertEquals(choice(3, 4), "chico");
+  assertEquals(choice(0, 7), "chico");
+  assertEquals(choice(7, 0), "chico");
 });

@@ -13,6 +13,8 @@ export interface Way {
 export interface Need {
   key: string;
   wanted: number;
+  /** Lo que hay y lo que viene se vende antes de abrir el paquete nuevo. */
+  ahead?: number;
   monthly: number;
   skip: number;
   must: boolean;
@@ -67,8 +69,13 @@ interface Tier {
 
 const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
-// El medio peso es neto. La lista sólo puede subir en pesos enteros.
-function minimum(net: number | null, tax: number) {
+// Para contar el cupón se exige un margen del 0,1 % sobre el mínimo.
+export function minimum(net: number, tax: number) {
+  return Math.ceil(net * (tax * 100) * 1001 / 100_000);
+}
+
+// El despacho mantiene el redondeo a pesos netos.
+export function freeShippingAt(net: number | null, tax: number) {
   return net === null ? Infinity : Math.ceil((net - 0.5) * tax);
 }
 
@@ -90,12 +97,14 @@ function couponTiers(coupons: Coupon[], tax: number): Tier[] {
 function spareValue(need: Need, units: number, cheapest: Way, rules: Rules) {
   const extra = units - need.wanted;
   if (need.monthly <= 0 || extra <= 0) return 0;
+  // El plazo corre desde hoy, aunque las primeras ventas consuman lo ya cubierto.
+  const covered = Math.max(0, need.ahead ?? 0) + need.wanted;
   // En centésimos, el 3 % mensual no acumula error binario.
   const holding = 100 * rules.holding;
   let sold = 0, value = 0;
   for (let m = 1; m <= rules.months && sold < extra; m++) {
     // Acumular permite una salida cada dos meses si monthly es 0,5.
-    const total = Math.min(extra, Math.floor(m * need.monthly));
+    const total = Math.min(extra, Math.max(0, Math.floor(m * need.monthly - covered)));
     value += (total - sold) * Math.max(0, 100 - m * holding);
     sold = total;
   }
@@ -111,7 +120,7 @@ function prepare(needs: Need[], rules: Rules) {
       if (w.parcel === null) continue;
       if (!participants.has(w.parcel)) participants.set(w.parcel, new Set());
       participants.get(w.parcel)!.add(need);
-      if (w.shipping && w.list < minimum(w.freeOver, rules.tax)) {
+      if (w.shipping && w.list < freeShippingAt(w.freeOver, rules.tax)) {
         charged.add(w.parcel);
       }
     }
@@ -131,7 +140,7 @@ function prepare(needs: Need[], rules: Rules) {
     const choices: Choice[] = ways.map((way, index) => {
       const { id, list, parcel, worry } = way;
       const group = parcel === null ? -1 : groups.get(parcel) ?? -1;
-      const freeAt = minimum(way.freeOver, rules.tax);
+      const freeAt = freeShippingAt(way.freeOver, rules.tax);
       const fee = list < freeAt ? way.shipping : 0;
       const cash = list + (group < 0 ? fee : 0);
       const spare = spareValue(need, way.units, cheapest, rules);

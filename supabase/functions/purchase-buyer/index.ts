@@ -146,16 +146,16 @@ serve(async (req) => {
         },
       });
       if (found.error) throw new AliExpressError(found.error);
-      if (!found.options.length) return [];
       if (controller.signal.aborted) throw new AliExpressError("out_of_time");
       const { data, error } = await db.rpc("keep_purchase_options", {
         ...ids,
         p_need_key: n.need,
-        p_options: found.options.map((o) => ({ ...o, product_id: null })),
+        // Se conserva la búsqueda hecha, incluso si no encontró opciones.
+        p_options: { words, options: found.options.map((o) => ({ ...o, product_id: null })) },
         p_quotes: found.quotes,
         p_model: model,
       });
-      if (error) throw new AliExpressError("store_failed");
+      if (error || data === null) throw new AliExpressError("store_failed");
       return foundOptions(data, found.options, found.quotes, brief.tax);
     }
 
@@ -178,17 +178,18 @@ serve(async (req) => {
     clearTimeout(timer);
     reader?.stop();
   }
-  const { error: saveError } = await db.rpc("save_purchase_plan", {
+  const { data: saved, error: saveError } = await db.rpc("save_purchase_plan", {
     ...ids,
     p_plan: result.plan,
     p_model: model || null,
     p_error: result.error,
   });
-  if (saveError) return json({ ok: false, error: "store_failed" }, 502);
+  if (saveError || saved !== true) return json({ ok: false, error: "store_failed" }, 502);
   const tally = {
     reviewed: result.plan.reviewed,
     picks: result.plan.picks.length,
     left: result.plan.left.length,
+    alerts: result.plan.alerts.length,
     error: result.error,
     ms: elapsed(),
   };

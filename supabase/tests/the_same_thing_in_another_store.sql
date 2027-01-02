@@ -280,7 +280,8 @@ select public.keep_aliexpress_quotes_internal('9f229100-0000-4000-8000-000000000
 select is((select shipping from public.aliexpress_quotes where item_id = '1005000000000006'), 0.00, 'el anterior sirve para los mismos paquetes');
 select public.keep_aliexpress_quotes_internal('9f229100-0000-4000-8000-000000000001',
   '[{"item_id":"1005000000000006","sku_id":"61","packs":5,"state":"ok","currency":"CLP","price":7100,"price_has_tax":true,"stock":9,"rating":4.8,"error":"freight_508"}]');
-select is((select shipping from public.aliexpress_quotes where item_id = '1005000000000006'), null, 'y no para otra cantidad');
+select is((select jsonb_build_array(packs, shipping) from public.aliexpress_quotes where item_id = '1005000000000006'), '[2,0.00]'::jsonb,
+  'si para otra cantidad no se pudo leer, se queda la completa de hoy con su cantidad');
 
 -- Una publicación que cambió: vale sólo lo que se acaba de ver.
 select ok(pg_temp.guarda('9f229100-0003-4000-8000-000000000001', '[{"item_id":"1005000000000002","sku_id":"","verdict":"other","units":1,"differs":"modelo","seen":"a2"}]', '[]'), 'cambió');

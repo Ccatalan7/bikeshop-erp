@@ -229,7 +229,7 @@ Deno.test("lo que el taller ya decidió llega a las dos preguntas", () => {
   assert(JSON.stringify(judgeRequest(concept, card, [listing()], null, [null])).includes("Xtop"));
 });
 
-Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", async () => {
+function shop(writeCard: boolean) {
   const asked: [string, Record<string, string>][] = [];
   const envelope = (id: string, brand: string) => ({
     rsp_code: "200",
@@ -272,7 +272,7 @@ Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", 
     },
   });
   let turn = 0;
-  const found = await searchConcept(pads({ card: null }), {
+  const deps: Parameters<typeof searchConcept>[1] = {
     place: { country: "CL", currency: "CLP", language: "es_ES" },
     photo: () => Promise.resolve(null),
     ask: (method, params) => {
@@ -319,7 +319,7 @@ Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", 
     claude: () => {
       turn += 1;
       return Promise.resolve(
-        turn === 1 ? reply(card) : reply({
+        writeCard && turn === 1 ? reply(card) : reply({
           listings: [1, 2].map((at) => ({
             listing: at,
             brand: at === 1 ? "ZTTO" : "BUCKLOS",
@@ -331,7 +331,13 @@ Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", 
         }),
       );
     },
-  });
+  };
+  return { asked, deps };
+}
+
+Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", async () => {
+  const { asked, deps } = shop(true);
+  const found = await searchConcept(pads({ card: null }), deps);
   assertEquals(found.error, null);
   assertEquals(found.card, card);
   assertEquals(found.looked, 2);
@@ -347,6 +353,22 @@ Deno.test("la búsqueda entera: escribe la ficha, compara y cotiza con envío", 
     asked.filter(([method]) => method === "aliexpress.ds.text.search")
       .every(([, params]) => params.categoryId === "200003500"),
   );
+});
+
+Deno.test("sólo se vuelve a juzgar si cambia la caja", async () => {
+  const { deps } = shop(false);
+  const review = async (count: string, judged: Concept["judged"] = []) => {
+    const found = await searchConcept(pads({ count, judged }), deps);
+    assertEquals(found.error, null);
+    return found.options.map(({ item_id, seen }) => ({ item_id, seen }));
+  };
+  const pieces = await review("unidad");
+  assertEquals(pieces.length, 2);
+  assertEquals(await review("par", pieces), []);
+  const boxes = await review("caja de 100", pieces);
+  assertEquals(boxes.length, 2);
+  assertEquals(await review("caja de 100", boxes), []);
+  assertEquals((await review("caja de 50", boxes)).length, 2);
 });
 
 Deno.test("de lo que manda la base se lee sólo lo que se entiende", () => {
@@ -435,6 +457,17 @@ Deno.test("cuántas trae una que ya se compró lo sabe el taller, no la lectura"
   const concept = pads({ known: [{ item_id: "222", sku_id: "s4", units: 4 }] });
   const read = readJudged(said({ units: 1 }), concept, card, [{ listing: listing(), seen: "x" }]);
   assertEquals(read.options.map((option) => [option.units, option.fits]), [[4, "yes"]]);
+});
+
+Deno.test("si una variante conocida declara otra cantidad, hay que revisarla", () => {
+  const concept = pads({ known: [{ item_id: "222", sku_id: "s10", units: 4 }] });
+  for (const units of [4, 10]) {
+    const read = readJudged(said({ variant: 2, units }), concept, card, [{
+      listing: listing(),
+      seen: "x",
+    }]);
+    assertEquals(read.options.map((o) => [o.units, o.fits, o.why]), [[4, "doubt", "cantidad"]]);
+  }
 });
 
 Deno.test("sin marca no es el producto de otra marca, y cada producto trae su nota", () => {

@@ -524,7 +524,8 @@ export function checkOption(
     }
   }
   const stated = statedUnits(text, concept.count) ?? statedUnits(listing.title, concept.count);
-  if (!said.sure && stated !== null && stated !== said.units) {
+  // La misma variante puede traer otra cantidad en la compra siguiente.
+  if (stated !== null && stated !== said.units) {
     return { fits: "doubt", why: "cantidad" };
   }
   if (said.fits === "yes" && said.says) {
@@ -690,6 +691,8 @@ export async function searchConcept(concept: Concept, deps: SearchDeps): Promise
         known.proof,
         concept.lessons,
         listing.properties,
+        // Pasar de piezas a cajas cambia la cuenta. Las demás conservan su revisión.
+        ...(/^caja\b/i.test(concept.count) ? [concept.count] : []),
       ]);
       return [{ listing, seen }];
     } catch (error) {
