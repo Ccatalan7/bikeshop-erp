@@ -104,6 +104,7 @@ class TaskModel {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final String? completedBy;
+  final DateTime? cancelledAt;
   final DateTime? blockedAt;
   final String? blockedReason;
 
@@ -148,6 +149,7 @@ class TaskModel {
     this.startedAt,
     this.completedAt,
     this.completedBy,
+    this.cancelledAt,
     this.blockedAt,
     this.blockedReason,
     this.handoffNote,
@@ -286,6 +288,7 @@ class TaskModel {
       startedAt: _parseDate(json['started_at']),
       completedAt: _parseDate(json['completed_at']),
       completedBy: json['completed_by']?.toString(),
+      cancelledAt: _parseDate(json['cancelled_at']),
       blockedAt: _parseDate(json['blocked_at']),
       blockedReason: json['blocked_reason']?.toString(),
       handoffNote: (json['handoff_note']?.toString().trim().isEmpty ?? true)
@@ -368,6 +371,7 @@ class TaskModel {
     DateTime? startedAt,
     DateTime? completedAt,
     String? completedBy,
+    DateTime? cancelledAt,
     DateTime? blockedAt,
     String? blockedReason,
     String? handoffNote,
@@ -411,6 +415,7 @@ class TaskModel {
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       completedBy: completedBy ?? this.completedBy,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
       blockedAt: blockedAt ?? this.blockedAt,
       blockedReason: blockedReason ?? this.blockedReason,
       handoffNote: handoffNote ?? this.handoffNote,
@@ -424,6 +429,14 @@ class TaskModel {
   bool get isDone =>
       status == TaskStatus.completed || status == TaskStatus.cancelled;
   bool get isBlocked => status == TaskStatus.blocked;
+
+  /// Cuándo se cerró. Las completadas antes de agosto de 2026 no guardaron esa
+  /// hora: cuenta la última vez que se tocaron.
+  DateTime? get closedAt => switch (status) {
+        TaskStatus.completed => completedAt ?? updatedAt,
+        TaskStatus.cancelled => cancelledAt ?? updatedAt,
+        _ => null,
+      };
 
   /// El día del plazo como fecha de calendario. El plazo se guarda como las
   /// 00:00 UTC del día elegido —la app manda la medianoche sin zona y la base

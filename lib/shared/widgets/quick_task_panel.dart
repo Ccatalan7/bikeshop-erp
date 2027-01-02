@@ -10,6 +10,7 @@ import '../../modules/tasks/models/smart_task_job_item.dart';
 import '../../modules/tasks/models/smart_task_service_note.dart';
 import '../../modules/tasks/models/task_assignment_principal.dart';
 import '../../modules/tasks/models/task_model.dart';
+import '../../modules/tasks/models/task_tray.dart';
 import '../../modules/tasks/models/today_turn.dart';
 import '../../modules/tasks/services/task_service.dart';
 import '../../modules/tasks/widgets/service_note_thread.dart';
@@ -143,7 +144,7 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
   static const _tool = ToolbarTool.tasks;
 
   TaskTrayScope _scope = TaskTrayScope.inbox;
-  final Set<String> _collapsedSections = {'Completadas'};
+  final Set<String> _collapsedSections = {'Cerradas'};
   String? _openTaskId;
   final ScrollController _listScroll = ScrollController();
 
@@ -498,9 +499,8 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
     switch (_scope) {
       case TaskTrayScope.inbox:
         // Las mías y las que me dejaron por este turno.
-        final mine = service.tasks.where((task) =>
-            task.kind == TaskKind.task &&
-            (task.assignedTo == uid || (turns[task.id]?.isMine ?? false)));
+        final mine = service.tasks.where(
+            (task) => isInMyTaskInbox(task, userId: uid, turn: turns[task.id]));
         final open = mine.where((task) => !task.isDone).toList();
         // Aceptarla es de su responsable de siempre.
         bool awaits(TaskModel task) =>
@@ -546,12 +546,10 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
                   !task.isBlocked &&
                   task.dueDate == null &&
                   !isForToday(task)))),
-          _TraySection('Completadas',
-              sorted(mine.where((task) => task.isDone)).take(20).toList()),
+          _TraySection('Cerradas', recentlyClosedTasks(mine)),
         ];
       case TaskTrayScope.team:
-        final teamAll = service.tasks
-            .where((task) => task.visibility != TaskVisibility.private);
+        final teamAll = service.tasks.where(isTeamTask);
         final team =
             teamAll.where((task) => task.kind == TaskKind.task).toList();
         final notes =
@@ -586,12 +584,11 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
               emphasis: _SectionEmphasis.action),
           ...assigneeSections,
           _TraySection('Notas', sorted(notes.where((note) => !note.isDone))),
-          _TraySection('Completadas',
-              sorted(teamAll.where((task) => task.isDone)).take(20).toList()),
+          _TraySection('Cerradas', recentlyClosedTasks(teamAll)),
         ];
       case TaskTrayScope.personal:
-        final personal = service.tasks.where((task) =>
-            task.visibility == TaskVisibility.private && task.createdBy == uid);
+        final personal =
+            service.tasks.where((task) => isMyPersonalTask(task, userId: uid));
         final open = personal.where((task) => !task.isDone).toList();
         return [
           _TraySection('Vencidas', sorted(open.where(isOverdue)),
@@ -599,8 +596,7 @@ class _QuickTaskPanelState extends State<QuickTaskPanel> {
           _TraySection('Hoy', sorted(open.where(isToday))),
           _TraySection('Pendientes',
               sorted(open.where((task) => !isOverdue(task) && !isToday(task)))),
-          _TraySection('Completadas',
-              sorted(personal.where((task) => task.isDone)).take(20).toList()),
+          _TraySection('Cerradas', recentlyClosedTasks(personal)),
         ];
     }
   }
@@ -1788,6 +1784,7 @@ class _TaskRow extends StatelessWidget {
     final linkedContext = task.linkedContextTarget;
 
     final isNote = task.kind == TaskKind.note;
+    final isCancelled = !isNote && task.status == TaskStatus.cancelled;
     return Opacity(
       opacity: task.isDone ? 0.55 : 1,
       child: InkWell(
@@ -1797,6 +1794,7 @@ class _TaskRow extends StatelessWidget {
           label: isNote
               ? 'Nota ${task.title}${task.isDone ? ', archivada' : ''}'
               : 'Tarea ${task.title}${task.isBlocked ? ', bloqueada' : ''}'
+                  '${isCancelled ? ', cancelada' : ''}'
                   '${unseen ? ', nueva' : ''}'
                   '${turn == null || task.isDone ? '' : ', ${turn!.sign(now: DateTime.now())}'}',
           excludeSemantics: true,
@@ -1812,15 +1810,17 @@ class _TaskRow extends StatelessWidget {
                         ? (task.isDone
                             ? Icons.archive_outlined
                             : Icons.sticky_note_2_outlined)
-                        : task.isDone
-                            ? Icons.check_circle
-                            : task.isBlocked
-                                ? Icons.block
-                                : task.status == TaskStatus.inProgress
-                                    ? Icons.play_circle_outline
-                                    : Icons.radio_button_unchecked,
+                        : isCancelled
+                            ? Icons.cancel_outlined
+                            : task.isDone
+                                ? Icons.check_circle
+                                : task.isBlocked
+                                    ? Icons.block
+                                    : task.status == TaskStatus.inProgress
+                                        ? Icons.play_circle_outline
+                                        : Icons.radio_button_unchecked,
                     size: 17,
-                    color: isNote
+                    color: isNote || isCancelled
                         ? theme.colorScheme.onSurfaceVariant
                         : task.isDone
                             ? (roles?.success.accent ??
@@ -1858,6 +1858,11 @@ class _TaskRow extends StatelessWidget {
                           if (isNote && task.isDone)
                             const VbStatusBadge(
                                 label: 'Archivada',
+                                tone: VbStatusTone.neutral,
+                                dense: true),
+                          if (isCancelled)
+                            const VbStatusBadge(
+                                label: 'Cancelada',
                                 tone: VbStatusTone.neutral,
                                 dense: true),
                           if (!isNote &&

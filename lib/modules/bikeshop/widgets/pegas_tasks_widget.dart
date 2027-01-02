@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
+import '../../ai_assistant/models/agent_today.dart';
+import '../../ai_assistant/services/agent_today_controller.dart';
 import '../../tasks/models/task_assignment_principal.dart';
 import '../../tasks/models/task_model.dart';
+import '../../tasks/models/task_tray.dart';
+import '../../tasks/models/today_turn.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../shared/services/global_search/quick_task_draft.dart'
     show quickTaskPeople;
+import '../../../shared/services/device_identity.dart';
 import '../../../shared/utils/layer_rect.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_segmented.dart';
@@ -211,20 +216,25 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final today = context.select<AgentTodayController?, AgentToday?>(
+        (controller) => controller?.today);
     return Consumer<TaskService>(
       builder: (context, taskService, child) {
         final currentUserId = taskService.currentUserId;
-        final allTasks = taskService.tasks.where((task) {
-          switch (_trayScope) {
-            case PegasTasksTrayScope.inbox:
-              return task.assignedTo == currentUserId;
-            case PegasTasksTrayScope.team:
-              return task.visibility != TaskVisibility.private;
-            case PegasTasksTrayScope.personal:
-              return task.visibility == TaskVisibility.private &&
-                  task.createdBy == currentUserId;
-          }
-        }).toList();
+        final turns = todayTaskTurns(
+          today,
+          phone: DeviceIdentity.isPhone,
+          userId: currentUserId,
+        );
+        final allTasks = taskService.tasks
+            .where((task) => switch (_trayScope) {
+                  PegasTasksTrayScope.inbox => isInMyTaskInbox(task,
+                      userId: currentUserId, turn: turns[task.id]),
+                  PegasTasksTrayScope.team => isTeamTask(task),
+                  PegasTasksTrayScope.personal =>
+                    isMyPersonalTask(task, userId: currentUserId),
+                })
+            .toList();
 
         // Filter tasks
         final search = RowSearch(_searchQuery);

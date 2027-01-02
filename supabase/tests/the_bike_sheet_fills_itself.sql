@@ -114,6 +114,26 @@ select is((select rear_hub_spacing_mm from public.bikes where id = pg_temp.i(303
 select is(pg_temp.v(301, 'brakeType'), 'mechanical_disc', 'el modelo no pisa a la persona');
 select is(pg_temp.v(301, 'rearWheelBsdMm'), '622', 'ni entra una medida que no existe');
 
+-- Lo que ya se sabe dice qué versión es (20270102160000).
+update public.bike_model_sheets set varies = '{
+  "drivetrainConfig":[{"v":"3x7","in":["2019","2020"]},{"v":"2x8","in":["2022"]},{"v":"1x9","in":["Gen 3"]}],
+  "steererFit":[{"v":"straight_1_1_8","in":["2019","2020","2022"]},{"v":"tapered_1_1_8_1_5","in":["Gen 3"]}],
+  "handlebarClampMm":[{"v":31.8,"in":["2022"]},{"v":25.4,"in":["2019"]}],
+  "spindleInterface":[{"v":"square_jis","in":["2019"]}]}' where wheel_size = '';
+select public.fill_bike_sheets_internal(pg_temp.i(1));
+select is(pg_temp.v(301, 'steererFit'), null, 'sin saber nada más, las versiones no se ponen de acuerdo');
+update public.bike_profiles set technical_profile = jsonb_set(jsonb_set(technical_profile, '{values,drivetrainConfig}', '"2x8"'), '{sources,drivetrainConfig}', '"mechanic"') where bike_id = pg_temp.i(301);
+select public.fill_bike_sheets_internal(pg_temp.i(1));
+select is(pg_temp.v(301, 'steererFit') || ' ' || pg_temp.v(301, 'handlebarClampMm'), 'straight_1_1_8 31.8', 'contados dos platos y ocho piñones, es la de 2022');
+select is((select because -> 'versions' from public.bike_fact_reasons where bike_id = pg_temp.i(301) and fact_key = 'handlebarClampMm'), '["2022"]'::jsonb, 'y queda de qué versión salió');
+update public.bike_profiles set technical_profile = jsonb_set(technical_profile, '{values,drivetrainConfig}', '"3x7"') where bike_id = pg_temp.i(301);
+select public.fill_bike_sheets_internal(pg_temp.i(1));
+select is(pg_temp.v(301, 'steererFit'), 'straight_1_1_8', 'dos versiones de acuerdo también sirven');
+select is(pg_temp.v(301, 'handlebarClampMm') || pg_temp.v(301, 'spindleInterface'), null, 'lo que dice una sola de las dos que quedan, no');
+update public.bike_profiles set technical_profile = jsonb_set(technical_profile, '{values,drivetrainConfig}', '"1x12"') where bike_id = pg_temp.i(301);
+select public.fill_bike_sheets_internal(pg_temp.i(1));
+select is(pg_temp.v(301, 'steererFit'), null, 'si no es ninguna de las versiones, no se inventa');
+
 select ok(not public.bike_fact_valid_internal('rearWheelBsdMm', '585'), 'no hay llanta de 585');
 select ok(not public.bike_fact_valid_internal('spindleInterface', '"cuadrado"'), 'ni un eje fuera de la lista');
 select ok(not public.bike_fact_valid_internal('inventado', '1'), 'ni un dato que la ficha no tiene');

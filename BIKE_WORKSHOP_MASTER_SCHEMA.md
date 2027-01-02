@@ -300,6 +300,12 @@ fuente más directa: la pieza que lleva puesta (`history`), el servicio que se l
   pieza, la bici la sigue sola.
 - `bike_fact_valid_internal` es la lista de valores que existen: una llanta de 585 no entra por ningún lado.
 - Platos y piñones van en un solo dato (`3x7`), y por eso lo que sólo dice los de atrás todavía no cabe.
+- **El año casi nunca se sabe (13 de 606) y no hace falta** (`20270102160000`): `bike_model_sheets` guarda lo que es
+  igual en todas las versiones de un modelo y, de lo que cambia, qué versión dice qué. Lo que ya se sabe de la bici
+  descarta versiones (`bike_version_internal`): un Marlin 5 con dos platos es el de 2022, y con eso se saben su piñón
+  y su maza. `question` es la pregunta que más versiones separa.
+- **Su examen:** lo que dice contra lo que una persona ya había confirmado, 266 de 289 datos iguales. El aro, siempre;
+  los hoyos de las ruedas, lo más flojo: se cambian ruedas.
 
 La primera pasada, sólo con datos propios: el diámetro exacto de la rueda pasó de 12 a 494 bicis de 606, y los
 datos de todas, de 1.147 a 2.532.
