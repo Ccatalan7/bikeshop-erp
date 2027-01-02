@@ -487,7 +487,7 @@ with valores as (
   union all
   select u.key, m.v
     from public.fit_unions u join campos_vigentes c using (family,field)
-    join (values ('rear_derailleur_total_capacity_teeth','38'::jsonb),('grip_length_mm','135'::jsonb),
+    join (values ('rear_derailleur_total_capacity_teeth','38'::jsonb),('grip_length_mm','135'::jsonb),('tire_width_mm','54'::jsonb),
                  ('shifter_front_positions','3'::jsonb)) m(field,v) on m.field = u.field
    where u.reads = '{}' and c.permitidas is null
 )

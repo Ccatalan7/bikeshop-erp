@@ -97,7 +97,7 @@ select is(pg_temp.nombre(x.dicho), x.es, x.dicho) from (values
 
 select pg_temp.entra(41);
 create function pg_temp.describe(dicho jsonb, familia text default null) returns jsonb language sql as $$ select public.bike_fit_board_v1(null, familia, dicho) $$;
-select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5","wheel":"29"}'), 'tube') ->> 'takes', 'Aro 29 o 700C (622)', 'el modelo y su aro');
+select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5","wheel":"29"}'), 'tube') ->> 'takes', 'Aro 29 o 700C (622) · 50 a 60 mm', 'el modelo y su aro');
 select is((pg_temp.describe('{"model":"quillay cerro 5","wheel":"29"}') -> 'bike') - 'model_id',
   '{"ask":"¿Cuántos platos tiene?","name":"Quillay Cerro 5","wheels":["27.5\"","29\""],"versions":"2021 y 2022"}'::jsonb, 'dice qué modelo entendió y qué preguntar para distinguir su versión');
 select is(pg_temp.pieza(pg_temp.describe('{"model":"quillay cerro 5"}'), 'tube') ->> 'matches', '0', 'sin el aro el modelo deja dos medidas, y ninguna cámara se da por buena');
@@ -111,6 +111,20 @@ select is((select string_agg((x ->> 'name') || ' ' || (x ->> 'verdict'), ', ' or
     from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(603), pg_temp.i(601)]), 'tube') -> 'products') with ordinality y(x, n)),
   'Cámara 29 americana matches, Cámara 26 americana differs', 'por un repuesto puntual contesta también cuando no va');
 select is(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(607)]), 'rim_brake') ->> 'not_worn', 'true', 'y avisa si esa bici no lleva esa pieza');
+
+-- El neumático se parece al que usa: con 29 van los de cerro, y uno de calle del mismo diámetro queda al final.
+insert into public.products (id, tenant_id, name, sku, price, spec_template_id, inventory_qty, is_active) values
+  (pg_temp.i(611), pg_temp.i(1), 'Neumático 29x2.25', 'SIR-11', 25000, pg_temp.template('tire'), 2, true), (pg_temp.i(612), pg_temp.i(1), 'Neumático 700x25', 'SIR-12', 12000, pg_temp.template('tire'), 1, true),
+  (pg_temp.i(613), pg_temp.i(1), 'Neumático 622 sin ancho', 'SIR-13', 9000, pg_temp.template('tire'), 1, true);
+insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, value_number, source)
+select pg_temp.i(1), 'product', pg_temp.i(x.n), d.id, x.v, 'supplier_text' from (values (611, 'bead_seat_diameter_mm', 622), (611, 'tire_width_mm', 57), (612, 'bead_seat_diameter_mm', 622),
+  (612, 'tire_width_mm', 25), (613, 'bead_seat_diameter_mm', 622)) x(n, k, v) join public.spec_definitions d on d.key = x.k and d.tenant_id is null;
+select is((select string_agg((x ->> 'name') || ' ' || (x ->> 'verdict'), ', ' order by n) from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(null, null, '{"wheel":"29"}',
+    array[pg_temp.i(611), pg_temp.i(612), pg_temp.i(613)]), 'tire') -> 'products') with ordinality y(x, n)),
+  'Neumático 622 sin ancho matches, Neumático 29x2.25 matches, Neumático 700x25 differs', 'un ancho lejano va al final; uno que no se sabe no se castiga');
+select is(pg_temp.pieza(pg_temp.describe('{"wheel":"29"}', 'tire') , 'tire') #> '{missing}', null, 'y el ancho no se pide');
+select is((select jsonb_agg(k - 'sure') from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), 'tube'), 'tube') -> 'knows') k),
+  '[{"from":"Modelo","says":"Aro 29 o 700C (622)","label":"Aro"},{"from":"Taller","says":"Auto","label":"Válvula"}]'::jsonb, 'cada dato dice de dónde salió');
 
 -- Cada dato que compara una unión tiene nombre: si nace uno sin palabra, aquí se sabe cuál.
 select is((select string_agg(distinct u.fact, ', ') from public.fit_unions u where u.is_active and public.fit_fact_label_internal(u.fact) is null), null,
