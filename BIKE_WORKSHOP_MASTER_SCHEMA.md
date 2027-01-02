@@ -288,27 +288,17 @@ y lo de fábrica, en ese orden. Mientras nadie lo confirme, cada pieza dice de d
 Un dato técnico se pide cuando una reparación lo necesita y ahí mismo queda guardado. Antes se
 intentaba llenar un núcleo de catorce datos en el mesón: nadie lo llenaba.
 
-**Se llena sola con lo que ya se sabe** (`20270102150000`; dueño, 2027-01-01: «hay que empezar a llenar lo que
-podamos de las fichas de las bicis»). Cada madrugada `fill_bike_sheets_internal` junta, para cada dato, la
-fuente más directa: la pieza que lleva puesta (`history`), el servicio que se le hizo, el aro anotado
-(`record`) y lo que su modelo trae en todas sus versiones (`catalog`, `bike_model_sheets`).
+**Se llena sola con lo que ya se sabe** (`20270102150000`, `20270102160000`; dueño, 2027-01-01). Cada madrugada
+`fill_bike_sheets_internal` junta, para cada dato, la fuente más directa: la pieza puesta (`history`), el servicio
+que se le hizo, el aro anotado (`record`) y lo que su modelo trae en todas sus versiones (`bike_model_sheets`).
 
-- Llena lo vacío y corrige lo que ella misma puso. Lo que escribió o confirmó una persona, lo que leyó la
-  foto y lo que dejó un trabajo no se tocan.
-- Si dos piezas puestas se contradicen, o una no calza con el aro anotado, no escribe: alguien tiene que mirar.
-- `bike_fact_reasons` guarda de qué producto, trabajo, aro o página salió cada dato. Si se corrige la ficha de la
-  pieza, la bici la sigue sola.
+- Llena lo vacío y corrige lo que ella misma puso; lo que dijo una persona, la foto o un trabajo no se toca. Si dos
+  piezas se contradicen o una no calza con el aro, no escribe. `bike_fact_reasons` dice de dónde salió cada dato.
 - `bike_fact_valid_internal` es la lista de valores que existen: una llanta de 585 no entra por ningún lado.
-- Platos y piñones van en un solo dato (`3x7`), y por eso lo que sólo dice los de atrás todavía no cabe.
-- **El año casi nunca se sabe (13 de 606) y no hace falta** (`20270102160000`): `bike_model_sheets` guarda lo que es
-  igual en todas las versiones de un modelo y, de lo que cambia, qué versión dice qué. Lo que ya se sabe de la bici
-  descarta versiones (`bike_version_internal`): un Marlin 5 con dos platos es el de 2022, y con eso se saben su piñón
-  y su maza. `question` es la pregunta que más versiones separa.
-- **Su examen:** lo que dice contra lo que una persona ya había confirmado, 266 de 289 datos iguales. El aro, siempre;
-  los hoyos de las ruedas, lo más flojo: se cambian ruedas.
-
-La primera pasada, sólo con datos propios: el diámetro exacto de la rueda pasó de 12 a 494 bicis de 606, y los
-datos de todas, de 1.147 a 2.532.
+- **El año casi nunca se sabe y no hace falta:** lo que ya se sabe de la bici descarta versiones de su modelo
+  (`bike_version_internal`). Un Marlin 5 con dos platos es el de 2022, y con eso se saben su piñón y su maza.
+- **Su examen:** 266 de 289 datos iguales a lo que una persona ya había confirmado. El aro, siempre; los hoyos de las
+  ruedas, lo más flojo: se cambian ruedas.
 
 ### 4.5 Las puertas de entrada
 
@@ -451,20 +441,13 @@ para ordenar lo que se ofrece cuando el diagnóstico pide un repuesto (§6.6). A
 
 ### 6.2 Por qué falló el anterior
 
-Rechazó 31 cierres de 4 trabajos en 45 días. Uno, de trece líneas, se canceló sin factura. El
-rechazo deshacía todo, también su detalle, así que éstas son las causas probables, leídas en el
-código:
+Rechazó 31 cierres de 4 trabajos en 45 días, y el rechazo deshacía todo, también su detalle. Las causas:
 
-1. **Tomó por seguro lo que sólo estaba escrito.** `BikeProductCompatibilityService` da por
-   confirmado casi cualquier valor con contenido, venga de donde venga.
-2. **Son varios motores.** Hay reglas en Dart, en la base, en el buscador del asistente y en las
-   necesidades de stock, y leen distinto la misma ficha. Con una cámara, uno junta el ancho menor y
-   el mayor de todas las filas; otro exige diámetro y ancho de la misma fila. El segundo tiene
-   razón.
-3. **Mezcló aconsejar con autorizar.** Un trabajo que ya se hizo no se puede rechazar: la bici ya
-   salió con la pieza.
-4. **Miró la pieza contra la bici de antes.** Un cassette de 8 no calza en una maza de 7; con la
-   maza nueva del mismo trabajo, sí. La base ya comparaba con lo nuevo; la app, no.
+1. **Tomó por seguro lo que sólo estaba escrito**, viniera de donde viniera.
+2. **Son varios motores** (Dart, base, buscador del asistente, compras) que leen distinto la misma ficha.
+3. **Mezcló aconsejar con autorizar.** Un trabajo hecho no se puede rechazar: la bici ya salió con la pieza.
+4. **Miró la pieza contra la bici de antes.** Un cassette de 8 no calza en una maza de 7; con la maza nueva
+   del mismo trabajo, sí.
 
 ### 6.3 El motor nuevo
 
@@ -541,13 +524,9 @@ Antes de que alguien vea un veredicto, el motor rinde. Cuatro grupos:
 3. **Las contrapruebas.** Montajes imposibles, condicionales y con datos de menos, con su fuente.
 4. **En silencio.** Varias semanas juzgando lo que se elige de verdad, sin mostrar nada.
 
-Que una pieza se haya instalado y entregado pesa mucho, pero no la certifica: hay adaptaciones,
-errores de registro y piezas vendidas aparte. Una discrepancia se mira, no se cuenta sola.
-
-El examen se corre cuando se quiera, porque los casos ya están guardados: lo que se puso está en
-las líneas del trabajo, y lo que se eligió y después se sacó, en `mechanic_job_declined_items`. Ése es
-el ejemplo que más enseña. Un caso cuya bici de antes no se puede reconstruir se cuenta aparte: no
-suma ni resta.
+Que una pieza se haya instalado y entregado pesa mucho, pero no la certifica: hay adaptaciones, errores de
+registro y piezas vendidas aparte. Lo que se eligió y después se sacó (`mechanic_job_declined_items`) es el
+ejemplo que más enseña. Un caso cuya bici de antes no se puede reconstruir se cuenta aparte: no suma ni resta.
 
 **Que lo instalado calce prueba poco.** De 91 cámaras puestas en un año en bicis con el aro escrito, 86
 calzan con ese aro. Para saber si el motor recomienda bien se juzgan también las demás que había ese
@@ -620,15 +599,12 @@ Agregar una familia es escribir tres cosas: qué se sabe de la bici, qué dice l
 comparan. El examen y las cinco respuestas ya sirven para todas.
 
 **Coincidir no es recomendar.** Que una medida coincida ordena; para ofrecer un producto («`offer`»)
-tiene que coincidir todo lo que importa y haberlo dicho alguien de los dos lados. Lo supuesto (el ancho
-que suele llevar un aro 26) sólo descarta: no pone una pieza por encima de lo que hay ni de lo que más
-usa el taller. **Nada se elige solo:** la recomendada va a la vista con su precio y su stock, las demás a
-un toque y el catálogo completo también. Lo que una persona ya confirmó no se vuelve a preguntar.
+tiene que coincidir todo lo que importa y haberlo dicho alguien de los dos lados. Lo supuesto sólo
+descarta. **Nada se elige solo:** la recomendada va a la vista con su precio y su stock, y las demás a un
+toque. Lo que una persona ya confirmó no se vuelve a preguntar.
 
-**Lo que se elige queda como examen.** La línea guarda en qué lugar iba, cuál era la primera y qué dijo el
-cálculo (`quick_review_origin.picked`). Vale más que mirar hacia atrás: el examen con la historia usa
-la ficha y el catálogo **de hoy**, así que sirve para explorar y no demuestra qué habría contestado ese
-día.
+**Lo que se elige queda como examen** (`quick_review_origin.picked`): qué lugar tenía y qué dijo el cálculo.
+Vale más que mirar hacia atrás, que usa la ficha y el catálogo **de hoy**.
 
 **Cámaras.** Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara
 (sus filas de BSD con ancho menor y mayor, válvula y largo). Con los datos verificados:
@@ -644,11 +620,9 @@ día.
 | Válvula de 40 mm donde hacen falta 60, sin extensión | Incompatible |
 | Dos fuentes que valen: 54-622 y 57-622, misma variante | En conflicto: se guardan las dos |
 
-**Qué dijo el examen** (95 cámaras puestas en 400 días): 70 coinciden, 6 no y 19 son de un «26», que
-puede ser varios diámetros. Ninguna cámara habría ido antes que la elegida, pero con sólo el aro no la
-distingue de otras 57; en las 18 que tenían el ancho del neumático, de 14. **El dato que más cambia
-el orden es la medida del neumático**, y casi nunca está. De las 6 que no coinciden, 5 dicen un aro
-en la bici y otro en la cámara: hay que mirar la bici, no el cálculo.
+**Qué dijo el examen** (95 cámaras en 400 días): 70 coinciden, 6 no y 19 son de un «26», que puede ser
+varios diámetros. **El dato que más cambia el orden es la medida del neumático:** con sólo el aro, la
+elegida se confunde con otras 57; con el ancho, con 14.
 
 **Cadenas.** Recibe los piñones de atrás (los del cassette nuevo del trabajo; si no, el puesto o los
 que contó una persona) y las velocidades que declara la cadena:
@@ -665,10 +639,8 @@ Entre dos que coinciden va primero **la que declara justo esos piñones** (`2026
 económica, sirve en 6, 7 y 8, pero una bici de 8 parte con la de 8.
 
 **Qué dijo el examen** (110 cadenas en 400 días): 56 coinciden, 1 no y 53 no se pueden juzgar porque
-nadie anotó los piñones. La que no: una de 1/8 con un cassette de 8 en el mismo trabajo (PG-00136).
-**La pregunta que falta es «¿cuántos piñones atrás?»**: con ella, una cadena se distingue de 25 de las
-otras 36. Se contesta en el Diagnóstico rápido, con Platos y Piñones, y queda en la ficha
-(`say_bike_drivetrain_v1`).
+nadie anotó los piñones. **La pregunta que falta es «¿cuántos piñones atrás?»**: se contesta en el
+Diagnóstico rápido y queda en la ficha (`say_bike_drivetrain_v1`).
 
 **Lo que sigue:** piñón y cassette contra la maza, y neumático contra llanta (54-584 en llanta 622, con y
 sin llanta nueva en el trabajo; el paso libre sin saber).
