@@ -72,7 +72,16 @@ class AgentTodayBar {
     workspaces = RecordingWorkspaces();
     toolbar = RecordingToolbar();
     chats = RecordingChats();
-    today = AgentTodayController(service: service, manual: manual);
+    // «Hoy» despierta al cambiar el minuto. El reloj avanza con la prueba: con el
+    // real, una que partía en el segundo 57 redibujaba cada tres segundos y nunca
+    // se quedaba quieta (2027-01-01, botó la publicación de la 1.35.0).
+    final start = DateTime.now();
+    final zero = tester.binding.clock.now();
+    today = AgentTodayController(
+      service: service,
+      manual: manual,
+      now: () => start.add(tester.binding.clock.now().difference(zero)),
+    );
     for (final dispose in [
       today.dispose,
       chats.dispose,
