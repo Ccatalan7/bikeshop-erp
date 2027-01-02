@@ -6,6 +6,7 @@ import type {
   JsonValue,
   StrictJsonSchema,
 } from "./contracts.ts";
+import { isJsonObject } from "./contracts.ts";
 import { CUT_BUSINESS_TOOL_NAME, cutDimensions, cutMeasures } from "./business_cut.ts";
 import { dataToolDefinitions } from "./data_tools.ts";
 import { fitmentGuide } from "./fitment_guide_data.ts";
@@ -133,12 +134,15 @@ export class AgentToolRegistry {
       call.arguments,
       this.#defaults,
     );
-    const mismatch = schemaMismatch(argumentsValue, definition.parameters);
+    const mismatch = schemaMismatch(argumentsValue, definition.parameters) ??
+      (call.name === "what_fits" ? fitBikeError(call.arguments) : null);
     if (mismatch !== null) {
       throw new ToolRegistryError(
         status,
         "invalid_tool_arguments",
-        `AI tool arguments are invalid — ${call.name} ${mismatch}`,
+        call.name === "what_fits"
+          ? `Corrige what_fits. ${mismatch}`
+          : `AI tool arguments are invalid — ${call.name} ${mismatch}`,
       );
     }
     // Los validadores por herramienta reciben lo REPARADO. Recibiendo lo crudo,
@@ -903,6 +907,274 @@ const purchaseInvoiceSearchSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+// El nombre de taller es también el valor que el modelo copia en part.
+export const fitFamilies: Record<string, string> = {
+  Cámara: "tube",
+  Neumático: "tire",
+  Llanta: "rim",
+  Rayo: "spoke",
+  Maza: "hub",
+  Rueda: "wheel",
+  "Repuesto de válvula": "valve_small_part",
+  Bombín: "pump",
+  Cadena: "chain",
+  Cassette: "cassette",
+  "Piñón de rosca": "freewheel",
+  "Pata de cambio": "rear_derailleur",
+  Desviador: "front_derailleur",
+  "Mando de cambio": "shifter",
+  "Manilla con mando": "brake_shift_combined_control",
+  Plato: "chainring",
+  Motor: "bottom_bracket",
+  Pedal: "pedal",
+  "Pastillas o patines": "brake_pad",
+  "Disco de freno": "rotor",
+  "Cáliper de freno": "brake_caliper",
+  "Adaptador de freno": "brake_mount_adapter",
+  "Manilla de freno": "brake_lever",
+  Piola: "control_cable",
+  "Líquido de freno": "brake_fluid",
+  "Freno de llanta": "rim_brake",
+  Dirección: "headset",
+  Horquilla: "fork",
+  Tee: "stem",
+  Manubrio: "handlebar",
+  Puño: "grip",
+  Tija: "seatpost",
+  Collarín: "seat_clamp",
+  "Reductor de tija": "seatpost_shim",
+};
+// Sin limit. Como máximo una fila por familia y lado.
+export const MAX_FIT_ROWS = Object.keys(fitFamilies).length * 2;
+
+// bike_fact_valid_internal (20270102200000). Para bikeType rige bikes_bike_type_check.
+export const fitCodes: Record<string, Record<string, string>> = {
+  freno: {
+    llanta: "rim",
+    "disco mecánico": "mechanical_disc",
+    "disco hidráulico": "hydraulic_disc",
+    rodillos: "roller_brake",
+    tambor: "drum_brake",
+    contrapedal: "coaster_brake",
+    banda: "band_brake",
+  },
+  anclajeDisco: { "6 pernos": "six_bolt", Centerlock: "centerlock" },
+  nucleo: {
+    "Shimano HG": "shimano_hg",
+    "Shimano HG ruta 11": "shimano_hg_road_11",
+    "Micro Spline": "microspline",
+    "SRAM XD": "sram_xd",
+    "SRAM XDR": "sram_xdr",
+    Campagnolo: "campagnolo",
+    "Campagnolo N3W": "campagnolo_n3w",
+    "piñón de rosca": "threaded_freewheel",
+    "driver BMX": "bmx_driver",
+    "piñón fijo": "fixed_threaded",
+    contrapedal: "coaster_hub",
+  },
+  puntaEje: {
+    "cuadrado JIS": "square_jis",
+    "cuadrado ISO": "square_iso",
+    cuadrado: "square_taper",
+    "Hollowtech 24": "hollowtech_24",
+    "SRAM GXP": "sram_gxp",
+    "SRAM DUB": "sram_dub",
+    ISIS: "isis",
+    Octalink: "octalink",
+    "BMX 19": "bmx_19",
+    "BMX 22": "bmx_22",
+    "BMX 24": "bmx_24",
+    "una pieza": "one_piece",
+  },
+  tuboHorquilla: {
+    "recto 1": "straight_1",
+    "recto 1 1/8": "straight_1_1_8",
+    "recto 1 1/4": "straight_1_1_4",
+    "recto 1 1/2": "straight_1_5",
+    "cónico 1 1/8 a 1 1/2": "tapered_1_1_8_1_5",
+  },
+  tipoBici: {
+    ruta: "road",
+    MTB: "mountain",
+    "MTB rígida atrás": "mountain_hardtail",
+    híbrida: "hybrid",
+    eléctrica: "electric",
+    BMX: "bmx",
+    plegable: "folding",
+    cruiser: "cruiser",
+    gravel: "gravel",
+    paseo: "paseo",
+    otra: "other",
+    fixie: "fixie",
+    infantil: "child",
+  },
+};
+
+function fitChoice(values: string[] | number[], description?: string): StrictJsonSchema {
+  return {
+    type: [typeof values[0], "null"],
+    enum: [...values, null],
+    ...(description ? { description } : {}),
+  };
+}
+
+const fitFacts = {
+  valvula: fitChoice(
+    ["presta", "schrader", "dunlop"],
+    "Francesa, de auto o inglesa, respectivamente.",
+  ),
+  transmision: fitChoice([
+    "singlespeed",
+    ...[1, 2, 3].flatMap((n) => Array.from({ length: 14 }, (_, i) => `${n}x${i + 1}`)),
+  ], "Platos por piñones, por ejemplo 3x7."),
+  freno: fitChoice(Object.keys(fitCodes.freno)),
+  discoMm: fitChoice([140, 160, 180, 183, 185, 200, 203, 220]),
+  anclajeDisco: fitChoice(Object.keys(fitCodes.anclajeDisco)),
+  hoyos: fitChoice([16, 18, 20, 24, 28, 32, 36, 40, 48], "Hoyos de la maza o la llanta."),
+  nucleo: fitChoice(Object.keys(fitCodes.nucleo)),
+  anchoCajaMm: fitChoice([68, 70, 73, 83, 86.5, 89.5, 92, 100, 107, 121]),
+  puntaEje: fitChoice(Object.keys(fitCodes.puntaEje)),
+  largoEjeMm: fitChoice([
+    103,
+    107,
+    108,
+    109,
+    109.5,
+    110,
+    110.5,
+    111,
+    113,
+    113.5,
+    115,
+    116,
+    117.5,
+    118,
+    118.5,
+    119,
+    120,
+    121,
+    122,
+    122.5,
+    123,
+    124,
+    124.5,
+    125,
+    125.5,
+    126,
+    127,
+    127.5,
+    128,
+    131,
+  ]),
+  roscaPedal: fitChoice(["1/2", "9/16"]),
+  manubrioCentroMm: fitChoice([22.2, 25.4, 25.8, 26, 26.4, 31.8, 35]),
+  manubrioPunoMm: fitChoice(
+    [12.7, 15.5, 19, 22.2, 23.5, 23.8, 24, 24.2],
+    "Diámetro junto al puño.",
+  ),
+  tuboHorquilla: fitChoice(Object.keys(fitCodes.tuboHorquilla)),
+  tijaMm: {
+    type: ["number", "null"],
+    minimum: 22,
+    maximum: 34.9,
+    description: "Diámetro de la tija.",
+  },
+  formaPastilla: fitChoice([
+    "B01S",
+    "Zoom",
+    "Avid BB5",
+    "Avid BB7 y Juicy",
+    "A01S",
+    "Shimano D03S",
+    "SRAM Guide y G2",
+    "Magura MT de 2 pistones",
+    "Redonda de 23,5 mm",
+    "SRAM Level y DB",
+    "Shimano G03S y J04C",
+    "MJ-944",
+  ]),
+  tipoBici: fitChoice(Object.keys(fitCodes.tipoBici)),
+} satisfies Record<string, StrictJsonSchema>;
+export type FitFact = keyof typeof fitFacts;
+
+const whatFitsSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    bikeId: {
+      type: ["string", "null"],
+      description: "UUID de la bici obtenido de otra herramienta. No uses jobBikeId.",
+      minLength: 36,
+      maxLength: 36,
+    },
+    model: {
+      type: ["string", "null"],
+      minLength: 1,
+      maxLength: 160,
+      description: "Marca, modelo y año si se sabe.",
+    },
+    wheel: {
+      type: ["string", "null"],
+      minLength: 1,
+      maxLength: 24,
+      description: "Aro, por ejemplo 29 o 700C.",
+    },
+    tire: {
+      type: ["string", "null"],
+      minLength: 1,
+      maxLength: 48,
+      description: "Medida tal como sale en el neumático, por ejemplo 29x2.25 o 57-622.",
+    },
+    facts: {
+      type: ["object", "null"],
+      properties: fitFacts,
+      required: Object.keys(fitFacts),
+      additionalProperties: false,
+      description:
+        "Sólo lo que contó la persona. Deja en null lo que no sabe. Las medidas sin lado se aplican a ambas ruedas.",
+    },
+    part: fitChoice(
+      Object.keys(fitFamilies),
+      "Pieza por su nombre de taller, por ejemplo Cámara, Motor o Pata de cambio. Sin pieza ni productos, resume la bici.",
+    ),
+    productIds: {
+      type: ["array", "null"],
+      maxItems: 10,
+      items: { type: "string", minLength: 36, maxLength: 36 },
+      description:
+        "Hasta 10 productos puntuales. Copia los catalogItemRef de search_inventory o los UUID de productos leídos en el ERP. Incluye también los que no van.",
+    },
+  },
+  required: ["bikeId", "model", "wheel", "tire", "facts", "part", "productIds"],
+  additionalProperties: false,
+};
+
+// El ejecutor puede recibir una llamada directa, sin los neutros del registro.
+export function fitArgumentError(args: JsonObject): string | null {
+  return schemaMismatch(completeFitArguments(args), whatFitsSchema) ?? fitBikeError(args);
+}
+
+function fitBikeError(args: JsonObject): string | null {
+  if (args.bikeId != null && !isUuid(args.bikeId)) return "Usa el UUID de la bici en bikeId.";
+  if (Array.isArray(args.productIds) && !args.productIds.every(isUuid)) {
+    return "Revisa los UUID de productIds.";
+  }
+  const described =
+    [args.model, args.wheel, args.tire].some((v) => typeof v === "string" && v.trim()) ||
+    (isJsonObject(args.facts) && Object.values(args.facts).some((v) => v != null));
+  if (Boolean(args.bikeId) === described) {
+    return "Usa sólo bikeId o describe la bici con modelo, aro, neumático o algún dato de facts.";
+  }
+  return null;
+}
+
+function completeFitArguments(args: JsonObject): JsonObject {
+  const full = { ...neutralDefaultsFor(whatFitsSchema), ...args };
+  if (isJsonObject(args.facts)) {
+    full.facts = { ...neutralDefaultsFor(whatFitsSchema.properties!.facts), ...args.facts };
+  }
+  return full;
+}
+
 const incomingOrdersSchema: StrictJsonSchema = {
   type: "object",
   properties: {
@@ -1535,8 +1807,14 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
   return new AgentToolRegistry([
     ...dataToolDefinitions,
     readTool(
+      "what_fits",
+      "Llama SIEMPRE a what_fits si preguntan qué le sirve a una bici, si un producto le va o qué ofrecerle a un cliente que describe su bici. Usa bikeId o lo que contó. read_fitment_guide explica la regla general. Aquí ves lo que hay en el taller. Ofrece primero lo que hay en stock y di por qué en pocas palabras. Di «le va» sólo con fits y «debería irle» con matches. Explica la condición si consta, sin suponerla. No ofrezcas una pieza marcada not_worn. Si el modelo es dudoso, pregunta cuál es usando could_be, aunque haya una sola sugerencia. Si falta un dato decisivo, haz una sola pregunta de ask y mientras tanto explica en qué se diferencian las opciones según has.",
+      whatFitsSchema,
+      operationalRead,
+    ),
+    readTool(
       "read_fitment_guide",
-      "Consulta la guía del taller antes de afirmar qué calza o se puede mezclar, qué núcleo, eje, montaje o separador lleva una pieza o cualquier regla técnica que no salga de la ficha exacta. La ficha del modelo y versión manda. Si falta un dato, di cuál falta para confirmar.",
+      "Consulta la guía del taller para reglas generales de compatibilidad, mezclas, núcleos, ejes, montajes o separadores. La ficha del modelo y versión manda. Para repuestos de una bici concreta usa what_fits.",
       {
         type: "object",
         properties: {
@@ -2420,6 +2698,7 @@ export function withMechanicalDefaults(
   ) {
     return args;
   }
+  if (toolName === "what_fits") return completeFitArguments(args);
   const completado: JsonObject = { ...args };
   let cambio = false;
   // Las líneas de un arreglo se completan una por una. Sin esto,

@@ -338,6 +338,17 @@ async function sanitizedRpcFailure(
   try {
     const value = await readBoundedJson(response, MAX_ERROR_RESPONSE_BYTES, signal);
     if (isRecord(value) && typeof value.code === "string") {
+      if (
+        name === "bike_fit_board_v1" && value.code === "P0002" && value.message === "bike_not_found"
+      ) {
+        return new SupabaseUserDataError(
+          "rpc_invalid_response",
+          false,
+          "invalid_response",
+          name,
+          "bike_not_found",
+        );
+      }
       if (value.code === "22023") {
         // El motivo del rechazo viaja, ACOTADO. Nuestras RPC lanzan frases
         // fijas —«Technical predicates require a resolved category»— sin datos

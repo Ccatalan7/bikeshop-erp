@@ -39,6 +39,7 @@ const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   search_inventory: "Revisando el inventario…",
   inspect_inventory_schema: "Revisando el inventario…",
   read_fitment_guide: "Consultando la guía de compatibilidad…",
+  what_fits: "Viendo qué repuestos le sirven a la bici…",
   list_stock_needs: "Revisando lo que no puede faltar…",
   analyze_sales_period: "Revisando las ventas…",
   search_sales_invoices: "Revisando las ventas…",

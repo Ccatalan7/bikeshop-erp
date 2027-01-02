@@ -6,6 +6,13 @@ import { SearchPrivacy } from "./search_privacy.ts";
 import { inShopTime } from "./shop_time.ts";
 import { readScope } from "./read_scope.ts";
 import { fitmentGuide } from "./fitment_guide_data.ts";
+import {
+  fitArgumentError,
+  fitCodes,
+  type FitFact,
+  fitFamilies,
+  MAX_FIT_ROWS,
+} from "./tool_registry.ts";
 import type {
   AgentAuthority,
   AgentReportContext,
@@ -28,6 +35,7 @@ import {
   executeQueryData,
   EXPLORE_DATA_TOOL_NAME,
   QUERY_DATA_TOOL_NAME,
+  retry as retryArguments,
 } from "./data_tools.ts";
 import {
   type AgentClientToolBridge,
@@ -130,6 +138,11 @@ export type RpcRead = Exclude<
   | "prepare_supply_request"
 >;
 const toolContracts = {
+  what_fits: {
+    rpc: "bike_fit_board_v1",
+    parameters: fitParameters,
+    fields: [], // La lectura devuelve un tablero anidado, no filas de assistant_*.
+  },
   inspect_inventory_schema: {
     // v3 publica `entityId` con la identidad de la categoría que el inspector
     // ya resolvía. El proyector la convierte en una `categoryRef` opaca del
@@ -1084,6 +1097,9 @@ export function createSupabaseAgentToolExecutor(
       try {
         throwIfAborted(signal);
         const toolSignal = AbortSignal.any([signal, AbortSignal.timeout(5_000)]);
+        if (call.name === "what_fits" && !authority.capabilities.includes("ai.read.operational")) {
+          return unavailable(authority.tenantId, "unauthorized_tool");
+        }
         // Los argumentos llegan YA reparados desde el registro, que es el único
         // punto donde se completan. Repararlos otra vez aquí metía claves que
         // este lado —que traduce nombres y valida claves exactas— rechaza.
@@ -1107,6 +1123,7 @@ export function createSupabaseAgentToolExecutor(
         const raw = call.name.startsWith("prepare_")
           ? answer
           : inShopTime(answer as JsonValue, context?.shopZone);
+        const fit = call.name === "what_fits" ? fitBoard(raw, parameters, authority) : undefined;
         const inventory = call.name === "search_inventory";
         const { inventoryCoverage: coverage, tubeFit: measured, ...rest } =
           inventory && isRecord(raw) ? raw : {};
@@ -1128,7 +1145,9 @@ export function createSupabaseAgentToolExecutor(
         const drawn = call.name === CUT_BUSINESS_TOOL_NAME
           ? cutResult(validateEnvelopeBase(value, authority, 1))
           : undefined;
-        const result = drawn
+        const result = fit
+          ? fit.result
+          : drawn
           ? drawn.result
           : call.name === "analyze_cash_and_receivables"
           ? validateCashAndReceivablesEnvelope(value, authority, call.arguments)
@@ -1185,6 +1204,7 @@ export function createSupabaseAgentToolExecutor(
         }
         const outputText = JSON.stringify({
           ...projection.value,
+          bike: fit?.bike,
           workshopBoard,
           stockCalendar,
           tubeFit,
@@ -1208,6 +1228,11 @@ export function createSupabaseAgentToolExecutor(
         };
       } catch (error) {
         throwIfAborted(signal);
+        if (call.name === "what_fits") {
+          const correction = fitCorrection(error);
+          if (correction) return retryArguments(authority, correction);
+          return unavailable(authority.tenantId, "tool_source_unavailable");
+        }
         // Una regla del negocio que dice «no» NO es una fuente caída. Al
         // aplanar las dos cosas en `tool_source_unavailable`, el operador que
         // pedía agregar una línea a un trabajo ya facturado leía «intenta de
@@ -2389,6 +2414,214 @@ function throwIfAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new DOMException("Request aborted", "AbortError");
 }
 
+const fitFactKeys: Record<FitFact, string> = {
+  valvula: "valveType",
+  transmision: "drivetrainConfig",
+  freno: "brakeType",
+  discoMm: "rotorSizeMm",
+  anclajeDisco: "rotorMount",
+  hoyos: "spokeHoles",
+  nucleo: "freehubType",
+  anchoCajaMm: "bbShellWidthMm",
+  puntaEje: "spindleInterface",
+  largoEjeMm: "spindleLengthMm",
+  roscaPedal: "pedalThread",
+  manubrioCentroMm: "handlebarClampMm",
+  manubrioPunoMm: "controlsBarDiameterMm",
+  tuboHorquilla: "steererFit",
+  tijaMm: "seatpostDiameterMm",
+  formaPastilla: "brakePadShape",
+  tipoBici: "bikeType",
+};
+
+function fitParameters(args: JsonObject): JsonObject {
+  const problem = fitArgumentError(args);
+  if (problem) throw new InvalidToolArguments(problem);
+  const told: JsonObject = {};
+  for (const key of ["model", "wheel", "tire"]) {
+    const value = normalizedOptionalQuery(args[key]);
+    if (value) told[key] = value;
+  }
+  const facts: JsonObject = {};
+  if (isRecord(args.facts)) {
+    for (const [key, field] of Object.entries(fitFactKeys)) {
+      const value = args.facts[key];
+      if (value != null) facts[field] = fitCodes[key]?.[String(value)] ?? value;
+    }
+  }
+  if (Object.keys(facts).length) told.facts = facts;
+  return {
+    p_bike_id: typeof args.bikeId === "string" ? args.bikeId.toLowerCase() : null,
+    p_told: args.bikeId ? null : told,
+    p_family: typeof args.part === "string" ? fitFamilies[args.part] : null,
+    p_products: Array.isArray(args.productIds) && args.productIds.length
+      ? args.productIds.map((id) => String(id).toLowerCase())
+      : null,
+  };
+}
+
+function fitCorrection(error: unknown): string | undefined {
+  if (error instanceof InvalidToolArguments) return error.detail;
+  const detail = error instanceof SupabaseUserDataError ? error.detail : undefined;
+  if (detail === "bike_not_found") {
+    return "Revisa bikeId en el ERP o describe la bici sin ese UUID.";
+  }
+  if (detail === "bike_not_described") {
+    return "Indica bikeId, modelo, aro, neumático o algún dato de facts.";
+  }
+  if (detail?.startsWith("bike_fact_not_valid:")) {
+    const keys = detail.slice(detail.indexOf(":") + 1).trim().split(/,\s*/);
+    const fields = Object.entries(fitFactKeys).filter(([, field]) => keys.includes(field));
+    const names = fields.map(([key]) => "facts." + key).join(", ");
+    return `Revisa ${names || "facts"}. Usa sólo valores permitidos o deja el dato en null.`;
+  }
+  if (error instanceof SupabaseUserDataError && error.outcome === "idempotency_conflict") {
+    return "Revisa los datos de la bici y usa sólo valores permitidos.";
+  }
+}
+
+const fitVerdicts: Record<string, string> = {
+  fits: "le va, confirmado",
+  conditional: "requiere una condición",
+  matches: "debería irle, sin confirmar",
+  unknown: "falta información",
+  differs: "no coincide con lo que se sabe",
+  no: "no le va",
+  conflict: "hay datos contradictorios",
+};
+
+const fitMarks: Record<string, string> = {
+  missing: "falta el dato",
+  clash: "datos contradictorios",
+  maybe: "por confirmar",
+  with: "con condición",
+  no: "no coincide",
+};
+
+function fitRows(value: JsonValue): JsonObject[] {
+  if (value == null) return [];
+  if (!Array.isArray(value) || !value.every(isRecord)) throw new Error("invalid fit rows");
+  return value;
+}
+
+function fitText(value: JsonValue): string {
+  if (typeof value !== "string" || !value.trim() || utf8Bytes(value) > FIELD_BYTES) {
+    throw new Error("invalid fit text");
+  }
+  return value;
+}
+
+function fitProduct(p: JsonObject, requested: JsonValue): JsonObject {
+  if (
+    !validUuidValue(p.product_id) ||
+    (Array.isArray(requested) && !requested.includes(p.product_id)) ||
+    typeof p.verdict !== "string" || !Object.hasOwn(fitVerdicts, p.verdict) ||
+    (p.price != null && !finiteNumber(p.price)) || !Number.isSafeInteger(p.stock)
+  ) {
+    throw new Error("invalid fit product");
+  }
+  const marks = fitRows(p.marks).filter((m) => m.says !== "yes").map((m) => {
+    if (
+      !nullableEnum(m.who ?? null, ["part", "bike"]) ||
+      typeof m.says !== "string" || !Object.hasOwn(fitMarks, m.says)
+    ) {
+      throw new Error("invalid fit mark");
+    }
+    return {
+      label: fitText(m.label),
+      says: fitMarks[m.says],
+      ...(m.who ? { who: m.who === "bike" ? "bici" : "repuesto" } : {}),
+      ...(m.has ? { has: fitText(m.has) } : {}),
+      ...(m.solve ? { solve: fitText(m.solve) } : {}),
+    };
+  });
+  return {
+    name: fitText(p.name),
+    price: p.price ?? null,
+    stock: p.stock,
+    verdict: fitVerdicts[p.verdict],
+    ...(marks.length ? { marks } : {}),
+  };
+}
+
+function fitBoard(raw: unknown, parameters: JsonObject, authority: AgentAuthority) {
+  if (
+    !isRecord(raw) || raw.bike_id !== parameters.p_bike_id || raw.family !== parameters.p_family ||
+    !Array.isArray(raw.parts) || (raw.bike != null && !isRecord(raw.bike))
+  ) {
+    throw new Error("invalid fit board");
+  }
+  // La ficha del modelo y los productos traen UUID, fotos y otros datos que no hacen falta aquí.
+  const bike: JsonObject = {};
+  if (isRecord(raw.bike)) {
+    for (const key of ["name", "versions", "ask"]) {
+      if (raw.bike[key]) bike[key] = fitText(raw.bike[key]);
+    }
+    if (Array.isArray(raw.bike.wheels)) bike.wheels = raw.bike.wheels.map(fitText);
+    if (raw.bike.could_be) bike.could_be = fitRows(raw.bike.could_be).map((m) => fitText(m.name));
+  }
+  const items: JsonObject[] = [];
+  let hasMore = false;
+  for (const row of fitRows(raw.parts)) {
+    const part = Object.keys(fitFamilies).find((key) => fitFamilies[key] === row.family);
+    if (
+      !part || (raw.family && row.family !== raw.family) ||
+      !nullableEnum(row.side ?? null, ["front", "rear"]) ||
+      ![row.matches, row.confirmed, row.in_stock, row.undecided].every((n) =>
+        boundedInteger(n, 0, Number.MAX_SAFE_INTEGER)
+      )
+    ) {
+      throw new Error("invalid fit part");
+    }
+    const item: JsonObject = {
+      part,
+      matches: row.matches,
+      confirmed: row.confirmed,
+      in_stock: row.in_stock,
+    };
+    if (row.side) item.side = row.side === "front" ? "adelante" : "atrás";
+    if (row.takes) item.takes = fitText(row.takes);
+    if (raw.family || parameters.p_products) {
+      if (row.not_worn === true) item.not_worn = true;
+      if (row.ask) item.ask = fitText(row.ask);
+      if (Array.isArray(row.missing)) item.missing = row.missing.map(fitText);
+      if (row.knows) {
+        item.knows = fitRows(row.knows).map((k) => ({
+          label: fitText(k.label),
+          // Cuando dos fuentes chocan, la lectura no elige una medida.
+          ...(k.says != null ? { says: fitText(k.says) } : {}),
+          from: fitText(k.from),
+          sure: k.sure === true,
+        }));
+      }
+      const products = fitRows(row.products).map((p) => fitProduct(p, parameters.p_products));
+      if (products.length > 60) throw new Error("invalid fit product count");
+      const stocked = products.filter((p) => Number(p.stock) > 0);
+      item.products = [...stocked, ...products.filter((p) => Number(p.stock) <= 0).slice(0, 12)];
+      // total también cuenta los que no van. El tope de 60 de la RPC ya pudo recortar opciones.
+      const count = parameters.p_products
+        ? products.length
+        : Number(row.matches) + Number(row.undecided);
+      item.omitted = Math.max(count, products.length) - item.products.length;
+      hasMore ||= item.omitted > 0;
+    } else if (!row.takes && !row.matches) continue;
+    items.push(item);
+  }
+  const result = validateEnvelopeBase(
+    {
+      authorityTenantId: authority.tenantId,
+      asOf: new Date().toISOString(),
+      status: items.length ? "success" : "verifiedEmpty",
+      items,
+      resultCount: items.length,
+      hasMore,
+    },
+    authority,
+    MAX_FIT_ROWS,
+  );
+  return { result, bike: Object.keys(bike).length ? bike : undefined };
+}
+
 function boundedSearchParameters(args: JsonObject): JsonObject {
   return { p_query: args.query, p_limit: args.limit };
 }
@@ -3001,6 +3234,7 @@ class InvalidToolArguments extends Error {
 }
 
 function validateRpcParameters(toolName: string, parameters: JsonObject): void {
+  if (toolName === "what_fits") return; // fitParameters valida antes de traducir.
   if (toolName === "prepare_task") {
     if (
       typeof parameters.p_title !== "string" || !parameters.p_title.trim() ||

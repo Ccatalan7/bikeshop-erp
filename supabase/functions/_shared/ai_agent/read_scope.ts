@@ -34,6 +34,8 @@ const deadline =
   "Por vencimiento y prioridad. week incluye hoy y seis días más. Sin fecha sólo en any.";
 const history = "Sólo compras recibidas o pagadas con producto y proveedor identificados.";
 const coverage = {
+  what_fits:
+    "Catálogo del taller hoy, por pieza y lado. matches incluye confirmados y condicionales. in_stock cuenta productos de ese grupo, sin sumar unidades. El resumen omite piezas sin datos ni coincidencias. De hasta 60 por lado se muestran los que hay en stock y hasta 12 más. omitted cuenta opciones sin mostrar. Con productIds también salen los que no van. Una ausencia no descarta el calce.",
   inspect_inventory_schema:
     "Categorías activas. Hasta ocho raíces con descendientes y 40 filas de esquema.",
   search_inventory:
@@ -99,6 +101,7 @@ const coverage = {
 // Sólo parámetros cerrados, fechas y topes efectivos tras la reparación del
 // registro. Nunca reenviar texto libre, referencias traducidas a UUID ni SQL.
 const facets = [
+  "part",
   "limit",
   "scope",
   "availability",
@@ -148,6 +151,7 @@ export function readScope({ name, arguments: args }: AgentToolCall): JsonObject 
   for (
     const key of [
       "brand",
+      "productIds",
       "category",
       "suppliers",
       "filters",

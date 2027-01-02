@@ -7188,6 +7188,10 @@ Deno.test("una ronda de aclaración llega al modelo en prosa, no como JSON crudo
     seen[0].tools.some((tool) => tool.name === "read_fitment_guide"),
     "el asistente de compras también puede contrastar la ficha con la guía",
   );
+  assert(
+    seen[0].tools.some((tool) => tool.name === "what_fits"),
+    "compras ve los repuestos de la bici",
+  );
   const text = seen[0].messages.map((message) => message.text).join("\n");
   assertEquals(
     text.includes("supply_need_clarification_answers"),
@@ -7809,6 +7813,66 @@ function inventorySearchTurn(query: string, presentation: string) {
     continuationToken: `search-${presentation}-1`,
   };
 }
+
+Deno.test("what_fits usa la referencia del inventario al consultar una cámara para la bici", async () => {
+  const store = new TestRunStore();
+  const ref = crypto.randomUUID();
+  const productId = crypto.randomUUID();
+  let turn = 0;
+  await executeAgentRun(request(), authority, {
+    providerRouter: providerRouter((req) => {
+      if (++turn === 1) {
+        const tool = req.tools.find((t) => t.name === "what_fits");
+        assert(tool?.description.includes("SIEMPRE"), "el asistente sabe cuándo comparar");
+        assert(
+          req.systemInstruction.includes("what_fits, incluso en cámaras"),
+          "la bici tiene prioridad",
+        );
+        return Promise.resolve(inventorySearchTurn("Cámara de prueba", "answer"));
+      }
+      if (turn === 2) {
+        return Promise.resolve({
+          ...finalTurn(""),
+          finishReason: "tool_calls",
+          continuationToken: "fit",
+          toolCalls: [{
+            id: "fit",
+            name: "what_fits",
+            arguments: { tire: "29x2.25", productIds: [ref] },
+          }],
+        });
+      }
+      return Promise.resolve(finalTurn("Falta la válvula."));
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: {
+      ...unexpectedExecutor(),
+      async execute(call, who, signal) {
+        const result = await inventoryExecutor().execute(call, who, signal);
+        if (call.name === "what_fits") {
+          assertEquals(call.arguments.productIds, [productId], "a la base llega el producto");
+          return result;
+        }
+        const outputText = JSON.stringify({ items: [{ catalogItemRef: ref }] });
+        return {
+          ...result,
+          outputText,
+          outputBytes: outputText.length,
+          entityReferences: [{ ref, entityId: productId, kind: "catalog_item" }],
+        };
+      },
+    },
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+  }, new AbortController().signal);
+  const receipt = store.toolReceiptInputs[1];
+  assertEquals([receipt.toolName, receipt.risk, receipt.policyDecision], [
+    "what_fits",
+    "read",
+    "allowed",
+  ], "recibo de lectura");
+});
 
 async function runInventorySearch(
   query: string,

@@ -1,6 +1,6 @@
 import { type AgentAuthority, agentCapabilities } from "./contracts.ts";
 import { toolPolicyDecision, toolRisk } from "./runtime.ts";
-import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
+import { createDefaultAgentToolRegistry, MAX_FIT_ROWS } from "./tool_registry.ts";
 
 /// Lo que la base tiene que saber de cada herramienta que el gateway puede
 /// ofrecer, para aceptar su recibo
@@ -17,8 +17,7 @@ export interface ToolReceiptExpectation {
   name: string;
   risk: string;
   policyDecision: string;
-  /// El mayor `limit` que el esquema deja pedir (1 si no tiene): el tope de
-  /// resultados de la base no puede ser menor.
+  /// El mayor límite de filas que puede devolver la lectura.
   minimumCeiling: number;
 }
 
@@ -38,7 +37,9 @@ export function toolReceiptExpectations(): ToolReceiptExpectation[] {
       name: tool.name,
       risk: toolRisk(tool.name),
       policyDecision: toolPolicyDecision(tool.name),
-      minimumCeiling: tool.parameters.properties?.limit?.maximum ?? 1,
+      minimumCeiling: tool.name === "what_fits"
+        ? MAX_FIT_ROWS
+        : tool.parameters.properties?.limit?.maximum ?? 1,
     }));
 }
 

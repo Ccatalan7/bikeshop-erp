@@ -429,7 +429,7 @@ async function answered(
 }
 
 /// Algo que el modelo puede corregir. No es una fuente caída: la respuesta sigue.
-function retry(authority: AgentAuthority, reason: string): AgentToolExecution {
+export function retry(authority: AgentAuthority, reason: string): AgentToolExecution {
   return {
     ...execution(authority, { status: "retry", reason }, 0, false, "unavailable"),
     succeeded: false,
