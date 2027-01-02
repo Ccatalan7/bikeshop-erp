@@ -34,7 +34,7 @@
     },
     {
       "path": "lib/modules/purchases/models/stock_cart_row.dart",
-      "sha256": "7f6bbbb70455be72e150d012b74b1c2fe55fa83b32c47e0b57fcb280143f32a9"
+      "sha256": "a1e64a5cfa71582f02e556608b4e4b4f126c5e8d7547dbd66e9558fef2c1207e"
     },
     {
       "path": "lib/modules/purchases/models/stock_need.dart",

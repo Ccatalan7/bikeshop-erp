@@ -3528,8 +3528,19 @@ noche, el control las cuenta como saltadas y lo dice.
 Lo mismo al revés en `what_it_costs_today.sql`: cinco de sus casos fallaban entre las 00:00 y las
 02:00 de Chile, porque «hace dos horas» era ayer. Corregido el 2027-01-02: usan un minuto.
 
+**R-411 · El comprador de AliExpress no cuenta para el despacho gratis lo elegido a mano (2027-01-02, abierto, chico).** Lo que
+  puso una persona y lo de los trabajos entra en su cuenta como un solo monto (`fijo`, `purchase_brief_internal`): sirve para el cupón y
+  no para el mínimo de despacho de Choice ni de una tienda. Si lo demás no llega solo al mínimo, supone un despacho que no se paga. En la
+  compra del 2027-01-02 no cambiaba nada. → Un monto por Choice y uno por tienda.
+
 ### Cerrado
 
+- 2027-01-02 · **R-410: el ERP volvía a comprar la misma publicación y descartaba por la marca lo que también calza**
+  (`20270102100000` a `20270102140000`). Buscaba «lo mismo» en otra tienda; de lo que calzaba, 44 publicaciones se botaban por ser de otra
+  marca, y cada cosa se decidía sola aunque el cupón dependa de todas. → Cada cosa tiene su ficha de compra, compite todo lo que
+  calza, el carro se decide entero y Claude lo revisa; lo que pasó con cada compra corrige la siguiente. Contrato:
+  `aliexpress-buyer-contract.md`. Dos revisiones de GPT antes de prenderlo encontraron 24 fallas de verdad, y dibujar el carro con los
+  datos reales, tres más que ninguna prueba mostraba: a seis de nueve cosas no les llegaba la decisión.
 - 2027-01-01 · **R-407: el total de una compra de AliExpress contaba cosas que no iban en ella** (`20270101260000`). Lo que no tiene
   publicación conocida sumaba el costo de su ficha, y lo agotado donde siempre, el precio de antes aunque se fuera a comprar en otra
   tienda. Con un botón que abre la confirmación ya hecha, las dos cifras se ven juntas. → Lo que no tiene dónde comprarse va aparte, fuera

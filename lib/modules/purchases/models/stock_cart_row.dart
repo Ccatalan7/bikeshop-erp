@@ -143,7 +143,9 @@ class StockCartRow {
     final offer = this.offer;
     if (isChosen) {
       final brand = instead!.brand ?? 'Sin marca', why = instead!.why;
-      return why != null && why.toLowerCase().contains(brand.toLowerCase())
+      // La marca no se dice dos veces: «Shimano, deja el doble».
+      return why != null &&
+              RegExp(RegExp.escape(brand), caseSensitive: false).hasMatch(why)
           ? why
           : [brand, if (why != null) why].join(' · ');
     }
