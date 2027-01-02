@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:vinabike_erp/modules/bikeshop/models/bike_fit_board.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bike_memory.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
@@ -11,6 +12,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.d
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_record_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_sub_tabs.dart';
 
 final _bikeUpdatedAt = DateTime.utc(2026, 9, 30, 12);
 final _profileUpdatedAt = DateTime.utc(2026, 9, 30, 12, 5);
@@ -93,6 +95,22 @@ class _SpecService extends ChangeNotifier implements BikeshopService {
     String bikeId,
   ) async =>
       (pendingSaveKey: null, unreadable: false);
+
+  @override
+  Future<BikeFitBoard> getBikeFitBoard(String bikeId, {String? family}) async =>
+      const BikeFitBoard([
+        BikeFitPart(
+          family: 'brake_pad',
+          name: 'Pastillas o patines',
+          system: 'brakes',
+          missing: ['Fijación del patín'],
+          missingFacts: [
+            BikeFitMissing(
+                label: 'Fijación del patín',
+                keys: ['frontRimPadStudType', 'rearRimPadStudType'])
+          ],
+        ),
+      ]);
 
   @override
   Future<BikeAggregate> getBikeAggregate(String bikeId) async =>
@@ -178,6 +196,12 @@ void _setSize(WidgetTester tester, Size size) {
 }
 
 Future<void> _openEditor(WidgetTester tester) async {
+  // La letra de las pruebas mide el doble: en el teléfono la pestaña queda en
+  // «Más secciones».
+  if (find.text('Ficha técnica').evaluate().isEmpty) {
+    await tester.tap(find.byKey(VbSubTabs.overflowKey));
+    await tester.pumpAndSettle();
+  }
   await tester.ensureVisible(find.text('Ficha técnica'));
   await tester.tap(find.text('Ficha técnica'));
   await tester.pumpAndSettle();
@@ -204,6 +228,39 @@ Future<void> _choose(WidgetTester tester, String field, String option) async {
 }
 
 void main() {
+  for (final fails in [false, true]) {
+    testWidgets(
+        'una medida anotada en «Repuestos» se guarda en la ficha'
+        '${fails ? '; rechazada, queda marcada para revisarla' : ''}',
+        (tester) async {
+      _setSize(tester, const Size(1920, 1080));
+      final service = _SpecService();
+      if (fails) {
+        service.failSaveWith =
+            const PostgrestException(message: 'no se pudo', code: 'P0001');
+      }
+      final reloads = await _pump(tester, service, Brightness.light);
+      await tester.tap(find.text('Repuestos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Falta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Poste liso').last);
+      await tester.pumpAndSettle();
+
+      expect(service.saves, 1);
+      final technical = service.savedProfile!;
+      expect(technical.technicalValues['frontRimPadStudType'], 'Poste liso');
+      expect(technical.technicalValues['rearRimPadStudType'], 'Poste liso');
+      expect(technical.technicalSources['rearRimPadStudType'], 'mechanic');
+      expect(technical.technicalConfirmed['rearRimPadStudType'], isTrue);
+      // Lo demás de la ficha queda como estaba.
+      expect(technical.technicalSources['brakeType'], 'catalog');
+      expect(reloads(), fails ? 0 : 1);
+      expect(find.text('Fijación del patín delantero'),
+          fails ? findsOneWidget : findsNothing);
+    });
+  }
+
   for (final brightness in Brightness.values) {
     testWidgets(
         '«Editar ficha» opens the same sheet with every field and saves '

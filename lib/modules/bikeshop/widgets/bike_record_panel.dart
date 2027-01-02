@@ -24,6 +24,7 @@ import '../../../shared/widgets/vb_short_select.dart' show VbShortSelect;
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../config/bike_colors.dart';
+import '../config/bike_fit_facts.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/cockpit_canonical_data.dart';
@@ -40,6 +41,7 @@ import '../pages/bike_guided_camera_page.dart';
 import '../services/bike_intake_photos.dart';
 import 'bike_color_field.dart';
 import 'bike_factory_sheet.dart';
+import 'bike_fit_tab.dart';
 import 'bike_intake_card.dart';
 import 'bike_model_versions.dart';
 import 'bike_part_rows.dart';
@@ -149,7 +151,7 @@ abstract interface class BikeRecordPanelEditor {
   bool get editing;
 }
 
-enum _RecordTab { history, technical, notes }
+enum _RecordTab { history, parts, technical, notes }
 
 /// Lo que lee el historial: lo que la bici recuerda, sus visitas y los cambios
 /// de su ficha.
@@ -1943,6 +1945,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                                           : 'Historial · ${history.visitCount}',
                                     ),
                                     const VbSubTab(
+                                      value: _RecordTab.parts,
+                                      label: 'Repuestos',
+                                    ),
+                                    const VbSubTab(
                                       value: _RecordTab.technical,
                                       label: 'Ficha técnica',
                                     ),
@@ -1961,6 +1967,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                                       history: history,
                                       width: contentWidth,
                                     ),
+                                  _RecordTab.parts =>
+                                    _buildPartsTab(context, contentWidth),
                                   _RecordTab.technical => _buildTechnicalTab(
                                       context,
                                       width: contentWidth),
@@ -2001,6 +2009,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               ? 'Historial'
               : 'Historial · ${history.visitCount}',
         ),
+        const VbSubTab(value: _RecordTab.parts, label: 'Repuestos'),
         const VbSubTab(value: _RecordTab.technical, label: 'Ficha técnica'),
         const VbSubTab(value: _RecordTab.notes, label: 'Notas'),
       ],
@@ -2102,6 +2111,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                           history: history,
                           width: contentWidth,
                         ),
+                      _RecordTab.parts => _buildPartsTab(context, contentWidth),
                       _RecordTab.technical =>
                         _buildTechnicalTab(context, width: contentWidth),
                       _RecordTab.notes => _buildNotesTab(context),
@@ -3583,7 +3593,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         number: 2,
         title: 'Transmisión',
         anchor: BikeSilhouetteAnchor.drivetrain,
-        facts: drivetrain.facts,
+        facts: [...drivetrain.facts, ..._measuredFacts(2)],
         knownCount: drivetrain.knownCount,
         expectedCount: drivetrain.expectedCount,
         missingText: drivetrain.missingText,
@@ -3592,7 +3602,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         number: 3,
         title: 'Motor',
         anchor: BikeSilhouetteAnchor.bottomBracket,
-        facts: bottomBracket.facts,
+        facts: [...bottomBracket.facts, ..._measuredFacts(3)],
         knownCount: bottomBracket.knownCount,
         expectedCount: bottomBracket.expectedCount,
         missingText: bottomBracket.missingText,
@@ -3601,7 +3611,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         number: 4,
         title: 'Frenos',
         anchor: BikeSilhouetteAnchor.brakes,
-        facts: brakeFacts,
+        facts: [...brakeFacts, ..._measuredFacts(4)],
         knownCount: brakeKnown,
         expectedCount: brakeExpected,
         missingText: missing(
@@ -3615,7 +3625,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         number: 5,
         title: 'Ruedas',
         anchor: BikeSilhouetteAnchor.wheels,
-        facts: wheelFacts,
+        facts: [...wheelFacts, ..._measuredFacts(5)],
         knownCount: wheels.knownCount,
         expectedCount: wheels.expectedCount,
         missingText: wheels.missingText,
@@ -3624,11 +3634,46 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         number: 6,
         title: 'Dirección y cockpit',
         anchor: BikeSilhouetteAnchor.cockpit,
-        facts: cockpit.facts,
+        facts: [...cockpit.facts, ..._measuredFacts(6)],
         knownCount: cockpit.knownCount,
         expectedCount: cockpit.expectedCount,
         missingText: cockpit.missingText,
       ),
+    ];
+  }
+
+  /// Las medidas que compara el motor y que esta bici ya tiene, dichas como en
+  /// la hoja que se edita. Adelante y atrás iguales se dicen una vez.
+  List<_BikeRecordTechnicalFact> _measuredFacts(int section) {
+    final profile = widget.snapshot.profile;
+    final record =
+        BikeSpecDraft.fromRecord(bike: widget.snapshot.bike, profile: profile);
+    final fields = [
+      for (final field in BikeSpecDraft.sections
+          .firstWhere((item) => item.number == section)
+          .fields)
+        if (kBikeFitFacts.containsKey(field.key) &&
+            record.value(field.key) != null)
+          field,
+    ];
+    bool pair(BikeSpecField field) =>
+        field.key.startsWith('front') &&
+        record.value(field.key) ==
+            record.value(field.key.replaceFirst('front', 'rear'));
+    return [
+      for (final field in fields)
+        if (!field.key.startsWith('rear') ||
+            !fields.any((other) =>
+                other.key == field.key.replaceFirst('rear', 'front') &&
+                pair(other)))
+          _BikeRecordTechnicalFact(
+            label: pair(field)
+                ? field.label.replaceFirst(RegExp(r' delanter[oa]$'), '')
+                : field.label,
+            value: record.labelFor(field.key, record.value(field.key)!),
+            source: profile?.technicalSources[field.key]?.toString(),
+            confirmed: profile?.technicalConfirmed[field.key] == true,
+          ),
     ];
   }
 
@@ -5516,6 +5561,63 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         },
       ),
     );
+  }
+
+  /// Qué le sirve a esta bici. Se vuelve a leer cuando cambia su ficha.
+  Widget _buildPartsTab(BuildContext context, double width) {
+    final bike = widget.snapshot.bike;
+    final bikeId = bike.id;
+    if (bikeId == null || bikeId.isEmpty) return const SizedBox.shrink();
+    final service = context.read<BikeshopService>();
+    final profile = widget.snapshot.profile;
+    final record = BikeSpecDraft.fromRecord(bike: bike, profile: profile);
+    return BikeFitTab(
+      key: ValueKey('bike-fit-$bikeId'),
+      version: (bike.updatedAt, profile?.updatedAt),
+      width: width,
+      load: ({family}) => service.getBikeFitBoard(bikeId, family: family),
+      onOpenProduct: (id) => context.push('/inventory/products/$id/edit'),
+      optionsFor: widget.onRecordSaved == null
+          ? null
+          : (keys) => [
+                for (final option in record.options(_sheetKey(keys.first)))
+                  if (option.value != 'unknown' &&
+                      option.value != kRegistryUnknownCode)
+                    option,
+              ],
+      onNote: widget.onRecordSaved == null ? null : _noteMeasure,
+    );
+  }
+
+  /// Cómo se llama en la hoja un dato que compara el motor.
+  static String _sheetKey(String fact) => switch (fact) {
+        'rearCogCount' => 'rearCogs',
+        'frontChainringCount' => 'chainrings',
+        _ => fact,
+      };
+
+  /// Anota desde «Repuestos» lo que faltaba medir, con las mismas reglas y el
+  /// mismo guardado que la ficha técnica. Si no se pudo, queda ahí marcado.
+  Future<void> _noteMeasure(List<String> keys, String value) async {
+    final bikeId = widget.snapshot.bike.id;
+    if (bikeId == null || _editBusy) return;
+    if (_editing && !await _leaveEditAsked()) return;
+    final aggregate = await _readForEdit(bikeId);
+    if (aggregate == null || !mounted) return;
+    final draft = BikeSpecDraft.fromRecord(
+        bike: aggregate.bike, profile: aggregate.profile);
+    for (final key in keys) {
+      draft.set(_sheetKey(key), value);
+    }
+    setState(() {
+      _specDraft = draft;
+      _editBusy = false;
+      _resetSpecOperation();
+    });
+    await _saveSpecs();
+    if (mounted && _specDraft != null) {
+      setState(() => _tab = _RecordTab.technical);
+    }
   }
 
   Widget _buildNotesTab(BuildContext context) {

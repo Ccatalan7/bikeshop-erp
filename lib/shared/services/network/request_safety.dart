@@ -163,6 +163,8 @@ const List<String> _readPrefixes = [
 /// Lecturas cuyo nombre no empieza con un prefijo de lectura.
 const Set<String> _readsWithoutReadName = {
   'customer_quote_inbox_v1',
+  // Qué le sirve a una bici (20270102220000).
+  'bike_fit_board_v1',
   // Cómo se elige una cosa de AliExpress (20270102100000).
   'purchase_card_v1',
   'supplier_brands_v1',

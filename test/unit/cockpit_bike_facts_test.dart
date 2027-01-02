@@ -237,7 +237,7 @@ void main() {
       );
       final section = BikeSpecDraft.sections.last;
       expect(section.number, 6);
-      expect(section.fields.map((field) => field.label), [
+      expect(section.fields.map((field) => field.label).take(7), [
         'Tubo de horquilla',
         'Dirección arriba (SHIS)',
         'Dirección abajo (SHIS)',

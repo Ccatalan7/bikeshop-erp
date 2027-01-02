@@ -10,6 +10,7 @@ import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/coalesced_read.dart';
+import '../models/bike_fit_board.dart';
 import '../models/bike_memory.dart';
 import '../models/bikeshop_models.dart';
 import '../utils/job_row_search.dart';
@@ -1446,6 +1447,15 @@ class BikeshopService extends ChangeNotifier {
   Future<BikeMemory> getBikeMemory(String bikeId) async =>
       BikeMemory.fromJson(Map<String, dynamic>.from(
         await _db.rpc('bike_memory_v1', params: {'p_bike_id': bikeId}) as Map,
+      ));
+
+  /// Qué repuestos le sirven a la bici. Con [family], los productos de esa pieza.
+  Future<BikeFitBoard> getBikeFitBoard(String bikeId, {String? family}) async =>
+      BikeFitBoard.fromJson(Map<String, dynamic>.from(
+        await _db.rpc('bike_fit_board_v1', params: {
+          'p_bike_id': bikeId,
+          if (family != null) 'p_family': family,
+        }) as Map,
       ));
 
   /// Anota en la ficha de la bici lo que puso un trabajo terminado y devuelve, en palabras de

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../config/bike_fit_facts.dart';
 import '../config/bike_sheet_options.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
@@ -148,6 +149,8 @@ class BikeSpecDraft {
         kControlsBarDiameterKey: number(values[kControlsBarDiameterKey]),
         kSeatpostDiameterKey: number(values[kSeatpostDiameterKey]),
         kSeatpostKindKey: text(values[kSeatpostKindKey]),
+        for (final fact in kBikeFitFacts.entries)
+          fact.key: fact.value.shown(values[fact.key]),
       },
     );
   }
@@ -181,12 +184,19 @@ class BikeSpecDraft {
       BikeSpecField('chainrings', 'Platos'),
       BikeSpecField('rearCogs', 'Piñones'),
       BikeSpecField('freehubType', 'Núcleo'),
+      BikeSpecField('largestCogTeeth', 'Piñón más grande'),
+      BikeSpecField('rearDerailleurMount', 'Fijación de la pata de cambio'),
+      BikeSpecField('shiftActuationFamily', 'Tiro del mando'),
+      BikeSpecField('frontDerailleurTubeMm', 'Abrazadera del desviador'),
+      BikeSpecField('chainringBcdMm', 'Círculo de pernos del plato'),
     ]),
     BikeSpecSection(3, 'Motor', [
       BikeSpecField('bottomBracketFamily', 'Tipo de caja'),
       BikeSpecField('bbShellWidthMm', 'Ancho de caja'),
       BikeSpecField('bbShellDiameterMm', 'Diámetro de caja'),
       BikeSpecField('spindleInterface', 'Interfaz del eje'),
+      BikeSpecField('spindleLengthMm', 'Largo del eje'),
+      BikeSpecField('pedalThread', 'Rosca del pedal'),
     ]),
     BikeSpecSection(4, 'Frenos', [
       BikeSpecField('brakeType', 'Tipo de freno'),
@@ -195,6 +205,18 @@ class BikeSpecDraft {
       BikeSpecField('rearRotorSizeMm', 'Disco trasero'),
       BikeSpecField('frontBrakeFluidType', 'Fluido delantero'),
       BikeSpecField('rearBrakeFluidType', 'Fluido trasero'),
+      BikeSpecField('frontBrakePadShape', 'Pastilla delantera'),
+      BikeSpecField('rearBrakePadShape', 'Pastilla trasera'),
+      BikeSpecField('frontRotorPadCompounds', 'Admite el disco delantero'),
+      BikeSpecField('rearRotorPadCompounds', 'Admite el disco trasero'),
+      BikeSpecField('frontBrakeMount', 'Anclaje del freno delantero'),
+      BikeSpecField('rearBrakeMount', 'Anclaje del freno trasero'),
+      BikeSpecField('frontRimPadStudType', 'Fijación del patín delantero'),
+      BikeSpecField('rearRimPadStudType', 'Fijación del patín trasero'),
+      BikeSpecField('frontBrakeCablePull', 'Tiro del freno delantero'),
+      BikeSpecField('rearBrakeCablePull', 'Tiro del freno trasero'),
+      BikeSpecField('frontBrakeCableHead', 'Piola del freno delantero'),
+      BikeSpecField('rearBrakeCableHead', 'Piola del freno trasero'),
     ]),
     BikeSpecSection(5, 'Ruedas', [
       BikeSpecField('wheelSize', 'Aro'),
@@ -209,6 +231,10 @@ class BikeSpecDraft {
       BikeSpecField('valveType', 'Válvula'),
       BikeSpecField('frontRotorMount', 'Anclaje del disco delantero'),
       BikeSpecField('rearRotorMount', 'Anclaje del disco trasero'),
+      BikeSpecField('frontTireWidthMm', 'Ancho del neumático delantero'),
+      BikeSpecField('rearTireWidthMm', 'Ancho del neumático trasero'),
+      BikeSpecField('frontSpokeHead', 'Cabeza del rayo delantero'),
+      BikeSpecField('rearSpokeHead', 'Cabeza del rayo trasero'),
     ]),
     // Los mismos conceptos que el inventario: se llenan con lo que el taller
     // instala (horquilla, manubrio, tija) y se revisan con lo que no cambia la
@@ -221,6 +247,10 @@ class BikeSpecDraft {
       BikeSpecField(kControlsBarDiameterKey, 'Zona de mandos'),
       BikeSpecField(kSeatpostDiameterKey, 'Tija'),
       BikeSpecField(kSeatpostKindKey, 'Tipo de tija'),
+      BikeSpecField('steererThreaded', 'Hilo de la horquilla'),
+      BikeSpecField('quillDiameterMm', 'Espiga de la tee'),
+      BikeSpecField('seatTubeBoreMm', 'Tubo del asiento, por dentro'),
+      BikeSpecField('seatTubeOuterDiameterMm', 'Tubo del asiento, por fuera'),
     ]),
   ];
 
@@ -234,7 +264,7 @@ class BikeSpecDraft {
 
   /// Las claves del perfil que esta hoja escribe; las mismas que el
   /// formulario de la bici, con los alias antiguos del pedalier.
-  static const Set<String> managedTechnicalKeys = {
+  static final Set<String> managedTechnicalKeys = {
     'suspensionLayout',
     'brakeType',
     'rimBrakeFamily',
@@ -268,6 +298,7 @@ class BikeSpecDraft {
     kControlsBarDiameterKey,
     kSeatpostDiameterKey,
     kSeatpostKindKey,
+    ...kBikeFitFacts.keys,
   };
 
   /// Los nombres antiguos de tres datos del pedalier, que todavía se leen.
@@ -357,6 +388,46 @@ class BikeSpecDraft {
       'frontRotorMount' ||
       'rearRotorMount' =>
         _isDisc || _values[key] != null || _original[key] != null,
+      _ when kBikeFitFacts.containsKey(key) =>
+        _values[key] != null || _original[key] != null || _applies(key),
+      _ => true,
+    };
+  }
+
+  /// Si esa medida existe en esta bici: un freno de disco no tiene patín y
+  /// una horquilla sin hilo no recibe una tee de espiga.
+  bool _applies(String key) {
+    final brake = _values['brakeType'];
+    final side = key.startsWith('front')
+        ? key.substring(5)
+        : key.startsWith('rear')
+            ? key.substring(4)
+            : key;
+    return switch (side) {
+      'BrakePadShape' ||
+      'RotorPadCompounds' ||
+      'BrakeMount' =>
+        brake == null || _isDisc,
+      'RimPadStudType' => brake == null || brake == 'rim',
+      'BrakeCablePull' ||
+      'BrakeCableHead' =>
+        brake == null || brake == 'rim' || brake == 'mechanical_disc',
+      'quillDiameterMm' => _values['steererThreaded'] == 'true',
+      'spindleLengthMm' => const {
+          null,
+          'square_jis',
+          'square_iso',
+          'square_taper',
+          'isis',
+          'octalink',
+        }.contains(_values['spindleInterface']),
+      'frontDerailleurTubeMm' ||
+      'DerailleurTubeMm' =>
+        _values['chainrings'] != '1',
+      'largestCogTeeth' ||
+      'DerailleurMount' ||
+      'shiftActuationFamily' =>
+        _values['rearCogs'] != '1',
       _ => true,
     };
   }
@@ -489,7 +560,7 @@ class BikeSpecDraft {
         ],
       kSeatpostDiameterKey => _millimeterOptions(kSeatpostDiameterOptions),
       kSeatpostKindKey => fromMap(kSeatpostKindLabels),
-      _ => const [],
+      _ => fromMap(kBikeFitFacts[key]?.options ?? const {}),
     };
   }
 
@@ -691,6 +762,9 @@ class BikeSpecDraft {
     }
     for (final key in _decimalMeasureKeys) {
       if (writes(key)) put(key, _parseDouble(shown(key)));
+    }
+    for (final fact in kBikeFitFacts.entries) {
+      if (writes(fact.key)) put(fact.key, fact.value.stored(shown(fact.key)));
     }
     if (writes('spindleInterface')) {
       put('spindleInterface', shown('spindleInterface'),

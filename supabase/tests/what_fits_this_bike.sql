@@ -138,6 +138,24 @@ update public.bike_profiles set technical_profile = jsonb_set(technical_profile,
 select is((select jsonb_agg(p ->> 'side' order by n) from jsonb_array_elements(public.bike_fit_board_v1(pg_temp.i(301)) -> 'parts') with ordinality y(p, n) where p ->> 'family' = 'rotor'), '["front", "rear"]'::jsonb,
   'si sólo se sabe la de atrás, son dos');
 
+-- Lo que falta dice cómo se llama en la ficha: uno por lado, o los dos si van en la misma fila.
+select is((select pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), 'rotor'), 'rotor') -> 'missing_facts'), '[{"keys":["frontRotorMount"],"label":"Anclaje del disco"},{"keys":["frontRotorSizeMm"],"label":"Medida del disco"}]'::jsonb,
+  'sólo adelante falta la medida del disco');
+update public.bike_profiles set technical_profile = technical_profile #- '{values,rearRotorSizeMm}' where bike_id = pg_temp.i(301);
+select is((select pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), 'rotor'), 'rotor') #> '{missing_facts,1,keys}'), '["frontRotorSizeMm","rearRotorSizeMm"]'::jsonb, 'si falta en las dos, se anotan juntas');
+
+-- La pregunta es la que separa a los que hay: entre tres motores iguales salvo el largo, el largo.
+insert into public.products (id, tenant_id, name, sku, price, spec_template_id, inventory_qty, is_active)
+select pg_temp.i(620 + n), pg_temp.i(1), 'Motor ' || n, 'SIR-2' || n, 9000, pg_temp.template('bottom_bracket'), 1, true from generate_series(1, 2) n;
+insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, value_number, value_boolean, source)
+select pg_temp.i(1), 'product', pg_temp.i(x.n), d.id, x.v, x.b, 'supplier_text' from (values (621, 'bb_shell_width_mm', 73, null), (622, 'bb_shell_width_mm', 73, null), (621, 'spindle_length_mm', 118, null), (622, 'spindle_length_mm', 122.5, null),
+  (621, 'includes_spindle', null, true), (622, 'includes_spindle', null, true)) x(n, k, v, b) join public.spec_definitions d on d.key = x.k and d.tenant_id is null;
+select pg_temp.chosen(n, 'spindle_interface', array['Cuadrado JIS']) from unnest(array[621, 622]) n;
+select is(pg_temp.pieza(pg_temp.describe('{"facts":{"bbShellWidthMm":73,"spindleInterface":"square_jis"}}', 'bottom_bracket'), 'bottom_bracket') ->> 'ask',
+  (select asks from public.fit_unions where key = 'motor-largo-eje'), 'pregunta el largo del eje, que es lo único en que se diferencian');
+select is((select m ->> 'solve' from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(614)]), 'tube') #> '{products,0,marks}') m where m ->> 'label' = 'Válvula'),
+  'Lleva un reductor en el agujero de la llanta.', 'y dice el reductor que lleva una válvula fina');
+
 -- Cada dato que compara una unión tiene nombre: si nace uno sin palabra, aquí se sabe cuál.
 select is((select string_agg(distinct u.fact, ', ') from public.fit_unions u where u.is_active and public.fit_fact_label_internal(u.fact) is null), null,
   'todos los datos de las uniones se dicen en palabras');
