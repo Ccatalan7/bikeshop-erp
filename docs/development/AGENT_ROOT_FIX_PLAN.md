@@ -1622,6 +1622,10 @@ consulta que nunca trajeron nada útil. Arreglo: sacar la pestaña, el servicio
 y las lecturas; la tabla queda como historia hasta decidir su archivo. Es un
 cambio visible de la app: sale en la tanda siguiente sin esperar la palabra
 del dueño (2026-12-12).
+**Corregido el 2027-01-02:** la pestaña no está muerta entera. Las casillas sí (354 filas, la última del 29 de
+septiembre), pero ahí se leen también «Qué incluye» y las indicaciones de cada línea (`JobLineInstructions`), y en el
+teléfono es su única entrada. Sacarla sin más esconde eso. Arreglo: dejar la pestaña con las instrucciones y sacar las
+casillas, el avance, el servicio y sus lecturas.
 
 **R-75 · La preparación de Mac y Android depende de un archivo que GitHub
 borra a los 30 días (2026-12-12).** Para fijar desde dónde cuentan las notas,
@@ -3544,6 +3548,11 @@ ficha de la bici se llena sola (`20270102150000`: 1.147 → 2.532 datos) y la pr
 
 ### Cerrado
 
+- 2027-01-02 · **R-413: lo último que se terminaba no salía en Tareas, y un aviso culpaba a «Alguien».** «Completadas»
+  ordenaba por plazo, como las abiertas, y cortaba en veinte: de 98 cerradas mostraba las veinte más antiguas (hasta junio) y
+  ninguna de las 26 de diciembre, con las canceladas como hechas. Las dos bandejas tenían su copia de la regla, y la de Trabajos
+  no supo de lo que se deja por un turno. → Una regla (`task_tray.dart`). Y 15 de 16 avisos «Alguien completó…» eran de una regla
+  o de Claude: ahora lo dicen (`20270102170000`), también los que ya estaban en la campana.
 - 2027-01-02 · **R-410: el ERP volvía a comprar la misma publicación y descartaba por la marca lo que también calza**
   (`20270102100000` a `20270102140000`). Buscaba «lo mismo» en otra tienda; de lo que calzaba, 44 publicaciones se botaban por ser de otra
   marca, y cada cosa se decidía sola aunque el cupón dependa de todas. → Cada cosa tiene su ficha de compra, compite todo lo que

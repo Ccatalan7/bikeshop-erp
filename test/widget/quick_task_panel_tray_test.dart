@@ -528,6 +528,50 @@ void main() {
     });
   });
 
+  testWidgets('«Cerradas» trae lo último que se cerró, y dice si se canceló',
+      (tester) async {
+    TaskModel closed(int index, {required DateTime at, DateTime? due}) =>
+        TaskModel(
+          id: 'cerrada-$index',
+          tenantId: 't',
+          title: 'Cerrada $index',
+          createdBy: _me,
+          status: TaskStatus.completed,
+          dueDate: due,
+          completedAt: at,
+          updatedAt: at,
+        );
+    final tasks = _FakeTaskService([
+      // Veinte de hace meses, con plazo: antes ocupaban todo el lugar.
+      for (var i = 0; i < 20; i++)
+        closed(i, at: DateTime(2026, 3, 1 + i), due: DateTime(2026, 3, 1 + i)),
+      closed(20, at: DateTime(2026, 12, 20)),
+      TaskModel(
+        id: 'cancelada',
+        tenantId: 't',
+        title: 'Ya no va',
+        createdBy: _me,
+        status: TaskStatus.cancelled,
+        cancelledAt: DateTime(2026, 12, 21),
+      ),
+    ]);
+    await tester.pumpWidget(_host(tasks, RightToolbarService()));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Equipo'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('CERRADAS'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Ya no va'), findsOneWidget);
+    expect(find.text('Cancelada'), findsOneWidget);
+    expect(find.text('Cerrada 20'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Ya no va')).dy,
+      lessThan(tester.getTopLeft(find.text('Cerrada 20')).dy),
+    );
+    expect(find.text('Cerrada 0'), findsNothing);
+  });
+
   testWidgets('mi bandeja separa Por aceptar de Hoy', (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1.0;

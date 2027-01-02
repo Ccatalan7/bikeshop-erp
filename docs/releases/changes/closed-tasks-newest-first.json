@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "closed-tasks-newest-first",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "Tareas cerradas al día",
+  "summary": "«Completadas» mostraba las veinte tareas más antiguas, y lo recién terminado no salía.",
+  "items": [
+    "Ahora se llama «Cerradas», parte por lo último, y una tarea cancelada lo dice en vez de salir como hecha.",
+    "En Trabajos, «Mi bandeja» incluye también lo que alguien te dejó por el turno, igual que la barra derecha."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_tasks_widget.dart",
+      "sha256": "bd02ca996e6e47b0a6c799b54d12ac5468b57c87149ee9a81ddb1bc90940681a"
+    },
+    {
+      "path": "lib/modules/tasks/models/task_model.dart",
+      "sha256": "47ebfefd499b81b91c4b772aa1f49fe16900fbb8bf5902d86041c590731f33f6"
+    },
+    {
+      "path": "lib/modules/tasks/models/task_tray.dart",
+      "sha256": "ba24f2e4ed095b178350f0183461a25c3a331db78808872a2ae4714f8826d8a9"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "5fc2df3da99aaf28c79cd56b1dd1e22941d835e9a2e24d33e2dd4de09ad9752b"
+    }
+  ]
+}
