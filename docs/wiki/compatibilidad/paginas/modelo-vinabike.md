@@ -47,9 +47,18 @@ Hay dos interruptores, uno en la base y otro en la app.
 `kWorkshopCompatibilityChecks` en la app. Las pruebas del motor lo encienden en
 su transacción.
 
-El cálculo nuevo ordena repuestos por familia al resolver el diagnóstico.
-El Master Schema §6.6 documenta cadenas habilitadas y cámaras por nombre.
-Una coincidencia para ordenar o completar la ficha no autoriza el montaje.
+El cálculo nuevo compara por **uniones** (`fit_unions`, 2027-01-02): 82, de 33
+tipos de pieza. Cada una dice qué dato de la ficha se compara con qué dato de la
+bici, cuánto pesa que no coincida, qué lo resuelve, qué se pregunta y su fuente.
+Cámaras y cadenas conservan su propio cálculo. `bike_fit_board_internal` arma con
+eso lo que le sirve a una bici. Hoy ordena repuestos al resolver el diagnóstico
+en cadenas; las demás familias se encienden de a una (Master Schema §6.6).
+
+- **Lo que se saca es la mejor pista de lo que va.** La pieza anterior del mismo
+  lugar dice cómo es ese lugar, como dato declarado. La que se está evaluando no
+  se confirma sola.
+- **Coincidir no es confirmar.** Si nadie verificó los dos lados, la respuesta es
+  «coincide», no «calza». Una coincidencia ordena; no autoriza el montaje.
 
 ## Qué comprobar antes de decir que calza
 

@@ -1,7 +1,7 @@
 -- 20261223060000 a 20261223080000. ¿Calza?: el cálculo nuevo de cámaras y cadenas. Los casos de BIKE_WORKSHOP_MASTER_SCHEMA.md §6.7,
 -- los que salieron de trabajos reales y de dónde saca los hechos.
 begin;
-select plan(90);
+select plan(89);
 
 create function pg_temp.fact(v jsonb, c text default 'verified') returns jsonb language sql as
 $$ select jsonb_build_array(jsonb_build_object('v', v, 'c', c, 's', 'prueba')) $$;
@@ -128,13 +128,12 @@ select pg_temp.sheet(601, 'tube_fit_rows', '{"rows":[{"id":"a","values":{"bead_s
 select pg_temp.sheet(602, 'tube_fit_rows', '{"rows":[{"id":"a","values":{"bead_seat_diameter_mm":"559","width_min_mm":"44.4","width_max_mm":"56"},"sources":[]}],"schema_version":1}');
 select pg_temp.sheet(603, 'tire_etrto', null, '52-559', 'research');
 create function pg_temp.of_bike(job integer default null) returns jsonb language sql as
-$$ select public.fit_wheel_internal(pg_temp.id(1), pg_temp.id(301), null, case when job is not null then pg_temp.id(200 + job) end, now()) $$;
+$$ select public.fit_bike_internal(pg_temp.id(1), 'tube', pg_temp.id(301), null, case when job is not null then pg_temp.id(200 + job) end, now())->'wheel' $$;
 
 select is(pg_temp.of_bike()#>>'{size,0,s}', 'photo', 'primero lo que se vio en la foto');
 select is(pg_temp.of_bike()#>>'{size,0,c}', 'suggested', 'que nadie ha confirmado');
 select is(round((pg_temp.of_bike()#>>'{width,0,v}')::numeric), 53::numeric, 'con su ancho');
-select is(pg_temp.of_bike()#>>'{size,1,raw}', '29"', 'después el aro escrito');
-select is(pg_temp.of_bike()#>>'{width,1,s}', 'wheel_size', 'que también dice un ancho, al final');
+select is(jsonb_array_length(pg_temp.of_bike()->'size'), 1, 'con la foto ya no hace falta adivinar por el aro escrito');
 select is(pg_temp.of_bike()#>>'{valve,0,c}', 'declared', 'la válvula dice el agujero sin haberlo medido');
 update public.bike_profiles set technical_profile = technical_profile || '{"confirmedObservations":["tires"]}' where bike_id = pg_temp.id(301);
 select is(pg_temp.of_bike()#>>'{size,0,c}', 'verified', 'confirmado por una persona, vale');
@@ -189,7 +188,7 @@ select is((pg_temp.drive(2)#>>'{rear,0,v}')::numeric, 7::numeric, 'un cassette e
 select pg_temp.line(5, 2, 605);
 select is((pg_temp.drive(2)#>>'{rear,0,v}')::numeric, 9::numeric, 'con cassette nuevo manda el nuevo');
 select is((select answer->>'agrees' from public.fit_exam_internal(pg_temp.id(1), 'chain', now() - interval '1 day') where line_id = pg_temp.id(703)), 'false', 'y la cadena de 8 ya no va');
-select is(public.fit_wheel_internal(pg_temp.id(2), pg_temp.id(301), null, null, now()), '{"side": null}', 'otro taller no ve esta rueda');
+select is(public.fit_bike_internal(pg_temp.id(2), 'tube', pg_temp.id(301), null, null, now()), null, 'otro taller no ve esta rueda');
 select ok(not has_function_privilege('authenticated', 'public.fit_judge_internal(jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.fit_exam_internal(uuid, text, timestamptz)', 'execute'), 'nadie lo ve todavía');
 

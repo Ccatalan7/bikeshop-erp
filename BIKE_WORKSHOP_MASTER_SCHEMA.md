@@ -540,9 +540,6 @@ día: en qué puesto quedó la elegida, cuántas supo distinguir y qué dato hab
 | PG-00716 | Manilla con mando ST-EF500-7R | Juzgar el mando y el freno por separado |
 | (otro HG200-7) | Cassette y maza en el mismo trabajo | La ficha decía rueda libre, pero la maza también cambiaba: calza |
 
-Los rechazos de esos trabajos están en `workshop_command_attempts`, sin su detalle: los datos hay que
-reconstruirlos de las líneas.
-
 ### 6.6 Cuándo se enciende una familia
 
 | Se mide | Exigencia |
@@ -581,22 +578,30 @@ Al encender una familia se reemplaza en la misma tarea su juicio técnico viejo:
 y donde esté. Mientras existan dos, contestan distinto. Reconocer lo que alguien busca y ordenar los
 resultados se queda como está: no es un juicio de si calza.
 
-### 6.7 Lo que ya calcula: cámaras y cadenas
+### 6.7 Lo que ya calcula
 
-`20261223060000`, `20261223070000` y `20261223080000`; prueba `supabase/tests/does_it_fit.sql`:
+**Una tabla de uniones, no una función por repuesto** (`fit_unions`, `20270102200000`): 82 uniones de 33
+tipos de pieza. Cada fila dice qué dato de la ficha se compara con qué dato de la bici, cómo (igual, en la
+lista, al menos, a lo más), cuánto pesa que no coincida (`stops`, `limits`, `warns`), qué lo resuelve, qué
+se pregunta y de qué fuente sale. Agregar una pieza es agregar filas. Cámaras y cadenas conservan su
+cálculo: miran un intervalo y un grupo. Pruebas `where_two_parts_meet.sql` y `does_it_fit.sql`.
 
 | Función | Qué hace |
 |---|---|
-| `fit_judge_internal(caso)` | La pura: `fit_tube_internal`, `fit_chain_internal` |
-| `fit_answer_internal(regla, comparaciones, pregunta)` | De las comparaciones a una de las cinco respuestas. Vale para cualquier familia |
-| `fit_carried_internal(taller, bici, trabajo, fecha, lugar, lado)` | La pieza que llevará la bici al terminar: la nueva del trabajo; si no, la puesta a esa fecha |
-| `fit_bike_internal(taller, familia, bici, …)` | Lo que se sabe de la bici para esa familia: `fit_wheel_internal`, `fit_drive_internal` |
-| `fit_parts_internal(taller, familia, productos)` | Lo que dice la ficha de esos productos, con el origen y la certeza de cada dato (`product_fit_facts_internal`) |
+| `fit_judge_internal(caso)` | La pura: `fit_by_union_internal`, `fit_tube_internal`, `fit_chain_internal` |
+| `fit_answer_internal(regla, comparaciones, pregunta)` | De las comparaciones a una de las cinco respuestas |
+| `fit_sources_internal(taller, bici, trabajo, fecha, piezas)` | Lo que se sabe de la bici, en orden: lo nuevo del trabajo, lo puesto, la ficha, la foto, el aro escrito |
+| `fit_pick_internal(familia, lado, uniones, fuentes)` | Con qué se juzga: nada se confirma solo, y **lo que se saca es la mejor pista de lo que va**, como declarado |
+| `fit_parts_internal(taller, familia, productos)` | Lo que dice la ficha de esos productos, con el origen y la certeza de cada dato |
+| `bike_fit_board_internal(taller, bici)` | Qué le sirve a esa bici: por tipo de pieza, qué lleva, cuántos coinciden, cuántos hay y qué falta saber |
 | `fit_exam_internal(taller, familia, desde)` | El examen con lo ya hecho |
-| `job_part_options_internal(taller, pregunta, …)` | Con qué se resuelve lo que pide el diagnóstico, lo mejor primero. La usan «El diagnóstico pide» del formulario y el Diagnóstico rápido |
+| `job_part_options_internal(taller, pregunta, …)` | Con qué se resuelve lo que pide el diagnóstico, lo mejor primero |
 
-Agregar una familia es escribir tres cosas: qué se sabe de la bici, qué dice la ficha y cómo se
-comparan. El examen y las cinco respuestas ya sirven para todas.
+**Qué dijo el examen** (un año de trabajos, 609 piezas puestas, al 2027-01-02): ninguna sale «no calza», y
+17 no coinciden con la ficha, que es lo que hay que mirar. Los exámenes de antes daban mejor de lo que era:
+la ficha ya traía la válvula de la misma cámara que se evaluaba (89 de 89). Ahora se descarta lo que dejó
+ese mismo trabajo. **Lo que más falta saber:** la medida del neumático, los piñones de atrás y la forma de la
+pastilla.
 
 **Coincidir no es recomendar.** Que una medida coincida ordena; para ofrecer un producto («`offer`»)
 tiene que coincidir todo lo que importa y haberlo dicho alguien de los dos lados. Lo supuesto sólo
@@ -621,9 +626,7 @@ La S-Tubo-ROAD exige disco. Con Tannus Armour para 50–63 mm en BSD 584 se reco
 | Válvula de 40 mm donde hacen falta 60 para agarrar el bombín, sin extensión compatible | Incompatible |
 | Dos fuentes que valen: 54-622 y 57-622, misma variante | En conflicto: se guardan las dos |
 
-**Qué dijo el examen** (95 cámaras en 400 días): 70 coinciden, 6 no y 19 son de un «26», que puede ser
-varios diámetros. **El dato que más cambia el orden es la medida del neumático:** con sólo el aro, la
-elegida se confunde con otras 57; con el ancho, con 14.
+**Lo que más ordena es el ancho del neumático:** con sólo el aro, la elegida se confunde con 57; con él, con 14.
 
 **Cadenas.** Recibe los piñones de atrás (los del cassette nuevo del trabajo; si no, el puesto o los
 que contó una persona) y las velocidades que declara la cadena. El perfil (`chain_profile_family`) no lo
@@ -640,12 +643,10 @@ coteja: el SRAM XG-795 de siete pide Powerchain de 11, y los LINKGLIDE de nueve,
 Entre dos que coinciden va primero **la que declara justo esos piñones** (`20261223150000`): la HV408,
 económica, sirve en 6, 7 y 8, pero una bici de 8 parte con la de 8.
 
-**Qué dijo el examen** (110 cadenas en 400 días): 56 coinciden, 1 no y 53 no se pueden juzgar porque
-nadie anotó los piñones. **La pregunta que falta es «¿cuántos piñones atrás?»**: se contesta en el
-Diagnóstico rápido y queda en la ficha (`say_bike_drivetrain_v1`).
+**La pregunta que falta es «¿cuántos piñones atrás?»**: se contesta en el Diagnóstico rápido y queda en la
+ficha (`say_bike_drivetrain_v1`). Si no se sabe, lo dice la cadena que se saca: de 4 a 8 es la misma.
 
-**Lo que sigue:** piñón y cassette contra la maza, y neumático contra llanta (54-584 en llanta 622, con y
-sin llanta nueva en el trabajo; el paso libre sin saber).
+**Lo que sigue:** el tablero en la ficha de la bici, que el asistente conteste con él, y encender lo que pase §6.6.
 
 ---
 
