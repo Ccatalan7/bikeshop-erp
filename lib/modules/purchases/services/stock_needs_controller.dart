@@ -135,7 +135,25 @@ class StockOrder {
     this.chatId,
     this.noTax = false,
     this.sale,
-  });
+    StockPayback? payback,
+  }) : _payback = payback;
+
+  final StockPayback? _payback;
+  StockPayback? get payback {
+    final quote = _payback;
+    if (quote == null || !hasTotal || quote.payable != payable.round()) {
+      return null;
+    }
+    // Cambiar la cantidad dentro de un paquete puede conservar el mismo total.
+    bool changed(StockCartLine line) {
+      final old = quote.lines[line.needKey];
+      return old != null && old.quantity != line.quantity;
+    }
+
+    return lines.any((l) => changed(l.edit)) || added.any(changed)
+        ? null
+        : quote;
+  }
 
   final String supplierId;
   final String supplier;
@@ -199,6 +217,7 @@ class StockOrder {
       chatId: chatId,
       noTax: noTax,
       sale: sale,
+      payback: _payback,
       lines: going,
       jobs: working,
       added: chosen,
@@ -1016,6 +1035,7 @@ class StockNeedsController extends ChangeNotifier {
           chatId: needs.supplier(supplierId)?.chatId,
           noTax: supplier(supplierId)?.noTax ?? false,
           sale: saleOf(supplierId),
+          payback: cartBusy ? null : needs.payback[supplierId],
           jobs: jobLines[supplierId] ?? const [],
           added: additions[supplierId] ?? const [],
           offers: _offersOf(supplierId),

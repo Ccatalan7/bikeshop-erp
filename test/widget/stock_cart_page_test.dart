@@ -277,6 +277,44 @@ void main() {
   Finder inRow(String key, Finder what) =>
       find.descendant(of: find.byKey(ValueKey('cart-$key')), matching: what);
 
+  testWidgets(
+      'el plazo es del pedido y sólo se avisa en la fila sobre tres meses',
+      (tester) async {
+    await pumpToday(tester, needs: [
+      need('a', 'Cadena', 'Cadena', 2, 1500, {'pack_cost': 1500}),
+      need('b', 'Maza', 'Maza', 1, 3000, {'pack_cost': 3000}),
+      need('c', 'Piola', 'Piola', 4, 250, {'pack_cost': 250}),
+    ]);
+    expect(find.textContaining('La plata vuelve'), findsNothing);
+    shop.payback = {
+      'ali': {
+        'payable': 7000,
+        'months': 1.4,
+        'lines': {
+          'a': [2, 3],
+          'b': [1, 8],
+          'c': [4, 0.7]
+        },
+      }
+    };
+    await c.load();
+    await tester.pumpAndSettle();
+    final order = c.orders.single;
+    expect(order.payback?.lines['b'], (quantity: 1, months: 8.0));
+    expect(StockOrder.payableOf(c.orders), 7000);
+    expectTotal(tester, r'$7.000');
+    expect(find.text('La plata vuelve en 6 semanas'), findsOneWidget);
+    expect(
+        inRow('need:a', find.textContaining('la plata vuelve')), findsNothing);
+    expect(
+        inRow('need:b', find.textContaining(' · la plata vuelve en 8 meses')),
+        findsOneWidget);
+    c.setQuantity(c.needFor('b')!, 2);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('La plata vuelve'), findsNothing);
+    expect(find.textContaining('la plata vuelve'), findsNothing);
+  });
+
   for (final phone in [false, true]) {
     for (final brightness in Brightness.values) {
       final name =

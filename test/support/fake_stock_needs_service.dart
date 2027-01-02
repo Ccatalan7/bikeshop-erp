@@ -54,6 +54,7 @@ class FakeStockNeedsService implements StockNeedsService {
 
   /// Cómo se decidió la compra entera (`stock_needs_v1.plan`).
   Map<String, Object?>? plan;
+  Map<String, Object?>? payback;
 
   @override
   Future<PurchaseCard> card(String key) async {
@@ -448,6 +449,7 @@ class FakeStockNeedsService implements StockNeedsService {
       'tight_money': tightMoney,
       'sale': sale,
       'plan': plan,
+      'payback': payback,
     })!;
     return StockNeeds(
         needs: response.needs,
@@ -456,6 +458,7 @@ class FakeStockNeedsService implements StockNeedsService {
         tightMoney: tightMoney,
         sale: response.sale,
         plan: response.plan,
+        payback: response.payback,
         tenantId: tenant,
         cart: cart.values.toList(),
         cartSuppliers: [

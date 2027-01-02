@@ -960,3 +960,68 @@ Deno.test("el comprador cuenta tanto las existencias como lo que viene antes de 
   assertEquals(choice(0, 7), "chico");
   assertEquals(choice(7, 0), "chico");
 });
+
+const quick = need("pastillas", [option("7:1", 3000)], {
+  payback_months: 1,
+  margin_per_peso: 0.6,
+  loses: 0,
+});
+const slow = need("maza", [option("8:1", 8000)], {
+  payback_months: 8,
+  margin_per_peso: 0.8,
+  loses: 0,
+});
+
+Deno.test("con caja ajustada pesan plazo y margen, y con holgura entran ambas", () => {
+  const chosen = (other: Need, budget = 8000) =>
+    optimize(brief([other, quick], { budget })).picks.map((p) => p.need);
+  assertEquals(chosen(slow), [quick.need]);
+  assertEquals(chosen({ ...slow, payback_months: 1 }), [slow.need]);
+  assertEquals(chosen({ ...slow, payback_months: null }), [quick.need]);
+  assertEquals(chosen({ ...slow, margin_per_peso: null }), [quick.need]);
+  assertEquals(chosen(slow, 11000), [slow.need, quick.need]);
+  assertEquals(chosen({ ...slow, must: true }), [slow.need]);
+  assertEquals(chosen({ ...slow, loses: 4000 }), [slow.need]);
+});
+
+Deno.test("la revisión recibe la cuenta y no puede cambiar la prioridad ni omitir un trabajo", async () => {
+  const b = brief([quick, slow], { budget: 8000 });
+  const base = optimize(b);
+  assert(base.left[0].why?.includes("rinde más al mes"));
+  const swap = answer([{ ...pick("8:1"), need: slow.need }], {
+    left: [{ need: quick.need, kind: "not_worth", why: "Para después" }],
+  });
+  let prompt = "";
+  const result = await buy(
+    b,
+    deps(swap, {
+      claude: (request) => {
+        prompt = JSON.stringify(request.messages);
+        return Promise.resolve(swap);
+      },
+    }),
+  );
+  assert(prompt.includes("payback_months") && prompt.includes("margin_per_peso"));
+  assertEquals(result.error, "prioridad_del_mes");
+  assertEquals(result.plan, base);
+  const job = { ...b, needs: [{ ...quick, must: true }, slow] };
+  assertEquals((await buy(job, deps(swap))).plan, optimize(job));
+});
+
+Deno.test("el cupón puede hacer que alcance para ambas sin castigar la lenta", () => {
+  const b = brief([quick, slow], {
+    campaign: campaign({ coupons: [{ code: "DOS", over: 9000, off: 1000 }] }),
+    budget: 9810,
+  });
+  const plan = optimize(b);
+  assertEquals(plan.picks.length, 2);
+  assertEquals(plan.totals.pay, 9810);
+});
+
+Deno.test("la plata ya comprometida no infla la prioridad de las reposiciones", () => {
+  const job = need("fijo", [option("fijo:0", 24000)], { must: true, fixed: true, loses: 0 });
+  const b = brief([job, quick, { ...slow, loses: 4000 }], { budget: 32000 });
+  const plan = optimize(b);
+  assertEquals(plan.picks.map((p) => p.need), ["fijo", slow.need]);
+  assertEquals(plan.totals.pay, 32000);
+});

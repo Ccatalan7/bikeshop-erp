@@ -19,12 +19,14 @@ class StockNeeds {
       this.tenantId,
       this.cartSuppliers = const [],
       this.forecastEnabled = false,
+      this.payback = const {},
       this.tightMoney,
       this.sale,
       this.plan});
 
   final List<StockNeed> needs;
   final bool forecastEnabled;
+  final Map<String, StockPayback> payback;
 
   /// La plata de una vuelta de proveedores, sólo cuando no alcanza para todo lo
   /// que vale la pena.
@@ -53,6 +55,7 @@ class StockNeeds {
         tenantId: tenantId,
         cartSuppliers: cartSuppliers,
         forecastEnabled: forecastEnabled,
+        payback: payback,
         tightMoney: tightMoney,
         sale: sale,
         plan: plan,
@@ -65,6 +68,12 @@ class StockNeeds {
     if (raw is! Map || raw['needs'] is! List) return null;
     return StockNeeds(
       forecastEnabled: raw['forecast_enabled'] == true,
+      payback: {
+        if (raw['payback'] case final Map orders)
+          for (final entry in orders.entries)
+            if (StockPayback.fromMap(entry.value) case final value?)
+              entry.key as String: value,
+      },
       tightMoney: _double(raw['tight_money']),
       sale: AliSale.fromMap(raw['sale']),
       plan: PurchasePlan.fromMap(raw['plan']),
@@ -88,6 +97,31 @@ class StockNeeds {
             if (StockSupplier.fromMap(entry) case final supplier?) supplier,
       ],
     );
+  }
+}
+
+/// Plazos desde la recepción, válidos para las cantidades cotizadas por la base.
+@immutable
+class StockPayback {
+  const StockPayback(this.payable, this.months, this.lines);
+
+  final int payable;
+  final double? months;
+  final Map<String, ({int quantity, double months})> lines;
+
+  static StockPayback? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final payable = _int(raw['payable']);
+    if (payable == null || payable <= 0) return null;
+    return StockPayback(payable, _double(raw['months']), {
+      if (raw['lines'] case final Map lines)
+        for (final entry in lines.entries)
+          if (entry.value case [int quantity, num months] when months > 0)
+            entry.key as String: (
+              quantity: quantity,
+              months: months.toDouble()
+            ),
+    });
   }
 }
 
@@ -201,6 +235,7 @@ class StockNeed {
     required this.topup,
     this.negatives = 0,
     this.worth,
+    this.paybackMonths,
     this.waits = false,
     this.minUnits,
     this.note,
@@ -277,14 +312,8 @@ class StockNeed {
   bool get restocks =>
       byEye ? rhythm == StockRhythm.always : rhythm != StockRhythm.order;
 
-  /// En cuántos meses vuelve la plata de [units] más: lo que demoran en
-  /// venderse lo que hay, lo que viene y las que pagan el costo de todas.
-  double? returnsIn(int units) {
-    final cost = buy?.cost ?? 0, net = (buy?.price ?? 0) / 1.19;
-    return byEye || units <= 0 || perMonth <= 0 || cost <= 0 || net <= cost
-        ? null
-        : (have + incoming + (units * cost / net).ceil()) / perMonth;
-  }
+  /// Plazo del pronóstico para [suggest] o, cuando no se pide, [topup].
+  final double? paybackMonths;
 
   /// Qué tipo de pieza es: `camara`, `neumatico`. A él vale la nota de una
   /// marca.
@@ -325,6 +354,7 @@ class StockNeed {
         state: state ?? this.state,
         suggest: suggest,
         worth: worth,
+        paybackMonths: paybackMonths,
         waits: waits,
         topup: topup,
         buy: buy,
@@ -360,6 +390,7 @@ class StockNeed {
       state: StockNeedState.fromCode(raw['state']),
       suggest: _int(raw['suggest']) ?? 0,
       worth: _double(raw['worth']),
+      paybackMonths: _double(raw['payback_months']),
       waits: raw['waits'] == true,
       topup: _int(raw['topup']) ?? 0,
       buy: StockNeedBuy.fromMap(raw['buy']),

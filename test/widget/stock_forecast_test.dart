@@ -143,6 +143,7 @@ void main() {
         ],
       };
     if (enabled) {
+      service.needs[0]['payback_months'] = 1.4;
       service.needs[0]['worth'] = 1.2;
       service.needs[1]['worth'] = 0.75;
       service.needs[2]['worth'] = 0.14;
@@ -201,8 +202,8 @@ void main() {
         expect(find.text('Se vende'), findsWidgets);
         expect(find.text('4 al mes'), findsWidgets);
         expect(find.text('Con eventos'), findsOneWidget);
-        // Dos en el estante y ocho más: con la sexta ya volvió lo puesto.
         expect(find.text('La plata vuelve en'), findsOneWidget);
+        expect(find.text('6 semanas'), findsWidgets);
         expect(find.text('Llevar'), findsOneWidget);
         expect(find.text('Pedir 9 · hasta 18 ene 2027'), findsOneWidget);
         expect(find.text('Tiene que calzar'), findsOneWidget);
@@ -291,7 +292,9 @@ void main() {
     expect(metric('De paso'), findsOneWidget);
     expect(metric('9'), findsOneWidget);
     expect(metric('Llevar'), findsNothing);
-    service.needs.first['by_eye'] = true;
+    service.needs.first
+      ..['by_eye'] = true
+      ..remove('payback_months');
     await controller.load();
     await tester.pumpAndSettle();
     expect(metric('Llevar'), findsOneWidget);
@@ -313,6 +316,8 @@ void main() {
         ..['have'] = 0
         ..['per_month'] = 0.17
         ..['worth'] = 0.09
+        // La cuenta viene hecha del servidor: una en seis meses.
+        ..['payback_months'] = 5.9
         ..['waits'] = true;
       await controller.load();
       await tester.pumpAndSettle();

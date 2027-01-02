@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "more-parts-with-an-answer-on-the-bike-sheet",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Más repuestos con respuesta en la ficha de la bici",
+  "summary": "La pestaña Repuestos usa las medidas que se leen en los componentes de fábrica y, si nadie midió, lo habitual en una bici como esa, marcado «Lo normal». Antes la mitad de esas piezas salía como Falta.",
+  "items": [
+    "Hay ocho formas de pastilla más para elegir, de Shimano, Tektro, SRAM y Hayes.",
+    "Cada medida sale con su nombre de taller.",
+    "Una maza se compara sólo con la rueda que le toca."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/config/bike_fit_facts.dart",
+      "sha256": "bac9a0c6d44feae3c828a9575f90e9e8285b2230c424702912379f2eab348246"
+    }
+  ]
+}

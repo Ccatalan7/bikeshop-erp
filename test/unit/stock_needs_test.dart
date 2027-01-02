@@ -5,8 +5,6 @@ import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
 import 'package:vinabike_erp/modules/purchases/models/supplier_due.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
-import 'package:vinabike_erp/modules/purchases/widgets/stock_order_panel.dart'
-    show stockOrderJobDetail;
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../support/fake_job_parts_gateway.dart';
@@ -177,30 +175,25 @@ void main() {
   });
 
   StockNeed sells(double perMonth,
-          {int have = 0,
-          double coming = 0,
-          double cost = 1000,
-          bool eye = false}) =>
+          {int have = 0, double coming = 0, double cost = 1000}) =>
       StockNeed.fromMap({
         'key': 'k',
         'label': 'K',
-        'by_eye': eye,
         'per_month': perMonth,
         'have': have,
         'coming': coming,
         'buy': {'product_id': 'p', 'name': 'P', 'cost': cost, 'price': 2380},
       })!;
 
-  test('cuándo vuelve la plata: lo que hay, y las que pagan el costo', () {
-    // Se vende a 2.000 netos: con dos se paga lo que costaron cuatro.
-    expect(sells(4).returnsIn(4), 0.5);
-    expect(sells(4, have: 2, coming: 4).returnsIn(4), 2);
-    expect(sells(.25).returnsIn(1), 4);
-    expect(sells(4).returnsIn(0), isNull);
-    expect(sells(0).returnsIn(1), isNull);
-    expect(sells(4, cost: 2000).returnsIn(1), isNull,
-        reason: 'lo que no deja nada no vuelve');
-    expect(sells(4, eye: true).returnsIn(1), isNull);
+  test('el pronóstico conserva el plazo de la base sin estimarlo en Dart', () {
+    expect(sells(4).paybackMonths, isNull);
+    final quoted = StockNeed.fromMap({
+      'key': 'k',
+      'label': 'K',
+      'suggest': 4,
+      'payback_months': 1.25,
+    })!;
+    expect(quoted.copyWith().paybackMonths, 1.25);
   });
 
   test('por qué espera, en una línea', () {

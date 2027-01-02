@@ -329,7 +329,7 @@ class _Summary extends StatelessWidget {
       if (raw != pace) ('Con eventos', raw),
       ('Hay', need.byEye ? need.seen?.label ?? 'Sin mirar' : '${need.have}'),
       if (!need.byEye) ('Alcanza', stockLasts(need.months) ?? '—'),
-      if (stockLasts(need.returnsIn(units)) case final back?)
+      if (stockLasts(need.paybackMonths) case final back?)
         ('La plata vuelve en', back.toLowerCase()),
       (action, '$units'),
     ];

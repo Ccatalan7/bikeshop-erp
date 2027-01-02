@@ -238,6 +238,14 @@ class StockCartSummary extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: Text(dates, textAlign: TextAlign.end, style: small),
             ),
+          if (order.payback?.months case final months? when months > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                  'La plata vuelve en ${stockLasts(months)!.toLowerCase()}',
+                  textAlign: TextAlign.end,
+                  style: small),
+            ),
           if (decided?.saves case final saves? when saves >= 1000)
             Padding(
               padding: const EdgeInsets.only(top: 5),

@@ -334,6 +334,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "precios de hoy hay que autorizar la cuenta con que se compra: ahí mismo, «Conectar» (o " +
   "«Autorizar de nuevo», cada dos meses), en la página de AliExpress. El botón sale sólo " +
   "cuando falta, a quien puede editar ajustes. El ERP no paga ni pide la contraseña.\n" +
+  "- En cuánto vuelve la plata de un pedido: en el carro, bajo el total («Ver»). Son los meses " +
+  "de venta que faltan para recuperar lo pagado, contando antes lo que ya hay. Una cosa lo " +
+  "dice en su fila sólo si demora más de tres meses, y cada necesidad al abrirla en Compras → " +
+  "Lo que no puede faltar. Desde la versión 1.37.0.\n" +
   "- Qué repuestos le sirven a una bici: en su ficha (Taller → Bicicletas registradas), pestaña " +
   "«Repuestos». Cada pieza dice qué lleva esa bici, cuántos coinciden y cuántos hay; al " +
   "tocarla salen los productos, en qué se diferencian y de dónde salió cada dato (modelo, lo " +

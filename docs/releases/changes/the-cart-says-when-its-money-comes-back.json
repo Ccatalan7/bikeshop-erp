@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "the-cart-says-when-its-money-comes-back",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "El carro dice en cuánto vuelve la plata",
+  "summary": "Bajo el total de cada pedido sale en cuántos meses de venta se recupera lo que se paga, con despacho y cupón. Cuenta primero lo que ya hay y lo que viene en camino. Antes sólo se veía el total y si cabía en el mes.",
+  "items": [
+    "Un producto lo dice en su fila sólo cuando demora más de tres meses.",
+    "Con el mes apretado, el pedido de AliExpress parte por lo que espera un trabajo y sigue por lo que más deja por cada peso.",
+    "El carro y Lo que no puede faltar abren en menos tiempo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/stock_cart_row.dart",
+      "sha256": "dd2d6bf1bc1e04ff264715d9929c957a9aa530dd84ada4dfbc8dba33c7b14dbf"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "5a1fb1c08da5261cd6cb6827b13e2ab4671322cfce77d8b7a566b5c475c8593b"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "008d36ebeee4e9e3ff6812594ef2febe95c1cbcdcaefe170ff1893f12552f1b0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_summary.dart",
+      "sha256": "18734bb57369035b088454d904c64f71ad04889d26ad8e8c8ec418f42821748b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_forecast_view.dart",
+      "sha256": "6bae6d1d1c1e996d016fc703d2772e5a9ca4f59c3a2bda11f9a4b76306a66c06"
+    }
+  ]
+}

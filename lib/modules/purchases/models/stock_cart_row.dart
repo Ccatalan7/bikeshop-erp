@@ -42,6 +42,7 @@ List<StockCartRow> stockCartRows(StockOrder order,
     {required StockNeed? Function(String? key) needFor,
     PurchasePlan? plan,
     required DateTime now}) {
+  final payback = order.payback;
   StockCartRow row(StockCartLine line,
           {StockNeed? need,
           StockNeedBuy? buy,
@@ -55,6 +56,7 @@ List<StockCartRow> stockCartRows(StockOrder order,
           paid: paid,
           job: job,
           isOut: isOut,
+          paybackMonths: isOut ? null : payback?.lines[line.needKey]?.months,
           couponApart: order.sale != null,
           plan: plan,
           priceOf: order.paid,
@@ -95,6 +97,7 @@ class StockCartRow {
     required this.now,
     this.job,
     this.isOut = false,
+    this.paybackMonths,
     this.couponApart = false,
     this.plan,
   });
@@ -108,6 +111,7 @@ class StockCartRow {
 
   /// Hoy no tiene dónde comprarse: no va en la compra ni en su total.
   final bool isOut;
+  final double? paybackMonths;
 
   /// Se puede comprar, y al decidir la compra entera se dejó fuera: quien la
   /// quiera igual la suma.
@@ -354,6 +358,9 @@ class StockCartRow {
       else
         'Sin contar',
       if (stockUse(need) case final use?) use,
+      // Se dice sólo cuando demora: de lo que rota rápido, lo normal no informa.
+      if (paybackMonths case final months? when months > 3)
+        'la plata vuelve en ${stockLasts(months)}',
     ].join(' · ');
   }
 

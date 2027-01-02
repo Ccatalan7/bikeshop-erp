@@ -3554,6 +3554,15 @@ diagnóstico (Master Schema §6.6), y usarlo al elegir un repuesto en el trabajo
   no para el mínimo de despacho de Choice ni de una tienda. Si lo demás no llega solo al mínimo, supone un despacho que no se paga. En la
   compra del 2027-01-02 no cambiaba nada. → Un monto por Choice y uno por tienda.
 
+**R-414 · Abrir el carro vuelve a calcular cinco veces lo aprendido de las compras (2027-01-02, abierto, mediano).**
+`stock_needs_v1` demoraba 2,35 s. Un segundo era `aliexpress_found_cost_internal`: una función SQL con su propio `search_path` no se
+integra en la consulta, y corría dos veces por cada uno de los mil productos para servirles a 47. Ahora es `strict` y sin
+publicación ni se llama (`20270102290000`): 1,65 s, con el mismo resultado. De lo que queda, 0,9 s son cuatro lecturas de
+`aliexpress_offers_internal` (232 ms cada una, aunque se pida por un solo producto): recepciones 66, orden de las opciones 27, marcas
+vendidas 18. La llaman la posición, la lista, las dos filas del carro y los repuestos de los trabajos. → Una sola por lectura.
+  Cómo verlo: en un ensayo con reversa, `set local track_functions = 'all'` y después
+  `pg_stat_xact_user_functions` (llamadas, total y propio de cada función).
+
 ### Cerrado
 
 - 2027-01-02 · **R-413: lo último que se terminaba no salía en Tareas, y un aviso culpaba a «Alguien».** «Completadas»

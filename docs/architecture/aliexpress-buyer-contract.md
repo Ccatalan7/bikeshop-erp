@@ -61,6 +61,21 @@ año.
   espera.
 - Vale 36 horas. Vencida, el carro usa la opción más conveniente de cada cosa.
 
+## En cuánto vuelve la plata
+
+Dueño, 2027-01-01: «considering budgets and how we prioritize products, its rotations, how important is for working
+capital». `stock_payback_internal` lo dice de cada cosa y del pedido entero, con cualquier proveedor.
+
+- **Cuántas hay que vender** para recuperar lo que se paga (despacho y cupón incluidos, sin IVA de los dos lados), **a lo que
+  se vende al mes**, contando primero lo que ya hay y lo que viene en camino: lo nuevo se vende después.
+- El del pedido es el mes en que lo vendido de todas sus cosas junta lo pagado. Lo que se gasta en el trabajo sin cobrarse
+  aparte (un terminal de piola) lo devuelven las demás. Si no se sabe de al menos 70 % de la plata, no se dice.
+- El precio de venta es el de la marca que de verdad se trae (`stock_sale_price_internal`), no el de la que se vende siempre:
+  un motor Shimano salía perdiendo porque se comparaba con el precio del económico.
+- Con el mes apretado, primero va lo que espera un trabajo y después lo que más deja por peso y por mes
+  (`prioridad_del_mes` en la función). Claude recibe el plazo, lo que deja cada peso y lo que se pierde al esperar.
+- En el carro se dice abajo del total y, en una fila, sólo si pasa de tres meses.
+
 ## Quién manda
 
 1. Lo que eligió una persona («Usar»).
