@@ -84,8 +84,9 @@ returns jsonb language sql stable security definer set search_path = pg_catalog,
      where nullif(p_told ->> 'tire', '') is not null
     union all
     select s.side || 'WheelBsdMm', 1, jsonb_build_object('v', w.v, 's', 'told', 'c', 'declared')
-      from sides s cross join lateral (select case when bike_type like 'mountain%' and public.fit_wheel_sizes_internal(p_told ->> 'wheel') @> '[559]' then '559'::jsonb
-                                                   else public.fit_wheel_sizes_internal(p_told ->> 'wheel') end as v from kind) w
+      from sides s cross join lateral (select case when bike_type like 'mountain%' and z.sizes @> '[559]' then '559'::jsonb
+                                                   when jsonb_array_length(z.sizes) = 1 then z.sizes -> 0 else z.sizes end as v
+                                         from kind cross join (select public.fit_wheel_sizes_internal(p_told ->> 'wheel') as sizes) z) w
      where w.v is not null
     union all
     -- El mismo modelo en dos aros deja las dos medidas como posibles.
