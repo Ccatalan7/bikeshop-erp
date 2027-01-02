@@ -288,6 +288,22 @@ y lo de fábrica, en ese orden. Mientras nadie lo confirme, cada pieza dice de d
 Un dato técnico se pide cuando una reparación lo necesita y ahí mismo queda guardado. Antes se
 intentaba llenar un núcleo de catorce datos en el mesón: nadie lo llenaba.
 
+**Se llena sola con lo que ya se sabe** (`20270102150000`; dueño, 2027-01-01: «hay que empezar a llenar lo que
+podamos de las fichas de las bicis»). Cada madrugada `fill_bike_sheets_internal` junta, para cada dato, la
+fuente más directa: la pieza que lleva puesta (`history`), el servicio que se le hizo, el aro anotado
+(`record`) y lo que su modelo trae en todas sus versiones (`catalog`, `bike_model_sheets`).
+
+- Llena lo vacío y corrige lo que ella misma puso. Lo que escribió o confirmó una persona, lo que leyó la
+  foto y lo que dejó un trabajo no se tocan.
+- Si dos piezas puestas se contradicen, o una no calza con el aro anotado, no escribe: alguien tiene que mirar.
+- `bike_fact_reasons` guarda de qué producto, trabajo, aro o página salió cada dato. Si se corrige la ficha de la
+  pieza, la bici la sigue sola.
+- `bike_fact_valid_internal` es la lista de valores que existen: una llanta de 585 no entra por ningún lado.
+- Platos y piñones van en un solo dato (`3x7`), y por eso lo que sólo dice los de atrás todavía no cabe.
+
+La primera pasada, sólo con datos propios: el diámetro exacto de la rueda pasó de 12 a 494 bicis de 606, y los
+datos de todas, de 1.147 a 2.532.
+
 ### 4.5 Las puertas de entrada
 
 Una bici se escribe por tres pantallas y **un solo comando**, `save_bike_aggregate`, que guarda

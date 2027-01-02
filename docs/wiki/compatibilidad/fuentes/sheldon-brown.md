@@ -39,6 +39,7 @@ Fuente principal elegida por el dueño (2026-09-05 y 2026-10-02).
 | Glossary, Ch | https://www.sheldonbrown.com/gloss_ch.html | cadena de 1/8 y de 3/32: en qué se usa cada una | 2026-12-22 | resumen |
 | Shimano Cassettes & Freehubs | https://www.sheldonbrown.com/k7.html | núcleos HG, separadores, estriado | 2026-10-02 | completa |
 | Mixing Brands of Shifters… | https://sheldonbrown.com/drivetrain-mixing.shtml | familias de tiro, adaptadores | 2026-10-02 | completa (las tablas están en enlaces externos) |
+| Square taper | https://www.sheldonbrown.com/bbtaper.html | los tres conos cuadrados, quién usa cada uno y qué pasa al mezclarlos | 2027-01-01 | completa |
 | Chains | https://www.sheldonbrown.com/chains.html | uniones, pasadores | 2026-10-02 | completa |
 | Cables | https://www.sheldonbrown.com/cables.html | cable y funda de cambio vs freno | 2026-10-02 | completa |
 | Pedals | https://www.sheldonbrown.com/pedals.html | roscas, rosca inversa, calas | 2026-10-02 | completa |

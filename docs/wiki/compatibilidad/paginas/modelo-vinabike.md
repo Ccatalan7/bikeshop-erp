@@ -135,6 +135,12 @@ ellas su guía
 ([sitio web](../../sitio-web/paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15)).
 Las otras medidas de la geometría se siguen escribiendo en la ficha técnica.
 
+**De dónde sale el lado de la bici** (`20270102150000`, 2027-01-01). Cada madrugada la ficha se llena con lo
+que llevan puesto sus ruedas, su transmisión y sus frenos según las fichas de esas piezas, con los servicios
+que se le hicieron, con el aro anotado (29 y 700c son 622; 27,5 es 584; una MTB de 26 es 559) y con lo que su
+modelo trae en todas sus versiones. Sólo llena lo vacío, queda sin confirmar y `bike_fact_reasons` dice de
+dónde salió. Un «26» que no es de montaña no se convierte: puede ser 559, 571 o 590.
+
 La bici y el producto comparten **conceptos y posiciones, no nombres de campo**:
 `spoke_hole_count` de una llanta trasera corresponde a `rearSpokeHoles` (visión
 del dueño, 2026-09-27, «matriz de compatibilidad unificada»).

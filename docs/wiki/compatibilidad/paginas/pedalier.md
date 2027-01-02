@@ -51,16 +51,21 @@ solo no define el eje.
 
 | Eje | Diámetro | Quién |
 |---|---|---|
-| Cuadrado JIS | cónico | Shimano y la mayoría de bielas cuadradas |
-| Cuadrado ISO | cónico, otro ángulo | Campagnolo y europeas |
+| Cuadrado JIS | cónico, 2° por cara | Shimano y la mayoría de bielas cuadradas |
+| Cuadrado ISO | el mismo ángulo, termina más angosto | Campagnolo, europeas y pista NJS |
+| Cuadrado JIS de perfil bajo | el mismo ángulo, cono más corto | Dura-Ace antiguo; casi ninguna biela actual llega |
 | Octalink / ISIS | estriado | Shimano antiguo / varios |
 | Hollowtech II | 24 mm | Shimano y muchas otras |
 | GXP | 24 mm lado cadena, 22 mm el otro | SRAM antiguo |
 | DUB | 28,99 mm | SRAM actual |
 | BB30 / 30 mm | 30 mm | Cannondale, Race Face Cinch 30… |
 
-[Taller][SB] — **JIS e ISO no se mezclan**: la biela entra distinto en el cono y
-queda mal [Taller].
+[SB] — **Los tres tienen el mismo ángulo; cambia la medida de la punta.** Una biela ISO en
+un eje JIS queda unos 4,5 mm más afuera que en el suyo; una JIS en un eje ISO, 4,5 mm más
+adentro, y de tanto montarla el cuadrado cede hasta que el perno topa. [Taller] No se
+mezclan en la bici de un cliente. (Hasta el 2027-01-01 esta página decía que ISO tenía
+otro ángulo: era falso.) Hay además ejes Ofmega y Avocet antiguos, más delgados y largos,
+sin repuesto actual.
 
 ## Trampas frecuentes
 

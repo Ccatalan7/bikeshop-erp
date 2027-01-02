@@ -3528,6 +3528,15 @@ noche, el control las cuenta como saltadas y lo dice.
 Lo mismo al revés en `what_it_costs_today.sql`: cinco de sus casos fallaban entre las 00:00 y las
 02:00 de Chile, porque «hace dos horas» era ayer. Corregido el 2027-01-02: usan un minuto.
 
+**R-412 · Las fichas aceptan medidas que no existen y las dos piezas de una unión no siempre hablan igual (2027-01-01, abierto,
+grande).** Dueño: «me preocupa que tengan los campos correspondientes, en cantidad e importancia para el compatibility engine…
+muchas no pueden ser campos abiertos a llenarse. una cámara no puede ser 27.6», y «debería simular un poco lo que logra Bike
+Matrix». Medido ese día: de 732 campos, 309 son lista cerrada, 63 sí o no y 360 abiertos; de los 403 que deciden qué pieza es, 176
+abiertos, y la forma de la pastilla es texto libre. Del otro lado, 606 bicis con 12 diámetros de rueda exactos. Plan: un registro
+de **uniones** (dónde se tocan dos piezas, con qué campo de cada lado, en qué medida, qué pasa si falta y qué lo resuelve) del que
+salen los campos de cada ficha, lo que compara el motor, con qué se agrupa una compra y qué se le pregunta a un cliente. Hecho: la
+ficha de la bici se llena sola (`20270102150000`: 1.147 → 2.532 datos) y la primera tanda de fichas revisadas con GPT.
+
 **R-411 · El comprador de AliExpress no cuenta para el despacho gratis lo elegido a mano (2027-01-02, abierto, chico).** Lo que
   puso una persona y lo de los trabajos entra en su cuenta como un solo monto (`fijo`, `purchase_brief_internal`): sirve para el cupón y
   no para el mínimo de despacho de Choice ni de una tienda. Si lo demás no llega solo al mínimo, supone un despacho que no se paga. En la

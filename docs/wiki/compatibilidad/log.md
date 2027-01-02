@@ -3,6 +3,11 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2027-01-01 — corrección — [motor](paginas/pedalier.md): los conos cuadrados son tres (JIS, ISO y
+  JIS de perfil bajo) y tienen el mismo ángulo; lo que cambia es la punta. Decía que ISO tenía otro
+  ángulo. Con la página de Sheldon Brown abierta ese día.
+- 2027-01-01 — ingesta — [modelo de Vinabike](paginas/modelo-vinabike.md): la ficha de la bici se llena
+  sola con sus piezas, sus servicios, su aro y su modelo de fábrica.
 - 2026-12-31 — corrección — [ruedas y neumáticos](paginas/ruedas-y-neumaticos.md): el 547 es de un
   24 × 1⅜ antiguo, no de un 26 × 1⅜, y entra el 540 (24 × 1⅜, sillas de ruedas), con Park Tool y
   Sheldon Brown abiertos ese día para la guía de medidas de la tienda.
