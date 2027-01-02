@@ -5,7 +5,7 @@ fuentes: [bike-matrix]
 k: [K07, K31]
 claves_bici: [bikeType, wheelSize, freehubType, drivetrainSpeeds]
 claves_producto: []
-revisado: 2026-10-02
+revisado: 2027-01-01
 ---
 
 # Bike Matrix y lo que Vinabike quiere más allá
@@ -51,14 +51,14 @@ no sólo el reemplazo igual [BM].
 | Productos identificados por **EAN/MPN** de catálogos de fabricante | De 1.635 productos activos, 5 tienen EAN válido y ninguno MPN (2026-10-02); la identidad se resuelve con el contrato de identidad de producto y la ficha técnica |
 | Sólo **venta en línea** | Taller + venta: diagnóstico, servicios, presupuesto, memoria de la bici, tienda y portal |
 | Datos y reglas **cerrados** (su «salsa secreta») | Reglas y evidencia propias y auditables (registro K, contrato de fichas, este wiki) |
-| 18 categorías | 26 familias juzgadas hoy por el motor, más reglas de ficha en la base |
+| 18 categorías | Reglas de ficha en la base y cálculo por familia para el diagnóstico |
 
 ## Lo que sí conviene tomar
 
 1. **El estado ámbar con condición.** Bike Matrix separa «compatible» de
-   «compatible con condiciones». Vinabike lo tiene en el contrato (§8) pero el
-   motor lo junta con «sin confirmar» bajo *Revisar*. Separarlos y nombrar la
-   condición es la mejora más directa ([principios.md](principios.md)).
+   «compatible con condiciones». El motor anterior de Vinabike agrupaba las
+   condiciones y la falta de datos bajo *Revisar*. El cálculo por familia
+   (§6 del Master Schema) separa esos casos ([principios.md](principios.md)).
 2. **«Sin datos» explícito.** Su `unavailable` no se confunde con incompatible.
    Igual que nuestro *sin confirmar*: mostrarlo distinto en la tienda y en el
    taller.
@@ -92,8 +92,11 @@ no sólo el reemplazo igual [BM].
 
 - Conceptos equivalentes: su `key` de bici ≈ `bikes` + `bike_profiles`; su
   «Virtual Workshop» ≈ la ficha de la bici que cambia con los trabajos; sus
-  categorías ≈ las familias del motor (`_assess*FamilyCompatibility`); sus
+  categorías ≈ las familias del motor anterior (`_assess*FamilyCompatibility`); sus
   estados ≈ nuestros veredictos.
+- En la bici, `bikeType` y `wheelSize` orientan la búsqueda. Revisa el receptor
+  trasero en `freehubType` y distingue las marchas totales de `drivetrainSpeeds`
+  de la cantidad de piñones.
 - El modelo completo está en [modelo-vinabike.md](modelo-vinabike.md).
 
 ## Fuentes

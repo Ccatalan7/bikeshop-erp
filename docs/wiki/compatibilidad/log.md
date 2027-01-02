@@ -3,6 +3,7 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2027-01-01 — corrección — Revisamos las uniones de ruedas, transmisión, frenos, dirección y puestos de contacto y actualizamos el [mapa de campos](paginas/modelo-vinabike.md) con las 107 fichas.
 - 2027-01-01 — corrección — [motor](paginas/pedalier.md): los conos cuadrados son tres (JIS, ISO y
   JIS de perfil bajo) y tienen el mismo ángulo; lo que cambia es la punta. Decía que ISO tenía otro
   ángulo. Con la página de Sheldon Brown abierta ese día.

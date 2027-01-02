@@ -4,43 +4,44 @@ resumen: DOT o mineral, cada freno es su sistema, mangueras, olivas e insertos, 
 fuentes: [park-tool, fabricantes]
 k: [K26, K35, K46]
 claves_bici: [frontBrakeFluidType, rearBrakeFluidType]
-claves_producto: [fluid_type, brake_fluid_declarations, brake_fluid_standard_claims, brake_model_fluid_approvals, hose_fitting_type, hose_inner_diameter_mm, hose_outer_diameter_mm, hose_system_code, brake_fitting_oem_code, brake_fitting_insert_length_mm, brake_hydraulic_connections, brake_bleed_ports]
-revisado: 2026-12-23
+claves_producto: [fluid_type, fits_models, hose_length_mm, hose_inner_diameter_mm, hose_outer_diameter_mm, hose_system_code, fittings_included, fitting_kind, brake_fitting_oem_code]
+revisado: 2027-01-01
 ---
 
 # Frenos hidráulicos, líquidos y conexiones
 
 ## Lo esencial
 
-- Hay dos familias de líquido y **nunca se mezclan**, ni en el freno ni en las
-  herramientas de purga: el cruce daña los sellos y el freno puede fallar [PT].
-- **DOT** (base glicol): SRAM de antes (Level, Code, Guide, G2), Formula, Hayes,
-  Hope [PT].
-- **Aceite mineral**: Shimano, Magura, TRP, Tektro, Trick Stuff, Campagnolo,
-  Promax, Clarks [PT], y los SRAM de cerro nuevos: Maven, Motive, DB4, DB6 y
-  DB8 [Fab].
-- **En SRAM la marca no dice el líquido.** Desde 2025 toda su línea nueva de
-  cerro es de aceite mineral, y en el taller siguen entrando los de antes, con
-  DOT. Se lee la tapa del depósito o el modelo exacto.
-- **Cada freno es su propio sistema.** Adelante y atrás pueden tener líquidos
-  distintos si son de marcas distintas; la ficha guarda el líquido por freno
-  (corrección del dueño, 2026-09-27) ([K26]).
+- **Identifica cada freno por separado.** Revisa la tapa del depósito y el
+  manual del modelo antes de rellenar o purgar. Adelante y atrás pueden usar
+  líquidos distintos incluso dentro de la misma marca [K26][Fab].
+- **Nunca mezcles DOT con aceite mineral.** La contaminación puede dañar los
+  sellos y dejarte sin freno [PT][Fab].
+- Los frenos SRAM para **DOT** usan DOT 4 o 5.1, de base glicol. **DOT 5**
+  es de silicona y daña esos frenos [Fab].
+- En SRAM se encuentran Level, Code, Guide y G2 con DOT, y Maven, Motive,
+  DB4, DB6 y DB8 con aceite mineral [PT][Fab].
+- En Shimano **no mezcles el aceite mineral convencional con el de baja
+  viscosidad**. Usa el especificado para el modelo [Fab].
 - El líquido **no** define el accionamiento ni la superficie de frenado ([K35]).
 
 ## Mangueras y conexiones
 
 - La manguera es del **sistema de ese fabricante**: diámetro exterior e interior,
   y la conexión en cada extremo (oliva + inserto, banjo, conexión rápida) ([K46]).
-- Al cortar una manguera se usan **oliva e inserto nuevos** del modelo correcto;
-  el código del inserto depende del diámetro interior de la manguera [Fab][Taller].
+- Al cortar una manguera, identifica el extremo y cambia las piezas que pide
+  el manual. Si lleva oliva e inserto, usa nuevos y confirma el código de
+  inserto para esa manguera [Fab][Taller].
+- En el corte indicado para Magura HS 2016 van tuerca y oliva, sin inserto separado [Fab].
 - La identidad física (diámetros, rosca, largo del inserto) va antes que la lista
   de modelos donde sirve ([K46]).
 
 ## Purga
 
-- Kit de purga **por líquido**: Park BKD (DOT) y BKM (mineral) [PT].
-- Cada fabricante tiene su procedimiento y sus puertos; la ficha guarda qué
-  puertos tiene el cáliper y la manilla.
+- Separa las herramientas **por líquido** para evitar contaminación. Park
+  BKD es para DOT y BKM para mineral [PT].
+- Verifica en el manual el procedimiento y los puertos de purga de la manilla
+  y del cáliper [Fab].
 
 ## Trampas frecuentes
 
@@ -53,19 +54,19 @@ revisado: 2026-12-23
 
 - **Bici:** `frontBrakeFluidType` y `rearBrakeFluidType` con los códigos del
   registro `fluid_type` (migración 20260928040000).
-- **Producto:** `fluid_type`, `brake_fluid_declarations`,
-  `brake_fluid_standard_claims`, `brake_model_fluid_approvals` (líquidos y
-  modelos de freno), `hose_fitting_type`, `hose_inner_diameter_mm`,
-  `hose_outer_diameter_mm`, `hose_system_code`, `brake_fitting_oem_code`,
-  `brake_fitting_insert_length_mm`, `brake_hydraulic_connections`,
-  `brake_bleed_ports`.
-- **Motor:** `_assessHydraulicDiscFamilyCompatibility` compara el líquido de
+- **Líquido.** El freno hidráulico, el cáliper, la manilla y el líquido
+  declaran `fluid_type`. La ficha del líquido permite anotar en `fits_models`
+  los modelos que lo aceptan. Si sólo dice «mineral», verifica la formulación.
+- **Manguera.** `hose_length_mm`, `hose_inner_diameter_mm`,
+  `hose_outer_diameter_mm`, `hose_system_code`, `fittings_included` y `fits_models`.
+- **Conexión.** `fitting_kind`, `brake_fitting_oem_code`, `hose_system_code`,
+  `hose_outer_diameter_mm` y `fits_models`. El largo del inserto y los puertos
+  de purga quedan por verificar en el manual.
+- **Motor anterior, apagado en el taller.** `_assessHydraulicDiscFamilyCompatibility` comparaba el líquido de
   cada freno de la bici con el del producto (bloque F.2).
-- **Residuo conocido (2026-10-02):** 10 conectores hidráulicos y 2 líquidos de
-  freno publicados no muestran datos en la tienda; su información está en tablas
-  sin vista de tienda.
 
 ## Fuentes
 
+- [SRAM, Shimano y Magura](../fuentes/fabricantes.md) detallan líquidos y conexiones por modelo.
 - Park Tool, fichas BKD-1.2 y BKM-1.2, «Brake Bleeding for SRAM Hydraulic
   Brakes» y «How to Bleed Shimano Flat Bar Hydraulic Brakes».

@@ -2,7 +2,7 @@
 titulo: Park Tool (parktool.com, Repair Help)
 resumen: fuente principal elegida por el dueño; normas y procedimientos de taller, y qué herramienta pide cada interfaz
 tipo: guia
-revisado: 2026-10-02
+revisado: 2027-01-01
 ---
 
 # Park Tool (parktool.com, Repair Help)
@@ -41,6 +41,12 @@ Fuente principal elegida por el dueño.
 | BKD-1.2 / BKM-1.2 | https://www.parktool.com/en-us/product/hydraulic-brake-bleed-kit-dot-bkd-1-2 | DOT vs mineral por marca | 2026-10-02 | resumen de búsqueda |
 | How to Size and Install Shift Cable Housing | https://www.parktool.com/en-us/blog/repair-help/cutting-and-sizing-cable-housing | funda 4 y 5 mm | 2026-10-02 | resumen de búsqueda |
 | Chain Compatibility (2026-09-05) | ya citado en [K01] | | 2026-09-05 | completa |
+| CT-3.3 | https://www.parktool.com/en-us/product/chain-tool-ct-3-3 | Diferencia entre extraer o instalar el pasador y remachar la punta | 2027-01-01 | ficha técnica |
+| Discos, versión estadounidense | https://www.parktool.com/en-us/blog/repair-help/disc-brake-rotor-removal-installation | Cabeza de los pernos y herramientas por tipo de anillo | 2027-01-01 | herramientas y desmontaje |
+| Montaje de la tija | https://www.parktool.com/en-us/blog/repair-help/how-to-remove-and-install-a-seatpost | Diámetro nominal y marca de inserción | 2027-01-01 | medición y montaje |
+| Tija telescópica | https://www.parktool.com/en-us/blog/repair-help/determining-dropper-post-size-and-compability | Casquillo, altura de pedaleo y obstáculos dentro del tubo | 2027-01-01 | profundidad útil |
+| Tee sin rosca | https://www.parktool.com/en-us/blog/repair-help/stem-removal-installation-threadless | Dónde medir las dos abrazaderas y cómo comprobar el largo de la espiga | 2027-01-01 | elección y ajuste |
+| Cadenas, versión estadounidense | https://www.parktool.com/en-us/blog/repair-help/chain-compatibility | Anchos de las cadenas de un piñón, incluida la variante de BMX de 3/16″ | 2027-01-01 | medidas |
 
 ## Pendiente de ingerir
 

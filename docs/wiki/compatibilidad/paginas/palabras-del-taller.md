@@ -5,7 +5,7 @@ fuentes: []
 k: []
 claves_bici: []
 claves_producto: []
-revisado: 2026-12-23
+revisado: 2027-01-01
 ---
 
 # Palabras del taller chileno
@@ -28,6 +28,7 @@ casi no nombraban partes: la evidencia está en el taller.
 | Pedalier | **motor** («motor sellado») | 21 | pedalier 1, eje de centro 0 |
 | Cambio trasero | **cambio**, **pata de cambio** | 48 (de 160 «cambio»: 112 son «cambio de…», reemplazar) | desviador 14, descarrilador 0 |
 | Patilla del cambio | **postiza**, pata postiza | 6 | «pata de cambio» es el cambio trasero (ver abajo) |
+| Cambio delantero | **desviador** | sin medir | descarrilador |
 | Cable | **piola** | 14 | cable 0 |
 | Funda | **funda** | 2 | forro 0 |
 | Maza | **maza** | 42 | masa 1, buje 0 |
@@ -43,6 +44,7 @@ casi no nombraban partes: la evidencia está en el taller.
 | Tija | **tija**, tubo de asiento | 4 / 1 | |
 | Sillín | **asiento** | 10 | sillín 2 |
 | Juego de dirección | **dirección** | 8 | cazoletas 0 |
+| Tubo de la horquilla | **espiga** | sin medir | tubo de dirección, *steerer* |
 | Horquilla | **horquilla** | 7 | suspensión 1 |
 | Pata lateral | **pata** | 2 (sin «pata de cambio») | parador 0 |
 | Neumático | **neumático** | 20 | cubierta 1 (Argentina); en Google se busca «forro»: «forro bicicleta aro 26», 15 apariciones del 25-oct al 9-nov, aunque en el taller nadie lo escribe `[GSC 2026-11-16]` |

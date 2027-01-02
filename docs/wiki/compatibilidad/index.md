@@ -32,7 +32,7 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
   Microspline, XD/XDR, Campagnolo, separadores, rueda libre.
 - [Cadenas y uniones](paginas/cadenas.md) — anchos por velocidad, qué se mezcla,
   uniones, desgaste.
-- [Cambios traseros, mandos y tiro de cable](paginas/cambios-y-mandos.md) —
+- [Patas de cambio, mandos y tiro de piola](paginas/cambios-y-mandos.md) —
   familias de tiro, capacidad, piñón máximo, montaje.
 - [Postizas y montajes](paginas/patillas-y-montajes.md) — postiza por
   cuadro, UDH, direct mount, extensores.
@@ -51,15 +51,15 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
 - [Pedales, calas y zapatillas](paginas/pedales-y-calas.md) — roscas, SPD y 3
   pernos.
 
-## Frenos y cables
+## Frenos y piolas
 
 - [Frenos de disco y adaptadores](paginas/frenos-de-disco.md) — IS, post
   mount, flat mount, 6 pernos y Centerlock.
 - [Frenos hidráulicos, líquidos y conexiones](paginas/frenos-hidraulicos.md) — DOT
   o mineral, mangueras, olivas e insertos.
 - [Frenos de llanta y manillas](paginas/frenos-de-llanta.md) — tiro largo y corto,
-  alcance, pastillas.
-- [Cables y fundas](paginas/cables-y-fundas.md) — cambio vs freno.
+  alcance, patines.
+- [Piolas y fundas](paginas/cables-y-fundas.md) — diferencias entre cambio y freno.
 
 ## Suspensión y herramientas
 
@@ -71,5 +71,5 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
 
 - [Sheldon Brown](fuentes/sheldon-brown.md) · [Park Tool](fuentes/park-tool.md) ·
   [Bike Matrix](fuentes/bike-matrix.md) · [Fabricantes](fuentes/fabricantes.md)
-- Registro de evidencia K01–K53:
+- Registro de evidencia K01–K54:
   [`docs/architecture/bicycle-compatibility-knowledge.md`](../../architecture/bicycle-compatibility-knowledge.md)

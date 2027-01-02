@@ -1,27 +1,25 @@
 ---
 titulo: Bielas, platos y línea de cadena
 resumen: BCD, montaje directo, plato mínimo, línea de cadena y la interfaz del eje de la biela
-fuentes: [sheldon-brown, park-tool, bike-matrix]
+fuentes: [sheldon-brown, fabricantes]
 k: [K12, K18, K22]
 claves_bici: [spindleInterface, drivetrainConfig]
-claves_producto: [chainring_bcd_mm, chainring_bolt_count, chainring_bolt_pattern_symmetric, chainring_mount_type, chainring_mounting, chainring_direct_mount_generation, chainring_offset_mm, chainline_mm, chainring_teeth_rows, crank_axle_interface_declarations, crank_arm_length_mm, bottom_bracket_required, pedal_thread]
-revisado: 2026-10-02
+claves_producto: [chainring_teeth, chainring_mounting, chainline_mm, required_bottom_bracket, required_spindle_length_mm, spindle_length_mm, spindle_interface, crank_arm_length_mm, pedal_thread, chainring_mount_type, chainring_bcd_mm, chainring_bolt_pattern_symmetric, teeth_count, chainring_position, chain_width_family, fits_models]
+revisado: 2027-01-01
 ---
 
 # Bielas, platos y línea de cadena
 
 ## Lo esencial
 
-- Un plato con pernos calza en una araña con el **mismo BCD** (diámetro del
-  círculo de pernos) **y la misma cantidad de pernos**. Es necesario, no
-  suficiente: también cuentan la posición (exterior, medio, interior), el
-  desplazamiento y la velocidad ([K12]).
-- Cada BCD tiene un **plato mínimo** físico: en 110/5 no se monta un 33 de
-  dientes sin que el perno toque la cadena [SB].
+- Para un plato apernado compara **círculo de hoyos (BCD)**, cantidad de
+  pernos y distribución de los hoyos. Revisa también la posición del plato,
+  su desplazamiento y la cadena que admite [K12][SB].
+- El plato mínimo depende del patrón. El de turismo de 110 mm y cinco
+  pernos admite 33 dientes [SB].
 - Los platos de **montaje directo** (SRAM, Shimano 12 MTB, Race Face…) son de la
   generación y el estándar de esa biela; no hay BCD que comparar ([K12]).
-- La biela tiene **otra interfaz** hacia el motor: su eje
-  ([pedalier.md](pedalier.md), [K18]).
+- Comprueba también cómo se une el volante al eje del motor [K18].
 
 ## BCD más comunes
 
@@ -29,7 +27,7 @@ revisado: 2026-10-02
 |---|---|---|
 | 130 / 5 | 38 | ruta doble y triple (exterior) |
 | 135 / 5 | 39 | Campagnolo |
-| 110 / 5 | 33–38 | compacta, ruta, gravel |
+| 110 / 5 | 33 | patrón de turismo, cinco pernos equidistantes |
 | 110 / 4 asimétrico | 34 | Shimano ruta 9000 / R8000 (platos pareados) |
 | 144 / 5 | 41 | pista |
 | 104 / 4 | 30 | MTB triple (exterior y medio), una velocidad |
@@ -40,8 +38,8 @@ revisado: 2026-10-02
 | 74 / 5 | 24 | triple de paseo (interior) |
 | 58 / 5 | 20 | triple compacta (interior) |
 
-[SB] — la tabla completa de Sheldon tiene más de 40 patrones, muchos
-obsoletos.
+[SB] — Confirma el patrón completo en la biela. Dos platos de 110 mm y cuatro
+pernos asimétricos pueden tener los hoyos en posiciones distintas.
 
 ## Línea de cadena
 
@@ -51,45 +49,54 @@ obsoletos.
 | Ruta doble (Shimano) | 43,5 |
 | Ruta triple (Shimano) | 45 |
 | MTB triple / una velocidad MTB | 47,5–50 |
-| Una velocidad Boost 148 | 52 |
+| MTB Boost 148, SRAM DUB MTB y MTB Wide | 52 o 55 según volante y plato [Fab] |
 | Rohloff | 54–58 |
 | Descenso (150) | 55 |
 | Fatbike | 66–76 |
 
-[SB] — Bike Matrix usa este ejemplo para mostrar lo enredado que es: con maza
-142 × 12, motor press-fit 30, caja de 79 mm asimétrica y biela DUB Wide, el
-desplazamiento del plato (6 mm) decide si se llega a la línea de 52 mm [BM].
+Las medidas de referencia [SB] se confirman con el cuadro y el volante.
+En maza de 148 mm, para obtener una línea de 52 o 55 mm, respectivamente,
+DUB MTB usa platos de 3 o 0 mm de desplazamiento y DUB MTB Wide de 6 o 3 mm [Fab].
 
 ## Otras medidas de la biela
 
-- **Largo de biela** (165, 170, 172,5, 175 mm) es elección del ciclista, no
-  compatibilidad; sí afecta el espacio al suelo y al pie [Taller].
+- **Largo de biela.** Al reponer una sola, iguala el largo de la otra y
+  revisa la orientación del cuadrado si corresponde. Al cambiar el par,
+  comprueba la distancia al suelo y al pie [Taller].
 - **Rosca del pedal**: 9/16" en bielas de tres piezas, 1/2" en bielas de una
-  pieza (bicis de paseo e infantiles americanas) ([pedales-y-calas.md](pedales-y-calas.md)) [SB].
+  pieza (paseo y algunas infantiles) ([pedales-y-calas.md](pedales-y-calas.md)) [SB].
 - **Protector de plato / cubrecadena**: va al BCD o a los pernos de esa biela.
 
 ## Trampas frecuentes
 
 - Comprar un plato 110/5 para una biela 110/4 asimétrica de Shimano.
-- Poner un plato «de 12» en una biela de 1× sin mirar el desplazamiento: queda
-  fuera de línea con un cuadro Boost.
+- Elegir un plato sólo porque dice «12» o «Boost» sin comprobar el
+  desplazamiento que pide esa línea de cadena [Fab].
 - Confundir 104/4 (exterior) con 64/4 (interior) en una biela triple MTB.
 
 ## En Vinabike
 
-- **Producto:** `chainring_bcd_mm`, `chainring_bolt_count`,
-  `chainring_bolt_pattern_symmetric`, `chainring_mount_type`/`chainring_mounting`
-  (pernos o directo), `chainring_direct_mount_generation`, `chainring_offset_mm`,
-  `chainline_mm`, `chainring_teeth_rows` (la tienda muestra «42-34-24 dientes»),
-  `crank_axle_interface_declarations` (eje de la biela), `crank_arm_length_mm`,
-  `bottom_bracket_required` (qué motor pide la biela; la tienda aún no lo
-  muestra), `pedal_thread`.
-- **Bici:** `spindleInterface` (eje de la biela instalada) y `drivetrainConfig`.
-- **Motor:** `_assessCrankDriveFamilyCompatibility` y
-  `_assessBottomBracketFamilyCompatibility`.
+- **Volante** (`crankset`). `chainring_teeth` es texto, por ejemplo `42/34/24`.
+  `chainring_mounting` indica la fijación y `required_bottom_bracket` el
+  motor recomendado. Elige la línea de cadena de la lista de `chainline_mm`.
+  Para cuadrado JIS, ISO o JIS de perfil bajo, Octalink e ISIS, compara
+  `required_spindle_length_mm`
+  con `spindle_length_mm` del motor con eje o del eje suelto.
+- **Biela suelta y volante** comparten `spindle_interface`, `crank_arm_length_mm`
+  y `pedal_thread`. El largo de biela se mide del centro del eje al centro
+  del pedal. Tanto éste como el largo de eje se eligen de listas distintas.
+- **Plato** (`chainring`). `chainring_mount_type` distingue cuatro o cinco
+  pernos y los tipos de montaje directo. Con pernos revisa `chainring_bcd_mm`
+  y `chainring_bolt_pattern_symmetric`. También figuran `teeth_count`,
+  `chainring_position`, `chain_width_family` y `fits_models`. El BCD y la
+  cantidad de dientes se eligen de listas de números. El desplazamiento
+  y la generación del montaje directo se confirman por modelo.
+- **Bici.** `spindleInterface` y `drivetrainConfig`. El motor anterior,
+  apagado en el taller, usaba `_assessCrankDriveFamilyCompatibility` y
+  `_assessBottomBracketFamilyCompatibility`. Ver [motor](pedalier.md).
 
 ## Fuentes
 
 - Sheldon Brown, crib sheets «Cranks/Chainrings» (BCD) y «Bottom Brackets,
   Threaded» (línea de cadena).
-- Bike Matrix, «Comparing Apples to Oranges».
+- SRAM, tabla DUB MTB, rev. K, p. 1 [Fab].

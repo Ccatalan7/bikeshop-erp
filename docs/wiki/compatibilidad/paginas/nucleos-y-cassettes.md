@@ -1,11 +1,11 @@
 ---
 titulo: Núcleos, cassettes y ruedas libres
 resumen: qué cassette entra en qué núcleo, separadores, rueda libre roscada y herramientas
-fuentes: [sheldon-brown, park-tool]
+fuentes: [sheldon-brown, park-tool, fabricantes]
 k: [K04, K08, K09, K11, K54]
-claves_bici: [freehubType, drivetrainSpeeds]
-claves_producto: [freehub_type, cassette_spline_standard, rear_drive_interface, freehub_bodies_accepted, sprocket_count, smallest_cog_teeth, largest_cog_teeth, cog_sequence, lockring_included, cog_thread_standard]
-revisado: 2026-12-20
+claves_bici: [freehubType, drivetrainConfig]
+claves_producto: [hub_drive_receiver_kind, cassette_spline_standard, sprocket_count, smallest_cog_teeth, largest_cog_teeth, cogs_text, shift_technology, lockring_included, fit_note, target_rear_drive_interface, spacer_thickness_mm, freewheel_thread_standard, cog_thread_standard]
+revisado: 2027-01-01
 ---
 
 # Núcleos, cassettes y ruedas libres
@@ -17,7 +17,7 @@ revisado: 2026-12-20
   gira, es una rueda libre roscada en la maza [PT][K08].
 - Un cassette calza en un núcleo cuando coinciden el **estriado** (la forma de
   las ranuras), el **largo del núcleo** y el **piñón más chico** que el núcleo
-  admite. La cantidad de velocidades sola no lo decide.
+  admite. Revisa también el código y los separadores aprobados [Fab].
 - Piñón fijo, rueda libre de una velocidad y cassette son ramas distintas
   ([K08]).
 
@@ -25,9 +25,10 @@ revisado: 2026-12-20
 
 | Núcleo | Qué recibe | Notas |
 |---|---|---|
-| Shimano HG 7 v | cassettes de 7 | más corto que el de 8-10 |
-| Shimano HG 8-10 (y MTB 11) | 8, 9, 10 y cassettes MTB de 11; SRAM PG; LINKGLIDE | el estándar más común; ranura ancha marca la posición |
-| Shimano HG ruta 11 (HG L2) | 11 y 12 de ruta Shimano; 8-10 con separador de 1,85 mm | 1,85 mm más largo que el 8-10 |
+| Shimano HG S | CS-HG41-7, CS-HG200-7 y CS-HG20-7 | corto de 7 [Fab] |
+| Shimano HG M | 8 a 10 y MTB 11 | en 7 sólo CS-HG210-7 y CS-HG400-7. Ver excepciones de ruta abajo [Fab] |
+| Shimano HG L | ruta 11 y 12 | 1,85 mm más largo que M. Otros montajes según modelo y separador [Fab] |
+| Shimano HG L2 | sólo ruta 12 de Shimano | no recibe ruta 11 [Fab] |
 | Shimano Microspline | MTB 12 Shimano (piñón de 10 dientes) | no recibe HG |
 | SRAM XD | MTB 11 y 12 SRAM de piñón chico 10 (GX, X01, XX1), no NX ni SX | sin anillo de cierre visible |
 | SRAM XDR | ruta/gravel SRAM; XD con separador de 1,85 mm | XD alargado |
@@ -40,43 +41,48 @@ revisado: 2026-12-20
 
 | Cassette | Núcleo | Con qué trabaja |
 |---|---|---|
-| Shimano MTB 12 (11-50/51 con piñón chico 10) | Microspline | grupo Shimano 12 |
-| SRAM NX y SX (PG-1230, PG-1210; parten en 11) | **HG de 8 a 10** | cualquier Eagle |
-| SRAM GX, X01, XX1 (XG-1275 y superiores; parten en 10) | XD | cualquier Eagle |
-| SRAM T-Type | XD, salvo el **XS-1270, que va en HG de 8 a 10** | sólo con cambio y cadena T-Type |
+| Shimano CS-M6100-12 (10–51) | Microspline | Shimano MTB 12 [Fab] |
+| SRAM NX y SX (PG-1230, PG-1210; parten en 11) | **HG de 8 a 10** | Eagle anterior a T-Type, respetando el piñón máximo |
+| SRAM GX, X01, XX1 (XG-1275 y superiores; parten en 10) | XD | Eagle anterior a T-Type, respetando el piñón máximo |
+| SRAM T-Type | XD, salvo el **XS-1270, que va en HG de 8 a 10** | pata de cambio y cadena T-Type |
 
-En un núcleo HG de 11 de ruta, los que van en HG piden el separador de 1,85 mm.
-El piñón chico ayuda a reconocerlo en una foto, pero el XS-1270 parte en 10 y va en
-HG: manda el código. Los cassettes de 12 de marca alternativa (ZTTO, Sunshine)
-existen en las tres versiones, así que la publicación tiene que decir el núcleo
-[Fab][K54][Taller].
+El XS-1270 parte en 10 y también se monta en HG L de ruta con un
+separador de 1,85 mm [K54]. El piñón chico por sí solo no identifica
+el núcleo. En cassettes de otras marcas como ZTTO y Sunshine
+confirma la versión antes de ofrecerlo [Fab][K54][Taller].
 
 ## Separadores (Shimano)
 
 | Montaje | Separador |
 |---|---|
-| Cassette de 7 en núcleo 8-10 | 4,5 mm detrás del cassette [SB] |
-| Cassette de 10 en núcleo 8-9 | el de 1 mm que trae el cassette, cuando lo trae [SB] |
-| Cassette 8-10 en núcleo ruta 11 | 1,85 mm [SB][Fab] |
-| Cassette de ruta 11/12 en núcleo 8-10 | **no entra** (el núcleo es corto) [SB] |
+| Ruta 11 CS-HG800, CS-HG700 y CS-RS400 | directos en M, con separador de 1,85 mm en L [Fab] |
+| Otros de ruta 11 de la tabla C-731 | en L, no en M ni L2 [Fab] |
+| MTB 11 y 8 a 10 HG | en L se agregan 1,85 mm respecto de M [Fab] |
+| Algunos de ruta 10, como CS-6700 y CS-5700 | 1 mm en M, 1 mm más 1,85 mm en L [Fab] |
 
-Manda la ficha del cassette: algunas series traen o piden su propio separador
-[Fab].
+- **Siete piñones.** En un núcleo de 8 a 10 (M) el cassette de 7 lleva un
+  separador de **4,5 mm** detrás [SB]. El CS-HG210-7 y el CS-HG400-7 son los que
+  Shimano da para M en su tabla C-731: ésos mandan según su propia ficha [Fab].
+- **LINKGLIDE.** Cruza la maza y el cassette en C-649. En los montajes
+  admitidos en HG L van 1,85 mm. Con algunos de 11 la pata de cambio
+  puede tocar los rayos y Shimano excluye ese montaje [Fab].
 
 ## Rueda libre roscada
 
-- Rosca casi siempre inglesa (1,37" × 24 TPI). Las francesas e italianas
-  antiguas existen; no se mezclan [SB][PT].
-- Mazas de rueda libre: 5, 6 y 7 velocidades (OLD 120-126-130/135). Pasar de una
-  rueda libre a cassette es cambiar la maza [SB].
-- Herramientas distintas según la marca: Shimano/Sun Race 12 estrías (~23 mm),
+- La rosca común es ISO de **1,375″ × 24 TPI**. La inglesa antigua de 1,370″
+  y la italiana de 35 mm también tienen 24 TPI. Comprueba el hilo de ambas
+  piezas antes de apretar [SB].
+- En bicis de ciudad y MTB son comunes los piñones de rosca de 5, 6 y 7.
+  Para pasar a cassette hay que cambiar la maza o la rueda [SB][Taller].
+- Revisa el encaje y el espacio para la herramienta. Shimano/Sun Race usan 12 estrías (~23 mm),
   Suntour 2 o 4 dientes, BMX/una velocidad 4 dientes. Park advierte no usar la
   herramienta de Falcon en una Shimano aunque se parezcan [PT].
 
 ## Herramienta del anillo de cierre
 
 - Shimano, SRAM, Sun Race, Chris King, DT: 12 estrías, ~23,4 mm (Park FR-5.2).
-  El piñón chico de un cassette XD usa la misma herramienta [PT].
+  El piñón chico de un cassette XD usa la misma herramienta. Confirma que
+  entre a fondo y que el eje no estorbe [PT][Taller].
 - Campagnolo: 12 estrías, ~22,8 mm (otra herramienta) [PT].
 
 ## Cómo se separan los dientes
@@ -94,42 +100,34 @@ paso es distinto ([cambios-y-mandos.md](cambios-y-mandos.md)).
 
 ## Trampas frecuentes
 
-- Pensar que 12 velocidades es un solo núcleo: Microspline, XD, HG ruta (Shimano
-  ruta 12) y Campagnolo son cuatro, y los SRAM económicos van en HG común.
-- Creer que todo SRAM de 12 va en HG, o que todo va en XD: se mira el modelo.
-- Instalar 11 de ruta en una rueda MTB antigua de 8-10: no aprieta y se suelta.
-- LINKGLIDE: el cassette usa núcleo HG, pero cadena, cambio y mando son de la
-  familia LINKGLIDE ([K04]).
+- Si sólo dice «HG», el montaje queda **sin confirmar**. Pide el código del
+  cassette e identifica el cuerpo de la maza [Fab][Taller].
+- El núcleo no decide la cadena. Los CS-LG400-9 y CS-LG300-9 de nueve
+  admiten LINKGLIDE o HG de 11 ([cadenas.md](cadenas.md)) [Fab][K04].
 
 ## En Vinabike
 
-- **Bici:** `freehubType` (kernel V1; admite «desconocido» explícito) con el
-  vocabulario del código: `shimano_hg`, `shimano_hg_road_11`, `shimano_hg_plus`,
-  `shimano_hg_sis`, `microspline`, `linkglide`, `sram_xd`, `sram_xdr`,
-  `campagnolo`, `campagnolo_n3w`, `threaded_freewheel`, `bmx_driver`,
-  `fixed_threaded`. En producción (2026-10-02): 25 rueda libre, 21 `shimano_hg`,
-  3 Microspline, 1 XD, 2 «desconocido» y 143 fichas sin el dato.
-- **Hueco:** `shimano_hg` no distingue el núcleo corto de 7 del de 8-10. Un
-  cassette de 7 en una bici `shimano_hg` puede ir directo o con el separador de
-  4,5 mm; el veredicto honesto es *con condiciones* hasta que se mire la rueda
-  (consulta archivada, 2026-10-02).
-- **Producto:** `freehub_type` (maza), `cassette_spline_standard` y
-  `rear_drive_interface` (cassette), `freehub_bodies_accepted` (tabla del
-  fabricante: qué núcleos acepta un cassette y si pide separador; la tienda
-  todavía no la muestra), `sprocket_count`, `smallest_cog_teeth`,
-  `largest_cog_teeth`, `cog_sequence` (la tienda la muestra como
-  «11-13-15-…-34 dientes»), `lockring_included`.
-- **Motor:** `_assessCassetteFamilyCompatibility`, `_assessFreewheelFamilyCompatibility`
-  y `_assessFixedCogFamilyCompatibility`, con `_formatFreehubSet` para explicar
-  qué núcleos acepta.
-- **Trabajo:** un cassette o un piñón de rosca sólo va atrás, así que su línea
-  no pregunta la rueda. Al terminar, el núcleo que marcó el mecánico se
-  verifica en la rueda trasera aunque la línea haya quedado guardada sin rueda
-  (`part_line_single_wheel_internal`, 2026-11-14). Antes un cassette así
-  bloqueaba la entrega de un trabajo de dos bicis.
-- **Pendiente para la tienda:** una vista de `freehub_bodies_accepted` («Núcleo:
-  Shimano HG de 8 a 11 velocidades»); 17 cassettes publicados tienen el dato
-  (lectura 2026-10-02).
+- **Bici.** `freehubType` identifica el receptor trasero. En `drivetrainConfig`
+  el segundo número indica cuántos piñones hay atrás.
+- **Maza y rueda.** `hub_drive_receiver_kind` distingue núcleo, rueda libre,
+  piñón fijo y otros montajes. Para cassette, `cassette_spline_standard`
+  distingue S, M, L y L2 tanto en la maza o rueda como en el cassette.
+- **Cassette y rueda libre.** `sprocket_count`, `smallest_cog_teeth` y
+  `largest_cog_teeth` son números de listas. `cogs_text` guarda la secuencia
+  con guiones, por ejemplo `11-13-15-17-20-23-26-34`. El cassette tiene además
+  `shift_technology`, `lockring_included` y `fit_note`. En el separador
+  figuran `target_rear_drive_interface` y `spacer_thickness_mm` (espesor
+  elegido de una lista).
+- **Rosca.** La rueda libre usa `freewheel_thread_standard` y el piñón fijo
+  `cog_thread_standard`. La opción ISO de la rueda libre dice «1.37» por
+  abreviación. La maza no tiene un campo para el hilo exacto de la rueda libre.
+- **Qué comprueba el enlace.** S y M llegan como `shimano_hg`, L como
+  `shimano_hg_road_11` y L2 no tiene traducción en ese enlace. La ficha
+  permite elegir un núcleo por cassette. Otros montajes y separadores se
+  verifican en la tabla del fabricante. Con rueda libre de 2 a 14 piñones el
+  enlace de `freehubType` comprueba sólo el tipo de receptor, sin cotejar el hilo.
+- **Motor anterior**, apagado en taller. `_assessCassetteFamilyCompatibility`,
+  `_assessFreewheelFamilyCompatibility` y `_assessFixedCogFamilyCompatibility`.
 - **Al reponer** (2026-12-29): cada núcleo cuenta su cassette (HG, Micro Spline, XD, ruta de
   12 v) y, de 8 a 10 v, el de 40 dientes o más va aparte. Una corona suelta para agrandar no
   es un cassette. Ver [con qué se agrupa lo que se repone](modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
@@ -140,3 +138,6 @@ paso es distinto ([cambios-y-mandos.md](cambios-y-mandos.md)).
   11-speed?» (speeds), crib sheet «Spacing».
 - Park Tool, «Determining Cassette / Freewheel Type» y «Cassette Removal and
   Installation».
+- Shimano C-731, C-649 y especificaciones 2026–2027 v031, pp. 58, 200 y 202–203.
+- SRAM XS-1270 y tablas de núcleos Eagle [K54].
+- Sheldon Brown, tabla de roscas de rueda libre.

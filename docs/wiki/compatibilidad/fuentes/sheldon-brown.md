@@ -2,7 +2,7 @@
 titulo: Sheldon Brown (sheldonbrown.com)
 resumen: fuente principal elegida por el dueño; el sitio de referencia del oficio, con artículos de varios autores
 tipo: guia
-revisado: 2026-10-02
+revisado: 2027-01-01
 ---
 
 # Sheldon Brown (sheldonbrown.com)
@@ -45,6 +45,11 @@ Fuente principal elegida por el dueño (2026-09-05 y 2026-10-02).
 | Pedals | https://www.sheldonbrown.com/pedals.html | roscas, rosca inversa, calas | 2026-10-02 | completa |
 | Direct-pull cantilevers y U-brakes | https://www.sheldonbrown.com/canti-direct.html, https://www.sheldonbrown.com/canti-u.html | tiro de manilla | 2026-10-02 | resumen de búsqueda |
 | Cable Travel Adapter | https://www.sheldonbrown.com/cribsheet-adapters.shtml | poleas adaptadoras | 2026-10-02 | resumen de búsqueda |
+| Bicycle Wheel Spoking Patterns for Large Hubs | https://www.sheldonbrown.com/special-spoking.html | Patrones especiales para enrayar una maza y una llanta con distinta cantidad de hoyos | 2027-01-01 | ejemplos de 36 y 32 hoyos |
+| Measurements for Bicycle Spoke-Length Calculations | https://sheldonbrown.com/spoke-length.html | Círculo de hoyos entre centros, distancia a cada ala y llanta asimétrica | 2027-01-01 | medición de maza |
+| Bottom Bracket Size Database | https://www.sheldonbrown.com/bbsize.html | largo total y saliente derecho de los ejes 3S y 3U | 2027-01-01 | tabla de ejes |
+| Traditional Thread-on Freewheels | https://www.sheldonbrown.com/freewheels.html | roscas de rueda libre ISO, inglesa e italiana | 2027-01-01 | tabla de roscas |
+| Herraduras de perno central | https://www.sheldonbrown.com/calipers.html | Medición diagonal y comparación con el intervalo de alcance | 2027-01-01 | alcance |
 
 ## Pendiente de ingerir
 

@@ -353,8 +353,8 @@ Contrato: `docs/architecture/bike-photo-intake-contract.md`.
 - Un campo de texto libre nunca es requisito de otro.
 - Un dato que falta no es una contradicción: la ficha incompleta se puede publicar y usar. Lo que no
   se sabe queda vacío; lo que se saca de una ficha queda en `spec_facts_archive`.
-- El ancho de un neumático pasado de pulgadas a milímetros no reemplaza ni contradice el del ETRTO:
-  57,1 y 54 son el mismo neumático (7 de 7 fichas que tenían los dos).
+- El código ETRTO da el ancho nominal. En `54-622` son 54 mm. Las siete fichas observadas reunían
+  57,1 mm por conversión y 54 mm por código. No es una equivalencia general. Hay neumáticos de 2,25″ rotulados 57 mm.
 
 **Falta:** `get_product_spec_contexts_v1` entrega los valores sin su origen ni su certeza. Sin eso el
 motor de §6 no puede saber cuánto creerles; es lo primero que se construye.
@@ -388,7 +388,7 @@ Cada fila dice:
 
 Y `on_mismatch` separa tres cosas que antes se confundían:
 
-- **`change`: la pieza cambia la bici.** Un rotor de 180 donde había 160.
+- **`change`** actualiza un dato de la bici. Un disco de 180 mm en lugar de uno de 160 mm cambia el diámetro del disco de ese lado.
 - **`conflict`: la pieza tiene que calzar.** Un neumático 584 no entra en una rueda 622.
 - **`check`: sólo se compara y se avisa.** Los piñones de un cassette contra la transmisión.
 
@@ -396,21 +396,21 @@ Las que hay hoy:
 
 | Pieza | Cambia | Tiene que calzar | Sólo se revisa |
 |---|---|---|---|
-| Rotor | diámetro de esa rueda | | anclaje |
-| Neumático | | diámetro (BSD) de su rueda | |
-| Llanta | diámetro y perforaciones | | |
-| Maza | núcleo trasero, anclaje del rotor | | perforaciones |
-| Cassette | | estrías con el núcleo | piñones |
-| Piñón de rosca | | rosca con la maza | piñones |
-| Horquilla | tubo de dirección | | |
-| Manubrio | abrazadera y zona de mandos | | |
-| Manilla, mando, puño | | zona de mandos | |
-| Tija | diámetro y tipo | | |
+| Disco | diámetro del disco de esa rueda (`frontRotorSizeMm` o `rearRotorSizeMm`) | | anclaje |
+| Neumático | | diámetro de asiento (BSD) de su rueda | |
+| Llanta | BSD y número de hoyos de esa rueda | | |
+| Maza | receptor trasero y anclaje del disco de ese lado | | número de hoyos |
+| Cassette | | familia de núcleo según `cassette_spline_standard`. HG S y M se agrupan en `shimano_hg`, L se distingue y L2 queda sin traducir | piñones |
+| Piñón de rosca | | de 2 a 14 coronas, `freewheel._family` sólo comprueba que la maza reciba rueda libre. Falta cotejar diámetro y paso del hilo | piñones |
+| Horquilla | espiga | | |
+| Manubrio | centro (`handlebarClampMm`) y tubo bajo el puño (`controlsBarDiameterMm`) | | |
+| Manilla, mando, puño | | el enlace compara los tres con `controlsBarDiameterMm`. Una manilla con laina sólo acredita su apoyo efectivo. Verificar el tubo desnudo para el puño | |
+| Tija | diámetro y tipo. El enlace admite una décima de mm. Conservar las centésimas del nominal en el producto | | |
 
-**Esto dice qué hacer con la ficha, no si la pieza calza.** Un rotor puede cambiar el diámetro de la
-rueda y además no caber en esa horquilla. Si calza lo contesta §6, que parte de estas filas y agrega
-lo que no cabe en una: un intervalo (la cámara y su neumático), un montaje de varias piezas, la
-tabla de un fabricante.
+**Actualizar la ficha y comprobar el montaje son pasos distintos.** `rotor_diameter_mm_value` cambia
+el diámetro del disco de esa rueda y conserva el BSD de la llanta. El disco puede exceder el máximo
+de la horquilla. Para resolver el montaje, §6 considera intervalos, piezas que se conservan o cambian
+y combinaciones aprobadas por el fabricante.
 
 **Falta:** que cada fila diga su evidencia (`K##` o página del wiki) y qué otra pieza resuelve la
 diferencia: un separador, un adaptador.
@@ -446,8 +446,8 @@ Rechazó 31 cierres de 4 trabajos en 45 días, y el rechazo deshacía todo, tamb
 1. **Tomó por seguro lo que sólo estaba escrito**, viniera de donde viniera.
 2. **Son varios motores** (Dart, base, buscador del asistente, compras) que leen distinto la misma ficha.
 3. **Mezcló aconsejar con autorizar.** Un trabajo hecho no se puede rechazar: la bici ya salió con la pieza.
-4. **Miró la pieza contra la bici de antes.** Un cassette de 8 no calza en una maza de 7; con la maza nueva
-   del mismo trabajo, sí.
+4. **Miró la pieza contra la bici de antes.** Al pasar de rueda libre a cassette, importa el núcleo
+   de la maza que queda instalada. Verifica el código del cassette y los separadores que requiere.
 
 ### 6.3 El motor nuevo
 
@@ -467,11 +467,11 @@ trabajo, y una pieza no se confirma a sí misma.
 
 | Resultado | Cuándo | Qué se lee |
 |---|---|---|
-| **Compatible** | Todo lo que importa coincide | «Calza: núcleo HG, 8 piñones» |
-| **Con condiciones** | Calza con otra pieza o un paso que el fabricante aprueba: un separador, un reductor de válvula, un extensor | «Lleva separador de 4,5 mm» |
-| **Sin confirmar** | Falta un dato, o los hay y nadie los ha verificado | «La ficha dice aro 26 y la cámara es de 29» |
-| **En conflicto** | Dos fuentes que valen discrepan **sobre el mismo dato** | «La ficha dice 28 perforaciones; el diagnóstico, 32» |
-| **Incompatible** | Una interfaz verificada lo impide | «Aro 26 en rueda 29» |
+| **Compatible** | Todo lo que importa coincide | «El CS-HG700 de 11 va directo en ese núcleo HG M» |
+| **Con condiciones** | El fabricante aprueba el montaje con una pieza o paso adicional | «En HG L, el CS-HG700 de 11 lleva separador de 1,85 mm» |
+| **Sin confirmar** | Falta un dato o su verificación | «Sólo sabemos los aros comerciales. ¿Qué medidas están grabadas en el neumático y la llanta?» |
+| **En conflicto** | Dos fuentes aplicables discrepan sobre el mismo dato | «La ficha indica 28 hoyos y el diagnóstico indica 32 para esa llanta» |
+| **Incompatible** | Una interfaz verificada impide el montaje | «Neumático 559 y llanta 622 verificados. Se conserva la llanta» |
 
 Cada respuesta trae los datos que usó con su origen, la relación que aplicó, la evidencia, lo que
 falta y la versión del cálculo. Una respuesta sin explicación no se muestra.
@@ -490,8 +490,8 @@ falta y la versión del cálculo. Una respuesta sin explicación no se muestra.
 - Se miran **todas** las interfaces de la pieza, no la primera que no coincide.
 - Un dato no se prueba a sí mismo: si un neumático dejó anotado que la rueda es 622, eso no aprueba
   el neumático siguiente.
-- Un aro escrito puede ser varios diámetros: «26» es 559, 571 o 590. Que uno calce no confirma; que
-  no calce ninguno descarta sólo si la lista es completa y verificada.
+- Un nombre comercial de aro puede corresponder a varios BSD. «26» incluye 559, 571, 584 y 590 mm, entre otros. En «20» son habituales 406 y 451 mm.
+  Pide el grabado. Esas listas parciales no confirman ni descartan. Sólo una lista completa y verificada permite excluir.
 - Una medida pasada de pulgadas a milímetros es aproximada: guarda su rótulo, y una diferencia de
   décimas contra el límite no rechaza nada.
 - Un dato de producto queda **verificado sin que nadie lo mida** cuando viene de la página oficial
@@ -500,8 +500,8 @@ falta y la versión del cálculo. Una respuesta sin explicación no se muestra.
 
 **Una buena pregunta vale más que un veredicto tibio.** Cuando falta un dato, la respuesta es la
 pregunta que más resuelve, hecha en la línea, con dibujo si ayuda. Lo contestado queda en la ficha
-y no se vuelve a preguntar. En ruedas, la primera es **«¿qué medida dice el costado del neumático?»**:
-una respuesta da el diámetro, el ancho y el lado.
+y no se vuelve a preguntar. En ruedas, pregunta **«¿Qué código dice el costado del neumático
+y en cuál rueda va?»**. El código ETRTO da ancho nominal y BSD. La posición se indica aparte.
 
 ### 6.4 Lo que no hace nunca
 
@@ -606,8 +606,9 @@ toque. Lo que una persona ya confirmó no se vuelve a preguntar.
 **Lo que se elige queda como examen** (`quick_review_origin.picked`): qué lugar tenía y qué dijo el cálculo.
 Vale más que mirar hacia atrás, que usa la ficha y el catálogo **de hoy**.
 
-**Cámaras.** Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara
-(sus filas de BSD con ancho menor y mayor, válvula y largo). Con los datos verificados:
+**Cámaras.** El cálculo compara BSD y ancho en una misma fila, válvula y, si constan, largo y mínimo para el bombín.
+Los ejemplos suponen datos verificados, freno admitido y montaje sin inserto. Comprueba el freno y el inserto aparte.
+La S-Tubo-ROAD exige disco. Con Tannus Armour para 50–63 mm en BSD 584 se recomienda cámara de 44–54 mm en 584.
 
 | Caso | Contesta |
 |---|---|
@@ -615,9 +616,9 @@ Vale más que mirar hacia atrás, que usa la ficha y el catálogo **de hoy**.
 | La misma con 32-622 | Compatible: el límite entra |
 | Cámara 622/25–32 y 584/40–50 con neumático 45-622 | Incompatible: no se mezclan filas |
 | Cámara 622/25–32 y sólo se sabe «aro 29» | Sin confirmar: falta el ancho |
-| Hasta 5 mm más ancho que la fila, o 3 más angosto | Sin confirmar: la goma estira |
-| Válvula Presta en agujero Schrader | Con condiciones: el reductor |
-| Válvula de 40 mm donde hacen falta 60, sin extensión | Incompatible |
+| Hasta 5 mm por encima o 3 mm por debajo del ancho de la fila | Sin confirmar. Es un margen de revisión del cálculo, no una autorización para montar |
+| Presta en hoyo de Schrader | El cálculo propone un reductor. Confirma ambos pasos de la llanta y la versión de la cámara. Con condiciones si ambas lo admiten, sin confirmar si falta ese dato. No agrandes el hoyo por defecto |
+| Válvula de 40 mm donde hacen falta 60 para agarrar el bombín, sin extensión compatible | Incompatible |
 | Dos fuentes que valen: 54-622 y 57-622, misma variante | En conflicto: se guardan las dos |
 
 **Qué dijo el examen** (95 cámaras en 400 días): 70 coinciden, 6 no y 19 son de un «26», que puede ser
@@ -625,7 +626,8 @@ varios diámetros. **El dato que más cambia el orden es la medida del neumátic
 elegida se confunde con otras 57; con el ancho, con 14.
 
 **Cadenas.** Recibe los piñones de atrás (los del cassette nuevo del trabajo; si no, el puesto o los
-que contó una persona) y las velocidades que declara la cadena:
+que contó una persona) y las velocidades que declara la cadena. El perfil (`chain_profile_family`) no lo
+coteja: el SRAM XG-795 de siete pide Powerchain de 11, y los LINKGLIDE de nueve, cadena LINKGLIDE o HG de 11:
 
 | Caso | Contesta |
 |---|---|
@@ -633,7 +635,7 @@ que contó una persona) y las velocidades que declara la cadena:
 | Un paso más angosta: de 9 en 8 | Sin confirmar: anda, sin darla por buena |
 | Más ancha: de 8 en 9, o de 1/8 en una bici con cambios | Incompatible |
 | De 3/32 en una bici de un piñón | Sin confirmar: depende del ancho del piñón |
-| De 12 en 12 | Sin confirmar: falta de qué sistema es (Eagle, T-Type, Flattop, Hyperglide+) |
+| De 12 en 12 | Sin confirmar por cantidad. Contrasta el perfil declarado con el sistema de la bici (Eagle, T-Type, Flattop o HG+) |
 
 Entre dos que coinciden va primero **la que declara justo esos piñones** (`20261223150000`): la HV408,
 económica, sirve en 6, 7 y 8, pero una bici de 8 parte con la de 8.

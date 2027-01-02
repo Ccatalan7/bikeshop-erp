@@ -1,11 +1,11 @@
 ---
 titulo: Pedales, calas y zapatillas
 resumen: rosca del pedal (9/16" o 1/2"), lado izquierdo con rosca inversa, sistemas de cala de 2 y 3 pernos
-fuentes: [sheldon-brown]
+fuentes: [sheldon-brown, fabricantes]
 k: [K22]
 claves_bici: []
-claves_producto: [pedal_thread, pedal_thread_standard, pedal_type, pedal_wrench_interface, cleat_system, cleats_included, included_cleat_model]
-revisado: 2026-10-02
+claves_producto: [pedal_thread_standard, pedal_thread, sold_as, pedal_type, cleat_system]
+revisado: 2027-01-01
 ---
 
 # Pedales, calas y zapatillas
@@ -15,8 +15,7 @@ revisado: 2026-10-02
 - Pedal ↔ biela, cala ↔ pedal y cala ↔ zapatilla son **tres interfaces**
   distintas ([K22]).
 - **Rosca del pedal:** 9/16" × 20 TPI en bielas de tres piezas (casi todas);
-  1/2" × 20 TPI en bielas de **una pieza** (paseo e infantiles americanas);
-  14 × 1,25 mm francesa antigua [SB].
+  1/2" × 20 TPI en bielas de **una pieza** (paseo y algunas infantiles) [SB].
 - El **pedal izquierdo tiene rosca izquierda** (se aprieta al revés) para que no
   se suelte al pedalear [SB].
 - Llave: planos de 15 mm, hexágono de 6 u 8 mm por dentro, o ambos [SB].
@@ -38,15 +37,17 @@ adaptador del fabricante [Taller].
 
 - Pedal 9/16" en biela de una pieza (no entra) o pedal 1/2" con adaptador mal
   apretado.
-- Cala SPD de una marca en pedal SPD «compatible»: casi siempre sirve, pero el
-  fabricante del pedal declara qué calas aprueba [Fab].
+- Ofrecer una cala por la cantidad de pernos. Confirma qué calas admite el
+  modelo de pedal [K22][Fab].
 
 ## En Vinabike
 
-- **Producto:** `pedal_thread`/`pedal_thread_standard`, `pedal_type`,
-  `pedal_wrench_interface`, `cleat_system`, `cleats_included`,
-  `included_cleat_model`; en bielas, `pedal_thread`.
-- **Bici:** sin campo de pedal; la rosca se deduce de la biela.
+- **Pedal.** `pedal_thread_standard` indica diámetro y paso. Compáralo con
+  `pedal_thread` en el volante o la biela, que indica el diámetro.
+  `sold_as` distingue par y unidades. Para `pedal_type` automático o mixto,
+  `cleat_system` indica el sistema de cala. Revisa con el fabricante qué
+  modelo trae, si lo incluye y qué herramienta se necesita.
+- **Bici.** Sin campo específico del pedal, confirma la rosca en la biela.
 
 ## Fuentes
 

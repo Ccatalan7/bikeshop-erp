@@ -1,22 +1,23 @@
 ---
 titulo: Suspensión (horquillas y amortiguadores)
 resumen: horquilla por tubo, eje, rueda, recorrido y freno; amortiguador por largo entre ojos, carrera y montaje; repuestos por modelo y año
-fuentes: [park-tool]
+fuentes: [park-tool, fabricantes]
 k: [K28, K29]
-claves_bici: [suspensionLayout, bikeType]
-claves_producto: [fork_kind, fork_travel_mm, travel_mm, axle_to_crown_mm, fork_offset_mm, fork_crown_layout, fork_tire_clearance_configurations, steerer_type, steerer_fit, axle_type, eye_to_eye_mm, stroke_mm, rear_shock_size, shock_mount_kind, shock_end_configurations, shock_size_declarations]
-revisado: 2026-10-02
+claves_bici: [suspensionLayout, bikeType, steererFit, frontWheelBsdMm, frontHubSpacingMm, frontAxleInterface, frontRotorSizeMm]
+claves_producto: [fork_kind, travel_mm, axle_to_crown_mm, fork_offset_mm, fork_crown_layout, steerer_fit, steerer_threaded, bead_seat_diameter_mm, max_tire_width_mm, axle_type, hub_old_mm, brake_mount, max_rotor_mm, eye_to_eye_mm, stroke_mm, shock_mount_kind, spring_kind, mounting_hardware_included]
+revisado: 2027-01-01
 ---
 
 # Suspensión (horquillas y amortiguadores)
 
 ## Lo esencial
 
-- **Horquilla** ↔ bici: tubo de dirección ([direccion.md](direccion.md)), eje y
+- **Horquilla** ↔ bici: espiga y dirección ([direccion.md](direccion.md)), eje y
   ancho ([mazas-ejes-y-espaciado.md](mazas-ejes-y-espaciado.md)), diámetro de
   rueda y neumático más ancho ([ruedas-y-neumaticos.md](ruedas-y-neumaticos.md)),
   montaje de freno y disco máximo ([frenos-de-disco.md](frenos-de-disco.md)) y
-  recorrido/alto (*axle-to-crown*) que acepta la geometría del cuadro [Taller].
+  recorrido y distancia del eje a la corona que admite el cuadro [Taller].
+- En 20 × 110 revisa el plano del disco (DH clásico o Boost). En 15 × 110 verifica si la horquilla exige Predictive Steering y sus terminales [Fab].
 - **Amortiguador** ↔ cuadro: **largo entre ojos × carrera** (210 × 50, 230 × 60;
   o en pulgadas 7,875 × 2,0), tipo de montaje (ojo estándar o *trunnion*) y
   bujes/pernos de cada ojo con su ancho [Taller][Fab].
@@ -34,19 +35,22 @@ revisado: 2026-10-02
 
 ## En Vinabike
 
-- **Bici:** `suspensionLayout` (sin suspensión, delantera, doble; en el taller «rígida» es la que no tiene atrás) decide si existen los
-  campos de horquilla y amortiguador; `bikeType` (una BMX o fixie no muestra
-  suspensión).
-- **Producto:** horquillas `fork_kind`, `fork_travel_mm`/`travel_mm`,
-  `axle_to_crown_mm`, `fork_offset_mm`, `fork_crown_layout`,
-  `fork_tire_clearance_configurations` (la tienda muestra «29" / 700c ·
-  neumático hasta 2.3" (58 mm)»), `steerer_type`, `steerer_fit`, `axle_type`;
-  amortiguadores `eye_to_eye_mm`, `stroke_mm`, `rear_shock_size`,
-  `shock_mount_kind`, `shock_end_configurations`, `shock_size_declarations`.
-- **Motor:** no hay familia de horquilla ni amortiguador entre las 26 que juzga
-  hoy; es un hueco.
+- **Bici.** `suspensionLayout` y `bikeType` guían qué se muestra. Para la
+  horquilla revisa `steererFit`, `frontWheelBsdMm`, `frontHubSpacingMm`,
+  `frontAxleInterface` y `frontRotorSizeMm`.
+- **Horquilla.** `fork_kind`, `fork_crown_layout`, `travel_mm`, `axle_to_crown_mm`
+  y `fork_offset_mm` describen tipo y geometría. La espiga usa `steerer_fit` y
+  `steerer_threaded`. Para la rueda se comparan `axle_type`, `hub_old_mm`,
+  `bead_seat_diameter_mm` y `max_tire_width_mm`. El freno usa `brake_mount`
+  y `max_rotor_mm`. Falta confirmar el espacio real y los terminales.
+- **Amortiguador.** `eye_to_eye_mm`, `stroke_mm`, `shock_mount_kind` y
+  `spring_kind`. Que traiga pernos o bujes (`mounting_hardware_included`)
+  deja pendiente la medida de cada extremo.
+- **Motor anterior.** `assessCockpitCompatibility` revisa la espiga de la
+  horquilla. No resuelve el montaje completo ni el del amortiguador.
+  La compatibilidad no bloquea el cierre del trabajo.
 
 ## Fuentes
 
-- Criterio de taller; Park Tool para el eje de horquilla (TS-TA) y los
-  procedimientos de servicio.
+- [Chris King y SRAM](../fuentes/fabricantes.md), posición del disco y terminales de maza.
+- Park Tool, procedimientos de servicio. Criterio de taller y registros [K28] y [K29].

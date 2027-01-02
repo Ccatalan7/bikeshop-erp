@@ -1,25 +1,23 @@
 ---
 titulo: Frenos de llanta y manillas
-resumen: V-brake, cantilever, caliper de ruta y U-brake; tiro largo o corto de la manilla; pastillas y pista
-fuentes: [sheldon-brown]
+resumen: tiro de manilla, montaje, alcance de la herradura y elección de patines según la pista
+fuentes: [sheldon-brown, fabricantes]
 k: [K23, K25]
 claves_bici: [brakeType, rimBrakeFamily]
-claves_producto: [brake_type, brake_actuation, lever_cable_pull, lever_cable_pull_positions, rim_brake_mount_fitments, boss_spacing_mm, rim_pad_stud_type, rim_pad_length_mm, rim_pad_construction, rim_material, brake_track]
-revisado: 2026-10-02
+claves_producto: [rim_brake_family, brake_position, cable_pull_required, rim_brake_reach_mm, fit_note, brake_actuation, lever_cable_pull, braking_surface, rim_pad_stud_type, rim_pad_length_mm, rim_pad_construction, rim_material_intended, rim_material, brake_track]
+revisado: 2027-01-01
 ---
 
 # Frenos de llanta y manillas
 
 ## Lo esencial
 
-- La **manilla y el freno deben ser del mismo tiro**. Las V-brake (*direct pull*,
-  tiro lineal) tienen el doble de ventaja mecánica, así que piden una manilla que
-  tire **el doble de cable** con la mitad de fuerza: **tiro largo** [SB][K23].
-- Cantilever clásico, U-brake y caliper de ruta usan manilla de **tiro corto**
-  (estándar) [SB].
-- Mezclarlas no es seguro: una manilla de tiro corto con V-brake llega al
-  manubrio antes de frenar en mojado; una de tiro largo con caliper frena de golpe
-  o no da fuerza [SB].
+- Si el freno usa piola, **la manilla y el freno deben ser del mismo tiro**.
+  Una manilla de **tiro largo** para V-brake convencional recoge cerca del
+  doble de piola que una de **tiro corto** [SB][K23].
+- Con tiro corto en una V-brake convencional, la manilla puede tocar el
+  manubrio antes de frenar bien. Con tiro largo en una herradura de tiro
+  corto cuesta lograr la fuerza de frenado necesaria [SB].
 
 ## Familias de freno de llanta
 
@@ -27,32 +25,36 @@ revisado: 2026-10-02
 |---|---|---|
 | V-brake | pernos (bosses) en el cuadro/horquilla | tiro largo |
 | Cantilever | pernos (bosses) | tiro corto |
-| Mini-V | pernos | tiro corto (de ruta) por diseño [Fab] |
+| Mini-V | pernos | verificar el tiro de la manilla de ruta admitida por el modelo [Fab] |
 | U-brake | pernos sobre el tirante (BMX) | tiro corto [SB] |
-| Caliper de ruta | perno central | tiro corto |
-| Caliper de alcance largo | perno central | tiro corto |
+| Herradura de ruta | perno central | generalmente tiro corto [SB] |
+| Herradura de ruta Direct Mount | dos anclajes específicos, como en la delantera Shimano BR-R8010-F | verificar la manilla de ruta aprobada [Fab] |
 
 Hay adaptadores de recorrido (Travel Agent y similares) que dejan usar manillas
 de ruta con V-brake [SB][Taller].
 
-## Alcance del caliper
+## Alcance de la herradura
 
-El **alcance (reach)** es la distancia del perno central a la pista de frenado.
-Un caliper de alcance corto no llega en un cuadro hecho para alcance largo (y al
-revés queda sin recorrido). Se mide en la bici antes de vender [Taller].
+En una herradura de **perno central**, mide en diagonal desde el centro del
+perno hasta el centro del patín apoyado en la pista de la llanta. Compara
+esa distancia con el **intervalo de ajuste**. Para 45 mm sirve una herradura
+de 39–49 mm, pero una de 47–57 mm queda larga [SB].
 
-## Pastillas
+En Direct Mount verifica los anclajes del cuadro o la horquilla, la posición
+del freno y que los dos patines se puedan centrar sobre la pista [Fab][Taller].
 
-- Se identifican por su **forma y forma de fijación**, no por la marca del freno:
-  perno roscado (V-brake), perno liso (cantilever), cartucho de ruta (Shimano o
-  Campagnolo) ([K25]).
-- El compuesto va con la **pista**: aluminio o carbono. Una pastilla de aluminio en
-  una llanta de carbono la daña [Taller][Fab].
+## Patines
+
+- Revisa la **fijación**. Son comunes el perno roscado en V-brake, el poste
+  liso en cantilever y el cartucho en ruta. Para cartucho confirma el perfil
+  del portapatín [K25][Taller].
+- Elige el compuesto aprobado para la **pista** de aluminio o carbono. Un patín
+  para aluminio puede dañar una llanta de carbono [Taller][Fab].
 
 ## Trampas frecuentes
 
 - Cambiar la manilla de una MTB con V-brake por una «de 3 dedos» de tiro corto.
-- Pastilla de V-brake (perno roscado) para un cantilever de perno liso.
+- Patín de V-brake de perno roscado para un cantilever de poste liso.
 
 ## En Vinabike
 
@@ -60,11 +62,15 @@ revés queda sin recorrido). Se mide en la bici antes de vender [Taller].
   tambor…) y, si es de llanta, `rimBrakeFamily` (`v_brake`, `cantilever`,
   `road_caliper_short_reach`, `road_caliper_long_reach`). Kernel V1: no se
   aplana todo en «llanta».
-- **Producto:** `brake_type`, `brake_actuation`, `lever_cable_pull` (y por
-  posición en manillas combinadas), `rim_brake_mount_fitments`, `boss_spacing_mm`,
-  `rim_pad_stud_type`, `rim_pad_length_mm`, `rim_pad_construction`; en la llanta,
-  `rim_material` y `brake_track`.
-- **Motor:** `_assessRimBrakeFamilyCompatibility`, `_assessBrakePadFamilyCompatibility`
+- **Freno y manilla.** El freno declara `rim_brake_family`, `brake_position`
+  y `cable_pull_required`. La manilla simple o combinada declara
+  `brake_actuation` y `lever_cable_pull`. El alcance `rim_brake_reach_mm`
+  admite un número. Revisa `fit_note` y el manual para confirmar el intervalo
+  completo y el montaje.
+- **Patín y llanta.** En el patín figuran `braking_surface`, `rim_pad_stud_type`,
+  `rim_pad_length_mm`, `rim_pad_construction` y la lista de materiales admitidos
+  `rim_material_intended`. En la llanta comprueba `brake_track` y `rim_material`.
+- **Motor anterior, apagado en el taller.** `_assessRimBrakeFamilyCompatibility`, `_assessBrakePadFamilyCompatibility`
   y `_assessBrakeLeverFamilyCompatibility`.
 - **Al reponer** (2026-12-29): V-brake, tiro lateral y U-brake son tres piezas, y la manilla de
   tiro corto va aparte de la de tiro largo. Ver
@@ -72,5 +78,5 @@ revés queda sin recorrido). Se mide en la bici antes de vender [Taller].
 
 ## Fuentes
 
-- Sheldon Brown, «Adjusting Direct-pull Cantilever Brakes» y «Adjusting U-Brake»
-  (leídas por resumen de búsqueda; ver [fuentes/sheldon-brown.md](../fuentes/sheldon-brown.md)).
+- [Sheldon Brown](../fuentes/sheldon-brown.md) explica el tiro de manilla y cómo medir el alcance.
+- [Shimano BR-R8010-F](../fuentes/fabricantes.md) muestra la herradura Direct Mount delantera.
