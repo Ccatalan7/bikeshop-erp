@@ -3517,6 +3517,15 @@ todos los demás se agregó algo por el camino.
   encontró GPT revisando el cambio. En sesenta días hubo 53 repuestos de ahí esperados por 31 trabajos, y el 2027-01-01 ninguno. → Juntar por
   opción antes de redondear, igual en la base (`stock_orders_internal`) y en la app (`StockOrder`).
 
+**R-409 · Una versión pasa el control de noche y cae en la madrugada (2027-01-02, abierto, chico).** Tres
+pantallas de la guía «Comprar y recibir» se saltan desde las 21:00 de Chile
+(`tooLateForToday`, `test/support/guide_chats.dart`), porque a esa hora no queda un «más rato,
+hoy» que mostrar. El control de la 1.34.0 corrió a las 23:40 y a las 23:49 y las saltó; el del
+commit de publicación, a las 00:06, las corrió y encontró que «Su carro» ya no cabía en la
+ficha del pedido. Costó media hora y una compilación de Android y otra de Mac. Arreglo: que la
+hora de esas pantallas se le pase a la prueba en vez de leerla del reloj, y mientras tanto, de
+noche, el control las cuenta como saltadas y lo dice.
+
 ### Cerrado
 
 - 2027-01-01 · **R-407: el total de una compra de AliExpress contaba cosas que no iban en ella** (`20270101260000`). Lo que no tiene

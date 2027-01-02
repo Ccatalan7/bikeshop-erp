@@ -353,6 +353,10 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
             (a.need.have <= 0 ? 0 : 1).compareTo(b.need.have <= 0 ? 0 : 1);
         return gone != 0 ? gone : b.need.perMonth.compareTo(a.need.perMonth);
       });
+    // Sin ninguna foto, un cuadro vacío en cada renglón sólo angosta el texto.
+    final pictured = lines.any((line) => _photoOf(line.buy) != null) ||
+        order.added
+            .any((line) => (line.photoUrl ?? _photoOf(line.buy)) != null);
     final rows = [
       for (final line in order.jobs)
         AgentTodaySheetCheck(
@@ -360,7 +364,7 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           title: stockProductName(line.part.name),
           detail:
               stockOrderJobDetail(line.job, line.part, now: widget.now.toUtc()),
-          leading: const _Photo(url: null),
+          leading: pictured ? const _Photo(url: null) : null,
           isOn: line.included,
           onTap: () => _needs.toggleJob(line),
         ),
@@ -374,6 +378,7 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           amount: line.net,
           isNet: !order.noTax,
           buy: line.buy,
+          photo: pictured ? _Photo(url: _photoOf(line.buy)) : null,
           isOpen: _opened.contains(line.need.key),
           onTap: () => _toggle(line.need.key),
           onChanged: (value) => _change(line.edit, value),
@@ -387,7 +392,9 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           amount: order.netOf(line) ?? 0,
           isNet: !order.noTax,
           buy: line.buy,
-          photoUrl: line.photoUrl,
+          photo: pictured
+              ? _Photo(url: line.photoUrl ?? _photoOf(line.buy))
+              : null,
           step: line.packSize ?? 1,
           isOpen: _opened.contains(line.key),
           onTap: () => _toggle(line.key),
@@ -559,7 +566,7 @@ class _Thing extends StatelessWidget {
     required this.onChanged,
     required this.isNet,
     this.urgent = false,
-    this.photoUrl,
+    this.photo,
     this.step,
   });
 
@@ -573,8 +580,7 @@ class _Thing extends StatelessWidget {
   final bool isNet;
   final StockNeedBuy? buy;
 
-  /// La de la publicación elegida. Si no, la de la ficha.
-  final String? photoUrl;
+  final Widget? photo;
   final int? step;
   final bool isOpen;
   final VoidCallback onTap;
@@ -594,11 +600,7 @@ class _Thing extends StatelessWidget {
     return AgentTodaySheetFold(
       title: title,
       detail: detail,
-      leading: _Photo(
-          url: photoUrl ??
-              buy?.imageUrl ??
-              buy?.ali?.photoUrl ??
-              buy?.other?.photoUrl),
+      leading: photo,
       urgent: urgent,
       value: '$quantity',
       valueDetail: amount > 0 ? cashMoney(amount.round()) : 'Sin precio',
@@ -649,6 +651,9 @@ class _Thing extends StatelessWidget {
   }
 }
 
+String? _photoOf(StockNeedBuy? buy) =>
+    buy?.imageUrl ?? buy?.ali?.photoUrl ?? buy?.other?.photoUrl;
+
 class _Photo extends StatelessWidget {
   const _Photo({required this.url});
 
@@ -661,8 +666,9 @@ class _Photo extends StatelessWidget {
         size: 18, color: scheme.onSurfaceVariant);
     return ExcludeSemantics(
       child: Container(
-        width: 44,
-        height: 44,
+        // No más alta que sus dos renglones: la ficha mostraba una cosa menos.
+        width: 38,
+        height: 38,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
