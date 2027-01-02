@@ -1797,3 +1797,51 @@ Propuestas:
    reclamos no se sabe.
 2. **Que el asistente sepa hasta cuándo tiene garantía un trabajo.** Ninguna de sus funciones de la base trae ese dato; Claude en los chats
    sí lo tiene.
+
+### 2027-01-02 · Taller · tareas y bandeja (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:41 de Chile: 110 tareas (12 abiertas, 89 completadas y 9 canceladas), ninguna privada, 6 servicios encargados.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Los mismos cuatro productos a pedido de anoche con menos de 15 % de margen. No se cambió ningún precio ni se volvió a mirar la
+  competencia: se había comparado el día anterior.
+- Ningún terminado sin factura, y el chequeo de cuadres sin filas.
+- La suite de la base, en los tres relojes (1.025 s con dos copias): un solo archivo en rojo, `the_bike_sheet_fills_itself`, que otra sesión
+  editaba en ese momento junto con su migración. Repetida a la hora real con todo comiteado, también lo de esta noche: 736 de 736.
+- Disco: 12 GB libres de 460 al empezar y 32 al terminar; en el medio bajó a 7.
+
+Lo que calza:
+- Ninguna tarea abierta es de un trabajo entregado, cancelado o archivado. El 2026-12-12 eran 8 de 10: desde entonces se cerraron 23, 19
+  de ellas solas.
+- «Vencida» da lo mismo, 10, contada por su hora y por su día de Chile, y el examen del asistente acepta las dos.
+- Una propuesta cerrada nunca tiene su tarea todavía abierta.
+
+Encontrado:
+- **«Completadas» no mostraba lo que se acababa de terminar** (R-413). Ordenaba por plazo, como las abiertas, y cortaba en veinte: de 98
+  cerradas salían siempre las veinte más antiguas, hasta el 20 de junio, y ninguna de las 26 de diciembre. Una cancelada salía como hecha.
+  **Arreglado** en la app: se llama «Cerradas», parte por lo último y una cancelada lo dice.
+- **15 de los 16 avisos «Tarea completada» decían «Alguien completó…»** y no los completó nadie: 10 los cerró una regla y 5 Claude.
+  **Arreglado** en la base, también los que ya estaban en la campana. Ninguno de los 16 se ha leído.
+- **Las dos bandejas tenían cada una su copia de la regla**, anotado el 2026-12-12. Ya diferían: la de Trabajos no traía en «Mi bandeja» lo
+  que alguien deja por un turno. Nadie lo notó porque no se ha pasado ninguna cosa todavía. **Arreglado:** una sola regla.
+- **R-74 estaba mal descrito.** La pestaña de tareas del trabajo tiene muertas las casillas (354 filas, la última de septiembre), pero ahí
+  se lee también qué incluye cada servicio, y es el único lugar que lo muestra. No se sacó; quedó corregido qué se saca y qué no.
+- **Encargar servicios no se usa desde octubre:** 4 tareas con 6 servicios, las cuatro canceladas y ningún servicio marcado hecho.
+- **Seis tareas de junio a agosto siguen abiertas.** «Hoy» las junta en una línea. Claude las miró en diciembre y no encontró prueba de que
+  estén hechas.
+- **El asistente cuenta como «sin asignar» la tarea de un trabajador sin cuenta** (`assistant_query_tasks_v2` mira sólo la cuenta). Hoy no hay
+  ninguna así, y no se vio a nadie llamando esa función (el registro de consultas bota lo poco usado, así que no lo prueba). No se tocó.
+- **Vivo sin uso, sin tocar:** `assistant_search_tasks_v1`, igual que el 2026-12-12.
+
+Base: `20270102170000`, ensayada en `begin … rollback` y releída en producción: cambian 15 avisos y ningún otro. Su prueba falla sin la
+migración y pasa con ella.
+
+Pruebas de la app: 1.166 en verde, de los archivos que alcanza el cambio. No se miró en la app.
+
+La app quedó en `main` sin empujar. El código entró en `c0600f386`, un commit de otra sesión que se llevó lo que había en la carpeta; las
+pruebas y la nota van en el siguiente. Otra sesión estaba pasando la 1.35.0 por el control de GitHub con los dos commits adentro: sale con ella.
+
+Propuestas:
+1. **Que lo que se cierra solo no deje aviso en la campana.** «Hoy» ya lo cuenta en «automáticas», y de los 16 avisos no se leyó ninguno.
+2. **Dejar la pestaña «Tareas» del trabajo sólo con las instrucciones** (R-74), sin casillas ni barra de avance. Va primero en el lienzo.
