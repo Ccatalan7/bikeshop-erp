@@ -404,6 +404,16 @@ class StockCartTile extends StatelessWidget {
               child: Text.rich(TextSpan(children: parts),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
             ),
+          // Abre lo mismo que la fila: dice qué hay adentro que valga la pena.
+          if (row.hint case final hint? when !_off)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text('$hint ›',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted.copyWith(
+                      fontWeight: FontWeight.w600, color: scheme.primary)),
+            ),
         ],
       ),
     );
@@ -518,7 +528,7 @@ class StockCartTile extends StatelessWidget {
             text: 'en otra ${stockCartMoney(row.otherTotal(other))} ›',
             good: true
           )
-        : row.found == null && row.instead != null
+        : row.found == null && row.instead != null && !row.isChosen
             ? (text: 'en otra tienda ›', good: false)
             : null;
     // En el teléfono y en una tabla angosta, lo de cada una va aquí.

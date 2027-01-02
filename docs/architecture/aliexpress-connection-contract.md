@@ -284,7 +284,9 @@ ese taller, sin publicar la app.
 ## Lo mismo en otra tienda
 
 Hasta el 2026-12-28 sólo se sabía el precio de lo ya comprado: la misma opción en la
-misma publicación. En AliExpress la misma pieza está en cien.
+misma publicación. En AliExpress la misma pieza está en cien. Con `purchase_concepts_mode`
+en `on` lo reemplaza la comparación entre todas las marcas que calzan y la compra decidida
+entera: `aliexpress-buyer-contract.md`.
 
 - **Qué se busca.** Cada cosa que falta, una vez por semana; al día siguiente si algo
   falló, o si la de siempre ya no se puede comprar y tampoco hay otra encontrada. Va por

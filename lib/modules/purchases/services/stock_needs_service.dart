@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../models/part_grade.dart';
+import '../models/purchase_card.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
@@ -100,6 +101,28 @@ class StockNeedsService {
         'p_grade': value,
         'p_reason': reason,
       });
+
+  /// Cómo se elige una cosa que se compra en AliExpress (20270102100000).
+  Future<PurchaseCard> card(String key) async =>
+      _card(await _supabase.rpc('purchase_card_v1', params: {'p_key': key}));
+
+  /// Lo que alguien decide de una opción. Devuelve la ficha como queda.
+  Future<PurchaseCard> sayOption(
+          String key, PurchaseOption option, PurchaseSay say) async =>
+      _card(await _supabase.rpc('purchase_option_say_v1', params: {
+        'p_key': key,
+        'p_item_id': option.itemId,
+        'p_sku_id': option.skuId,
+        'p_rule': say.code,
+      }));
+
+  Future<PurchaseCard> retireLesson(String key, String id) async =>
+      _card(await _supabase.rpc('purchase_lesson_retire_v1',
+          params: {'p_id': id, 'p_key': key}));
+
+  PurchaseCard _card(Object? data) =>
+      PurchaseCard.fromMap(data) ??
+      (throw const FormatException('purchase_card_v1 sin ficha'));
 
   /// Cómo le ha ido a esa marca, o a esa ficha, en los trabajos.
   Future<PartGradeRecord?> gradeRecord(

@@ -357,13 +357,14 @@ String aliRecord(AliOtherListing other) => [
     ].join(' · ');
 
 String _reviews(int value) =>
-    '${_thousands(value)} ${value == 1 ? 'reseña' : 'reseñas'}';
+    '${aliThousands(value)} ${value == 1 ? 'reseña' : 'reseñas'}';
 
 /// AliExpress redondea las ventas desde 500: ahí van con un +.
 String _sold(int value) =>
-    '${_thousands(value)}${value < 500 ? '' : '+'} vendidos';
+    '${aliThousands(value)}${value < 500 ? '' : '+'} vendidos';
 
-String _thousands(int value) =>
+/// `2.591`.
+String aliThousands(int value) =>
     value.toString().replaceAll(RegExp(r'\B(?=(\d{3})+$)'), '.');
 
 /// `3 paquetes de 2`. Nada si viene de a una.

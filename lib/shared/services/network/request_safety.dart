@@ -163,6 +163,8 @@ const List<String> _readPrefixes = [
 /// Lecturas cuyo nombre no empieza con un prefijo de lectura.
 const Set<String> _readsWithoutReadName = {
   'customer_quote_inbox_v1',
+  // Cómo se elige una cosa de AliExpress (20270102100000).
+  'purchase_card_v1',
   'supplier_brands_v1',
   'brand_suppliers_v1',
   'supplier_brand_index_v1',
@@ -561,6 +563,8 @@ const Map<String, String> _rpcLabels = {
   'supplier_order_pack_v1': 'Paquete de un proveedor',
   'follow_aliexpress_order_v1': 'Compra de AliExpress',
   'aliexpress_find_decide_v1': 'Publicación de AliExpress',
+  'purchase_option_say_v1': 'Publicación de AliExpress',
+  'purchase_lesson_retire_v1': 'Lo aprendido al comprar',
   'job_part_decide_v1': 'Repuesto del trabajo',
   'job_part_tell_v1': 'Fecha dicha al cliente',
   'record_freight_expense_v1': 'Flete',

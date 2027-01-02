@@ -102,6 +102,21 @@ function priceOf(sku: Row, packs: number, currency: string) {
   return { price: Number.isFinite(best) ? best : null, list };
 }
 
+/** Lo que se sabe de quien la vende. Choice viene como un dato más de la ficha. */
+function sellerOf(product: Row, base: Row, properties: Record<string, string>) {
+  const store = (product.ae_store_info ?? {}) as Row;
+  return {
+    store: words(store.store_name, 200),
+    store_id: words(store.store_id, 40),
+    reviews: atLeast(base.evaluation_count),
+    described: money(store.item_as_described_rating, "USD"),
+    ships: money(store.shipping_speed_rating, "USD"),
+    choice: Object.entries(properties).some(([name, value]) =>
+      /choice/i.test(name) && /^(yes|s[ií])$/i.test(value)
+    ),
+  };
+}
+
 export type Quote = Row & Wanted & { state: string | null };
 
 /** La publicación, leída una vez, para cada variante que se pidió de ella. */
@@ -116,17 +131,16 @@ export function readProduct(envelope: Row, wanted: Wanted[], place: Place): Quot
   if (code !== "200" || !product) throw new AliExpressError(`product_${code}`.slice(0, 60));
   const skus = aliExpressList(product.ae_item_sku_info_dtos);
   if (skus.length === 0) throw new AliExpressError("product_without_variants");
-  const store = (product.ae_store_info ?? {}) as Row;
   const selling = (words(base.product_status_type) ?? "onSelling") === "onSelling";
   const properties = propertiesOf(product);
+  const seller = sellerOf(product, base, properties);
   return wanted.map((want) => {
     const sku = skus.find((entry) => words(entry.sku_id) === want.sku_id);
     const currency = words((sku ?? skus[0]).currency_code, 3) ?? place.currency;
     const shared = {
       ...want,
       title: words(base.subject),
-      store: words(store.store_name, 200),
-      store_id: words(store.store_id, 40),
+      ...seller,
       rating: money(base.avg_evaluation_rating, "USD"),
       sold: words(base.sales_count, 40),
       currency,
@@ -166,6 +180,10 @@ export type Listing = {
   rating: number | null;
   reviews: number;
   sold: number;
+  store: string | null;
+  described: number | null;
+  ships: number | null;
+  choice: boolean;
   properties: Record<string, string>;
   variants: { sku_id: string; variant: string | null; price: number | null; stock: number }[];
 };
@@ -192,14 +210,20 @@ export function readListing(itemId: string, envelope: Row, place: Place): Listin
     }];
   });
   if (variants.length === 0) return null;
+  const properties = propertiesOf(product);
+  const { store, described, ships, choice, reviews } = sellerOf(product, base, properties);
   return {
     item_id: itemId,
     title,
     photo_url: photoOf({}, product),
     rating: money(base.avg_evaluation_rating, "USD"),
-    reviews: atLeast(base.evaluation_count),
+    reviews,
     sold: atLeast(base.sales_count),
-    properties: propertiesOf(product),
+    store,
+    described,
+    ships,
+    choice,
+    properties,
     variants,
   };
 }

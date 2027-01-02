@@ -140,7 +140,7 @@ export function parseThings(value: unknown): Thing[] {
   });
 }
 
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /// Lo que se paga hoy por lo que falta, sin el envío. Nada más caro sirve.
@@ -194,9 +194,9 @@ export function pickListings(rows: Row[], thing: Thing, place: Place): string[] 
 }
 
 /// Título y variantes: mientras digan lo mismo, el veredicto vale.
-export async function fingerprint(listing: Listing): Promise<string> {
+export async function fingerprint(listing: Listing, rules: unknown = RULES): Promise<string> {
   const text = JSON.stringify([
-    RULES,
+    rules,
     listing.title,
     listing.variants.map((entry) => [entry.sku_id, entry.variant]),
   ]);
@@ -244,7 +244,7 @@ export const otherMeasure = (ours: string, theirs: string): boolean =>
     return mine.size > 0 && other.size > 0 && ![...other].some((value) => mine.has(value));
   });
 
-const says = (text: string, number: string) =>
+export const says = (text: string, number: string) =>
   new RegExp(`(^|[^\\d.,])${number}(?![\\d]|[.,]\\d)`).test(text);
 
 function brandOf(properties: Record<string, string>): string | null {
@@ -328,17 +328,17 @@ const differences = [
 ];
 const noise = /preocupaci|origen|origin|choice|^uso$|^use$|certific|sku/i;
 
-function describe(properties: Record<string, string>): string | null {
+export function describe(properties: Record<string, string>): string | null {
   const facts = Object.entries(properties).filter(([name]) => !noise.test(name)).slice(0, 12)
     .map(([name, value]) => `${name}: ${value.slice(0, 90)}`);
   return facts.length ? `ficha: ${facts.join("; ")}` : null;
 }
 
-const image = (photo: Photo) => ({
+export const image = (photo: Photo) => ({
   type: "image",
   source: { type: "base64", media_type: photo.media_type, data: photo.data },
 });
-const object = (properties: Row): Row => ({
+export const object = (properties: Row): Row => ({
   type: "object",
   properties,
   required: Object.keys(properties),
@@ -494,9 +494,14 @@ export function readSameThings(
 // La búsqueda de una cosa
 // ---------------------------------------------------------------------------
 
-const thumbnail = (url: string) => /\.(jpe?g|png|webp)$/i.test(url) ? `${url}_480x480.jpg` : url;
+export const thumbnail = (url: string) =>
+  /\.(jpe?g|png|webp)$/i.test(url) ? `${url}_480x480.jpg` : url;
 
-async function byPhoto(photo: Photo, sort: string[], { place, ask }: SearchDeps): Promise<Row[]> {
+export async function byPhoto(
+  photo: Photo,
+  sort: string[],
+  { place, ask }: SearchDeps,
+): Promise<Row[]> {
   const [sort_type, sort_order] = sort;
   const answer = await ask("aliexpress.ds.image.searchV2", {
     param0: JSON.stringify({
@@ -513,10 +518,16 @@ async function byPhoto(photo: Photo, sort: string[], { place, ask }: SearchDeps)
   return aliExpressList(data?.data ?? data);
 }
 
-/// Por texto trae mucho que no tiene que ver: queda lo que nombra lo mismo.
-async function byText(query: string, { place, ask }: SearchDeps): Promise<Row[]> {
+/// «Ciclismo», la rama entera. Sin ella la búsqueda por texto devuelve primero lo que
+/// AliExpress promociona: pidiendo pastillas de freno llegaban estuches y anteojos de sol
+/// (2027-01-01). Con ella, 19 de cada 20 son la pieza.
+const CYCLING = "200003500";
+
+/// Queda lo que nombra lo mismo.
+export async function byText(query: string, { place, ask }: SearchDeps): Promise<Row[]> {
   const answer = await ask("aliexpress.ds.text.search", {
     keyWord: query,
+    categoryId: CYCLING,
     local: place.language,
     countryCode: place.country,
     currency: place.currency,
@@ -528,6 +539,7 @@ async function byText(query: string, { place, ask }: SearchDeps): Promise<Row[]>
     product_id: row.itemId,
     product_title: row.title,
     latest_volume: row.orders,
+    positive: row.evaluateRate,
     target_sale_price: row.targetSalePrice,
     target_sale_price_currency: row.targetOriginalPriceCurrency,
     named: namedAlike(query, String(row.title ?? "")),

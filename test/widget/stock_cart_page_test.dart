@@ -9,6 +9,7 @@ import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/ali_purchase_tabs.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 import 'package:vinabike_erp/modules/purchases/widgets/ali_match_sheet.dart';
+import 'package:vinabike_erp/modules/purchases/widgets/purchase_choice.dart';
 import 'package:vinabike_erp/modules/purchases/widgets/stock_cart_detail.dart';
 import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
@@ -903,15 +904,17 @@ void main() {
     await tester.tap(find.text('Pastillas B01').first);
     await tester.pumpAndSettle();
     Finder inDetail(String text) => find.descendant(
-        of: find.byType(StockCartDetail), matching: find.textContaining(text));
+        of: find.byType(PurchaseChoice), matching: find.textContaining(text));
     for (final fact in [
       'Pastillas semimetálicas B01',
       'Opción inventada',
-      '12 unidades · 3 paquetes de 4 · para 3 meses  Leo · 20 dic',
-      r'$16.000 · $1.333 cada una',
-      r'$1.200 cada una  28 sep',
-      '9–17 ene',
-      'Tienda inventada  4,8 de 5',
+      '3 paquetes de 4',
+      'alcanza para 3 meses',
+      r'12 unidades · $1.333 cada una',
+      r'Antes $1.200 cada una, 28 sep',
+      'Leo · 20 dic',
+      'Tienda inventada · llega 9–17 ene',
+      '4,8 ★',
     ]) {
       expect(inDetail(fact), findsOneWidget, reason: fact);
     }
@@ -923,8 +926,8 @@ void main() {
     await tester.tap(find.text('Disco de 160 mm').first);
     await tester.pumpAndSettle();
     for (final fact in [
-      r'$2.900 cada una  sin cupón $4.100',
-      r'Gratis desde $9.000',
+      r'sin cupón $4.100',
+      r'envío gratis desde $9.000',
     ]) {
       expect(inDetail(fact), findsOneWidget, reason: fact);
     }

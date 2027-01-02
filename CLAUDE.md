@@ -35,6 +35,7 @@ before the first command of a task, not to restate it.
 | **Una guía para el equipo** (el botón «Guía de…», las pantallas que muestra), o cambiar una pantalla que sale en una | `docs/guides/README.md`: se corrige en la misma tarea y hay pruebas que lo exigen |
 | **Las fotos con que se ingresa una bici** (cámara guiada, lectura de los datos, imagen de catálogo) | `docs/architecture/bike-photo-intake-contract.md` |
 | **AliExpress por la vía oficial** (autorizar la cuenta, renovarla, leer precio, stock, envío y pedidos) | `docs/architecture/aliexpress-connection-contract.md` |
+| **Qué se compra en AliExpress y por qué** (publicaciones y marcas que calzan, el carro entero, cupones, esperar una campaña, lo que aprende de cada compra) | `docs/architecture/aliexpress-buyer-contract.md` |
 | **El repuesto que espera un trabajo** (por pedir, pedido, en camino, llegó; qué se le dijo al cliente; REPUESTOS) | `docs/architecture/job-parts-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
 | **«Hoy» y el trabajo en equipo** (de quién es cada cosa, asignar, pasar pendientes, lo que Claude toma, lo que vuelve solo) | `docs/architecture/repartir-y-traspaso.md` y `docs/architecture/hoy-cada-fila.md`; los mensajes del equipo, en `docs/architecture/mensajes-del-equipo.md` |

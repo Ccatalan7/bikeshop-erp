@@ -9,7 +9,13 @@ enum AliOfferState {
   outOfStock('out_of_stock', 'Sin stock'),
   notShipped('not_shipped', 'No llega a Chile'),
   skuGone('sku_gone', 'Ya no está esa opción'),
-  itemGone('item_gone', 'Ya no se vende');
+  itemGone('item_gone', 'Ya no se vende'),
+
+  /// Alguien dijo que no se compra ahí (20270102120000).
+  refused('refused', 'Se pidió no comprarla'),
+
+  /// La compra entera la dejó fuera, con su motivo (20270102140000).
+  skipped('skipped', 'No conviene traerla hoy');
 
   const AliOfferState(this.code, this.label);
 
@@ -22,15 +28,19 @@ enum AliOfferState {
 
 /// La publicación con su opción ya elegida, igual que la enlaza la búsqueda de
 /// AliExpress: sin eso abre la primera, que suele ser otra medida o cantidad.
-Uri _listingUrl(String itemId, String skuId) =>
+Uri aliListingUrl(String itemId, String skuId) =>
     Uri.https('www.aliexpress.com', '/item/$itemId.html', {
       'skuId': skuId,
       'pdp_ext_f': '{"sku_id":"$skuId"}',
     });
 
+/// La publicación que se compraba siempre, cuando hoy conviene otra que también
+/// calza.
+typedef AliUsual = ({String? brand, double? unitCost});
+
 /// Lo que AliExpress cobra hoy por la misma variante que el taller ya compró
-/// (`buy.ali`, 20261228100000). La elige la base: de las conocidas, la que sale
-/// más barata puesta acá.
+/// (`buy.ali`, 20261228100000), o por la de otra marca que calza y conviene
+/// (20270102120000). La elige la base.
 @immutable
 class AliOffer {
   const AliOffer({
@@ -55,6 +65,9 @@ class AliOffer {
     this.readAt,
     this.arrivesFrom,
     this.arrivesTo,
+    this.brand,
+    this.why,
+    this.usual,
   });
 
   final AliOfferState state;
@@ -90,6 +103,10 @@ class AliOffer {
   final String? variant, photoUrl, store;
   final double? rating;
   final DateTime? boughtOn, readAt, arrivesFrom, arrivesTo;
+
+  /// De la que se compra en vez de la de siempre: su marca y qué se gana.
+  final String? brand, why;
+  final AliUsual? usual;
 
   bool get buyable =>
       state == AliOfferState.ok && packCost != null && shippingCost != null;
@@ -140,7 +157,7 @@ class AliOffer {
     return now / before - 1;
   }
 
-  Uri get url => _listingUrl(itemId, skuId);
+  Uri get url => aliListingUrl(itemId, skuId);
 
   static AliOffer? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -172,6 +189,15 @@ class AliOffer {
       readAt: day('read_at'),
       arrivesFrom: day('arrives_from'),
       arrivesTo: day('arrives_to'),
+      brand: raw['brand']?.toString(),
+      why: raw['why']?.toString(),
+      usual: switch (raw['usual']) {
+        final Map usual => (
+            brand: usual['brand']?.toString(),
+            unitCost: (usual['unit_cost'] as num?)?.toDouble()
+          ),
+        _ => null,
+      },
     );
   }
 }
@@ -200,6 +226,9 @@ class AliOtherListing {
     this.arrivesFrom,
     this.arrivesTo,
     this.counts = false,
+    this.fits = false,
+    this.brand,
+    this.why,
     this.doubt,
   });
 
@@ -222,6 +251,11 @@ class AliOtherListing {
   /// Nunca se supo en qué publicación se compró y ésta es la misma: es lo que
   /// se pagaría hoy, aunque nadie la haya confirmado.
   final bool counts;
+
+  /// Se eligió entre todas las que calzan, no por parecerse a la de siempre: nadie
+  /// tiene que confirmarla (20270102140000). Con su marca y por qué ésa.
+  final bool fits;
+  final String? brand, why;
 
   /// Lo que falta saber para decir que es la misma. Nulo si no hay duda.
   final String? doubt;
@@ -262,7 +296,7 @@ class AliOtherListing {
         listTotalFor(quantity) < usual.listTotalFor(quantity)!;
   }
 
-  Uri get url => _listingUrl(itemId, skuId);
+  Uri get url => aliListingUrl(itemId, skuId);
 
   static AliOtherListing? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -296,6 +330,9 @@ class AliOtherListing {
       arrivesFrom: day('arrives_from'),
       arrivesTo: day('arrives_to'),
       counts: raw['counts'] == true,
+      fits: raw['fits'] == true,
+      brand: raw['brand']?.toString(),
+      why: raw['why']?.toString(),
       doubt: raw['doubt']?.toString(),
     );
   }

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../models/purchase_card.dart';
+import '../models/purchase_plan.dart';
 import '../models/ali_offer.dart';
 import '../models/ali_purchase_run.dart';
 import '../models/ali_sale.dart';
@@ -462,6 +464,10 @@ class StockNeedsController extends ChangeNotifier {
   String? get aliSupplierId => suppliers.where((s) => s.ali).firstOrNull?.id;
   StockSupplier? supplier(String supplierId) =>
       suppliers.where((s) => s.id == supplierId).firstOrNull;
+
+  /// Cómo se decidió la compra de AliExpress de hoy.
+  PurchasePlan? get plan => _needs?.plan;
+
   StockNeed? needFor(String? key) =>
       needs?.where((n) => n.key == key).firstOrNull;
   StockCartLine? _line(String key) => _pending[key] ?? _cart[key];
@@ -641,6 +647,25 @@ class StockNeedsController extends ChangeNotifier {
   double? get tightMoney => _needs?.tightMoney;
 
   Future<StockForecast> detail(String key) => _service.detail(key);
+
+  /// Cómo se elige una cosa que se compra en AliExpress.
+  Future<PurchaseCard> card(String key) => _service.card(key);
+
+  /// Lo que alguien decide de una opción cambia lo que se compra: se lee de nuevo
+  /// sin esperar la lista.
+  Future<PurchaseCard> sayOption(
+      String key, PurchaseOption option, PurchaseSay say) async {
+    final card = await _service.sayOption(key, option, say);
+    unawaited(load());
+    return card;
+  }
+
+  Future<PurchaseCard> retireLesson(String key, String id) async {
+    final card = await _service.retireLesson(key, id);
+    unawaited(load());
+    return card;
+  }
+
   Future<StockEvents> events() => _service.events();
 
   Future<void> saveEvent(StockEvent event) async {
@@ -875,6 +900,13 @@ class StockNeedsController extends ChangeNotifier {
     unawaited(quantity <= 0 && need.held && line != null
         ? editInOrder(line, 0)
         : _changeNeed(need, buyOf(need), quantity));
+  }
+
+  /// Lleva lo que la compra entera había dejado fuera. Lo que decide una persona
+  /// manda, y la base vuelve a decir dónde se compra.
+  Future<void> takeAnyway(StockNeed need, int quantity) async {
+    await _changeNeed(need, buyOf(need), quantity);
+    await load();
   }
 
   /// Entra al pedido con lo que conviene, o sale.

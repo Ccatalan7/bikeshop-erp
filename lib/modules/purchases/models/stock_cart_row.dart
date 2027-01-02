@@ -6,6 +6,7 @@ import '../services/stock_needs_controller.dart';
 import 'ali_offer.dart';
 import 'ali_purchase_run.dart';
 import 'ali_sale.dart';
+import 'purchase_plan.dart';
 import 'stock_cart.dart';
 import 'stock_need.dart';
 import 'stock_need_copy.dart';
@@ -39,6 +40,7 @@ StockCartRow stockJobRow(StockOrder order, StockOrderJobLine job,
 /// trabajo; al final, lo que hoy no tiene dónde comprarse.
 List<StockCartRow> stockCartRows(StockOrder order,
     {required StockNeed? Function(String? key) needFor,
+    PurchasePlan? plan,
     required DateTime now}) {
   StockCartRow row(StockCartLine line,
           {StockNeed? need,
@@ -54,6 +56,7 @@ List<StockCartRow> stockCartRows(StockOrder order,
           job: job,
           isOut: isOut,
           couponApart: order.sale != null,
+          plan: plan,
           priceOf: order.paid,
           now: now);
   return [
@@ -93,6 +96,7 @@ class StockCartRow {
     this.job,
     this.isOut = false,
     this.couponApart = false,
+    this.plan,
   });
 
   final StockCartLine line;
@@ -105,6 +109,10 @@ class StockCartRow {
   /// Hoy no tiene dónde comprarse: no va en la compra ni en su total.
   final bool isOut;
 
+  /// Se puede comprar, y al decidir la compra entera se dejó fuera: quien la
+  /// quiera igual la suma.
+  bool get isSkipped => isOut && offer?.state == AliOfferState.skipped;
+
   /// Lo que se paga por un costo neto de este proveedor.
   final double Function(double net) priceOf;
 
@@ -113,6 +121,44 @@ class StockCartRow {
 
   /// El cupón va aparte y [paid] es su precio en la página.
   final bool couponApart;
+
+  /// Cómo se decidió la compra entera.
+  final PurchasePlan? plan;
+
+  /// Por cuánto se multiplica un precio con el descuento habitual para decirlo como
+  /// los demás, que van a su precio de la página.
+  double get withoutCoupon => switch ((
+        instead?.listCost ?? offer?.listCost,
+        instead?.packCost ?? offer?.packCost
+      )) {
+        (final list?, final pack?) when couponApart && pack > 0 => list / pack,
+        _ => 1,
+      };
+
+  /// Por qué se compra otra y no la de siempre, cuál se eligió si no había una, o qué
+  /// conviene mirar: `En vez de ZTTO · 2 pares más por lo mismo`, `Shimano · deja el
+  /// doble`, `TANKE también calza, $11.186 menos`.
+  String? get hint {
+    if (line.isListing || job != null || need == null) return null;
+    final offer = this.offer;
+    if (isChosen) {
+      final brand = instead!.brand ?? 'Sin marca', why = instead!.why;
+      return why != null && why.toLowerCase().contains(brand.toLowerCase())
+          ? why
+          : [brand, if (why != null) why].join(' · ');
+    }
+    if (offer?.usual case final usual? when offer!.buyable) {
+      return [
+        'En vez de ${usual.brand ?? 'la de siempre'}',
+        if (offer.why case final why?) why,
+      ].join(' · ');
+    }
+    if (plan?.brandFor(line.needKey) case final found? when !isOut) {
+      return '${found.brand ?? 'Otra marca'} también calza, '
+          '${_money(found.saves)} menos';
+    }
+    return plan?.leftFor(line.needKey)?.why;
+  }
 
   /// De una línea del catálogo, su ficha y dónde está.
   final StockNeedBuy? buys;
@@ -126,9 +172,12 @@ class StockCartRow {
   AliOtherListing? get instead =>
       line.isListing ? null : buys?.insteadFor(line.quantity);
 
+  /// Se eligió entre todas las que calzan, y no reemplaza a una que se compraba.
+  bool get isChosen => instead?.fits == true;
+
   /// Nunca quedó en qué publicación se compró y ésta se encontró sola: falta
-  /// mirar que sea la misma.
-  AliOtherListing? get found => offer == null ? instead : null;
+  /// mirar que sea la misma. Una que se eligió por calzar ya está mirada.
+  AliOtherListing? get found => offer == null && !isChosen ? instead : null;
 
   /// Lo mismo por menos en otra publicación. A la que alguien ya eligió no se le
   /// busca otra.
@@ -157,6 +206,42 @@ class StockCartRow {
           maybe,
         _ => null,
       };
+
+  /// La opción que se va a comprar, con lo que se sabe de ella: es la misma que abre
+  /// [step], no la de siempre cuando hoy se compra en otra.
+  ({
+    String itemId,
+    String skuId,
+    String? brand,
+    String? variant,
+    String? photoUrl,
+    String? store,
+    double? rating
+  })? get bought {
+    if (instead case final other?) {
+      return (
+        itemId: other.itemId,
+        skuId: other.skuId,
+        brand: other.brand,
+        variant: other.variant,
+        photoUrl: other.photoUrl,
+        store: other.store,
+        rating: other.rating
+      );
+    }
+    final offer = this.offer;
+    return offer == null
+        ? null
+        : (
+            itemId: offer.itemId,
+            skuId: offer.skuId,
+            brand: offer.brand,
+            variant: offer.variant,
+            photoUrl: offer.photoUrl,
+            store: offer.store,
+            rating: offer.rating
+          );
+  }
 
   /// La publicación elegida, o la que se compró antes.
   Uri? get link => line.isListing
@@ -293,7 +378,7 @@ class StockCartRow {
 
   /// Nunca se le ha comprado, o hace más de un año: hay que confirmarlo.
   bool get unsure =>
-      found == null &&
+      instead == null &&
       _bought != null &&
       !stockCostIsFresh(_bought!.costOn, now: now);
 
@@ -302,6 +387,7 @@ class StockCartRow {
         _ when instead != null => null,
         _ when isOut && maybe != null =>
           'En duda · ${aliDoubt(maybe!.doubt ?? '').toLowerCase()}',
+        _ when isSkipped => offer!.why ?? offer!.state.label,
         (final offer?, _) when !offer.buyable => offer.state.label,
         (final offer?, _) when !offer.sells(line.quantity) => switch (
               offer.stock! * offer.units) {
@@ -319,9 +405,9 @@ class StockCartRow {
   double? get each => paid == null || units <= 0 ? null : paid! / units;
 
   /// Cuánto subió o bajó cada una desde la última compra, o nulo si casi nada. De
-  /// lo que hoy no se puede comprar no importa.
+  /// lo que hoy no se puede comprar no importa, y contra otra marca no dice nada.
   double? get change {
-    if (blocked != null) return null;
+    if (blocked != null || isChosen) return null;
     final offer = instead == null ? this.offer : null;
     final now =
         offer?.changeFor(line.quantity) ?? _insteadChange ?? _bought?.change;

@@ -3525,6 +3525,8 @@ commit de publicación, a las 00:06, las corrió y encontró que «Su carro» ya
 ficha del pedido. Costó media hora y una compilación de Android y otra de Mac. Arreglo: que la
 hora de esas pantallas se le pase a la prueba en vez de leerla del reloj, y mientras tanto, de
 noche, el control las cuenta como saltadas y lo dice.
+Lo mismo al revés en `what_it_costs_today.sql`: cinco de sus casos fallaban entre las 00:00 y las
+02:00 de Chile, porque «hace dos horas» era ayer. Corregido el 2027-01-02: usan un minuto.
 
 ### Cerrado
 

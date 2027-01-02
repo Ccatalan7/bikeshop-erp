@@ -4,20 +4,33 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../models/stock_cart_row.dart';
 import '../models/stock_need_copy.dart';
+import 'purchase_choice.dart';
 import 'stock_cart_table.dart';
 import 'stock_controls.dart';
 
 /// Lo demás de una cosa del carro: cuál es, cómo viene, qué se pagó antes, quién
-/// la vende y cuándo llega. La fila sólo dice lo que se necesita para decidir.
+/// la vende y cuándo llega. La fila sólo dice lo que se necesita para decidir. Con
+/// [choices], cómo se eligió y qué más calza.
 Future<void> showStockCartDetail(
   BuildContext context,
   StockCartRow row, {
   required VoidCallback? onOpen,
   required VoidCallback? onElsewhere,
   required VoidCallback? onRemove,
+  PurchaseChoices? choices,
 }) {
-  Widget view(BuildContext context) => StockCartDetail(
-      row: row, onOpen: onOpen, onElsewhere: onElsewhere, onRemove: onRemove);
+  Widget view(BuildContext context) => choices != null
+      ? PurchaseChoice(
+          row: row,
+          choices: choices,
+          onOpen: onOpen,
+          onElsewhere: onElsewhere,
+          onRemove: onRemove)
+      : StockCartDetail(
+          row: row,
+          onOpen: onOpen,
+          onElsewhere: onElsewhere,
+          onRemove: onRemove);
   if (MediaQuery.sizeOf(context).width < 600) {
     return showModalBottomSheet<void>(
         context: context,
@@ -37,7 +50,8 @@ Future<void> showStockCartDetail(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints:
+                  BoxConstraints(maxWidth: choices == null ? 480 : 980),
               child: view(context))));
 }
 
@@ -129,7 +143,6 @@ class StockCartDetail extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final hair = VinabikeThemeRoles.of(context).hairline;
     final touch = MediaQuery.sizeOf(context).width < 600;
-    final other = row.other, paid = row.paid;
     final alert = row.blocked ?? row.unclear;
     void leave(VoidCallback? run) {
       Navigator.of(context).pop();
@@ -236,17 +249,11 @@ class StockCartDetail extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (other != null && onElsewhere != null)
+                if (row.other != null && onElsewhere != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6, bottom: 8),
-                    child: _Cheaper(
-                      title:
-                          '${stockCartMoney((paid ?? 0) - row.otherTotal(other))} '
-                          'menos en otra tienda',
-                      detail: '${stockCartMoney(row.otherTotal(other))} · '
-                          '${aliOtherFacts(other, row.line.quantity)}',
-                      onTap: () => leave(onElsewhere),
-                    ),
+                    child:
+                        StockCartCheaper(row, onTap: () => leave(onElsewhere)),
                   ),
               ],
             ),
@@ -281,16 +288,20 @@ class StockCartDetail extends StatelessWidget {
 }
 
 /// La misma cosa por menos: cuánto y quién la vende.
-class _Cheaper extends StatelessWidget {
-  const _Cheaper(
-      {required this.title, required this.detail, required this.onTap});
+class StockCartCheaper extends StatelessWidget {
+  const StockCartCheaper(this.row, {super.key, required this.onTap});
 
-  final String title, detail;
+  final StockCartRow row;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ink = stockGoodInk(context);
+    final other = row.other!;
+    final title = '${stockCartMoney((row.paid ?? 0) - row.otherTotal(other))} '
+        'menos en otra tienda';
+    final detail = '${stockCartMoney(row.otherTotal(other))} · '
+        '${aliOtherFacts(other, row.line.quantity)}';
     return Material(
       color: VinabikeThemeRoles.of(context).success.container,
       borderRadius: BorderRadius.circular(12),

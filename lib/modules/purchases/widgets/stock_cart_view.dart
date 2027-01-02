@@ -25,6 +25,7 @@ import 'ali_account_strip.dart';
 import 'ali_match_sheet.dart';
 import 'ali_need_search.dart';
 import 'ali_purchase_dialog.dart';
+import 'purchase_choice.dart';
 import 'stock_cart_add.dart';
 import 'stock_cart_detail.dart';
 import 'stock_cart_summary.dart';
@@ -57,8 +58,8 @@ class StockCartView extends StatelessWidget {
   /// La campaña de cupones que ya está contada en el total.
   AliSale? get _sale => order.sale ?? ali?.account?.sale;
 
-  List<StockCartRow> get _rows =>
-      stockCartRows(order, needFor: controller.needFor, now: clock());
+  List<StockCartRow> get _rows => stockCartRows(order,
+      needFor: controller.needFor, plan: controller.plan, now: clock());
 
   // ── Lo que se hace ──────────────────────────────────────────────────────
 
@@ -146,8 +147,8 @@ class StockCartView extends StatelessWidget {
           .firstOrNull;
       if (fresh == null) return;
       final row = [
-        for (final row
-            in stockCartRows(fresh, needFor: controller.needFor, now: clock()))
+        for (final row in stockCartRows(fresh,
+            needFor: controller.needFor, plan: controller.plan, now: clock()))
           if (!row.isOut && row.found != null && !seen.contains(row.line.key))
             row,
       ].firstOrNull;
@@ -164,6 +165,7 @@ class StockCartView extends StatelessWidget {
       return;
     }
     unawaited(showStockCartDetail(context, row,
+        choices: _choices(context, row),
         onOpen: row.link == null
             ? null
             : () => unawaited(_openListing(context, row)),
@@ -175,6 +177,25 @@ class StockCartView extends StatelessWidget {
             : row.job!.included
                 ? () => controller.toggleJob(row.job!)
                 : null));
+  }
+
+  /// Las opciones de una cosa que se compra en AliExpress por lo que es, no por una
+  /// publicación que alguien eligió.
+  PurchaseChoices? _choices(BuildContext context, StockCartRow row) {
+    final need = row.need;
+    if (need == null ||
+        row.line.isListing ||
+        row.job != null ||
+        controller.supplier(order.supplierId)?.ali != true) {
+      return null;
+    }
+    return PurchaseChoices(
+      load: () => controller.card(need.key),
+      say: (option, say) => controller.sayOption(need.key, option, say),
+      retire: (id) => controller.retireLesson(need.key, id),
+      open: (url) =>
+          unawaited(openAliExpressListing(context, url, needKey: need.key)),
+    );
   }
 
   void _search(BuildContext anchor, StockCartRow row) {
@@ -190,14 +211,20 @@ class StockCartView extends StatelessWidget {
       ? null
       : row.maybe != null
           ? (label: 'Comparar', run: (_) => unawaited(_confirm(context, row)))
-          : row.need != null && !row.line.isListing
-              ? (label: 'Buscar', run: (anchor) => _search(anchor, row))
-              : row.link != null
-                  ? (
-                      label: 'Ver',
-                      run: (_) => unawaited(_openListing(context, row))
-                    )
-                  : (label: 'Ver', run: (_) => _open(context, row));
+          : row.isSkipped && row.need != null
+              ? (
+                  label: 'Llevar',
+                  run: (_) => unawaited(
+                      controller.takeAnyway(row.need!, row.line.quantity))
+                )
+              : row.need != null && !row.line.isListing
+                  ? (label: 'Buscar', run: (anchor) => _search(anchor, row))
+                  : row.link != null
+                      ? (
+                          label: 'Ver',
+                          run: (_) => unawaited(_openListing(context, row))
+                        )
+                      : (label: 'Ver', run: (_) => _open(context, row));
 
   /// Una compra ya hecha, por su número.
   Future<void> _follow(BuildContext context) async {
@@ -526,6 +553,9 @@ class StockCartView extends StatelessWidget {
       onBoost: boost == null ? null : () => _add(boost),
       onExtra: (extra) => controller.setQuantity(extra.need, extra.quantity),
       plan: month,
+      decided: controller.supplier(order.supplierId)?.ali == true
+          ? controller.plan
+          : null,
       onMonth: () => _openPage(context, '/accounting/available'),
       prices: inHeader || ali == null
           ? null

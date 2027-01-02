@@ -6,6 +6,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/models/purchase_month.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../models/ali_sale.dart';
+import '../models/purchase_plan.dart';
 import '../models/stock_cart_row.dart';
 import '../models/stock_need_copy.dart';
 import '../services/ali_account_service.dart';
@@ -43,6 +44,7 @@ class StockCartSummary extends StatelessWidget {
     this.plan,
     this.onMonth,
     this.prices,
+    this.decided,
   });
 
   final StockOrder order;
@@ -60,6 +62,9 @@ class StockCartSummary extends StatelessWidget {
 
   /// De cuándo son los precios, donde la cabecera no los dice.
   final Widget? prices;
+
+  /// Cómo se decidió la compra entera.
+  final PurchasePlan? decided;
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +237,26 @@ class StockCartSummary extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 5),
               child: Text(dates, textAlign: TextAlign.end, style: small),
+            ),
+          if (decided?.saves case final saves? when saves >= 1000)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text('${stockCartMoney(saves)} menos que lo de siempre',
+                  textAlign: TextAlign.end,
+                  style: small.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: stockGoodInk(context))),
+            ),
+          if (decided?.waitUntil case final until?)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                  'Conviene esperar al ${until.day} ${stockMonth(until)}'
+                  '${decided!.waitSaves >= 1000 ? ', ${stockCartMoney(decided!.waitSaves)} menos' : ''}',
+                  textAlign: TextAlign.end,
+                  style: small.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: stockUrgentInk(context))),
             ),
           if (prices case final prices?) prices,
           if (main case final main?) ...[

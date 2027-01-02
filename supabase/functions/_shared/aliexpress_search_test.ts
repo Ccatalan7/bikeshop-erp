@@ -45,6 +45,10 @@ const listing = (over: Partial<Listing> = {}): Listing => ({
   rating: 4.8,
   reviews: 300,
   sold: 900,
+  store: "Tienda de prueba",
+  described: 4.8,
+  ships: 4.8,
+  choice: true,
   properties: { "Nombre de la marca": "EPSILON" },
   variants: [
     { sku_id: "21", variant: "Color: EP-01B", price: 5000, stock: 50 },

@@ -5,6 +5,7 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import 'ali_offer.dart';
 import 'ali_sale.dart';
+import 'purchase_plan.dart';
 import 'part_grade.dart';
 import 'stock_cart.dart';
 
@@ -19,7 +20,8 @@ class StockNeeds {
       this.cartSuppliers = const [],
       this.forecastEnabled = false,
       this.tightMoney,
-      this.sale});
+      this.sale,
+      this.plan});
 
   final List<StockNeed> needs;
   final bool forecastEnabled;
@@ -30,6 +32,9 @@ class StockNeeds {
 
   /// La campaña de AliExpress que está abierta, con sus códigos.
   final AliSale? sale;
+
+  /// Cómo se decidió la compra de AliExpress de hoy.
+  final PurchasePlan? plan;
   final List<StockSupplier> suppliers;
   final String? tenantId;
   final List<StockSupplier> cartSuppliers;
@@ -50,6 +55,7 @@ class StockNeeds {
         forecastEnabled: forecastEnabled,
         tightMoney: tightMoney,
         sale: sale,
+        plan: plan,
         needs: [
           for (final need in needs) need.key == updated.key ? updated : need,
         ],
@@ -61,6 +67,7 @@ class StockNeeds {
       forecastEnabled: raw['forecast_enabled'] == true,
       tightMoney: _double(raw['tight_money']),
       sale: AliSale.fromMap(raw['sale']),
+      plan: PurchasePlan.fromMap(raw['plan']),
       tenantId: raw['tenant_id'] as String?,
       cartSuppliers: [
         if (raw['cart_suppliers'] case final List list)

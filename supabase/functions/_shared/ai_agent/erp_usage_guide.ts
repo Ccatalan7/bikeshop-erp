@@ -334,6 +334,13 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "precios de hoy hay que autorizar la cuenta con que se compra: ahí mismo, «Conectar» (o " +
   "«Autorizar de nuevo», cada dos meses), en la página de AliExpress. El botón sale sólo " +
   "cuando falta, a quien puede editar ajustes. El ERP no paga ni pide la contraseña.\n" +
+  "- Qué marca y qué publicación se compra en AliExpress: el ERP compara todas las que " +
+  "calzan, de cualquier marca, y elige la compra completa: precio con despacho y cupón, " +
+  "nota de la tienda, calidad y lo que más se vende aquí. Una marca que el taller no vende " +
+  "no entra sola: el carro la ofrece con lo que ahorra. Tocando una cosa del carro se ve por " +
+  "qué se eligió, qué más calza (con «Usar»), qué tiene que cumplir y lo aprendido. En «⋯», " +
+  "«No calza», «No comprar esa marca» o «No comprar en esa tienda» quedan para siempre, y " +
+  "se olvidan con la «✕» de «Lo aprendido». Desde la versión 1.35.0.\n" +
   "- La misma pieza en otra tienda de AliExpress: el ERP la busca solo por la foto, una " +
   "vez por semana, para lo que falta. Sale en el carro, bajo el total de la fila, únicamente si " +
   "con el envío se paga menos por lo que se lleva, en tiendas con nota de 4,6 o más, " +

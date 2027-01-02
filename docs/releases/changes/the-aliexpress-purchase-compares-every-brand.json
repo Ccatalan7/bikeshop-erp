@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "the-aliexpress-purchase-compares-every-brand",
+  "source": "ai",
+  "kind": "feature",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "El ERP elige qué marca comprar en AliExpress",
+  "summary": "El carro compara todas las marcas que calzan y arma la compra completa: precio con despacho y cupón, nota de la tienda, calidad y lo que más se vende en el taller.",
+  "items": [
+    "Tocando una cosa del carro se ve por qué se eligió, qué más calza y qué tiene que cumplir. «Usar» la cambia por otra.",
+    "Una marca que el taller no vende no entra sola: el carro la ofrece con lo que ahorra.",
+    "«No calza», «No comprar esa marca» y «No comprar en esa tienda» quedan anotados, y se olvidan con un toque."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "6d56bd593538199f1a30708547d4330314c34a63f774ea764b7a33012ea4d91a"
+    },
+    {
+      "path": "lib/modules/purchases/models/purchase_card.dart",
+      "sha256": "927cf49c43e7d7aaf0ba635c098eeb498f4ef2a0fd48ed856ebfbe9f530075ff"
+    },
+    {
+      "path": "lib/modules/purchases/models/purchase_plan.dart",
+      "sha256": "04f47436b63a7bc084823d3800d7e4365338bd072623b5ce82357d4f137ba544"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart_row.dart",
+      "sha256": "7f6bbbb70455be72e150d012b74b1c2fe55fa83b32c47e0b57fcb280143f32a9"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "b44dd4e81b82d438fb1f752b46fa88f41da16e5eacd5ec3dbd3a67931ab67900"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "f9f5372b28f2a048aa7c598d1bbf70a6bcf321c60282ae8d3c9b272c6235b863"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "20da5148730c7ff68e0659e929d27f552146209f7e5396107bdf58ecb0528b73"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "842827e1cb486c7e67bff4212a60a0b015feaa899e7f5a44522e0d6004719c73"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/purchase_choice.dart",
+      "sha256": "6ec3abeec2c2f890b047e8122cacbd4b78494739fe94dc5d302f79368c2b397a"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_detail.dart",
+      "sha256": "85fbf50a4ffd2a9e93a52a523a36ed0632785bf4ab025e491960c861849ece90"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_summary.dart",
+      "sha256": "b19ec78aa8b6f610f3e1d7784c58ecf831339a51ad4e6cc919324e713bb71420"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_table.dart",
+      "sha256": "137b92ceb4f0c09f353b6aedf3c775401beffa7f21519cf733e182eed62f0434"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "b0b49fb2f7c8956f268973de8039ed7b81950cea22e564aa2c7c0cea94189671"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "3a70e6e6b9d3bc33c69917be4f1ce99e3791bc81d4132fa3493a67303b80f3f6"
+    }
+  ]
+}

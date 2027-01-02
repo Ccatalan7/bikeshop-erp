@@ -27,6 +27,7 @@ export const claudeRoutes = [
   "bike_photo_read",
   "bike_camera_look",
   "product_sheet_read",
+  "purchase_plan",
   "supplier_chat_read",
   "today_prepare",
   "today_say",

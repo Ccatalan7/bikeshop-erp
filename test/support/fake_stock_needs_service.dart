@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/modules/purchases/models/part_grade.dart';
+import 'package:vinabike_erp/modules/purchases/models/purchase_card.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
@@ -44,6 +45,43 @@ class FakeStockNeedsService implements StockNeedsService {
     detailLoads++;
     if (loadError case final error?) throw error;
     return StockForecast.fromMap({'key': key, ...forecast});
+  }
+
+  /// Cómo se elige cada cosa, como lo contesta `purchase_card_v1`.
+  Map<String, Map<String, Object?>> cards = {};
+  final said = <(String, String, PurchaseSay)>[];
+  final retired = <String>[];
+
+  /// Cómo se decidió la compra entera (`stock_needs_v1.plan`).
+  Map<String, Object?>? plan;
+
+  @override
+  Future<PurchaseCard> card(String key) async {
+    if (loadError case final error?) throw error;
+    return PurchaseCard.fromMap({'key': key, ...?cards[key]})!;
+  }
+
+  @override
+  Future<PurchaseCard> sayOption(
+      String key, PurchaseOption option, PurchaseSay say) async {
+    if (writeError case final error?) throw error;
+    said.add((key, option.itemId, say));
+    return card(key);
+  }
+
+  @override
+  Future<PurchaseCard> retireLesson(String key, String id) async {
+    if (writeError case final error?) throw error;
+    retired.add(id);
+    final lessons = cards[key]?['lessons'] as List?;
+    cards[key] = {
+      ...?cards[key],
+      'lessons': [
+        for (final entry in lessons ?? const [])
+          if ((entry as Map)['id'] != id) entry,
+      ],
+    };
+    return card(key);
   }
 
   @override
@@ -97,6 +135,9 @@ class FakeStockNeedsService implements StockNeedsService {
     }
   }
 
+  /// Con qué vuelve una línea guardada: la base lee de nuevo dónde se compra.
+  StockNeedBuy? Function(StockCartLine line)? rebuy;
+
   @override
   Future<StockCartSave> saveCart(StockCartLine line) async {
     if (writeError case final error?) throw error;
@@ -107,7 +148,7 @@ class FakeStockNeedsService implements StockNeedsService {
     final saved = StockCartLine(
         kind: line.kind,
         quantity: line.quantity,
-        buy: line.buy,
+        buy: rebuy?.call(line) ?? line.buy,
         jobPartId: line.jobPartId,
         actor: actor,
         actorId: actor,
@@ -406,6 +447,7 @@ class FakeStockNeedsService implements StockNeedsService {
       'forecast_enabled': forecastEnabled,
       'tight_money': tightMoney,
       'sale': sale,
+      'plan': plan,
     })!;
     return StockNeeds(
         needs: response.needs,
@@ -413,6 +455,7 @@ class FakeStockNeedsService implements StockNeedsService {
         forecastEnabled: forecastEnabled,
         tightMoney: tightMoney,
         sale: response.sale,
+        plan: response.plan,
         tenantId: tenant,
         cart: cart.values.toList(),
         cartSuppliers: [

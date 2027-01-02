@@ -30,6 +30,10 @@ export const claudeTasks = [
   "mail_receipt_read",
   /// La ficha técnica de un producto.
   "product_sheet_read",
+  /// Qué marcas calzan en cada cosa que falta, y cómo se busca.
+  "purchase_concepts",
+  /// La compra de AliExpress decidida entera.
+  "purchase_plan",
   /// Una búsqueda que el buscador no entendió.
   "search_interpret",
   /// Un presupuesto que «Hoy» deja preparado.

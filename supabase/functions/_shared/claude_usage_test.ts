@@ -165,6 +165,7 @@ const alone = [
   "bike-portrait",
   "mail-sync",
   "product-sheet-read",
+  "purchase-buyer",
 ];
 
 const functions = new URL("../", import.meta.url);

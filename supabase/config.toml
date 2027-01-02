@@ -571,6 +571,12 @@ verify_jwt = false
 # service-only RPC and never from the request.
 verify_jwt = false
 
+[functions.purchase-buyer]
+# Started by the database when there is nothing left to search, with its own
+# DB-generated, hashed, single-use ticket: what to decide comes from redeeming it
+# through a service-only RPC and never from the request. It only saves a plan.
+verify_jwt = false
+
 [functions.aliexpress-coupons]
 # Started by the database with its own DB-generated, hashed, single-use ticket,
 # redeemed by a service-only RPC. The page it reads is fixed in the code.

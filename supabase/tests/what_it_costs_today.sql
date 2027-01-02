@@ -67,7 +67,7 @@ select '0c050000-0000-4000-8000-000000000001', ('0c050000-0000-4000-8000-0000000
   from (values (1, null, 1000), (2, null, 1000), (3, null, 1000), (4, null, 1000), (5, null, 1000), (6, '0c050000-0000-4000-8000-000000000102', 2000),
                (7, '0c050000-0000-4000-8000-000000000101', 3000), (8, '0c050000-0000-4000-8000-000000000103', 1500)) v(n, p, unit);
 insert into public.supplier_catalog_feeds (id, tenant_id, supplier_id, feed_key, format, endpoint_template, account_discount_percent, enabled, last_ok_at) values
-  ('0c050000-0000-4000-8000-000000000051', '0c050000-0000-4000-8000-000000000001', '0c050000-0000-4000-8000-000000000031', 'archivo', 'mkr_csv_v1', 'https://example.invalid/a.csv?token={token}', 5, true, now() - interval '2 hours');
+  ('0c050000-0000-4000-8000-000000000051', '0c050000-0000-4000-8000-000000000001', '0c050000-0000-4000-8000-000000000031', 'archivo', 'mkr_csv_v1', 'https://example.invalid/a.csv?token={token}', 5, true, now() - interval '1 minute');
 insert into public.supplier_catalog_feed_items (tenant_id, feed_id, supplier_id, supplier_sku, barcode, name, content_hash, stock, price_net, is_listed) values
   ('0c050000-0000-4000-8000-000000000001', '0c050000-0000-4000-8000-000000000051', '0c050000-0000-4000-8000-000000000031', 'ARCH', '', 'Archivo', 'x', 30, 4000, true),
   ('0c050000-0000-4000-8000-000000000001', '0c050000-0000-4000-8000-000000000051', '0c050000-0000-4000-8000-000000000031', 'OTRO', '7800000000017', 'Barras', 'y', 8, 6000, true);
@@ -194,7 +194,7 @@ update public.supplier_catalog_feeds set enabled = true, last_ok_at = now() - in
 set local session_replication_role = origin;
 select is(pg_temp.sale('101') || ' · ' || pg_temp.sale('106'), '3000 bought hace 60 · 5700 file hace 90', 'el más nuevo, y dice de cuándo es');
 set local session_replication_role = replica;
-update public.supplier_catalog_feeds set last_ok_at = now() - interval '2 hours' where id = '0c050000-0000-4000-8000-000000000051';
+update public.supplier_catalog_feeds set last_ok_at = now() - interval '1 minute' where id = '0c050000-0000-4000-8000-000000000051';
 
 -- Lo cotizado antes de comprar, o que alguien descartó, no vale. Ni la tienda sin la cuenta.
 update public.supplier_quotes set said_at = now() - interval '210 days' where tenant_id = '0c050000-0000-4000-8000-000000000001';
@@ -284,7 +284,7 @@ update public.supplier_catalog_feeds set last_ok_at = now() - interval '4 days' 
 set local session_replication_role = origin;
 select is(pg_temp.falta('camara:29:francesa'), 'Archivo 3800 falta', 'un archivo de hace cuatro días ya no dice qué le queda hoy');
 set local session_replication_role = replica;
-update public.supplier_catalog_feeds set last_ok_at = now() - interval '2 hours' where id = '0c050000-0000-4000-8000-000000000051';
+update public.supplier_catalog_feeds set last_ok_at = now() - interval '1 minute' where id = '0c050000-0000-4000-8000-000000000051';
 delete from public.purchase_invoice_lines where product_id = '0c050000-0000-4000-8000-000000000107';
 delete from public.stock_need_products where product_id = '0c050000-0000-4000-8000-000000000107';
 delete from public.products where id = '0c050000-0000-4000-8000-000000000107';
