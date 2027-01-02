@@ -47,18 +47,46 @@ Hay dos interruptores, uno en la base y otro en la app.
 `kWorkshopCompatibilityChecks` en la app. Las pruebas del motor lo encienden en
 su transacción.
 
-El cálculo nuevo compara por **uniones** (`fit_unions`, 2027-01-02): 82, de 33
+El cálculo nuevo compara por **uniones** (`fit_unions`, 2027-01-02): 83, de 33
 tipos de pieza. Cada una dice qué dato de la ficha se compara con qué dato de la
 bici, cuánto pesa que no coincida, qué lo resuelve, qué se pregunta y su fuente.
-Cámaras y cadenas conservan su propio cálculo. `bike_fit_board_internal` arma con
-eso lo que le sirve a una bici. Hoy ordena repuestos al resolver el diagnóstico
-en cadenas; las demás familias se encienden de a una (Master Schema §6.6).
+Cámaras y cadenas conservan su propio cálculo. Al resolver el diagnóstico ordena
+repuestos sólo en cadenas; las demás familias se encienden de a una (Master
+Schema §6.6).
 
 - **Lo que se saca es la mejor pista de lo que va.** La pieza anterior del mismo
   lugar dice cómo es ese lugar, como dato declarado. La que se está evaluando no
   se confirma sola.
 - **Coincidir no es confirmar.** Si nadie verificó los dos lados, la respuesta es
   «coincide», no «calza». Una coincidencia ordena; no autoriza el montaje.
+
+## Qué le sirve a una bici (2027-01-02)
+
+`bike_fit_board_v1` responde por tipo de pieza: qué lleva la bici, cuántos
+productos coinciden, cuántos hay y qué falta medir. Lo usan la pestaña
+«Repuestos» de la ficha de la bici y el asistente, con `what_fits`. Sirve para una
+bici registrada y para una contada con palabras: modelo, aro, neumático y lo que
+la persona haya medido.
+
+- **Cada respuesta dice de dónde salió**: lo puesto en un trabajo, la ficha, el
+  modelo, la foto o lo que contó la persona. Lo supuesto ordena y no confirma.
+- **Para coincidir, la pieza declara su propia medida.** Una cámara de carretilla
+  «coincidía» sólo por la válvula.
+- **El diámetro solo no basta en un neumático.** Un 700x25 y uno de 29 comparten
+  el 622. Se compara también el ancho con el que usa la bici, con 10 mm de
+  holgura, y avisa sin descartar.
+- **Lo que cuenta sólo si se sabe** (`if_known` en la unión) nunca se pregunta ni
+  deja una pieza sin confirmar.
+- **Se pregunta lo que decide**: de lo que falta, el dato que más separa a los
+  productos que hay. Un motor de caja 68 puede traer el eje de 118, 122,5 o
+  127,5 mm: se pregunta el largo del que sale, no la caja.
+- **Un modelo que no se reconoce entero no se adivina.** Si al nombre le sobra un
+  número que no es año ni aro, es otra versión y quedan las posibles.
+- **Lo que falta se anota ahí mismo** y va a la ficha de la bici como medido por
+  el taller. La ficha guarda 31 medidas más desde ese día, entre ellas el largo
+  del eje del motor, el círculo de pernos del volante, cómo se fija la pata de
+  cambio, la forma de la pastilla, el ancho del neumático y el diámetro del tubo
+  del asiento.
 
 ## Qué comprobar antes de decir que calza
 
@@ -208,6 +236,8 @@ Ver `test/unit/ali_listing_advisor_test.dart`.
 
 ## Qué queda por comprobar
 
+- Las 31 medidas nuevas de la ficha de la bici están casi vacías: se llenan con lo
+  que se mide en el taller y con las fichas de fábrica.
 - El cuadro puede declarar la interfaz de postiza, el ancho máximo de neumático
   y el disco máximo trasero. Confirma que corresponda a la bici del cliente.
 - En 16 direcciones del extracto de inventario del 2027-01-01 hay 9 datos SHIS

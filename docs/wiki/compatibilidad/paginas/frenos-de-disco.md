@@ -106,6 +106,16 @@ para ese cáliper [Fab].
 **D y H no son intercambiables por regla general.** Para BR-M8120, Shimano
 admite D03S sin aletas y N03A con aletas. H03C no figura para ese cáliper [Fab].
 
+Los repuestos se siguen vendiendo con los códigos de antes. Son la misma forma
+de otra generación, sin aletas [Fab]:
+
+| Forma | Códigos | Cálipers de generaciones anteriores |
+|---|---|---|
+| B | B01S, B03S, B05S | M315 a M575 (la mayoría), T615, T675 |
+| G | G03S, G05S | M615, M666, M675, M785, M985, M987, M9000, S700, R785 |
+| D | D01S, D03S | M640, M810, M820, MT620 |
+| A | A01S | M535, M545, M585, M665, M765, M775, M800, M965 a M975 |
+
 Las marcas de repuesto tienen numeración propia, y **el mismo número no es la misma
 pastilla**: la DS-02S de DUST es la A01S y la MS-02D de ZTTO es la de Elixir. La
 letra final del código de ZTTO es la que separa formas.

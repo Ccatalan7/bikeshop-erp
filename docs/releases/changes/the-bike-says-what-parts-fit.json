@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "the-bike-says-what-parts-fit",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La ficha de la bici dice qué repuestos le sirven",
+  "summary": "La pestaña Repuestos muestra, por tipo de pieza, qué lleva la bici, cuáles le sirven, cuántos hay en stock y qué falta medir. Antes se buscaba cada repuesto y se comparaban las medidas a mano.",
+  "items": [
+    "Al abrir una pieza salen la foto, el precio y el stock de cada repuesto, con lo que coincide y lo que no.",
+    "La medida que falta se elige ahí mismo y queda guardada en la ficha de la bici.",
+    "El asistente también contesta qué le sirve a una bici, aunque no esté registrada."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/config/bike_fit_facts.dart",
+      "sha256": "52e371ae8c1e803418f1e4a28f303b6cbd13d682eb3c5ce164205e0d70ce397c"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bike_fit_board.dart",
+      "sha256": "069fc6bd6fe730ed226ffb35e1bce4b37d4cfa947afd12f0b7a97f2a9f1c5b56"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_spec_draft.dart",
+      "sha256": "dd60cd140947866e867c185d1af3d6b683cae268f9dd557a3f19c1bf1e21f8e0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "ff9de05debc8b8257b7d05ff07dfe8a13d11725c4690ce629f4dee4d21e26462"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_fit_tab.dart",
+      "sha256": "ee9a3a701491f11e9fda01a5baa30ac6af9fa56d9d5276098ecfec1434f86fc2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "31ccd9af08304694564c9e646188d1b1d818425de810eb76f7cadb786cb4cfba"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "c8c16e63fef762489d839dbb731207088787df9154145c208d4964400ede7c4f"
+    }
+  ]
+}

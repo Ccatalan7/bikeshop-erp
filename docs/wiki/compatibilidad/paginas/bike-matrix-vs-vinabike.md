@@ -5,7 +5,7 @@ fuentes: [bike-matrix]
 k: [K07, K31]
 claves_bici: [bikeType, wheelSize, freehubType, drivetrainSpeeds]
 claves_producto: []
-revisado: 2027-01-01
+revisado: 2027-01-02
 ---
 
 # Bike Matrix y lo que Vinabike quiere más allá
@@ -51,7 +51,7 @@ no sólo el reemplazo igual [BM].
 | Productos identificados por **EAN/MPN** de catálogos de fabricante | De 1.635 productos activos, 5 tienen EAN válido y ninguno MPN (2026-10-02); la identidad se resuelve con el contrato de identidad de producto y la ficha técnica |
 | Sólo **venta en línea** | Taller + venta: diagnóstico, servicios, presupuesto, memoria de la bici, tienda y portal |
 | Datos y reglas **cerrados** (su «salsa secreta») | Reglas y evidencia propias y auditables (registro K, contrato de fichas, este wiki) |
-| 18 categorías | Reglas de ficha en la base y cálculo por familia para el diagnóstico |
+| 18 categorías | 33 tipos de pieza comparados por uniones, más cámaras y cadenas (2027-01-02) |
 
 ## Lo que sí conviene tomar
 
@@ -97,6 +97,9 @@ no sólo el reemplazo igual [BM].
 - En la bici, `bikeType` y `wheelSize` orientan la búsqueda. Revisa el receptor
   trasero en `freehubType` y distingue las marchas totales de `drivetrainSpeeds`
   de la cantidad de piñones.
+- Su búsqueda «qué le sirve a mi bici» ≈ la pestaña «Repuestos» de la ficha de la
+  bici y `what_fits` del asistente, con el porqué y lo que falta medir. En la
+  tienda todavía no está.
 - El modelo completo está en [modelo-vinabike.md](modelo-vinabike.md).
 
 ## Fuentes

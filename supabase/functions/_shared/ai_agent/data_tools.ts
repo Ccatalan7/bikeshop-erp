@@ -159,9 +159,11 @@ export class InvestigationEvidence {
   record(call: AgentToolCall, execution: AgentToolExecution): void {
     // La guía no actualiza cifras del taller ni completa una consulta parcial.
     if (!execution.succeeded || call.name === "read_fitment_guide") return;
-    // El manual dice cómo se hace y un chat, qué se dijo: ninguno es parte de un total.
-    // Lo que traen escrito está al día aunque ya se haya dicho.
-    if (call.name === "search_shop_manual" || call.name === "read_chats") {
+    // El manual dice cómo se hace, un chat qué se dijo y what_fits qué le sirve a una bici con
+    // sus propias existencias: ninguno es parte de un total. «Hay seis cámaras de 26» terminaba
+    // en «El total sigue sin confirmar» (2027-01-02). Lo que traen está al día aunque ya se haya
+    // dicho.
+    if (["search_shop_manual", "read_chats", "what_fits"].includes(call.name)) {
       return this.#refresh(execution.outputText);
     }
     if (call.name === EXPLORE_DATA_TOOL_NAME) {

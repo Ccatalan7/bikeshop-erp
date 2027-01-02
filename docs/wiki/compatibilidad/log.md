@@ -163,3 +163,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   sin disco, V-brake con tiro lateral, abrazaderas del cambio delantero, disco de 1,8 y 2,3 mm,
   punta de piola y tope de funda). La tabla está en
   [modelo-vinabike](paginas/modelo-vinabike.md#con-qué-se-agrupa-lo-que-se-repone-2026-12-29).
+- 2027-01-02 — Qué le sirve a una bici, registrada o contada: el ancho del neumático se compara
+  además del diámetro, cada pieza declara su propia medida para coincidir y se pregunta el dato
+  que más separa lo que hay. En
+  [modelo-vinabike](paginas/modelo-vinabike.md#qué-le-sirve-a-una-bici-2027-01-02).

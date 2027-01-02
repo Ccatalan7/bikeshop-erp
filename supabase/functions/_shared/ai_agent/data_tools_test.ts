@@ -383,3 +383,20 @@ Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", a
   const told = chat.review("Fue el 17-12: la cadena le salta en su bici de 7 velocidades.");
   assert(told && told.limitation === undefined);
 });
+
+Deno.test("lo que le sirve a una bici no es un total por confirmar", () => {
+  const fit = { id: "fit", name: "what_fits", arguments: { wheel: "26" } };
+  const board = {
+    succeeded: true,
+    outputText: '{"bike": {"wheel": "aro 26"}, "parts": [{"part": "cámara", "inStock": 6}]}',
+    result: { resultCount: 6, status: "success", hasMore: true },
+  } as unknown as Parameters<InvestigationEvidence["record"]>[1];
+  const answer = "Hay 6 cámaras de 26 en stock.";
+  const evidence = new InvestigationEvidence([], null);
+  evidence.record(fit, board);
+  assertEquals(evidence.review(answer), undefined);
+  // Repetir lo que recién leyó no es repetir el historial.
+  const again = new InvestigationEvidence([{ role: "assistant", text: answer }], null);
+  again.record(fit, board);
+  assertEquals(again.review(answer), undefined);
+});
