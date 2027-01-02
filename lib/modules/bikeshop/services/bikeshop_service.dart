@@ -1988,12 +1988,12 @@ class BikeshopService extends ChangeNotifier {
   static const int _warrantyRowsPerRead = 1000;
 
   /// What the list and the calendar show of a warranty («Garantía 12d»,
-  /// «Venció 03/10») and filter by: ~19 kB compressed for 590 jobs instead
-  /// of ~74 kB with every column. A warranty claim reads its full source by
-  /// id ([getServiceWarrantySourceByJobId]).
+  /// «Repuestos hasta 24/01», «Venció 03/10») and filter by: ~19 kB
+  /// compressed for 590 jobs instead of ~74 kB with every column. A warranty
+  /// claim reads its full source by id ([getServiceWarrantySourceByJobId]).
   static const String _listWarrantyColumns =
       'job_id, warranty_state, warranty_started_at, warranty_expires_at, '
-      'warranty_days_remaining';
+      'warranty_days_remaining, parts_warranty_open_until';
 
   Future<List<MechanicJob>> _hydrateServiceWarranties(
     List<MechanicJob> jobs,

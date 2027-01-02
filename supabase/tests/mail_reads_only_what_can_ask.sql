@@ -54,7 +54,9 @@ insert into public.mail_messages (
   from_address, subject, body_text, facts, received_at, archived_at, provider_read)
 select '5f750000-0000-4000-8000-000000000001', '5f750000-0000-4000-8000-0000000000a1',
        k || '-' || d || '-' || age || '-' || arch, 'th-' || k || '-' || d || '-' || age || '-' || arch,
-       d, k, 'alguien@inventado.example', 'Correo ' || k,
+       d, k, 'alguien@inventado.example',
+       -- Sólo el aviso de una reseña con su autor pide respuesta (20261231780000).
+       case when k = 'review' then 'Alguien left a review for Taller Liviano' else 'Correo ' || k end,
        case when d = 'out' then 'Hola, ¿te acomoda retirarla el martes?'
             when k = 'claim' and age = 50 then 'Estamos revisando su caso.'
             else 'Le respondemos por su consulta.' end,

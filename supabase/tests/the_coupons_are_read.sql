@@ -115,13 +115,13 @@ select pg_temp.soy('authenticated', 3);
 create or replace function public.stock_team_tenant_internal() returns uuid language sql stable as $$ select '0dc00000-0000-4000-8000-000000000001'::uuid $$;
 savepoint lejos;
 select pg_temp.campana(22, 28);
-select is(pg_temp.carro(), 'cuenta 0.00', 'una que falta para tres semanas no se resta ni se muestra');
+select is(pg_temp.carro(), 'cuenta 0.000', 'una que falta para tres semanas no se resta ni se muestra');
 rollback to savepoint lejos;
 select pg_temp.campana(21, 28);
-select is(pg_temp.carro(), 'Inventada 21 cuenta 0.10', 'desde ahí, las dos cosas');
+select is(pg_temp.carro(), 'Inventada 21 cuenta 0.100', 'desde ahí, las dos cosas');
 rollback to savepoint lejos;
 select pg_temp.campana(-1, 5, 'seen', pg_temp.dos());
-select is(pg_temp.carro() || (public.aliexpress_connection_v1() #>> '{sale,coupons,0,code}'), 'Inventada -1 cuenta 0.10INV20', 'abierta, con sus códigos');
+select is(pg_temp.carro() || (public.aliexpress_connection_v1() #>> '{sale,coupons,0,code}'), 'Inventada -1 cuenta 0.100INV20', 'abierta, con sus códigos');
 select is((select count(*)::integer from public.workshop_backup_policy_issues_internal()), 0, 'y el respaldo no la echa de menos');
 
 select * from finish();

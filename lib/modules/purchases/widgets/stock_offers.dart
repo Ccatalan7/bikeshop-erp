@@ -4,8 +4,8 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/stock_need_copy.dart';
 import '../models/stock_offer.dart';
+import 'stock_cart_table.dart';
 import 'stock_controls.dart';
-import 'stock_photo.dart';
 
 // Lo que falta y este proveedor también vende: en su carro, en el pedido de
 // «Compras» y en el que se abre desde el repuesto de un trabajo.
@@ -311,9 +311,8 @@ class StockCartOffers extends StatefulWidget {
     required this.entries,
     required this.paid,
     required this.onTake,
-    required this.wide,
+    required this.columns,
     required this.phone,
-    required this.closeSpace,
   });
 
   final List<StockOrderOffer> entries;
@@ -321,10 +320,8 @@ class StockCartOffers extends StatefulWidget {
   /// Lo que se paga por un costo neto de este proveedor.
   final double Function(double net) paid;
   final ValueChanged<StockOrderOffer> onTake;
-  final bool wide, phone;
-
-  /// Lo que ocupa la equis en las demás filas.
-  final double closeSpace;
+  final StockCartColumns columns;
+  final bool phone;
 
   @override
   State<StockCartOffers> createState() => _StockCartOffersState();
@@ -336,43 +333,47 @@ class _StockCartOffersState extends State<StockCartOffers> with _ShowsMore {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final entry in shown(widget.entries))
-            KeyedSubtree(
+            DecoratedBox(
               key: ValueKey('cart-offer-${entry.need.key}'),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                      color: VinabikeThemeRoles.of(context).hairline),
+                ),
+              ),
               child:
                   widget.phone ? _phone(context, entry) : _desk(context, entry),
             ),
           if (more(widget.entries,
-                  touch: widget.phone, names: widget.phone ? 60 : 52)
+                  touch: widget.phone, names: widget.phone ? 66 : 60)
               case final link?)
             link,
         ],
       );
 
-  Widget _photo(BuildContext context, StockOrderOffer entry) {
-    final scheme = Theme.of(context).colorScheme;
-    final fallback = Icon(Icons.inventory_2_outlined,
-        size: 22, color: scheme.onSurfaceVariant);
-    final url = entry.offer.buy.imageUrl;
-    return Container(
-      width: 42,
-      height: 42,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: VinabikeThemeRoles.of(context).hairline),
-      ),
-      child: url == null || url.isEmpty
-          ? fallback
-          : StockPhoto(key: ValueKey(url), url: url, fallback: fallback),
-    );
-  }
-
-  Widget _name(BuildContext context, StockOrderOffer entry) => Text(
-        entry.need.label,
-        maxLines: widget.phone ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+  Widget _what(StockOrderOffer entry) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            entry.need.label,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: widget.phone ? 15 : 14.5,
+              height: 1.27,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.1,
+            ),
+          ),
+          const SizedBox(height: 3),
+          _Why(entry: entry, named: !widget.phone, size: 12.5),
+          _What(
+              offer: entry.offer,
+              full: !widget.phone && widget.columns.each > 0,
+              priced: widget.phone || widget.columns.each <= 0,
+              size: 12.5),
+        ],
       );
 
   Widget _pill(StockOrderOffer entry) => StockOrderPill(
@@ -383,15 +384,28 @@ class _StockCartOffersState extends State<StockCartOffers> with _ShowsMore {
         onPressed: () => widget.onTake(entry),
       );
 
-  Widget _money(BuildContext context, StockOrderOffer entry, double size) {
-    final amount = jobStepMoney(widget.paid(entry.net).roundToDouble());
+  /// Para cuánto alcanzaría, como en las filas de arriba.
+  Widget _reach(BuildContext context, StockOrderOffer entry) => Text(
+        stockReach(stockMonthsWith(entry.need, entry.offer.units)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: widget.phone ? 13 : 12.5,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+
+  /// El monto que sumaría: todavía no va, y por eso no lleva la fuerza de uno que
+  /// sí. Con «≈» si el precio está por confirmar.
+  Widget _money(BuildContext context, StockOrderOffer entry) {
+    final amount = stockCartMoney(widget.paid(entry.net));
     final sure = entry.offer.costOn != null;
     return Text(
       '${sure ? '' : '≈ '}$amount',
       semanticsLabel: sure ? null : '$amount, por confirmar',
       textAlign: TextAlign.end,
       style: TextStyle(
-        fontSize: size,
+        fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontFeatures: const [FontFeature.tabularFigures()],
@@ -400,100 +414,47 @@ class _StockCartOffersState extends State<StockCartOffers> with _ShowsMore {
   }
 
   Widget _desk(BuildContext context, StockOrderOffer entry) {
-    final scheme = Theme.of(context).colorScheme;
-    final need = entry.need;
-    final quiet = stockCell(context, color: scheme.onSurfaceVariant);
-    Widget cell(String text, double width) => SizedBox(
-        width: width,
-        child: Text(text, textAlign: TextAlign.right, style: quiet));
+    Widget cell(double width, Widget child) => Padding(
+          padding: const EdgeInsets.only(left: StockCartColumns.gap),
+          child: SizedBox(width: width, child: child),
+        );
+    final columns = widget.columns;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
-        _photo(context, entry),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _name(context, entry),
-              const SizedBox(height: 3),
-              _Why(entry: entry, named: true, size: 12.5),
-              _What(offer: entry.offer, full: true, size: 12.5),
-            ],
-          ),
-        ),
-        if (widget.wide) ...[
-          cell(stockNumber(need.perMonth), 58),
-          cell('${need.have}', 48),
-        ],
+        StockCartPhoto(url: entry.offer.buy.imageUrl),
         const SizedBox(width: 12),
-        // Con lo que se sumaría, como en las filas de arriba.
-        StockGauge(need: need, width: 56, extra: entry.offer.units),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 88,
-          child: Text(
-            stockCovers(stockMonthsWith(need, entry.offer.units)),
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+        Expanded(child: _what(entry)),
+        cell(
+          columns.quantity,
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            _pill(entry),
+            const SizedBox(height: 4),
+            _reach(context, entry),
+          ]),
         ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: StockStepper.widthOf(touch: false),
-          child: Align(alignment: Alignment.centerRight, child: _pill(entry)),
-        ),
-        SizedBox(
-          width: 88,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _money(context, entry, 14),
-              _Against(offer: entry.offer),
-            ],
-          ),
-        ),
-        SizedBox(width: widget.closeSpace),
+        if (columns.each > 0) cell(columns.each, _Against(offer: entry.offer)),
+        cell(columns.total, _money(context, entry)),
       ]),
     );
   }
 
   Widget _phone(BuildContext context, StockOrderOffer entry) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: VinabikeThemeRoles.of(context).hairline),
-          ),
-          padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
-          child: Row(children: [
-            _photo(context, entry),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _name(context, entry),
-                  const SizedBox(height: 2),
-                  _Why(entry: entry, named: false, size: 12.5),
-                  _What(offer: entry.offer, priced: true, size: 12.5),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _pill(entry),
-                const SizedBox(height: 4),
-                _money(context, entry, 13),
-              ],
-            ),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            StockCartPhoto(url: entry.offer.buy.imageUrl, size: 54),
+            const SizedBox(width: 12),
+            Expanded(child: _what(entry)),
           ]),
-        ),
+          const SizedBox(height: 9),
+          Row(children: [
+            _pill(entry),
+            const SizedBox(width: 10),
+            Expanded(child: _reach(context, entry)),
+            const SizedBox(width: 8),
+            _money(context, entry),
+          ]),
+        ]),
       );
 }

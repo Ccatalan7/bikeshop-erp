@@ -1181,9 +1181,12 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         .where(_sentAliExpressOrders.add)
         .toList();
     if (numbers.isEmpty) return;
+    final run = aliPurchaseRun(context.read<Workspace?>());
     unawaited(() async {
       try {
-        await AliAccountService().follow(numbers.join(' '), byBrowser: true);
+        final found = await AliAccountService()
+            .follow(numbers.join(' '), byBrowser: true);
+        if (run != null) await followAliPurchase(run, found);
       } catch (error) {
         // Sin la cuenta conectada, o de otra: se registra como siempre.
         debugPrint('[AliExpress] order not followed: $error');

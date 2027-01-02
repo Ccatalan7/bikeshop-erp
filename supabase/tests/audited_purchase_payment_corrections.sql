@@ -839,7 +839,7 @@ begin
   insert into purchase_payment_correction_failures
   values ('stale', false, 'stale correction unexpectedly succeeded');
 exception
-  when serialization_failure then
+  when sqlstate 'PT409' then -- 40001 hasta el 2026-12-31: PostgREST lo reintentaba
     insert into purchase_payment_correction_failures
     values ('stale', true, sqlerrm);
   when others then

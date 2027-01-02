@@ -1742,3 +1742,58 @@ Propuestas:
    aprobaría nada y el taller lo vería en su campana. Espera el sí del dueño desde el 10-dic.
 
 La app quedó en `main` sin empujar: esa noche salía la 1.30.1 de otra sesión. Va con la versión que sigue.
+
+### 2027-01-01 · Taller · garantías y ventas sueltas (tarea nocturna, segunda vuelta)
+
+Medido desde las 02:42 de Chile: 9 trabajos de garantía (6 cubiertos, 2 rechazados y uno sin decidir), una venta suelta, 119
+comprobantes de entrega y 738 trabajos que no son venta.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Cuatro productos a pedido con menos de 15 % de margen, y no se cambió ningún precio:
+  - las dos rodilleras Leatt 3DF XXL (9,8 %) siguen como se decidió el 2026-12-14: un solo precio para todas las tallas, y Rideshop
+    tiene la S/M a $67.990;
+  - el bolso Topeak Aero Wedge DX (10,6 %) está en $33.990 y Rideshop lo tiene a $34.990;
+  - el soporte Topeak Ninja Master+ (3,2 %) está en $10.990. Rideshop lo tiene en oferta a $5.990, bajo nuestro costo de $10.633.
+- Ningún terminado sin factura.
+- La suite de la base: trece archivos en rojo entre los tres relojes, ninguno por una falla del ERP. Seis suponían el taller abierto y
+  el 1 de enero es feriado, cuatro llevaban una fecha o un período fijo, y tres fijaban una regla que cambió a propósito el 31-dic.
+  **Corregidas.** Vuelta entera con la migración de esta noche, un reloj por vez: 726 de 726 archivos en los tres. Corrida así no
+  deja el recibo de la suite.
+- Disco: 21 GB libres de 460 al empezar y 15 al terminar. Quedaron 17 GB en la Papelera (cachés de Gradle y de Xcode), que se liberan al
+  vaciarla en dos días.
+
+Lo que calza:
+- «Garantías abiertas» se cuenta con una sola regla en el escritorio, el teléfono y la base. Hoy no hay ninguna.
+- Las 6 cubiertas tienen su factura en $0, sin pagos, sin stock y sin asiento: ninguna llevó un repuesto.
+- Todo trabajo entregado tiene su ventana, y el plazo del comprobante es el mismo de la vista en los 119.
+- Las 10 entregas desde el 26-dic llevan los plazos nuevos (45 días y 6 meses); las anteriores conservan el suyo.
+- Las dos garantías registradas desde que existe el registro (noviembre y diciembre) entraron dentro de plazo, con su trabajo original y
+  su decisión.
+
+Encontrado:
+- **65 entregas decían «Venció» con el repuesto todavía en garantía** (R-399). El comprobante promete un plazo por el trabajo y otro más
+  largo por los repuestos; la tabla, el calendario, el reclamo y lo que lee Claude en un chat sólo conocían el primero. Viene de la
+  propuesta 1 del 2026-12-11, cuando eran 35. **Arreglado** en la base y en la app. El filtro «Garantía vigente» pasa de 28 a 93 trabajos.
+- **El registro del 2026-12-11 decía que las 9 garantías tienen su trabajo original, y son 2.** Las otras 7 son de antes del registro
+  (diciembre de 2025 a julio de 2026) y figuran sin origen. No se inventa uno.
+- **Aceptar con el plazo del trabajo vencido pide un motivo aunque el repuesto esté cubierto.** Se deja: la base no sabe qué falló, y
+  escribirlo no detiene nada. No ha pasado todavía.
+- **«Garantía terminada» está escrita tres veces en la app** (la regla de activos, la tabla y el cuadro para asignar un chat). Hoy las
+  tres dan lo mismo: ningún trabajo reabierto conserva su fecha de entrega. No se tocó.
+- **Siguen como el 2026-12-11:** PG-00248 cobrada con la garantía «por decidir», PG-00344 sin decir qué dejó el cliente, tres facturas
+  de $0 en borrador o enviadas, y una sola venta suelta en toda la historia (julio).
+
+Base: `20270101030517`, ensayada en `begin … rollback` y releída en producción. Las 738 filas de la vista quedan iguales salvo la columna
+nueva, las fichas que lee Claude cambian sólo en «garantia», y la lectura de la lista tarda lo mismo (11 ms).
+
+Pruebas de la app: 1.831 en verde, de los archivos que alcanza el cambio. No se miró en la app: la sesión de prueba era de otro chat.
+
+La app quedó en `main` sin empujar: otra sesión tiene dos commits esperando la versión que sigue, y va con ella.
+
+Propuestas:
+1. **Avisar al recibir si esa bici se entregó hace menos de 45 días,** con un toque para dejarla como garantía y sin frenar nada. Es la del
+   2026-12-11 con el plazo nuevo: desde octubre, 22 trabajos entraron así y sólo 2 se anotaron como garantía. Cuántos de los otros eran
+   reclamos no se sabe.
+2. **Que el asistente sepa hasta cuándo tiene garantía un trabajo.** Ninguna de sus funciones de la base trae ese dato; Claude en los chats
+   sí lo tiene.

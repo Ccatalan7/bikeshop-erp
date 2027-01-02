@@ -1,3 +1,4 @@
+import 'package:vinabike_erp/modules/purchases/models/ali_purchase_run.dart';
 import 'package:vinabike_erp/modules/purchases/services/ali_account_service.dart';
 
 /// Responde como `aliexpress_connection_v1`, la función que abre AliExpress y
@@ -53,4 +54,11 @@ class FakeAliAccountService implements AliAccountService {
     return Uri.parse(
         'https://api-sg.aliexpress.com/oauth/authorize?state=ae_1');
   }
+
+  /// De qué producto es cada opción que se llevó a la confirmación.
+  final noted = <AliPurchaseStep>[];
+
+  @override
+  Future<void> noteCheckout(Iterable<AliPurchaseStep> steps) async =>
+      noted.addAll(steps);
 }

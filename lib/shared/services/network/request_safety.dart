@@ -411,6 +411,9 @@ const Set<String> _notChangeRpcs = {
   'issue_customer_portal_claim_code_v1',
   // Qué versión corre en este equipo: se dice de nuevo en la próxima revisión.
   'app_installation_checkin_v1',
+  // Qué es cada cosa que va a la confirmación de AliExpress: se dice de nuevo
+  // cada vez que se abre (20270101250000).
+  'note_aliexpress_checkout_v1',
   // Este navegador recibe avisos, o ya no: se dice de nuevo al abrir el ERP.
   'save_web_push_device_v1',
   'confirm_web_push_device_v1',

@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "id": "the-aliexpress-order-is-bought-at-once",
+  "source": "ai",
+  "kind": "feature",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Comprar en AliExpress de una vez",
+  "summary": "El ERP arma la compra y la abre lista en la confirmación de AliExpress, dentro del mismo programa: falta poner el cupón y pagar. El carro de cada proveedor se rehízo para leerse de una mirada.",
+  "items": [
+    "«Comprar en AliExpress» está en el carro, en «Hoy», en Compras y en el asistente. Al pagar, la compra queda registrada sola.",
+    "En el carro, cada producto es una fila: cuántos, para cuánto alcanzan, cada uno y el total. Lo demás se abre al tocarlo.",
+    "La boleta resta el cupón que alcanza, avisa cuando sumar algo lo agranda y deja aparte lo que hoy no se puede comprar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "c1aa5c063c009264740ea2c996d107cee92ee68748bcd67aa5d56f89b3845b9b"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "d36a5f6a1b7bef7bb39490183a9c56aaf38c0df3fe7bae0e49c1d4ac54949eec"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_buy.dart",
+      "sha256": "1d892409d19847865ddbcd63609221a7cf7d97aa8dc25dc919de203e2a0e3d7c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_sheet_parts.dart",
+      "sha256": "14c00adf49b260127079fc2d9c62a58c0d5eb6abd28f584d7bc688a11123160b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "e1b132e49507368e74463f40d3e03678d39b0fdf1db5895a8a230f8c1c0befbb"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_parts.dart",
+      "sha256": "48bc67aef0df154de70381d67099186e1c3a00f4f872e398108882d8b1822790"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "235dc4410ff441c5e2f8f070e3a19eeedc3b42391bac5516f831c93d411a109b"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_offer.dart",
+      "sha256": "d919a978592a8f847300102c86b59578800c86d2271972774faecd12270c0181"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_purchase_run.dart",
+      "sha256": "a7d4193c5ba6c953df3c38026ddb96568fc6a7b48a0ed10d80e21589016afe97"
+    },
+    {
+      "path": "lib/modules/purchases/models/ali_sale.dart",
+      "sha256": "4b60da37796cbff087f7a1e6b9bb8a343ed140704c9e0c246dfef42f625e07ae"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart.dart",
+      "sha256": "e14b688f513021ba6009837c8a15c4c184cbe0c348c714660f27b6d660fe6aff"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart_row.dart",
+      "sha256": "512034218a9157a22761b1e3a649695425fc47a1fba4046a2681313ff099ebc8"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "e91cbe67005c56da19b3e23c3e843817c5cddc879dbd3cbe74ddd91d4d796eb2"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "64fd9e1bcc1ec4be7928239f13dd41680461cbad369184a24ee5091f39bca174"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_account_service.dart",
+      "sha256": "db0eae23059aaf4764f69efb1ac5d00cf453cca7268e18f8fbb465cefed269a6"
+    },
+    {
+      "path": "lib/modules/purchases/services/ali_purchase_tabs.dart",
+      "sha256": "641383d94582fc5fa4462782db4d83ebe08c0cb54ffad75e264cf9b52eb2e063"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "0ce515e59df0bea031841650c0844aea524fd3bf3ba0252881e46281778f596e"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_coupon_box.dart",
+      "sha256": "ac4434286331114e1a3737777b25050f0da7856e2696634ffda3e97bfe8fdde3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_coupon_copy.dart",
+      "sha256": "d87f36dbc04d220d9a346ab16fd2061466d7d12aa5eec6aa4b2836d777be29ee"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_need_search.dart",
+      "sha256": "457f66c250189b99756bbe09c02ce81bfca201fa16085cadcd70b41d4bfa4b8d"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_purchase_strip.dart",
+      "sha256": "5977e4a1d5204ea194051655d33eedbd4af4d384de7bd837405ce59f864fed84"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_detail.dart",
+      "sha256": "4bc0ba8793b3ea4afa3ad2c27fcc5ce882199e3e2e687243a815f9e18d909ef4"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_summary.dart",
+      "sha256": "069d9f4f1d732b67961f90b9a9ea42feb01fc11ba04b1d0c9e658d3a3c407f88"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_table.dart",
+      "sha256": "4f0a767266acdcf8ad91a6b004ad04e392a724721149a5d7eb7f2b6fc836cca6"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "b601974e0a85558d07363bec9ed5181da4cd5b282c0bc2307ab853f5fa005dfe"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "4c48c97eeceb962914347bffd34bf244e0207a9a9a57d5140f28123d04493cd9"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "c1635f91b43c91daf79da7cb1c267130cac257a7c6bff57fc2319ca386e93491"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_offers.dart",
+      "sha256": "59e548f175ae6297e6c120d462159b0da428fa26f7dc938732269af64c8afa54"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "2e14776fddb5156962aecf1d96f5017de0bf6a8883bd54bf5f226c3904c0bc93"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "82b53a4edacf3bf0ddd08067e31366e328a8fb2813fcd9be0620b86b19dd6c8a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "0ba2a8460e9fe0211b4cdf8afbde79a5424a86d282144d41abd9ab3cb85ee7d6"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_bridge.dart",
+      "sha256": "db03dfda864885ce0a5cb451b681d38751fac094bb59b1c03a4638519d89a922"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "df5f0fb6bc64a0362e481d80ce676f31dd5b66dfa81f4b164f503f71aa25b47f"
+    }
+  ]
+}

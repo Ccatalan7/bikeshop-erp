@@ -136,6 +136,7 @@ void main() {
         ),
       );
   Finder offer(String key) => find.byKey(ValueKey('cart-offer-$key'));
+  Finder group(String title) => find.textContaining(title, findRichText: true);
 
   for (final (name, size) in [
     ('escritorio', const Size(1250, 900)),
@@ -145,7 +146,7 @@ void main() {
       testWidgets('el carro la ofrece en $name ${brightness.name}',
           (tester) async {
         await pump(tester, cart, size: size, brightness: brightness);
-        expect(find.text('También lo vende'), findsOneWidget);
+        expect(group('También lo vende  5'), findsOneWidget);
         expect(offer('patin'), findsOneWidget);
         expect(
             find.textContaining('No queda · llega 18 días antes'
@@ -169,24 +170,31 @@ void main() {
   testWidgets('sumarla la pone en el pedido y sacarla la devuelve',
       (tester) async {
     await pump(tester, cart);
-    expect(find.text(r'$32.725'), findsWidgets, reason: '27.500 y su IVA');
+    String total() =>
+        tester.widget<Text>(find.byKey(const ValueKey('cart-total'))).data!;
+    Finder row(String key) => find.byKey(ValueKey('cart-need:$key'));
+    expect(total(), r'$32.725', reason: '27.500 y su IVA');
     await tester
         .tap(find.descendant(of: offer('patin'), matching: find.text('+6')));
     await tester.pumpAndSettle();
     expect(offer('patin'), findsNothing);
-    expect(find.text('PATIN V-BRAKE 70MM ANDINA'), findsOneWidget);
+    expect(row('patin'), findsOneWidget);
     // 27.500 y seis de 1.850, con IVA.
-    expect(find.text(r'$45.934'), findsWidgets);
+    expect(total(), r'$45.934');
     expect(shop.saves.single.supplierId, 'norte');
     expect(shop.commands, isEmpty);
     expect(find.text('Sale del pedido a Tienda de afuera'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Sacar PATIN V-BRAKE 70MM ANDINA'));
+    // Cuál de las suyas es, en su detalle.
+    await tester.tap(find.descendant(
+        of: row('patin'), matching: find.text('Patín de freno V-Brake')));
+    await tester.pumpAndSettle();
+    expect(find.text('Patin V-brake 70MM Andina'), findsOneWidget);
+    await tester.tap(find.text('Sacar del carro'));
     await tester.pumpAndSettle();
     expect(find.text('Vuelve al pedido a Tienda de afuera'), findsOneWidget);
-    expect(find.text('PATIN V-BRAKE 70MM ANDINA'), findsNothing);
+    expect(row('patin'), findsNothing);
     expect(offer('patin'), findsOneWidget);
     expect(shop.cart, isEmpty);
     await tester.pump(const Duration(seconds: 5));
@@ -198,8 +206,11 @@ void main() {
     await tester
         .tap(find.descendant(of: offer('collarin'), matching: find.text('+2')));
     await tester.pumpAndSettle();
-    expect(find.text('COLLARIN 31.8 ALUMINIO'), findsOneWidget);
-    expect(find.text(r'≈ $6.902'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('cart-need:collarin')),
+            matching: find.text(r'≈ $6.902')),
+        findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -209,7 +220,6 @@ void main() {
     expect(offer('patin'), findsNothing);
     expect(offer('collarin'), findsOneWidget);
     expect(offer('camara:26:auto'), findsNothing);
-    expect(find.textContaining('Cabe', findRichText: true), findsOneWidget);
   });
 
   testWidgets('ver el resto', (tester) async {
@@ -265,7 +275,7 @@ void main() {
   testWidgets('con letra grande y pantalla angosta nada se corta',
       (tester) async {
     await pump(tester, cart, size: const Size(384, 1400), textScale: 1.3);
-    expect(find.text('También lo vende'), findsOneWidget);
+    expect(group('También lo vende'), findsOneWidget);
     expect(tester.takeException(), isNull);
     // El precio crece lo mismo que el renglón que lo lleva.
     expect(tester.getSize(find.text(r'+$160 c/u')).height, lessThan(24));

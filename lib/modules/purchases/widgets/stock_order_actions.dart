@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../../shared/services/workspace_manager.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../services/ali_purchase_tabs.dart';
 import '../services/stock_needs_controller.dart';
 import '../services/supplier_dues_service.dart';
 
@@ -44,6 +46,23 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
       await context.push<void>(route);
     }
     if (mounted) unawaited(stockNeeds.load());
+  }
+
+  /// Abre la confirmación de AliExpress con todo ese pedido adentro. Nulo si el
+  /// pedido no se compra ahí, o si hoy nada se puede comprar.
+  VoidCallback? aliPurchaseOf(StockOrder order) {
+    final spaces = context.read<WorkspaceManager?>();
+    final now = shopNow();
+    if (spaces == null ||
+        !aliPurchaseSteps(stockNeeds, order, now: now)
+            .any((step) => step.exact)) {
+      return null;
+    }
+    return () {
+      if (!openAliOrder(spaces, stockNeeds, order, now: now)) {
+        stockToast('No se pudo abrir AliExpress');
+      }
+    };
   }
 
   /// El chat donde quedó escrito un pedido: cuando sale, la lista cambia.

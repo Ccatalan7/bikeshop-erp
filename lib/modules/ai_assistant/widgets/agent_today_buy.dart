@@ -9,7 +9,10 @@ import '../../accounting/models/purchase_month.dart';
 import '../../accounting/services/cash_ahead_service.dart';
 import '../../accounting/widgets/purchase_budget.dart';
 import '../../messaging/providers/chat_provider.dart';
+import '../../purchases/models/ali_purchase_run.dart';
+import '../../purchases/models/ali_sale.dart';
 import '../../purchases/models/stock_cart.dart';
+import '../../purchases/models/stock_cart_row.dart';
 import '../../purchases/models/stock_need.dart';
 import '../../purchases/models/stock_need_copy.dart';
 import '../../purchases/models/stock_offer.dart';
@@ -18,8 +21,6 @@ import '../../purchases/services/stock_needs_controller.dart';
 import '../../purchases/services/supplier_dues_service.dart';
 import '../../purchases/widgets/stock_controls.dart';
 import '../../purchases/widgets/stock_order_actions.dart';
-import '../../purchases/widgets/stock_order_panel.dart'
-    show stockOrderJobDetail;
 import '../../purchases/widgets/stock_photo.dart';
 import '../models/agent_today.dart';
 import '../services/agent_today_controller.dart';
@@ -57,6 +58,9 @@ class _Draft {
 
   /// Quedó escrito en su chat desde aquí.
   bool written = false;
+
+  /// Se abrió en AliExpress desde aquí, cuando iban tantas compras registradas.
+  int? buying;
 }
 
 class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
@@ -99,15 +103,19 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
     if (!mounted) return;
     if (_needs.needs != null) {
       final order = _order;
-      // Lo escrito ya salió por su chat: lo pedido viene en camino.
-      if (_draft.written &&
-          (order == null || order.isEmpty) &&
+      // Lo escrito ya salió por su chat, o la compra ya se pagó: lo pedido viene
+      // en camino.
+      final bought = _draft.buying != null &&
+          AliPurchaseRun.registered.value > _draft.buying! &&
+          (order == null || aliPurchaseOf(order) == null);
+      if ((bought || (_draft.written && (order == null || order.isEmpty))) &&
           _sheet.outcome == null &&
           _sheet.item?.key == widget.item.key) {
         _today.settle(widget.item);
         _sheet.finish(AgentTodayOutcome(
-          'Pedido a ${widget.item.turn!.supplier}',
-          detail: 'Enviado por su chat',
+          '${bought ? 'Comprado en' : 'Pedido a'} '
+          '${widget.item.turn!.supplier}',
+          detail: bought ? 'Registrado en Compras' : 'Enviado por su chat',
         ));
       }
       _draft.order = order;
@@ -213,7 +221,8 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
     );
   }
 
-  /// Con chat, el pedido escrito; sin chat, su carro, que es donde se compra.
+  /// En AliExpress, la confirmación con todo adentro; con chat, el pedido escrito;
+  /// si no, su carro, que es donde se compra.
   AgentTodaySheetAction? _action(BuildContext context, StockOrder? order,
       {required bool loading}) {
     if (order == null) {
@@ -223,6 +232,12 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           : null;
     }
     if (order.isEmpty) return null;
+    if (aliPurchaseOf(order) case final buy?) {
+      return AgentTodaySheetAction('Comprar en AliExpress', (_) {
+        _draft.buying ??= AliPurchaseRun.registered.value;
+        buy();
+      });
+    }
     final chatId = order.chatId;
     if (chatId == null || !order.canOrder) {
       return AgentTodaySheetAction(
@@ -301,12 +316,18 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
               ),
             if (month != null && amount > 0)
               PurchaseFitResult(plan: month, amount: amount, today: widget.now),
-            if (turn.sale case final sale?)
+            if (order?.sale ?? turn.sale case final sale?)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  '${sale.expected ? 'Campaña esperada' : 'Con cupón'} '
-                  '${aliSaleDays(sale)}',
+                  switch (order?.coupon) {
+                    final coupon? => 'Cupón ${coupon.code} de '
+                        '${cashMoney((order!.listed - order.payable).round())} '
+                        '${aliSaleDays(sale)}',
+                    null =>
+                      '${sale.expected ? 'Campaña esperada' : 'Con cupón'} '
+                          '${aliSaleDays(sale)}',
+                  },
                   style: muted.copyWith(
                     fontWeight: FontWeight.w600,
                     color: stockGoodInk(context),
@@ -339,6 +360,7 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           title: stockProductName(line.part.name),
           detail:
               stockOrderJobDetail(line.job, line.part, now: widget.now.toUtc()),
+          leading: const _Photo(url: null),
           isOn: line.included,
           onTap: () => _needs.toggleJob(line),
         ),
@@ -348,8 +370,9 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           title: line.need.label,
           detail: _why(line.need),
           urgent: line.need.have <= 0,
-          quantity: line.quantity,
+          quantity: line.units,
           amount: line.net,
+          isNet: !order.noTax,
           buy: line.buy,
           isOpen: _opened.contains(line.need.key),
           onTap: () => _toggle(line.need.key),
@@ -361,8 +384,10 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
           title: line.title,
           detail: line.variant,
           quantity: line.quantity,
-          amount: line.net ?? 0,
+          amount: order.netOf(line) ?? 0,
+          isNet: !order.noTax,
           buy: line.buy,
+          photoUrl: line.photoUrl,
           step: line.packSize ?? 1,
           isOpen: _opened.contains(line.key),
           onTap: () => _toggle(line.key),
@@ -414,7 +439,21 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
     final offers = order.offersWithin(month);
     final extras = order.extras;
     final more = offers.length + extras.length;
+    final boost = order.boost, apart = order.apart;
     return [
+      if (boost != null)
+        AgentTodaySheetCard(marks: true, children: [
+          AgentTodaySheetRow(
+            key: const ValueKey('agent-today-buy-boost'),
+            title: boost.line.need.label,
+            detail: stockBoostWords(boost),
+            trailing: const AgentTodaySheetMark.adds(),
+            onTap: () {
+              _say(null);
+              unawaited(_needs.addBoost(order, boost));
+            },
+          ),
+        ]),
       ListenableBuilder(
         listenable: SupplierDuesService.shared,
         builder: (context, _) {
@@ -425,6 +464,12 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
               AgentTodaySheetFold(
                 key: const ValueKey('agent-today-buy-more'),
                 title: 'Para sumar',
+                detail: switch (order.sale?.nextOn(order.listed)) {
+                  final next? when boost == null =>
+                    'Faltan ${cashMoney(next.missing.ceil())} para el cupón de '
+                        '${cashMoney((next.coupon.off * AliSale.tax).round())}',
+                  _ => null,
+                },
                 value: '$more',
                 isOpen: _opened.contains('sumar'),
                 onTap: () => _toggle('sumar'),
@@ -439,6 +484,19 @@ class _AgentTodayBuyState extends State<AgentTodayBuy> with StockOrderActions {
                 detail: 'Va escrito en el pedido',
                 value: supplierDuesLine(dues),
                 isDatum: true,
+              ),
+            if (apart.isNotEmpty)
+              AgentTodaySheetRow(
+                key: const ValueKey('agent-today-buy-apart'),
+                title: 'No va en esta compra',
+                detail: [
+                  for (final line in apart)
+                    _needs.needFor(line.needKey)?.label ??
+                        stockProductName(line.title),
+                ].join(' · '),
+                value: '${apart.length}',
+                trailing: const AgentTodaySheetMark.goes(),
+                onTap: () => unawaited(openStockCart(_supplierId)),
               ),
             AgentTodaySheetRow(
               key: const ValueKey('agent-today-buy-cart'),
@@ -499,7 +557,9 @@ class _Thing extends StatelessWidget {
     required this.isOpen,
     required this.onTap,
     required this.onChanged,
+    required this.isNet,
     this.urgent = false,
+    this.photoUrl,
     this.step,
   });
 
@@ -508,7 +568,13 @@ class _Thing extends StatelessWidget {
   final bool urgent;
   final int quantity;
   final double amount;
+
+  /// Falta sumarle el IVA: este proveedor lo cobra aparte.
+  final bool isNet;
   final StockNeedBuy? buy;
+
+  /// La de la publicación elegida. Si no, la de la ficha.
+  final String? photoUrl;
   final int? step;
   final bool isOpen;
   final VoidCallback onTap;
@@ -528,6 +594,11 @@ class _Thing extends StatelessWidget {
     return AgentTodaySheetFold(
       title: title,
       detail: detail,
+      leading: _Photo(
+          url: photoUrl ??
+              buy?.imageUrl ??
+              buy?.ali?.photoUrl ??
+              buy?.other?.photoUrl),
       urgent: urgent,
       value: '$quantity',
       valueDetail: amount > 0 ? cashMoney(amount.round()) : 'Sin precio',
@@ -541,34 +612,25 @@ class _Thing extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (buy != null && buy.name.isNotEmpty) ...[
-              Row(children: [
-                _Photo(url: buy.imageUrl),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stockProductName(buy.name),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: muted.copyWith(color: scheme.onSurface),
-                      ),
-                      if (buy.cost > 0)
-                        Text('${cashMoney(buy.cost.round())} neto cada una',
-                            style: muted),
-                    ],
-                  ),
-                ),
-              ]),
+              Text(
+                stockProductName(buy.name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: muted.copyWith(color: scheme.onSurface),
+              ),
+              if (quantity > 0 && amount > 0)
+                Text(
+                    '${cashMoney((amount / quantity).round())} '
+                    '${isNet ? 'neto ' : ''}cada una',
+                    style: muted),
               const SizedBox(height: 8),
             ],
             Row(children: [
               StockStepper(
                 value: quantity,
                 label: title,
-                stepSize: step ?? buy?.ali?.step ?? 1,
-                least: step ?? buy?.ali?.step ?? 1,
+                stepSize: step ?? buy?.step ?? 1,
+                least: step ?? buy?.step ?? 1,
                 limit: 500,
                 touch: touch,
                 onChanged: onChanged,

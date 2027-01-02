@@ -191,6 +191,139 @@ class PurchaseMonthSummary extends StatelessWidget {
   }
 }
 
+/// El mes en una barra: lo que ya se compró o se pidió, este pedido y lo que
+/// queda después. Quien no lleva la contabilidad ve sólo lo que queda.
+class PurchaseMonthBar extends StatelessWidget {
+  const PurchaseMonthBar({super.key, required this.plan, required this.amount});
+
+  final PurchaseMonth plan;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final after = plan.left - amount;
+    final over = after < 0;
+    final spent = plan.bought + plan.ordered;
+    final ink = over ? _overInk(context) : scheme.primary;
+    final before = Color.lerp(scheme.surface, scheme.primary, 0.42)!;
+    final muted = TextStyle(
+      fontSize: 12.5,
+      height: 1.35,
+      color: scheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    Widget key(Color color, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                  color: color, borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(width: 6),
+            Flexible(child: Text(text, style: muted)),
+          ],
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: over ? 'Se pasa ' : 'Quedan '),
+            TextSpan(
+              text: aheadAbout(after),
+              style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: over ? ink : scheme.onSurface),
+            ),
+            TextSpan(text: ' ${over ? 'en' : 'para'} ${purchaseMonthOf(plan)}'),
+          ]),
+          style: muted.copyWith(fontSize: 14),
+        ),
+        if (plan.isOpen) ...[
+          const SizedBox(height: 11),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: CustomPaint(
+                painter: _MonthBarPainter(
+                  spent: spent,
+                  amount: amount,
+                  budget: plan.budget!,
+                  track: scheme.surfaceContainerHighest,
+                  before: before,
+                  ink: ink,
+                  gap: scheme.surface,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              if (spent > 0)
+                key(
+                    before,
+                    '${plan.bought > 0 ? 'Comprado' : 'Pedido'} '
+                    '${aheadAbout(spent)}'),
+              key(ink, 'Este pedido'),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MonthBarPainter extends CustomPainter {
+  const _MonthBarPainter({
+    required this.spent,
+    required this.amount,
+    required this.budget,
+    required this.track,
+    required this.before,
+    required this.ink,
+    required this.gap,
+  });
+
+  final int spent, amount, budget;
+  final Color track, before, ink, gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = track);
+    // Si se pasa, la barra es el total: se ve cuánto es este pedido.
+    final whole = spent + amount > budget ? spent + amount : budget;
+    if (whole <= 0) return;
+    final first = size.width * (spent < 0 ? 0 : spent) / whole;
+    final second = size.width * amount / whole;
+    canvas
+      ..drawRect(
+          Rect.fromLTWH(0, 0, first, size.height), Paint()..color = before)
+      ..drawRect(
+          Rect.fromLTWH(first, 0, second, size.height), Paint()..color = ink);
+    if (first > 0) {
+      canvas.drawRect(
+          Rect.fromLTWH(first - 1, 0, 2, size.height), Paint()..color = gap);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MonthBarPainter old) =>
+      old.spent != spent ||
+      old.amount != amount ||
+      old.budget != budget ||
+      old.track != track ||
+      old.before != before ||
+      old.ink != ink ||
+      old.gap != gap;
+}
+
 /// `Cabe · quedan $178.000 para diciembre`, `Se pasa · $35.000 sobre el presupuesto`.
 class PurchaseFitResult extends StatelessWidget {
   const PurchaseFitResult({

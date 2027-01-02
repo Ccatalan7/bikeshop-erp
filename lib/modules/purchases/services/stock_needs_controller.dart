@@ -6,6 +6,8 @@ import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
 import '../models/ali_offer.dart';
+import '../models/ali_purchase_run.dart';
+import '../models/ali_sale.dart';
 import '../models/part_grade.dart';
 import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
@@ -22,6 +24,7 @@ class StockOrderLine {
     required this.buy,
     this.decision,
     required this.quantity,
+    this.couponApart = false,
   });
 
   final StockNeed need;
@@ -38,7 +41,13 @@ class StockOrderLine {
           buy: buy);
   final int quantity;
 
-  double get net => buy.costFor(quantity);
+  /// El cupón va aparte y esto a su precio ([StockOrder.sale]).
+  final bool couponApart;
+
+  /// Las que llegan: de un paquete de cuatro no se compran dos.
+  int get units => (quantity / buy.step).ceil() * buy.step;
+
+  double get net => couponApart ? buy.listFor(quantity) : buy.costFor(quantity);
 }
 
 /// Un repuesto que espera un trabajo, en el pedido al proveedor que lo vende.
@@ -49,6 +58,7 @@ class StockOrderJobLine {
     required this.part,
     required this.included,
     this.decision,
+    this.couponApart = false,
   });
 
   final JobParts job;
@@ -57,6 +67,9 @@ class StockOrderJobLine {
   /// Va en este pedido. Se puede sacar: quizá se compra en otra parte.
   final bool included;
   final StockCartLine? decision;
+
+  /// Como en [StockOrderLine].
+  final bool couponApart;
   StockCartLine get edit =>
       decision ??
       StockCartLine(
@@ -66,9 +79,44 @@ class StockOrderJobLine {
           jobPartId: part.id,
           productId: part.productId);
 
+  /// A quién y a cuánto, con su publicación si es de AliExpress.
+  StockNeedBuy? get buy => switch (part.buy) {
+        null => null,
+        final bought => StockNeedBuy.fromMap({
+            'product_id': part.productId,
+            'name': part.name,
+            'sku': part.sku,
+            'image_url': part.imageUrl,
+            'supplier_id': bought.supplierId,
+            'supplier': bought.supplier,
+            'cost': bought.cost,
+            'ali': bought.ali,
+          }),
+      };
+
   int get quantity => part.quantity.ceil();
-  double get net => (part.buy?.cost ?? 0) * quantity;
+
+  /// Las que llegan, como en [StockOrderLine].
+  int get units => switch (buy?.step) {
+        null => quantity,
+        final step => (quantity / step).ceil() * step,
+      };
+  double get net => switch (buy) {
+        null => 0,
+        final buy when couponApart => buy.listFor(quantity),
+        final buy => buy.costFor(quantity),
+      };
 }
+
+/// Algo que se agrega para llegar a un cupón más grande.
+typedef StockBoost = ({
+  StockOrderLine line,
+  int units,
+
+  /// Lo que se paga de más por todo el pedido.
+  double more,
+  AliCoupon coupon,
+});
 
 /// Lo que se le pide a un proveedor, armado de las necesidades.
 @immutable
@@ -81,13 +129,23 @@ class StockOrder {
     this.jobs = const [],
     this.added = const [],
     this.offers = const [],
+    this.apart = const [],
     this.chatId,
     this.noTax = false,
+    this.sale,
   });
 
   final String supplierId;
   final String supplier;
   final String? chatId;
+
+  /// Lo de AliExpress que hoy no tiene dónde comprarse: no va en la compra ni se
+  /// suma.
+  final List<StockCartLine> apart;
+
+  /// La campaña de cupones abierta: sus cosas van a su precio y el cupón se resta
+  /// del total, como lo cobra la página.
+  final AliSale? sale;
 
   /// El proveedor no cobra IVA aparte: el costo ya es lo que se paga.
   final bool noTax;
@@ -110,6 +168,97 @@ class StockOrder {
   /// del pedido hasta que alguien lo suma.
   final List<StockOrderOffer> offers;
 
+  /// En AliExpress todo se compra de una vez, en una página: lo que hoy no tiene
+  /// dónde queda aparte. Si nada se puede, es un pedido como cualquiera y no se
+  /// esconde nada. La base hace lo mismo (`stock_orders_internal`).
+  StockOrder get inOnePage {
+    bool goes(StockNeedBuy? buy, int quantity) =>
+        buy?.buyableFor(quantity) ?? false;
+    final going = [
+      for (final line in lines)
+        if (goes(line.buy, line.quantity)) line,
+    ];
+    final working = [
+      for (final line in jobs)
+        if (!line.included || goes(line.buy, line.quantity)) line,
+    ];
+    final chosen = [
+      for (final line in added)
+        if (line.buyable) line,
+    ];
+    if (going.isEmpty &&
+        chosen.isEmpty &&
+        !working.any((line) => line.included)) {
+      return this;
+    }
+    return StockOrder(
+      supplierId: supplierId,
+      supplier: supplier,
+      chatId: chatId,
+      noTax: noTax,
+      sale: sale,
+      lines: going,
+      jobs: working,
+      added: chosen,
+      extras: extras,
+      offers: offers,
+      apart: [
+        for (final line in jobs)
+          if (!working.contains(line)) line.edit.edit(from: line.buy),
+        for (final line in lines)
+          if (!going.contains(line)) line.edit.edit(from: line.buy),
+        for (final line in added)
+          if (!line.buyable) line,
+      ],
+    );
+  }
+
+  /// Algo se puede comprar hoy. Sin eso el pedido va entero, y sumarle una cosa
+  /// dejaría aparte todas las demás.
+  bool get _buys =>
+      lines.any((line) => line.buy.buyableFor(line.quantity)) ||
+      _included.any((line) => line.buy?.buyableFor(line.quantity) ?? false) ||
+      added.any((line) => line.buyable);
+
+  /// Lo que conviene agregar para llegar al cupón que sigue: algo que igual hace
+  /// falta, y cuánto más se paga al final por eso. Sólo si sale a menos de la
+  /// mitad de lo que vale.
+  StockBoost? get boost {
+    final sale = this.sale;
+    if (sale == null || !hasTotal || !_buys) return null;
+    final now = listed, paying = payable, off = coupon?.off ?? 0;
+    StockBoost? best;
+    void offer(StockOrderLine line, int from, int units) {
+      final worth = paid(line.buy.listFor(from + units)) -
+          (from == 0 ? 0 : paid(line.buy.listFor(from)));
+      final next = sale.couponOn(now + worth);
+      if (next == null ||
+          next.off <= off ||
+          !line.buy.buyableFor(from + units)) {
+        return;
+      }
+      final more = sale.charged(now + worth) - paying;
+      if (more > worth / 2 || (best != null && more >= best!.more)) return;
+      best = (line: line, units: units, more: more, coupon: next);
+    }
+
+    for (final line in lines) {
+      final need = line.need, step = line.buy.step;
+      if (need.byEye || need.perMonth <= 0) continue;
+      for (var units = step; units <= step * 3; units += step) {
+        // Más de ocho meses guardado no es un ahorro.
+        final lasts =
+            (need.have + need.incoming + line.quantity + units) / need.perMonth;
+        if (lasts > 8 && need.suggest < line.quantity + units) break;
+        offer(line, line.quantity, units);
+      }
+    }
+    for (final line in extras) {
+      offer(line, 0, line.quantity);
+    }
+    return best;
+  }
+
   /// Las que caben en lo que queda del mes junto con este pedido. A quien no ve
   /// el presupuesto se le ofrecen todas.
   List<StockOrderOffer> offersWithin(PurchaseMonth? month) => [
@@ -120,7 +269,7 @@ class StockOrder {
   bool get hasTotal =>
       lines.every((l) => l.net > 0) &&
       _included.every((l) => l.net > 0) &&
-      added.every((l) => l.net != null);
+      added.every((l) => netOf(l) != null);
   bool get hasListings => added.any((l) => l.isListing);
   bool get canOrder =>
       lines.isNotEmpty ||
@@ -141,8 +290,8 @@ class StockOrder {
 
   int get count => lines.length + _included.length + added.length;
   int get units =>
-      lines.fold<int>(0, (sum, l) => sum + l.quantity) +
-      _included.fold<int>(0, (sum, l) => sum + l.quantity) +
+      lines.fold<int>(0, (sum, l) => sum + l.units) +
+      _included.fold<int>(0, (sum, l) => sum + l.units) +
       added.fold<int>(0, (sum, l) => sum + l.quantity);
   bool get isEmpty => lines.isEmpty && _included.isEmpty && added.isEmpty;
   bool get isNotEmpty => !isEmpty;
@@ -150,19 +299,28 @@ class StockOrder {
   double get net =>
       lines.fold(0.0, (sum, line) => sum + line.net) +
       _included.fold(0.0, (sum, line) => sum + line.net) +
-      added.fold(0.0, (sum, line) => sum + (line.net ?? 0));
+      added.fold(0.0, (sum, line) => sum + (netOf(line) ?? 0));
+
+  /// Lo que cuesta una línea puesta aparte, sin IVA.
+  double? netOf(StockCartLine line) => sale == null ? line.net : line.listNet;
 
   /// Lo que se paga por un costo neto de este proveedor.
   double paid(double net) => noTax ? net : net * 1.19;
 
   /// Lo que se paga por una línea. El precio publicado ya es el final.
-  double? paidFor(StockCartLine line) => switch (line.net) {
+  double? paidFor(StockCartLine line) => switch (netOf(line)) {
         null => null,
         final net => line.isListing ? net : paid(net),
       };
 
+  /// El código que alcanza este pedido.
+  AliCoupon? get coupon => sale?.couponOn(listed);
+
   /// Lo que se paga por el pedido entero.
-  double get payable =>
+  double get payable => sale?.charged(listed) ?? listed;
+
+  /// Lo que suman sus cosas, antes del cupón.
+  double get listed =>
       lines.fold(0.0, (sum, line) => sum + paid(line.net)) +
       _included.fold(0.0, (sum, line) => sum + paid(line.net)) +
       added.fold(0.0, (sum, line) => sum + (paidFor(line) ?? 0));
@@ -240,7 +398,14 @@ class StockOrder {
 class StockNeedsController extends ChangeNotifier {
   StockNeedsController({StockNeedsService? service, JobPartsService? parts})
       : _service = service ?? StockNeedsService(),
-        _parts = parts ?? JobPartsService.shared;
+        _parts = parts ?? JobPartsService.shared {
+    AliPurchaseRun.registered.addListener(_purchased);
+  }
+
+  /// Una compra de AliExpress quedó en el ERP: lo que trae ya no falta.
+  void _purchased() {
+    if (_needs != null) unawaited(load());
+  }
 
   final StockNeedsService _service;
   final JobPartsService _parts;
@@ -588,6 +753,14 @@ class StockNeedsController extends ChangeNotifier {
     }
   }
 
+  /// Agrega lo que lleva al cupón que sigue ([StockOrder.boost]).
+  Future<bool> addBoost(StockOrder order, StockBoost boost) {
+    final goes =
+        order.lines.any((line) => line.need.key == boost.line.need.key);
+    return editInOrder(
+        boost.line.edit, (goes ? boost.line.quantity : 0) + boost.units);
+  }
+
   /// Un cambio hecho desde el pedido de un proveedor. Sacar de ahí lo que era de
   /// otro lo devuelve al suyo: sigue faltando. Lo que no iba solo vuelve a estar
   /// así: un cero sería decidir que no se pide, y no volvería cuando le llegue.
@@ -681,7 +854,7 @@ class StockNeedsController extends ChangeNotifier {
     if (proposed <= 0) return 0;
     for (final l in _lines) {
       if (l.kind != 'product' && !l.isListing) continue;
-      if (!l.coversNeed) continue;
+      if (!l.coversNeed || l.fellThrough) continue;
       if (l.needKey == need.key ||
           (l.productId != null && l.productId == need.buy?.productId)) {
         proposed -= l.quantity;
@@ -714,7 +887,8 @@ class StockNeedsController extends ChangeNotifier {
   }
 
   /// Lo que esperan los trabajos y nadie ha pedido, por proveedor.
-  Map<String, List<StockOrderJobLine>> get _jobLines {
+  Map<String, List<StockOrderJobLine>> _jobLines(
+      AliSale? Function(String supplierId) saleOf) {
     final bySupplier = <String, List<StockOrderJobLine>>{};
     for (final job in _parts.jobs) {
       for (final part in job.parts) {
@@ -734,6 +908,7 @@ class StockNeedsController extends ChangeNotifier {
                   ? part.heard == null
                   : decision.quantity != 0,
               decision: decision,
+              couponApart: saleOf(buy.supplierId) != null,
             ));
       }
     }
@@ -767,12 +942,21 @@ class StockNeedsController extends ChangeNotifier {
       if (quantityOf(need) <= 0 && need.waits) continue;
       bySupplier.putIfAbsent(supplierId, () => []).add(need);
     }
-    StockOrderLine line(StockNeed need, int quantity) => StockOrderLine(
-        need: need,
-        buy: buyOf(need)!,
-        quantity: quantity,
-        decision: needLine(need));
-    final jobLines = _jobLines;
+    // Sólo AliExpress: los demás no cobran con cupón.
+    final sale = needs.sale?.couponApart == true ? needs.sale : null;
+    AliSale? saleOf(String supplierId) =>
+        supplier(supplierId)?.ali == true ? sale : null;
+    StockOrderLine line(StockNeed need, int quantity) {
+      final buy = buyOf(need)!;
+      return StockOrderLine(
+          need: need,
+          buy: buy,
+          quantity: quantity,
+          couponApart: saleOf(buy.supplierId!) != null,
+          decision: needLine(need));
+    }
+
+    final jobLines = _jobLines(saleOf);
     final additions = <String, List<StockCartLine>>{};
     for (final l in _lines) {
       if (l.quantity == 0 || l.kind == 'job' || l.supplierId == null) continue;
@@ -788,7 +972,7 @@ class StockNeedsController extends ChangeNotifier {
         ...bySupplier.keys,
         ...additions.keys
       })
-        StockOrder(
+        _whole(StockOrder(
           supplierId: supplierId,
           supplier: needs.supplier(supplierId)?.name ??
               jobLines[supplierId]?.first.part.buy?.supplier ??
@@ -799,6 +983,7 @@ class StockNeedsController extends ChangeNotifier {
               'Proveedor',
           chatId: needs.supplier(supplierId)?.chatId,
           noTax: supplier(supplierId)?.noTax ?? false,
+          sale: saleOf(supplierId),
           jobs: jobLines[supplierId] ?? const [],
           added: additions[supplierId] ?? const [],
           offers: _offersOf(supplierId),
@@ -810,7 +995,7 @@ class StockNeedsController extends ChangeNotifier {
             for (final need in bySupplier[supplierId] ?? const <StockNeed>[])
               if (quantityOf(need) <= 0) line(need, _proposed(need)),
           ],
-        ),
+        )),
     ];
     orders.sort((a, b) {
       if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
@@ -820,6 +1005,9 @@ class StockNeedsController extends ChangeNotifier {
     });
     return orders;
   }
+
+  StockOrder _whole(StockOrder order) =>
+      supplier(order.supplierId)?.ali == true ? order.inOnePage : order;
 
   /// Primera fila en que la misma cuenta del panel da «Se pasa», en lo que
   /// se paga: con IVA, salvo a quien no lo cobra aparte.
@@ -1020,6 +1208,7 @@ class StockNeedsController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    AliPurchaseRun.registered.removeListener(_purchased);
     _stopDrafts();
     final stop = _stopWatching;
     if (stop != null) unawaited(stop());

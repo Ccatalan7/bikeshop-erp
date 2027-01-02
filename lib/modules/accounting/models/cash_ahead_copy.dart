@@ -184,6 +184,9 @@ String purchaseLeftLabel(PurchaseMonth plan) =>
     '${plan.left < 0 ? 'Pasado' : 'Para comprar'} en '
     '${_months[plan.month.month - 1]}';
 
+/// El mes que corre: `enero`.
+String purchaseMonthOf(PurchaseMonth plan) => _months[plan.month.month - 1];
+
 /// Dónde se corta la lista de lo que falta: `Hasta aquí cabe en diciembre`.
 String purchaseCutLabel(PurchaseMonth plan) =>
     'Hasta aquí cabe en ${_months[plan.month.month - 1]}';

@@ -229,9 +229,17 @@ class StockStepper extends StatefulWidget {
     this.touch = false,
     this.face,
     this.spoken,
+    this.removes = false,
+    this.valueWidth,
   });
 
   final int value;
+
+  /// Bajar del último saca la línea: el menos pasa a ser un tarro de basura.
+  final bool removes;
+
+  /// Lo que ocupa la cifra, donde hay lugar.
+  final double? valueWidth;
 
   /// De a cuántas: las de un paquete. Con 7 y paquetes de 4, más son 8 y
   /// menos son 4.
@@ -364,10 +372,14 @@ class _StockStepperState extends State<StockStepper> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          step(Icons.remove, 'Menos', less),
+          if (widget.removes && less == 0)
+            step(Icons.delete_outline, 'Sacar', less)
+          else
+            step(Icons.remove, 'Menos', less),
           if (_typing)
             ConstrainedBox(
-              constraints: BoxConstraints(minWidth: touch ? 48 : 30),
+              constraints: BoxConstraints(
+                  minWidth: widget.valueWidth ?? (touch ? 48 : 30)),
               child: IntrinsicWidth(
                 child: TextField(
                   controller: _text,
@@ -409,7 +421,7 @@ class _StockStepperState extends State<StockStepper> {
                 onTap: typed,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minWidth: touch ? 48 : 22,
+                    minWidth: widget.valueWidth ?? (touch ? 48 : 22),
                     minHeight: height,
                   ),
                   child: Center(

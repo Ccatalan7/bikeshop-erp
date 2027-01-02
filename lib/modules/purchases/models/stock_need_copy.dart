@@ -1,5 +1,7 @@
 import '../../../shared/utils/shop_time.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../../bikeshop/models/job_parts.dart';
+import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import 'ali_offer.dart';
 import 'ali_sale.dart';
 import 'part_grade.dart';
@@ -143,6 +145,9 @@ double stockMonthsWith(StockNeed need, num units) =>
     ((need.have + need.onSite + need.coming + units) / need.perMonth)
         .clamp(0.0, double.infinity);
 
+/// Para cuánto alcanza lo que se lleva: `para 3 meses`, `para 2 años`.
+String stockReach(double months) => 'para ${stockLasts(months)!.toLowerCase()}';
+
 /// Lo mismo en un pedido: `2,8 meses`, `3 semanas`, `Más de 2 años`.
 String stockCovers(double months) {
   if (months > 24) return 'Más de 2 años';
@@ -156,6 +161,22 @@ String stockLeft(StockNeed need) => switch (need.have) {
       <= 0 => 'No queda',
       1 => 'Queda 1',
       final left => 'Quedan $left',
+    };
+
+/// De qué trabajo es un repuesto y desde cuándo falta: `Ana · desde el 27 nov`.
+String stockOrderJobDetail(JobParts job, JobPart part, {DateTime? now}) => [
+      job.who ?? job.number ?? 'Un trabajo',
+      part.heard != null
+          ? 'pedido por confirmar'
+          : 'desde ${jobPartDay(part.since, now: now ?? DateTime.now().toUtc())}',
+    ].join(' · ');
+
+/// Cómo sale: `salen 5 al mes`, `salen 6 al año`. Nada si casi no sale.
+String? stockUse(StockNeed need) => switch (need.perMonth) {
+      >= 1.5 => 'salen ${need.perMonth.round()} al mes',
+      _ when need.perMonth * 12 >= 1.5 =>
+        'salen ${(need.perMonth * 12).round()} al año',
+      _ => null,
     };
 
 /// Lo que ya se pidió: `viene 1`, `vienen 8`.

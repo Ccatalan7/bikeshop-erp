@@ -2093,6 +2093,10 @@ class MechanicJobServiceWarranty {
   final ServiceWarrantyState state;
   final int? daysRemaining;
 
+  /// Hasta cuándo responde el taller por los repuestos que puso, según el
+  /// comprobante. Nulo si no puso ninguno o si ese plazo ya venció.
+  final DateTime? partsOpenUntil;
+
   const MechanicJobServiceWarranty({
     required this.jobId,
     this.jobNumber,
@@ -2113,6 +2117,7 @@ class MechanicJobServiceWarranty {
     this.warrantyDaysSnapshot,
     this.state = ServiceWarrantyState.notStarted,
     this.daysRemaining,
+    this.partsOpenUntil,
   });
 
   factory MechanicJobServiceWarranty.fromJson(Map<String, dynamic> json) {
@@ -2152,10 +2157,15 @@ class MechanicJobServiceWarranty {
       ),
       daysRemaining:
           int.tryParse(json['warranty_days_remaining']?.toString() ?? ''),
+      partsOpenUntil: _parseDateNullable(json['parts_warranty_open_until']),
     );
   }
 
   bool get isActive => state == ServiceWarrantyState.active;
+
+  /// El taller todavía responde por algo de esta entrega: el trabajo o los
+  /// repuestos que puso. Es el filtro «Garantía vigente» de Trabajos.
+  bool get coversSomething => isActive || partsOpenUntil != null;
 
   /// Exact physical object inherited by a warranty claim from this delivered
   /// job. A valid source owns either one bicycle or one loose component, never

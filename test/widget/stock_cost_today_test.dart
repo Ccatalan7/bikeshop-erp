@@ -233,17 +233,26 @@ void main() {
       testWidgets('el carro en $name ${brightness.name}', (tester) async {
         await pump(tester, cart,
             size: size, brightness: brightness, decided: [anyway()]);
-        expect(find.text('12 %'), findsOneWidget);
-        expect(find.text('7 %'), findsOneWidget);
+        // En el teléfono, bajo el total va lo de cada una.
+        final wide = name == 'escritorio';
+        expect(find.text('subió 12 %'), wide ? findsOneWidget : findsNothing);
+        expect(find.text('bajó 7 %'), wide ? findsOneWidget : findsNothing);
         expect(find.textContaining('Hoy no tiene', findRichText: true),
             findsOneWidget);
-        expect(find.text(r'≈ $6.188'), findsOneWidget);
+        expect(find.text(r'≈ $6.188'), findsWidgets);
         expect(tester.takeException(), isNull);
         await captureFrame('costo-carro-$name-${brightness.name}');
-        await tester.tap(find.text('Cadena Andina 9 v, 116 eslabones'));
+        await tester.tap(find.text('Cadena de 9 v'));
         await tester.pumpAndSettle();
-        expect(find.text(r'$11.293 c/u · Su archivo · hoy'), findsOneWidget);
-        expect(find.text(r'Antes $10.056 c/u · 27 oct'), findsOneWidget);
+        expect(find.text('Cadena Andina 9 v, 116 eslabones'), findsOneWidget);
+        expect(
+            find.textContaining(r'$11.293 cada una  Su archivo · hoy',
+                findRichText: true),
+            findsOneWidget);
+        expect(
+            find.textContaining(r'$10.056 cada una  27 oct',
+                findRichText: true),
+            findsOneWidget);
         await captureFrame('costo-precio-$name-${brightness.name}');
       });
     }

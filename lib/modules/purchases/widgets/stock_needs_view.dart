@@ -343,6 +343,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
             onJob: _controller.toggleJob,
             onWrite: writeStockOrder,
             onOrdered: markStockOrdered,
+            buyOf: aliPurchaseOf,
             budget: known && orders.any((o) => o.isNotEmpty) ? budget : null,
           );
           if (!beside && _showsOrder) {

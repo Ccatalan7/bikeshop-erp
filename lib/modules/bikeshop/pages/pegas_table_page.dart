@@ -85,6 +85,7 @@ import '../models/job_phase.dart';
 import '../models/job_review_finding.dart';
 import '../models/job_stage.dart';
 import '../models/job_total_summary.dart';
+import '../models/service_warranty_label.dart';
 import '../widgets/customer_account_qr_dialog.dart';
 import '../widgets/customer_whatsapp_chat_button.dart';
 import '../widgets/job_status_manager.dart';
@@ -2255,7 +2256,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           if (!isDelivered) return false;
           break;
         case 'service_warranty_active':
-          if (job.serviceWarranty?.state != ServiceWarrantyState.active) {
+          if (job.serviceWarranty?.coversSomething != true) {
             return false;
           }
           break;
@@ -12618,24 +12619,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     }
   }
 
-  String? _serviceWarrantyMeta(MechanicJob job) {
-    final warranty = job.serviceWarranty;
-    if (warranty == null || warranty.state == ServiceWarrantyState.notStarted) {
-      return null;
-    }
-
-    if (warranty.state == ServiceWarrantyState.active) {
-      final days = warranty.daysRemaining;
-      if (days == null) return 'Garantía vigente';
-      if (days == 0) return 'Garantía vence hoy';
-      return 'Garantía ${days}d';
-    }
-
-    final expiry = warranty.warrantyExpiresAt;
-    return expiry == null
-        ? 'Garantía vencida'
-        : 'Venció ${DateFormat('dd/MM').format(expiry.toLocal())}';
-  }
+  String? _serviceWarrantyMeta(MechanicJob job) =>
+      serviceWarrantyRowText(job.serviceWarranty);
 
   IconData _jobTypeIcon(JobType type) {
     switch (type) {

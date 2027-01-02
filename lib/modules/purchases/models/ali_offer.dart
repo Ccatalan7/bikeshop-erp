@@ -46,6 +46,7 @@ class AliOffer {
     this.freeOver,
     this.unitCost,
     this.paid,
+    this.stock,
     this.variant,
     this.photoUrl,
     this.store,
@@ -83,12 +84,19 @@ class AliOffer {
   /// Por unidad del taller: hoy, con los paquetes que se leyeron, y en la
   /// última compra.
   final double? unitCost, paid;
+
+  /// Paquetes que quedan allá.
+  final int? stock;
   final String? variant, photoUrl, store;
   final double? rating;
   final DateTime? boughtOn, readAt, arrivesFrom, arrivesTo;
 
   bool get buyable =>
       state == AliOfferState.ok && packCost != null && shippingCost != null;
+
+  /// Si se puede comprar esa cantidad: con cuatro paquetes no se compran cinco.
+  bool sells(int quantity) =>
+      buyable && (stock ?? packsFor(quantity)) >= packsFor(quantity);
 
   /// De un paquete no se compra una parte.
   int packsFor(int quantity) => (quantity / units).ceil();
@@ -155,6 +163,7 @@ class AliOffer {
       shippingCost: number('shipping_cost'),
       unitCost: number('unit_cost'),
       paid: number('paid'),
+      stock: number('stock')?.toInt(),
       variant: raw['variant']?.toString(),
       photoUrl: raw['photo_url']?.toString(),
       store: raw['store']?.toString(),
@@ -229,9 +238,10 @@ class AliOtherListing {
   double totalFor(int quantity) =>
       quantity <= 0 ? 0 : packsFor(quantity) * packCost + shippingCost;
 
-  double _listTotalFor(int quantity) =>
-      totalFor(quantity) +
-      packsFor(quantity) * ((listCost ?? packCost) - packCost);
+  /// Lo mismo sin el descuento habitual: su precio en la página.
+  double listTotalFor(int quantity) => quantity <= 0
+      ? 0
+      : packsFor(quantity) * (listCost ?? packCost) + shippingCost;
 
   /// Cuánto menos se paga por esas unidades. Nulo si la de siempre no tiene
   /// precio hoy.
@@ -249,7 +259,7 @@ class AliOtherListing {
     if (saves == null) return usual?.state != AliOfferState.unread;
     return saves >= 1500 &&
         saves >= usual!.totalFor(quantity)! * 0.05 &&
-        _listTotalFor(quantity) < usual.listTotalFor(quantity)!;
+        listTotalFor(quantity) < usual.listTotalFor(quantity)!;
   }
 
   Uri get url => _listingUrl(itemId, skuId);

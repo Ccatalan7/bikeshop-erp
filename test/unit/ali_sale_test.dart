@@ -25,25 +25,33 @@ void main() {
     expect(sale({'off': 0}).without(90000), 90000);
   });
 
-  test('sirve el que más baja de los que alcanza', () {
-    // $104.958 con el cupón son $98.000 sin él y sin IVA.
-    expect(sale().couponFor(104959)?.code, 'INV13');
-    expect(sale().couponFor(104957)?.code, 'INV2');
-    expect(sale().couponFor(900000)?.code, 'INV20');
-    expect(sale().couponFor(9000), isNull);
-    expect(sale({'coupons': null}).couponFor(900000), isNull);
+  test('sirve el que más baja de los que alcanza, con su IVA', () {
+    // El mínimo se mira sin IVA: $116.620 son justo $98.000.
+    expect(sale().couponOn(116621)?.code, 'INV13');
+    expect(sale().couponOn(116619)?.code, 'INV2');
+    expect(sale().couponOn(900000)?.code, 'INV20');
+    expect(sale().couponOn(9000), isNull);
+    expect(sale({'coupons': null}).couponOn(900000), isNull);
+    expect(sale().charged(120000), 120000 - 13000 * 1.19);
+    expect(sale().charged(9000), 9000);
   });
 
   test('cuánto falta para el que sigue, si queda cerca', () {
-    final next = sale().nextFor(156100)!;
+    final next = sale().nextOn(173000)!;
     expect(next.coupon.code, 'INV20');
-    expect(next.missing.round(), 15260);
-    expect(sale().couponFor(156100 + next.missing + 1)?.code, 'INV20');
+    expect(next.missing.round(), 17400);
+    expect(sale().couponOn(173000 + next.missing + 1)?.code, 'INV20');
     // Para medio carro más no se dice nada.
-    expect(sale().nextFor(110000), isNull);
+    expect(sale().nextOn(120000), isNull);
     // El primero se dice igual: sin él no hay cupón.
-    expect(sale().nextFor(9000)?.coupon.code, 'INV2');
-    expect(sale().nextFor(900000), isNull);
+    expect(sale().nextOn(9000)?.coupon.code, 'INV2');
+    expect(sale().nextOn(900000), isNull);
+  });
+
+  test('el cupón va aparte sólo con la campaña abierta y sus códigos', () {
+    expect(sale().couponApart, isTrue);
+    expect(sale({'open': false}).couponApart, isFalse);
+    expect(sale({'coupons': null}).couponApart, isFalse);
   });
 
   test('hasta cuándo, o cuándo es', () {

@@ -711,6 +711,10 @@ le había comprado en 46 días.
   (`StockNeedsController.orders`): lo que decidió el equipo, las publicaciones elegidas y lo
   que espera un trabajo. Si cambia una regla en la app, cambia aquí: comparados el
   2026-12-29 con los seis proveedores, dieron lo mismo al peso.
+- **El de AliExpress es una compra lista** (2027-01-01): cuenta sólo lo que hoy se puede comprar
+  ahí, con el cupón que alcanza restado, y su botón abre la confirmación con todo adentro. Lo que
+  no tiene dónde comprarse se nombra aparte (`apart`). «Comprar desde el ERP» en
+  `aliexpress-connection-contract.md`.
 - `stock_supplier_turns_internal` dice a quién le toca:
   - pasó lo que suele pasar entre una compra y la otra, y ya hay la mitad de lo que se le
     suele comprar (la mitad de sus últimas seis facturas);

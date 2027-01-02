@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/ali_purchase_run.dart';
 import '../models/ali_sale.dart';
 
 /// La cuenta con que el taller compra en AliExpress, autorizada para leer
@@ -157,6 +158,24 @@ class AliAccountService {
         _ => 'No se pudo traer',
       });
     }
+  }
+
+  /// Qué producto es cada opción que va a la confirmación: así la compra vuelve
+  /// reconocida (20270101250000).
+  Future<void> noteCheckout(Iterable<AliPurchaseStep> steps) async {
+    final items = [
+      for (final step in steps)
+        if (step.exact && step.productId != null && step.units >= step.packs)
+          {
+            'item_id': step.itemId,
+            'sku_id': step.skuId,
+            'product_id': step.productId,
+            'units': step.units ~/ step.packs,
+          },
+    ];
+    if (items.isEmpty) return;
+    await _supabase
+        .rpc('note_aliexpress_checkout_v1', params: {'p_items': items});
   }
 
   Future<AliPurchase> purchase(String number) async =>

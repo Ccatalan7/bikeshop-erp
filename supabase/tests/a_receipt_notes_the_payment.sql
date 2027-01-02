@@ -73,7 +73,7 @@ insert into public.suppliers (id, tenant_id, name, legal_name, rut, is_active) v
   (pg_temp.id(31), pg_temp.id(1), 'Rodados del Sur', 'Importadora Rodados SpA', '76.000.111-1', true),
   (pg_temp.id(32), pg_temp.id(1), 'Repuestos Norte', null, '76.000.222-2', true);
 insert into public.supplier_orders (id, tenant_id, supplier_id, origin, order_ref, ordered_at, net_amount, tax_amount, total_amount, lines_state)
-values (pg_temp.id(41), pg_temp.id(1), pg_temp.id(31), 'mail', '48213', now() - interval '3 days', 138571, 26329, 164900, 'ok');
+values (pg_temp.id(41), pg_temp.id(1), pg_temp.id(31), 'mail', '48213', pg_temp.a_las(pg_temp.lunes(0) - 3), 138571, 26329, 164900, 'ok');
 
 create function pg_temp.soy(p_n integer) returns void language sql as $$
   select set_config('request.jwt.claims', case when p_n = 0 then '{}' else jsonb_build_object('role', 'authenticated', 'sub', pg_temp.id(90 + p_n))::text end, true),

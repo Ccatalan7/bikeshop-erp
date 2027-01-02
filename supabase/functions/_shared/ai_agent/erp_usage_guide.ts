@@ -126,6 +126,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "decir que no es de una. En el computador sale en «Hoy». Nada se anota hasta que alguien " +
   "lo confirma; cuando llegue la cartola, esa transferencia se concilia sola. Desde la " +
   "versión 1.29.0; en una anterior el aviso llega sin botones.\n" +
+  "- Anotar el cobro de WhatsApp: se anota solo. El recibo llega por correo en dólares y, " +
+  "cuando la cartola trae el cargo, queda el gasto en «Servicios Digitales» con los días " +
+  "que paga. En la cartola sale como «FACEBK»: no es publicidad.\n" +
   "- Sumar al pedido de un proveedor algo que falta y viene de otro: Compras → tocar el " +
   "proveedor → «También lo vende» → «+3». Sale del pedido del otro; para dejarlo como " +
   "estaba, se saca con la equis y vuelve solo. «≈» es que a ese proveedor nunca se le ha " +
@@ -145,6 +148,10 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "está lista» (pasa a Terminado y emite la factura si el cliente ya había aprobado). Eso " +
   "lo lee uno o dos minutos después del mensaje. Si alguien movió el trabajo o cambió una " +
   "línea después del mensaje, pregunta. Desde la versión 1.25.0.\n" +
+  "- Lo que Claude le contesta solo a un cliente, con el taller cerrado o cuando nadie " +
+  "alcanza a responder, termina con la línea «Respuesta automática». Lo que manda una " +
+  "persona no la lleva, aunque lo haya escrito Claude. Si el cliente pide hablar con " +
+  "alguien, queda en «Hoy» para el equipo. Funciona en cualquier versión.\n" +
   "- Una bici terminada que se paga en el local con tarjeta o efectivo pasa sola a " +
   "Entregado a los veinte minutos, si nadie la marcó y el cliente no escribió después de " +
   "pagar; ahí le llega su comprobante. Con una transferencia no: se marca a mano.\n" +
@@ -303,32 +310,40 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "abre el carro.\n" +
   "- AliExpress se pide cuando hay cupón: sus códigos bajan todo el pedido y salen por " +
   "campaña, los primeros siete días de cada mes y casi siempre otra a mitad de mes. Su carro " +
-  "espera la que viene si esperar cuesta menos que el cupón, y el total que muestra ya lo " +
-  "cuenta: comprado un día sin campaña sale cerca de 10 % más. El carro dice cuándo es y, " +
-  "abierta, qué código sirve para ese total, con «Copiar», y cuánto falta para el que sigue. " +
-  "Desde la versión 1.23.0.\n" +
-  "- Pagar en AliExpress con el cupón: en su carro, «Comprar en AliExpress» (en el teléfono, " +
-  "«Comprar») abre cada publicación en el navegador del ERP, una por una. La franja de abajo " +
-  "dice qué opción elegir y cuántos paquetes; se agrega con el botón de AliExpress y se " +
-  "aprieta «Siguiente», o «Saltar». Al final queda el carro de AliExpress con el código para " +
-  "copiar y cuánto debería dar. Paga la persona. En la página web del ERP no hay navegador: " +
-  "ahí se abre cada una aparte. Desde la versión 1.23.0.\n" +
-  "- Comprar en AliExpress: su carro está en Compras → Lo que no puede faltar, tocando " +
-  "«AliExpress» en el pedido. Su total es lo que se paga: no lleva IVA aparte. Para " +
-  "que el ERP lea los precios de hoy hay que autorizar la cuenta con que se compra: " +
-  "ahí mismo, «Conectar» (o «Autorizar de nuevo», cada dos meses), y se entra en la " +
-  "página de AliExpress. El botón sale sólo cuando falta, a quien puede editar " +
-  "ajustes. El ERP no paga ni pide la contraseña.\n" +
+  "espera la que viene si esperar cuesta menos que el cupón. La boleta del carro dice cuándo " +
+  "es o, abierta, qué código alcanza ese total y cuánto baja; se toca para copiarlo. Si " +
+  "agregando algo que igual hace falta se llega a un código más grande y casi no se paga de " +
+  "más, lo ofrece con «Sumar». Desde la versión 1.34.0 así; los códigos, desde la 1.23.0.\n" +
+  "- Comprar en AliExpress: el ERP arma la compra y «Comprar en AliExpress» abre su " +
+  "confirmación en el navegador del ERP, con todo el pedido adentro. Está en el carro (en el " +
+  "teléfono, «Comprar»), en «Pedir a AliExpress» de «Hoy», en Compras → Lo que no puede " +
+  "faltar y en el pedido que muestra el asistente. Ahí falta poner el código, que se copia " +
+  "en la franja de abajo, y pagar: eso lo hace la persona. La primera vez en cada equipo " +
+  "AliExpress pide entrar a la cuenta. Después de pagar, la franja dice «Compra registrada» y " +
+  "lo comprado sale solo del carro: no se registra a mano. En la página web del ERP la " +
+  "confirmación se abre en otra pestaña. Desde la versión 1.34.0; en una anterior se abría " +
+  "cada publicación por separado.\n" +
+  "- «No va en esta compra», en el carro de AliExpress: lo que hoy no tiene dónde comprarse " +
+  "(sin stock, sin publicación o en duda). No se suma al total. «Buscar» o «Comparar» le " +
+  "encuentra una y pasa a la compra. Desde la versión 1.34.0.\n" +
+  "- El carro de un proveedor: cada producto es una fila con cuántos se llevan, para cuánto " +
+  "alcanzan, cada uno y el total; tocarla muestra lo demás (lo que costó antes, quién lo " +
+  "vende, cuándo llega) y «Sacar del carro». Los grupos dicen qué falta: «Por confirmar», " +
+  "«Listas», «Ya hay para más de un año». Se abre en Compras → Lo que no puede faltar, " +
+  "tocando el proveedor en el pedido. El de AliExpress no lleva IVA aparte, y para leer sus " +
+  "precios de hoy hay que autorizar la cuenta con que se compra: ahí mismo, «Conectar» (o " +
+  "«Autorizar de nuevo», cada dos meses), en la página de AliExpress. El botón sale sólo " +
+  "cuando falta, a quien puede editar ajustes. El ERP no paga ni pide la contraseña.\n" +
   "- La misma pieza en otra tienda de AliExpress: el ERP la busca solo por la foto, una " +
-  "vez por semana, para lo que falta. Sale en el carro, debajo del renglón, únicamente si " +
+  "vez por semana, para lo que falta. Sale en el carro, bajo el total de la fila, únicamente si " +
   "con el envío se paga menos por lo que se lleva, en tiendas con nota de 4,6 o más, " +
-  "reseñas y ventas; «Ver» abre la publicación y, abajo, dice qué opción elegir, y con «Al " +
+  "reseñas y ventas. Al tocarla se abre la publicación y, abajo, dice qué opción elegir, y con «Al " +
   "carro» reemplaza a la de siempre. No ve Combo Ahorro, SuperOfertas, monedas ni cupones. " +
   "La cantidad del carro también se escribe, y lo que viene en caja se pide por caja. En " +
   "pantalla desde la versión 1.22.0.\n" +
   "- Lo que se compró en AliExpress sin que quedara en qué publicación: el ERP la busca " +
-  "solo. En el carro dice «Por confirmar» si es la misma, y su precio de hoy ya está en el " +
-  "total; «En duda» si falta saber algo (el modelo, la medida), y ése no se suma. «Comparar» " +
+  "solo. En el carro queda en «Por confirmar» si es la misma, y su precio de hoy ya está en el " +
+  "total; «En duda» si falta saber algo (el modelo, la medida), y ése no se compra. «Comparar» " +
   "muestra las dos fotos, cuánto sale y cuánto deja: «Es la misma» la deja guardada y «No " +
   "es» la descarta. Con el precio de verdad puede dejar de convenir o cambiar cuántas se " +
   "piden: el aviso lo dice, con «Deshacer». Desde la versión 1.28.0.\n" +

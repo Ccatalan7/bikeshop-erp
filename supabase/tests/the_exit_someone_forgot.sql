@@ -9,6 +9,8 @@ select set_config('request.jwt.claim.sub', '', true);
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
   ('f0400000-0000-4000-8000-000000000001', 'Taller Olvido', 'olvido@example.invalid', 'America/Santiago', true),
   ('f0400000-0000-4000-8000-000000000002', 'Otro Taller', 'otro-olvido@example.invalid', 'America/Santiago', true);
+-- Un feriado de verdad cierra el taller (el 2027-01-01 cayeron aquí): esta prueba pone su propio horario.
+delete from public.workshop_calendar_days where tenant_id = 'f0400000-0000-4000-8000-000000000001';
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select ('f0400000-0000-4000-8000-0000000000' || n)::uuid, 'authenticated', 'authenticated', 'olvido' || n || '@example.invalid', '', now(),
        '{"account_type": "erp_staff"}'::jsonb, '{}', now(), now()

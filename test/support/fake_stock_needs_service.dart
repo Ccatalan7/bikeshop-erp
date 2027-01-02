@@ -17,6 +17,9 @@ class FakeStockNeedsService implements StockNeedsService {
 
   /// Con cuánta plata se contó cuando no alcanza para todo.
   double? tightMoney;
+
+  /// La campaña de AliExpress que está abierta, con sus códigos.
+  Map<String, Object?>? sale;
   int detailLoads = 0;
   Map<String, Object?> forecast = const {};
   Map<String, Object?> calendar = const {'events': []};
@@ -402,12 +405,14 @@ class FakeStockNeedsService implements StockNeedsService {
       'suppliers': suppliers,
       'forecast_enabled': forecastEnabled,
       'tight_money': tightMoney,
+      'sale': sale,
     })!;
     return StockNeeds(
         needs: response.needs,
         suppliers: response.suppliers,
         forecastEnabled: forecastEnabled,
         tightMoney: tightMoney,
+        sale: response.sale,
         tenantId: tenant,
         cart: cart.values.toList(),
         cartSuppliers: [

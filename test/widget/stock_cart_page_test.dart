@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
@@ -8,6 +9,7 @@ import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
 import 'package:vinabike_erp/modules/purchases/services/ali_purchase_tabs.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 import 'package:vinabike_erp/modules/purchases/widgets/ali_match_sheet.dart';
+import 'package:vinabike_erp/modules/purchases/widgets/stock_cart_detail.dart';
 import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -103,18 +105,22 @@ void main() {
         await pump(tester, phone: phone, brightness: brightness);
         expect(find.text('Carro de AliExpress'), findsOneWidget);
         expect(find.text('Conectar'), findsOneWidget);
-        expect(find.text('Ya hay para más de un año'), findsOneWidget);
+        expect(
+            find.textContaining('Ya hay para más de un año'), findsOneWidget);
         expect(find.text('Sacar los tres'), findsOneWidget);
         expect(find.text('Ya lo pedí'), findsNothing);
+        // Lo que no se sabe si calza va primero, y dice qué falta saber.
+        expect(
+            find.textContaining('Falta saber · Qué cáliper'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await captureFrame(name);
-        if (phone) {
-          // Todo es de AliExpress: el botón dice lo que se hace ahí.
-          await tester.tap(find.text('Comprar'));
-          await tester.pumpAndSettle();
-        }
-        expect(find.text('Abrir en AliExpress'), findsOneWidget);
+        await tester.tap(find.text('Pastillas de resina').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(StockCartDetail), findsOneWidget);
+        expect(find.text('Ver en AliExpress'), findsOneWidget);
+        expect(find.text('Sacar del carro'), findsOneWidget);
         expect(tester.takeException(), isNull);
+        await captureFrame('$name-detalle');
       });
     }
   }
@@ -135,7 +141,7 @@ void main() {
         'ali': {
           'state': 'ok',
           'item_id': '10050000000001$units',
-          'sku_id': '$units',
+          'sku_id': '12000000$units',
           'units': 1,
           'shipping_cost': 0,
           'arrives_from': '2027-01-09',
@@ -168,7 +174,7 @@ void main() {
     Map<String, Object?> other(int units, int packs, double pack) => {
           'other': {
             'item_id': '1005000000000999',
-            'sku_id': '99',
+            'sku_id': '120000099',
             'units': units,
             'packs': packs,
             'pack_cost': pack,
@@ -225,6 +231,7 @@ void main() {
                   43000,
                   elsewhere ? {'state': null, ...other(1, 1, 38500)} : null),
             ]);
+    if (sale?['open'] == true && sale?['coupons'] != null) shop.sale = sale;
     c = StockNeedsController(service: shop, parts: parts);
     addTearDown(c.dispose);
     final account = FakeAliAccountService({
@@ -255,31 +262,54 @@ void main() {
     return account;
   }
 
+  /// El total grande, o el de abajo en el teléfono.
+  Finder total(bool phone) => find.descendant(
+      of: phone
+          ? find.byKey(const ValueKey('cart-sheet'))
+          : find.byKey(const ValueKey('cart-total')),
+      matching: find.byType(Text),
+      matchRoot: true);
+  void expectTotal(WidgetTester tester, String amount, {bool phone = false}) =>
+      expect(tester.widget<Text>(total(phone).first).data, amount);
+
+  /// Lo de una fila, por su clave.
+  Finder inRow(String key, Finder what) =>
+      find.descendant(of: find.byKey(ValueKey('cart-$key')), matching: what);
+
   for (final phone in [false, true]) {
     for (final brightness in Brightness.values) {
       final name =
           'carro-hoy-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
       testWidgets(name, (tester) async {
         await pumpToday(tester, phone: phone, brightness: brightness);
-        // 11.000 + 17.400 + 41.000 + 2.980 + 43.000: paquetes enteros, y lo
-        // que no se puede volver a comprar, con su última compra.
-        expect(find.text(r'$115.380'), findsWidgets);
-        for (final moved in ['Subió 15 %', 'Bajó 17 %']) {
-          expect(find.bySemanticsLabel(RegExp('$moved desde la última compra')),
-              findsOneWidget);
-        }
-        expect(find.textContaining('Sin stock'), findsOneWidget);
+        // 11.000 + 17.400 + 41.000: paquetes enteros. Lo agotado y lo que nunca se
+        // compró allá no tienen dónde, y no se suman.
+        expectTotal(tester, r'$69.400', phone: phone);
         expect(find.text('Conectar'), findsNothing);
         if (!phone) {
-          expect(find.textContaining('2 paquetes de 4 · Llega 9–17 ene'),
+          expect(
+              inRow('need:pastillas', find.text('subió 15 %')), findsOneWidget);
+          expect(inRow('need:disco', find.text('bajó 17 %')), findsOneWidget);
+          expect(inRow('need:pastillas', find.text(r'$1.375')), findsOneWidget);
+          expect(find.textContaining('Precios de hoy '), findsOneWidget);
+        } else {
+          expect(inRow('need:pastillas', find.text(r'$1.375 c/u')),
               findsOneWidget);
-          expect(find.textContaining('Viene en juego'), findsOneWidget);
-          expect(find.textContaining('Precios de AliExpress · hoy '),
-              findsOneWidget);
-          // Se abre lo que hoy se puede comprar: ni lo agotado ni lo que
-          // nunca se compró allá.
-          expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
         }
+        // «Quedan 1 · salen 4 al mes», y para cuánto alcanza con éstas.
+        expect(inRow('need:pastillas', find.text('Queda 1 · salen 4 al mes')),
+            findsOneWidget);
+        expect(
+            inRow('need:pastillas', find.text('para 2 meses')), findsOneWidget);
+        await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('cart-need:maza')), 160,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.textContaining('No va en esta compra'), findsOneWidget);
+        expect(inRow('need:adaptador', find.textContaining('Sin stock')),
+            findsOneWidget);
+        expect(inRow('need:maza', find.textContaining('Sin publicación')),
+            findsOneWidget);
+        expect(find.text('Buscar ›'), findsNWidgets(2));
         expect(tester.takeException(), isNull);
         await captureFrame(name);
       });
@@ -293,20 +323,19 @@ void main() {
       testWidgets(name, (tester) async {
         await pumpToday(tester,
             phone: phone, brightness: brightness, elsewhere: true);
-        // Lo que falta sale $2.400 menos; lo agotado y lo que nunca se compró
-        // allá, sin decir cuánto se gana.
-        expect(
-            find.bySemanticsLabel(RegExp(r'^\$2\.400 menos\. Otra tienda '
-                r'inventada · 4,7 · 900\+ vendidos · 3 paquetes de 2\. '
-                r'\$15\.000\. Ver la publicación$')),
+        // Por menos en otra: se dice bajo su total, sin otra fila.
+        expect(inRow('need:disco', find.text(r'en otra $15.000 ›')),
             findsOneWidget);
         expect(
-            find.bySemanticsLabel(RegExp(r'^En otra publicación\. .*\$3\.150')),
+            find.bySemanticsLabel(RegExp(r'^\$2\.400 menos en otra '
+                r'publicación, a \$15\.000')),
             findsOneWidget);
-        expect(find.bySemanticsLabel(RegExp(r'^En AliExpress\. .*\$38\.500')),
+        // Lo agotado se compra en la otra, a lo que cobra ésa; y lo que nunca se
+        // supo dónde no cuenta hasta que se diga.
+        expect(inRow('need:adaptador', find.text(r'$3.150')), findsOneWidget);
+        expect(inRow('need:adaptador', find.text('en otra tienda ›')),
             findsOneWidget);
-        // El total del carro sigue siendo el de lo que hay en el carro.
-        expect(find.text(r'$115.380'), findsWidgets);
+        expectTotal(tester, r'$72.550', phone: phone);
         expect(tester.takeException(), isNull);
         await captureFrame(name);
       });
@@ -325,8 +354,8 @@ void main() {
         if (!codes) 'expected': true,
         if (codes)
           'coupons': [
-            {'code': 'INV13', 'over': 98000, 'off': 13000},
-            {'code': 'INV16', 'over': 120000, 'off': 16000},
+            {'code': 'INV5', 'over': 40000, 'off': 5000},
+            {'code': 'INV9', 'over': 65000, 'off': 9000},
           ],
       };
 
@@ -337,9 +366,11 @@ void main() {
       testWidgets(name, (tester) async {
         final spaces = WorkspaceManager();
         addTearDown(spaces.dispose);
-        final box = find.byKey(const ValueKey('ali-coupon'));
-        Finder inBox(String text) =>
-            find.descendant(of: box, matching: find.textContaining(text));
+        Future<void> bill() async {
+          if (!phone) return;
+          await tester.tap(find.byKey(const ValueKey('cart-sheet')));
+          await tester.pumpAndSettle();
+        }
 
         // Falta para la campaña: cuándo es, y cuánto saldría hoy.
         await pumpToday(tester,
@@ -347,49 +378,92 @@ void main() {
             brightness: brightness,
             spaces: spaces,
             sale: campaign(from: 3, to: 9, codes: false));
-        expect(box, findsOneWidget);
-        expect(inBox('Con cupón'), findsOneWidget);
-        expect(inBox('Hoy, sin cupón'), findsOneWidget);
-        expect(inBox(r'cerca de $128.200'), findsOneWidget);
-        expect(find.text('Copiar'), findsNothing);
-        expect(find.text(phone ? 'Comprar' : 'Comprar en AliExpress'),
-            findsOneWidget);
-        expect(find.byIcon(Icons.open_in_new), findsNothing);
-        if (!phone) {
-          expect(find.textContaining('Llega, si se paga el '), findsOneWidget);
-        }
+        await bill();
+        expect(find.textContaining('Con cupón, '), findsOneWidget);
+        // $69.400 son con el 10 % que se espera: hoy, $77.111.
+        expect(find.text(r'$77.111'), findsOneWidget);
+        expect(find.text(r'−$7.711'), findsOneWidget);
+        expect(find.textContaining('si se paga el '), findsOneWidget);
+        expect(find.text('Comprar en AliExpress'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await captureFrame('$name-espera');
 
-        // Abierta: el código, y cuánto falta para el que sigue.
+        // Abierta: cada cosa a su precio y el cupón aparte, como en la página.
         await tester.pumpWidget(const SizedBox());
         await pumpToday(tester,
             phone: phone,
             brightness: brightness,
             spaces: spaces,
             sale: campaign());
-        expect(inBox('INV13'), findsOneWidget);
-        expect(inBox(r'−$13.000'), findsOneWidget);
-        expect(inBox(r'El que sigue, −$16.000'), findsOneWidget);
-        expect(inBox('sin cupón'), findsNothing);
-        expect(tester.takeException(), isNull);
+        // 11.000 + 24.600 + 41.000, menos 5.000 y su IVA.
+        expectTotal(tester, r'$70.650', phone: phone);
         await captureFrame(name);
+        await bill();
+        expect(find.text(r'$76.600'), findsOneWidget);
+        expect(find.text('INV5'), findsOneWidget);
+        expect(find.text(r'−$5.950'), findsOneWidget);
+        expect(find.text(r'$70.650'), findsWidgets);
+        expect(tester.takeException(), isNull);
+        if (phone) await captureFrame('$name-boleta');
       });
     }
   }
 
+  testWidgets('un cupón más grande se alcanza con algo que igual hace falta',
+      (tester) async {
+    await pumpToday(tester, sale: campaign());
+    // $76.600 son $64.370 sin IVA: faltan $750 para el que sigue. Cuatro pares de
+    // pastillas más valen $5.000, y el cupón sube $4.760.
+    final card = find.byKey(const ValueKey('cart-boost'));
+    expect(find.descendant(of: card, matching: find.text('Pastillas B01')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: card,
+            matching: find.text(r'4 más por $240 · el cupón pasa a $10.710')),
+        findsOneWidget);
+    await captureFrame('carro-cupon-sumar');
+    await tester.tap(find.text('Sumar'));
+    await tester.pumpAndSettle();
+    expect(shop.cart['need:pastillas']?.quantity, 12);
+    expectTotal(tester, r'$70.890');
+    expect(find.text('INV9'), findsOneWidget);
+    expect(card, findsNothing, reason: 'No hay otro más grande');
+  });
+
+  testWidgets('el código se copia al tocarlo', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await pumpToday(tester, sale: campaign());
+    await tester.tap(find.byKey(const ValueKey('cart-coupon')));
+    await tester.pump();
+    expect(copied, ['INV5']);
+    expect(find.text('Copiado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('INV5'), findsOneWidget);
+  });
+
   testWidgets('la campaña partió y sus códigos todavía no se leen',
       (tester) async {
     await pumpToday(tester, sale: campaign(codes: false));
-    expect(find.text('Campaña esperada'), findsOneWidget);
-    expect(find.text('en la portada de AliExpress'), findsOneWidget);
-    expect(find.text(r'cerca de $128.200'), findsOneWidget);
+    expect(find.textContaining('Cupón, hasta el '), findsOneWidget);
+    expect(find.text('Código en la portada de AliExpress'), findsOneWidget);
+    expect(find.text(r'$77.111'), findsOneWidget);
     await captureFrame('carro-cupon-sin-codigos');
   });
 
-  testWidgets('sin campaña cerca no hay recuadro', (tester) async {
+  testWidgets('sin campaña cerca no se habla de cupón', (tester) async {
     await pumpToday(tester);
-    expect(find.byKey(const ValueKey('ali-coupon')), findsNothing);
+    expect(find.textContaining('upón'), findsNothing);
+    expect(find.text('3 productos · 15 unidades'), findsOneWidget);
   });
 
   testWidgets('comprar lleva cada cosa con su opción y sus paquetes',
@@ -406,17 +480,21 @@ void main() {
         (step.key, step.variant, step.packs, step.units, step.paid)
     ], [
       ('need:pastillas', 'Opción inventada', 2, 8, 11000),
-      ('need:disco', 'Opción inventada', 3, 6, 17400),
+      // A su precio de la página: el cupón va aparte.
+      ('need:disco', 'Opción inventada', 3, 6, 24600),
       ('need:freno', 'Opción inventada', 1, 1, 41000),
     ]);
     // Lo agotado y lo que nunca se compró allá no tienen dónde.
     expect(run.missing, 2);
     expect(spaces.activeWorkspace, same(tab));
-    expect(run.sale?.open, isTrue);
-    expect(tab.initialRoute, contains('skuId%3D8'));
+    expect(Uri.decodeFull(tab.initialRoute),
+        contains('100500000000018:120000008:2,100500000000016:120000006:3'));
+    // Lo que dice la franja es lo que dice el carro.
+    expect(run.total, closeTo(70650, 1));
+    expect(run.coupon?.code, 'INV5');
   });
 
-  testWidgets('lo que sólo está en otra publicación se compra ahí',
+  testWidgets('lo agotado se compra en la otra publicación que se conoce',
       (tester) async {
     final spaces = WorkspaceManager();
     addTearDown(spaces.dispose);
@@ -424,17 +502,16 @@ void main() {
     await tester.tap(find.text('Comprar en AliExpress'));
     await tester.pump();
     final run = aliPurchaseRun(spaces.workspaces.last)!;
-    expect(run.missing, 0);
+    expect(run.missing, 1, reason: 'La maza todavía no se confirma');
     expect([
       for (final step in run.steps)
         (step.key, step.store, step.skuId, step.packs, step.units, step.paid)
     ], [
-      ('need:pastillas', 'Tienda inventada', '8', 2, 8, 11000),
+      ('need:pastillas', 'Tienda inventada', '120000008', 2, 8, 11000),
       // Conviene la otra, pero la del carro es la de siempre.
-      ('need:disco', 'Tienda inventada', '6', 3, 6, 17400),
-      ('need:freno', 'Tienda inventada', '1', 1, 1, 41000),
-      ('need:adaptador', 'Otra tienda inventada', '99', 1, 10, 3150),
-      ('need:maza', 'Otra tienda inventada', '99', 1, 1, 38500),
+      ('need:disco', 'Tienda inventada', '120000006', 3, 6, 24600),
+      ('need:freno', 'Tienda inventada', '120000001', 1, 1, 41000),
+      ('need:adaptador', 'Otra tienda inventada', '120000099', 1, 10, 3150),
     ]);
   });
 
@@ -445,7 +522,7 @@ void main() {
   List<Map<String, Object?>> foundNeeds({bool on = true}) {
     Map<String, Object?> listing(String item, Map<String, Object?> over) => {
           'item_id': item,
-          'sku_id': '7',
+          'sku_id': '120000007',
           'units': 1,
           'packs': 1,
           'shipping_cost': 0,
@@ -509,28 +586,24 @@ void main() {
       testWidgets(name, (tester) async {
         await pumpToday(tester,
             phone: phone, brightness: brightness, needs: foundNeeds());
-        expect(find.text(r'$46.000'), findsWidgets);
-        expect(find.textContaining('Por confirmar'), findsNWidgets(2));
-        // La dudosa dice qué falta y cuánto saldría; no está en el total.
-        expect(
-            find.bySemanticsLabel(RegExp(r'^En duda · el modelo\. Otra tienda '
-                r'inventada · 4,7 · 150 reseñas\. \$6\.400\. Comparar$')),
-            findsOneWidget);
-        expect(
-            find.byKey(const ValueKey('cart-match-need:collar')), findsNothing);
-        expect(
-            find.bySemanticsLabel(RegExp('Subió 24 % desde la última compra')),
-            findsOneWidget);
-        expect(find.textContaining('En AliExpress'), findsNothing);
+        // 11.000 + 23.500 + 3.600. La dudosa y la que no apareció no van.
+        expectTotal(tester, r'$38.100', phone: phone);
+        expect(find.textContaining('Por confirmar'), findsOneWidget);
+        expect(find.text('Comparar las 2 ›'), findsOneWidget);
         if (!phone) {
-          expect(find.textContaining('2 paquetes de 10 · Llega 9–17 ene'),
-              findsOneWidget);
+          expect(inRow('need:maza', find.text('subió 24 %')), findsOneWidget);
         }
+        await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('cart-need:collar')), 160,
+            scrollable: find.byType(Scrollable).first);
+        expect(inRow('need:a01', find.textContaining('En duda · el modelo')),
+            findsOneWidget);
+        expect(inRow('need:a01', find.text('Comparar ›')), findsOneWidget);
+        expect(inRow('need:collar', find.text('Buscar ›')), findsOneWidget);
         expect(tester.takeException(), isNull);
         await captureFrame(name);
 
-        await tester
-            .tap(find.byKey(const ValueKey('cart-match-need:a01')).first);
+        await tester.tap(inRow('need:a01', find.text('Comparar ›')));
         await tester.pumpAndSettle();
         final sheet = find.byType(AliMatchView);
         Finder inSheet(String text) =>
@@ -565,15 +638,14 @@ void main() {
     }
   }
 
-  testWidgets('con el interruptor apagado se ve igual que antes',
+  testWidgets('con el interruptor apagado lo encontrado no se compra',
       (tester) async {
     await pumpToday(tester, needs: foundNeeds(on: false));
-    // 11.000 + 19.000 + 4.000 + 4.000 + 3.900: el costo de cada última compra.
-    expect(find.text(r'$41.900'), findsWidgets);
+    expectTotal(tester, r'$11.000');
     expect(find.textContaining('Por confirmar'), findsNothing);
     expect(find.textContaining('En duda'), findsNothing);
-    expect(find.bySemanticsLabel(RegExp(r'^En AliExpress\. .*\$23\.500')),
-        findsOneWidget);
+    expect(find.textContaining('No va en esta compra'), findsOneWidget);
+    expect(find.text('Buscar ›'), findsNWidgets(4));
   });
 
   testWidgets('comprar lleva a lo encontrado, y lo dudoso queda sin dónde',
@@ -593,6 +665,34 @@ void main() {
       ('need:piola', '1005000000000502', 2, 3600, true),
     ]);
     expect(run.missing, 2);
+    expect(run.total, 38100);
+  });
+
+  testWidgets('las que faltan confirmar se comparan una tras otra',
+      (tester) async {
+    await pumpToday(tester, needs: foundNeeds());
+    await tester.tap(find.text('Comparar las 2 ›'));
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+        of: find.byType(AliMatchView), matching: find.text(text));
+    expect(inSheet('Maza delantera 32 perforaciones'), findsOneWidget);
+    await tester.tap(find.text('Es la misma'));
+    await tester.pumpAndSettle();
+    expect(inSheet('Terminal de piola'), findsOneWidget);
+    await tester.tap(find.text('Es la misma'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AliMatchView), findsNothing);
+    expect(shop.finds, [
+      ('p-maza', '1005000000000501', true),
+      ('p-piola', '1005000000000502', true),
+    ]);
+    // Cerrar una sin contestar corta: no aparece la siguiente.
+    await tester.tap(find.text('Comparar las 2 ›'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(AliMatchView), findsNothing);
+    expect(shop.finds, hasLength(2));
   });
 
   testWidgets('se confirma mirando las dos fotos, y queda la de siempre',
@@ -601,23 +701,23 @@ void main() {
     shop.onFind = (item, same) => buyIn('a01')['ali'] = {
           'state': 'ok',
           'item_id': item,
-          'sku_id': '7',
+          'sku_id': '120000007',
           'units': 1,
           'pack_cost': 1600,
           'shipping_cost': 0,
           'paid': 1000,
         };
-    final line = find.byKey(const ValueKey('cart-match-need:a01'));
+    final line = find.byKey(const ValueKey('cart-need:a01'));
     await tester.tap(line);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Es la misma'));
     await tester.pumpAndSettle();
     expect(shop.finds, [('p-a01', '1005000000000503', true)]);
     expect(find.byType(AliMatchView), findsNothing);
-    expect(line, findsNothing);
+    expect(inRow('need:a01', find.text('Comparar ›')), findsNothing);
     expect(find.text('Confirmada'), findsOneWidget);
-    // 46.000 y lo que faltaba: 6.400 en vez de 4.000.
-    expect(find.text(r'$48.400'), findsWidgets);
+    // Ya tiene dónde: 38.100 y sus 6.400.
+    expectTotal(tester, r'$44.500');
     await tester.tap(find.text('Deshacer'));
     await tester.pumpAndSettle();
     expect(shop.finds.last, ('p-a01', '1005000000000503', null));
@@ -626,12 +726,15 @@ void main() {
   testWidgets('la que no es se descarta y no vuelve', (tester) async {
     await pumpToday(tester, needs: foundNeeds());
     shop.onFind = (_, same) => (buyIn('maza')['ali']! as Map).remove('other');
-    final line = find.byKey(const ValueKey('cart-match-need:maza'));
+    final line = find.byKey(const ValueKey('cart-need:maza'));
     await tester.tap(line);
     await tester.pumpAndSettle();
     expect(find.text('Falta saber'), findsNothing);
     // Se lleva una: lo que cuesta va una sola vez.
-    expect(find.text('Cada una'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(AliMatchView), matching: find.text('Cada una')),
+        findsNothing);
     expect(
         find.text(r'Envío incluido · Antes $19.000 · 27 oct'), findsOneWidget);
     await captureFrame('carro-encontrado-comparar-segura');
@@ -639,9 +742,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(shop.finds, [('p-maza', '1005000000000501', false)]);
     expect(find.text('Descartada'), findsOneWidget);
-    expect(line, findsNothing);
-    // Vuelve al costo de su última compra: 19.000 en vez de 23.500.
-    expect(find.text(r'$41.500'), findsWidgets);
+    // Sin otra donde comprarla, queda fuera: 23.500 menos.
+    expect(inRow('need:maza', find.text('Buscar ›')), findsOneWidget);
+    expectTotal(tester, r'$14.600');
   });
 
   testWidgets('con su precio de verdad puede dejar de convenir, y se dice',
@@ -651,13 +754,13 @@ void main() {
           for (final n in shop.needs)
             if (n['key'] == 'maza') {...n, 'suggest': 0, 'state': 'ok'} else n
         ];
-    await tester.tap(find.byKey(const ValueKey('cart-match-need:maza')));
+    await tester.tap(find.byKey(const ValueKey('cart-need:maza')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Es la misma'));
     await tester.pumpAndSettle();
     expect(find.text(r'Confirmada · Ya no conviene a $23.500 c/u'),
         findsOneWidget);
-    expect(find.text(r'$22.500'), findsWidgets);
+    expectTotal(tester, r'$14.600');
     await captureFrame('carro-encontrado-ya-no-conviene');
   });
 
@@ -668,7 +771,7 @@ void main() {
           for (final n in shop.needs)
             if (n['key'] == 'piola') {...n, 'suggest': 10} else n
         ];
-    await tester.tap(find.byKey(const ValueKey('cart-match-need:piola')));
+    await tester.tap(find.byKey(const ValueKey('cart-need:piola')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Es la misma'));
     await tester.pumpAndSettle();
@@ -679,7 +782,7 @@ void main() {
       (tester) async {
     await pumpToday(tester, needs: foundNeeds());
     shop.writeError = StateError('sin red');
-    await tester.tap(find.byKey(const ValueKey('cart-match-need:maza')));
+    await tester.tap(find.byKey(const ValueKey('cart-need:maza')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Es la misma'));
     await tester.pumpAndSettle();
@@ -698,7 +801,7 @@ void main() {
     await pumpToday(tester, phone: true, needs: foundNeeds());
     tester.view.physicalSize = const Size(360, 560);
     await tester.pumpAndSettle();
-    final line = find.byKey(const ValueKey('cart-match-need:a01'));
+    final line = find.byKey(const ValueKey('cart-need:a01'));
     await tester.scrollUntilVisible(line, 120,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -714,7 +817,7 @@ void main() {
     final spaces = WorkspaceManager();
     addTearDown(spaces.dispose);
     await pumpToday(tester, spaces: spaces, needs: foundNeeds());
-    await tester.tap(find.byKey(const ValueKey('cart-match-need:a01')));
+    await tester.tap(find.byKey(const ValueKey('cart-need:a01')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ver en AliExpress'));
     await tester.pumpAndSettle();
@@ -723,7 +826,7 @@ void main() {
     expect(aliListingIntent(spaces.workspaces.last), (
       itemId: '1005000000000503',
       variant: 'Color: A03, 1 par; Envíos desde: China Mainland',
-      skuId: '7',
+      skuId: '120000007',
       needKey: 'a01',
     ));
   });
@@ -737,30 +840,32 @@ void main() {
     final line = c.orders.firstWhere((o) => o.supplierId == 'ali').lines.first;
     await c.editInOrder(line.edit, line.edit.quantity + 1);
     await tester.pumpAndSettle();
-    // La línea y el encabezado, que junta a quienes tocaron el pedido.
-    expect(find.byTooltip(RegExp('^Leo')), findsNWidgets(2));
+    expect(find.byTooltip(RegExp('^Leo')), findsOneWidget);
   });
 
-  testWidgets('en el teléfono el total abre el detalle', (tester) async {
+  testWidgets('en el teléfono el total abre la boleta', (tester) async {
     final spaces = WorkspaceManager();
     addTearDown(spaces.dispose);
     await pumpToday(tester, phone: true, spaces: spaces, sale: campaign());
-    await tester.tap(find.text(r'$115.380').last);
+    expect(find.text('Comprar'), findsOneWidget);
+    expect(find.textContaining('con cupón INV5'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('cart-sheet')));
     await tester.pumpAndSettle();
-    expect(find.text('Este pedido'), findsWidgets);
+    expect(find.text('Resumen'), findsOneWidget);
+    expect(find.text('Comprar en AliExpress'), findsOneWidget);
     expect(find.text('Ya lo pedí'), findsOneWidget);
-    // El cupón y comprar están en la pantalla de atrás.
-    expect(find.byKey(const ValueKey('ali-coupon')), findsOneWidget);
-    expect(find.text('Comprar en AliExpress'), findsNothing);
-    await captureFrame('carro-cupon-telefono-detalle');
+    expect(find.text('Traer una compra'), findsOneWidget);
+    await captureFrame('carro-boleta-telefono');
   });
 
-  testWidgets('en la web cada publicación se abre aparte', (tester) async {
-    final spaces = WorkspaceManager()..openPageOutside = (_) {};
+  testWidgets('en la web la compra se abre aparte', (tester) async {
+    final opened = <Uri>[];
+    final spaces = WorkspaceManager()..openPageOutside = opened.add;
     addTearDown(spaces.dispose);
     await pumpToday(tester, spaces: spaces, sale: campaign());
-    expect(find.text('Comprar en AliExpress'), findsNothing);
-    expect(find.byIcon(Icons.open_in_new), findsNWidgets(3));
+    await tester.tap(find.text('Comprar en AliExpress'));
+    await tester.pump();
+    expect(opened.single.path, '/p/trade/confirm.html');
   });
 
   testWidgets(
@@ -777,13 +882,12 @@ void main() {
     expect(aliListingIntent(opened), (
       itemId: '1005000000000999',
       variant: 'La misma opción',
-      skuId: '99',
+      skuId: '120000099',
       needKey: 'disco',
     ));
     // Con un solo paquete la diferencia es de $800.
     for (var i = 0; i < 2; i++) {
-      await tester
-          .tap(find.bySemanticsLabel('Menos: Disco de freno 160 mm').first);
+      await tester.tap(find.bySemanticsLabel('Menos: Disco de 160 mm').first);
       await tester.pumpAndSettle();
     }
     expect(line, findsNothing);
@@ -792,43 +896,40 @@ void main() {
   testWidgets('se suma de a un paquete y el detalle dice de dónde sale',
       (tester) async {
     final account = await pumpToday(tester);
-    await tester.tap(find.bySemanticsLabel('Más: Pastillas semimetálicas B01'));
+    await tester.tap(find.bySemanticsLabel('Más: Pastillas B01'));
     await tester.pumpAndSettle();
     expect(c.orders.first.lines.first.quantity, 12);
-    expect(find.text(r'$16.000'), findsOneWidget);
-    await tester.tap(find.text('Pastillas semimetálicas B01').first);
+    expect(inRow('need:pastillas', find.text(r'$16.000')), findsOneWidget);
+    await tester.tap(find.text('Pastillas B01').first);
     await tester.pumpAndSettle();
+    Finder inDetail(String text) => find.descendant(
+        of: find.byType(StockCartDetail), matching: find.textContaining(text));
     for (final fact in [
+      'Pastillas semimetálicas B01',
       'Opción inventada',
-      '3 paquetes de 4 · Llega 9–17 ene',
-      r'12 unidades · $16.000',
-      r'Hoy $1.333 c/u',
-      r'Envío $1.000',
-      'Tienda inventada · 4,8 de 5',
+      '12 unidades · 3 paquetes de 4 · para 3 meses  Leo · 20 dic',
+      r'$16.000 · $1.333 cada una',
+      r'$1.200 cada una  28 sep',
+      '9–17 ene',
+      'Tienda inventada  4,8 de 5',
     ]) {
-      expect(
-          find.descendant(
-              of: find.byType(AlertDialog), matching: find.text(fact)),
-          findsOneWidget,
-          reason: fact);
+      expect(inDetail(fact), findsOneWidget, reason: fact);
     }
-    expect(find.textContaining(r'Antes $1.200 c/u · 28 sep'), findsOneWidget);
-    expect(find.textContaining('Sin descuentos '), findsNothing);
+    expect(inDetail('sin cupón'), findsNothing);
     await captureFrame('carro-hoy-detalle');
-    expect(find.text('Abrir en AliExpress'), findsNWidgets(2));
-    await tester.tap(find.text('Cerrar'));
+    expect(find.text('Ver en AliExpress'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Disco de freno 160 mm').first);
+    await tester.tap(find.text('Disco de 160 mm').first);
     await tester.pumpAndSettle();
     for (final fact in [
-      r'Hoy $2.900 c/u',
-      r'Sin descuentos $4.100 c/u',
-      r'Envío gratis desde $9.000',
+      r'$2.900 cada una  sin cupón $4.100',
+      r'Gratis desde $9.000',
     ]) {
-      expect(find.text(fact), findsOneWidget, reason: fact);
+      expect(inDetail(fact), findsOneWidget, reason: fact);
     }
     await captureFrame('carro-hoy-detalle-descuento');
-    await tester.tap(find.text('Cerrar'));
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     account.afterReading = [
       {...account.answer!, 'reading': true},
@@ -838,18 +939,18 @@ void main() {
     await tester.tap(find.byTooltip('Leer los precios de ahora'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Leyendo precios de AliExpress'), findsOneWidget);
+    expect(find.text('Leyendo precios'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(find.text('Leyendo precios de AliExpress'), findsNothing);
+    expect(find.text('Leyendo precios'), findsNothing);
     expect(shop.loads, loads + 1, reason: 'La lista trae los precios nuevos');
   });
 
   testWidgets('el total es lo que se paga, con o sin IVA aparte',
       (tester) async {
-    for (final (supplier, shown, label) in [
-      ('ali', r'$10.000', 'Este pedido'),
-      ('norte', r'$11.900', 'Este pedido, con IVA'),
+    for (final (supplier, shown, lines) in [
+      ('ali', r'$10.000', ['1 producto · 2 unidades']),
+      ('norte', r'$11.900', ['1 producto', r'$10.000', 'IVA', r'$1.900']),
     ]) {
       await tester.pumpWidget(const SizedBox());
       await pump(tester, supplier: supplier);
@@ -867,14 +968,23 @@ void main() {
               cost: 5000),
           quantity: 2));
       await tester.pumpAndSettle();
-      // El total grande, el subtotal, la línea y el presupuesto dicen lo mismo.
-      expect(find.text(shown), findsNWidgets(4), reason: supplier);
-      expect(
-          find.descendant(
-              of: find.byKey(const ValueKey('purchase-budget')),
-              matching: find.text(label)),
-          findsOneWidget);
+      expectTotal(tester, shown);
+      for (final line in lines) {
+        expect(find.text(line), findsOneWidget, reason: '$supplier: $line');
+      }
+      expect(find.byKey(const ValueKey('purchase-budget')), findsOneWidget);
     }
+  });
+
+  testWidgets('sacar se ve en la cantidad: la última es un tarro de basura',
+      (tester) async {
+    await pumpToday(tester);
+    final row = find.byKey(const ValueKey('cart-need:freno'));
+    await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(Icons.delete_outline)));
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expectTotal(tester, r'$28.400');
   });
 
   testWidgets(

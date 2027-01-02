@@ -27,18 +27,22 @@ class AliSale {
   final bool expected;
   final List<AliCoupon> coupons;
 
-  static const double _tax = 1.19;
+  /// El mínimo de un código se mira sin IVA, y así también se resta.
+  static const double tax = 1.19;
+
+  /// Abierta y con sus códigos a la vista: cada cosa va a su precio y el cupón
+  /// aparte, como en la página. Antes, lo que se sabe es un promedio.
+  bool get couponApart => open && coupons.isNotEmpty;
 
   /// Lo mismo pagado sin cupón.
   double without(double total) => total / (1 - off);
 
-  /// Con lo que AliExpress compara el mínimo de cada código.
-  double _counted(double total) => without(total) / _tax;
-
-  /// El código que más baja de los que ese total alcanza
-  /// (`aliexpress_coupon_for_internal`).
-  AliCoupon? couponFor(double total) {
-    final counted = _counted(total);
+  /// El código que más baja de los que alcanza una compra de [listed], con IVA y
+  /// sin descuentos (`aliexpress_coupon_for_internal`).
+  AliCoupon? couponOn(double listed) {
+    // Un total justo en el mínimo lo alcanza: $11.900 con IVA son $10.000, y la
+    // división puede dar una millonésima menos.
+    final counted = listed / tax + 0.001;
     AliCoupon? best;
     for (final coupon in coupons) {
       if (coupon.over <= counted && coupon.off > (best?.off ?? 0)) {
@@ -48,10 +52,13 @@ class AliSale {
     return best;
   }
 
+  /// Lo que cobra la página por esa compra.
+  double charged(double listed) => listed - (couponOn(listed)?.off ?? 0) * tax;
+
   /// El que sigue, y cuánto le falta al carro. Sólo si queda cerca: sirve para
   /// sumar algo que ya hacía falta, no para inflar el pedido.
-  ({AliCoupon coupon, double missing})? nextFor(double total) {
-    final counted = _counted(total), now = couponFor(total);
+  ({AliCoupon coupon, double missing})? nextOn(double listed) {
+    final counted = listed / tax, now = couponOn(listed);
     AliCoupon? next;
     for (final coupon in coupons) {
       if (coupon.over > counted &&
@@ -61,8 +68,8 @@ class AliSale {
       }
     }
     if (next == null) return null;
-    final missing = (next.over - counted) * _tax * (1 - off);
-    return now != null && missing > total / 4
+    final missing = (next.over - counted) * tax;
+    return now != null && missing > listed / 4
         ? null
         : (coupon: next, missing: missing);
   }

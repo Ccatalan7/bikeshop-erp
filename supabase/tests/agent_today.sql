@@ -462,5 +462,34 @@ select is((select string_agg(public.agent_today_visit_internal(jsonb_build_objec
   'viene hoy antes de las 19:00 | viene hoy antes de las 19:00 | quedó de venir hoy antes de las 19:00 | viene hoy entre 18:00 y 19:00 | viene hoy',
   'la hora en que escribió no es la hora en que dijo que venía');
 
+-- Lo que Claude prometió contestar no queda en «Con calma» porque su trabajo ya tenga otra fila (20261231890000).
+insert into public.messages (id, conversation_id, tenant_id, content, type, message_direction, created_at) values
+  ('5e7d0000-0000-4000-8000-000000000991', '5e7d0000-0000-4000-8000-000000000404', '5e7d0000-0000-4000-8000-000000000001',
+   '¿Cuánto era la diferencia que me quedaba?', 'text', 'inbound', now() - interval '20 hours');
+insert into public.chat_review_actions (id, tenant_id, review_id, conversation_id, job_id, kind, confidence, quote, reason,
+  evidence_message_ids, payload) values
+  ('5e7d0000-0000-4000-8000-000000000791', '5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-000000000604',
+   '5e7d0000-0000-4000-8000-000000000404', '5e7d0000-0000-4000-8000-000000000204', 'task', 'alta', '¿Cuánto era la diferencia?', 'Preguntó y falta contestarle',
+   array['5e7d0000-0000-4000-8000-000000000991'::uuid], '{"tarea_titulo": "Responder cuánto le falta", "tarea_tipo": "otra", "lineas": []}');
+create function pg_temp.owed() returns text language sql as $$
+  select string_agg(w.grp || ' ' || w.rank || case when w.data ? 'owed' then ' debe' else '' end, ', ')
+    from public.agent_today_work_internal('5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-000000000091', now()) w
+   where w.item_key = 'ask:5e7d0000-0000-4000-8000-000000000791' $$;
+select is(pg_temp.owed(), 'calm 10', 'una pregunta que sale aparte de su trabajo va en «Con calma»');
+insert into public.chat_after_hours_replies (tenant_id, conversation_id, channel, mode, as_of, closed_from, from_sequence,
+  to_sequence, state, kind, reply_text, sent_at)
+select '5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-000000000404', 'whatsapp', 'on', now(), now(), 0,
+       (select message_sequence from public.messages where id = '5e7d0000-0000-4000-8000-000000000991'), 'sent', 'persona',
+       'Mañana a las 10:30 le responden', now() - interval '19 hours';
+select is(pg_temp.owed(), 'first 8 debe', 'si se le prometió, va en «Primero»');
+select is((select public.agent_today_points_internal(w.item_key, w.kind, w.grp, w.rank, w.data, now(),
+                    '{"zone": "America/Santiago", "day": "2026-10-16"}') #>> '{why,0,c}'
+             from public.agent_today_work_internal('5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-000000000091', now()) w
+            where w.item_key = 'ask:5e7d0000-0000-4000-8000-000000000791'), 'waits', 'y pesa como alguien que espera, no como un reclamo');
+insert into public.messages (conversation_id, sender_id, tenant_id, content, type, message_direction, external_status, metadata) values
+  ('5e7d0000-0000-4000-8000-000000000404', '5e7d0000-0000-4000-8000-000000000091', '5e7d0000-0000-4000-8000-000000000001',
+   'Son 20 mil', 'text', 'outbound', 'delivered', '{"client_message_id": "temp-90001"}');
+select is(coalesce(pg_temp.owed(), 'calm') like 'first%', false, 'contestado por una persona, no sigue arriba');
+
 select * from finish();
 rollback;

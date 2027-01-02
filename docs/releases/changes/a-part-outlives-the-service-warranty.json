@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "a-part-outlives-the-service-warranty",
+  "source": "ai",
+  "kind": "fix",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "Garantía de los repuestos",
+  "summary": "Cuando vence la garantía del trabajo y la del repuesto sigue corriendo, Trabajos y el calendario dicen hasta cuándo, igual que el comprobante del cliente.",
+  "items": [
+    "En la tabla y el calendario, un trabajo entregado dice hasta qué día siguen cubiertos sus repuestos, en vez de «Venció».",
+    "El filtro «Garantía vigente» incluye los que siguen cubiertos por sus repuestos.",
+    "Al registrar una garantía, el trabajo original muestra los dos plazos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/service_warranty_label.dart",
+      "sha256": "79bc5e99d1cdb617dfdd1b8d72f752d278f4742aa1aaa216d7ddbd683e1a1991"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "a610c97990ed07b669abd5dc41569aeb37dd1d1ca9ee8ee813961d6a999c59cd"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "3bda251d1427588633ae0f2ecf9af0fed183c68721a11356ecd347c2e339f004"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "aeb34a8c75f2b7b49dae071377fb0d2e456cea7f7c8f5461cbc94a0233f30064"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "c1b8c4ca85c2df20f31a90a7a0989a3279d070741ed1d7233e43172067ae7a11"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_calendar_widget.dart",
+      "sha256": "23191fa35d88245ac41a26c155f8b3596df14ce82254bb73b051861811477217"
+    }
+  ]
+}

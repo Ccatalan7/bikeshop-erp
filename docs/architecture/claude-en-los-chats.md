@@ -1436,6 +1436,17 @@ precio y stock); función `chat-after-hours`.
   cada `$precio` visto en el catálogo de esa respuesta y cada hora (`10:30`,
   `10.30 hrs`) dentro de las del horario. Lo que no pasa queda «Detenida» con
   su texto, para verlo.
+- **Dice que es automática** (2027-01-01). Lo que Claude manda solo, de noche o de día, termina con la
+  línea «Respuesta automática». La pone la función (`signChatAfterHours`), no el modelo, para que nunca
+  falte; el borrador que manda una persona no la lleva. Hasta ese día la instrucción le prohibía
+  decirlo, y el criterio del SERNAC para el uso de IA con consumidores (Resolución Exenta 33, enero de
+  2022) pide [informar si se está hablando con un sistema y no con una
+  persona](https://www.garrigues.com/es_ES/noticia/chile-sernac-publica-circular-proteccion-consumidores-frente-riesgos-inteligencia-artificial).
+  Va al final y corta: en un [experimento con 6.200 clientes por
+  teléfono](https://econpapers.repec.org/RePEc:inm:ormksc:v:38:y:2019:i:6:p:937-947), avisarlo antes de
+  partir bajó las compras casi 80 % y decirlo después lo atenuaba. Si preguntan si contesta una persona,
+  Claude no lo niega. Y siempre hay paso a una persona, que es lo que [WhatsApp exige a quien
+  automatiza](https://whatsappbusiness.com/policy/).
 - **Modo** (`company_settings.chat_after_hours_mode`, lo cambia
   `chat_after_hours_set_mode_v1`): `off`, `shadow` (guarda lo que habría
   respondido; así parte cada taller con WhatsApp o Instagram) u `on`.
@@ -1497,6 +1508,9 @@ Migraciones `20261223280000`, `20261223290000` y `20261223300000`; la misma func
 - **La deuda no se pierde** (`owes`, campo `queda_para_el_equipo`): contestar una parte ya no saca la
   pregunta de «Hoy». Si a la frase de la bici le falta decir para cuándo, lo marca la base aunque
   Claude no lo haga. Antes, a un cliente se le dijo «ahí le respondemos» y nadie le escribió más.
+- **Lo que contesta cierra su propia tarea** (R-396, 2026-12-31): si la lectura del chat había dejado
+  «Responder…» y después contestó Claude sin deber nada, esa tarea se cierra como si hubiera contestado una
+  persona. Con `owes`, tipo `persona` o un envío que rebotó, sigue abierta.
 - **También sabe** los servicios que publica la tienda con su precio («el de su bicicleta se confirma
   al verla») y con qué se puede pagar, leído de los pagos de cuatro meses.
 - **Se ensaya con momentos pasados:** `chat_after_hours_replay_v1(chat, hora)` funciona abierto o

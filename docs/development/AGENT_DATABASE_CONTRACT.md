@@ -3308,6 +3308,17 @@ Y una suite roja puede ser un arreglo que nunca llegó: la de las categorías
 de gasto fallaba porque `20260728013000` nunca se desplegó (R-35). Antes de
 cambiar el aserto, se mira si producción tiene lo que la prueba pide.
 
+**El año nuevo botó trece a la vez (2027-01-01).** Ninguna falla era del ERP:
+- Seis ponían su propio horario, abierto todos los días, pero el calendario del
+  taller trae los feriados de verdad y ese día estaba cerrado. La que necesita el
+  taller abierto borra los suyos de `workshop_calendar_days` después de crear el
+  taller. Ya había pasado el 25 de diciembre con otras tres.
+- Cuatro llevaban una fecha o un período fijos: un plazo «15-01», un mes sin su año,
+  la parte de compras de hoy, y un pedido de «hace tres días» que en viernes cae
+  después del lunes que se mira. La fecha se calcula desde hoy.
+- Tres fijaban una regla que cambió a propósito el 31 de diciembre: el conflicto
+  que ahora es `PT409` y la reseña que sólo pide respuesta si trae a su autor.
+
 ## La copia de la forma se reutiliza, y trae las palabras compartidas (2026-12-04)
 
 Dos cosas que hacían que las pruebas del catálogo no se pudieran correr en

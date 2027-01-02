@@ -4,8 +4,6 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../accounting/models/purchase_month.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
-import '../../bikeshop/models/job_parts.dart' show JobPart, JobParts;
-import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
@@ -27,6 +25,7 @@ class StockOrderPanel extends StatelessWidget {
     required this.onJob,
     required this.onWrite,
     required this.onOrdered,
+    this.buyOf,
     this.onOpen,
     this.onAdded,
     this.onTake,
@@ -48,6 +47,9 @@ class StockOrderPanel extends StatelessWidget {
 
   /// Ya se pidió, en su portal o por otro lado.
   final ValueChanged<StockOrder> onOrdered;
+
+  /// Comprarlo en AliExpress, si es ahí y se puede.
+  final VoidCallback? Function(StockOrder order)? buyOf;
   final bool showTitle;
   final VoidCallback? onChoose;
   final ValueChanged<String>? onOpen;
@@ -127,6 +129,7 @@ class StockOrderPanel extends StatelessWidget {
             onJob: onJob,
             onWrite: () => onWrite(order),
             onOrdered: () => onOrdered(order),
+            onBuy: buyOf?.call(order),
           ),
       ],
     );
@@ -137,7 +140,7 @@ class StockOrderPanel extends StatelessWidget {
 /// va sin apellido.
 class StockNet extends StatelessWidget {
   StockNet(StockOrder order, {super.key, required this.size})
-      : amount = order.net,
+      : amount = order.noTax ? order.payable : order.net,
         note = order.noTax ? null : 'neto';
 
   /// Lo que se paga por varios pedidos juntos. Sumar lo neto de cada uno daba
@@ -184,6 +187,7 @@ class StockSupplierOrder extends StatelessWidget {
     required this.onJob,
     required this.onWrite,
     required this.onOrdered,
+    this.onBuy,
     this.onOpen,
     this.onAdded,
     this.offers = const [],
@@ -199,6 +203,9 @@ class StockSupplierOrder extends StatelessWidget {
   final ValueChanged<StockOrderJobLine> onJob;
   final VoidCallback onWrite;
   final VoidCallback onOrdered;
+
+  /// Abrir la confirmación de AliExpress con todo adentro.
+  final VoidCallback? onBuy;
   final VoidCallback? onOpen;
   final void Function(StockCartLine, int)? onAdded;
 
@@ -301,7 +308,7 @@ class StockSupplierOrder extends StatelessWidget {
               ].join(' · '),
               net: line.net,
               lead: StockStepper(
-                value: line.quantity,
+                value: line.units,
                 stepSize: line.buy.step,
                 label: line.need.label,
                 limit: 500,
@@ -329,7 +336,7 @@ class StockSupplierOrder extends StatelessWidget {
                   },
                 if (item.actor.isNotEmpty) item.actor
               ].join(' · '),
-              net: item.net ?? 0,
+              net: order.netOf(item) ?? 0,
               lead: StockStepper(
                   value: item.quantity,
                   label: item.title,
@@ -340,6 +347,22 @@ class StockSupplierOrder extends StatelessWidget {
                       ? null
                       : (v) => onAdded!(item, v)),
             ),
+          if (order.apart.isNotEmpty) ...[
+            _Part(title: 'No va en esta compra', count: order.apart.length),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                [
+                  for (final line in order.apart) stockProductName(line.title),
+                ].join(' · '),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
           if (offers.isNotEmpty && onTake != null && order.isNotEmpty) ...[
             _Part(title: 'También lo vende', count: offers.length),
             StockOrderOffers(entries: offers, onTake: onTake!, touch: touch),
@@ -360,7 +383,7 @@ class StockSupplierOrder extends StatelessWidget {
               ),
             ),
           if (order.canOrder) _Owed(supplierId: order.supplierId),
-          if (order.canOrder) ...[
+          if (order.canOrder || onBuy != null) ...[
             const SizedBox(height: 14),
             if (!titled && order.hasTotal)
               Padding(
@@ -385,21 +408,27 @@ class StockSupplierOrder extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (hasChat)
+                if (onBuy case final onBuy?)
+                  VbButton(
+                    label: 'Comprar en AliExpress',
+                    onPressed: onBuy,
+                  )
+                else if (hasChat)
                   VbButton(
                     label: 'Escribirle el pedido',
                     busy: busy,
                     semanticLabel: 'Escribirle el pedido a ${order.supplier}',
                     onPressed: onWrite,
                   ),
-                StockQuietButton(
-                  label: order.hasListings
-                      ? 'Ya pedí lo del catálogo'
-                      : 'Ya lo pedí',
-                  semanticLabel: 'Ya se pidió a ${order.supplier}',
-                  touch: touch,
-                  onPressed: busy ? null : onOrdered,
-                ),
+                if (order.canOrder)
+                  StockQuietButton(
+                    label: order.hasListings
+                        ? 'Ya pedí lo del catálogo'
+                        : 'Ya lo pedí',
+                    semanticLabel: 'Ya se pidió a ${order.supplier}',
+                    touch: touch,
+                    onPressed: busy ? null : onOrdered,
+                  ),
               ],
             ),
           ],
@@ -475,15 +504,6 @@ class _OwedState extends State<_Owed> {
         },
       );
 }
-
-/// `Héctor · desde el lun 7`, o `Héctor · pedido por confirmar` si el taller dijo
-/// por chat que ya lo pidió.
-String stockOrderJobDetail(JobParts job, JobPart part, {DateTime? now}) => [
-      job.who ?? job.number ?? 'Un trabajo',
-      part.heard != null
-          ? 'pedido por confirmar'
-          : 'desde ${jobPartDay(part.since, now: now ?? DateTime.now().toUtc())}',
-    ].join(' · ');
 
 /// Una parte del pedido: lo de los trabajos, lo que es para tener.
 class _Part extends StatelessWidget {

@@ -383,6 +383,7 @@ class AgentTodaySheetFold extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.detail,
+    this.leading,
     this.value,
     this.valueDetail,
     this.isDatum,
@@ -392,6 +393,7 @@ class AgentTodaySheetFold extends StatelessWidget {
 
   final String title;
   final String? detail;
+  final Widget? leading;
   final String? value;
   final String? valueDetail;
   final bool? isDatum;
@@ -410,6 +412,7 @@ class AgentTodaySheetFold extends StatelessWidget {
           AgentTodaySheetRow(
             title: title,
             detail: detail,
+            leading: leading,
             value: value,
             valueDetail: valueDetail,
             isDatum: isDatum,
@@ -439,11 +442,13 @@ class AgentTodaySheetCheck extends StatelessWidget {
     required this.isOn,
     required this.onTap,
     this.detail,
+    this.leading,
     this.value,
   });
 
   final String title;
   final String? detail;
+  final Widget? leading;
   final String? value;
   final bool isOn;
   final VoidCallback onTap;
@@ -454,6 +459,7 @@ class AgentTodaySheetCheck extends StatelessWidget {
         child: AgentTodaySheetRow(
           title: title,
           detail: detail,
+          leading: leading,
           value: value,
           isDatum: false,
           trailing: AgentTodaySheetMark.check(isOn: isOn),

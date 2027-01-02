@@ -317,6 +317,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
             onJob: _controller.toggleJob,
             onWrite: () => unawaited(writeStockOrder(order)),
             onOrdered: () => unawaited(markStockOrdered(order)),
+            onBuy: aliPurchaseOf(order),
           ),
         _PieceFooter(
           label: 'Ver todo en Compras',

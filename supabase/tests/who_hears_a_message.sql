@@ -10,6 +10,8 @@ $$ select ('4f4c0000-0000-4000-8000-' || lpad(p_n::text, 12, '0'))::uuid $$;
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
   (pg_temp.id(1), 'Taller Mensajes', 'duenio-mensajes@example.invalid', 'America/Santiago', true),
   (pg_temp.id(2), 'Otro Taller', 'otro-mensajes@example.invalid', 'America/Santiago', true);
+-- Un feriado de verdad cierra el taller (el 2027-01-01 cayeron aquí): esta prueba pone su propio horario.
+delete from public.workshop_calendar_days where tenant_id = pg_temp.id(1);
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select pg_temp.id(n), 'authenticated', 'authenticated', 'persona' || n || '-mensajes@example.invalid', '', now(), '{"account_type": "erp_staff"}', '{}', now(), now()
   from generate_series(11, 17) n;

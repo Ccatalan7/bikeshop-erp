@@ -206,36 +206,27 @@ $$;
 create function pg_temp.descuento(p_shop integer default 1) returns numeric language sql as $$ select public.aliexpress_discount_internal(pg_temp.i(p_shop)) $$;
 create function pg_temp.campana(p_from integer, p_off numeric) returns void language sql as $$
   insert into public.aliexpress_sales (starts_on, ends_on, name, state, off) values (current_date + p_from, current_date + p_from + 6, 'Inventada', 'seen', p_off) $$;
-select pg_temp.pedido(1, current_date - 30, 10000, 1000, 10710), pg_temp.pedido(2, current_date - 30, 10000, 3250, 8033);
-select is(pg_temp.descuento(), 0::numeric, 'con dos pedidos no se sabe qué fue cupón y qué de cada tienda');
-select pg_temp.pedido(3, current_date - 30, 10000, 3250, 8033);
-select is(pg_temp.descuento(), 0.17, 'con tres, el cupón es el 10 % que bajó todo parejo: lo demás es de las tiendas');
-select pg_temp.campana(5, 0.10);
-select is(pg_temp.descuento(), 0.25, 'y encima va el cupón de la campaña que viene');
+select pg_temp.pedido(1, current_date - 30, 10000, 1000, 10710), pg_temp.pedido(2, current_date - 30, 10000, 3250, 8033), pg_temp.pedido(3, current_date - 30, 10000, 3250, 8033);
+select is(pg_temp.descuento(), 0::numeric, 'lo que las tiendas bajaron en una compra anterior no se supone (20270101230000)');
+select pg_temp.campana(5, 0.115);
+select is(pg_temp.descuento(), 0.115, 'cuenta el cupón de la campaña que viene, y nada más');
+select is(pg_temp.descuento(2), 0.115, 'que es para todos los talleres');
 savepoint campana;
 update public.aliexpress_sales set starts_on = current_date + 30, ends_on = current_date + 36;
-select is(pg_temp.descuento(), 0.17, 'una que está lejos no cuenta');
+select is(pg_temp.descuento(), 0::numeric, 'una que está lejos no cuenta');
 rollback to savepoint campana;
-select pg_temp.pedido(4, current_date - 60, 10000, 0, 11900), pg_temp.pedido(5, current_date - 60, 10000, 5000, 5950), pg_temp.pedido(6, current_date - 60, 10000, 5000, 5950);
-select is(pg_temp.descuento(), 0.25, 'las tiendas bajan más en campaña: una compra sin cupón no se mezcla');
-savepoint sin_cupon;
-delete from public.aliexpress_orders where tenant_id = pg_temp.i(1) and created_text like (current_date - 30)::text || '%';
-select is(pg_temp.descuento(), 0.40, 'si es lo único que hay, vale');
-rollback to savepoint sin_cupon;
-select pg_temp.pedido(7, current_date - 400, 90000, 0, 107100), pg_temp.pedido(8, current_date - 30, 50000, null, 59500), pg_temp.pedido(9, current_date - 30, 50000, 0, 0);
-select is(pg_temp.descuento(), 0.25, 'no cuentan el de hace más de un año, el que no lo dice ni el que no se pagó');
-select is(pg_temp.descuento(2), 0.10, 'ni los de otro taller: a ése le queda sólo el cupón, que es para todos');
 savepoint exagerado;
 update public.aliexpress_sales set off = 0.49;
-select is(pg_temp.descuento(), 0.5, 'y nunca más de la mitad');
+select is(pg_temp.descuento(), 0.49, 'tal como baja, sin sumarle nada');
 rollback to savepoint exagerado;
+update public.aliexpress_sales set off = 0.10;
 -- El envío es gratis desde un monto por compra completa; el IVA se suma antes de descontar.
 update public.aliexpress_quotes set price_has_tax = false, shipping = 2700, shipping_has_tax = null, free_over = 9000 where tenant_id = pg_temp.i(1) and sku_id = '222';
 select is((pg_temp.compra('pastillas:b01') -> 'ali') - 'read_at' - 'arrives_from' - 'arrives_to' - 'bought_on',
-  '{"state":"ok","item_id":"1005000000000222","sku_id":"222","units":4,"pack_cost":4463,"list_cost":5950,"shipping_cost":0,"free_over":9000,"stock":50,"unit_cost":1115.75,"paid":1400}'::jsonb,
+  '{"state":"ok","item_id":"1005000000000222","sku_id":"222","units":4,"pack_cost":5355,"list_cost":5950,"shipping_cost":0,"free_over":9000,"stock":50,"unit_cost":1338.75,"paid":1400}'::jsonb,
   'lo que se pagaría, lo que sería sin descuento y desde cuánto no hay envío');
-select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 7), 8926::numeric, 'el pedido suma lo que se pagaría');
-select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío, menos el 25 % que suele bajar al pagar en una campaña con cupones: % de 4, antes 1400 cada una y hoy 1116 (sin ese descuento, 1488), llegaría%'
+select is(public.stock_need_order_cost_internal(pg_temp.compra('pastillas:b01'), 7), 10710::numeric, 'el pedido suma lo que se pagaría');
+select ok((select i ->> 'detail' like '%Precio de hoy en AliExpress con IVA y envío, menos el 10 % que suele bajar al pagar en una campaña con cupones: % de 4, antes 1400 cada una y hoy 1339 (sin ese descuento, 1488), llegaría%'
              from jsonb_array_elements(public.assistant_list_stock_needs_v1(null, 'to_order', 20) -> 'items') i where i ->> 'need' = 'Pastillas de disco B01'),
   'y el asistente dice las dos cifras');
 rollback to savepoint de_verdad;

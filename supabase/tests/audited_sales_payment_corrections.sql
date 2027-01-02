@@ -515,7 +515,7 @@ begin
   insert into payment_correction_failures
   values ('stale', false, 'stale update unexpectedly succeeded');
 exception
-  when serialization_failure then
+  when sqlstate 'PT409' then -- 40001 hasta el 2026-12-31: PostgREST lo reintentaba
     insert into payment_correction_failures values ('stale', true, sqlerrm);
   when others then
     insert into payment_correction_failures values ('stale', false, sqlerrm);

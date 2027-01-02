@@ -182,6 +182,7 @@ class _JobPartsOrderState extends State<JobPartsOrder> with StockOrderActions {
           onJob: _controller.toggleJob,
           onWrite: () => unawaited(_run(writeStockOrder, current)),
           onOrdered: () => unawaited(_run(markStockOrdered, current)),
+          onBuy: aliPurchaseOf(current),
         ),
       ),
     );

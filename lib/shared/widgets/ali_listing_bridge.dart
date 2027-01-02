@@ -19,10 +19,10 @@ class AliListingBridge extends ChangeNotifier {
   InAppWebViewController? _controller;
   AliExpressListing? _listing;
   AliPurchaseRun? _run;
-  Timer? _timer;
+  Timer? _timer, _checkout;
   String? _source, _item;
   int _version = 0;
-  bool _failed = false, _closed = false, _leaving = false;
+  bool _failed = false, _closed = false;
 
   void attach(InAppWebViewController controller) {
     if (_closed) return;
@@ -38,9 +38,9 @@ class AliListingBridge extends ChangeNotifier {
 
   void clear() {
     if (_closed) return;
-    _leaving = false;
     _version++;
     _timer?.cancel();
+    _checkout?.cancel();
     _item = null;
     if (_listing == null && !_failed) return;
     _listing = null;
@@ -51,11 +51,32 @@ class AliListingBridge extends ChangeNotifier {
   void loaded(Uri? uri) {
     if (_closed) return;
     final item = aliItemId(uri);
-    // Un aviso de la página que se está dejando no devuelve la compra atrás.
-    if (!_leaving) _run?.follow(item);
     if (item != _item) clear();
     _item = item;
     _schedule();
+    if (_run != null && isAliCheckout(uri)) _watchCheckout();
+  }
+
+  /// La confirmación dice en su lugar que algo salió mal. Su error llega
+  /// después que la página.
+  void _watchCheckout([int look = 0]) {
+    _checkout?.cancel();
+    if (look > 3) return;
+    _checkout = Timer(Duration(seconds: 2 + look), () async {
+      final controller = _controller, run = _run;
+      if (_closed || controller == null || run == null) return;
+      try {
+        final broken = await controller.evaluateJavascript(
+            source: "!!document.querySelector("
+                "'.placeorder-render-error,.shopcart-empty')");
+        if (_closed || !identical(_controller, controller)) return;
+        if (!isAliCheckout(await controller.getUrl())) return;
+        run.opened(broken != true);
+      } catch (_) {
+        // La navegación puede interrumpir una lectura.
+      }
+      if (!_closed) _watchCheckout(look + 1);
+    });
   }
 
   // El mensaje de la página sólo avisa. La dirección y la lectura vienen
@@ -112,8 +133,8 @@ class AliListingBridge extends ChangeNotifier {
     return false;
   }
 
-  /// Con una compra en curso ([run]) la franja la acompaña de una publicación a
-  /// otra ([go]); si no, mira la que está abierta.
+  /// Con una compra en curso ([run]) la franja la acompaña en la confirmación; si
+  /// no, mira la publicación que está abierta.
   Widget bar(AliListingIntent? intent,
       {AliPurchaseRun? run, ValueChanged<Uri>? go}) {
     _run = run;
@@ -121,14 +142,7 @@ class AliListingBridge extends ChangeNotifier {
       listenable: Listenable.merge([this, run]),
       builder: (context, _) {
         if (run != null && go != null && !run.ended) {
-          return AliPurchaseStrip(
-            run: run,
-            page: _listing,
-            go: (uri) {
-              _leaving = true;
-              go(uri);
-            },
-          );
+          return AliPurchaseStrip(run: run, go: go);
         }
         if (_listing case final listing?) {
           return AliListingBar(
@@ -154,6 +168,7 @@ class AliListingBridge extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _timer?.cancel();
+    _checkout?.cancel();
     _controller = null;
     super.dispose();
   }

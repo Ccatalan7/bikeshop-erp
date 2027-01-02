@@ -186,6 +186,16 @@ Terminales POS to the real 2 days lost five next-day deposits, among them one
 that had been preselected. The penalty
 measures the distance to the proved delay, not to the window's first day.
 
+**The acquirer's day closes at 14:00 (measured 2027-01-01).** A card sale after
+14:00 belongs to the next banking day; debit and prepaid are deposited one
+banking day after that one, and credit two. That is why debit looked like "2
+days, sometimes 1": most sales here are made in the afternoon. Over the deposits
+of June to December 2026 this rule explains about twice as many as a delay that
+ignores the hour. The window above still uses whole days; it is not wrong, only
+wider than it has to be. Computing a future deposit from the ERP's own sales is
+not reliable even with this rule, because sales are missing or carry another
+amount, hour or card (R-400).
+
 A deposit is explained by card sales inside their banking-day windows (Chilean
 holidays included); terminal-cleared and legacy bank-booked sales are never
 mixed in one deposit. It starts selected only when one combination fits to the
@@ -712,6 +722,26 @@ balance, or came in somebody else's name.
 
 `supabase/tests/a_bank_notice_notes_the_payment.sql` covers the rule and
 `supabase/manual_checks/probes/two_note_the_same_transfer.sql`, two people and two mail runs at once.
+
+## A charge with a mailed receipt (2027-01-01, `20270101210000`)
+
+Meta charges the WhatsApp messages to the bank's card and mails a receipt: how many dollars, and for which days. The
+statement only says «FACEBK», so the merchant table took it for advertising, which the shop has never bought, and the
+receipts stayed pending in the mail.
+
+- **Read.** A receipt leaves `facts.charge` (`service`, `usd`, `from`, `to`) in its mail. One format, from
+  `business.whatsapp.com`; if it changes, nothing is read and everything goes on as before.
+- **Joined.** Before each look (`bank_prepare_internal`, only with the mode `on`) a charge of the statement becomes a paid
+  expense with the bank's exact amount, in «Servicios Digitales», saying which days it pays. It needs one possible pair:
+  at most five days apart and a dollar within 15 % of the last one noted. The mail must be signed by its own domain
+  (`mail_sender_proven_internal`). With two possible pairs, or an expense of that amount already registered, it writes
+  nothing and the usual path decides.
+- **Closed.** It is a registered operation by then, so the engine closes the row with it and asks nobody.
+- `service_charge_note_internal(mail, account, amount, day)` is the same step for whoever knows the amount before the
+  statement does. The receipt comes in dollars only: what the bank took is in the statement or in its app.
+- A charge with «FACEBK» and no receipt is still advertising for the merchant table.
+
+Test: `supabase/tests/a_card_charge_is_what_its_receipt_says.sql`.
 
 ## A transfer asks the phone (2026-12-30, `20261231420000`, `20261231440000` and `20261231470000`)
 

@@ -3416,6 +3416,30 @@ con un aviso de prueba que pregunte si sonó.
 saca una fila), y son 1,19 s de base cada vez, 2.809 lecturas en lo que lleva la cuenta: la consulta que más tiempo ocupa de las que se
 miraron. → Que un mensaje pregunte sólo por la fila de ese chat, como ya hacen las marcas (`agent_today_marks`).
 
+**R-396 · Lo que Claude contestaba no cerraba la tarea de contestar que él mismo había dejado (2026-12-31, cerrado, `20261231880000`).** Un
+cliente preguntó si estaba abierto; Claude dejó propuesta «Responder…» y, a los 46 minutos sin que nadie escribiera, contestó él. La
+propuesta sólo se cerraba con lo que escribe una persona: la fila siguió en «Hoy» hasta el cierre y subió del octavo al tercer lugar por una
+espera que ya no existía. → `chat_review_other_task_done_internal` cuenta también una respuesta de Claude que salió, que leyó lo mismo o más
+y que no dejó nada para el equipo. Siguen abiertas las que prometen que responde alguien, las que rebotaron, un reclamo y lo que no se cierra
+contestando. **Lección:** cuando algo automático empieza a hacer lo que hacía una persona, se busca quién más preguntaba «¿ya lo hizo una
+persona?».
+
+**R-397 · Un día en que se cierra antes no se puede anotar, y Claude le dice al cliente la hora de siempre (2026-12-31, abierto).** El 31 de
+diciembre el taller atendió hasta las 16 y Claude les dijo «hasta las 19:00» a dos clientes; el encargado ya le había escrito a otro la hora
+buena. El 24 también se cerró cerca de las 15:45, según la marca de salida. `workshop_calendar_days` sólo sabe «cerrado» o el horario de la
+semana, y de ahí leen las respuestas, los avisos, los plazos y Google. → (1) Una hora de cierre por día en ese calendario, que respete
+`workshop_open_periods_internal`: así la heredan todos, incluidos los horarios especiales de Google. (2) Que no dependa de que alguien se
+acuerde: el 24 y el 31 de diciembre se preguntan unos días antes, con un toque, y si una persona del taller le escribe a un cliente otra hora
+de cierre para hoy, «Hoy» propone anotarla y muestra ese mensaje. Mientras no se confirme, Claude no asegura la hora: una frase suelta puede
+ser de otra cosa y no cambia el horario sola.
+
+**R-398 · Una promesa de Claude quedaba en «Con calma» (2026-12-31, cerrado, `20261231890000`).** De noche le dijo a un cliente que a las
+10:30 le respondían cuánto le faltaba por pagar; nadie le contestó en todo el día. `agent_today_chats_internal` lo tenía como prometido, pero
+su trabajo ya ocupaba una fila por otra cosa (un precio por corregir) y la pregunta salió aparte: ahí un `ask` sólo iba a «Primero» si era un
+reclamo. → Si se cierra contestando y ese chat espera algo prometido, va en «Primero», y pesa como una pregunta (`waits` y `promised`, desde
+que la hizo). En la lista de ese día se movió esa fila y ninguna de las otras quince: de 18 a 65 puntos. **Lección:** lo que se le promete a
+alguien se busca por la promesa, no por la fila en que cayó.
+
 **R-386 · Lo que Claude hace solo llegaba tarde y no se veía (2026-12-31, cerrado, `20261231810000` a `20261231830000`, app 1.33.0).** El
 dueño preguntó dónde se veía y no se veía en ninguna parte: en tres días prendido había hecho una cosa, un plazo. Leía un chat trece
 minutos después del último mensaje, y el taller mueve el trabajo quince después del sí y tres después de avisar «ya está lista»: cuando
@@ -3478,8 +3502,61 @@ todos los demás se agregó algo por el camino.
   compra vuelve atrás al final, con su mercadería en la misma operación. Vale también con una nota de crédito vigente. Se apaga con
   `company_settings.purchase_step_back_guard`. Ensayado con las 25 compras de verdad: 24 vuelven y se reciben de nuevo dejando todo igual.
 
+**R-400 · El próximo abono de la máquina de tarjetas sólo se ve en la app de Transbank (2027-01-01, abierto).** El dueño la abre cada
+  día y pidió verlo en el ERP, en una línea. Calcularlo con las ventas del ERP no sirve: aun con la regla correcta (el día cierra a las
+  14:00; débito y prepago, 1 día hábil; crédito, 2) sólo 1 de cada 4 abonos queda cerca, porque hay ventas que faltan o están con otro
+  monto, hora o tarjeta. → Leerlo de Transbank. Ninguna de sus API entrega abonos ([referencia](https://www.transbankdevelopers.cl/referencia):
+  son para cobrar); su portal de clientes sí tiene ventas y abonos de 12 meses. Orden: (1) leer el portal con el dueño adentro y comparar
+  venta por venta; (2) la línea en Notificaciones › «Hoy», sólo para quien lleva la contabilidad; (3) la lectura diaria del servidor, con
+  una clave que escribe el dueño y nadie puede leer, un solo intento por lectura y sin seguir si el portal pide verificación; (4) avisar el
+  mismo día la venta con tarjeta que falta anotar.
+
+**R-408 · Dos trabajos que esperan la misma opción de AliExpress compran dos paquetes (2027-01-01, abierto, chico).** Cada línea del
+  pedido redondea a paquetes enteros por su cuenta: dos trabajos que necesitan un par de las mismas pastillas, que vienen de a cuatro,
+  llevan dos paquetes y suman dos veces el envío. Se ve en la tabla («llegan 4») y el total es el de la página salvo ese envío repetido. Lo
+  encontró GPT revisando el cambio. En sesenta días hubo 53 repuestos de ahí esperados por 31 trabajos, y el 2027-01-01 ninguno. → Juntar por
+  opción antes de redondear, igual en la base (`stock_orders_internal`) y en la app (`StockOrder`).
+
 ### Cerrado
 
+- 2027-01-01 · **R-407: el total de una compra de AliExpress contaba cosas que no iban en ella** (`20270101260000`). Lo que no tiene
+  publicación conocida sumaba el costo de su ficha, y lo agotado donde siempre, el precio de antes aunque se fuera a comprar en otra
+  tienda. Con un botón que abre la confirmación ya hecha, las dos cifras se ven juntas. → Lo que no tiene dónde comprarse va aparte, fuera
+  del total y con su motivo; lo demás suma lo de la publicación donde se compra. Ensayado con los siete pedidos del día: cambió sólo ése.
+  Revisado por GPT antes de salir: faltaba mirar cuántos paquetes le quedan a cada publicación (`20270101270000`), y se podía abrir dos
+  veces la misma compra mientras el ERP todavía la leía.
+- 2027-01-01 · **R-406: lo que se compraba en AliExpress volvía a medias** (`20270101250000`). Al registrar la compra, lo del carro seguía
+  ahí y una opción nueva entraba sin decir qué producto era. → El botón anota qué producto es cada opción antes de abrir la página, y al
+  registrarse la compra lo comprado sale del carro.
+- 2027-01-01 · **R-405: qué pedir se decidía con un costo que no era el que se paga** (`20270101240000`). Lo que nunca se compró en
+  AliExpress usaba el costo viejo de la ficha aunque al lado se mostrara el precio de hoy de la misma pieza; así proponía una maza
+  delantera y un juego de dirección que dejaban cerca de 10 %. → Decide el precio de hoy, de a paquetes enteros, y el cupón se resta del
+  total como lo cobra la página, no repartido en un promedio. El pedido de ese día pasó de 14 a 9 cosas.
+- 2027-01-01 · **R-404: el ERP mostraba los precios de AliExpress 17 % más bajos de lo que se paga** (`20270101230000`). Suponía que las
+  tiendas repiten en cada campaña lo que bajaron en septiembre y noviembre. Se vio armando el carro real: catorce renglones salieron al
+  precio de la vía oficial, y 50 variantes no bajaron al abrir la campaña. Ahora cuenta sólo el cupón. Con el precio bien, la propuesta
+  deja fuera lo caro que todavía queda en el taller.
+- 2027-01-01 · **R-403: un pedido de AliExpress por la vía oficial no usa cupones, probado** (`20270101220000`). El contrato lo
+  descartaba por lo que decían otros; faltaba la prueba. Con permiso del dueño se crearon cuatro pedidos sin pagar con un código
+  vigente, en dólares y en pesos: se crean con descuento cero y vencen a las 24 horas. La función de cupones de AliExpress contesta que es sólo
+  para aplicaciones autorizadas. De paso quedó resuelto lo que exige Chile (el RUT de quien recibe, que escribe una persona y vive en
+  Vault) y visto que el aviso de pedido creado llega en segundos. Detalle en `aliexpress-connection-contract.md` «Dejar el pedido hecho».
+- 2027-01-01 · **R-402: lo que Claude contesta solo no decía que era automático.** La instrucción le prohibía
+  decirlo, de noche y de día, y el criterio del SERNAC pide informarlo. Ahora termina con «Respuesta
+  automática», puesta por la función y no por el modelo; si preguntan si contesta una persona, no lo niega.
+  Probado repitiendo una pregunta vieja sin mandarla. Por qué al final y con qué fuentes:
+  `docs/architecture/claude-en-los-chats.md`, «Dice que es automática».
+- 2027-01-01 · **R-401: los cobros de WhatsApp se anotaban como publicidad** (`20270101210000`). Meta los cobra con la tarjeta del
+  banco y la cartola dice sólo «FACEBK»; la tabla de comercios lo tomaba por avisos en Facebook. El recibo que llega por correo dice que
+  es WhatsApp, cuántos dólares y de qué días, pero nadie lo juntaba con el cargo: cinco recibos seguían pendientes en el correo. → El
+  recibo se lee al llegar y, cuando la cartola trae el cargo, el gasto nace solo, en su cuenta y diciendo qué días paga. Los cuatro ya
+  anotados quedaron corregidos con el camino de siempre (cambia la línea y el asiento se rehace).
+- 2027-01-01 · **R-399: el repuesto seguía en garantía en el papel del cliente y el ERP decía «vencida»** (`20270101030517`). El
+  comprobante promete dos plazos, uno por el trabajo y otro más largo por los repuestos que puso el taller, y
+  `mechanic_job_service_warranty_view` sólo conocía el primero. De ahí leen la tabla, el calendario, el reclamo de garantía y lo que lee Claude
+  al repasar un chat: 65 entregas estaban en ese caso. → La vista trae `parts_warranty_open_until`, del mismo comprobante y sólo si el
+  trabajo puso un repuesto; la tabla y el calendario dicen lo mismo con una sola función (`serviceWarrantyRowText`). Aceptar un reclamo
+  con el plazo del trabajo vencido sigue pidiendo un motivo: la base no sabe si lo que falló fue el repuesto.
 - 2026-12-31 · **R-381: «Las dos» ruedas se guardaba en una sola si la indicación la nombraba.** Al guardar, una línea que todavía no
   dice de qué sistema es saca su lado de las palabras del nombre y de la nota (`_systemNamedBy`), y eso pisaba lo que alguien había
   elegido: 1 de las 21 líneas con «Las dos» quedó atrás, y a 26 de las reales les habría pasado al elegirlo. Nombrar el cassette en la

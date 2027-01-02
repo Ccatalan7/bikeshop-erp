@@ -31,6 +31,12 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
   state. The table and calendar show that state inside the existing status
   surface, and the form uses the same source/eligibility contract in routed and
   embedded hosts.
+- **The part keeps its own, longer term (2027-01-01, 20270101030517).** The view also gives
+  `parts_warranty_open_until`: until when the shop answers for the parts it installed, from the
+  delivery document, null when it installed none or the term is over. The table, the calendar,
+  the claim form and the job card Claude reads say it once the work's term is over. Until then
+  65 deliveries read «Venció» while the customer's paper still covered the part. Eligibility
+  (`within_window`) still looks only at the work: the base cannot know what failed.
 - the jobs list reads only the state columns of the warranty view (state,
   start, expiry, days left) for its jobs, by tenant and in pages of 100 ids.
   One `in.(…)` with every job (~560 ids, a 26 kB URL) was refused with 400

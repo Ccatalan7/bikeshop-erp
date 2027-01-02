@@ -200,7 +200,9 @@ select set_config('request.jwt.claims', '{"sub": "b7c00000-0000-4000-8000-000000
 select set_config('request.jwt.claim.sub', 'b7c00000-0000-4000-8000-000000000011', true);
 set local role authenticated;
 select is((select (c->>'measureLabel') || ' ' || (c->>'byLabel') || ', ' || (c->>'period') || ', ' || (c->>'unit') || ' ' || jsonb_array_length(c->'periods') || ' ' || (c->>'total')
-  from (select public.business_cut_v1('{"measure":"sold","by":"category","start":"2026-09-01","end":"2026-09-30"}') c) x), 'Vendido por categoría, septiembre, clp 5 97000', 'la app recibe cómo escribirlo');
+  from (select public.business_cut_v1('{"measure":"sold","by":"category","start":"2026-09-01","end":"2026-09-30"}') c) x), 'Vendido por categoría, '
+  -- Lleva el año cuando ya no es el que corre.
+  || case when extract(year from now() at time zone 'America/Santiago') = 2026 then 'septiembre' else 'septiembre 2026' end || ', clp 5 97000', 'la app recibe cómo escribirlo');
 select is((select (c->>'by') || ' ' || (c#>>'{filters,0,label}') || ' ' || (c->>'total') from (select public.business_cut_v1(
   '{"measure":"sold","by":"category","start":"2026-09-01","end":"2026-09-30","into":{"key":"Componentes / Frenos"},"then":"record"}') c) x), 'record Repuestos de frenos 97000', 'y abre una fila por donde se elija');
 select is((select string_agg(t->>'by', ' ' order by n) from jsonb_array_elements(public.business_cut_v1(

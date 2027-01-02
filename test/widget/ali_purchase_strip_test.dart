@@ -4,50 +4,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/purchases/models/ali_purchase_run.dart';
 import 'package:vinabike_erp/modules/purchases/models/ali_sale.dart';
 import 'package:vinabike_erp/modules/purchases/widgets/ali_purchase_strip.dart';
-import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/frame_capture.dart';
 import '../support/real_fonts.dart';
 
-/// La franja que lleva la compra sobre la página. Todo inventado.
+/// La franja del ERP sobre la confirmación de AliExpress. Todo inventado.
 void main() {
   setUpAll(() async {
     await loadRealFonts();
     await prepareFrameCapture();
   });
 
-  AliPurchaseStep step(String key, String title,
-          {String? variant,
-          int packs = 1,
-          int units = 1,
-          double paid = 20000,
-          bool toConfirm = false}) =>
+  AliPurchaseStep step(String key, double paid, {String? sku = '9'}) =>
       AliPurchaseStep(
         key: key,
-        title: title,
+        title: 'Cosa $key',
         itemId: '100500000$key',
-        skuId: '9$key',
-        variant: variant,
-        store: 'Tienda inventada',
+        skuId: sku == null ? null : '1200000$key',
         url: Uri.parse('https://www.aliexpress.com/item/100500000$key.html'),
-        packs: packs,
-        units: units,
+        packs: 1,
+        units: 1,
         paid: paid,
-        toConfirm: toConfirm,
       );
-  List<AliPurchaseStep> things() => [
-        step('1', 'Maza trasera de cassette, 32 hoyos',
-            variant: '32H negra', paid: 71000),
-        step('2', 'Freno hidráulico trasero',
-            variant: 'Trasero derecho', paid: 42000),
-        step('3', 'Disco de 160 mm',
-            variant: 'G3 160mm 2pcs', packs: 2, units: 4, paid: 16000),
-        step('4', 'Adaptador de válvula', packs: 1, units: 10, paid: 3000),
-        step('5', 'Pastillas de disco B01',
-            variant: '4 pares', packs: 3, units: 12, paid: 16000),
-      ];
+  List<AliPurchaseStep> things() =>
+      [step('1', 71000), step('2', 42000), step('3', 35000)];
   AliSale sale({bool codes = true, bool open = true}) => AliSale(
         startsOn: DateTime(2027),
         endsOn: DateTime(2027, 1, 7),
@@ -57,24 +39,11 @@ void main() {
           if (codes) (code: 'INV13', off: 13000, over: 98000),
         ],
       );
-  AliExpressListing page(String item, String key, {bool incomplete = false}) =>
-      AliExpressListing.parse(
-          Uri.parse('https://es.aliexpress.com/item/$item.html'),
-          {
-            'item_id': item,
-            'title': 'Publicación inventada',
-            'variant': 'Como la escribe la página',
-            'variant_key': key,
-            'incomplete': incomplete,
-          },
-          now: DateTime.utc(2027, 1, 2, 15))!;
 
   late AliPurchaseRun run;
   late List<Uri> visited;
   Future<void> pump(
     WidgetTester tester, {
-    AliExpressListing? open,
-    String? sku,
     bool phone = false,
     Brightness brightness = Brightness.light,
   }) async {
@@ -92,17 +61,12 @@ void main() {
           alignment: Alignment.bottomCenter,
           child: ListenableBuilder(
             listenable: run,
-            builder: (_, __) => AliPurchaseStrip(
-              run: run,
-              page: open,
-              go: visited.add,
-              identify: (_) async => {'match': 'purchase', 'sku_id': sku},
-            ),
+            builder: (_, __) => AliPurchaseStrip(run: run, go: visited.add),
           ),
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await tester.pump();
   }
 
   for (final phone in [false, true]) {
@@ -110,89 +74,68 @@ void main() {
       final name =
           'compra-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
       testWidgets(name, (tester) async {
-        run = AliPurchaseRun(things(), sale: sale())
-          ..next()
-          ..next(taken: false);
-        await pump(tester,
-            phone: phone,
-            brightness: brightness,
-            open: page('1005000003', 'props:14:29'),
-            sku: '93');
-        expect(find.text('Disco de 160 mm'), findsOneWidget);
-        expect(find.textContaining('3 de 5'), findsOneWidget);
-        expect(find.text('G3 160mm 2pcs'), findsOneWidget);
-        expect(find.byIcon(Icons.check), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await captureFrame(name);
-        await pump(tester,
-            phone: phone,
-            brightness: brightness,
-            open: page('1005000003', 'props:14:30'),
-            sku: '94');
-        expect(find.byIcon(Icons.check), findsNothing);
-        expect(find.bySemanticsLabel('Elegir G3 160mm 2pcs'), findsOneWidget);
-        await captureFrame('$name-otra-opcion');
-        for (final _ in [3, 4, 5]) {
-          await tester.tap(find.text('Siguiente'));
-          await tester.pumpAndSettle();
-        }
-        expect(visited.last, AliPurchaseRun.cart);
+        run = AliPurchaseRun(things(), sale: sale(), missing: 1);
+        await pump(tester, phone: phone, brightness: brightness);
         expect(find.text('Cupón INV13'), findsOneWidget);
-        expect(find.textContaining('1 sin agregar'), findsOneWidget);
-        // Sin el freno que se saltó: 71 + 16 + 3 + 16.
-        expect(find.text(r'$106.000'), findsOneWidget);
+        // El descuento, como lo escribe la página: sin IVA.
+        expect(
+            find.text(phone
+                ? r'−$13.000 · hasta el 7 ene · 1 queda fuera'
+                : r'−$13.000 · hasta el 7 de enero · 1 queda fuera'),
+            findsOneWidget);
+        // Lo que debería decir la página con el cupón puesto.
+        expect(
+            find.bySemanticsLabel(r'Total cerca de $132.530'), findsOneWidget);
+        expect(find.text('Copiar cupón'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await captureFrame('$name-cupon');
+
+        run.bought(AliRunState.reading);
+        await tester.pump();
+        expect(find.text('Leyendo la compra'), findsOneWidget);
+        expect(find.text('Copiar cupón'), findsNothing);
+        run.bought(AliRunState.unpaid, total: 132530);
+        await tester.pump();
+        expect(find.text('Pedido sin pagar'), findsOneWidget);
+        expect(find.bySemanticsLabel(r'Total $132.530'), findsOneWidget);
+        await captureFrame('$name-sin-pagar');
+        run.bought(AliRunState.done,
+            orderId: 'pedido', ref: 'AE020127', total: 132530);
+        await tester.pump();
+        expect(find.text('Compra registrada'), findsOneWidget);
+        expect(find.text('AE020127 · 3 productos'), findsOneWidget);
+        expect(find.bySemanticsLabel(r'Total $132.530'), findsOneWidget);
+        expect(find.text('Ver la compra'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await captureFrame('$name-registrada');
       });
     }
   }
 
-  testWidgets('la opción se confirma sólo si es la del carro', (tester) async {
+  testWidgets('si la página no abre la compra, se intenta otra vez',
+      (tester) async {
     run = AliPurchaseRun(things(), sale: sale());
     await pump(tester);
-    // La página todavía carga: dice cuál es, sin decir que está elegida.
-    expect(find.bySemanticsLabel('Opción 32H negra'), findsOneWidget);
-    // Otra publicación no confirma nada.
-    await pump(tester, open: page('7770000001', 'props:1:1'), sku: '91');
-    expect(find.bySemanticsLabel('Opción 32H negra'), findsOneWidget);
-    // Con el número en la página no hay que preguntarle a nadie.
-    await pump(tester, open: page('1005000001', 'sku:91'));
-    expect(find.bySemanticsLabel('Opción 32H negra, elegida'), findsOneWidget);
-    // Sin elegir todavía, dice cuál.
-    await pump(tester, open: page('1005000001', 'default', incomplete: true));
-    expect(find.bySemanticsLabel('Elegir 32H negra'), findsOneWidget);
+    run.opened(false);
+    await tester.pump();
+    expect(find.text('AliExpress no abrió la compra'), findsOneWidget);
+    expect(find.textContaining('Total'), findsNothing);
+    await tester.tap(find.text('Reintentar'));
+    expect(visited, [run.url]);
+    run.opened(true);
+    await tester.pump();
+    expect(find.text('Cupón INV13'), findsOneWidget);
   });
 
-  for (final phone in [false, true]) {
-    testWidgets(
-        'la que nadie ha confirmado lo dice al comprarla'
-        '${phone ? ', también en el teléfono' : ''}', (tester) async {
-      run = AliPurchaseRun([
-        step('1', 'Maza delantera, 32 hoyos',
-            variant: '32H negra', paid: 23500, toConfirm: true),
-        things()[1],
-      ]);
-      await pump(tester, phone: phone);
-      expect(
-          find.text(phone
-              ? r'1 de 2 · Por confirmar · $23.500'
-              : r'Por confirmar · Tienda inventada · $23.500 con descuentos'),
-          findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await captureFrame(
-          'compra-por-confirmar-${phone ? 'telefono' : 'escritorio'}');
-      await tester.tap(find.text('Siguiente'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Por confirmar'), findsNothing);
-    });
-  }
-
-  testWidgets('lo que no tiene opciones dice sólo cuántos', (tester) async {
-    run = AliPurchaseRun([things()[3]]);
+  testWidgets('la que AliExpress no entrega se sigue leyendo sola',
+      (tester) async {
+    run = AliPurchaseRun(things());
     await pump(tester);
-    expect(find.text('Opción'), findsNothing);
-    expect(find.bySemanticsLabel('Paquetes 1'), findsOneWidget);
-    expect(find.textContaining('10 unidades'), findsOneWidget);
+    run.bought(AliRunState.unread);
+    await tester.pump();
+    expect(find.text('Compra por leer'), findsOneWidget);
+    expect(find.text('Ver la compra'), findsNothing);
+    expect(find.text('Reintentar'), findsNothing);
   });
 
   testWidgets('el cupón se copia, y sin cupón no se ofrece', (tester) async {
@@ -206,14 +149,8 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
-    void all() {
-      while (run.step != null) {
-        run.next();
-      }
-    }
 
     run = AliPurchaseRun(things(), sale: sale());
-    all();
     await pump(tester);
     await tester.tap(find.text('Copiar cupón'));
     await tester.pump();
@@ -221,11 +158,17 @@ void main() {
     expect(find.text('Copiado'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Copiar cupón'), findsOneWidget);
-    expect(find.text(r'$148.000'), findsOneWidget);
+
+    // No alcanza para el código: se compra igual, a su precio.
+    run = AliPurchaseRun([things().last], sale: sale());
+    await pump(tester);
+    expect(find.text('Compra en AliExpress'), findsOneWidget);
+    expect(find.text('1 producto · hasta el 7 de enero'), findsOneWidget);
+    expect(find.bySemanticsLabel(r'Total cerca de $35.000'), findsOneWidget);
+    expect(find.text('Copiar cupón'), findsNothing);
 
     // La campaña partió y sus códigos todavía no se leen.
     run = AliPurchaseRun(things(), sale: sale(codes: false));
-    all();
     await pump(tester);
     expect(find.text('Cupón de la campaña'), findsOneWidget);
     expect(find.textContaining('en la portada de AliExpress'), findsOneWidget);
@@ -233,10 +176,17 @@ void main() {
 
     // Antes de que empiece se paga sin cupón.
     run = AliPurchaseRun(things(), sale: sale(open: false));
-    all();
     await pump(tester);
-    expect(find.text('Carro de AliExpress'), findsOneWidget);
-    expect(find.text('5 productos'), findsOneWidget);
-    expect(find.text(r'$164.444'), findsOneWidget);
+    expect(find.text('Compra en AliExpress'), findsOneWidget);
+    expect(find.text('3 productos'), findsOneWidget);
+    expect(find.bySemanticsLabel(r'Total cerca de $164.444'), findsOneWidget);
+  });
+
+  testWidgets('lo que no se sabe qué opción es queda afuera y se dice',
+      (tester) async {
+    run = AliPurchaseRun([...things(), step('4', 9000, sku: null)]);
+    await pump(tester);
+    expect(find.text('3 productos · 1 queda fuera'), findsOneWidget);
+    expect(find.bySemanticsLabel(r'Total cerca de $148.000'), findsOneWidget);
   });
 }

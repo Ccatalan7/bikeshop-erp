@@ -10,8 +10,33 @@ import '../models/stock_need.dart';
 typedef AliSearchOpener = Future<bool> Function(BuildContext context, Uri url,
     {String? variant, String? needKey});
 
-/// El buscador recibe sólo las palabras revisadas por la persona. La necesidad
-/// queda en la pestaña del ERP y no se adjunta a la URL externa.
+/// Busca una necesidad en AliExpress. Sale sólo lo que la persona revisó: la
+/// necesidad queda en la pestaña del ERP y no se adjunta a la dirección.
+Future<void> searchAliNeed(
+  BuildContext context, {
+  required StockNeed need,
+  required Future<StockFit> fit,
+  AliListingAdvisor advisor = const AliListingAdvisor(),
+  AliSearchOpener open = openAliExpressListing,
+}) async {
+  final query = await showVbSurface<String>(
+    anchorContext: context,
+    title: 'Buscar en AliExpress',
+    builder: (_) => Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: _Editor(need: need, fit: fit, advisor: advisor),
+    ),
+  );
+  if (query == null || query.isEmpty || !context.mounted) return;
+  final url =
+      Uri.https('www.aliexpress.com', '/wholesale', {'SearchText': query});
+  final ok = await open(context, url, needKey: need.key);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir AliExpress')));
+  }
+}
+
 class AliNeedSearch extends StatelessWidget {
   const AliNeedSearch(
       {super.key,
@@ -25,38 +50,22 @@ class AliNeedSearch extends StatelessWidget {
   final AliListingAdvisor advisor;
   final AliSearchOpener open;
 
-  Future<void> _edit(BuildContext context) async {
-    final query = await showVbSurface<String>(
-      anchorContext: context,
-      title: 'Buscar en AliExpress',
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-        child: _Editor(need: need, fit: fit, advisor: advisor),
-      ),
-    );
-    if (query == null || query.isEmpty || !context.mounted) return;
-    final url =
-        Uri.https('www.aliexpress.com', '/wholesale', {'SearchText': query});
-    final ok = await open(context, url, needKey: need.key);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo abrir AliExpress')));
-    }
-  }
-
   @override
   Widget build(BuildContext context) => VbButton(
         label: 'Buscar en AliExpress',
         icon: Icons.search,
         variant: VbButtonVariant.text,
-        onPressed: () => _edit(context),
+        onPressed: () => searchAliNeed(context,
+            need: need, fit: Future.value(fit), advisor: advisor, open: open),
       );
 }
 
 class _Editor extends StatefulWidget {
   const _Editor({required this.need, required this.fit, required this.advisor});
   final StockNeed need;
-  final StockFit fit;
+
+  /// Lo que tiene que calzar: puede estar leyéndose.
+  final Future<StockFit> fit;
   final AliListingAdvisor advisor;
   @override
   State<_Editor> createState() => _EditorState();
@@ -74,8 +83,14 @@ class _EditorState extends State<_Editor> {
   }
 
   Future<void> _suggest() async {
-    final query =
-        await widget.advisor.search(need: widget.need, fit: widget.fit);
+    StockFit fit;
+    try {
+      fit = await widget.fit;
+    } catch (_) {
+      // Sin la ficha se busca por lo que es.
+      fit = StockFit.fromMap(const {});
+    }
+    final query = await widget.advisor.search(need: widget.need, fit: fit);
     if (!mounted) return;
     setState(() {
       _loading = false;

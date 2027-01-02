@@ -12,8 +12,7 @@ Desde el 2026-12-28 (`20261228070000` a `20261228100000`, `20261228140000`,
   llaves. Viven en Vault y sólo las lee el servidor; ninguna pantalla, registro ni
   mensaje las muestra.
 - **Pagar es de una persona.** Nada llama a los métodos de pago. Crear un pedido sin
-  pagar existe en la vía oficial y todavía no se usa: primero se compara, con dos
-  carros del mismo día, si sale igual que comprando en la página con sus ofertas.
+  pagar por la vía oficial funciona, pero no toma los cupones («Dejar el pedido hecho»).
 - **Un número que no se entiende queda sin respuesta, nunca en cero.** Un envío que
   no se pudo leer no es envío gratis.
 - Lo leído no toca la contabilidad ni el stock. La compra, su pago y la mercadería
@@ -109,29 +108,42 @@ En la consola, *Webhooks*: tipos 51 y 53 a `…/functions/v1/aliexpress-notices`
   media hora, y si falla más de la mitad deja de avisar. Por eso primero se contesta y
   después se anota.
 - Es una dirección por aplicación. *API Push Log* muestra cada entrega.
-- **Falta verlo con una compra hecha a mano**: la documentación habla de pedidos creados
-  por la vía oficial. Mientras no se compruebe, el navegador y «Traer una compra» son el
+- Con un pedido creado por la vía oficial llega en segundos (2027-01-01). **Falta verlo con una
+  compra hecha a mano**: mientras no se compruebe, el navegador y «Traer una compra» son el
   segundo camino.
 
-### Dejar el pedido hecho: no conviene
+### Dejar el pedido hecho: funciona, sin cupones
 
 El dueño (2026-12-28): «¿al final tú podrás generar los carros y presentárselos a Vicente o a mí
 para la aprobación?». Presentarlos ya se hace (`hoy-stock-y-precios.md` «A quién le toca pedido»).
-Dejar el pedido creado por la vía oficial se puede
-([`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create),
-`payment.try_to_pay` siempre en `false`), pero **no usa los cupones**, y ahí está la mitad del
-descuento (ver «Los cupones»):
+Dejar el pedido creado y sin pagar se probó el 2027-01-01, con su permiso, con
+[`aliexpress.ds.order.create`](https://openservice.aliexpress.com/doc/api.htm#/api?cid=21038&path=aliexpress.ds.order.create)
+y `payment.try_to_pay` siempre en `false`:
 
-- DSers, que hace pedidos a AliExpress por las dos vías, lo dice en su ayuda: por la API
-  [no se pueden usar cupones](https://help.dsers.com/how-to-place-orders-using-dsers-chrome-extension-2/),
-  y por eso ofrece hacerlos desde la página.
-- `ds_extend_request.promotion.promotion_activity_id` pide un `dsCouponId` de una «coupon query
-  API» que no está entre las funciones publicadas. `aliexpress.ds.member.benefit.get`,
-  consultada el 2026-12-29, contesta dos beneficios (pago automático y precio por mayor) y
-  ningún cupón.
+- **No usa los cupones, y no avisa.** La [guía larga](https://openservice.aliexpress.com/doc/doc.htm#/?docId=1617)
+  trae `promotion.promotion_code`, pero el pedido se crea igual y con descuento cero. Se probó con
+  un código vigente, sobre su mínimo, en dólares y con `pay_currency` en pesos. En septiembre, en
+  esa misma tienda y comprando en la página, el cupón había bajado 11,8 %.
+- La función que entrega cupones existe y no está en la lista publicada
+  ([`aliexpress.ds.promotion.query`](https://openservice.aliexpress.com/doc/api.htm#/api?path=aliexpress.ds.promotion.query)):
+  contesta `OnlyOpenForWhiteListAPP`, y su ficha pide acordar antes un presupuesto con ellos. Es lo
+  mismo que dice DSers: por la API
+  [no se pueden usar cupones](https://help.dsers.com/how-to-place-orders-using-dsers-chrome-extension-2/).
+- **Chile exige el RUT de quien recibe** en `rut_no`, aunque la ficha diga «not used». Sin él
+  contesta `B_DROPSHIPPER_DELIVERY_ADDRESS_VALIDATE_FAIL` sin decir qué falta: seis formas de la
+  misma dirección fallaron y con el RUT pasó a la primera. Además: nombre y apellido, `phone_country`
+  `+56`, el celular con sus nueve dígitos, y la región y la comuna escritas como las da
+  `aliexpress.ds.address.get` (`Valparaiso`, `Vina del Mar`). El envío es el `code` que contesta
+  `aliexpress.ds.freight.query`.
+- Quién recibe lo escribe una persona una vez y queda en Vault
+  (`save_aliexpress_receiver_internal`, `20270101220000`); sólo lo lee el servidor al pedir.
+- Un pedido sin pagar **vence solo a las 24 horas** (`pay_timeout_second`), y sale un número por
+  línea. El aviso `OrderCreated` llegó en segundos, y el ERP no lo cuenta como compra mientras no
+  esté pagado.
+- No hay cómo ver el total antes de crearlo.
 
-Lo que queda por acortar es agregar las cosas al carro de la página, y pagar ahí con el cupón.
-La cuenta y el pago son siempre de una persona.
+Por eso la compra se hace en la página («Comprar desde el ERP»). La cuenta y el pago son siempre de
+una persona.
 
 ### Los cupones
 
@@ -167,35 +179,67 @@ si estuviera siempre.
   - Cada tres horas desde el día antes de una campaña hasta ver sus códigos; después, una vez al
     día. Si la página no cambió, no se le pregunta a nadie. Una lectura cuesta US$0,0006.
   - Si la página deja de servir, la campaña queda como esperada y nada se detiene.
-- **El precio que muestra el ERP** (`aliexpress_discount_internal`) es el oficial, menos lo que
-  descuentan las tiendas (medido en las compras hechas con cupón), menos el cupón de la campaña
-  de hoy o de la que viene en menos de tres semanas (`aliexpress_sale_counted_internal`). El
-  carro recibe sólo esa campaña (`sale` en `aliexpress_connection_v1`, `20261229220000`): con
-  otra, su «sin cupón» no correspondería.
+- **El precio que muestra el ERP** (`aliexpress_discount_internal`) es el oficial menos el cupón de la
+  campaña de hoy o de la que viene en menos de tres semanas (`aliexpress_sale_counted_internal`), y
+  nada más (`20270101230000`). El carro recibe sólo esa campaña (`sale` en `aliexpress_connection_v1`,
+  `20261229220000`): con otra, su «sin cupón» no correspondería.
+- **Lo que bajan las tiendas no se supone.** Hasta el 2027-01-01 se restaba además el 17 % que habían
+  bajado en las compras de septiembre y noviembre, y el ERP mostraba 17 % menos de lo que se paga. Ese
+  día, abierta la campaña: 50 variantes costaban lo mismo que los cuatro días anteriores
+  (`aliexpress_price_days`, mediana −0,3 %) y catorce renglones del carro de la página salieron al
+  precio de la vía oficial. Sólo desde dos unidades la página baja cerca de 5 %, que la vía oficial no
+  dice y sí respeta al crear un pedido.
 - **Qué código sirve para un carro** lo sabe la base para el aviso
   (`aliexpress_coupon_for_internal`) y la app para lo que se está cambiando (`AliSale.couponFor`):
   el que más baja de los que alcanza el total sin cupón y sin IVA. Las dos llevan los mismos
   casos en sus pruebas.
 
-### Comprar con el cupón
+### Comprar desde el ERP
 
-Como por la vía oficial no hay cupones, la compra se hace en la página, y el ERP la acorta
-(`AliPurchaseRun`, `AliPurchaseStrip`, 2026-12-29):
+El dueño (2027-01-01): «que le presente la compra que se armó, como un preview… que le dé un
+botón que lo lleve directamente a la confirmación del carro, y que ahí en la página, usando el
+navegador integrado del ERP, pueda ingresar el cupón y hacer la compra». Por la vía oficial no
+hay cupones ni carro, así que el ERP arma la compra y la abre hecha en la página:
 
-- «Comprar en AliExpress» abre la primera publicación en el navegador del ERP. Abajo, una
-  franja dice qué cosa es, qué opción elegir y cuántos paquetes, y pasa a la siguiente.
-- **AliExpress abre la publicación en otra opción aunque la dirección pida una**: la franja la
-  compara por su número y avisa si es otra.
-- La persona agrega y paga con los botones de AliExpress. El ERP no los aprieta, no lee su
-  carro ni abre publicaciones solo: una tras otra sin nadie delante es lo que hace que la
-  página pida entrar de nuevo (2026-12-28, cinco veces la misma).
-- La página puede pedir «no soy un robot»: el 2026-12-29 salió en la segunda publicación, sin
-  sesión iniciada y desde fuera de Chile. Lo marca la persona y la compra sigue donde iba.
-- Lo que nunca se compró en AliExpress, o ya no se vende donde siempre, se abre en la otra
-  publicación que muestra su renglón, si hay una.
-- Termina en el carro de la página con el código, cuánto baja y cuánto debería dar. Si se
-  saltó algo, esa suma no lo cuenta.
-- Lo comprado entra solo, como cualquier otra compra de la cuenta («Lo comprado entra solo»).
+- **La confirmación acepta toda la lista en su dirección** (`aliCheckoutUrl`, visto el
+  2027-01-01): `https://www.aliexpress.com/p/trade/confirm.html?multiProducts=<publicación>:<opción>:<veces>,…&orderFrom=BUY_NOW`.
+  No pasa por su carro ni toca lo que haya ahí. Abrirla no compra nada.
+  - Los «:» y las «,» van tal cual: con `%3A` la abre vacía. Con otro parámetro más
+    (`productId`, `skuId`) muestra sólo ése.
+  - En un teléfono la lleva sola a `/s/placeorder/index`. Sin la cuenta abierta pide entrar y
+    vuelve: es una vez por equipo.
+  - Lo agotado queda abajo, en «Artículos no disponibles», y lo demás se puede pagar.
+  - Si no abre, la página queda con `.placeorder-render-error` o `.shopcart-empty`: la franja
+    ofrece «Reintentar».
+- **Un solo botón, en los cuatro lugares donde se ve el pedido** (`aliPurchaseOf`, `openAliOrder`):
+  «Comprar en AliExpress» en su carro, en «Hoy», en «Compras» y en el asistente. Lleva lo mismo
+  que suma el carro, y la misma compra abierta dos veces sigue en su pestaña.
+- **La franja de abajo** (`AliPurchaseRun`, `AliPurchaseStrip`) dice qué código poner, con «Copiar
+  cupón», cuánto baja como lo escribe la página (sin IVA) y cuánto debería dar. Poner el código y
+  pagar son de la persona: el ERP no aprieta nada en esa página.
+- **Al pagar, la dirección trae los números del pedido.** El ERP los lee, sigue hasta que la
+  compra está entera y la registra (`followAliPurchase`, «Lo comprado entra solo»). Lo comprado
+  sale del carro, y cada opción ya sabe qué producto es: la anotó el botón
+  (`note_aliexpress_checkout_v1`, `20270101250000`).
+- **Abrirla otra vez no la paga dos veces:** durante tres horas el botón vuelve a la pestaña de
+  esa misma compra, también mientras se lee o si AliExpress todavía no la entrega.
+- **Lo que no tiene dónde comprarse va aparte** (`20270101260000`): ni en la compra ni en su total, con
+  su motivo y «Buscar» o «Comparar». Si en la de siempre hoy no se puede, o no le
+  quedan tantos paquetes (`20270101270000`), y hay otra igual, se compra en la otra. Una elegida a
+  mano que se agotó deja de cubrir esa falta, y se vuelve a proponer la de siempre. Si nada del pedido se puede comprar ahí, es un pedido como cualquiera.
+  La cuenta la llevan iguales la base (`stock_orders_internal`) y la app (`StockOrder.inOnePage`).
+- **El cupón siguiente se propone solo** (`StockOrder.boost`): cuando agregar algo que igual hace
+  falta cuesta menos de la mitad de lo que vale, porque alcanza un código más grande. Nada que
+  quede guardado más de ocho meses.
+- La página puede pedir «no soy un robot». Lo marca la persona.
+- En la página web del ERP no hay navegador propio: la confirmación se abre en otra pestaña y lo
+  pagado entra por el aviso de AliExpress.
+
+Antes (2026-12-29) el ERP abría las publicaciones una por una y la persona agregaba cada una. El
+dueño: «está quedando ultra manual».
+
+**Otra vía, sin usar:** AliExpress ofrece pagar por la API con una tarjeta guardada en la cuenta
+(`try_to_pay`). No aplica cupones y mueve plata sin que nadie la apriete: no se prende.
 
 ### Lo que no hay
 
@@ -286,15 +330,13 @@ exacta. De eso no había precio de hoy: el carro sumaba el costo de la ficha, qu
 tener años. El 2026-12-30 eran dos de cada tres cosas por pedir.
 
 - **La segura cuenta** (`other.counts`). El carro, el pedido, el presupuesto del mes y el
-  asistente suman lo que se pagaría hoy, con sus paquetes y su envío, y la línea dice «Por
-  confirmar» y quién la vende.
-- **Qué se pide y cuánto se sigue decidiendo con el costo de antes.** Con el precio de
-  verdad la lista cambia: el día que se midió, tres cosas dejaban de convenir y otras
-  tres cambiaban de cantidad. Eso pasa cuando alguien la confirma, y el aviso lo dice («Ya no
-  conviene a … c/u», «De 2 a 1»).
+  asistente suman lo que se pagaría hoy, con sus paquetes y su envío, y va en la compra. En el
+  carro queda en «Por confirmar», primero que lo demás.
+- **También decide qué se pide y cuánto** (`20270101240000`, `aliexpress_found_cost_internal`).
+  Hasta el 2027-01-01 eso se decidía con el costo viejo de la ficha, y el carro proponía cosas que
+  a su precio de hoy casi no dejaban: al corregirlo pasó de 14 a 9.
 - **La dudosa no cuenta** (`maybe`). Sale sólo si no hay una segura, y es la que más se
-  parece: qué falta saber («En duda · el modelo») y cuánto saldría, fuera del total.
-  «Comprar en AliExpress» no la abre.
+  parece: qué falta saber («En duda · el modelo»), fuera de la compra, con «Comparar».
 - **La resuelve una persona** en «Comparar» (`AliMatchView`): las dos fotos, cuánto sale,
   cuánto deja y quién la vende. «Es la misma» la vuelve una conocida
   (`aliexpress_variants_internal`): se cotiza cada madrugada, vale como costo, y lo que se
@@ -391,7 +433,8 @@ sola función (`supplier_no_tax_internal`, `20261228110000`):
 `todays_price_is_the_cost.sql`, `stock_cart.sql`, `an_aliexpress_purchase_comes_in.sql`,
 `what_never_was_bought_gets_its_name.sql`, `the_same_thing_in_another_store.sql`,
 `what_was_bought_and_nobody_knew_where.sql`, `the_search_has_its_own_budget.sql`,
-`what_the_web_asks_comes_with_its_cost.sql`;
+`what_the_web_asks_comes_with_its_cost.sql`, `the_order_is_decided_with_what_is_paid.sql`,
+`what_the_erp_buys_comes_back_whole.sql`, `what_has_nowhere_to_be_bought_goes_apart.sql`;
 `_shared/aliexpress_connection_test.ts`, `aliexpress_catalog_test.ts`,
 `aliexpress_search_test.ts`, `aliexpress_notice_test.ts`, `aliexpress_names_test.ts`;
 `test/widget/ali_account_strip_test.dart`, `ali_purchase_dialog_test.dart`,

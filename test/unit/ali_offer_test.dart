@@ -318,9 +318,19 @@ void main() {
       expect(buy(usual).foundFor(3), isNull);
       expect(buy(usual).costFor(3), 3000);
       expect(buy(usual).step, 1);
+      expect(buy(usual).insteadFor(3), isNull);
+      // Agotada donde siempre, se compra en la otra: dos paquetes y su envío.
       final gone = buy({...usual, 'state': 'out_of_stock'});
-      expect(gone.foundFor(3), isNull);
-      expect(gone.costFor(3), 2700);
+      expect(gone.foundFor(3), isNull, reason: 'No es la única que se conoce');
+      expect(gone.insteadFor(3), isNotNull);
+      expect(gone.costFor(3), 6500);
+      expect(gone.step, 2);
+      expect(gone.buyableFor(3), isTrue);
+      // De la que no se alcanzó a leer no se sabe nada: no se cambia.
+      final unread = buy({...usual, 'state': 'unread'});
+      expect(unread.insteadFor(3), isNull);
+      expect(unread.costFor(3), 2700);
+      expect(unread.buyableFor(3), isFalse);
     });
 
     test('cada ficha de la fila abierta la trae igual', () {

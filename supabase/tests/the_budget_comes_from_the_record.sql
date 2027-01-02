@@ -131,7 +131,8 @@ select is(pg_temp.mes('2026-12-17 08:00', 2)->>'expected', '2700000', 'sin un di
 select pg_temp.entra(91);
 select is((select string_agg(key, ',' order by key) from jsonb_object_keys(public.purchase_budget_v1()->'month') key),
   'bought,budget,expected,history,income,left,month,next,ordered,share,share_months,week', 'quien lleva la contabilidad ve de dónde sale');
-select is(public.cash_ahead_v1(4)->'month'->>'share', '25.0', 'y «Disponible» trae el mes');
+-- Las dos puertas miran el mes de hoy, así que la parte cambia con el calendario: tienen que decir la misma.
+select is(public.cash_ahead_v1(4)->'month'->>'share', coalesce(public.purchase_budget_v1()->'month'->>'share', 'sin parte'), 'y «Disponible» trae el mes');
 select is((public.cash_ahead_v1(4)->>'budget')::bigint, (public.cash_ahead_v1(4)#>>'{month,week}')::bigint, 'con su ritmo por semana');
 select pg_temp.entra(92);
 select is((select string_agg(key, ',' order by key) from jsonb_object_keys(public.purchase_budget_v1()->'month') key), 'bought,left,month,ordered', 'quien compra ve lo que queda, y no cuánto entra');

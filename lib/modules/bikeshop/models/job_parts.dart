@@ -117,6 +117,7 @@ class JobPartBuy {
     this.cost = 0,
     this.fastest,
     this.slowest,
+    this.ali,
   });
 
   final String supplierId;
@@ -124,6 +125,9 @@ class JobPartBuy {
 
   /// Neto.
   final double cost;
+
+  /// Su publicación de AliExpress, como viene de la base: la lee el carro.
+  final Map<Object?, Object?>? ali;
 
   /// En días.
   final int? fastest;
@@ -140,6 +144,7 @@ class JobPartBuy {
       cost: _number(raw['cost']) ?? 0,
       fastest: _number(raw['fastest'])?.round(),
       slowest: _number(raw['slowest'])?.round(),
+      ali: raw['ali'] is Map ? raw['ali'] as Map : null,
     );
   }
 }

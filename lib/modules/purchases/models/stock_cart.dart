@@ -86,6 +86,15 @@ class StockCartLine {
   /// sin contar no demuestra que se cubra el faltante.
   bool get coversNeed =>
       !isListing || (listing?['verdict'] == 'match' && (packSize ?? 0) > 0);
+
+  /// Se sabe que hoy no se puede comprar: lo que iba a cubrir sigue faltando. De
+  /// la que no se alcanzó a leer no se sabe nada.
+  bool get fellThrough => switch (official) {
+        final offer? => isListing &&
+            offer.state != AliOfferState.unread &&
+            !offer.sells(quantity),
+        null => false,
+      };
   String? get currency => listing?['currency']?.toString().toUpperCase();
   DateTime? get arrivesFrom =>
       DateTime.tryParse(listing?['arrives_from']?.toString() ?? '');
@@ -111,6 +120,20 @@ class StockCartLine {
     return price * (quantity / pack) + shipping.toDouble();
   }
 
+  /// El número de la opción elegida: el de su cotización o, recién agregada, el
+  /// que traía la página.
+  String? get skuId =>
+      official?.skuId ??
+      RegExp(r'^sku:(\d{5,24})$')
+          .firstMatch(listing?['variant_key']?.toString() ?? '')
+          ?.group(1);
+
+  /// Si se puede comprar hoy en AliExpress (`stock_orders_internal`).
+  bool get buyable => isListing
+      ? official?.sells(quantity) ??
+          (skuId != null && currency == 'CLP' && listedTotal != null)
+      : buy?.buyableFor(quantity) ?? false;
+
   /// Sin IVA. Una publicación no lo cobra aparte: su precio es el final.
   double? get net {
     if (isListing) {
@@ -118,6 +141,16 @@ class StockCartLine {
           (currency == 'CLP' ? listedTotal : null);
     }
     final cost = buy?.costFor(quantity) ?? 0;
+    return cost <= 0 ? null : cost;
+  }
+
+  /// Lo mismo a su precio en la página, sin el descuento promedio.
+  double? get listNet {
+    if (isListing) {
+      return official?.listTotalFor(quantity) ??
+          (currency == 'CLP' ? listedTotal : null);
+    }
+    final cost = buy?.listFor(quantity) ?? 0;
     return cost <= 0 ? null : cost;
   }
 
@@ -132,7 +165,8 @@ class StockCartLine {
       };
   Map<String, dynamic> get checked => {...payload, 'revision': revision};
 
-  StockCartLine edit({int? units, int? expected}) => StockCartLine(
+  StockCartLine edit({int? units, int? expected, StockNeedBuy? from}) =>
+      StockCartLine(
         kind: kind,
         quantity: units ?? quantity,
         supplierId: supplierId,
@@ -141,7 +175,7 @@ class StockCartLine {
         productId: productId,
         needKey: needKey,
         jobPartId: jobPartId,
-        buy: buy,
+        buy: from ?? buy,
         listing: listing,
         official: official,
         revision: expected ?? revision,

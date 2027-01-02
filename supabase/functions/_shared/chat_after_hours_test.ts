@@ -2,6 +2,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asse
 import {
   catalogResultsForClaude,
   CHAT_AFTER_HOURS_LOOKUP_ROUNDS,
+  CHAT_AFTER_HOURS_SIGNATURE,
   type ChatAfterHoursBlock,
   chatAfterHoursCostUsd,
   type ChatAfterHoursMessage,
@@ -12,6 +13,7 @@ import {
   parseChatAfterHoursResult,
   parseChatAfterHoursTicket,
   runChatAfterHours,
+  signChatAfterHours,
 } from "./chat_after_hours.ts";
 import { chatTeamReplySystemPrompt } from "./chat_team_reply.ts";
 import { claudeCallError } from "./claude_stop.ts";
@@ -71,6 +73,9 @@ const REPLY = {
   queda_para_el_equipo: false,
   por_que: "Preguntó si abren mañana; el horario dice sábado de 10:30 a 15:30.",
 };
+
+/// Como sale: con la línea que dice que no la escribió una persona.
+const SIGNED = `${REPLY.respuesta}\n\nRespuesta automática`;
 
 function answer(body: unknown, stop_reason = "end_turn"): ChatAfterHoursMessage {
   return {
@@ -156,7 +161,7 @@ Deno.test("la respuesta vuelve a la base con su costo y su esquema", async () =>
 
   const finish = calls.find((call) => call.fn === "finish_chat_after_hours")!;
   assertEquals(finish.args.p_reply_id, REPLY_ID);
-  assertEquals(finish.args.p_result, REPLY);
+  assertEquals(finish.args.p_result, { ...REPLY, respuesta: SIGNED });
   assertEquals(finish.args.p_error_code, null);
   assertEquals(
     finish.args.p_cost_usd,
@@ -457,4 +462,49 @@ Deno.test("el borrador no promete por el taller ni cuenta lo de adentro", () => 
       "un proveedor, lo que le cuesta algo al taller, una nota interna",
     ]
   ) assert(chatTeamReplySystemPrompt.includes(rule), rule);
+});
+
+Deno.test("lo que Claude manda solo dice al final que es automático; el borrador del equipo, no", async () => {
+  assertEquals(CHAT_AFTER_HOURS_SIGNATURE, "Respuesta automática");
+  assertEquals(signChatAfterHours(REPLY, false)?.respuesta, SIGNED);
+  // Si el modelo la escribió igual, va una sola vez.
+  for (
+    const extra of [
+      "\n\nRespuesta automática",
+      " Respuesta automática.",
+      "\n_Respuesta automática_",
+    ]
+  ) {
+    assertEquals(
+      signChatAfterHours({ ...REPLY, respuesta: REPLY.respuesta + extra }, false)?.respuesta,
+      SIGNED,
+      extra,
+    );
+  }
+  // Lo manda una persona, no sale nada o no hubo respuesta: no se toca.
+  assertEquals(signChatAfterHours(REPLY, true), REPLY);
+  const silent = { ...REPLY, tipo: "no_responder", responder: false, respuesta: "" };
+  assertEquals(signChatAfterHours(silent, false), silent);
+  assertEquals(signChatAfterHours(null, false), null);
+
+  const sent = async (context: Record<string, unknown>) => {
+    const { calls, rpc } = fakeRpc(context);
+    const { createMessage } = scripted(answer(REPLY));
+    await runChatAfterHours({ rpc, createMessage, model: MODEL, effort: "medium" }, TICKET);
+    const finish = calls.find((call) => call.fn === "finish_chat_after_hours")!;
+    return (finish.args.p_result as Record<string, unknown>).respuesta;
+  };
+  assertEquals(await sent(CONTEXT), SIGNED);
+  assertEquals(await sent({ ...CONTEXT, para: "equipo" }), REPLY.respuesta);
+});
+
+Deno.test("si preguntan si contesta una persona, no lo niega", () => {
+  for (
+    const rule of [
+      "nunca te haces pasar por una persona con nombre",
+      "no lo niegas ni lo esquivas",
+      "Le responde un asistente automático del taller.",
+    ]
+  ) assert(chatAfterHoursSystemPrompt.includes(rule), rule);
+  assert(!/no digas que eres una inteligencia artificial/i.test(chatAfterHoursSystemPrompt));
 });

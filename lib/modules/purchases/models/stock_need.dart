@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import 'ali_offer.dart';
+import 'ali_sale.dart';
 import 'part_grade.dart';
 import 'stock_cart.dart';
 
@@ -17,7 +18,8 @@ class StockNeeds {
       this.tenantId,
       this.cartSuppliers = const [],
       this.forecastEnabled = false,
-      this.tightMoney});
+      this.tightMoney,
+      this.sale});
 
   final List<StockNeed> needs;
   final bool forecastEnabled;
@@ -25,6 +27,9 @@ class StockNeeds {
   /// La plata de una vuelta de proveedores, sólo cuando no alcanza para todo lo
   /// que vale la pena.
   final double? tightMoney;
+
+  /// La campaña de AliExpress que está abierta, con sus códigos.
+  final AliSale? sale;
   final List<StockSupplier> suppliers;
   final String? tenantId;
   final List<StockSupplier> cartSuppliers;
@@ -44,6 +49,7 @@ class StockNeeds {
         cartSuppliers: cartSuppliers,
         forecastEnabled: forecastEnabled,
         tightMoney: tightMoney,
+        sale: sale,
         needs: [
           for (final need in needs) need.key == updated.key ? updated : need,
         ],
@@ -54,6 +60,7 @@ class StockNeeds {
     return StockNeeds(
       forecastEnabled: raw['forecast_enabled'] == true,
       tightMoney: _double(raw['tight_money']),
+      sale: AliSale.fromMap(raw['sale']),
       tenantId: raw['tenant_id'] as String?,
       cartSuppliers: [
         if (raw['cart_suppliers'] case final List list)
@@ -530,16 +537,32 @@ class StockNeedBuy {
   /// Una que puede ser la misma y que hay que mirar.
   final AliOtherListing? maybe;
 
-  /// La única que se conoce, si alcanza para esa cantidad: nunca quedó en cuál
-  /// se compró. Es lo que se pagaría hoy.
-  AliOtherListing? foundFor(int quantity) => switch (other) {
-        final other? when ali == null && other.counts && quantity > 0 =>
-          other.enoughFor(quantity) ? other : null,
+  /// La otra donde se compra esa cantidad: en la de siempre hoy no se puede o no
+  /// le quedan tantas, o nunca se supo cuál era y ésta cuenta. De una que no se
+  /// alcanzó a leer no se sabe nada, y no se cambia
+  /// (`aliexpress_instead_internal`).
+  AliOtherListing? insteadFor(int quantity) => switch ((ali, other)) {
+        (_, final other?) when quantity <= 0 || !other.enoughFor(quantity) =>
+          null,
+        (null, final other?) => other.counts ? other : null,
+        (final ali?, final other?)
+            when !ali.sells(quantity) && ali.state != AliOfferState.unread =>
+          other,
         _ => null,
       };
 
+  /// La única que se conoce, si alcanza para esa cantidad: nunca quedó en cuál
+  /// se compró.
+  AliOtherListing? foundFor(int quantity) =>
+      ali == null ? insteadFor(quantity) : null;
+
+  /// Si esa cantidad se puede comprar hoy en AliExpress
+  /// (`aliexpress_buyable_internal`).
+  bool buyableFor(int quantity) =>
+      ali?.sells(quantity) == true || insteadFor(quantity) != null;
+
   /// De a cuántas se suma o se quita: de un paquete no se compra una parte.
-  int get step => ali?.step ?? foundFor(1)?.units ?? 1;
+  int get step => ali?.buyable == true ? ali!.units : insteadFor(1)?.units ?? 1;
 
   /// Cuántas trae lo que se compra: cien terminales la caja, cincuenta metros
   /// el rollo. La cantidad de un pedido son cajas.
@@ -564,8 +587,15 @@ class StockNeedBuy {
   /// paga entero, también con el precio de la última compra. La misma cuenta de
   /// `stock_need_order_cost_internal`.
   double costFor(int quantity) =>
+      insteadFor(quantity)?.totalFor(quantity) ??
       ali?.totalFor(quantity) ??
-      foundFor(quantity)?.totalFor(quantity) ??
+      cost * quantity / (ali?.share ?? 1);
+
+  /// Lo mismo a su precio en la página, sin el descuento promedio de una
+  /// campaña (`stock_need_order_list_internal`).
+  double listFor(int quantity) =>
+      insteadFor(quantity)?.listTotalFor(quantity) ??
+      ali?.listTotalFor(quantity) ??
       cost * quantity / (ali?.share ?? 1);
 
   static StockNeedBuy? fromMap(Object? raw) {

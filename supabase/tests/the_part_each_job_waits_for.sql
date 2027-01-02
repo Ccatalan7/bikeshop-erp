@@ -295,8 +295,8 @@ select is((select count(*)::integer from public.supply_need_links where tenant_i
 
 -- 11. Lo que sabe Claude en el chat, y la sombra que se fue -------------------------------------
 
-select is(pg_temp.dice('03', 'ordered', jsonb_build_object('supplier_id', pg_temp.s('02'), 'expected_on', '2027-01-15')), 'ordered', 'pedido por fuera, sin un pedido que mirar');
-select is((select public.chat_review_job_card_internal(job)#>>'{repuestos_por_conseguir,0,a_mas_tardar}' from public.mechanic_jobs job where job.id = pg_temp.j('03')), '2027-01-15', 'Claude igual sabe para cuándo');
+select is(pg_temp.dice('03', 'ordered', jsonb_build_object('supplier_id', pg_temp.s('02'), 'expected_on', ((now() at time zone 'America/Santiago')::date + 15))), 'ordered', 'pedido por fuera, sin un pedido que mirar');
+select is((select public.chat_review_job_card_internal(job)#>>'{repuestos_por_conseguir,0,a_mas_tardar}' from public.mechanic_jobs job where job.id = pg_temp.j('03')), ((now() at time zone 'America/Santiago')::date + 15)::text, 'Claude igual sabe para cuándo');
 
 select is((select public.chat_review_job_card_internal(job)#>>'{repuestos_por_conseguir,0,estado}' from public.mechanic_jobs job where job.id = pg_temp.j('03')), 'pedido', 'Claude sabe en qué va');
 select is((select count(*)::integer from pg_trigger where tgname ~ 'parts_wait' and not tgisinternal), 0, 'ningún guardado mira ya la espera');
@@ -305,7 +305,7 @@ select is((select to_regprocedure('public.mechanic_job_parts_wait_evaluate_inter
 -- 12. Lo que contesta el asistente (20261218033000) ------------------------------------------------
 
 select is((select item->>'waitingFor' from jsonb_array_elements(public.assistant_query_workshop_jobs_v4('PG-E-3', 'any', 'any', 'any', 5)->'items') item),
-  'la cadena: pedido a Comercial Dos el ' || to_char(now() at time zone 'America/Santiago', 'DD-MM') || ', llega el 15-01', '«¿en qué va lo de Cami?»');
+  'la cadena: pedido a Comercial Dos el ' || to_char(now() at time zone 'America/Santiago', 'DD-MM') || ', llega el ' || to_char(((now() at time zone 'America/Santiago')::date + 15), 'DD-MM'), '«¿en qué va lo de Cami?»');
 select is((select jsonb_agg(item->'waitingFor') from jsonb_array_elements(public.assistant_query_workshop_jobs_v4('PG-E-5', 'any', 'any', 'any', 5)->'items') item), '[null]'::jsonb, 'el que no espera nada lo trae vacío');
 select is(public.job_parts_text_internal('{"told": {"on": "2026-11-30"}, "parts": [
     {"step": "missing", "name": "VOLANTE 46D", "spoken": "el volante", "since": "2026-11-14T15:00:00Z"},

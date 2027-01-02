@@ -27,6 +27,7 @@ import 'smart_job_details_editor.dart'; // Import Smart Editor
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/job_stage.dart';
+import '../models/service_warranty_label.dart';
 import 'bike_fact_problems_snackbar.dart';
 import 'job_completion_blocked_dialog.dart';
 import 'job_status_manager.dart';
@@ -1858,20 +1859,8 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
     );
   }
 
-  String? _serviceWarrantyText(MechanicJob job) {
-    final warranty = job.serviceWarranty;
-    if (warranty == null || warranty.state == ServiceWarrantyState.notStarted) {
-      return null;
-    }
-    if (warranty.state == ServiceWarrantyState.active) {
-      final days = warranty.daysRemaining;
-      return days == 0 ? 'Garantía vence hoy' : 'Garantía ${days ?? '-'}d';
-    }
-    final expiry = warranty.warrantyExpiresAt;
-    return expiry == null
-        ? 'Garantía vencida'
-        : 'Venció ${DateFormat('dd/MM').format(expiry.toLocal())}';
-  }
+  String? _serviceWarrantyText(MechanicJob job) =>
+      serviceWarrantyRowText(job.serviceWarranty);
 
   // Helper to find status by code
   JobStatusCustom? _findStatusByCode(String code) {

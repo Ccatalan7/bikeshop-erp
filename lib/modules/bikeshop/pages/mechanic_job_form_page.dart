@@ -19640,11 +19640,15 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             DateTime.now(),
           )
         : null;
+    final parts = source.partsOpenUntil?.toLocal();
+    final partsLabel = parts == null
+        ? ''
+        : ' · repuestos hasta ${DateFormat('dd/MM').format(parts)}';
     final warrantyLabel = switch (source.state) {
       ServiceWarrantyState.active => 'vigente ${source.daysRemaining ?? 0}d',
       ServiceWarrantyState.expired => legal == null
-          ? 'vencida'
-          : 'vencida · plazo legal hasta ${DateFormat('dd/MM').format(legal)}',
+          ? 'vencida$partsLabel'
+          : 'vencida · plazo legal hasta ${DateFormat('dd/MM').format(legal)}$partsLabel',
       ServiceWarrantyState.notStarted => 'sin ventana',
     };
     final classificationLabel =
@@ -19845,11 +19849,18 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             DateTime.now(),
           )
         : null;
-    final isActive =
-        source.state == ServiceWarrantyState.active || legal != null;
+    // El comprobante da más plazo por los repuestos que por el trabajo.
+    final parts = source.partsOpenUntil?.toLocal();
+    final isActive = source.state == ServiceWarrantyState.active ||
+        legal != null ||
+        parts != null;
     final color = isActive ? const Color(0xFF059669) : const Color(0xFFB45309);
     // El plazo es el que regía al entregar (`warranty_days_snapshot`), no uno fijo.
     final days = source.warrantyDaysSnapshot;
+    final partsText = source.state != ServiceWarrantyState.expired ||
+            parts == null
+        ? ''
+        : ' Repuestos que puso el taller: con garantía hasta el ${DateFormat('dd/MM/yyyy').format(parts)}.';
     final text = source.state == ServiceWarrantyState.active
         ? 'Dentro del plazo${days == null ? '' : ' de $days ${days == 1 ? 'día' : 'días'}'}${expiry == null ? '' : ' · vence ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}.'
         : legal != null
@@ -19878,7 +19889,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              text,
+              '$text$partsText',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ),

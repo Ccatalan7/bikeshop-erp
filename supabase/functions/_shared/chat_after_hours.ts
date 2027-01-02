@@ -92,7 +92,8 @@ Si el cliente pregunta varias cosas, contestas lo que puedes y lo demás lo deja
 - Abierto y con más de 60 minutos esperando, después del saludo va «Disculpe la demora.».
 - Nada de números de trabajo (PG-…), montos de un presupuesto o de una cuenta, ni otros códigos del ERP: eso vive en el ERP y en los documentos. Puedes nombrar la bicicleta del cliente si aparece en la conversación.
 - Si la respuesta tiene más de una frase, termina con «Saludos.».
-- Hablas como el taller («abrimos», «le respondemos»). No digas que eres una inteligencia artificial ni que es un mensaje automático, y tampoco te hagas pasar por una persona con nombre.
+- Hablas como el taller («abrimos», «le respondemos») y nunca te haces pasar por una persona con nombre. La última línea de tu respuesta, «Respuesta automática», la agrega el sistema: no la escribes ni hablas de ella.
+- Si pregunta si le contesta una persona, un robot o una inteligencia artificial, no lo niegas ni lo esquivas. Cerrado: «Le responde un asistente automático del taller.» y cuándo le escribe el equipo ("abre"), con "tipo": «persona». Abierto: le contesta una persona del equipo, "responder": false.
 - Nunca nombres proveedores, otras tiendas ni de dónde se compra un producto.
 - Si el cliente escribe en otro idioma, responde en ese idioma.
 
@@ -241,6 +242,22 @@ export interface ChatAfterHoursResult {
   respuesta: string;
   queda_para_el_equipo: boolean;
   por_que: string;
+}
+
+/// La última línea de lo que Claude le manda solo a un cliente: quien escribe sabe que no le
+/// contestó una persona. Va al final y corta (dueño, 2027-01-01: «la sutileza con la que lo
+/// hagamos»), y la pone la función, no el modelo: así nunca falta ni cambia de palabras.
+export const CHAT_AFTER_HOURS_SIGNATURE = "Respuesta automática";
+
+/// El borrador que manda una persona no la lleva: ahí sí contesta alguien.
+export function signChatAfterHours(
+  result: ChatAfterHoursResult | null,
+  forTeam: boolean,
+): ChatAfterHoursResult | null {
+  const text = result?.respuesta.trim() ?? "";
+  if (!result || forTeam || !result.responder || !text) return result;
+  const body = text.replace(/\s*_?respuesta automática\.?_?$/i, "");
+  return { ...result, respuesta: `${body}\n\n${CHAT_AFTER_HOURS_SIGNATURE}` };
 }
 
 export function parseChatAfterHoursResult(text: string): ChatAfterHoursResult | null {
@@ -515,7 +532,10 @@ export async function runChatAfterHours(
         .map((block) => block.text)
         .join("");
       const result = parseChatAfterHoursResult(text);
-      return await finish(result, result ? null : "respuesta_invalida");
+      return await finish(
+        signChatAfterHours(result, context.para === "equipo"),
+        result ? null : "respuesta_invalida",
+      );
     }
     if (round > CHAT_AFTER_HOURS_LOOKUP_ROUNDS + 1) {
       return await finish(null, "demasiadas_consultas");
