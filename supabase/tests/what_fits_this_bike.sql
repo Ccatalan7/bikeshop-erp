@@ -126,6 +126,18 @@ select is(pg_temp.pieza(pg_temp.describe('{"wheel":"29"}', 'tire') , 'tire') #> 
 select is((select jsonb_agg(k - 'sure') from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), 'tube'), 'tube') -> 'knows') k),
   '[{"from":"Modelo","says":"Aro 29 o 700C (622)","label":"Aro"},{"from":"Taller","says":"Auto","label":"Válvula"}]'::jsonb, 'cada dato dice de dónde salió');
 
+-- Lo que distingue a cada repuesto, y adelante y atrás en una fila si es lo mismo.
+insert into public.products (id, tenant_id, name, sku, price, spec_template_id, inventory_qty, is_active) values (pg_temp.i(614), pg_temp.i(1), 'Cámara 29 francesa', 'SIR-14', 7000, pg_temp.template('tube'), 1, true);
+select pg_temp.sheet(614, 'tube_fit_rows', '{"rows":[{"id":"a","values":{"bead_seat_diameter_mm":"622","width_min_mm":"44.4","width_max_mm":"61"},"sources":[]}],"schema_version":1}');
+select pg_temp.chosen(614, 'valve_standard', array['Francesa (Presta)']);
+select is((select m ->> 'has' from jsonb_array_elements(pg_temp.pieza(public.bike_fit_board_v1(pg_temp.i(301), null, null, array[pg_temp.i(614)]), 'tube') #> '{products,0,marks}') m where m ->> 'label' = 'Válvula'),
+  'Francesa', 'si no es lo mismo, dice qué trae el repuesto');
+select is((select jsonb_agg(coalesce(p ->> 'side', 'las dos')) from jsonb_array_elements(public.bike_fit_board_v1(pg_temp.i(301)) -> 'parts') p where p ->> 'family' = 'rotor'), '["las dos"]'::jsonb,
+  'el disco de adelante y el de atrás piden lo mismo: una fila');
+update public.bike_profiles set technical_profile = jsonb_set(technical_profile, '{values,rearRotorSizeMm}', '160') where bike_id = pg_temp.i(301);
+select is((select jsonb_agg(p ->> 'side' order by n) from jsonb_array_elements(public.bike_fit_board_v1(pg_temp.i(301)) -> 'parts') with ordinality y(p, n) where p ->> 'family' = 'rotor'), '["front", "rear"]'::jsonb,
+  'si sólo se sabe la de atrás, son dos');
+
 -- Cada dato que compara una unión tiene nombre: si nace uno sin palabra, aquí se sabe cuál.
 select is((select string_agg(distinct u.fact, ', ') from public.fit_unions u where u.is_active and public.fit_fact_label_internal(u.fact) is null), null,
   'todos los datos de las uniones se dicen en palabras');
@@ -141,6 +153,7 @@ select ok(not has_function_privilege('anon', 'public.bike_fit_board_v1(uuid,text
   and not has_function_privilege('authenticated', 'public.bike_fit_board_internal(uuid,uuid,text,jsonb,uuid[])', 'execute')
   and not has_function_privilege('authenticated', 'public.fit_fact_label_internal(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.fit_told_internal(uuid,jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'public.fit_part_says_internal(text,jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.bike_models_named_internal(uuid,text)', 'execute'), 'el cálculo sigue cerrado');
 select * from finish();
 rollback;
